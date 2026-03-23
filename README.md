@@ -1,6 +1,6 @@
 # CrabCoin API
 
-Global currency system for Crab Quest.
+A currency system for Crab Quest [crab.quest] made to integrate into other applications.
 
 ## Environment Variables Required: [Set in Railway.]
 
