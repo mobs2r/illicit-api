@@ -42,9 +42,13 @@ const STEAM_CALLBACK_URL = process.env.STEAM_CALLBACK_URL;
 const STEAM_REALM = process.env.STEAM_REALM;
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
-if (!API_SECRET || !DATABASE_URL || !STEAM_API_KEY) {
+if (!API_SECRET || !DATABASE_URL) {
   console.error('FATAL: Missing required environment variables');
   process.exit(1);
+}
+
+if (!STEAM_API_KEY) {
+  console.warn('WARNING: STEAM_API_KEY is not set — Steam authentication routes will be unavailable');
 }
 
 console.log('Environment variables loaded');
@@ -465,50 +469,59 @@ app.get('/api/public/cbox-account/:steamId', async (req, res) => {
   }
 });
 
-passport.use(new SteamStrategy({
-  returnURL: STEAM_CALLBACK_URL,
-  realm: STEAM_REALM,
-  apiKey: STEAM_API_KEY
-}, (identifier, profile, done) => {
-  const steamId = identifier.split('/').pop();
-  return done(null, { 
-    steamId: steamId,
-    username: profile.displayName,
-    avatar: profile._json.avatarfull
-  });
-}));
+if (STEAM_API_KEY) {
+  passport.use(new SteamStrategy({
+    returnURL: STEAM_CALLBACK_URL,
+    realm: STEAM_REALM,
+    apiKey: STEAM_API_KEY
+  }, (identifier, profile, done) => {
+    const steamId = identifier.split('/').pop();
+    return done(null, { 
+      steamId: steamId,
+      username: profile.displayName,
+      avatar: profile._json.avatarfull
+    });
+  }));
 
-app.get('/auth/steam', passport.authenticate('steam'));
+  app.get('/auth/steam', passport.authenticate('steam'));
 
-app.get('/auth/steam/callback', 
-  passport.authenticate('steam', { failureRedirect: '/' }),
-  async (req, res) => {
-    try {
-      const { steamId, username } = req.user;
-      const token = crypto.randomBytes(48).toString('hex');
-      
-      await pool.query(`
-        INSERT INTO players (steam_id, username)
-        VALUES ($1, $2)
-        ON CONFLICT (steam_id) DO UPDATE
-        SET username = EXCLUDED.username
-      `, [steamId, username]);
-      
-      await pool.query(`
-        INSERT INTO web_sessions (steam_id, token, created_at)
-        VALUES ($1, $2, NOW())
-        ON CONFLICT (steam_id) DO UPDATE
-        SET token = $2, created_at = NOW()
-      `, [steamId, token]);
-      
-      res.redirect(`${FRONTEND_URL}?token=${token}`);
-      
-    } catch (error) {
+  app.get('/auth/steam/callback', 
+    passport.authenticate('steam', { failureRedirect: '/' }),
+    async (req, res) => {
+      try {
+        const { steamId, username } = req.user;
+        const token = crypto.randomBytes(48).toString('hex');
+        
+        await pool.query(`
+          INSERT INTO players (steam_id, username)
+          VALUES ($1, $2)
+          ON CONFLICT (steam_id) DO UPDATE
+          SET username = EXCLUDED.username
+        `, [steamId, username]);
+        
+        await pool.query(`
+          INSERT INTO web_sessions (steam_id, token, created_at)
+          VALUES ($1, $2, NOW())
+          ON CONFLICT (steam_id) DO UPDATE
+          SET token = $2, created_at = NOW()
+        `, [steamId, token]);
+        
+        res.redirect(`${FRONTEND_URL}?token=${token}`);
+        
+      } catch (error) {
       console.error('Steam callback error:', error);
       res.redirect('/?error=login_failed');
     }
   }
-);
+  );
+} else {
+  app.get('/auth/steam', (req, res) => {
+    res.status(503).json({ error: 'Steam authentication is not configured' });
+  });
+  app.get('/auth/steam/callback', (req, res) => {
+    res.status(503).json({ error: 'Steam authentication is not configured' });
+  });
+}
 
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
