@@ -1,6 +1,7 @@
 {
   "name": "crabcoin-api",
   "version": "1.0.0",
+  "description": "CRAB Coin currency system",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -15,6 +16,6 @@
     "passport-steam": "^1.0.18"
   },
   "devDependencies": {
-    "nodemon": "^3.0.0"
+    "nodemon": "^3.0.1"
   }
 }
