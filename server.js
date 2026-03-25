@@ -5,14 +5,6 @@ const session = require('express-session');
 const passport = require('passport');
 const SteamStrategy = require('passport-steam').Strategy;
 const crypto = require('crypto');
-const dns = require('dns');
-
-// ============================================================
-// CRITICAL: Force Node.js to use IPv6 for all connections
-// This allows Railway Pro to connect to Supabase's IPv6-only database
-// ============================================================
-dns.setDefaultResultOrder('ipv6first');
-console.log('✓ DNS resolution set to IPv6 first (required for Supabase)');
 
 const app = express();
 
@@ -103,28 +95,16 @@ passport.use(new SteamStrategy({
 }));
 
 // ============================================================
-// Database Connection (IPv6 compatible)
+// Database Connection (Railway PostgreSQL)
 // ============================================================
-let pool;
-try {
-  const dbUrl = new URL(DATABASE_URL);
-  console.log('✓ Database host:', dbUrl.hostname);
-  console.log('✓ Database port:', dbUrl.port);
-  
-  pool = new Pool({
-    connectionString: DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
-    keepAlive: true,
-    connectionTimeoutMillis: 10000,
-    max: 20,
-    idleTimeoutMillis: 30000
-  });
-  
-  console.log('✓ Database pool configured');
-} catch (err) {
-  console.error('❌ Failed to parse DATABASE_URL:', err.message);
-  process.exit(1);
-}
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: false,
+  keepAlive: true,
+  connectionTimeoutMillis: 10000,
+  max: 20,
+  idleTimeoutMillis: 30000
+});
 
 pool.on('error', (err) => {
   console.error('❌ Unexpected database error:', err);
@@ -133,10 +113,8 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
-    console.error('   This usually means IPv6 is not working on Railway.');
-    console.error('   Check that your Railway service has outbound IPv6 enabled.');
   } else {
-    console.log('✅ Connected to Supabase database via IPv6');
+    console.log('✅ Connected to Railway PostgreSQL');
     release();
   }
 });
@@ -204,7 +182,6 @@ app.get('/auth/steam/callback',
   }),
   async (req, res) => {
     console.log('=== STEAM CALLBACK SUCCESS ===');
-    console.log('req.user:', JSON.stringify(req.user, null, 2));
     
     if (!req.user) {
       console.error('❌ No user object in request!');
@@ -240,7 +217,6 @@ app.get('/auth/steam/callback',
       
     } catch (error) {
       console.error('❌ Steam callback error:', error);
-      console.error('Error stack:', error.stack);
       res.redirect(`${FRONTEND_URL || '/'}?error=login_failed&details=${encodeURIComponent(error.message)}`);
     }
   }
@@ -251,7 +227,6 @@ app.get('/auth/steam/callback',
 // ============================================================
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
-  console.log('API /me called, token present:', !!token);
   if (!token) return res.status(401).json({ error: 'No token provided' });
   
   try {
@@ -552,8 +527,7 @@ app.get('/test', (req, res) => {
     timestamp: new Date().toISOString(),
     frontend_url: FRONTEND_URL,
     steam_callback_url: STEAM_CALLBACK_URL,
-    steam_realm: STEAM_REALM,
-    ipv6_enabled: true
+    steam_realm: STEAM_REALM
   });
 });
 
@@ -581,5 +555,4 @@ app.get('/', (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`✓ CrabCoin API Server running on port ${PORT}`);
-  console.log(`✓ IPv6 DNS resolution enabled`);
 });
