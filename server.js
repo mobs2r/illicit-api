@@ -9,8 +9,14 @@ const crypto = require('crypto');
 const app = express();
 
 const allowedDomains = [
-  'https://illicit.page',
-  'https://illicit.page/dev',
+  'https://mmm.page', 
+  'https://illicit.page',               
+  'https://www.illicit.page',
+  'https://crab.quest',
+  'https://www.crab.quest',
+  'https://resupply.locker',
+  'https://vandambash.com',
+  'https://vandamebash.com',
 ];
 
 app.use(cors({
