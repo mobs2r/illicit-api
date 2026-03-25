@@ -49,6 +49,12 @@ const STEAM_CALLBACK_URL = process.env.STEAM_CALLBACK_URL;
 const STEAM_REALM = process.env.STEAM_REALM;
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
+console.log('=== CONFIGURATION ===');
+console.log('FRONTEND_URL:', FRONTEND_URL);
+console.log('STEAM_CALLBACK_URL:', STEAM_CALLBACK_URL);
+console.log('STEAM_REALM:', STEAM_REALM);
+console.log('====================');
+
 app.use(session({
   secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
@@ -71,6 +77,7 @@ passport.use(new SteamStrategy({
   apiKey: STEAM_API_KEY
 }, (identifier, profile, done) => {
   const steamId = identifier.split('/').pop();
+  console.log('Steam profile received:', { steamId, name: profile.displayName });
   return done(null, { 
     steamId: steamId,
     username: profile.displayName,
@@ -85,8 +92,11 @@ const pool = new Pool({
 });
 
 pool.connect((err) => {
-  if (err) console.error('Database connection failed:', err.stack);
-  else console.log('Connected to database');
+  if (err) {
+    console.error('Database connection failed:', err.stack);
+  } else {
+    console.log('Connected to database');
+  }
 });
 
 function isWebsiteRequest(req) {
@@ -131,16 +141,25 @@ async function updateBalance(steamId, amount, reason, gameServer = null) {
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback', 
-  passport.authenticate('steam', { failureRedirect: `${FRONTEND_URL || '/'}?error=auth_failed` }),
+  passport.authenticate('steam', { 
+    failureRedirect: `${FRONTEND_URL || '/'}?error=auth_failed`,
+    failureFlash: false
+  }),
   async (req, res) => {
+    console.log('=== STEAM CALLBACK SUCCESS ===');
+    console.log('req.user:', JSON.stringify(req.user, null, 2));
+    
     if (!req.user) {
-      console.error('No user in callback');
-      return res.redirect(`${FRONTEND_URL || '/'}?error=no_user`);
+      console.error('No user object in request!');
+      return res.redirect(`${FRONTEND_URL || '/'}?error=no_user_data`);
     }
     
     try {
       const { steamId, username, avatar } = req.user;
+      console.log(`Processing user: ${username} (${steamId})`);
+      
       const token = crypto.randomBytes(48).toString('hex');
+      console.log(`Generated token: ${token.substring(0, 20)}...`);
       
       await pool.query(`
         INSERT INTO players (steam_id, username)
@@ -148,6 +167,7 @@ app.get('/auth/steam/callback',
         ON CONFLICT (steam_id) DO UPDATE
         SET username = EXCLUDED.username
       `, [steamId, username]);
+      console.log('Player record saved');
       
       await pool.query(`
         INSERT INTO web_sessions (steam_id, token, created_at)
@@ -155,19 +175,23 @@ app.get('/auth/steam/callback',
         ON CONFLICT (steam_id) DO UPDATE
         SET token = $2, created_at = NOW()
       `, [steamId, token]);
+      console.log('Session token saved');
       
       const redirectUrl = FRONTEND_URL ? `${FRONTEND_URL}?token=${token}` : `/?token=${token}`;
+      console.log(`Redirecting to: ${redirectUrl}`);
       res.redirect(redirectUrl);
       
     } catch (error) {
       console.error('Steam callback error:', error);
-      res.redirect(`${FRONTEND_URL || '/'}?error=login_failed`);
+      console.error('Error stack:', error.stack);
+      res.redirect(`${FRONTEND_URL || '/'}?error=login_failed&details=${encodeURIComponent(error.message)}`);
     }
   }
 );
 
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
+  console.log('API /me called, token present:', !!token);
   if (!token) return res.status(401).json({ error: 'No token provided' });
   
   try {
@@ -469,7 +493,9 @@ app.get('/test', (req, res) => {
   res.json({ 
     status: 'ok', 
     timestamp: new Date().toISOString(),
-    frontend_url: FRONTEND_URL
+    frontend_url: FRONTEND_URL,
+    steam_callback_url: STEAM_CALLBACK_URL,
+    steam_realm: STEAM_REALM
   });
 });
 
@@ -479,18 +505,19 @@ app.get('/health', (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({ 
-    message: 'CrabCoin API Server',
+    message: 'Illicit API Server',
     status: 'running',
     endpoints: {
       auth: '/auth/steam',
       health: '/health',
       leaderboard: '/api/public/leaderboard',
-      me: '/api/me'
+      me: '/api/me',
+      test: '/test'
     }
   });
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`CrabCoin API Server running on port ${PORT}`);
+  console.log(`Illicit API Server running on port ${PORT}`);
 });
