@@ -10,15 +10,7 @@ const app = express();
 
 const allowedDomains = [
   'https://illicit.page',
-  'https://www.illicit.page',
-  'https://crab.quest',
-  'https://www.crab.quest',
-  'https://resupply.locker',
-  'https://vandambash.com',
-  'https://vandamebash.com',
-  'https://mmm.page',
-  'http://localhost:3000',
-  'http://localhost:5500'
+  'https://illicit.page/dev',
 ];
 
 app.use(cors({
