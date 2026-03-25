@@ -78,6 +78,7 @@ passport.use(new SteamStrategy({
 const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl: { rejectUnauthorized: false }
+  family: 4
 });
 
 pool.connect((err) => {
