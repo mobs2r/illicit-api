@@ -5,12 +5,14 @@ const session = require('express-session');
 const passport = require('passport');
 const SteamStrategy = require('passport-steam').Strategy;
 const crypto = require('crypto');
+const dns = require('dns');
+
+// Force IPv6 for Supabase connection
+dns.setDefaultResultOrder('ipv6first');
+console.log('✓ DNS resolution set to IPv6 first (required for Supabase)');
 
 const app = express();
 
-// ============================================================
-// CORS Configuration
-// ============================================================
 const allowedDomains = [
   'https://illicit.page',
   'https://www.illicit.page',
@@ -44,9 +46,6 @@ app.use(cors({
 
 app.use(express.json());
 
-// ============================================================
-// Environment Variables
-// ============================================================
 const API_SECRET = process.env.API_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -61,9 +60,6 @@ console.log('STEAM_CALLBACK_URL:', STEAM_CALLBACK_URL);
 console.log('STEAM_REALM:', STEAM_REALM);
 console.log('====================');
 
-// ============================================================
-// Session & Passport Configuration
-// ============================================================
 app.use(session({
   secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
@@ -94,12 +90,9 @@ passport.use(new SteamStrategy({
   });
 }));
 
-// ============================================================
-// Database Connection (Railway PostgreSQL)
-// ============================================================
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: false,
+  ssl: { rejectUnauthorized: false },
   keepAlive: true,
   connectionTimeoutMillis: 10000,
   max: 20,
@@ -113,15 +106,13 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
+    console.error('   Make sure your Railway service has IPv6 outbound enabled');
   } else {
-    console.log('✅ Connected to Railway PostgreSQL');
+    console.log('✅ Connected to Supabase database');
     release();
   }
 });
 
-// ============================================================
-// Helper Functions
-// ============================================================
 function isWebsiteRequest(req) {
   const origin = req.headers.origin;
   return origin && allowedDomains.includes(origin);
@@ -170,9 +161,6 @@ async function getUserFromToken(token) {
   return session.rows[0]?.steam_id;
 }
 
-// ============================================================
-// Steam Auth Routes
-// ============================================================
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback', 
@@ -222,9 +210,6 @@ app.get('/auth/steam/callback',
   }
 );
 
-// ============================================================
-// API Routes
-// ============================================================
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -322,9 +307,6 @@ app.get('/api/public/inventory/:steamId', async (req, res) => {
   }
 });
 
-// ============================================================
-// Private Admin Routes (require API key)
-// ============================================================
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
   if (!apiKey || apiKey !== API_SECRET) {
@@ -518,9 +500,6 @@ app.post('/api/game/add', async (req, res) => {
   }
 });
 
-// ============================================================
-// Test & Health Routes
-// ============================================================
 app.get('/test', (req, res) => {
   res.json({ 
     status: 'ok', 
@@ -549,9 +528,6 @@ app.get('/', (req, res) => {
   });
 });
 
-// ============================================================
-// Start Server
-// ============================================================
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`✓ CrabCoin API Server running on port ${PORT}`);
