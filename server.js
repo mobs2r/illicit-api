@@ -5,9 +5,20 @@ const session = require('express-session');
 const passport = require('passport');
 const SteamStrategy = require('passport-steam').Strategy;
 const crypto = require('crypto');
+const dns = require('dns');
+
+// ============================================================
+// CRITICAL: Force Node.js to use IPv6 for all connections
+// This allows Railway Pro to connect to Supabase's IPv6-only database
+// ============================================================
+dns.setDefaultResultOrder('ipv6first');
+console.log('✓ DNS resolution set to IPv6 first (required for Supabase)');
 
 const app = express();
 
+// ============================================================
+// CORS Configuration
+// ============================================================
 const allowedDomains = [
   'https://illicit.page',
   'https://www.illicit.page',
@@ -41,6 +52,9 @@ app.use(cors({
 
 app.use(express.json());
 
+// ============================================================
+// Environment Variables
+// ============================================================
 const API_SECRET = process.env.API_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -55,6 +69,9 @@ console.log('STEAM_CALLBACK_URL:', STEAM_CALLBACK_URL);
 console.log('STEAM_REALM:', STEAM_REALM);
 console.log('====================');
 
+// ============================================================
+// Session & Passport Configuration
+// ============================================================
 app.use(session({
   secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
@@ -77,7 +94,7 @@ passport.use(new SteamStrategy({
   apiKey: STEAM_API_KEY
 }, (identifier, profile, done) => {
   const steamId = identifier.split('/').pop();
-  console.log('Steam profile received:', { steamId, name: profile.displayName });
+  console.log('✓ Steam profile received:', { steamId, name: profile.displayName });
   return done(null, { 
     steamId: steamId,
     username: profile.displayName,
@@ -85,20 +102,48 @@ passport.use(new SteamStrategy({
   });
 }));
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-  family: 4
+// ============================================================
+// Database Connection (IPv6 compatible)
+// ============================================================
+let pool;
+try {
+  const dbUrl = new URL(DATABASE_URL);
+  console.log('✓ Database host:', dbUrl.hostname);
+  console.log('✓ Database port:', dbUrl.port);
+  
+  pool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+    keepAlive: true,
+    connectionTimeoutMillis: 10000,
+    max: 20,
+    idleTimeoutMillis: 30000
+  });
+  
+  console.log('✓ Database pool configured');
+} catch (err) {
+  console.error('❌ Failed to parse DATABASE_URL:', err.message);
+  process.exit(1);
+}
+
+pool.on('error', (err) => {
+  console.error('❌ Unexpected database error:', err);
 });
 
-pool.connect((err) => {
+pool.connect((err, client, release) => {
   if (err) {
-    console.error('Database connection failed:', err.stack);
+    console.error('❌ Database connection failed:', err.message);
+    console.error('   This usually means IPv6 is not working on Railway.');
+    console.error('   Check that your Railway service has outbound IPv6 enabled.');
   } else {
-    console.log('Connected to database');
+    console.log('✅ Connected to Supabase database via IPv6');
+    release();
   }
 });
 
+// ============================================================
+// Helper Functions
+// ============================================================
 function isWebsiteRequest(req) {
   const origin = req.headers.origin;
   return origin && allowedDomains.includes(origin);
@@ -138,6 +183,18 @@ async function updateBalance(steamId, amount, reason, gameServer = null) {
   }
 }
 
+async function getUserFromToken(token) {
+  const session = await pool.query(
+    `SELECT steam_id FROM web_sessions 
+     WHERE token = $1 AND created_at > NOW() - INTERVAL '7 days'`,
+    [token]
+  );
+  return session.rows[0]?.steam_id;
+}
+
+// ============================================================
+// Steam Auth Routes
+// ============================================================
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback', 
@@ -150,16 +207,16 @@ app.get('/auth/steam/callback',
     console.log('req.user:', JSON.stringify(req.user, null, 2));
     
     if (!req.user) {
-      console.error('No user object in request!');
+      console.error('❌ No user object in request!');
       return res.redirect(`${FRONTEND_URL || '/'}?error=no_user_data`);
     }
     
     try {
       const { steamId, username, avatar } = req.user;
-      console.log(`Processing user: ${username} (${steamId})`);
+      console.log(`✓ Processing user: ${username} (${steamId})`);
       
       const token = crypto.randomBytes(48).toString('hex');
-      console.log(`Generated token: ${token.substring(0, 20)}...`);
+      console.log(`✓ Generated token: ${token.substring(0, 20)}...`);
       
       await pool.query(`
         INSERT INTO players (steam_id, username)
@@ -167,7 +224,7 @@ app.get('/auth/steam/callback',
         ON CONFLICT (steam_id) DO UPDATE
         SET username = EXCLUDED.username
       `, [steamId, username]);
-      console.log('Player record saved');
+      console.log('✓ Player record saved');
       
       await pool.query(`
         INSERT INTO web_sessions (steam_id, token, created_at)
@@ -175,20 +232,23 @@ app.get('/auth/steam/callback',
         ON CONFLICT (steam_id) DO UPDATE
         SET token = $2, created_at = NOW()
       `, [steamId, token]);
-      console.log('Session token saved');
+      console.log('✓ Session token saved');
       
       const redirectUrl = FRONTEND_URL ? `${FRONTEND_URL}?token=${token}` : `/?token=${token}`;
-      console.log(`Redirecting to: ${redirectUrl}`);
+      console.log(`✓ Redirecting to: ${redirectUrl}`);
       res.redirect(redirectUrl);
       
     } catch (error) {
-      console.error('Steam callback error:', error);
+      console.error('❌ Steam callback error:', error);
       console.error('Error stack:', error.stack);
       res.redirect(`${FRONTEND_URL || '/'}?error=login_failed&details=${encodeURIComponent(error.message)}`);
     }
   }
 );
 
+// ============================================================
+// API Routes
+// ============================================================
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
   console.log('API /me called, token present:', !!token);
@@ -287,6 +347,9 @@ app.get('/api/public/inventory/:steamId', async (req, res) => {
   }
 });
 
+// ============================================================
+// Private Admin Routes (require API key)
+// ============================================================
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
   if (!apiKey || apiKey !== API_SECRET) {
@@ -447,15 +510,6 @@ app.post('/api/private/inventory/remove', requireApiKey, async (req, res) => {
   }
 });
 
-async function getUserFromToken(token) {
-  const session = await pool.query(
-    `SELECT steam_id FROM web_sessions 
-     WHERE token = $1 AND created_at > NOW() - INTERVAL '7 days'`,
-    [token]
-  );
-  return session.rows[0]?.steam_id;
-}
-
 app.post('/api/game/deduct', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -489,13 +543,17 @@ app.post('/api/game/add', async (req, res) => {
   }
 });
 
+// ============================================================
+// Test & Health Routes
+// ============================================================
 app.get('/test', (req, res) => {
   res.json({ 
     status: 'ok', 
     timestamp: new Date().toISOString(),
     frontend_url: FRONTEND_URL,
     steam_callback_url: STEAM_CALLBACK_URL,
-    steam_realm: STEAM_REALM
+    steam_realm: STEAM_REALM,
+    ipv6_enabled: true
   });
 });
 
@@ -505,7 +563,7 @@ app.get('/health', (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({ 
-    message: 'Illicit API Server',
+    message: 'CrabCoin API Server',
     status: 'running',
     endpoints: {
       auth: '/auth/steam',
@@ -517,7 +575,11 @@ app.get('/', (req, res) => {
   });
 });
 
+// ============================================================
+// Start Server
+// ============================================================
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Illicit API Server running on port ${PORT}`);
+  console.log(`✓ CrabCoin API Server running on port ${PORT}`);
+  console.log(`✓ IPv6 DNS resolution enabled`);
 });
