@@ -9,27 +9,34 @@ const crypto = require('crypto');
 const app = express();
 
 const allowedDomains = [
-  'https://mmm.page', 
-  'https://illicit.page',               
+  'https://illicit.page',
   'https://www.illicit.page',
   'https://crab.quest',
   'https://www.crab.quest',
   'https://resupply.locker',
   'https://vandambash.com',
   'https://vandamebash.com',
+  'https://mmm.page',
+  'http://localhost:3000',
+  'http://localhost:5500',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:5500'
 ];
 
 app.use(cors({
   origin: function(origin, callback) {
     if (!origin) return callback(null, true);
-    if (allowedDomains.indexOf(origin) !== -1) {
+    const isAllowed = allowedDomains.includes(origin) || origin.includes('localhost') || origin.includes('127.0.0.1');
+    if (isAllowed) {
       callback(null, true);
     } else {
-      console.log(`Blocked request from: ${origin}`);
+      console.log(`CORS blocked: ${origin}`);
       callback(new Error('Not allowed by CORS'));
     }
   },
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Accept']
 }));
 
 app.use(express.json());
@@ -41,10 +48,6 @@ const STEAM_API_KEY = process.env.STEAM_API_KEY;
 const STEAM_CALLBACK_URL = process.env.STEAM_CALLBACK_URL;
 const STEAM_REALM = process.env.STEAM_REALM;
 const FRONTEND_URL = process.env.FRONTEND_URL;
-
-if (!STEAM_API_KEY) console.error('STEAM_API_KEY is required!');
-if (!STEAM_CALLBACK_URL) console.error('STEAM_CALLBACK_URL is required!');
-if (!STEAM_REALM) console.error('STEAM_REALM is required!');
 
 app.use(session({
   secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
@@ -77,13 +80,13 @@ passport.use(new SteamStrategy({
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+  ssl: { rejectUnauthorized: false },
   family: 4
 });
 
 pool.connect((err) => {
   if (err) console.error('Database connection failed:', err.stack);
-  else console.log('Connected to Supabase database');
+  else console.log('Connected to database');
 });
 
 function isWebsiteRequest(req) {
@@ -128,28 +131,37 @@ async function updateBalance(steamId, amount, reason, gameServer = null) {
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback', 
-  passport.authenticate('steam', { failureRedirect: '/' }),
+  passport.authenticate('steam', { failureRedirect: `${FRONTEND_URL || '/'}?error=auth_failed` }),
   async (req, res) => {
+    if (!req.user) {
+      console.error('No user in callback');
+      return res.redirect(`${FRONTEND_URL || '/'}?error=no_user`);
+    }
+    
     try {
       const { steamId, username, avatar } = req.user;
       const token = crypto.randomBytes(48).toString('hex');
+      
       await pool.query(`
         INSERT INTO players (steam_id, username)
         VALUES ($1, $2)
         ON CONFLICT (steam_id) DO UPDATE
         SET username = EXCLUDED.username
       `, [steamId, username]);
+      
       await pool.query(`
         INSERT INTO web_sessions (steam_id, token, created_at)
         VALUES ($1, $2, NOW())
         ON CONFLICT (steam_id) DO UPDATE
         SET token = $2, created_at = NOW()
       `, [steamId, token]);
+      
       const redirectUrl = FRONTEND_URL ? `${FRONTEND_URL}?token=${token}` : `/?token=${token}`;
       res.redirect(redirectUrl);
+      
     } catch (error) {
       console.error('Steam callback error:', error);
-      res.redirect(FRONTEND_URL || '/?error=login_failed');
+      res.redirect(`${FRONTEND_URL || '/'}?error=login_failed`);
     }
   }
 );
@@ -157,6 +169,7 @@ app.get('/auth/steam/callback',
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
   if (!token) return res.status(401).json({ error: 'No token provided' });
+  
   try {
     const session = await pool.query(
       `SELECT steam_id FROM web_sessions 
@@ -164,6 +177,7 @@ app.get('/api/me', async (req, res) => {
       [token]
     );
     if (session.rows.length === 0) return res.status(401).json({ error: 'Invalid or expired token' });
+    
     const steamId = session.rows[0].steam_id;
     const player = await pool.query(
       'SELECT username, balance FROM players WHERE steam_id = $1',
@@ -173,6 +187,7 @@ app.get('/api/me', async (req, res) => {
       'SELECT 1 FROM admins WHERE steam_id = $1',
       [steamId]
     );
+    
     res.json({
       success: true,
       steamId: steamId,
@@ -448,6 +463,14 @@ app.post('/api/game/add', async (req, res) => {
   } catch (error) {
     res.status(500).json({ error: 'Failed to add balance' });
   }
+});
+
+app.get('/test', (req, res) => {
+  res.json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    frontend_url: FRONTEND_URL
+  });
 });
 
 app.get('/health', (req, res) => {
