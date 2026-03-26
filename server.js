@@ -97,11 +97,10 @@ passport.use(new SteamStrategy({
 
 // ============================================================
 // Database Connection (Supabase IPv4 Pooler - Port 6543)
-// SSL disabled to fix self-signed certificate error
 // ============================================================
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: false,  // Disable SSL verification for Supabase pooler
+  ssl: false,
   keepAlive: true,
   connectionTimeoutMillis: 10000,
   max: 20,
@@ -115,7 +114,6 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
-    console.error('   Check that DATABASE_URL uses port 6543 (IPv4 pooler)');
   } else {
     console.log('✅ Connected to Supabase database via IPv4 pooler');
     release();
@@ -326,10 +324,10 @@ app.get('/api/public/inventory/:steamId', async (req, res) => {
 });
 
 // ============================================================
-// B1 Leaderboard Support (NEW)
+// B1 Leaderboard Support - THIS IS WHERE B1 DATA IS COLLECTED
 // ============================================================
 
-// Resolve a vanity URL to SteamID
+// Resolve a vanity URL to SteamID using Steam API
 app.get('/api/public/resolveVanity', async (req, res) => {
   if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
   
@@ -337,8 +335,10 @@ app.get('/api/public/resolveVanity', async (req, res) => {
   if (!vanity) return res.status(400).json({ error: 'Missing vanity parameter' });
 
   try {
+    // Call Steam API to resolve vanity URL to SteamID64
     const steamRes = await fetch(`https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${STEAM_API_KEY}&vanityurl=${encodeURIComponent(vanity)}`);
     const data = await steamRes.json();
+    
     if (data.response.success === 1) {
       res.json({ steamid: data.response.steamid });
     } else {
@@ -351,6 +351,7 @@ app.get('/api/public/resolveVanity', async (req, res) => {
 });
 
 // Get inventory and count :B1: emotes for a given SteamID
+// This fetches the user's Steam inventory and counts the :B1: emotes
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
   
@@ -359,26 +360,135 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
 
   try {
     // Fetch inventory for the game ID 245070 (Summer Getaway 2013)
+    // This is the game/app ID for the Summer Getaway Sale event where the B1 emote comes from
     const inventoryUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/?l=english&count=5000`;
+    
+    console.log(`Fetching B1 count for ${steamId} from: ${inventoryUrl}`);
+    
     const invRes = await fetch(inventoryUrl);
+    
     if (!invRes.ok) {
       if (invRes.status === 429) {
-        return res.status(429).json({ error: 'Rate limited by Steam' });
+        return res.status(429).json({ error: 'Rate limited by Steam. Please try again later.' });
       }
-      return res.status(404).json({ error: 'Inventory not found or private' });
+      if (invRes.status === 403) {
+        return res.status(403).json({ error: 'Inventory is private. User must have public inventory.' });
+      }
+      return res.status(404).json({ error: 'Inventory not found' });
     }
+    
     const invData = await invRes.json();
-
+    
     let count = 0;
-    if (invData.success && invData.assets) {
-      // B1 emote has market_hash_name ":B1:"
+    
+    // Check if the inventory data is valid and contains assets
+    if (invData.success && invData.assets && Array.isArray(invData.assets)) {
+      // Filter assets to find the :B1: emote
+      // The :B1: emote has market_hash_name exactly ":B1:"
       const b1Assets = invData.assets.filter(asset => asset.market_hash_name === ':B1:');
       count = b1Assets.length;
+      
+      console.log(`Found ${count} B1 emotes for ${steamId}`);
+    } else {
+      console.log(`No assets found or inventory invalid for ${steamId}`);
     }
-    res.json({ count });
+    
+    // Optionally update the database with the latest count
+    try {
+      await pool.query(`
+        INSERT INTO b1_collectors (steam_id, b1_count, last_synced)
+        VALUES ($1, $2, NOW())
+        ON CONFLICT (steam_id) DO UPDATE
+        SET b1_count = EXCLUDED.b1_count, last_synced = NOW()
+      `, [steamId, count]);
+    } catch (dbErr) {
+      // Don't fail the request if DB update fails, just log it
+      console.error('Failed to update b1_collectors table:', dbErr);
+    }
+    
+    res.json({ 
+      count: count,
+      steamId: steamId,
+      success: true
+    });
+    
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err);
-    res.status(500).json({ error: 'Failed to fetch inventory' });
+    res.status(500).json({ error: 'Failed to fetch inventory', details: err.message });
+  }
+});
+
+// Bulk endpoint to update all B1 collectors at once (useful for cron jobs)
+app.get('/api/public/b1bulk', async (req, res) => {
+  if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
+  
+  // You can pass a list of Steam IDs or get from database
+  const apiKey = req.query.api_key;
+  if (!apiKey || apiKey !== API_SECRET) {
+    return res.status(401).json({ error: 'Invalid API key' });
+  }
+  
+  try {
+    // Get all collectors from database
+    const collectors = await pool.query(
+      'SELECT steam_id, vanity_url FROM b1_collectors'
+    );
+    
+    const results = [];
+    
+    for (const collector of collectors.rows) {
+      try {
+        const inventoryUrl = `https://steamcommunity.com/inventory/${collector.steam_id}/245070/1/?l=english&count=5000`;
+        const invRes = await fetch(inventoryUrl);
+        
+        if (invRes.ok) {
+          const invData = await invRes.json();
+          let count = 0;
+          
+          if (invData.success && invData.assets) {
+            count = invData.assets.filter(asset => asset.market_hash_name === ':B1:').length;
+          }
+          
+          await pool.query(`
+            UPDATE b1_collectors 
+            SET b1_count = $1, last_synced = NOW()
+            WHERE steam_id = $2
+          `, [count, collector.steam_id]);
+          
+          results.push({
+            steam_id: collector.steam_id,
+            b1_count: count,
+            success: true
+          });
+        } else {
+          results.push({
+            steam_id: collector.steam_id,
+            error: `HTTP ${invRes.status}`,
+            success: false
+          });
+        }
+        
+        // Add a small delay to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+      } catch (err) {
+        results.push({
+          steam_id: collector.steam_id,
+          error: err.message,
+          success: false
+        });
+      }
+    }
+    
+    res.json({
+      total: results.length,
+      results: results,
+      timestamp: new Date().toISOString()
+    });
+    
+  } catch (err) {
+    console.error('Bulk update error:', err);
+    res.status(500).json({ error: 'Bulk update failed' });
   }
 });
 
@@ -607,7 +717,8 @@ app.get('/', (req, res) => {
       test: '/test',
       b1: {
         resolveVanity: '/api/public/resolveVanity?vanity=username',
-        b1count: '/api/public/b1count/:steamId'
+        b1count: '/api/public/b1count/:steamId',
+        bulkUpdate: '/api/public/b1bulk?api_key=YOUR_KEY'
       }
     }
   });
