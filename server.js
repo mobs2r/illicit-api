@@ -59,6 +59,7 @@ console.log('=== CONFIGURATION ===');
 console.log('FRONTEND_URL:', FRONTEND_URL);
 console.log('STEAM_CALLBACK_URL:', STEAM_CALLBACK_URL);
 console.log('STEAM_REALM:', STEAM_REALM);
+console.log('STEAM_API_KEY:', STEAM_API_KEY ? '✓ Present' : '✗ Missing');
 console.log('====================');
 
 // ============================================================
@@ -325,6 +326,63 @@ app.get('/api/public/inventory/:steamId', async (req, res) => {
 });
 
 // ============================================================
+// B1 Leaderboard Support (NEW)
+// ============================================================
+
+// Resolve a vanity URL to SteamID
+app.get('/api/public/resolveVanity', async (req, res) => {
+  if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
+  
+  const vanity = req.query.vanity;
+  if (!vanity) return res.status(400).json({ error: 'Missing vanity parameter' });
+
+  try {
+    const steamRes = await fetch(`https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${STEAM_API_KEY}&vanityurl=${encodeURIComponent(vanity)}`);
+    const data = await steamRes.json();
+    if (data.response.success === 1) {
+      res.json({ steamid: data.response.steamid });
+    } else {
+      res.status(404).json({ error: 'Vanity not found' });
+    }
+  } catch (err) {
+    console.error('Error resolving vanity:', err);
+    res.status(500).json({ error: 'Failed to resolve vanity' });
+  }
+});
+
+// Get inventory and count :B1: emotes for a given SteamID
+app.get('/api/public/b1count/:steamId', async (req, res) => {
+  if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
+  
+  const steamId = req.params.steamId;
+  if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
+
+  try {
+    // Fetch inventory for the game ID 245070 (Summer Getaway 2013)
+    const inventoryUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/?l=english&count=5000`;
+    const invRes = await fetch(inventoryUrl);
+    if (!invRes.ok) {
+      if (invRes.status === 429) {
+        return res.status(429).json({ error: 'Rate limited by Steam' });
+      }
+      return res.status(404).json({ error: 'Inventory not found or private' });
+    }
+    const invData = await invRes.json();
+
+    let count = 0;
+    if (invData.success && invData.assets) {
+      // B1 emote has market_hash_name ":B1:"
+      const b1Assets = invData.assets.filter(asset => asset.market_hash_name === ':B1:');
+      count = b1Assets.length;
+    }
+    res.json({ count });
+  } catch (err) {
+    console.error(`Error fetching B1 count for ${steamId}:`, err);
+    res.status(500).json({ error: 'Failed to fetch inventory' });
+  }
+});
+
+// ============================================================
 // Private Admin Routes (require API key)
 // ============================================================
 function requireApiKey(req, res, next) {
@@ -546,7 +604,11 @@ app.get('/', (req, res) => {
       health: '/health',
       leaderboard: '/api/public/leaderboard',
       me: '/api/me',
-      test: '/test'
+      test: '/test',
+      b1: {
+        resolveVanity: '/api/public/resolveVanity?vanity=username',
+        b1count: '/api/public/b1count/:steamId'
+      }
     }
   });
 });
