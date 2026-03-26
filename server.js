@@ -733,6 +733,90 @@ app.post('/api/game/add', async (req, res) => {
 });
 
 // ============================================================
+// NEW: Send Coins Endpoint (with proper transfer logic)
+// ============================================================
+app.post('/api/game/send', async (req, res) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token provided' });
+  
+  const senderSteamId = await getUserFromToken(token);
+  if (!senderSteamId) return res.status(401).json({ error: 'Invalid or expired token' });
+  
+  const { recipientSteamId, amount, reason } = req.body;
+  if (!recipientSteamId || !amount || amount <= 0) {
+    return res.status(400).json({ error: 'Invalid recipient or amount' });
+  }
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    // Deduct from sender
+    const sender = await client.query(
+      'SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE',
+      [senderSteamId]
+    );
+    if (sender.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [senderSteamId]);
+      sender.rows.push({ balance: 0 });
+    }
+    
+    const senderNewBalance = sender.rows[0].balance - amount;
+    if (senderNewBalance < 0) throw new Error('Insufficient balance');
+    
+    await client.query(
+      'UPDATE players SET balance = $1 WHERE steam_id = $2',
+      [senderNewBalance, senderSteamId]
+    );
+    
+    // Add to recipient
+    const recipient = await client.query(
+      'SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE',
+      [recipientSteamId]
+    );
+    
+    let recipientNewBalance;
+    if (recipient.rows.length === 0) {
+      await client.query(
+        'INSERT INTO players (steam_id) VALUES ($1)',
+        [recipientSteamId]
+      );
+      recipientNewBalance = amount;
+    } else {
+      recipientNewBalance = recipient.rows[0].balance + amount;
+    }
+    
+    await client.query(
+      'UPDATE players SET balance = $1 WHERE steam_id = $2',
+      [recipientNewBalance, recipientSteamId]
+    );
+    
+    // Log transactions
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [senderSteamId, -amount, reason || 'user_transfer']
+    );
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [recipientSteamId, amount, reason || 'user_transfer']
+    );
+    
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: senderNewBalance });
+    
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Send error:', err);
+    if (err.message === 'Insufficient balance') {
+      return res.status(400).json({ error: 'Insufficient balance' });
+    }
+    res.status(500).json({ error: 'Failed to send coins' });
+  } finally {
+    client.release();
+  }
+});
+
+// ============================================================
 // Test & Health Routes
 // ============================================================
 app.get('/test', (req, res) => {
