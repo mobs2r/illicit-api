@@ -96,7 +96,7 @@ passport.use(new SteamStrategy({
 }));
 
 // ============================================================
-// Database Connection
+// Database Connection (Supabase IPv4 Pooler - Port 6543)
 // ============================================================
 const pool = new Pool({
   connectionString: DATABASE_URL,
@@ -114,8 +114,9 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
+    console.error('   Check that DATABASE_URL uses port 6543 (IPv4 pooler)');
   } else {
-    console.log('✅ Connected to Supabase database');
+    console.log('✅ Connected to Supabase database via IPv4 pooler');
     release();
   }
 });
@@ -224,7 +225,7 @@ app.get('/auth/steam/callback',
 );
 
 // ============================================================
-// API Routes
+// Public API Routes
 // ============================================================
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
@@ -309,7 +310,7 @@ app.get('/api/public/balance/:steamId', async (req, res) => {
 });
 
 // ============================================================
-// B1 Leaderboard Support - FIXED VERSION
+// B1 Leaderboard Support
 // ============================================================
 
 // Get B1 count for a Steam ID (fetches from Steam inventory)
@@ -419,51 +420,6 @@ app.get('/api/public/b1leaderboard', async (req, res) => {
   }
 });
 
-// Admin endpoint to manually trigger B1 count updates for all collectors
-app.post('/api/private/update-all-b1', requireApiKey, async (req, res) => {
-  try {
-    const collectors = await pool.query('SELECT steam_id FROM b1_collectors');
-    const results = [];
-    
-    for (const collector of collectors.rows) {
-      try {
-        const inventoryUrl = `https://steamcommunity.com/inventory/${collector.steam_id}/245070/1/?l=english&count=5000`;
-        const invRes = await fetch(inventoryUrl);
-        
-        if (invRes.ok) {
-          const invData = await invRes.json();
-          let count = 0;
-          
-          if (invData.success && invData.assets) {
-            count = invData.assets.filter(asset => asset.market_hash_name === ':B1:').length;
-          }
-          
-          await pool.query(`
-            UPDATE b1_collectors 
-            SET b1_count = $1, last_synced = NOW()
-            WHERE steam_id = $2
-          `, [count, collector.steam_id]);
-          
-          results.push({ steam_id: collector.steam_id, b1_count: count, success: true });
-        } else {
-          results.push({ steam_id: collector.steam_id, error: `HTTP ${invRes.status}`, success: false });
-        }
-        
-        // Delay to avoid rate limiting
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-      } catch (err) {
-        results.push({ steam_id: collector.steam_id, error: err.message, success: false });
-      }
-    }
-    
-    res.json({ total: results.length, results, timestamp: new Date().toISOString() });
-  } catch (err) {
-    console.error('Bulk update error:', err);
-    res.status(500).json({ error: 'Bulk update failed' });
-  }
-});
-
 // ============================================================
 // Private Admin Routes (require API key)
 // ============================================================
@@ -561,6 +517,188 @@ app.post('/api/private/unhide-player', requireApiKey, async (req, res) => {
   }
 });
 
+// ============================================================
+// User Settings Routes (NEW)
+// ============================================================
+
+// Save user privacy settings
+app.post('/api/private/settings', requireApiKey, async (req, res) => {
+  const { steam_id, hide_from_leaderboard, public_profile, avatar_source, gravatar_email, cbox_linked, cbox_username, cbox_user_id } = req.body;
+  
+  if (!steam_id) {
+    return res.status(400).json({ error: 'Steam ID required' });
+  }
+  
+  try {
+    await pool.query(`
+      INSERT INTO user_settings (
+        steam_id, 
+        hide_from_leaderboard, 
+        public_profile, 
+        avatar_source, 
+        gravatar_email,
+        cbox_linked,
+        cbox_username,
+        cbox_user_id,
+        updated_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+      ON CONFLICT (steam_id) DO UPDATE SET
+        hide_from_leaderboard = EXCLUDED.hide_from_leaderboard,
+        public_profile = EXCLUDED.public_profile,
+        avatar_source = EXCLUDED.avatar_source,
+        gravatar_email = EXCLUDED.gravatar_email,
+        cbox_linked = EXCLUDED.cbox_linked,
+        cbox_username = EXCLUDED.cbox_username,
+        cbox_user_id = EXCLUDED.cbox_user_id,
+        updated_at = NOW()
+    `, [steam_id, hide_from_leaderboard || false, public_profile !== false, avatar_source || 'steam', gravatar_email || null, 
+        cbox_linked || false, cbox_username || null, cbox_user_id || null]);
+    
+    // Handle hiding from leaderboard
+    if (hide_from_leaderboard) {
+      await pool.query(`
+        INSERT INTO hidden_players (steam_id, reason) 
+        VALUES ($1, 'User preference')
+        ON CONFLICT (steam_id) DO NOTHING
+      `, [steam_id]);
+    } else {
+      await pool.query(`
+        DELETE FROM hidden_players WHERE steam_id = $1
+      `, [steam_id]);
+    }
+    
+    // Handle cbox account linking
+    if (cbox_linked && cbox_username && cbox_user_id) {
+      await pool.query(`
+        INSERT INTO cbox_accounts (steam_id, cbox_username, cbox_user_id, verified)
+        VALUES ($1, $2, $3, true)
+        ON CONFLICT (steam_id) DO UPDATE SET
+          cbox_username = EXCLUDED.cbox_username,
+          cbox_user_id = EXCLUDED.cbox_user_id,
+          verified = true,
+          linked_at = NOW()
+      `, [steam_id, cbox_username, cbox_user_id]);
+    } else if (!cbox_linked) {
+      await pool.query(`
+        DELETE FROM cbox_accounts WHERE steam_id = $1
+      `, [steam_id]);
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Save settings error:', error);
+    res.status(500).json({ error: 'Failed to save settings' });
+  }
+});
+
+// Get user settings
+app.get('/api/private/settings/:steamId', requireApiKey, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT 
+        us.*,
+        COALESCE(ca.cbox_username, us.cbox_username) as cbox_username,
+        COALESCE(ca.cbox_user_id, us.cbox_user_id) as cbox_user_id,
+        COALESCE(ca.verified, false) as cbox_verified
+      FROM user_settings us
+      LEFT JOIN cbox_accounts ca ON us.steam_id = ca.steam_id
+      WHERE us.steam_id = $1
+    `, [req.params.steamId]);
+    
+    if (result.rows.length === 0) {
+      // Return default settings if none exist
+      res.json({
+        steam_id: req.params.steamId,
+        avatar_source: 'steam',
+        gravatar_email: null,
+        hide_from_leaderboard: false,
+        public_profile: true,
+        cbox_linked: false,
+        cbox_username: null,
+        cbox_user_id: null
+      });
+    } else {
+      res.json(result.rows[0]);
+    }
+  } catch (error) {
+    console.error('Get settings error:', error);
+    res.status(500).json({ error: 'Failed to get settings' });
+  }
+});
+
+// Get user's cbox account info
+app.get('/api/private/cbox/:steamId', requireApiKey, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT cbox_username, cbox_user_id, verified, linked_at
+      FROM cbox_accounts
+      WHERE steam_id = $1
+    `, [req.params.steamId]);
+    
+    if (result.rows.length === 0) {
+      res.json({ linked: false });
+    } else {
+      res.json({ linked: true, ...result.rows[0] });
+    }
+  } catch (error) {
+    console.error('Get cbox error:', error);
+    res.status(500).json({ error: 'Failed to get cbox info' });
+  }
+});
+
+// ============================================================
+// Admin Endpoint for B1 Bulk Update
+// ============================================================
+
+// Admin endpoint to manually trigger B1 count updates for all collectors
+app.post('/api/private/update-all-b1', requireApiKey, async (req, res) => {
+  try {
+    const collectors = await pool.query('SELECT steam_id FROM b1_collectors');
+    const results = [];
+    
+    for (const collector of collectors.rows) {
+      try {
+        const inventoryUrl = `https://steamcommunity.com/inventory/${collector.steam_id}/245070/1/?l=english&count=5000`;
+        const invRes = await fetch(inventoryUrl);
+        
+        if (invRes.ok) {
+          const invData = await invRes.json();
+          let count = 0;
+          
+          if (invData.success && invData.assets) {
+            count = invData.assets.filter(asset => asset.market_hash_name === ':B1:').length;
+          }
+          
+          await pool.query(`
+            UPDATE b1_collectors 
+            SET b1_count = $1, last_synced = NOW(), updated_at = NOW()
+            WHERE steam_id = $2
+          `, [count, collector.steam_id]);
+          
+          results.push({ steam_id: collector.steam_id, b1_count: count, success: true });
+        } else {
+          results.push({ steam_id: collector.steam_id, error: `HTTP ${invRes.status}`, success: false });
+        }
+        
+        // Delay to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+      } catch (err) {
+        results.push({ steam_id: collector.steam_id, error: err.message, success: false });
+      }
+    }
+    
+    res.json({ total: results.length, results, timestamp: new Date().toISOString() });
+  } catch (err) {
+    console.error('Bulk update error:', err);
+    res.status(500).json({ error: 'Bulk update failed' });
+  }
+});
+
+// ============================================================
+// Game Routes (with token authentication)
+// ============================================================
 app.post('/api/game/deduct', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -622,6 +760,7 @@ app.get('/', (req, res) => {
       b1leaderboard: '/api/public/b1leaderboard',
       b1count: '/api/public/b1count/:steamId',
       me: '/api/me',
+      settings: '/api/private/settings/:steamId',
       test: '/test'
     }
   });
