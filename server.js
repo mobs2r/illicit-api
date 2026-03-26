@@ -5,14 +5,6 @@ const session = require('express-session');
 const passport = require('passport');
 const SteamStrategy = require('passport-steam').Strategy;
 const crypto = require('crypto');
-const dns = require('dns');
-
-// ============================================================
-// CRITICAL: Force Node.js to use IPv6 for Supabase connection
-// Supabase free tier requires IPv6 for database connections
-// ============================================================
-dns.setDefaultResultOrder('ipv6first');
-console.log('✓ DNS resolution set to IPv6 first (required for Supabase)');
 
 const app = express();
 
@@ -103,11 +95,12 @@ passport.use(new SteamStrategy({
 }));
 
 // ============================================================
-// Database Connection (Supabase via IPv6)
+// Database Connection (Supabase IPv4 Pooler - Port 6543)
+// SSL disabled to fix self-signed certificate error
 // ============================================================
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: false,  // Disable SSL verification for Supabase pooler
   keepAlive: true,
   connectionTimeoutMillis: 10000,
   max: 20,
@@ -121,9 +114,9 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
-    console.error('   Make sure IPv6 is enabled on Railway');
+    console.error('   Check that DATABASE_URL uses port 6543 (IPv4 pooler)');
   } else {
-    console.log('✅ Connected to Supabase database');
+    console.log('✅ Connected to Supabase database via IPv4 pooler');
     release();
   }
 });
