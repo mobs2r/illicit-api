@@ -88,37 +88,47 @@ async function getUserFromToken(token) {
 }
 
 // =========================================================================
-// ROBUST B1 COUNTING – exact match in correct app/context
+// Get B1 classid from database config
+// =========================================================================
+async function getB1ClassId() {
+  try {
+    const result = await pool.query('SELECT value FROM app_config WHERE key = $1', ['b1_classid']);
+    if (result.rows.length > 0) {
+      return result.rows[0].value;
+    }
+    console.log('B1 classid not found in app_config, using fallback: 515054177');
+    return '515054177';
+  } catch (err) {
+    console.error('Error fetching B1 classid from DB:', err.message);
+    return '515054177';
+  }
+}
+
+// =========================================================================
+// B1 COUNTING – uses classid from database config
 // =========================================================================
 async function countB1Emote(steamId, retryCount = 0) {
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 1000;
-
+  
+  const B1_CLASSID = await getB1ClassId();
   const appId = '245070';
   const contextId = '1';
-  const targetName = '245070-:B1:'; // exact market hash name
-
+  
   let totalCount = 0;
   let startAssetId = null;
   let more = true;
-
+  
+  console.log(`Counting B1 emotes for ${steamId} using classid ${B1_CLASSID} in app ${appId}/context ${contextId}`);
+  
   while (more) {
-    let url;
-    if (STEAM_API_KEY) {
-      url = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=${appId}&contextid=${contextId}&count=5000`;
-      if (startAssetId) url += `&start_assetid=${startAssetId}`;
-    } else {
-      url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/`;
-      if (startAssetId) url += `?start_assetid=${startAssetId}`;
-    }
-
-    const logUrl = STEAM_API_KEY ? url.replace(STEAM_API_KEY, '***KEY***') : url;
-    console.log(`Fetching B1 inventory: ${logUrl}`);
+    const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
+    
+    console.log(`Fetching: ${url}`);
     const res = await fetch(url);
+    
     if (!res.ok) {
-      let errorText = '';
-      try { errorText = await res.text(); } catch(e) {}
-      console.log(`  -> HTTP ${res.status}. Response: ${errorText.slice(0, 200)}`);
+      console.log(`  -> HTTP ${res.status} – skipping`);
       if (retryCount < MAX_RETRIES) {
         console.log(`Retrying (${retryCount+1}/${MAX_RETRIES})...`);
         await new Promise(r => setTimeout(r, RETRY_DELAY));
@@ -126,40 +136,31 @@ async function countB1Emote(steamId, retryCount = 0) {
       }
       return 0;
     }
-
+    
     const data = await res.json();
-    if (!data.assets || !data.descriptions) {
-      console.log(`  -> No assets/descriptions.`);
+    if (!data.assets || !data.assets.length) {
+      console.log(`  -> No assets found`);
       break;
     }
-
-    // Find exact match
-    const targetDesc = data.descriptions.find(desc => desc.market_hash_name === targetName);
-    if (!targetDesc) {
-      console.log(`  -> No description with name "${targetName}".`);
-      const sampleNames = data.descriptions.slice(0, 5).map(d => d.market_hash_name).join(', ');
-      console.log(`  -> Sample market hash names: ${sampleNames}`);
-      if (!startAssetId) return 0;
-      break;
-    }
-
-    const targetClassId = targetDesc.classid;
-    let ctxCount = 0;
+    
+    let pageCount = 0;
     for (const asset of data.assets) {
-      if (asset.classid === targetClassId) {
+      if (asset.classid === B1_CLASSID) {
         const amount = parseInt(asset.amount) || 1;
-        ctxCount += amount;
+        pageCount += amount;
+        console.log(`  -> Found B1 with amount ${amount} (assetid: ${asset.assetid})`);
       }
     }
-
-    console.log(`  -> Found ${ctxCount} B1 items (classid ${targetClassId}) on this page.`);
-    totalCount += ctxCount;
-
+    
+    console.log(`  -> Found ${pageCount} B1 items on this page`);
+    totalCount += pageCount;
+    
     more = data.more === 1;
     if (more) startAssetId = data.last_assetid;
     else startAssetId = null;
   }
-
+  
+  console.log(`Total B1 count for ${steamId}: ${totalCount}`);
   return totalCount;
 }
 
@@ -176,14 +177,6 @@ async function refreshB1Count(steamId) {
     console.error(`Failed to refresh B1 count for ${steamId}:`, err.message);
   }
 }
-
-// Admin endpoint to manually set B1 count (fallback)
-app.post('/api/private/set-b1', requireApiKey, async (req, res) => {
-  const { steam_id, count } = req.body;
-  if (!steam_id || typeof count !== 'number') return res.status(400).json({ error: 'Invalid parameters' });
-  await pool.query('UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2', [count, steam_id]);
-  res.json({ success: true });
-});
 
 // =========================================================================
 // AUTH ROUTES
@@ -571,6 +564,33 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
     res.status(500).json({ error: 'Failed to deduct balance' });
   } finally {
     client.release();
+  }
+});
+
+// Admin endpoint to manually set B1 count (fallback)
+app.post('/api/private/set-b1', requireApiKey, async (req, res) => {
+  const { steam_id, count } = req.body;
+  if (!steam_id || typeof count !== 'number') return res.status(400).json({ error: 'Invalid parameters' });
+  await pool.query('UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2', [count, steam_id]);
+  res.json({ success: true });
+});
+
+// Admin endpoint to update B1 classid in config
+app.post('/api/private/set-b1-classid', requireApiKey, async (req, res) => {
+  const { classid } = req.body;
+  if (!classid) return res.status(400).json({ error: 'Missing classid' });
+  
+  try {
+    await pool.query(
+      `INSERT INTO app_config (key, value, description) 
+       VALUES ('b1_classid', $1, 'ClassID for the :B1: Steam emote')
+       ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`,
+      [classid]
+    );
+    res.json({ success: true, classid });
+  } catch (err) {
+    console.error('Failed to update B1 classid:', err);
+    res.status(500).json({ error: err.message });
   }
 });
 
