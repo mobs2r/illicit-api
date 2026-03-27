@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const app = express();
 
 app.use(cors({
-  origin: ['https://illicit.page', 'https://www.illicit.page', 'https://crab.quest', 'http://localhost:3000', 'http://localhost:5500'],
+  origin: ['https://illicit.page', 'https://www.illicit.page', 'https://crab.quest', 'https://mmm.page', 'http://localhost:3000', 'http://localhost:5500'],
   credentials: true
 }));
 
@@ -211,7 +211,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       return res.json({ count: 0, steamId: steamId, error: 'No Steam API key' });
     }
     
-    const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6&l=english&count=5000`;
+    const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6`;
     const response = await fetch(apiUrl);
     
     if (!response.ok) {
@@ -298,6 +298,130 @@ app.post('/api/game/send', async (req, res) => {
     client.release();
   }
 });
+
+// ============================================================
+// DAILY SPIN ENDPOINTS
+// ============================================================
+
+// Check if user can spin
+app.get('/api/game/daily-spin', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1] || req.query.token;
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  try {
+    const spinRecord = await pool.query(
+      'SELECT last_spin FROM daily_spins WHERE steam_id = $1',
+      [steamId]
+    );
+    
+    const now = new Date();
+    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
+    const canSpin = !lastSpin || (now - lastSpin) >= 24 * 60 * 60 * 1000;
+    
+    res.json({ canSpin: canSpin, lastSpin: lastSpin });
+  } catch (err) {
+    console.error('Daily spin check error:', err);
+    res.status(500).json({ error: 'Failed to check spin status' });
+  }
+});
+
+// Perform daily spin
+app.post('/api/game/daily-spin', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const spinRecord = await client.query(
+      'SELECT last_spin, spin_count, total_won FROM daily_spins WHERE steam_id = $1 FOR UPDATE',
+      [steamId]
+    );
+    
+    const now = new Date();
+    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
+    const canSpin = !lastSpin || (now - lastSpin) >= 24 * 60 * 60 * 1000;
+    
+    if (!canSpin) {
+      const nextSpin = new Date(lastSpin.getTime() + 24 * 60 * 60 * 1000);
+      return res.status(429).json({ 
+        error: 'Already spun today', 
+        nextSpin: nextSpin.toISOString(),
+        canSpin: false
+      });
+    }
+    
+    const minReward = 10;
+    const maxReward = 500;
+    const reward = Math.floor(Math.random() * (maxReward - minReward + 1) + minReward);
+    const isJackpot = Math.random() < 0.01;
+    const finalReward = isJackpot ? reward * 5 : reward;
+    
+    const player = await client.query(
+      'SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE',
+      [steamId]
+    );
+    if (player.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steamId]);
+      player.rows.push({ balance: 0 });
+    }
+    
+    const newBalance = parseFloat(player.rows[0].balance) + finalReward;
+    await client.query(
+      'UPDATE players SET balance = $1 WHERE steam_id = $2',
+      [newBalance, steamId]
+    );
+    
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [steamId, finalReward, 'daily_spin']
+    );
+    
+    const newSpinCount = (spinRecord.rows[0]?.spin_count || 0) + 1;
+    const newTotalWon = (spinRecord.rows[0]?.total_won || 0) + finalReward;
+    
+    await client.query(`
+      INSERT INTO daily_spins (steam_id, last_spin, spin_count, total_won)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (steam_id) DO UPDATE SET
+        last_spin = EXCLUDED.last_spin,
+        spin_count = EXCLUDED.spin_count,
+        total_won = EXCLUDED.total_won
+    `, [steamId, now, newSpinCount, newTotalWon]);
+    
+    await client.query('COMMIT');
+    
+    res.json({ 
+      success: true, 
+      reward: finalReward,
+      isJackpot: isJackpot,
+      newBalance: newBalance,
+      message: isJackpot ? `JACKPOT! You won ${finalReward} coins!` : `You won ${finalReward} coins!`
+    });
+    
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Daily spin error:', err);
+    res.status(500).json({ error: 'Failed to process spin' });
+  } finally {
+    client.release();
+  }
+});
+
+// ============================================================
+// ADMIN ENDPOINTS
+// ============================================================
 
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
