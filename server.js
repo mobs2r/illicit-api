@@ -87,58 +87,104 @@ async function getUserFromToken(token) {
 }
 
 // =========================================================================
-// NEW ROBUST B1 COUNTING FUNCTION
+// ROBUST B1 COUNTING WITH PAGINATION
 // =========================================================================
-async function countB1Emote(steamId, bypassCache = false) {
-  // Possible inventory contexts (appid / contextid)
+async function countB1Emote(steamId, retryCount = 0) {
+  const MAX_RETRIES = 3;
+  const RETRY_DELAY = 1000;
+
+  // All possible inventory contexts (appid / contextid)
   const contexts = [
-    { appId: '753', contextId: '6' },     // main Steam inventory
-    { appId: '753', contextId: '1' },     // older event inventory
-    { appId: '753', contextId: '3' },     // another common context
-    { appId: '245070', contextId: '1' }   // Summer Getaway event
+    { appId: '753', contextId: '6' },    // main Steam inventory
+    { appId: '753', contextId: '1' },    // older event inventory
+    { appId: '753', contextId: '3' },    // another common context
+    { appId: '753', contextId: '4' },
+    { appId: '753', contextId: '5' },
+    { appId: '245070', contextId: '1' }  // Summer Getaway event
   ];
 
-  // Possible market hash names (the exact string in the inventory)
+  // Possible market hash names
   const possibleNames = [':B1:', '245070-:B1:', '753-:B1:', 'B1'];
 
   let totalCount = 0;
 
-  for (const ctx of contexts) {
-    const url = `https://steamcommunity.com/inventory/${steamId}/${ctx.appId}/${ctx.contextId}/`;
-    console.log(`Checking ${url}`);
-    try {
+  // Helper to fetch all pages for a given context
+  async function fetchAllAssets(appId, contextId) {
+    let allAssets = [];
+    let allDescriptions = [];
+    let startAssetId = null;
+    let more = true;
+
+    while (more) {
+      let url;
+      if (STEAM_API_KEY) {
+        // Web API
+        let params = `key=${STEAM_API_KEY}&steamid=${steamId}&appid=${appId}&contextid=${contextId}&count=5000`;
+        if (startAssetId) params += `&start_assetid=${startAssetId}`;
+        url = `https://api.steampowered.com/IEconService/GetInventory/v1/?${params}`;
+      } else {
+        // Community fallback
+        url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/`;
+        if (startAssetId) url += `?start_assetid=${startAssetId}`;
+      }
+
+      console.log(`Fetching ${appId}/${contextId} page (start_assetid: ${startAssetId || 'none'})`);
       const res = await fetch(url);
       if (!res.ok) {
-        console.log(`  -> HTTP ${res.status} – skipping`);
-        continue;
+        console.log(`  -> HTTP ${res.status} – skipping context`);
+        break;
       }
 
       const data = await res.json();
       if (!data.assets || !data.descriptions) {
-        console.log(`  -> No assets/descriptions, skipping`);
-        continue;
+        console.log(`  -> No assets/descriptions – skipping context`);
+        break;
       }
 
-      // 1) Try to find a description matching any of the possible names
+      allAssets.push(...data.assets);
+      allDescriptions.push(...data.descriptions);
+
+      // Determine if there are more items
+      if (STEAM_API_KEY) {
+        // Web API returns 'more' and 'last_assetid'
+        more = data.more === 1;
+        if (more) startAssetId = data.last_assetid;
+        else startAssetId = null;
+      } else {
+        // Community endpoint returns 'more' and 'last_assetid'
+        more = data.more === 1;
+        if (more) startAssetId = data.last_assetid;
+        else startAssetId = null;
+      }
+    }
+
+    return { assets: allAssets, descriptions: allDescriptions };
+  }
+
+  for (const ctx of contexts) {
+    try {
+      const { assets, descriptions } = await fetchAllAssets(ctx.appId, ctx.contextId);
+      if (assets.length === 0) continue;
+
+      // Find description matching any possible name
       let targetDesc = null;
       for (const name of possibleNames) {
-        targetDesc = data.descriptions.find(desc => desc.market_hash_name === name);
+        targetDesc = descriptions.find(desc =>
+          desc.market_hash_name && desc.market_hash_name.toLowerCase().includes(name.toLowerCase())
+        );
         if (targetDesc) break;
       }
 
       if (!targetDesc) {
-        console.log(`  -> No description with name ${possibleNames.join(' or ')}`);
+        const sampleNames = descriptions.slice(0, 5).map(d => d.market_hash_name).join(', ');
+        console.log(`  -> No matching description in ${ctx.appId}/${ctx.contextId}. Sample names: ${sampleNames}`);
         continue;
       }
 
       const targetClassId = targetDesc.classid;
-      const targetInstanceId = targetDesc.instanceid;
-
-      // 2) Sum amounts of all assets with matching classid (ignore instanceid if needed)
       let ctxCount = 0;
-      for (const asset of data.assets) {
+      for (const asset of assets) {
         if (asset.classid === targetClassId) {
-          // Use amount, default 1 if missing
           const amount = parseInt(asset.amount) || 1;
           ctxCount += amount;
         }
@@ -147,20 +193,27 @@ async function countB1Emote(steamId, bypassCache = false) {
       console.log(`  -> Found ${ctxCount} B1 items in ${ctx.appId}/${ctx.contextId} (classid ${targetClassId})`);
       totalCount += ctxCount;
     } catch (err) {
-      console.error(`Error fetching ${ctx.appId}/${ctx.contextId}:`, err.message);
+      console.error(`Error processing ${ctx.appId}/${ctx.contextId}:`, err.message);
     }
+  }
+
+  // If totalCount is 0 and we haven't retried too many times, try again after a delay
+  if (totalCount === 0 && retryCount < MAX_RETRIES) {
+    console.log(`Retrying B1 count for ${steamId} (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+    return countB1Emote(steamId, retryCount + 1);
   }
 
   return totalCount;
 }
 
 // =========================================================================
-// Refresh B1 count for a user
+// Refresh B1 count for a user (used after login)
 // =========================================================================
 async function refreshB1Count(steamId) {
   if (!dbConnected) return;
   try {
-    const count = await countB1Emote(steamId, true); // bypass cache
+    const count = await countB1Emote(steamId);
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
       [count, steamId]
@@ -193,7 +246,8 @@ app.get('/auth/steam/callback',
         [token, steamId]
       );
 
-      refreshB1Count(steamId); // fire-and-forget
+      // Fire-and-forget B1 refresh
+      refreshB1Count(steamId);
 
       res.redirect(`${FRONTEND_URL}?token=${token}`);
     } catch (error) {
@@ -329,23 +383,177 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
 });
 
 // =========================================================================
-// GAME ENDPOINTS (unchanged)
+// GAME ENDPOINTS (Send Coins, Daily Spin)
 // =========================================================================
 app.post('/api/game/send', async (req, res) => {
-  // ... keep your existing send logic ...
-  // (I'm omitting it here for brevity, but include it from your original server.js)
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const senderSteamId = await getUserFromToken(token);
+  if (!senderSteamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  const { recipientSteamId, amount } = req.body;
+  if (!recipientSteamId || !amount || amount <= 0) {
+    return res.status(400).json({ error: 'Invalid recipient or amount' });
+  }
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const sender = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [senderSteamId]);
+    if (sender.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [senderSteamId]);
+      sender.rows.push({ balance: 0 });
+    }
+    
+    const senderNewBalance = parseFloat(sender.rows[0].balance) - amount;
+    if (senderNewBalance < 0) throw new Error('Insufficient balance');
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [senderNewBalance, senderSteamId]);
+    
+    const recipient = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [recipientSteamId]);
+    let recipientNewBalance;
+    if (recipient.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [recipientSteamId]);
+      recipientNewBalance = amount;
+    } else {
+      recipientNewBalance = parseFloat(recipient.rows[0].balance) + amount;
+    }
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [recipientNewBalance, recipientSteamId]);
+    
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [senderSteamId, -amount, 'user_transfer']);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [recipientSteamId, amount, 'user_transfer']);
+    
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: senderNewBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    res.status(500).json({ error: 'Failed to send coins' });
+  } finally {
+    client.release();
+  }
 });
 
+// Daily Spin endpoints
 app.get('/api/game/daily-spin', async (req, res) => {
-  // ... keep your existing spin check logic ...
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1] || req.query.token;
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  try {
+    const spinRecord = await pool.query(
+      'SELECT last_spin FROM daily_spins WHERE steam_id = $1',
+      [steamId]
+    );
+    
+    const now = new Date();
+    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
+    const canSpin = !lastSpin || (now - lastSpin) >= 24 * 60 * 60 * 1000;
+    
+    res.json({ canSpin: canSpin, lastSpin: lastSpin });
+  } catch (err) {
+    console.error('Daily spin check error:', err);
+    res.status(500).json({ error: 'Failed to check spin status' });
+  }
 });
 
 app.post('/api/game/daily-spin', async (req, res) => {
-  // ... keep your existing spin logic ...
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const spinRecord = await client.query(
+      'SELECT last_spin, spin_count, total_won FROM daily_spins WHERE steam_id = $1 FOR UPDATE',
+      [steamId]
+    );
+    
+    const now = new Date();
+    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
+    const canSpin = !lastSpin || (now - lastSpin) >= 24 * 60 * 60 * 1000;
+    
+    if (!canSpin) {
+      const nextSpin = new Date(lastSpin.getTime() + 24 * 60 * 60 * 1000);
+      return res.status(429).json({ 
+        error: 'Already spun today', 
+        nextSpin: nextSpin.toISOString(),
+        canSpin: false
+      });
+    }
+    
+    const minReward = 10;
+    const maxReward = 500;
+    const reward = Math.floor(Math.random() * (maxReward - minReward + 1) + minReward);
+    const isJackpot = Math.random() < 0.01;
+    const finalReward = isJackpot ? reward * 5 : reward;
+    
+    const player = await client.query(
+      'SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE',
+      [steamId]
+    );
+    if (player.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steamId]);
+      player.rows.push({ balance: 0 });
+    }
+    
+    const newBalance = parseFloat(player.rows[0].balance) + finalReward;
+    await client.query(
+      'UPDATE players SET balance = $1 WHERE steam_id = $2',
+      [newBalance, steamId]
+    );
+    
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [steamId, finalReward, 'daily_spin']
+    );
+    
+    const newSpinCount = (spinRecord.rows[0]?.spin_count || 0) + 1;
+    const newTotalWon = (spinRecord.rows[0]?.total_won || 0) + finalReward;
+    
+    await client.query(`
+      INSERT INTO daily_spins (steam_id, last_spin, spin_count, total_won)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (steam_id) DO UPDATE SET
+        last_spin = EXCLUDED.last_spin,
+        spin_count = EXCLUDED.spin_count,
+        total_won = EXCLUDED.total_won
+    `, [steamId, now, newSpinCount, newTotalWon]);
+    
+    await client.query('COMMIT');
+    
+    res.json({ 
+      success: true, 
+      reward: finalReward,
+      isJackpot: isJackpot,
+      newBalance: newBalance,
+      message: isJackpot ? `JACKPOT! You won ${finalReward} coins!` : `You won ${finalReward} coins!`
+    });
+    
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Daily spin error:', err);
+    res.status(500).json({ error: 'Failed to process spin' });
+  } finally {
+    client.release();
+  }
 });
 
 // =========================================================================
-// PRIVATE ADMIN ENDPOINTS (unchanged)
+// PRIVATE ADMIN ENDPOINTS
 // =========================================================================
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
@@ -354,11 +562,57 @@ function requireApiKey(req, res, next) {
 }
 
 app.post('/api/private/add', requireApiKey, async (req, res) => {
-  // ... keep your existing add logic ...
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const { steam_id, amount, reason } = req.body;
+  if (!steam_id || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid parameters' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steam_id]);
+    if (player.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steam_id]);
+      player.rows.push({ balance: 0 });
+    }
+    const newBalance = parseFloat(player.rows[0].balance) + amount;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, amount, reason || 'admin_add']);
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Failed to add balance' });
+  } finally {
+    client.release();
+  }
 });
 
 app.post('/api/private/deduct', requireApiKey, async (req, res) => {
-  // ... keep your existing deduct logic ...
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const { steam_id, amount, reason } = req.body;
+  if (!steam_id || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid parameters' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steam_id]);
+    if (player.rows.length === 0) {
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steam_id]);
+      player.rows.push({ balance: 0 });
+    }
+    const newBalance = parseFloat(player.rows[0].balance) - amount;
+    if (newBalance < 0) throw new Error('Insufficient balance');
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, -amount, reason || 'admin_deduct']);
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    res.status(500).json({ error: 'Failed to deduct balance' });
+  } finally {
+    client.release();
+  }
 });
 
 // =========================================================================
