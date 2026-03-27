@@ -17,7 +17,7 @@ app.use(express.json());
 
 const {
   DATABASE_URL,
-  STEAM_API_KEY,
+  STEAM_API_KEY,            // keep for auth, but not used for B1 inventory
   STEAM_CALLBACK_URL,
   STEAM_REALM,
   FRONTEND_URL = 'https://illicit.page',
@@ -179,6 +179,9 @@ app.get('/api/public/global-stats', async (req, res) => {
   }
 });
 
+// ============================================================
+// UPDATED B1 COUNT ENDPOINT – uses community inventory (no API key)
+// ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
@@ -186,6 +189,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   try {
     console.log(`Fetching B1 count for Steam ID: ${steamId}`);
     
+    // Check cache first
     if (dbConnected) {
       const cachedResult = await pool.query(
         'SELECT b1_count, b1_last_synced FROM players WHERE steam_id = $1',
@@ -207,32 +211,30 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       }
     }
     
-    if (!STEAM_API_KEY) {
-      console.log('No Steam API key provided');
-      return res.json({ count: 0, steamId: steamId, error: 'No Steam API key' });
-    }
-    
-    const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6`;
-    console.log(`Calling Steam API...`);
-    const response = await fetch(apiUrl);
+    // Use community inventory endpoint (no API key required)
+    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
+    console.log(`Fetching from community URL: ${communityUrl}`);
+    const response = await fetch(communityUrl);
     
     if (!response.ok) {
-      console.log(`Steam API returned ${response.status} for ${steamId}`);
+      console.log(`Community inventory returned ${response.status} for ${steamId}`);
+      // Return cached count or 0
       if (dbConnected) {
         const cachedResult = await pool.query('SELECT b1_count FROM players WHERE steam_id = $1', [steamId]);
         return res.json({ count: parseInt(cachedResult.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
       }
-      return res.json({ count: 0, steamId: steamId, error: 'Steam API unavailable' });
+      return res.json({ count: 0, steamId: steamId, error: 'Inventory unavailable' });
     }
     
     const data = await response.json();
     let count = 0;
     
-    if (data.result && data.result.success && data.result.assets) {
-      count = data.result.assets.filter(asset => asset.market_hash_name === ':B1:').length;
+    if (data.assets && Array.isArray(data.assets)) {
+      count = data.assets.filter(asset => asset.market_hash_name === ':B1:').length;
       console.log(`Found ${count} B1 emotes for ${steamId}`);
     }
     
+    // Update database
     if (dbConnected) {
       await pool.query(`
         UPDATE players 
@@ -245,7 +247,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err.message);
-    // Always return a valid JSON response with count 0
+    // Always return a valid response
     res.status(200).json({ count: 0, steamId: steamId, error: err.message });
   }
 });
@@ -302,7 +304,9 @@ app.post('/api/game/send', async (req, res) => {
   }
 });
 
-// Daily Spin
+// ============================================================
+// DAILY SPIN (same as before)
+// ============================================================
 app.get('/api/game/daily-spin', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
