@@ -289,6 +289,9 @@ app.get('/api/public/balance/:steamId', async (req, res) => {
   }
 });
 
+// ============================================================
+// FIXED B1 COUNT ENDPOINT - Uses correct Steam inventory URL
+// ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
@@ -316,7 +319,10 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       });
     }
     
-    const inventoryUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/?l=english&count=5000`;
+    // The :B1: emote is in Steam Community inventory (app 753) with context 6 (emoticons)
+    const inventoryUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/?l=english&count=5000`;
+    
+    console.log(`Fetching from: ${inventoryUrl}`);
     const invRes = await fetch(inventoryUrl);
     
     if (!invRes.ok) {
@@ -339,11 +345,25 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       console.log(`Found ${count} B1 emotes for ${steamId}`);
     }
     
+    if (invData.success && invData.descriptions && Array.isArray(invData.descriptions)) {
+      const descCount = invData.descriptions.filter(desc => desc.market_hash_name === ':B1:').length;
+      if (descCount > count) count = descCount;
+    }
+    
     await pool.query(`
       UPDATE players 
       SET b1_count = $1, b1_last_synced = NOW()
       WHERE steam_id = $2
     `, [count, steamId]);
+    
+    await pool.query(`
+      INSERT INTO b1_collectors (steam_id, username, b1_count, last_synced)
+      VALUES ($1, (SELECT username FROM players WHERE steam_id = $1), $2, NOW())
+      ON CONFLICT (steam_id) DO UPDATE SET
+        b1_count = EXCLUDED.b1_count,
+        last_synced = NOW(),
+        updated_at = NOW()
+    `, [steamId, count]);
     
     res.json({ 
       count: count,
@@ -603,7 +623,7 @@ app.post('/api/private/update-all-b1', requireApiKey, async (req, res) => {
     
     for (const player of players.rows) {
       try {
-        const inventoryUrl = `https://steamcommunity.com/inventory/${player.steam_id}/245070/1/?l=english&count=5000`;
+        const inventoryUrl = `https://steamcommunity.com/inventory/${player.steam_id}/753/6/?l=english&count=5000`;
         const invRes = await fetch(inventoryUrl);
         
         if (invRes.ok) {
