@@ -41,12 +41,16 @@ const pool = new Pool({
 
 pool.on('error', (err) => console.error('Database error:', err.message));
 
-pool.connect((err, client, release) => {
+pool.connect(async (err, client, release) => {
   if (err) {
     console.error('❌ Database connection failed:', err.message);
   } else {
     dbConnected = true;
     console.log('✅ Database connected successfully');
+    // Ensure avatar column exists
+    try {
+      await client.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS avatar TEXT`);
+    } catch(e) { console.log('Avatar column check:', e.message); }
     release();
   }
 });
@@ -70,7 +74,9 @@ passport.use(new SteamStrategy({
   apiKey: STEAM_API_KEY
 }, (identifier, profile, done) => {
   const steamId = identifier.split('/').pop();
-  return done(null, { steamId, username: profile.displayName });
+  // The profile object contains the avatar URLs
+  const avatar = profile._json.avatarfull || profile._json.avatar || '';
+  return done(null, { steamId, username: profile.displayName, avatar });
 }));
 
 async function getUserFromToken(token) {
@@ -126,7 +132,9 @@ async function countB1Emote(steamId, retryCount = 0) {
         if (startAssetId) url += `?start_assetid=${startAssetId}`;
       }
 
-      console.log(`Fetching: ${url}`);
+      // Log sanitized URL (hide API key)
+      const logUrl = STEAM_API_KEY ? url.replace(STEAM_API_KEY, '***KEY***') : url;
+      console.log(`Fetching: ${logUrl}`);
       const res = await fetch(url);
       if (!res.ok) {
         let errorText = '';
@@ -226,12 +234,13 @@ app.get('/auth/steam/callback',
   async (req, res) => {
     if (!dbConnected) return res.redirect(`${FRONTEND_URL}/?error=database_not_connected`);
     try {
-      const { steamId, username } = req.user;
+      const { steamId, username, avatar } = req.user;
       const token = crypto.randomBytes(48).toString('hex');
 
       await pool.query(
-        'INSERT INTO players (steam_id, username) VALUES ($1, $2) ON CONFLICT (steam_id) DO UPDATE SET username = EXCLUDED.username',
-        [steamId, username]
+        `INSERT INTO players (steam_id, username, avatar) VALUES ($1, $2, $3) 
+         ON CONFLICT (steam_id) DO UPDATE SET username = EXCLUDED.username, avatar = EXCLUDED.avatar`,
+        [steamId, username, avatar]
       );
       await pool.query(
         'INSERT INTO web_sessions (token, steam_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (steam_id) DO UPDATE SET token = $1, created_at = NOW()',
@@ -259,11 +268,12 @@ app.get('/api/me', async (req, res) => {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
 
   try {
-    const player = await pool.query('SELECT username, balance FROM players WHERE steam_id = $1', [steamId]);
+    const player = await pool.query('SELECT username, balance, avatar FROM players WHERE steam_id = $1', [steamId]);
     res.json({
       steamId: steamId,
       username: player.rows[0]?.username || 'Steam User',
-      balance: parseFloat(player.rows[0]?.balance) || 0
+      balance: parseFloat(player.rows[0]?.balance) || 0,
+      avatar: player.rows[0]?.avatar || ''
     });
   } catch (err) {
     res.status(500).json({ error: 'Database error' });
@@ -375,7 +385,23 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
 });
 
 // =========================================================================
-// GAME ENDPOINTS (Send Coins, Daily Spin)
+// DEBUG ENDPOINT – to inspect inventory (protected by API key)
+// =========================================================================
+app.get('/api/debug/inventory/:steamId/:appId/:contextId', requireApiKey, async (req, res) => {
+  const { steamId, appId, contextId } = req.params;
+  if (!STEAM_API_KEY) return res.status(400).json({ error: 'No Steam API key set' });
+  try {
+    const url = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=${appId}&contextid=${contextId}&count=5000`;
+    const response = await fetch(url);
+    const data = await response.json();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// =========================================================================
+// GAME ENDPOINTS (Send Coins, Daily Spin) – unchanged
 // =========================================================================
 app.post('/api/game/send', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
