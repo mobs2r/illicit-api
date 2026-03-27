@@ -290,7 +290,7 @@ app.get('/api/public/balance/:steamId', async (req, res) => {
 });
 
 // ============================================================
-// FIXED B1 COUNT ENDPOINT - Uses correct Steam inventory URL
+// B1 COUNT ENDPOINT - Uses Steam Web API (reliable)
 // ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
@@ -299,6 +299,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   try {
     console.log(`Fetching B1 count for Steam ID: ${steamId}`);
     
+    // Check cache first
     const cachedResult = await pool.query(
       'SELECT b1_count, b1_last_synced FROM players WHERE steam_id = $1',
       [steamId]
@@ -319,43 +320,56 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       });
     }
     
-    // The :B1: emote is in Steam Community inventory (app 753) with context 6 (emoticons)
-    const inventoryUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/?l=english&count=5000`;
+    // Use Steam Web API to get inventory
+    // App ID 753 = Steam Community, Context ID 6 = Emoticons
+    const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6&l=english&count=5000`;
     
-    console.log(`Fetching from: ${inventoryUrl}`);
-    const invRes = await fetch(inventoryUrl);
+    console.log(`Calling Steam API: ${apiUrl.replace(STEAM_API_KEY, 'HIDDEN')}`);
+    const response = await fetch(apiUrl);
     
-    if (!invRes.ok) {
-      console.log(`Failed to fetch inventory for ${steamId}: HTTP ${invRes.status}`);
+    if (!response.ok) {
+      console.log(`Steam API returned ${response.status} for ${steamId}`);
       const cachedCount = cachedResult.rows[0]?.b1_count || 0;
       return res.json({ 
         count: cachedCount, 
         steamId: steamId,
         cached: true,
-        error: 'Steam inventory unavailable, using cached data',
+        error: 'Steam API unavailable, using cached data',
         success: true 
       });
     }
     
-    const invData = await invRes.json();
+    const data = await response.json();
     let count = 0;
     
-    if (invData.success && invData.assets && Array.isArray(invData.assets)) {
-      count = invData.assets.filter(asset => asset.market_hash_name === ':B1:').length;
+    if (data.result && data.result.success && data.result.assets) {
+      // Count :B1: emotes
+      count = data.result.assets.filter(asset => asset.market_hash_name === ':B1:').length;
       console.log(`Found ${count} B1 emotes for ${steamId}`);
+    } else if (data.result && !data.result.success) {
+      // Check for error (usually private inventory)
+      const errorMsg = data.result.error || 'Unknown error';
+      console.log(`Steam API error for ${steamId}: ${errorMsg}`);
+      
+      if (errorMsg === 'Profile is not public' || errorMsg === 'The profile is private') {
+        return res.json({ 
+          count: 0, 
+          steamId: steamId,
+          cached: false,
+          error: 'Profile is private. Please set your Steam profile to public.',
+          success: false 
+        });
+      }
     }
     
-    if (invData.success && invData.descriptions && Array.isArray(invData.descriptions)) {
-      const descCount = invData.descriptions.filter(desc => desc.market_hash_name === ':B1:').length;
-      if (descCount > count) count = descCount;
-    }
-    
+    // Update database with new count
     await pool.query(`
       UPDATE players 
       SET b1_count = $1, b1_last_synced = NOW()
       WHERE steam_id = $2
     `, [count, steamId]);
     
+    // Update b1_collectors table for compatibility
     await pool.query(`
       INSERT INTO b1_collectors (steam_id, username, b1_count, last_synced)
       VALUES ($1, (SELECT username FROM players WHERE steam_id = $1), $2, NOW())
@@ -374,7 +388,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err);
-    res.status(500).json({ error: 'Failed to fetch inventory', count: 0 });
+    res.status(500).json({ error: 'Failed to fetch inventory', count: 0, success: false });
   }
 });
 
@@ -623,15 +637,15 @@ app.post('/api/private/update-all-b1', requireApiKey, async (req, res) => {
     
     for (const player of players.rows) {
       try {
-        const inventoryUrl = `https://steamcommunity.com/inventory/${player.steam_id}/753/6/?l=english&count=5000`;
-        const invRes = await fetch(inventoryUrl);
+        const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${player.steam_id}&appid=753&contextid=6&l=english&count=5000`;
+        const response = await fetch(apiUrl);
         
-        if (invRes.ok) {
-          const invData = await invRes.json();
+        if (response.ok) {
+          const data = await response.json();
           let count = 0;
           
-          if (invData.success && invData.assets) {
-            count = invData.assets.filter(asset => asset.market_hash_name === ':B1:').length;
+          if (data.result && data.result.success && data.result.assets) {
+            count = data.result.assets.filter(asset => asset.market_hash_name === ':B1:').length;
           }
           
           await pool.query(`
@@ -642,7 +656,7 @@ app.post('/api/private/update-all-b1', requireApiKey, async (req, res) => {
           
           results.push({ steam_id: player.steam_id, b1_count: count, success: true });
         } else {
-          results.push({ steam_id: player.steam_id, error: `HTTP ${invRes.status}`, success: false });
+          results.push({ steam_id: player.steam_id, error: `HTTP ${response.status}`, success: false });
         }
         
         await new Promise(resolve => setTimeout(resolve, 500));
