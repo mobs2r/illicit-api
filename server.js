@@ -87,7 +87,7 @@ async function getUserFromToken(token) {
 }
 
 // =========================================================================
-// ROBUST B1 COUNTING WITH PAGINATION
+// ROBUST B1 COUNTING – USING STEAM WEB API (with fallback)
 // =========================================================================
 async function countB1Emote(steamId, retryCount = 0) {
   const MAX_RETRIES = 3;
@@ -96,14 +96,14 @@ async function countB1Emote(steamId, retryCount = 0) {
   // All possible inventory contexts (appid / contextid)
   const contexts = [
     { appId: '753', contextId: '6' },    // main Steam inventory
-    { appId: '753', contextId: '1' },    // older event inventory
-    { appId: '753', contextId: '3' },    // another common context
-    { appId: '753', contextId: '4' },
+    { appId: '753', contextId: '1' },    // gifts/coupons
+    { appId: '753', contextId: '3' },    // older events
+    { appId: '753', contextId: '4' },    // another common
     { appId: '753', contextId: '5' },
     { appId: '245070', contextId: '1' }  // Summer Getaway event
   ];
 
-  // Possible market hash names
+  // Possible market hash names (the exact string in the inventory)
   const possibleNames = [':B1:', '245070-:B1:', '753-:B1:', 'B1'];
 
   let totalCount = 0;
@@ -117,21 +117,21 @@ async function countB1Emote(steamId, retryCount = 0) {
 
     while (more) {
       let url;
+      // Use Web API if key exists, otherwise fallback to community
       if (STEAM_API_KEY) {
-        // Web API
-        let params = `key=${STEAM_API_KEY}&steamid=${steamId}&appid=${appId}&contextid=${contextId}&count=5000`;
-        if (startAssetId) params += `&start_assetid=${startAssetId}`;
-        url = `https://api.steampowered.com/IEconService/GetInventory/v1/?${params}`;
+        url = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=${appId}&contextid=${contextId}&count=5000`;
+        if (startAssetId) url += `&start_assetid=${startAssetId}`;
       } else {
-        // Community fallback
         url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/`;
         if (startAssetId) url += `?start_assetid=${startAssetId}`;
       }
 
-      console.log(`Fetching ${appId}/${contextId} page (start_assetid: ${startAssetId || 'none'})`);
+      console.log(`Fetching: ${url}`);
       const res = await fetch(url);
       if (!res.ok) {
-        console.log(`  -> HTTP ${res.status} – skipping context`);
+        let errorText = '';
+        try { errorText = await res.text(); } catch(e) {}
+        console.log(`  -> HTTP ${res.status}. Response: ${errorText.slice(0, 200)}`);
         break;
       }
 
@@ -145,17 +145,9 @@ async function countB1Emote(steamId, retryCount = 0) {
       allDescriptions.push(...data.descriptions);
 
       // Determine if there are more items
-      if (STEAM_API_KEY) {
-        // Web API returns 'more' and 'last_assetid'
-        more = data.more === 1;
-        if (more) startAssetId = data.last_assetid;
-        else startAssetId = null;
-      } else {
-        // Community endpoint returns 'more' and 'last_assetid'
-        more = data.more === 1;
-        if (more) startAssetId = data.last_assetid;
-        else startAssetId = null;
-      }
+      more = data.more === 1;
+      if (more) startAssetId = data.last_assetid;
+      else startAssetId = null;
     }
 
     return { assets: allAssets, descriptions: allDescriptions };
@@ -166,7 +158,7 @@ async function countB1Emote(steamId, retryCount = 0) {
       const { assets, descriptions } = await fetchAllAssets(ctx.appId, ctx.contextId);
       if (assets.length === 0) continue;
 
-      // Find description matching any possible name
+      // Find description matching any possible name (case‑insensitive)
       let targetDesc = null;
       for (const name of possibleNames) {
         targetDesc = descriptions.find(desc =>
