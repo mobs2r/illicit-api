@@ -87,33 +87,57 @@ async function getUserFromToken(token) {
 }
 
 // ============================================================
-// Helper: Refresh B1 count for a user after login
+// NEW HELPER: Count total quantity of an item by market_hash_name
+// ============================================================
+async function countByMarketHashName(steamId, appId, contextId, targetName) {
+  const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return 0;
+
+    const data = await res.json();
+    if (!data.assets || !data.descriptions) return 0;
+
+    // Find the description that matches the market hash name
+    const targetDesc = data.descriptions.find(desc => desc.market_hash_name === targetName);
+    if (!targetDesc) return 0;
+
+    const targetClassId = targetDesc.classid;
+    const targetInstanceId = targetDesc.instanceid; // may be needed if the item uses specific instance
+
+    // Sum amounts of all assets with that classid (and instanceid if it matters)
+    let total = 0;
+    for (const asset of data.assets) {
+      if (asset.classid === targetClassId && asset.instanceid === targetInstanceId) {
+        total += parseInt(asset.amount) || 1; // amount is usually a string
+      }
+    }
+    return total;
+  } catch (err) {
+    console.error(`Error counting by market hash name for ${steamId}/${appId}/${contextId}:`, err.message);
+    return 0;
+  }
+}
+
+// ============================================================
+// Helper: Refresh B1 count for a user after login (uses market_hash_name)
 // ============================================================
 async function refreshB1Count(steamId) {
   if (!dbConnected) return;
-  const B1_CLASSID = '515054177';
+  const B1_NAME = ':B1:';
+
   try {
     let count = 0;
-    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
-    const communityRes = await fetch(communityUrl);
-    if (communityRes.ok) {
-      const data = await communityRes.json();
-      if (data.assets && Array.isArray(data.assets)) {
-        count = data.assets.filter(asset => asset.classid === B1_CLASSID).length;
-      }
-    }
+
+    // Try the main Steam inventory (app 753, context 6)
+    count = await countByMarketHashName(steamId, '753', '6', B1_NAME);
+
+    // If not found, try the Summer Getaway event inventory (app 245070, context 1)
     if (count === 0) {
-      const eventUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/`;
-      const eventRes = await fetch(eventUrl);
-      if (eventRes.ok) {
-        const eventData = await eventRes.json();
-        if (eventData.assets && Array.isArray(eventData.assets)) {
-          count = eventData.assets.filter(asset => 
-            asset.classid === B1_CLASSID || asset.market_hash_name === ':B1:'
-          ).length;
-        }
-      }
+      count = await countByMarketHashName(steamId, '245070', '1', B1_NAME);
     }
+
+    // Update database
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
       [count, steamId]
@@ -143,7 +167,7 @@ app.get('/auth/steam/callback',
         [token, steamId]
       );
       
-      // Fire-and-forget B1 refresh to ensure database has latest count
+      // Fire-and-forget B1 refresh
       refreshB1Count(steamId);
       
       res.redirect(`${FRONTEND_URL}?token=${token}`);
@@ -221,13 +245,13 @@ app.get('/api/public/global-stats', async (req, res) => {
 });
 
 // ============================================================
-// UPDATED B1 COUNT ENDPOINT – uses classid and both inventory contexts
+// UPDATED B1 COUNT ENDPOINT – uses market_hash_name, no hardcoded classid
 // ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
-  const B1_CLASSID = '515054177';
+  const B1_NAME = ':B1:';
 
   try {
     console.log(`Fetching B1 count for Steam ID: ${steamId}`);
@@ -254,35 +278,14 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
 
     let count = 0;
 
-    // Try the standard Steam Community inventory (app=753, context=6)
-    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
-    console.log(`Fetching from: ${communityUrl}`);
-    const communityRes = await fetch(communityUrl);
+    // Try main Steam inventory (app 753, context 6)
+    count = await countByMarketHashName(steamId, '753', '6', B1_NAME);
+    console.log(`Found ${count} B1 emotes for ${steamId} in 753/6`);
 
-    if (communityRes.ok) {
-      const data = await communityRes.json();
-      if (data.assets && Array.isArray(data.assets)) {
-        count = data.assets.filter(asset => asset.classid === B1_CLASSID).length;
-        console.log(`Found ${count} B1 emotes for ${steamId} in 753/6`);
-      }
-    } else {
-      console.log(`Failed to fetch 753/6: ${communityRes.status}`);
-    }
-
-    // If we didn't find any, fall back to the original event inventory (app=245070, context=1)
+    // If not found, try Summer Getaway event inventory (app 245070, context 1)
     if (count === 0) {
-      const eventUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/`;
-      console.log(`Trying event URL: ${eventUrl}`);
-      const eventRes = await fetch(eventUrl);
-      if (eventRes.ok) {
-        const eventData = await eventRes.json();
-        if (eventData.assets && Array.isArray(eventData.assets)) {
-          count = eventData.assets.filter(asset => 
-            asset.classid === B1_CLASSID || asset.market_hash_name === ':B1:'
-          ).length;
-          console.log(`Found ${count} B1 emotes for ${steamId} in 245070/1`);
-        }
-      }
+      count = await countByMarketHashName(steamId, '245070', '1', B1_NAME);
+      console.log(`Found ${count} B1 emotes for ${steamId} in 245070/1`);
     }
 
     // Update database
