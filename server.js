@@ -87,9 +87,9 @@ async function getUserFromToken(token) {
 }
 
 // ============================================================
-// NEW HELPER: Count total quantity of an item by market_hash_name
+// HELPER: Count total quantity of an item by multiple possible market hash names
 // ============================================================
-async function countByMarketHashName(steamId, appId, contextId, targetName) {
+async function countByMarketHashName(steamId, appId, contextId, possibleNames) {
   const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/`;
   try {
     const res = await fetch(url);
@@ -98,51 +98,52 @@ async function countByMarketHashName(steamId, appId, contextId, targetName) {
     const data = await res.json();
     if (!data.assets || !data.descriptions) return 0;
 
-    // Find the description that matches the market hash name
-    const targetDesc = data.descriptions.find(desc => desc.market_hash_name === targetName);
+    // Find any description that matches one of the possible names
+    const targetDesc = data.descriptions.find(desc =>
+      possibleNames.some(name => desc.market_hash_name === name)
+    );
     if (!targetDesc) return 0;
 
     const targetClassId = targetDesc.classid;
-    const targetInstanceId = targetDesc.instanceid; // may be needed if the item uses specific instance
+    const targetInstanceId = targetDesc.instanceid;
 
-    // Sum amounts of all assets with that classid (and instanceid if it matters)
     let total = 0;
     for (const asset of data.assets) {
       if (asset.classid === targetClassId && asset.instanceid === targetInstanceId) {
-        total += parseInt(asset.amount) || 1; // amount is usually a string
+        total += parseInt(asset.amount) || 1;
       }
     }
+    console.log(`Found ${total} in ${appId}/${contextId} (classid ${targetClassId})`);
     return total;
   } catch (err) {
-    console.error(`Error counting by market hash name for ${steamId}/${appId}/${contextId}:`, err.message);
+    console.error(`Error in ${appId}/${contextId}:`, err.message);
     return 0;
   }
 }
 
 // ============================================================
-// Helper: Refresh B1 count for a user after login (uses market_hash_name)
+// Helper: Refresh B1 count for a user after login (uses multiple names and contexts)
 // ============================================================
 async function refreshB1Count(steamId) {
   if (!dbConnected) return;
-  const B1_NAME = ':B1:';
+  const possibleNames = [':B1:', '245070-:B1:', '753-:B1:'];
+  const contexts = [
+    { appId: '753', contextId: '6' },      // main Steam inventory
+    { appId: '245070', contextId: '1' }    // Summer Getaway event inventory
+  ];
 
   try {
-    let count = 0;
-
-    // Try the main Steam inventory (app 753, context 6)
-    count = await countByMarketHashName(steamId, '753', '6', B1_NAME);
-
-    // If not found, try the Summer Getaway event inventory (app 245070, context 1)
-    if (count === 0) {
-      count = await countByMarketHashName(steamId, '245070', '1', B1_NAME);
+    let totalCount = 0;
+    for (const ctx of contexts) {
+      const count = await countByMarketHashName(steamId, ctx.appId, ctx.contextId, possibleNames);
+      totalCount += count;
     }
 
-    // Update database
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
-      [count, steamId]
+      [totalCount, steamId]
     );
-    console.log(`Refreshed B1 count for ${steamId}: ${count}`);
+    console.log(`Refreshed B1 count for ${steamId}: ${totalCount}`);
   } catch (err) {
     console.error(`Failed to refresh B1 count for ${steamId}:`, err.message);
   }
@@ -245,13 +246,17 @@ app.get('/api/public/global-stats', async (req, res) => {
 });
 
 // ============================================================
-// UPDATED B1 COUNT ENDPOINT – uses market_hash_name, no hardcoded classid
+// UPDATED B1 COUNT ENDPOINT – uses market hash name array and multiple contexts
 // ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
-  const B1_NAME = ':B1:';
+  const possibleNames = [':B1:', '245070-:B1:', '753-:B1:'];
+  const contexts = [
+    { appId: '753', contextId: '6' },
+    { appId: '245070', contextId: '1' }
+  ];
 
   try {
     console.log(`Fetching B1 count for Steam ID: ${steamId}`);
@@ -263,12 +268,12 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         [steamId]
       );
       const now = new Date();
-      const cacheAge = cachedResult.rows[0]?.b1_last_synced 
-        ? now - new Date(cachedResult.rows[0].b1_last_synced) 
+      const cacheAge = cachedResult.rows[0]?.b1_last_synced
+        ? now - new Date(cachedResult.rows[0].b1_last_synced)
         : Infinity;
       if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
         console.log(`Using cached B1 count for ${steamId}: ${cachedResult.rows[0].b1_count}`);
-        return res.json({ 
+        return res.json({
           count: parseInt(cachedResult.rows[0].b1_count) || 0,
           steamId: steamId,
           cached: true
@@ -276,28 +281,22 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       }
     }
 
-    let count = 0;
-
-    // Try main Steam inventory (app 753, context 6)
-    count = await countByMarketHashName(steamId, '753', '6', B1_NAME);
-    console.log(`Found ${count} B1 emotes for ${steamId} in 753/6`);
-
-    // If not found, try Summer Getaway event inventory (app 245070, context 1)
-    if (count === 0) {
-      count = await countByMarketHashName(steamId, '245070', '1', B1_NAME);
-      console.log(`Found ${count} B1 emotes for ${steamId} in 245070/1`);
+    let totalCount = 0;
+    for (const ctx of contexts) {
+      const count = await countByMarketHashName(steamId, ctx.appId, ctx.contextId, possibleNames);
+      totalCount += count;
     }
 
     // Update database
     if (dbConnected) {
       await pool.query(`
-        UPDATE players 
+        UPDATE players
         SET b1_count = $1, b1_last_synced = NOW()
         WHERE steam_id = $2
-      `, [count, steamId]);
+      `, [totalCount, steamId]);
     }
 
-    res.json({ count: count, steamId: steamId, cached: false });
+    res.json({ count: totalCount, steamId: steamId, cached: false });
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err.message);
     // Return cached count or 0
