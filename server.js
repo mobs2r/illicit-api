@@ -8,76 +8,61 @@ const crypto = require('crypto');
 
 const app = express();
 
-// ============================================================
-// ENVIRONMENT VARIABLES
-// ============================================================
-const {
-  API_SECRET,
-  DATABASE_URL,
-  SESSION_SECRET,
-  STEAM_API_KEY,
-  STEAM_CALLBACK_URL,
-  STEAM_REALM,
-  FRONTEND_URL,
-  PORT = 3000
-} = process.env;
+const allowedDomains = [
+  'https://illicit.page',
+  'https://www.illicit.page',
+  'https://crab.quest',
+  'https://mmm.page',
+  'http://localhost:3000',
+  'http://localhost:5500'
+];
 
-console.log('=== CONFIGURATION ===');
-console.log('FRONTEND_URL:', FRONTEND_URL);
-console.log('STEAM_API_KEY:', STEAM_API_KEY ? '✓ Present' : '✗ Missing');
-console.log('DATABASE_URL:', DATABASE_URL ? '✓ Set' : '✗ Missing');
-console.log('====================');
-
-// ============================================================
-// CORS - Allow all origins for now (will restrict later)
-// ============================================================
 app.use(cors({
-  origin: true,  // Allow all origins for debugging
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Accept']
+  origin: function(origin, callback) {
+    if (!origin) return callback(null, true);
+    const isAllowed = allowedDomains.includes(origin) || origin.includes('localhost');
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
 }));
 
 app.use(express.json());
 
-// ============================================================
-// Session Configuration
-// ============================================================
-app.use(session({
-  secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
-  resave: false,
-  saveUninitialized: false,
-  cookie: { 
-    secure: false,
-    maxAge: 7 * 24 * 60 * 60 * 1000
-  }
-}));
+const API_SECRET = process.env.API_SECRET;
+const DATABASE_URL = process.env.DATABASE_URL;
+const SESSION_SECRET = process.env.SESSION_SECRET;
+const STEAM_API_KEY = process.env.STEAM_API_KEY;
+const STEAM_CALLBACK_URL = process.env.STEAM_CALLBACK_URL;
+const STEAM_REALM = process.env.STEAM_REALM;
+const FRONTEND_URL = process.env.FRONTEND_URL;
+const PORT = process.env.PORT || 3000;
 
-app.use(passport.initialize());
-app.use(passport.session());
+console.log('=== CONFIGURATION ===');
+console.log('FRONTEND_URL:', FRONTEND_URL);
+console.log('STEAM_API_KEY:', STEAM_API_KEY ? '✓ Present' : '✗ Missing');
+console.log('DATABASE_URL:', DATABASE_URL ? DATABASE_URL.substring(0, 50) + '...' : '✗ Missing');
+console.log('====================');
 
-passport.serializeUser((user, done) => done(null, user));
-passport.deserializeUser((obj, done) => done(null, obj));
-
-passport.use(new SteamStrategy({
-  returnURL: STEAM_CALLBACK_URL,
-  realm: STEAM_REALM,
-  apiKey: STEAM_API_KEY
-}, (identifier, profile, done) => {
-  const steamId = identifier.split('/').pop();
-  console.log('✓ Steam profile received:', { steamId, name: profile.displayName });
-  return done(null, { 
-    steamId: steamId,
-    username: profile.displayName,
-    avatar: profile._json.avatarfull
-  });
-}));
-
-// ============================================================
-// Database Connection - WITH PROPER ERROR HANDLING
-// ============================================================
 if (!DATABASE_URL) {
   console.error('❌ DATABASE_URL environment variable is not set!');
+  process.exit(1);
+}
+
+// Parse DATABASE_URL to check format
+try {
+  const url = new URL(DATABASE_URL);
+  console.log('Database host:', url.hostname);
+  console.log('Database port:', url.port);
+  console.log('Database user:', url.username);
+  if (!url.port || url.port === '5432') {
+    console.warn('⚠️  Warning: Using port 5432 (direct connection). For Railway, use port 6543 (IPv4 pooler)');
+  }
+} catch(e) {
+  console.error('❌ Invalid DATABASE_URL format:', e.message);
   process.exit(1);
 }
 
@@ -93,7 +78,6 @@ pool.on('error', (err) => {
   console.error('❌ Database pool error:', err.message);
 });
 
-// Test database connection
 async function testDatabaseConnection() {
   try {
     const client = await pool.connect();
@@ -104,13 +88,11 @@ async function testDatabaseConnection() {
     console.error('❌ Database connection failed:', err.message);
     console.error('   Please check your DATABASE_URL environment variable');
     console.error('   Format: postgresql://username:password@host:6543/database');
+    console.error('   For Supabase, use the IPv4 pooler URL from Settings → Database → Connection Pooling');
     return false;
   }
 }
 
-// ============================================================
-// Helper Functions
-// ============================================================
 async function getUserFromToken(token) {
   try {
     const result = await pool.query(
@@ -154,52 +136,6 @@ async function updateBalance(steamId, amount, reason, gameServer = null) {
   }
 }
 
-// ============================================================
-// Create Tables if They Don't Exist
-// ============================================================
-async function initializeDatabase() {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS players (
-        steam_id TEXT PRIMARY KEY,
-        username TEXT,
-        balance NUMERIC(12,2) NOT NULL DEFAULT 0,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        b1_count INT NOT NULL DEFAULT 0,
-        b1_last_synced TIMESTAMPTZ,
-        is_admin BOOLEAN NOT NULL DEFAULT FALSE,
-        hide_from_leaderboard BOOLEAN NOT NULL DEFAULT FALSE
-      );
-      
-      CREATE TABLE IF NOT EXISTS web_sessions (
-        token TEXT PRIMARY KEY,
-        steam_id TEXT NOT NULL UNIQUE REFERENCES players(steam_id) ON DELETE CASCADE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      
-      CREATE TABLE IF NOT EXISTS transactions (
-        id BIGSERIAL PRIMARY KEY,
-        steam_id TEXT NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
-        amount NUMERIC(12,2) NOT NULL,
-        reason TEXT,
-        game_server TEXT,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      
-      CREATE INDEX IF NOT EXISTS idx_players_balance ON players(balance DESC);
-      CREATE INDEX IF NOT EXISTS idx_players_b1_count ON players(b1_count DESC);
-      CREATE INDEX IF NOT EXISTS idx_web_sessions_token ON web_sessions(token);
-      CREATE INDEX IF NOT EXISTS idx_transactions_steam_id ON transactions(steam_id);
-    `);
-    console.log('✅ Database tables verified');
-  } catch (err) {
-    console.error('❌ Database initialization error:', err.message);
-  }
-}
-
-// ============================================================
-// Steam Auth Routes
-// ============================================================
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback', 
@@ -213,7 +149,6 @@ app.get('/auth/steam/callback',
         'INSERT INTO players (steam_id, username) VALUES ($1, $2) ON CONFLICT (steam_id) DO UPDATE SET username = EXCLUDED.username',
         [steamId, username]
       );
-      
       await pool.query(
         'INSERT INTO web_sessions (token, steam_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (steam_id) DO UPDATE SET token = $1, created_at = NOW()',
         [token, steamId]
@@ -227,9 +162,6 @@ app.get('/auth/steam/callback',
   }
 );
 
-// ============================================================
-// User API
-// ============================================================
 app.get('/api/me', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1] || req.query.token;
   if (!token) return res.status(401).json({ error: 'No token' });
@@ -261,9 +193,6 @@ app.post('/api/logout', async (req, res) => {
   res.json({ success: true });
 });
 
-// ============================================================
-// Public API
-// ============================================================
 app.get('/api/public/leaderboard', async (req, res) => {
   try {
     const result = await pool.query(`
@@ -300,7 +229,7 @@ app.get('/api/public/global-stats', async (req, res) => {
     });
   } catch (error) {
     console.error('Global stats error:', error.message);
-    res.status(500).json({ error: 'Database error' });
+    res.status(500).json({ error: 'Database error: ' + error.message });
   }
 });
 
@@ -348,9 +277,6 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   }
 });
 
-// ============================================================
-// Game Routes
-// ============================================================
 app.post('/api/game/send', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -426,9 +352,6 @@ app.post('/api/game/send', async (req, res) => {
   }
 });
 
-// ============================================================
-// Health & Info
-// ============================================================
 app.get('/health', async (req, res) => {
   let dbStatus = 'unknown';
   try {
@@ -462,9 +385,46 @@ app.get('/', (req, res) => {
   });
 });
 
-// ============================================================
-// Start Server
-// ============================================================
+async function initializeDatabase() {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS players (
+        steam_id TEXT PRIMARY KEY,
+        username TEXT,
+        balance NUMERIC(12,2) NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        b1_count INT NOT NULL DEFAULT 0,
+        b1_last_synced TIMESTAMPTZ,
+        is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+        hide_from_leaderboard BOOLEAN NOT NULL DEFAULT FALSE
+      );
+      
+      CREATE TABLE IF NOT EXISTS web_sessions (
+        token TEXT PRIMARY KEY,
+        steam_id TEXT NOT NULL UNIQUE REFERENCES players(steam_id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      
+      CREATE TABLE IF NOT EXISTS transactions (
+        id BIGSERIAL PRIMARY KEY,
+        steam_id TEXT NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        amount NUMERIC(12,2) NOT NULL,
+        reason TEXT,
+        game_server TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_players_balance ON players(balance DESC);
+      CREATE INDEX IF NOT EXISTS idx_players_b1_count ON players(b1_count DESC);
+      CREATE INDEX IF NOT EXISTS idx_web_sessions_token ON web_sessions(token);
+      CREATE INDEX IF NOT EXISTS idx_transactions_steam_id ON transactions(steam_id);
+    `);
+    console.log('✅ Database tables verified');
+  } catch (err) {
+    console.error('❌ Database initialization error:', err.message);
+  }
+}
+
 async function start() {
   const dbOk = await testDatabaseConnection();
   if (dbOk) {
