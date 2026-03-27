@@ -17,7 +17,7 @@ app.use(express.json());
 
 const {
   DATABASE_URL,
-  STEAM_API_KEY,            // keep for auth, but not used for B1 inventory
+  STEAM_API_KEY,
   STEAM_CALLBACK_URL,
   STEAM_REALM,
   FRONTEND_URL = 'https://illicit.page',
@@ -180,27 +180,28 @@ app.get('/api/public/global-stats', async (req, res) => {
 });
 
 // ============================================================
-// UPDATED B1 COUNT ENDPOINT – uses community inventory (no API key)
+// UPDATED B1 COUNT ENDPOINT – uses classid and both inventory contexts
 // ============================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
+  // Known classid for :B1: emote (Summer Getaway 2013)
+  const B1_CLASSID = '515054177';
+
   try {
     console.log(`Fetching B1 count for Steam ID: ${steamId}`);
-    
+
     // Check cache first
     if (dbConnected) {
       const cachedResult = await pool.query(
         'SELECT b1_count, b1_last_synced FROM players WHERE steam_id = $1',
         [steamId]
       );
-      
       const now = new Date();
       const cacheAge = cachedResult.rows[0]?.b1_last_synced 
         ? now - new Date(cachedResult.rows[0].b1_last_synced) 
         : Infinity;
-      
       if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
         console.log(`Using cached B1 count for ${steamId}: ${cachedResult.rows[0].b1_count}`);
         return res.json({ 
@@ -210,30 +211,40 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         });
       }
     }
-    
-    // Use community inventory endpoint (no API key required)
-    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
-    console.log(`Fetching from community URL: ${communityUrl}`);
-    const response = await fetch(communityUrl);
-    
-    if (!response.ok) {
-      console.log(`Community inventory returned ${response.status} for ${steamId}`);
-      // Return cached count or 0
-      if (dbConnected) {
-        const cachedResult = await pool.query('SELECT b1_count FROM players WHERE steam_id = $1', [steamId]);
-        return res.json({ count: parseInt(cachedResult.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
-      }
-      return res.json({ count: 0, steamId: steamId, error: 'Inventory unavailable' });
-    }
-    
-    const data = await response.json();
+
     let count = 0;
-    
-    if (data.assets && Array.isArray(data.assets)) {
-      count = data.assets.filter(asset => asset.market_hash_name === ':B1:').length;
-      console.log(`Found ${count} B1 emotes for ${steamId}`);
+
+    // Try the standard Steam Community inventory (app=753, context=6)
+    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
+    console.log(`Fetching from: ${communityUrl}`);
+    const communityRes = await fetch(communityUrl);
+
+    if (communityRes.ok) {
+      const data = await communityRes.json();
+      if (data.assets && Array.isArray(data.assets)) {
+        count = data.assets.filter(asset => asset.classid === B1_CLASSID).length;
+        console.log(`Found ${count} B1 emotes for ${steamId} in 753/6`);
+      }
+    } else {
+      console.log(`Failed to fetch 753/6: ${communityRes.status}`);
     }
-    
+
+    // If we didn't find any, fall back to the original event inventory (app=245070, context=1)
+    if (count === 0) {
+      const eventUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/`;
+      console.log(`Trying event URL: ${eventUrl}`);
+      const eventRes = await fetch(eventUrl);
+      if (eventRes.ok) {
+        const eventData = await eventRes.json();
+        if (eventData.assets && Array.isArray(eventData.assets)) {
+          count = eventData.assets.filter(asset => 
+            asset.classid === B1_CLASSID || asset.market_hash_name === ':B1:'
+          ).length;
+          console.log(`Found ${count} B1 emotes for ${steamId} in 245070/1`);
+        }
+      }
+    }
+
     // Update database
     if (dbConnected) {
       await pool.query(`
@@ -242,12 +253,15 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         WHERE steam_id = $2
       `, [count, steamId]);
     }
-    
+
     res.json({ count: count, steamId: steamId, cached: false });
-    
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err.message);
-    // Always return a valid response
+    // Return cached count or 0
+    if (dbConnected) {
+      const cached = await pool.query('SELECT b1_count FROM players WHERE steam_id = $1', [steamId]);
+      return res.json({ count: parseInt(cached.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
+    }
     res.status(200).json({ count: 0, steamId: steamId, error: err.message });
   }
 });
@@ -304,9 +318,7 @@ app.post('/api/game/send', async (req, res) => {
   }
 });
 
-// ============================================================
-// DAILY SPIN (same as before)
-// ============================================================
+// Daily Spin endpoints (unchanged)
 app.get('/api/game/daily-spin', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
