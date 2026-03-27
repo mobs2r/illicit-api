@@ -22,35 +22,17 @@ const {
   PORT = 3000
 } = process.env;
 
-// Parse allowed domains from FRONTEND_URL (simpler approach)
-const allowedOrigins = [FRONTEND_URL, 'http://localhost:3000', 'http://localhost:5500'].filter(Boolean);
-
 console.log('=== CONFIGURATION ===');
 console.log('FRONTEND_URL:', FRONTEND_URL);
-console.log('ALLOWED_ORIGINS:', allowedOrigins);
 console.log('STEAM_API_KEY:', STEAM_API_KEY ? '✓ Present' : '✗ Missing');
+console.log('DATABASE_URL:', DATABASE_URL ? '✓ Set' : '✗ Missing');
 console.log('====================');
 
 // ============================================================
-// SIMPLE CORS - Allow all for testing, then restrict
+// CORS - Allow all origins for now (will restrict later)
 // ============================================================
 app.use(cors({
-  origin: function(origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl)
-    if (!origin) return callback(null, true);
-    
-    // For now, allow all origins for testing
-    // In production, uncomment the restriction below
-    callback(null, true);
-    
-    // Production restriction (uncomment when ready):
-    // if (allowedOrigins.includes(origin)) {
-    //   callback(null, true);
-    // } else {
-    //   console.log(`CORS blocked: ${origin}`);
-    //   callback(new Error('Not allowed by CORS'));
-    // }
-  },
+  origin: true,  // Allow all origins for debugging
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Accept']
@@ -66,7 +48,7 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: { 
-    secure: false, // Set to true if using HTTPS in production
+    secure: false,
     maxAge: 7 * 24 * 60 * 60 * 1000
   }
 }));
@@ -92,32 +74,39 @@ passport.use(new SteamStrategy({
 }));
 
 // ============================================================
-// Database Connection - FIXED for Supabase
+// Database Connection - WITH PROPER ERROR HANDLING
 // ============================================================
-// Make sure DATABASE_URL uses port 6543 for Supabase IPv4 pooler
-// Example: postgresql://postgres:password@db.xxx.supabase.co:6543/postgres
+if (!DATABASE_URL) {
+  console.error('❌ DATABASE_URL environment variable is not set!');
+  process.exit(1);
+}
+
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false }, // Required for Supabase
+  ssl: { rejectUnauthorized: false },
   keepAlive: true,
   connectionTimeoutMillis: 10000,
   max: 20
 });
 
 pool.on('error', (err) => {
-  console.error('❌ Database error:', err);
+  console.error('❌ Database pool error:', err.message);
 });
 
-// Test database connection on startup
-pool.connect((err, client, release) => {
-  if (err) {
+// Test database connection
+async function testDatabaseConnection() {
+  try {
+    const client = await pool.connect();
+    console.log('✅ Database connected successfully');
+    client.release();
+    return true;
+  } catch (err) {
     console.error('❌ Database connection failed:', err.message);
-    console.error('   Make sure DATABASE_URL uses port 6543 (IPv4 pooler)');
-  } else {
-    console.log('✅ Connected to database');
-    release();
+    console.error('   Please check your DATABASE_URL environment variable');
+    console.error('   Format: postgresql://username:password@host:6543/database');
+    return false;
   }
-});
+}
 
 // ============================================================
 // Helper Functions
@@ -131,7 +120,7 @@ async function getUserFromToken(token) {
     );
     return result.rows[0]?.steam_id;
   } catch (err) {
-    console.error('getUserFromToken error:', err);
+    console.error('getUserFromToken error:', err.message);
     return null;
   }
 }
@@ -166,6 +155,49 @@ async function updateBalance(steamId, amount, reason, gameServer = null) {
 }
 
 // ============================================================
+// Create Tables if They Don't Exist
+// ============================================================
+async function initializeDatabase() {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS players (
+        steam_id TEXT PRIMARY KEY,
+        username TEXT,
+        balance NUMERIC(12,2) NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        b1_count INT NOT NULL DEFAULT 0,
+        b1_last_synced TIMESTAMPTZ,
+        is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+        hide_from_leaderboard BOOLEAN NOT NULL DEFAULT FALSE
+      );
+      
+      CREATE TABLE IF NOT EXISTS web_sessions (
+        token TEXT PRIMARY KEY,
+        steam_id TEXT NOT NULL UNIQUE REFERENCES players(steam_id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      
+      CREATE TABLE IF NOT EXISTS transactions (
+        id BIGSERIAL PRIMARY KEY,
+        steam_id TEXT NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        amount NUMERIC(12,2) NOT NULL,
+        reason TEXT,
+        game_server TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_players_balance ON players(balance DESC);
+      CREATE INDEX IF NOT EXISTS idx_players_b1_count ON players(b1_count DESC);
+      CREATE INDEX IF NOT EXISTS idx_web_sessions_token ON web_sessions(token);
+      CREATE INDEX IF NOT EXISTS idx_transactions_steam_id ON transactions(steam_id);
+    `);
+    console.log('✅ Database tables verified');
+  } catch (err) {
+    console.error('❌ Database initialization error:', err.message);
+  }
+}
+
+// ============================================================
 // Steam Auth Routes
 // ============================================================
 app.get('/auth/steam', passport.authenticate('steam'));
@@ -177,13 +209,11 @@ app.get('/auth/steam/callback',
       const { steamId, username } = req.user;
       const token = crypto.randomBytes(48).toString('hex');
       
-      // Create or update player
       await pool.query(
         'INSERT INTO players (steam_id, username) VALUES ($1, $2) ON CONFLICT (steam_id) DO UPDATE SET username = EXCLUDED.username',
         [steamId, username]
       );
       
-      // Create or update session
       await pool.query(
         'INSERT INTO web_sessions (token, steam_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (steam_id) DO UPDATE SET token = $1, created_at = NOW()',
         [token, steamId]
@@ -191,7 +221,7 @@ app.get('/auth/steam/callback',
       
       res.redirect(`${FRONTEND_URL}?token=${token}`);
     } catch (error) {
-      console.error('Steam callback error:', error);
+      console.error('Steam callback error:', error.message);
       res.redirect(`${FRONTEND_URL || '/'}?error=login_failed`);
     }
   }
@@ -220,7 +250,7 @@ app.get('/api/me', async (req, res) => {
       isAdmin: !!player.rows[0]?.is_admin
     });
   } catch (err) {
-    console.error('/api/me error:', err);
+    console.error('/api/me error:', err.message);
     res.status(500).json({ error: 'Database error' });
   }
 });
@@ -250,8 +280,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
       b1_count: row.b1_count || 0
     })));
   } catch (error) {
-    console.error('Leaderboard error:', error);
-    res.status(500).json({ error: 'Database error' });
+    console.error('Leaderboard error:', error.message);
+    res.status(500).json({ error: 'Database error: ' + error.message });
   }
 });
 
@@ -269,7 +299,7 @@ app.get('/api/public/global-stats', async (req, res) => {
       total_b1: parseInt(result.rows[0].total_b1)
     });
   } catch (error) {
-    console.error('Global stats error:', error);
+    console.error('Global stats error:', error.message);
     res.status(500).json({ error: 'Database error' });
   }
 });
@@ -279,33 +309,21 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
   try {
-    console.log(`Fetching B1 count for Steam ID: ${steamId}`);
-    
-    // Check cache first
     const cachedResult = await pool.query(
-      'SELECT b1_count, b1_last_synced FROM players WHERE steam_id = $1',
+      'SELECT b1_count FROM players WHERE steam_id = $1',
       [steamId]
     );
     
-    const now = new Date();
-    const cacheAge = cachedResult.rows[0]?.b1_last_synced 
-      ? now - new Date(cachedResult.rows[0].b1_last_synced) 
-      : Infinity;
+    const cachedCount = cachedResult.rows[0]?.b1_count || 0;
     
-    if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
-      return res.json({ count: cachedResult.rows[0].b1_count, steamId: steamId, cached: true });
-    }
-    
-    // If no cache, fetch from Steam API
     if (!STEAM_API_KEY) {
-      return res.json({ count: 0, steamId: steamId, error: 'No Steam API key' });
+      return res.json({ count: cachedCount, steamId: steamId, cached: true });
     }
     
     const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6&l=english&count=5000`;
     const response = await fetch(apiUrl);
     
     if (!response.ok) {
-      const cachedCount = cachedResult.rows[0]?.b1_count || 0;
       return res.json({ count: cachedCount, steamId: steamId, cached: true });
     }
     
@@ -314,10 +332,8 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     
     if (data.result && data.result.success && data.result.assets) {
       count = data.result.assets.filter(asset => asset.market_hash_name === ':B1:').length;
-      console.log(`Found ${count} B1 emotes for ${steamId}`);
     }
     
-    // Update database
     await pool.query(`
       UPDATE players 
       SET b1_count = $1, b1_last_synced = NOW()
@@ -327,7 +343,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     res.json({ count: count, steamId: steamId, cached: false });
     
   } catch (err) {
-    console.error(`Error fetching B1 count for ${steamId}:`, err);
+    console.error(`Error fetching B1 count:`, err.message);
     res.status(500).json({ error: 'Failed to fetch inventory', count: 0 });
   }
 });
@@ -400,7 +416,7 @@ app.post('/api/game/send', async (req, res) => {
     
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Send error:', err);
+    console.error('Send error:', err.message);
     if (err.message === 'Insufficient balance') {
       return res.status(400).json({ error: 'Insufficient balance' });
     }
@@ -413,8 +429,20 @@ app.post('/api/game/send', async (req, res) => {
 // ============================================================
 // Health & Info
 // ============================================================
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/health', async (req, res) => {
+  let dbStatus = 'unknown';
+  try {
+    await pool.query('SELECT 1');
+    dbStatus = 'connected';
+  } catch (err) {
+    dbStatus = 'disconnected: ' + err.message;
+  }
+  
+  res.json({ 
+    status: 'ok', 
+    db: dbStatus,
+    timestamp: new Date().toISOString() 
+  });
 });
 
 app.get('/', (req, res) => {
@@ -437,7 +465,20 @@ app.get('/', (req, res) => {
 // ============================================================
 // Start Server
 // ============================================================
-app.listen(PORT, () => {
-  console.log(`✓ Server running on port ${PORT}`);
-  console.log(`✓ Frontend URL: ${FRONTEND_URL}`);
-});
+async function start() {
+  const dbOk = await testDatabaseConnection();
+  if (dbOk) {
+    await initializeDatabase();
+  } else {
+    console.error('❌ Cannot start server without database connection');
+    process.exit(1);
+  }
+  
+  app.listen(PORT, () => {
+    console.log(`✓ Server running on port ${PORT}`);
+    console.log(`✓ Frontend URL: ${FRONTEND_URL}`);
+    console.log(`✓ Health check: http://localhost:${PORT}/health`);
+  });
+}
+
+start().catch(console.error);
