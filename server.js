@@ -290,8 +290,6 @@ app.get('/api/public/balance/:steamId', async (req, res) => {
 });
 
 app.get('/api/public/b1count/:steamId', async (req, res) => {
-  if (!isWebsiteRequest(req)) return res.status(403).json({ error: 'Access denied' });
-  
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
@@ -746,7 +744,7 @@ app.post('/api/game/send', async (req, res) => {
     if (err.message === 'Insufficient balance') {
       return res.status(400).json({ error: 'Insufficient balance' });
     }
-    res.status(500).json({ error: 'Failed to send coins' });
+    res.status(500).json({ error: 'Failed to send coins: ' + err.message });
   } finally {
     client.release();
   }
