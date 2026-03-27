@@ -208,10 +208,12 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     }
     
     if (!STEAM_API_KEY) {
+      console.log('No Steam API key provided');
       return res.json({ count: 0, steamId: steamId, error: 'No Steam API key' });
     }
     
     const apiUrl = `https://api.steampowered.com/IEconService/GetInventory/v1/?key=${STEAM_API_KEY}&steamid=${steamId}&appid=753&contextid=6`;
+    console.log(`Calling Steam API...`);
     const response = await fetch(apiUrl);
     
     if (!response.ok) {
@@ -220,7 +222,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         const cachedResult = await pool.query('SELECT b1_count FROM players WHERE steam_id = $1', [steamId]);
         return res.json({ count: parseInt(cachedResult.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
       }
-      return res.json({ count: 0, steamId: steamId });
+      return res.json({ count: 0, steamId: steamId, error: 'Steam API unavailable' });
     }
     
     const data = await response.json();
@@ -243,7 +245,8 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     
   } catch (err) {
     console.error(`Error fetching B1 count for ${steamId}:`, err.message);
-    res.status(500).json({ error: 'Failed to fetch inventory', count: 0 });
+    // Always return a valid JSON response with count 0
+    res.status(200).json({ count: 0, steamId: steamId, error: err.message });
   }
 });
 
@@ -299,11 +302,7 @@ app.post('/api/game/send', async (req, res) => {
   }
 });
 
-// ============================================================
-// DAILY SPIN ENDPOINTS
-// ============================================================
-
-// Check if user can spin
+// Daily Spin
 app.get('/api/game/daily-spin', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -330,7 +329,6 @@ app.get('/api/game/daily-spin', async (req, res) => {
   }
 });
 
-// Perform daily spin
 app.post('/api/game/daily-spin', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -418,10 +416,6 @@ app.post('/api/game/daily-spin', async (req, res) => {
     client.release();
   }
 });
-
-// ============================================================
-// ADMIN ENDPOINTS
-// ============================================================
 
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
