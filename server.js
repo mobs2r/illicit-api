@@ -86,6 +86,44 @@ async function getUserFromToken(token) {
   }
 }
 
+// ============================================================
+// Helper: Refresh B1 count for a user after login
+// ============================================================
+async function refreshB1Count(steamId) {
+  if (!dbConnected) return;
+  const B1_CLASSID = '515054177';
+  try {
+    let count = 0;
+    const communityUrl = `https://steamcommunity.com/inventory/${steamId}/753/6/`;
+    const communityRes = await fetch(communityUrl);
+    if (communityRes.ok) {
+      const data = await communityRes.json();
+      if (data.assets && Array.isArray(data.assets)) {
+        count = data.assets.filter(asset => asset.classid === B1_CLASSID).length;
+      }
+    }
+    if (count === 0) {
+      const eventUrl = `https://steamcommunity.com/inventory/${steamId}/245070/1/`;
+      const eventRes = await fetch(eventUrl);
+      if (eventRes.ok) {
+        const eventData = await eventRes.json();
+        if (eventData.assets && Array.isArray(eventData.assets)) {
+          count = eventData.assets.filter(asset => 
+            asset.classid === B1_CLASSID || asset.market_hash_name === ':B1:'
+          ).length;
+        }
+      }
+    }
+    await pool.query(
+      'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
+      [count, steamId]
+    );
+    console.log(`Refreshed B1 count for ${steamId}: ${count}`);
+  } catch (err) {
+    console.error(`Failed to refresh B1 count for ${steamId}:`, err.message);
+  }
+}
+
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback',
@@ -104,6 +142,9 @@ app.get('/auth/steam/callback',
         'INSERT INTO web_sessions (token, steam_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (steam_id) DO UPDATE SET token = $1, created_at = NOW()',
         [token, steamId]
       );
+      
+      // Fire-and-forget B1 refresh to ensure database has latest count
+      refreshB1Count(steamId);
       
       res.redirect(`${FRONTEND_URL}?token=${token}`);
     } catch (error) {
@@ -186,7 +227,6 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
 
-  // Known classid for :B1: emote (Summer Getaway 2013)
   const B1_CLASSID = '515054177';
 
   try {
