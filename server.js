@@ -87,9 +87,6 @@ async function getUserFromToken(token) {
   }
 }
 
-// =========================================================================
-// Get B1 classid from database config
-// =========================================================================
 async function getB1ClassId() {
   try {
     const result = await pool.query('SELECT value FROM app_config WHERE key = $1', ['b1_classid']);
@@ -104,9 +101,6 @@ async function getB1ClassId() {
   }
 }
 
-// =========================================================================
-// B1 COUNTING – uses classid from database config
-// =========================================================================
 async function countB1Emote(steamId, retryCount = 0) {
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 1000;
@@ -178,9 +172,6 @@ async function refreshB1Count(steamId) {
   }
 }
 
-// =========================================================================
-// AUTH ROUTES
-// =========================================================================
 app.get('/auth/steam', passport.authenticate('steam'));
 
 app.get('/auth/steam/callback',
@@ -222,12 +213,13 @@ app.get('/api/me', async (req, res) => {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
 
   try {
-    const player = await pool.query('SELECT username, balance, avatar FROM players WHERE steam_id = $1', [steamId]);
+    const player = await pool.query('SELECT username, balance, avatar, is_admin FROM players WHERE steam_id = $1', [steamId]);
     res.json({
       steamId: steamId,
       username: player.rows[0]?.username || 'Steam User',
       balance: parseFloat(player.rows[0]?.balance) || 0,
-      avatar: player.rows[0]?.avatar || null
+      avatar: player.rows[0]?.avatar || null,
+      isAdmin: player.rows[0]?.is_admin || false
     });
   } catch (err) {
     res.status(500).json({ error: 'Database error' });
@@ -240,9 +232,6 @@ app.post('/api/logout', async (req, res) => {
   res.json({ success: true });
 });
 
-// =========================================================================
-// PUBLIC ENDPOINTS
-// =========================================================================
 app.get('/api/public/leaderboard', async (req, res) => {
   if (!dbConnected) return res.json([]);
   try {
@@ -282,9 +271,6 @@ app.get('/api/public/global-stats', async (req, res) => {
   }
 });
 
-// =========================================================================
-// B1 COUNT ENDPOINT (with cache)
-// =========================================================================
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
@@ -334,9 +320,6 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   }
 });
 
-// =========================================================================
-// GAME ENDPOINTS (Send Coins, Daily Spin)
-// =========================================================================
 app.post('/api/game/send', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -389,7 +372,6 @@ app.post('/api/game/send', async (req, res) => {
   }
 });
 
-// Daily Spin endpoints
 app.get('/api/game/daily-spin', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -504,9 +486,6 @@ app.post('/api/game/daily-spin', async (req, res) => {
   }
 });
 
-// =========================================================================
-// PRIVATE ADMIN ENDPOINTS
-// =========================================================================
 function requireApiKey(req, res, next) {
   const apiKey = req.headers['x-api-key'];
   if (!apiKey || apiKey !== API_SECRET) return res.status(401).json({ error: 'Invalid API key' });
@@ -567,7 +546,6 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
   }
 });
 
-// Admin endpoint to manually set B1 count (fallback)
 app.post('/api/private/set-b1', requireApiKey, async (req, res) => {
   const { steam_id, count } = req.body;
   if (!steam_id || typeof count !== 'number') return res.status(400).json({ error: 'Invalid parameters' });
@@ -575,7 +553,6 @@ app.post('/api/private/set-b1', requireApiKey, async (req, res) => {
   res.json({ success: true });
 });
 
-// Admin endpoint to update B1 classid in config
 app.post('/api/private/set-b1-classid', requireApiKey, async (req, res) => {
   const { classid } = req.body;
   if (!classid) return res.status(400).json({ error: 'Missing classid' });
@@ -583,7 +560,7 @@ app.post('/api/private/set-b1-classid', requireApiKey, async (req, res) => {
   try {
     await pool.query(
       `INSERT INTO app_config (key, value, description) 
-       VALUES ('b1_classid', $1, 'ClassID for the :B1: Steam emote')
+       VALUES ('b1_classid', $1, 'ClassID for the :B1: Steam emote from Summer Getaway badge')
        ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`,
       [classid]
     );
@@ -594,9 +571,6 @@ app.post('/api/private/set-b1-classid', requireApiKey, async (req, res) => {
   }
 });
 
-// =========================================================================
-// HEALTH AND ROOT
-// =========================================================================
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', db: dbConnected ? 'connected' : 'disconnected' });
 });
