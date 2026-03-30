@@ -112,6 +112,7 @@ async function countB1Emote(steamId, retryCount = 0) {
   let totalCount = 0;
   let startAssetId = null;
   let more = true;
+  const seenAssets = new Set();
   
   console.log(`Counting B1 emotes for ${steamId} using classid ${B1_CLASSID} in app ${appId}/context ${contextId}`);
   
@@ -119,39 +120,51 @@ async function countB1Emote(steamId, retryCount = 0) {
     const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
     
     console.log(`Fetching: ${url}`);
-    const res = await fetch(url);
     
-    if (!res.ok) {
-      console.log(`  -> HTTP ${res.status} – skipping`);
+    try {
+      const res = await fetch(url);
+      
+      if (!res.ok) {
+        console.log(`  -> HTTP ${res.status} – skipping`);
+        if (retryCount < MAX_RETRIES) {
+          console.log(`Retrying (${retryCount+1}/${MAX_RETRIES})...`);
+          await new Promise(r => setTimeout(r, RETRY_DELAY));
+          return countB1Emote(steamId, retryCount + 1);
+        }
+        return 0;
+      }
+      
+      const data = await res.json();
+      if (!data.assets || !data.assets.length) {
+        console.log(`  -> No assets found`);
+        break;
+      }
+      
+      let pageCount = 0;
+      for (const asset of data.assets) {
+        const assetKey = `${asset.classid}_${asset.instanceid || asset.assetid}`;
+        if (asset.classid === B1_CLASSID && !seenAssets.has(assetKey)) {
+          seenAssets.add(assetKey);
+          const amount = parseInt(asset.amount) || 1;
+          pageCount += amount;
+          console.log(`  -> Found B1 with amount ${amount} (assetid: ${asset.assetid})`);
+        }
+      }
+      
+      console.log(`  -> Found ${pageCount} B1 items on this page`);
+      totalCount += pageCount;
+      
+      more = data.more === 1;
+      if (more) startAssetId = data.last_assetid;
+      else startAssetId = null;
+    } catch (err) {
+      console.error(`Error fetching inventory:`, err.message);
       if (retryCount < MAX_RETRIES) {
-        console.log(`Retrying (${retryCount+1}/${MAX_RETRIES})...`);
         await new Promise(r => setTimeout(r, RETRY_DELAY));
         return countB1Emote(steamId, retryCount + 1);
       }
-      return 0;
-    }
-    
-    const data = await res.json();
-    if (!data.assets || !data.assets.length) {
-      console.log(`  -> No assets found`);
       break;
     }
-    
-    let pageCount = 0;
-    for (const asset of data.assets) {
-      if (asset.classid === B1_CLASSID) {
-        const amount = parseInt(asset.amount) || 1;
-        pageCount += amount;
-        console.log(`  -> Found B1 with amount ${amount} (assetid: ${asset.assetid})`);
-      }
-    }
-    
-    console.log(`  -> Found ${pageCount} B1 items on this page`);
-    totalCount += pageCount;
-    
-    more = data.more === 1;
-    if (more) startAssetId = data.last_assetid;
-    else startAssetId = null;
   }
   
   console.log(`Total B1 count for ${steamId}: ${totalCount}`);
@@ -167,8 +180,10 @@ async function refreshB1Count(steamId) {
       [count, steamId]
     );
     console.log(`Refreshed B1 count for ${steamId}: ${count}`);
+    return count;
   } catch (err) {
     console.error(`Failed to refresh B1 count for ${steamId}:`, err.message);
+    return 0;
   }
 }
 
