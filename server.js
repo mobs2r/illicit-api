@@ -101,10 +101,81 @@ async function getB1ClassId() {
   }
 }
 
-async function countB1Emote(steamId, retryCount = 0) {
+async function fetchUserInventory(steamId, startAssetId = null) {
+  const appId = '245070';
+  const contextId = '1';
+  const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
+  
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+async function getAllEmotesFromInventory(steamId, retryCount = 0) {
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 1000;
   
+  const B1_CLASSID = await getB1ClassId();
+  const emotesMap = new Map();
+  let startAssetId = null;
+  let more = true;
+  
+  console.log(`Fetching all emotes for ${steamId}`);
+  
+  while (more) {
+    try {
+      const data = await fetchUserInventory(steamId, startAssetId);
+      
+      if (!data.assets || !data.assets.length) {
+        break;
+      }
+      
+      const descriptionsMap = new Map();
+      if (data.descriptions) {
+        for (const desc of data.descriptions) {
+          descriptionsMap.set(desc.classid, desc);
+        }
+      }
+      
+      for (const asset of data.assets) {
+        const classId = asset.classid;
+        const desc = descriptionsMap.get(classId);
+        
+        if (desc && desc.type === 'Steam Emoticon') {
+          const emoteName = desc.name || desc.market_hash_name || `emote_${classId}`;
+          const cleanName = emoteName.replace(/[^a-zA-Z0-9]/g, '_');
+          const amount = parseInt(asset.amount) || 1;
+          
+          if (emotesMap.has(cleanName)) {
+            emotesMap.set(cleanName, emotesMap.get(cleanName) + amount);
+          } else {
+            emotesMap.set(cleanName, amount);
+          }
+        }
+      }
+      
+      more = data.more === 1;
+      if (more) startAssetId = data.last_assetid;
+      else startAssetId = null;
+      
+    } catch (err) {
+      console.error(`Error fetching inventory page for ${steamId}:`, err.message);
+      if (retryCount < MAX_RETRIES) {
+        console.log(`Retrying (${retryCount+1}/${MAX_RETRIES})...`);
+        await new Promise(r => setTimeout(r, RETRY_DELAY));
+        return getAllEmotesFromInventory(steamId, retryCount + 1);
+      }
+      break;
+    }
+  }
+  
+  console.log(`Found ${emotesMap.size} unique emotes for ${steamId}`);
+  return emotesMap;
+}
+
+async function countB1Emote(steamId, retryCount = 0) {
   const B1_CLASSID = await getB1ClassId();
   const appId = '245070';
   const contextId = '1';
@@ -126,9 +197,9 @@ async function countB1Emote(steamId, retryCount = 0) {
       
       if (!res.ok) {
         console.log(`  -> HTTP ${res.status} – skipping`);
-        if (retryCount < MAX_RETRIES) {
-          console.log(`Retrying (${retryCount+1}/${MAX_RETRIES})...`);
-          await new Promise(r => setTimeout(r, RETRY_DELAY));
+        if (retryCount < 3) {
+          console.log(`Retrying (${retryCount+1}/3)...`);
+          await new Promise(r => setTimeout(r, 1000));
           return countB1Emote(steamId, retryCount + 1);
         }
         return 0;
@@ -159,8 +230,8 @@ async function countB1Emote(steamId, retryCount = 0) {
       else startAssetId = null;
     } catch (err) {
       console.error(`Error fetching inventory:`, err.message);
-      if (retryCount < MAX_RETRIES) {
-        await new Promise(r => setTimeout(r, RETRY_DELAY));
+      if (retryCount < 3) {
+        await new Promise(r => setTimeout(r, 1000));
         return countB1Emote(steamId, retryCount + 1);
       }
       break;
@@ -169,6 +240,46 @@ async function countB1Emote(steamId, retryCount = 0) {
   
   console.log(`Total B1 count for ${steamId}: ${totalCount}`);
   return totalCount;
+}
+
+async function refreshAllEmotes(steamId) {
+  if (!dbConnected) return null;
+  try {
+    const emotesMap = await getAllEmotesFromInventory(steamId);
+    const b1Count = emotesMap.get('B1') || 0;
+    
+    await pool.query(
+      'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
+      [b1Count, steamId]
+    );
+    
+    const existingEmotes = await pool.query(
+      'SELECT emote_name FROM player_emotes WHERE steam_id = $1',
+      [steamId]
+    );
+    
+    const existingEmoteNames = new Set(existingEmotes.rows.map(r => r.emote_name));
+    
+    for (const [emoteName, count] of emotesMap.entries()) {
+      if (existingEmoteNames.has(emoteName)) {
+        await pool.query(
+          'UPDATE player_emotes SET count = $1, updated_at = NOW() WHERE steam_id = $2 AND emote_name = $3',
+          [count, steamId, emoteName]
+        );
+      } else {
+        await pool.query(
+          'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
+          [steamId, emoteName, count]
+        );
+      }
+    }
+    
+    console.log(`Refreshed all emotes for ${steamId}: ${emotesMap.size} unique emotes, B1: ${b1Count}`);
+    return { emotesMap, b1Count };
+  } catch (err) {
+    console.error(`Failed to refresh emotes for ${steamId}:`, err.message);
+    return null;
+  }
 }
 
 async function refreshB1Count(steamId) {
@@ -209,7 +320,7 @@ app.get('/auth/steam/callback',
         [token, steamId]
       );
 
-      refreshB1Count(steamId);
+      refreshAllEmotes(steamId);
       res.redirect(`${FRONTEND_URL}?token=${token}`);
     } catch (error) {
       console.error('Steam callback error:', error.message);
@@ -332,6 +443,109 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       return res.json({ count: parseInt(cached.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
     }
     res.status(200).json({ count: 0, steamId: steamId, error: err.message });
+  }
+});
+
+app.get('/api/public/player-emotes/:steamId', async (req, res) => {
+  const steamId = req.params.steamId;
+  if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
+
+  const forceRefresh = req.query.refresh === 'true';
+
+  try {
+    if (!forceRefresh && dbConnected) {
+      const cachedResult = await pool.query(
+        'SELECT b1_last_synced FROM players WHERE steam_id = $1',
+        [steamId]
+      );
+      const now = new Date();
+      const cacheAge = cachedResult.rows[0]?.b1_last_synced
+        ? now - new Date(cachedResult.rows[0].b1_last_synced)
+        : Infinity;
+      
+      if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
+        const emotesResult = await pool.query(
+          'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+          [steamId]
+        );
+        
+        if (emotesResult.rows.length > 0) {
+          return res.json({
+            steamId: steamId,
+            emotes: emotesResult.rows,
+            cached: true
+          });
+        }
+      }
+    }
+
+    const emotesMap = await getAllEmotesFromInventory(steamId);
+    const emotesArray = Array.from(emotesMap.entries()).map(([name, count]) => ({
+      emote_name: name,
+      count: count
+    }));
+    
+    emotesArray.sort((a, b) => b.count - a.count);
+
+    if (dbConnected) {
+      await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [steamId]);
+      
+      for (const emote of emotesArray) {
+        await pool.query(
+          'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
+          [steamId, emote.emote_name, emote.count]
+        );
+      }
+      
+      const b1Count = emotesMap.get('B1') || 0;
+      await pool.query(
+        'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
+        [b1Count, steamId]
+      );
+    }
+
+    res.json({
+      steamId: steamId,
+      emotes: emotesArray,
+      cached: false
+    });
+  } catch (err) {
+    console.error(`Error fetching emotes for ${steamId}:`, err.message);
+    if (dbConnected) {
+      const emotesResult = await pool.query(
+        'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+        [steamId]
+      );
+      if (emotesResult.rows.length > 0) {
+        return res.json({
+          steamId: steamId,
+          emotes: emotesResult.rows,
+          cached: true,
+          error: err.message
+        });
+      }
+    }
+    res.status(500).json({ error: err.message, steamId: steamId, emotes: [] });
+  }
+});
+
+app.get('/api/public/top-emotes', async (req, res) => {
+  if (!dbConnected) return res.json([]);
+  const limit = parseInt(req.query.limit) || 20;
+  
+  try {
+    const result = await pool.query(`
+      SELECT emote_name, SUM(count) as total_count, COUNT(DISTINCT steam_id) as owners
+      FROM player_emotes
+      GROUP BY emote_name
+      ORDER BY total_count DESC
+      LIMIT $1
+    `, [limit]);
+    
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Top emotes error:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -498,6 +712,27 @@ app.post('/api/game/daily-spin', async (req, res) => {
     res.status(500).json({ error: 'Failed to process spin' });
   } finally {
     client.release();
+  }
+});
+
+app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
+  const { steam_id } = req.body;
+  if (!steam_id) return res.status(400).json({ error: 'Missing steam_id' });
+  
+  try {
+    const result = await refreshAllEmotes(steam_id);
+    if (result) {
+      res.json({ 
+        success: true, 
+        steam_id: steam_id,
+        b1_count: result.b1Count,
+        total_emotes: result.emotesMap.size
+      });
+    } else {
+      res.status(500).json({ error: 'Failed to refresh emotes' });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
