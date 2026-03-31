@@ -549,6 +549,151 @@ app.get('/api/public/top-emotes', async (req, res) => {
   }
 });
 
+app.get('/api/game/shop-items', async (req, res) => {
+  if (!dbConnected) return res.json([]);
+  try {
+    const result = await pool.query(`
+      SELECT id, name, type, price, description, image_url, color_data
+      FROM shop_items
+      WHERE available = true
+      ORDER BY price ASC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Shop items error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/game/inventory/:steamId', async (req, res) => {
+  const steamId = req.params.steamId;
+  if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  const requestorSteamId = token ? await getUserFromToken(token) : null;
+  
+  if (requestorSteamId !== steamId && !requestorSteamId) {
+    return res.status(403).json({ error: 'Cannot view another player\'s inventory' });
+  }
+  
+  try {
+    const result = await pool.query(`
+      SELECT i.id, i.item_id, i.quantity, i.purchased_at,
+             s.name, s.type, s.price, s.description, s.image_url, s.color_data
+      FROM player_inventory i
+      JOIN shop_items s ON i.item_id = s.id
+      WHERE i.steam_id = $1
+      ORDER BY i.purchased_at DESC
+    `, [steamId]);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Inventory error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/game/purchase', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  const { itemId } = req.body;
+  if (!itemId) return res.status(400).json({ error: 'Missing itemId' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const item = await client.query('SELECT price, name FROM shop_items WHERE id = $1 AND available = true', [itemId]);
+    if (item.rows.length === 0) {
+      throw new Error('Item not available');
+    }
+    
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
+    const itemPrice = parseFloat(item.rows[0].price);
+    
+    if (currentBalance < itemPrice) {
+      throw new Error('Insufficient balance');
+    }
+    
+    const newBalance = currentBalance - itemPrice;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
+    
+    const existingInventory = await client.query(
+      'SELECT id, quantity FROM player_inventory WHERE steam_id = $1 AND item_id = $2',
+      [steamId, itemId]
+    );
+    
+    if (existingInventory.rows.length > 0) {
+      await client.query(
+        'UPDATE player_inventory SET quantity = quantity + 1, purchased_at = NOW() WHERE id = $1',
+        [existingInventory.rows[0].id]
+      );
+    } else {
+      await client.query(
+        'INSERT INTO player_inventory (steam_id, item_id, quantity) VALUES ($1, $2, 1)',
+        [steamId, itemId]
+      );
+    }
+    
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [steamId, -itemPrice, `purchased_${item.rows[0].name}`]
+    );
+    
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: newBalance, item: item.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (err.message === 'Item not available') return res.status(404).json({ error: err.message });
+    res.status(500).json({ error: 'Failed to purchase item' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/game/pachinko-score', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No token' });
+  
+  const steamId = await getUserFromToken(token);
+  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  
+  const { score } = req.body;
+  if (!score || score <= 0) return res.status(400).json({ error: 'Invalid score' });
+  
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
+    const newBalance = currentBalance + score;
+    
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+      [steamId, score, 'pachinko_win']
+    );
+    
+    await client.query('COMMIT');
+    res.json({ success: true, new_balance: newBalance, score: score });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Failed to add score' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/api/game/send', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -817,6 +962,24 @@ app.post('/api/private/set-b1-classid', requireApiKey, async (req, res) => {
     res.json({ success: true, classid });
   } catch (err) {
     console.error('Failed to update B1 classid:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/private/add-shop-item', requireApiKey, async (req, res) => {
+  const { name, type, price, description, image_url, color_data } = req.body;
+  if (!name || !type || !price) return res.status(400).json({ error: 'Missing required fields' });
+  
+  try {
+    const result = await pool.query(
+      `INSERT INTO shop_items (name, type, price, description, image_url, color_data)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [name, type, price, description || null, image_url || null, color_data || null]
+    );
+    res.json({ success: true, item: result.rows[0] });
+  } catch (err) {
+    console.error('Failed to add shop item:', err);
     res.status(500).json({ error: err.message });
   }
 });
