@@ -30,6 +30,7 @@ console.log('=== CONFIGURATION ===');
 console.log('FRONTEND_URL:', FRONTEND_URL);
 console.log('STEAM_API_KEY:', STEAM_API_KEY ? '✓ Present' : '✗ Missing');
 console.log('DATABASE_URL:', DATABASE_URL ? '✓ Set' : '✗ Missing');
+console.log('STEAM_CALLBACK_URL:', STEAM_CALLBACK_URL);
 console.log('====================');
 
 let dbConnected = false;
@@ -55,7 +56,12 @@ app.use(session({
   secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false, maxAge: 7 * 24 * 60 * 60 * 1000 }
+  cookie: { 
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: 'lax'
+  }
 }));
 
 app.use(passport.initialize());
@@ -303,10 +309,15 @@ app.get('/auth/steam', passport.authenticate('steam'));
 app.get('/auth/steam/callback',
   passport.authenticate('steam', { failureRedirect: `${FRONTEND_URL}/?error=auth_failed` }),
   async (req, res) => {
-    if (!dbConnected) return res.redirect(`${FRONTEND_URL}/?error=database_not_connected`);
+    if (!dbConnected) {
+      console.error('Database not connected during auth callback');
+      return res.redirect(`${FRONTEND_URL}/?error=database_not_connected`);
+    }
     try {
       const { steamId, username, avatar } = req.user;
       const token = crypto.randomBytes(48).toString('hex');
+
+      console.log(`User authenticated: ${steamId} (${username})`);
 
       await pool.query(
         `INSERT INTO players (steam_id, username, avatar) 
@@ -315,13 +326,20 @@ app.get('/auth/steam/callback',
          SET username = EXCLUDED.username, avatar = EXCLUDED.avatar`,
         [steamId, username, avatar]
       );
+      
       await pool.query(
-        'INSERT INTO web_sessions (token, steam_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (steam_id) DO UPDATE SET token = $1, created_at = NOW()',
+        `INSERT INTO web_sessions (token, steam_id, created_at) 
+         VALUES ($1, $2, NOW()) 
+         ON CONFLICT (steam_id) DO UPDATE 
+         SET token = $1, created_at = NOW()`,
         [token, steamId]
       );
 
       refreshAllEmotes(steamId);
-      res.redirect(`${FRONTEND_URL}?token=${token}`);
+      
+      const redirectUrl = `${FRONTEND_URL}/?token=${token}`;
+      console.log(`Redirecting to: ${redirectUrl}`);
+      res.redirect(redirectUrl);
     } catch (error) {
       console.error('Steam callback error:', error.message);
       res.redirect(`${FRONTEND_URL}/?error=login_failed`);
@@ -348,6 +366,7 @@ app.get('/api/me', async (req, res) => {
       isAdmin: player.rows[0]?.is_admin || false
     });
   } catch (err) {
+    console.error('Error fetching user:', err);
     res.status(500).json({ error: 'Database error' });
   }
 });
@@ -652,6 +671,7 @@ app.post('/api/game/purchase', async (req, res) => {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
     if (err.message === 'Item not available') return res.status(404).json({ error: err.message });
+    console.error('Purchase error:', err);
     res.status(500).json({ error: 'Failed to purchase item' });
   } finally {
     client.release();
@@ -688,6 +708,7 @@ app.post('/api/game/pachinko-score', async (req, res) => {
     res.json({ success: true, new_balance: newBalance, score: score });
   } catch (err) {
     await client.query('ROLLBACK');
+    console.error('Pachinko score error:', err);
     res.status(500).json({ error: 'Failed to add score' });
   } finally {
     client.release();
@@ -740,6 +761,7 @@ app.post('/api/game/send', async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    console.error('Send error:', err);
     res.status(500).json({ error: 'Failed to send coins' });
   } finally {
     client.release();
@@ -996,4 +1018,5 @@ app.listen(PORT, () => {
   console.log(`✓ Server running on port ${PORT}`);
   console.log(`✓ Frontend: ${FRONTEND_URL}`);
   console.log(`✓ Database: ${dbConnected ? 'Connected' : 'Disconnected'}`);
+  console.log(`✓ Steam Callback URL: ${STEAM_CALLBACK_URL}`);
 });
