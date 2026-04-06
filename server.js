@@ -568,50 +568,7 @@ app.get('/api/public/top-emotes', async (req, res) => {
   }
 });
 
-app.get('/api/game/shop-items', async (req, res) => {
-  if (!dbConnected) return res.json([]);
-  try {
-    const result = await pool.query(`
-      SELECT id, name, type, price, description, image_url, color_data
-      FROM shop_items
-      WHERE available = true
-      ORDER BY price ASC
-    `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error('Shop items error:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/game/inventory/:steamId', async (req, res) => {
-  const steamId = req.params.steamId;
-  if (!steamId) return res.status(400).json({ error: 'Missing steamId' });
-  
-  const token = req.headers.authorization?.split(' ')[1];
-  const requestorSteamId = token ? await getUserFromToken(token) : null;
-  
-  if (requestorSteamId !== steamId && !requestorSteamId) {
-    return res.status(403).json({ error: 'Cannot view another player\'s inventory' });
-  }
-  
-  try {
-    const result = await pool.query(`
-      SELECT i.id, i.item_id, i.quantity, i.purchased_at,
-             s.name, s.type, s.price, s.description, s.image_url, s.color_data
-      FROM player_inventory i
-      JOIN shop_items s ON i.item_id = s.id
-      WHERE i.steam_id = $1
-      ORDER BY i.purchased_at DESC
-    `, [steamId]);
-    res.json(result.rows);
-  } catch (err) {
-    console.error('Inventory error:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/game/purchase', async (req, res) => {
+app.post('/api/game/deduct-coins', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
   const token = req.headers.authorization?.split(' ')[1];
@@ -620,59 +577,25 @@ app.post('/api/game/purchase', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const { itemId } = req.body;
-  if (!itemId) return res.status(400).json({ error: 'Missing itemId' });
+  const { amount, reason } = req.body;
+  if (!amount || amount <= 0) return res.status(400).json({ error: 'Invalid amount' });
   
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    
-    const item = await client.query('SELECT price, name FROM shop_items WHERE id = $1 AND available = true', [itemId]);
-    if (item.rows.length === 0) {
-      throw new Error('Item not available');
-    }
-    
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    const itemPrice = parseFloat(item.rows[0].price);
-    
-    if (currentBalance < itemPrice) {
-      throw new Error('Insufficient balance');
-    }
-    
-    const newBalance = currentBalance - itemPrice;
+    if (currentBalance < amount) throw new Error('Insufficient balance');
+    const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-    
-    const existingInventory = await client.query(
-      'SELECT id, quantity FROM player_inventory WHERE steam_id = $1 AND item_id = $2',
-      [steamId, itemId]
-    );
-    
-    if (existingInventory.rows.length > 0) {
-      await client.query(
-        'UPDATE player_inventory SET quantity = quantity + 1, purchased_at = NOW() WHERE id = $1',
-        [existingInventory.rows[0].id]
-      );
-    } else {
-      await client.query(
-        'INSERT INTO player_inventory (steam_id, item_id, quantity) VALUES ($1, $2, 1)',
-        [steamId, itemId]
-      );
-    }
-    
-    await client.query(
-      'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
-      [steamId, -itemPrice, `purchased_${item.rows[0].name}`]
-    );
-    
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason || 'game_bet']);
     await client.query('COMMIT');
-    res.json({ success: true, new_balance: newBalance, item: item.rows[0] });
+    res.json({ success: true, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
-    if (err.message === 'Item not available') return res.status(404).json({ error: err.message });
-    console.error('Purchase error:', err);
-    res.status(500).json({ error: 'Failed to purchase item' });
+    console.error('Deduct coins error:', err);
+    res.status(500).json({ error: 'Failed to deduct coins' });
   } finally {
     client.release();
   }
@@ -703,6 +626,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
       'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
       [steamId, score, 'pachinko_win']
     );
+    
+    await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, score]);
     
     await client.query('COMMIT');
     res.json({ success: true, new_balance: newBalance, score: score });
