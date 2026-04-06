@@ -37,7 +37,8 @@ let dbConnected = false;
 const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl: { rejectUnauthorized: false },
-  connectionTimeoutMillis: 10000
+  connectionTimeoutMillis: 10000,
+  max: 10
 });
 
 pool.on('error', (err) => console.error('Database error:', err.message));
@@ -568,6 +569,8 @@ app.get('/api/public/top-emotes', async (req, res) => {
   }
 });
 
+// ============ PACHINKO ENDPOINTS ============
+
 app.post('/api/game/deduct-coins', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -627,8 +630,6 @@ app.post('/api/game/pachinko-score', async (req, res) => {
       [steamId, score, 'pachinko_win']
     );
     
-    await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, score]);
-    
     await client.query('COMMIT');
     res.json({ success: true, new_balance: newBalance, score: score });
   } catch (err) {
@@ -639,6 +640,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
     client.release();
   }
 });
+
+// ============ GAME ENDPOINTS ============
 
 app.post('/api/game/send', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -807,6 +810,14 @@ app.post('/api/game/daily-spin', async (req, res) => {
   }
 });
 
+// ============ PRIVATE ADMIN ENDPOINTS ============
+
+function requireApiKey(req, res, next) {
+  const apiKey = req.headers['x-api-key'];
+  if (!apiKey || apiKey !== API_SECRET) return res.status(401).json({ error: 'Invalid API key' });
+  next();
+}
+
 app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
   const { steam_id } = req.body;
   if (!steam_id) return res.status(400).json({ error: 'Missing steam_id' });
@@ -827,12 +838,6 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-function requireApiKey(req, res, next) {
-  const apiKey = req.headers['x-api-key'];
-  if (!apiKey || apiKey !== API_SECRET) return res.status(401).json({ error: 'Invalid API key' });
-  next();
-}
 
 app.post('/api/private/add', requireApiKey, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
