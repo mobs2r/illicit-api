@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Single-page Omerta widget and CrabCoin API server.",
-  "main": "sever.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node sever.js",
-    "check": "node --check sever.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('main.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
+    "start": "node server.js",
+    "check": "node --check server.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('main.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
   },
   "engines": {
     "node": ">=18"
