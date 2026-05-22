@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('main.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
+    "check": "node --check server.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
   },
   "engines": {
     "node": ">=18"
@@ -17,6 +17,8 @@
     "express": "^4.18.2",
     "express-session": "^1.18.0",
     "passport": "^0.7.0",
+    "passport-discord": "^0.1.4",
+    "passport-google-oauth20": "^2.0.0",
     "passport-steam": "^1.0.18",
     "pg": "^8.11.3",
     "ws": "^8.16.0"
