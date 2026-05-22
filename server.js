@@ -345,6 +345,30 @@ function setCachedValue(key, value, ttlMs) {
   return value;
 }
 
+function invalidatePublicEconomyCache() {
+  for (const key of publicCache.keys()) {
+    if (key.startsWith('leaderboard:') || key === 'global-stats') publicCache.delete(key);
+  }
+}
+
+function normalizeEmoteName(name) {
+  return String(name || '')
+    .trim()
+    .replace(/^:+|:+$/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function isB1InventoryItem(asset, desc, classId) {
+  if (String(asset?.classid || '') === String(classId || '')) return true;
+  const text = `${desc?.name || ''} ${desc?.market_name || ''} ${desc?.market_hash_name || ''}`.toLowerCase();
+  return text.includes(':b1:') || normalizeEmoteName(text).split('_').includes('b1');
+}
+
+function b1MultiplierFromCount(count) {
+  return 1 + Math.min(Math.max(parseInt(count, 10) || 0, 0), 10000) * 0.001;
+}
+
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
   if (header.startsWith('Bearer ')) return header.slice(7);
@@ -465,9 +489,9 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
         const classId = asset.classid;
         const desc = descriptionsMap.get(classId);
         
-        if (desc && desc.type === 'Steam Emoticon') {
+        if (desc && String(desc.type || '').toLowerCase().includes('emoticon')) {
           const emoteName = desc.name || desc.market_hash_name || `emote_${classId}`;
-          const cleanName = emoteName.replace(/[^a-zA-Z0-9]/g, '_');
+          const cleanName = normalizeEmoteName(emoteName);
           const amount = parseInt(asset.amount) || 1;
           
           if (emotesMap.has(cleanName)) {
@@ -514,11 +538,17 @@ async function countB1Emote(steamId, retryCount = 0) {
       if (!data.assets || !data.assets.length) {
         break;
       }
+
+      const descriptionsMap = new Map();
+      if (Array.isArray(data.descriptions)) {
+        for (const desc of data.descriptions) descriptionsMap.set(desc.classid, desc);
+      }
       
       let pageCount = 0;
       for (const asset of data.assets) {
         const assetKey = `${asset.classid}_${asset.instanceid || asset.assetid}`;
-        if (asset.classid === B1_CLASSID && !seenAssets.has(assetKey)) {
+        const desc = descriptionsMap.get(asset.classid);
+        if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
           seenAssets.add(assetKey);
           const amount = parseInt(asset.amount) || 1;
           pageCount += amount;
@@ -546,12 +576,14 @@ async function refreshAllEmotes(steamId) {
   if (!dbConnected) return null;
   try {
     const emotesMap = await getAllEmotesFromInventory(steamId);
-    const b1Count = emotesMap.get('B1') || 0;
+    const b1Count = emotesMap.get('B1') || await countB1Emote(steamId);
     
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
       [b1Count, steamId]
     );
+    publicCache.delete(`b1count:${steamId}`);
+    invalidatePublicEconomyCache();
     
     const existingEmotes = await pool.query(
       'SELECT emote_name FROM player_emotes WHERE steam_id = $1',
@@ -588,6 +620,8 @@ async function refreshB1Count(steamId) {
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
       [count, steamId]
     );
+    publicCache.delete(`b1count:${steamId}`);
+    invalidatePublicEconomyCache();
     return count;
   } catch (err) {
     return 0;
@@ -615,6 +649,14 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
   } catch (err) {
     console.warn('Background B1 refresh failed:', err.message);
   }
+}
+
+async function getB1BonusForSteamId(steamId, client = pool) {
+  if (!dbConnected || !isValidSteamId(steamId)) return { count: 0, multiplier: 1, bonusPercent: 0 };
+  const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [steamId]);
+  const count = parseInt(result.rows[0]?.b1_count, 10) || 0;
+  const multiplier = b1MultiplierFromCount(count);
+  return { count, multiplier, bonusPercent: Math.round((multiplier - 1) * 1000) / 10 };
 }
 
 function getSafeReturnTo(value) {
@@ -773,16 +815,18 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
-      SELECT steam_id, username, balance, b1_count
+      SELECT steam_id, username, balance, b1_count,
+             (balance * (1 + LEAST(COALESCE(b1_count, 0), 10000) * 0.001)) AS effective_balance
       FROM players
       WHERE hide_from_leaderboard = false
-      ORDER BY balance DESC LIMIT $1
+      ORDER BY effective_balance DESC, balance DESC LIMIT $1
     `, [limit]);
     const formattedRows = result.rows.map(row => ({
       steam_id: row.steam_id,
       username: row.username || 'Anonymous',
       balance: parseFloat(row.balance) || 0,
-      b1_count: parseInt(row.b1_count) || 0
+      b1_count: parseInt(row.b1_count) || 0,
+      b1_bonus_percent: Math.round((b1MultiplierFromCount(row.b1_count) - 1) * 1000) / 10
     }));
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
@@ -843,6 +887,8 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         SET b1_count = $1, b1_last_synced = NOW()
         WHERE steam_id = $2
       `, [count, steamId]);
+      publicCache.delete(`b1count:${steamId}`);
+      invalidatePublicEconomyCache();
     }
 
     res.json({ count: count, steamId: steamId, cached: false });
@@ -907,11 +953,13 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
         );
       }
       
-      const b1Count = emotesMap.get('B1') || 0;
+      const b1Count = emotesMap.get('B1') || await countB1Emote(steamId);
       await pool.query(
         'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
         [b1Count, steamId]
       );
+      publicCache.delete(`b1count:${steamId}`);
+      invalidatePublicEconomyCache();
     }
 
     res.json({
@@ -989,6 +1037,7 @@ app.post('/api/game/deduct-coins', async (req, res) => {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
     await client.query('COMMIT');
+    invalidatePublicEconomyCache();
     res.json({ success: true, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1028,7 +1077,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
         [steamId, 'coin_boost']
       );
     }
-    const boostedScore = Math.floor(score * multiplier);
+    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const boostedScore = Math.floor(score * multiplier * b1Bonus.multiplier);
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
@@ -1045,7 +1095,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
     );
     
     await client.query('COMMIT');
-    res.json({ success: true, new_balance: newBalance, score: boostedScore });
+    invalidatePublicEconomyCache();
+    res.json({ success: true, new_balance: newBalance, score: boostedScore, b1_count: b1Bonus.count, b1_bonus_percent: b1Bonus.bonusPercent });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Failed to add score' });
@@ -1099,6 +1150,7 @@ app.post('/api/game/send', async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [recipientSteamId, amount, 'user_transfer']);
     
     await client.query('COMMIT');
+    invalidatePublicEconomyCache();
     res.json({ success: true, new_balance: senderNewBalance });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1184,7 +1236,9 @@ app.post('/api/game/daily-spin', async (req, res) => {
       player.rows.push({ balance: 0 });
     }
     
-    const newBalance = parseFloat(player.rows[0].balance) + finalReward;
+    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const boostedReward = Math.floor(finalReward * b1Bonus.multiplier);
+    const newBalance = parseFloat(player.rows[0].balance) + boostedReward;
     await client.query(
       'UPDATE players SET balance = $1 WHERE steam_id = $2',
       [newBalance, steamId]
@@ -1192,11 +1246,11 @@ app.post('/api/game/daily-spin', async (req, res) => {
     
     await client.query(
       'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
-      [steamId, finalReward, 'daily_spin']
+      [steamId, boostedReward, 'daily_spin']
     );
     
     const newSpinCount = (spinRecord.rows[0]?.spin_count || 0) + 1;
-    const newTotalWon = (spinRecord.rows[0]?.total_won || 0) + finalReward;
+    const newTotalWon = (spinRecord.rows[0]?.total_won || 0) + boostedReward;
     
     await client.query(`
       INSERT INTO daily_spins (steam_id, last_spin, spin_count, total_won)
@@ -1208,13 +1262,17 @@ app.post('/api/game/daily-spin', async (req, res) => {
     `, [steamId, now, newSpinCount, newTotalWon]);
     
     await client.query('COMMIT');
+    invalidatePublicEconomyCache();
     
     res.json({ 
       success: true, 
-      reward: finalReward,
+      reward: boostedReward,
+      baseReward: finalReward,
+      b1_count: b1Bonus.count,
+      b1_bonus_percent: b1Bonus.bonusPercent,
       isJackpot: isJackpot,
       newBalance: newBalance,
-      message: isJackpot ? `JACKPOT! You won ${finalReward} coins!` : `You won ${finalReward} coins!`
+      message: isJackpot ? `JACKPOT! You won ${boostedReward} coins!` : `You won ${boostedReward} coins!`
     });
     
   } catch (err) {
@@ -1257,7 +1315,8 @@ app.post('/api/game/clicker-claim', async (req, res) => {
         [steamId, 'coin_boost']
       );
     }
-    const boostedEarned = Math.floor(earned * multiplier);
+    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const boostedEarned = Math.floor(earned * multiplier * b1Bonus.multiplier);
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     if (player.rows.length === 0) {
@@ -1270,7 +1329,8 @@ app.post('/api/game/clicker-claim', async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, boostedEarned, 'debt_clicker']);
     
     await client.query('COMMIT');
-    res.json({ success: true, new_balance: newBalance, earned: boostedEarned });
+    invalidatePublicEconomyCache();
+    res.json({ success: true, new_balance: newBalance, earned: boostedEarned, b1_count: b1Bonus.count, b1_bonus_percent: b1Bonus.bonusPercent });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Failed to claim earnings' });
@@ -1495,6 +1555,7 @@ app.post('/api/shop/buy', async (req, res) => {
     );
     
     await client.query('COMMIT');
+    invalidatePublicEconomyCache();
     res.json({ success: true, new_balance: newBalance, item_id: itemId });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1898,14 +1959,17 @@ async function awardPachinkoScore(steamId, score) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const boostedScore = Math.floor(score * b1Bonus.multiplier);
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    const newBalance = currentBalance + score;
+    const newBalance = currentBalance + boostedScore;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, score, 'pachinko_win']);
-    await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, score]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, boostedScore, 'pachinko_win']);
+    await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, boostedScore]);
     await client.query('COMMIT');
-    return newBalance;
+    invalidatePublicEconomyCache();
+    return { newBalance, score: boostedScore, b1Bonus };
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Pachinko score award failed:', err.message);
@@ -1927,6 +1991,7 @@ async function deductPachinkoBet(steamId, amount) {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, 'pachinko_bet']);
     await client.query('COMMIT');
+    invalidatePublicEconomyCache();
     return newBalance;
   } catch (err) {
     await client.query('ROLLBACK');
@@ -2029,14 +2094,17 @@ async function stepPachinkoServer() {
   });
 
   for (const award of awards) {
-    const newBalance = await awardPachinkoScore(award.steamId, award.score);
+    const result = await awardPachinkoScore(award.steamId, award.score);
     broadcastPachinko({
       type: 'pachinko_score',
       ballId: award.id,
       steamId: award.steamId,
-      score: award.score,
+      score: result?.score || award.score,
+      base_score: award.score,
       slot: award.slot,
-      new_balance: newBalance
+      new_balance: result?.newBalance ?? null,
+      b1_count: result?.b1Bonus?.count || 0,
+      b1_bonus_percent: result?.b1Bonus?.bonusPercent || 0
     });
   }
 }
