@@ -1,66 +1,277 @@
-# CrabCoin API
+<h1 align="center">Created by: Whacko Mastermind</h1>
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&pause=1000&color=F78FC3&center=true&vCenter=true&width=435&lines=68;487;535;1025;1337;1848;2161;2545;3222;3957;5110;7215;147966;346106;1728131;2009158571;540623756;1081247513;3324247572;3362030272;76561199041513241" alt="Typing SVG" />
+</p>
+<p align="center">
+  🌈🥀💕🕸️³🍁🦊🍄✳️🐾🌴💫
+</p>
+<p align="center">
+  "The future doesn't belong to the architects building polished skyscrapers, it belongs to the scientists building spaceships never designed to return home. Those who aren't doing things that may fail probably aren't doing anything interesting at all."
+</p>
+<br>
 
-A currency system for [Crab Quest](https://crab.quest) — tracks player balances, exposes a leaderboard, handles Steam OpenID login, and links cbox.ws chat accounts. Built with Node.js, Express, and Supabase.
+# Illicit API
+
+A unified cross-platform currency & economy system powering [illicit.page](https://illicit.page) — tracks player balances, runs live arcade games in the browser, handles multi-provider authentication (Steam, Google, Discord), and exposes a clean private API for any game server to plug into. Built with Node.js, Express, Supabase (PostgreSQL), and WebSockets.
+
+---
+
+## Overview
+
+IllicitCoins are a persistent virtual currency earned and spent across every platform connected to the Illicit API. Players accumulate coins through web arcade games at [illicit.page](https://illicit.page), daily rewards, and in-game activity — then spend them in the shop, at the lottery, in tournaments, or carry them across into supported game integrations. One account, one wallet, everywhere.
+
+---
+
+## Platform Integrations
+
+The private API is designed to plug into any game server or runtime. Current and planned integrations:
+
+### 🎮 Active / In Development
+
+**illicit.page (Web Arcade)**
+The primary hub. Players earn and spend IllicitCoins directly in the browser through the following live arcade games:
+- **Pachinko** — real-time physics-based ball drop game synced over WebSockets; supports per-ball cosmetic trails and items
+- **Roulette** — server-authoritative 20-second spin cycles with live WebSocket broadcast; supports number, color, and range bets
+- **Daily Spin** — one free spin per day with configurable reward tiers
+- **Clicker** — idle/clicker-style coin accumulation with server-side claim validation
+- **Lottery** — jackpot draws with ticket purchases and configurable winning number sets
+- **Tournaments** — real-time bracketed competitions with prize pool payouts over WebSocket
+
+**Crab Quest (GMod — Custom Gamemode)**
+The original integration. The Lua game server calls `/api/private/add` and `/api/private/deduct` to reward or deduct IllicitCoins on kill events, quest completions, and special interactions. Inventory items and equipped cosmetics are readable server-side via `/api/private/inventory/:steamId`.
+
+**GMod DarkRP**
+Drop-in integration for DarkRP servers. The private API maps naturally onto DarkRP's job/salary system, prop purchases, and custom entities — servers use the balance endpoints as a cross-server wallet layer, letting players carry coins between DarkRP servers sharing the same API key.
+
+### 🔜 Planned / Researching
+
+**Legacy CS:GO (GC / Custom Servers)**
+Planned integration for legacy CS:GO game coordinator or community server setups with custom skin unlocks. The `user_inventory` and `items` tables already support `color_data` and `properties` JSONB columns suitable for storing skin metadata. Architecture research ongoing.
+
+**FiveM / RedM / AltV**
+GTA V and Red Dead Redemption 2 multiplayer frameworks — all expose server-side Lua or JS environments with HTTP client support, making them straightforward targets for the private API. Integration design and testing are pending further research into per-framework auth patterns and resource lifecycles.
+
+**WEBFISHING (Lure API)**
+WEBFISHING's Lure modding API exposes hooks for custom item and economy logic. Planned IllicitCoin rewards for catches, rare fish multipliers tied to the `active_effects` system, and cosmetic rod/bait items managed through the inventory. Research ongoing.
+
+**Minecraft**
+Plugin or mod integration via the private HTTP API — reward coins for playtime, kills, achievements, and server events. The `transactions` table provides a full audit trail compatible with any server-side economy plugin architecture.
+
+**Project Zomboid**
+Server mod integration using the game's Lua server API and HTTP utilities. Planned for loot-find rewards and survival milestone bonuses.
+
+**Other Lua-based / HTTP-capable Games**
+Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Roblox via external proxy, etc.) can integrate with minimal boilerplate. Open a discussion if you have a target platform in mind.
+
+---
 
 ## Environment Variables
 
-| Variable           | Required | Description                                                                 |
-|--------------------|----------|-----------------------------------------------------------------------------|
-| `DATABASE_URL`     | ✅ Yes   | PostgreSQL connection string from Supabase.                                |
-| `API_SECRET`       | ✅ Yes   | Long random strings used by servers to verify any private API calls.       |
-| `SESSION_SECRET`   | No       | Secret for Express sessions. Falls back to a random value if unset.         |
-| `STEAM_API_KEY`    | No       | Steam Web API key. If absent, `/auth/steam` returns 503 but the rest works. |
-| `STEAM_CALLBACK_URL` | No     | e.g. `https://your-app.up.railway.app/auth/steam/callback`                  |
-| `STEAM_REALM`      | No       | OpenID realm, e.g. `https://your-app.up.railway.app`                        |
-| `FRONTEND_URL`     | No       | Where to redirect after successful Steam login, e.g. `https://crab.quest`   |
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
+| `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
+| `SESSION_SECRET` | No | Express session secret. Falls back to a random value if unset — **set this in production** or sessions won't survive restarts |
+| `STEAM_API_KEY` | No | Steam Web API key. If absent, `/auth/steam` returns 503 but everything else works |
+| `STEAM_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/steam/callback` |
+| `STEAM_REALM` | No | OpenID realm, e.g. `https://your-app.up.railway.app` |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth2 client ID |
+| `GOOGLE_CLIENT_SECRET` | No | Google OAuth2 client secret |
+| `GOOGLE_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/google/callback` |
+| `DISCORD_CLIENT_ID` | No | Discord OAuth2 application client ID |
+| `DISCORD_CLIENT_SECRET` | No | Discord OAuth2 application client secret |
+| `DISCORD_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/discord/callback` |
+| `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
+| `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
+| `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
 
-## API Endpoints
+---
 
-### Public — website origin required (checked via `Origin` header)
+## API Reference
 
-| Method | Path                              | Description                                      |
-|--------|-----------------------------------|--------------------------------------------------|
-| GET    | `/api/public/balance/:steamId`    | Get a player's balance & username.               |
-| GET    | `/api/public/leaderboard`         | Top 100 players by balance.                      |
-| GET    | `/api/public/search/:query`       | Search players by username or Steam ID.          |
-| POST   | `/api/public/link-cbox`           | Link a Cbox account to Steam account.            |
-| GET    | `/api/public/cbox-account/:steamId` | Get the linked Cbox account for a Steam ID.    |
-| GET    | `/api/public/inventory/:steamId`  | Get a player's inventory.                        |
+### Authentication — multi-provider OAuth
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/auth/steam` | Redirect to Steam OpenID login (503 if `STEAM_API_KEY` not configured) |
+| GET | `/auth/steam/callback` | Steam redirects here after login |
+| GET | `/auth/google` | Redirect to Google OAuth2 login |
+| GET | `/auth/google/callback` | Google redirects here after login |
+| GET | `/auth/discord` | Redirect to Discord OAuth2 login |
+| GET | `/auth/discord/callback` | Discord redirects here after login |
+| GET | `/api/me` | Get current user profile. Requires `Authorization: Bearer <token>` |
+| POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count |
+| POST | `/api/logout` | Invalidate the current session token |
+
+All three providers (Steam, Google, Discord) are linked to the same player account via the `auth_identities` table. A player can sign in with any of their linked providers.
+
+---
+
+### Public — website origin required (`Origin` header checked against allowlist)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/public/leaderboard` | Top players by balance (respects `hide_from_leaderboard`) |
+| GET | `/api/public/global-stats` | Aggregate economy stats (total supply, player count, etc.) |
+| GET | `/api/public/b1count/:steamId` | Get a player's `:B1:` Steam emote count and last sync time |
+| GET | `/api/public/player-emotes/:steamId` | Get all tracked emote counts for a player |
+| GET | `/api/public/top-emotes` | Leaderboard of most-used emotes across all players |
+
+---
+
+### Game (session token required — `Authorization: Bearer <token>`)
+
+These are used by the illicit.page web arcade. All endpoints verify the player's session token and operate on their account.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/game/deduct-coins` | Deduct coins from the authenticated player (bets, entries, purchases) |
+| POST | `/api/game/send` | Transfer coins from the authenticated player to another player |
+| POST | `/api/game/pachinko-score` | Submit a pachinko landing score for coin payout |
+| GET | `/api/game/daily-spin` | Get the player's daily spin status (availability, history) |
+| POST | `/api/game/daily-spin` | Claim the daily spin reward |
+| POST | `/api/game/clicker-claim` | Claim accumulated clicker coins |
+
+**Lottery**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/lottery/current` | Get the current active lottery draw |
+| POST | `/api/lottery/buy` | Purchase a lottery ticket for the current draw |
+
+**Inventory & Shop**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/inventory` | Get the authenticated player's full inventory |
+| POST | `/api/inventory/equip` | Equip or unequip an inventory item |
+| POST | `/api/inventory/use` | Use a consumable item (applies effects, deducts uses) |
+| GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
+| GET | `/api/shop/items` | List all active shop items with prices |
+| POST | `/api/shop/buy` | Purchase a shop item; deducts balance and adds to inventory |
+
+**Social**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/friends` | Get the authenticated player's friends list with statuses |
+| POST | `/api/friends/add` | Send a friend request to another player |
+| POST | `/api/friends/accept` | Accept a pending friend request |
+| DELETE | `/api/friends/remove` | Remove or block a friend |
+
+**Quests & Achievements**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/quests/daily` | Get today's daily quests and the player's progress |
+| POST | `/api/quests/claim` | Claim the coin reward for a completed daily quest |
+| GET | `/api/achievements` | Get all achievements and the player's progress |
+
+**Settings**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/settings` | Get the authenticated player's saved settings |
+| POST | `/api/settings` | Save player settings (JSONB blob) |
+
+---
 
 ### Private — game server API key required (`X-Api-Key` header)
 
-| Method | Path                              | Description                                      |
-|--------|-----------------------------------|--------------------------------------------------|
-| GET    | `/api/private/balance/:steamId`   | Get balance; auto‑creates player if new          |
-| POST   | `/api/private/add`                | Add CrabCoins to a player's balance              |
-| POST   | `/api/private/deduct`             | Deduct CrabCoins (returns 400 if insufficient)   |
-| POST   | `/api/private/hide-player`        | Hide a player from leaderboard and search        |
-| POST   | `/api/private/unhide-player`      | Restore a hidden player to public visibility     |
-| GET    | `/api/private/inventory/:steamId` | Get a player's inventory (full)                  |
-| POST   | `/api/private/inventory/add`      | Add items to inventory                           |
-| POST   | `/api/private/inventory/remove`   | Remove items from inventory                      |
+These endpoints are for game server backends. Do not expose your `API_SECRET` to clients.
 
-### Game (authenticated via session token)
+**Economy**
 
-| Method | Path                    | Description                                      |
-|--------|-------------------------|--------------------------------------------------|
-| POST   | `/api/game/deduct`      | Deduct coins from logged‑in user for bets.       |
-| POST   | `/api/game/add`         | Add coins to logged‑in user for winnings.        |
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/private/add` | Add IllicitCoins to a player's balance; auto-creates the player if new |
+| POST | `/api/private/deduct` | Deduct IllicitCoins (returns 400 if balance insufficient) |
+| POST | `/api/private/refresh-emotes` | Force a re-sync of a player's Steam emote counts |
 
-### Authentication
+**Moderation**
 
-| Method | Path                    | Description                                              |
-|--------|-------------------------|----------------------------------------------------------|
-| GET    | `/auth/steam`           | Redirect to Steam (503 if `STEAM_API_KEY` not set.)      |
-| GET    | `/auth/steam/callback`  | Steam redirects here after login.                        |
-| GET    | `/api/me`               | Get current user profile. (Requires the session token!)  |
-| POST   | `/api/logout`           | Invalidate the session token.                            |
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/private/hide-player` | Hide a player from leaderboard and search results |
+| POST | `/api/private/unhide-player` | Restore a hidden player to public visibility |
+
+**B1 Emote System**
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/private/set-b1` | Manually set a player's B1 emote count |
+| POST | `/api/private/set-b1-classid` | Update the global B1 ClassID used for emote detection |
+
+**Inventory & Shop Management**
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/private/create-item` | Create a new item definition in the `items` table |
+| POST | `/api/private/add-shop-item` | List a new item in the shop with a price |
+| POST | `/api/private/add-inventory-item` | Grant an item directly to a player's inventory |
+
+---
+
+### WebSocket — real-time game state
+
+Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
+
+**Pachinko**
+
+| Message type (send) | Description |
+|---|---|
+| `pachinko_join` | Subscribe to pachinko state broadcasts |
+| `pachinko_leave` | Unsubscribe |
+| `pachinko_drop` | Drop a ball (deducts bet, triggers physics simulation) |
+
+| Message type (receive) | Description |
+|---|---|
+| `pachinko_snapshot` | Full game state: all active balls, positions, velocities, viewer count |
+| `pachinko_drop` | Broadcast when any player drops a ball |
+| `pachinko_score` | Broadcast when a ball lands with score and balance update |
+| `pachinko_bet_accepted` | Confirmation of a bet with new balance |
+| `pachinko_error` | Error response |
+
+**Roulette**
+
+| Message type (send) | Description |
+|---|---|
+| `roulette_join` | Subscribe to roulette state |
+| `roulette_leave` | Unsubscribe |
+| `roulette_bet` | Place a bet during the betting phase |
+
+| Message type (receive) | Description |
+|---|---|
+| `roulette_snapshot` | Current phase, timer, and open bets |
+| `roulette_spin` | Spin result, payouts, next spin timer |
+| `roulette_bet_accepted` | Bet confirmation with new balance |
+| `roulette_error` | Error response |
+
+**Tournaments**
+
+| Message type (send) | Description |
+|---|---|
+| `join_tournament` | Join a tournament room (deducts entry fee) |
+| `leave_tournament` | Leave before it starts |
+| `get_tournaments` | Request current tournament list |
+
+| Message type (receive) | Description |
+|---|---|
+| `tournament_list` | Available tournament rooms |
+| `tournament_joined` | Join confirmation with prize pool |
+| `tournament_update` | Score and standings update during match |
+| `tournament_end` | Final results and prize payouts |
+| `tournament_error` | Error response |
+
+---
 
 ### Utility
 
-| Method | Path      | Description                        |
-|--------|-----------|------------------------------------|
-| GET    | `/health` | Health check — returns: `{ status: "ok" }` |
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | Health check — returns `{ status: "ok", db: true/false, uptime: ... }` |
+
+---
 
 ## Deploying to Railway
 
@@ -68,12 +279,78 @@ A currency system for [Crab Quest](https://crab.quest) — tracks player balance
 2. In Railway, click **New Project → Deploy from GitHub repo** and select the repo.
 3. Railway will detect `package.json` and run `npm start` automatically.
 4. Go to **Variables** and add at minimum `DATABASE_URL` and `API_SECRET`.
-5. Add the remaining Steam variables if you want Steam login enabled.
-6. Railway will redeploy on every push to the default branch.
+5. Add `SESSION_SECRET` and the relevant OAuth variables for each provider you want enabled.
+6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).
+7. Railway will redeploy on every push to the default branch.
+8. Run `supabase-schema.sql` against your database once to initialize all tables.
+
+---
 
 ## Local Development
 
 ```bash
 npm install
-npm run dev   # auto‑reload with nodemon
-npm start     # production start
+npm start
+```
+
+The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and fill in your credentials. Only `DATABASE_URL` and `API_SECRET` are strictly required to boot.
+
+---
+
+## Database Schema Summary
+
+The full schema is in `supabase-schema.sql`. Key tables:
+
+- `players` — core account record; holds balance, username, avatar, admin flag
+- `auth_identities` — one row per OAuth provider per player; supports Steam, Google, Discord
+- `web_sessions` — session tokens issued after login
+- `transactions` — full audit log of every balance change
+- `items` — master item definitions with JSONB `properties` and `color_data`
+- `user_inventory` — per-player item ownership with `equipped` flag
+- `shop_items` — items listed for sale with pricing
+- `active_effects` — time- or use-limited item effects currently applied to a player
+- `daily_spins` — spin history and cooldown tracking
+- `pachinko_scores` — per-ball landing scores
+- `lottery_draws` / `lottery_tickets` — jackpot draw management
+- `tournaments` / `tournament_participants` — tournament rooms and results
+- `daily_quests` / `user_daily_quests` — per-day quest progress
+- `achievements` / `user_achievements` — persistent achievement tracking
+- `player_emotes` — Steam emote count tracking (used for the B1 bonus multiplier system)
+- `friends` — friend relationships with `pending` / `accepted` / `blocked` states
+- `user_settings` — arbitrary per-player settings JSONB
+- `app_config` — runtime configuration key/value store
+
+---
+
+## Game Server Integration — Quick Start
+
+Any server with an HTTP client and your `API_SECRET` can integrate in minutes.
+
+**GMod Lua example:**
+```lua
+local API_URL = "https://your-app.up.railway.app"
+local API_KEY = "your_api_secret_here"
+
+-- Award coins on kill
+hook.Add("PlayerDeath", "IllicitCoins_OnKill", function(victim, inflictor, attacker)
+  if not IsValid(attacker) or not attacker:IsPlayer() then return end
+  local steamId = attacker:SteamID64()
+
+  http.Post(API_URL .. "/api/private/add", {
+    steam_id = steamId,
+    amount = 50,
+    reason = "kill_reward"
+  }, function(body)
+    print("[Illicit] Coins awarded to " .. attacker:Nick())
+  end, nil, { ["X-Api-Key"] = API_KEY })
+end)
+```
+
+**Node.js / fetch example:**
+```js
+await fetch("https://your-app.up.railway.app/api/private/add", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-Api-Key": process.env.API_SECRET },
+  body: JSON.stringify({ steam_id: "76561198...", amount: 100, reason: "quest_complete" })
+});
+```
