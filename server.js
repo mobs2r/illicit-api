@@ -594,6 +594,29 @@ async function refreshB1Count(steamId) {
   }
 }
 
+async function refreshStaleLeaderboardB1Batch(limit = 12) {
+  if (!dbConnected) return;
+  try {
+    const stale = await pool.query(`
+      SELECT steam_id
+      FROM players
+      WHERE steam_id ~ '^[0-9]{17}$'
+        AND hide_from_leaderboard = false
+        AND (b1_last_synced IS NULL OR b1_last_synced < NOW() - INTERVAL '4 hours')
+      ORDER BY b1_last_synced NULLS FIRST
+      LIMIT $1
+    `, [limit]);
+
+    for (const row of stale.rows) {
+      if (!rateLimit('steam-inventory-background', 60 * 1000, 18)) break;
+      await refreshB1Count(row.steam_id);
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+  } catch (err) {
+    console.warn('Background B1 refresh failed:', err.message);
+  }
+}
+
 function getSafeReturnTo(value) {
   const fallback = FRONTEND_URL.replace(/\/+$/, '');
   if (!value) return fallback;
@@ -717,6 +740,23 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
+app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!isValidSteamId(req.steamId)) return res.status(400).json({ error: 'Steam inventory refresh is only available for Steam accounts' });
+  if (!rateLimit(`manual-b1:${req.steamId}`, 10 * 60 * 1000, 1)) {
+    return res.status(429).json({ error: 'B1 refresh is cooling down. Try again in a few minutes.' });
+  }
+
+  try {
+    const result = await refreshAllEmotes(req.steamId);
+    const count = result?.b1Count ?? await refreshB1Count(req.steamId);
+    publicCache.delete(`b1count:${req.steamId}`);
+    res.json({ success: true, count: parseInt(count) || 0 });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to refresh B1 count' });
+  }
+});
+
 app.post('/api/logout', async (req, res) => {
   setNoStore(res);
   const token = getBearerToken(req);
@@ -786,7 +826,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
       const cacheAge = cachedResult.rows[0]?.b1_last_synced
         ? now - new Date(cachedResult.rows[0].b1_last_synced)
         : Infinity;
-      if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
+      if (cachedResult.rows.length > 0 && cacheAge < 4 * 60 * 60 * 1000) {
         return res.json({
           count: parseInt(cachedResult.rows[0].b1_count) || 0,
           steamId: steamId,
@@ -1799,6 +1839,216 @@ app.post('/api/lottery/buy', async (req, res) => {
 const tournaments = new Map();
 const userConnections = new Map();
 
+const PACHINKO_WIDTH = 520;
+const PACHINKO_HEIGHT = 360;
+const PACHINKO_BALL_RADIUS = 10;
+const PACHINKO_SLOT_COUNT = 9;
+const PACHINKO_SLOT_VALUES = Array.from({ length: PACHINKO_SLOT_COUNT }, (_, i) => 100 + Math.abs(i - 4) * 50);
+const pachinkoClients = new Set();
+const pachinkoBalls = new Map();
+let pachinkoBallSeq = 1;
+
+function makePachinkoPins() {
+  const pins = [];
+  const spacing = 34;
+  for (let row = 0; row < 9; row++) {
+    const count = 5 + row;
+    const startX = (PACHINKO_WIDTH - (count - 1) * spacing) / 2;
+    for (let col = 0; col < count; col++) {
+      pins.push({ x: startX + col * spacing, y: 60 + row * 26, r: 5 });
+    }
+  }
+  return pins;
+}
+
+const pachinkoPins = makePachinkoPins();
+
+function pachinkoSnapshot() {
+  const now = Date.now();
+  return {
+    type: 'pachinko_snapshot',
+    serverTime: now,
+    balls: Array.from(pachinkoBalls.values()).map(ball => ({
+      id: ball.id,
+      owner: ball.owner,
+      ownerName: ball.ownerName,
+      itemId: ball.itemId,
+      trailName: ball.trailName,
+      x: Number(ball.x.toFixed(2)),
+      y: Number(ball.y.toFixed(2)),
+      vx: Number(ball.vx.toFixed(3)),
+      vy: Number(ball.vy.toFixed(3)),
+      r: ball.r,
+      rot: Number((ball.rot || 0).toFixed(3)),
+      trail: ball.trail.slice(0, 38)
+    })),
+    viewers: pachinkoClients.size
+  };
+}
+
+function broadcastPachinko(message) {
+  const payload = typeof message === 'string' ? message : JSON.stringify(message);
+  pachinkoClients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) client.send(payload);
+  });
+}
+
+async function awardPachinkoScore(steamId, score) {
+  if (!dbConnected || !steamId || score <= 0) return null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
+    const newBalance = currentBalance + score;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, score, 'pachinko_win']);
+    await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, score]);
+    await client.query('COMMIT');
+    return newBalance;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Pachinko score award failed:', err.message);
+    return null;
+  } finally {
+    client.release();
+  }
+}
+
+async function deductPachinkoBet(steamId, amount) {
+  if (!dbConnected) throw new Error('Database not connected');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
+    if (currentBalance < amount) throw new Error('Insufficient balance');
+    const newBalance = currentBalance - amount;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, 'pachinko_bet']);
+    await client.query('COMMIT');
+    return newBalance;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function createPachinkoBall(ws, data) {
+  if (!ws.steamId) {
+    ws.send(JSON.stringify({ type: 'pachinko_error', error: 'Sign in before dropping synced balls.' }));
+    return;
+  }
+  const bet = Math.max(1, Math.min(1000000, Math.floor(Number(data.bet) || 1)));
+  const count = Math.max(1, Math.min(25, Math.floor(Number(data.count) || 1)));
+  let newBalance;
+  try {
+    newBalance = await deductPachinkoBet(ws.steamId, bet * count);
+  } catch (err) {
+    ws.send(JSON.stringify({ type: 'pachinko_error', error: err.message === 'Insufficient balance' ? 'Insufficient balance' : 'Could not place bet' }));
+    return;
+  }
+
+  const itemId = String(data.itemId || 'clash').slice(0, 80);
+  const trailName = String(data.trailName || 'none').slice(0, 40);
+  const ownerName = String(data.ownerName || ws.steamId).slice(0, 80);
+
+  for (let i = 0; i < count; i++) {
+    const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
+    pachinkoBalls.set(id, {
+      id,
+      owner: ws.steamId,
+      ownerName,
+      itemId,
+      trailName,
+      bet,
+      x: PACHINKO_WIDTH / 2 + (Math.random() - 0.5) * 34,
+      y: 26 - i * 2,
+      vx: (Math.random() - 0.5) * 0.8,
+      vy: 0.2,
+      r: PACHINKO_BALL_RADIUS,
+      rot: 0,
+      trail: [],
+      scored: false,
+      createdAt: Date.now()
+    });
+  }
+
+  ws.send(JSON.stringify({ type: 'pachinko_bet_accepted', bet, count, new_balance: newBalance }));
+  broadcastPachinko({ type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName });
+}
+
+async function stepPachinkoServer() {
+  const canvasHeight = PACHINKO_HEIGHT;
+  const slotW = PACHINKO_WIDTH / PACHINKO_SLOT_COUNT;
+  const awards = [];
+  pachinkoBalls.forEach((ball, id) => {
+    ball.vy += 0.16;
+    ball.vx *= 0.986;
+    ball.vy *= 0.992;
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+    ball.rot += ball.vx * 0.04;
+
+    const last = ball.trail[0];
+    if (!last || Math.hypot(ball.x - last.x, ball.y - last.y) > 2.2) {
+      ball.trail.unshift({ x: Number(ball.x.toFixed(2)), y: Number(ball.y.toFixed(2)) });
+      ball.trail = ball.trail.slice(0, 38);
+    }
+
+    pachinkoPins.forEach(pin => {
+      const dx = ball.x - pin.x;
+      const dy = ball.y - pin.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < ball.r + pin.r) {
+        const nx = dx / (dist || 1);
+        const ny = dy / (dist || 1);
+        const dot = ball.vx * nx + ball.vy * ny;
+        ball.x = pin.x + nx * (ball.r + pin.r);
+        ball.y = pin.y + ny * (ball.r + pin.r);
+        ball.vx = (ball.vx - 2 * dot * nx) * 0.82 + (Math.random() - 0.5) * 0.25;
+        ball.vy = (ball.vy - 2 * dot * ny) * 0.82;
+      }
+    });
+
+    if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * 0.82; }
+    if (ball.x > PACHINKO_WIDTH - ball.r) { ball.x = PACHINKO_WIDTH - ball.r; ball.vx = -Math.abs(ball.vx) * 0.82; }
+
+    if (!ball.scored && ball.y > canvasHeight - 48) {
+      const slot = Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor(ball.x / slotW)));
+      const slotPoints = Math.floor(PACHINKO_SLOT_VALUES[slot] * Math.max(1, ball.bet || 1) / 100);
+      ball.scored = true;
+      awards.push({ id, steamId: ball.owner, score: slotPoints, slot });
+    }
+
+    if (ball.y > canvasHeight + 35 || Date.now() - ball.createdAt > 25000) {
+      pachinkoBalls.delete(id);
+    }
+  });
+
+  for (const award of awards) {
+    const newBalance = await awardPachinkoScore(award.steamId, award.score);
+    broadcastPachinko({
+      type: 'pachinko_score',
+      ballId: award.id,
+      steamId: award.steamId,
+      score: award.score,
+      slot: award.slot,
+      new_balance: newBalance
+    });
+  }
+}
+
+setInterval(() => {
+  stepPachinkoServer().catch(err => console.error('Pachinko tick failed:', err.message));
+}, 1000 / 30).unref?.();
+
+setInterval(() => {
+  if (pachinkoClients.size > 0) broadcastPachinko(pachinkoSnapshot());
+}, 100).unref?.();
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => {
@@ -1818,6 +2068,22 @@ wss.on('connection', (ws) => {
         } else {
           ws.send(JSON.stringify({ type: 'auth_error', error: 'Invalid token' }));
         }
+      }
+
+      else if (data.type === 'pachinko_join') {
+        pachinkoClients.add(ws);
+        ws.pachinkoJoined = true;
+        ws.send(JSON.stringify(pachinkoSnapshot()));
+      }
+
+      else if (data.type === 'pachinko_leave') {
+        pachinkoClients.delete(ws);
+        ws.pachinkoJoined = false;
+      }
+
+      else if (data.type === 'pachinko_drop') {
+        if (!ws.pachinkoJoined) pachinkoClients.add(ws);
+        await createPachinkoBall(ws, data);
       }
       
       else if (data.type === 'join_tournament' && ws.steamId) {
@@ -1903,6 +2169,7 @@ wss.on('connection', (ws) => {
   });
   
   ws.on('close', () => {
+    pachinkoClients.delete(ws);
     if (ws.steamId) {
       userConnections.delete(ws.steamId);
       
@@ -2228,6 +2495,12 @@ app.get('/index.html', (req, res) => {
   return sendFrontendMissingPage(res);
 });
 
+const b1LeaderboardRefreshInterval = setInterval(() => {
+  refreshStaleLeaderboardB1Batch(12);
+}, 4 * 60 * 60 * 1000);
+b1LeaderboardRefreshInterval.unref?.();
+setTimeout(() => refreshStaleLeaderboardB1Batch(6), 60000).unref?.();
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on 0.0.0.0:${PORT}`);
 });
@@ -2235,6 +2508,7 @@ server.listen(PORT, '0.0.0.0', () => {
 function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully`);
   clearInterval(websocketHeartbeat);
+  clearInterval(b1LeaderboardRefreshInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));
