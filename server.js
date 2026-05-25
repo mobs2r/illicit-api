@@ -296,8 +296,13 @@ async function ensureArcadeEconomyTables() {
         ball_item_id text NOT NULL DEFAULT 'clash',
         trail_item_id text NOT NULL DEFAULT 'none',
         cue_item_id text NOT NULL DEFAULT 'defaultCue',
+        cue_ball_item_id text NOT NULL DEFAULT 'defaultCueBall',
+        felt_item_id text NOT NULL DEFAULT 'greenFelt',
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE user_loadout
+        ADD COLUMN IF NOT EXISTS cue_ball_item_id text NOT NULL DEFAULT 'defaultCueBall',
+        ADD COLUMN IF NOT EXISTS felt_item_id text NOT NULL DEFAULT 'greenFelt';
       CREATE TABLE IF NOT EXISTS auction_listings (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         seller_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1681,15 +1686,15 @@ app.get('/api/inventory', async (req, res) => {
     const result = await pool.query(`
       SELECT id, item_id, quantity, status, source, acquired_at, updated_at
       FROM user_inventory
-      WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue')
+      WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
       ORDER BY acquired_at DESC
     `, [steamId]);
     const loadout = await pool.query(
-      'SELECT ball_item_id, trail_item_id, cue_item_id FROM user_loadout WHERE steam_id = $1',
+      'SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id FROM user_loadout WHERE steam_id = $1',
       [steamId]
     );
     
-    res.json({ inventory: result.rows, loadout: loadout.rows[0] || { ball_item_id: 'clash', trail_item_id: 'none', cue_item_id: 'defaultCue' } });
+    res.json({ inventory: result.rows, loadout: loadout.rows[0] || { ball_item_id: 'clash', trail_item_id: 'none', cue_item_id: 'defaultCue', cue_ball_item_id: 'defaultCueBall', felt_item_id: 'greenFelt' } });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch inventory' });
   }
@@ -1711,8 +1716,23 @@ app.post('/api/inventory/equip', async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    
-    const defaultAllowed = itemId === 'clash' || itemId === 'defaultCue' || itemId === 'none';
+
+    const slotColumns = {
+      ball: 'ball_item_id',
+      trail: 'trail_item_id',
+      cue: 'cue_item_id',
+      cue_ball: 'cue_ball_item_id',
+      felt: 'felt_item_id'
+    };
+    const normalizedSlot = slotColumns[slot] ? slot : 'ball';
+    const defaultSlotItems = {
+      ball: 'clash',
+      trail: 'none',
+      cue: 'defaultCue',
+      cue_ball: 'defaultCueBall',
+      felt: 'greenFelt'
+    };
+    const defaultAllowed = itemId === defaultSlotItems[normalizedSlot];
     const ownsItem = defaultAllowed ? { rows: [{ item_id: itemId }] } : await client.query(
       'SELECT item_id FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0 FOR UPDATE',
       [steamId, itemId, 'active']
@@ -1720,7 +1740,7 @@ app.post('/api/inventory/equip', async (req, res) => {
     if (ownsItem.rows.length === 0) {
       throw new Error('Item not found in inventory');
     }
-    const column = slot === 'trail' ? 'trail_item_id' : slot === 'cue' ? 'cue_item_id' : 'ball_item_id';
+    const column = slotColumns[normalizedSlot];
     await client.query(`
       INSERT INTO user_loadout (steam_id, ${column})
       VALUES ($1, $2)
@@ -1728,7 +1748,7 @@ app.post('/api/inventory/equip', async (req, res) => {
     `, [steamId, itemId]);
     
     await client.query('COMMIT');
-    const loadout = await pool.query('SELECT ball_item_id, trail_item_id, cue_item_id FROM user_loadout WHERE steam_id = $1', [steamId]);
+    const loadout = await pool.query('SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id FROM user_loadout WHERE steam_id = $1', [steamId]);
     res.json({ success: true, equipped: itemId, loadout: loadout.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1756,7 +1776,7 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const price = Math.floor(Number(req.body.price));
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
-  if (itemId === 'clash' || itemId === 'defaultCue') return res.status(400).json({ error: 'Default items cannot be listed' });
+  if (['clash', 'defaultCue', 'defaultCueBall', 'greenFelt'].includes(itemId)) return res.status(400).json({ error: 'Default items cannot be listed' });
   const fee = Math.max(1, Math.ceil(price * 0.05));
   const client = await pool.connect();
   try {
@@ -1993,7 +2013,17 @@ app.get('/api/inventory/effects', async (req, res) => {
 app.get('/api/shop/items', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
-    const result = await pool.query('SELECT * FROM shop_items ORDER BY price');
+    const result = await pool.query(`
+      SELECT *
+      FROM shop_items
+      WHERE COALESCE(active, true) = true
+        AND lower(type) NOT LIKE '%concept%'
+        AND lower(type) NOT LIKE '%gmod%'
+        AND lower(type) NOT LIKE '%csgo%'
+        AND lower(type) NOT LIKE '%legacy%'
+        AND lower(name) NOT LIKE '%concept%'
+      ORDER BY price
+    `);
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch shop items' });
@@ -2018,9 +2048,14 @@ app.post('/api/shop/buy', async (req, res) => {
     
     const shopItem = await client.query('SELECT * FROM shop_items WHERE id = $1 FOR UPDATE', [shop_item_id]);
     if (shopItem.rows.length === 0) throw new Error('Item not found');
+    const shopRow = shopItem.rows[0];
+    const hiddenType = String(shopRow.type || '').toLowerCase();
+    if (shopRow.active === false || hiddenType.includes('concept') || hiddenType.includes('gmod') || hiddenType.includes('csgo') || hiddenType.includes('legacy') || String(shopRow.name || '').toLowerCase().includes('concept')) {
+      throw new Error('Item not available');
+    }
     
-    const price = parseFloat(shopItem.rows[0].price);
-    const itemId = shopItem.rows[0].item_id;
+    const price = parseFloat(shopRow.price);
+    const itemId = shopRow.item_id;
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
@@ -2394,6 +2429,7 @@ let pachinkoBallSeq = 1;
 let pachinkoTickRunning = false;
 const PACHINKO_SERVER_TICK_MS = 1000 / 60;
 const PACHINKO_SNAPSHOT_MS = 80;
+const PACHINKO_MAX_ACTIVE_BALLS = 180;
 const ROULETTE_NUMBERS = Array.from({ length: 37 }, (_, i) => i);
 const ROULETTE_RED = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const rouletteClients = new Set();
@@ -2413,6 +2449,8 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
   if (cleanId === 'none') return true;
   if (slot === 'ball' && cleanId === 'clash') return true;
   if (slot === 'cue' && cleanId === 'defaultCue') return true;
+  if (slot === 'cue_ball' && cleanId === 'defaultCueBall') return true;
+  if (slot === 'felt' && cleanId === 'greenFelt') return true;
   const cacheKey = `${steamId}:${slot}:${cleanId}`;
   const cached = ownershipValidationCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.ok;
@@ -2681,6 +2719,10 @@ async function createPachinkoBall(ws, data) {
       scored: false,
       createdAt: Date.now()
     });
+    if (pachinkoBalls.size > PACHINKO_MAX_ACTIVE_BALLS) {
+      const oldest = pachinkoBalls.keys().next().value;
+      if (oldest) pachinkoBalls.delete(oldest);
+    }
   }
 
   ws.send(JSON.stringify({ type: 'pachinko_bet_accepted', bet, count, new_balance: newBalance }));
