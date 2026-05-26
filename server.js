@@ -320,11 +320,14 @@ async function ensureArcadeEconomyTables() {
         item_id text NOT NULL,
         price numeric(18, 2) NOT NULL CHECK (price > 0),
         status text NOT NULL DEFAULT 'active',
+        escrowed boolean NOT NULL DEFAULT false,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now(),
         filled_at timestamptz,
         seller_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL
       );
+      ALTER TABLE buy_orders
+        ADD COLUMN IF NOT EXISTS escrowed boolean NOT NULL DEFAULT false;
       CREATE TABLE IF NOT EXISTS clicker_stats (
         steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
         clicks bigint NOT NULL DEFAULT 0,
@@ -340,8 +343,20 @@ async function ensureArcadeEconomyTables() {
         metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
         created_at timestamptz NOT NULL DEFAULT now()
       );
+      CREATE TABLE IF NOT EXISTS trade_offers (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        from_user text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        to_user text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        from_items_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+        to_items_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+        status text NOT NULL DEFAULT 'pending',
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        CHECK (from_user <> to_user)
+      );
       CREATE INDEX IF NOT EXISTS idx_auction_listings_item_id ON auction_listings(item_id, status, price);
       CREATE INDEX IF NOT EXISTS idx_buy_orders_item_id ON buy_orders(item_id, status, price DESC);
+      CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status ON trade_offers(from_user, to_user, status, created_at DESC);
       CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_steam_item_status ON user_inventory(steam_id, item_id, status);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
@@ -463,6 +478,73 @@ const STEAM_ID_RE = /^\d{17}$/;
 const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32})$/;
 const publicCache = new Map();
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
+const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
+const ARCADE_CATALOG = [
+  { id: 'clash', type: 'ball', price: 0, rarity: 'Common', marketable: false, tradable: false },
+  { id: 'defaultCueBall', type: 'cue_ball', price: 0, rarity: 'Common', marketable: false, tradable: false },
+  { id: 'greenFelt', type: 'felt', price: 0, rarity: 'Common', marketable: false, tradable: false },
+  { id: 'defaultCue', type: 'cue', price: 0, rarity: 'Common', marketable: false, tradable: false },
+  { id: 'gball', type: 'ball', price: 50, rarity: 'Common' },
+  { id: 'nineball', type: 'ball', price: 90, rarity: 'Uncommon' },
+  { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'solana', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'pearlBall', type: 'ball', price: 140, rarity: 'Rare' },
+  { id: 'rubyBall', type: 'ball', price: 180, rarity: 'Epic' },
+  { id: 'slimeBall', type: 'ball', price: 160, rarity: 'Epic' },
+  { id: 'plasmaBall', type: 'ball', price: 260, rarity: 'Legendary' },
+  { id: 'pool1', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool2', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool3', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool4', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool5', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool6', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'pool7', type: 'ball', price: 35, rarity: 'Common' },
+  { id: 'redwoodCue', type: 'cue', price: 180, rarity: 'Uncommon' },
+  { id: 'carbonCue', type: 'cue', price: 260, rarity: 'Rare' },
+  { id: 'neonCue', type: 'cue', price: 360, rarity: 'Epic' },
+  { id: 'goldCue', type: 'cue', price: 520, rarity: 'Legendary' },
+  { id: 'ivoryCueBall', type: 'cue_ball', price: 120, rarity: 'Uncommon' },
+  { id: 'chalkCueBall', type: 'cue_ball', price: 160, rarity: 'Rare' },
+  { id: 'midnightCueBall', type: 'cue_ball', price: 260, rarity: 'Epic' },
+  { id: 'emeraldFelt', type: 'felt', price: 160, rarity: 'Uncommon' },
+  { id: 'burgundyFelt', type: 'felt', price: 220, rarity: 'Rare' },
+  { id: 'midnightFelt', type: 'felt', price: 280, rarity: 'Epic' },
+  { id: 'onyxFelt', type: 'felt', price: 340, rarity: 'Legendary' },
+  { id: 'zapTrail', type: 'trail', price: 160, rarity: 'Uncommon' },
+  { id: 'smokeTrail', type: 'trail', price: 110, rarity: 'Common' },
+  { id: 'rainbowTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'transTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'nonbinaryTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'lesbianTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'biTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'panTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'aceTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'aroTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'genderfluidTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'agenderTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'intersexTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'femboyTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'beamTrail', type: 'trail', price: 260, rarity: 'Legendary' },
+  { id: 'stardustTrail', type: 'trail', price: 300, rarity: 'Legendary' },
+  { id: 'bubbleTrail', type: 'trail', price: 180, rarity: 'Rare' },
+  { id: 'glitchTrail', type: 'trail', price: 320, rarity: 'Mythical' },
+  { id: 'demiboyTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'demigirlTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'polysexualTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'bigenderTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'eightball', type: 'ball', price: 0, rarity: 'Legendary', spinnerOnly: true },
+  { id: 'eyeball', type: 'ball', price: 0, rarity: 'Mythical', spinnerOnly: true },
+  { id: 'prismatic8', type: 'ball', price: 0, rarity: 'Shiny', spinnerOnly: true },
+  { id: 'voidball', type: 'ball', price: 0, rarity: 'Null', spinnerOnly: true },
+  { id: 'freakyBall', type: 'ball', price: 0, rarity: 'Freaky', spinnerOnly: true },
+  { id: 'xeniumBall', type: 'ball', price: 0, rarity: 'Xenium', spinnerOnly: true },
+  { id: 'twilightBall', type: 'ball', price: 0, rarity: 'Twilight', spinnerOnly: true },
+  { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true }
+];
+const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
+const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
+const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 
 function isValidSteamId(steamId) {
   return STEAM_ID_RE.test(String(steamId || ''));
@@ -870,6 +952,99 @@ function cleanAuctionId(value) {
   return /^[0-9a-fA-F-]{36}$/.test(id) ? id : null;
 }
 
+function getArcadeItem(itemId) {
+  return ARCADE_CATALOG_BY_ID.get(cleanItemId(itemId));
+}
+
+function isAuctionableArcadeItem(itemId) {
+  const item = getArcadeItem(itemId);
+  return !!item
+    && ARCADE_ITEM_TYPES.has(item.type)
+    && item.marketable !== false
+    && item.tradable !== false
+    && !DEFAULT_ARCADE_ITEM_IDS.has(item.id);
+}
+
+function isTradeableArcadeItem(itemId) {
+  const item = getArcadeItem(itemId);
+  return !!item
+    && ARCADE_ITEM_TYPES.has(item.type)
+    && item.tradable !== false
+    && !DEFAULT_ARCADE_ITEM_IDS.has(item.id);
+}
+
+function isItemAllowedForSlot(itemId, slot) {
+  const item = getArcadeItem(itemId);
+  if (!item) return false;
+  const expectedType = slot === 'cue_ball' ? 'cue_ball' : slot;
+  if (DEFAULT_ARCADE_ITEM_IDS.has(item.id)) return item.type === expectedType;
+  return item.type === expectedType;
+}
+
+function currentWeekNumber(now = new Date()) {
+  const start = new Date(now.getFullYear(), 0, 1);
+  return Math.floor(((now - start) / 86400000 + start.getDay()) / 7);
+}
+
+function seededShuffle(items, seed) {
+  const result = [...items];
+  let x = seed || 1;
+  for (let i = result.length - 1; i > 0; i--) {
+    x = (x * 1664525 + 1013904223) >>> 0;
+    const j = x % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function currentArcadeShopItems(now = new Date()) {
+  const week = currentWeekNumber(now);
+  const pool = ARCADE_CATALOG.filter(item =>
+    item.price > 0
+    && item.marketable !== false
+    && item.tradable !== false
+    && !STORE_BLOCKED_RARITIES.has(item.rarity)
+  );
+  return seededShuffle(pool, now.getFullYear() * 100 + week).slice(0, 6);
+}
+
+async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, source) {
+  const cleanId = cleanItemId(itemId);
+  if (!cleanId) throw new Error('Invalid item');
+  const inv = await client.query(
+    `SELECT id, quantity
+     FROM user_inventory
+     WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
+     FOR UPDATE`,
+    [steamId, cleanId, fromStatus]
+  );
+  if (inv.rows.length === 0) throw new Error('No available copy of that item');
+  await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
+  await client.query('DELETE FROM user_inventory WHERE id = $1 AND quantity <= 0', [inv.rows[0].id]);
+  await client.query(
+    `INSERT INTO user_inventory (steam_id, item_id, quantity, status, source)
+     VALUES ($1, $2, 1, $3, $4)
+     ON CONFLICT (steam_id, item_id, status)
+     DO UPDATE SET quantity = user_inventory.quantity + 1, source = EXCLUDED.source, updated_at = NOW()`,
+    [steamId, cleanId, toStatus, source]
+  );
+}
+
+async function consumeInventoryItem(client, steamId, itemId, status) {
+  const cleanId = cleanItemId(itemId);
+  if (!cleanId) throw new Error('Invalid item');
+  const inv = await client.query(
+    `SELECT id, quantity
+     FROM user_inventory
+     WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
+     FOR UPDATE`,
+    [steamId, cleanId, status]
+  );
+  if (inv.rows.length === 0) throw new Error('No available copy of that item');
+  await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
+  await client.query('DELETE FROM user_inventory WHERE id = $1 AND quantity <= 0', [inv.rows[0].id]);
+}
+
 function getReginaParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Regina',
@@ -915,7 +1090,7 @@ function reginaSlotInfo(spinType, now = new Date()) {
 
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'];
-  const rareNightBalls = ['xeniumBall', 'voidBall', 'freakyGlowBall'];
+  const rareNightBalls = ['xeniumBall', 'voidball', 'freakyBall', 'twilightBall'];
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -1424,9 +1599,9 @@ app.post('/api/game/send', async (req, res) => {
   const senderSteamId = await getUserFromToken(token);
   if (!senderSteamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const recipientSteamId = String(req.body.recipientSteamId || '');
-  const amount = Number(req.body.amount);
-  if (!isValidPlayerId(recipientSteamId) || !Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+  const recipientSteamId = String(req.body.recipientSteamId || '').trim();
+  const amount = Math.round(Number(req.body.amount) * 100) / 100;
+  if (!isValidPlayerId(recipientSteamId) || !Number.isFinite(amount) || amount < 0.01 || amount > 1000000) {
     return res.status(400).json({ error: 'Invalid recipient or amount' });
   }
   if (recipientSteamId === senderSteamId) return res.status(400).json({ error: 'Cannot send coins to yourself' });
@@ -1446,13 +1621,8 @@ app.post('/api/game/send', async (req, res) => {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [senderNewBalance, senderSteamId]);
     
     const recipient = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [recipientSteamId]);
-    let recipientNewBalance;
-    if (recipient.rows.length === 0) {
-      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [recipientSteamId]);
-      recipientNewBalance = amount;
-    } else {
-      recipientNewBalance = parseFloat(recipient.rows[0].balance) + amount;
-    }
+    if (recipient.rows.length === 0) throw new Error('Recipient not found');
+    const recipientNewBalance = parseFloat(recipient.rows[0].balance) + amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [recipientNewBalance, recipientSteamId]);
     
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [senderSteamId, -amount, 'user_transfer']);
@@ -1464,6 +1634,7 @@ app.post('/api/game/send', async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (err.message === 'Recipient not found') return res.status(404).json({ error: 'Recipient must have signed in at least once' });
     res.status(500).json({ error: 'Failed to send coins' });
   } finally {
     client.release();
@@ -1673,6 +1844,41 @@ app.post('/api/game/click', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/arcade/shop', async (req, res) => {
+  setNoStore(res);
+  res.json({ week: currentWeekNumber(), items: currentArcadeShopItems() });
+});
+
+app.post('/api/arcade/buy', requireUser, async (req, res) => {
+  setNoStore(res);
+  const itemId = cleanItemId(req.body.itemId);
+  const item = getArcadeItem(itemId);
+  if (!item || item.price <= 0 || item.marketable === false || item.tradable === false || STORE_BLOCKED_RARITIES.has(item.rarity)) {
+    return res.status(400).json({ error: 'Item is not purchasable' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await ensurePlayer(client, req.steamId);
+    const balance = parseFloat(player.balance) || 0;
+    if (balance < item.price) throw new Error('Insufficient balance');
+    const newBalance = balance - item.price;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
+    await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop');
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    res.status(500).json({ error: 'Purchase failed' });
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/inventory', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -1732,6 +1938,9 @@ app.post('/api/inventory/equip', async (req, res) => {
       cue_ball: 'defaultCueBall',
       felt: 'greenFelt'
     };
+    if (itemId !== 'none' && !isItemAllowedForSlot(itemId, normalizedSlot)) {
+      throw new Error('Item does not fit that loadout slot');
+    }
     const defaultAllowed = itemId === defaultSlotItems[normalizedSlot];
     const ownsItem = defaultAllowed ? { rows: [{ item_id: itemId }] } : await client.query(
       'SELECT item_id FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0 FOR UPDATE',
@@ -1763,7 +1972,7 @@ app.get('/api/auction', async (req, res) => {
   try {
     const [listings, orders] = await Promise.all([
       pool.query(`SELECT id, seller_steam_id, item_id, price, status, created_at FROM auction_listings WHERE status = 'active' ORDER BY created_at DESC LIMIT 200`),
-      pool.query(`SELECT id, buyer_steam_id, item_id, price, status, created_at FROM buy_orders WHERE status = 'active' ORDER BY created_at DESC LIMIT 200`)
+      pool.query(`SELECT id, buyer_steam_id, item_id, price, status, escrowed, created_at FROM buy_orders WHERE status = 'active' ORDER BY created_at DESC LIMIT 200`)
     ]);
     res.json({ listings: listings.rows, orders: orders.rows });
   } catch (err) {
@@ -1776,7 +1985,7 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const price = Math.floor(Number(req.body.price));
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
-  if (['clash', 'defaultCue', 'defaultCueBall', 'greenFelt'].includes(itemId)) return res.status(400).json({ error: 'Default items cannot be listed' });
+  if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be listed' });
   const fee = Math.max(1, Math.ceil(price * 0.05));
   const client = await pool.connect();
   try {
@@ -1786,23 +1995,9 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
     const player = await ensurePlayer(client, req.steamId);
     const balance = parseFloat(player.balance) || 0;
     if (balance < fee) throw new Error('Insufficient balance for listing fee');
-    const inv = await client.query(
-      `SELECT id, quantity FROM user_inventory
-       WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
-       FOR UPDATE`,
-      [req.steamId, itemId]
-    );
-    if (inv.rows.length === 0) throw new Error('No available copy of that item');
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [fee, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -fee, 'auction_listing_fee']);
-    await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
-    await client.query(`DELETE FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity <= 0`, [req.steamId, itemId]);
-    await client.query(`
-      INSERT INTO user_inventory (steam_id, item_id, quantity, status, source)
-      VALUES ($1, $2, 1, 'listed', 'auction_escrow')
-      ON CONFLICT (steam_id, item_id, status)
-      DO UPDATE SET quantity = user_inventory.quantity + 1, updated_at = NOW()
-    `, [req.steamId, itemId]);
+    await moveInventoryItem(client, req.steamId, itemId, 'active', 'listed', 'auction_escrow');
     const listing = await client.query(
       `INSERT INTO auction_listings (seller_steam_id, item_id, price) VALUES ($1, $2, $3) RETURNING *`,
       [req.steamId, itemId, price]
@@ -1828,7 +2023,7 @@ app.post('/api/auction/cancel-listing', requireUser, async (req, res) => {
     const listing = await client.query(`SELECT * FROM auction_listings WHERE id = $1 AND seller_steam_id = $2 AND status = 'active' FOR UPDATE`, [listingId, req.steamId]);
     if (listing.rows.length === 0) throw new Error('Listing not found');
     await client.query(`UPDATE auction_listings SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [listingId]);
-    await client.query(`UPDATE user_inventory SET status = 'active', source = 'auction_cancel', updated_at = NOW() WHERE steam_id = $1 AND item_id = $2 AND status = 'listed'`, [req.steamId, listing.rows[0].item_id]);
+    await moveInventoryItem(client, req.steamId, listing.rows[0].item_id, 'listed', 'active', 'auction_cancel');
     await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
@@ -1850,6 +2045,7 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
     if (listing.rows.length === 0) throw new Error('Listing not found');
     const row = listing.rows[0];
     if (row.seller_steam_id === req.steamId) throw new Error('Cannot buy your own listing');
+    if (!isAuctionableArcadeItem(row.item_id)) throw new Error('That Arcade item cannot be traded');
     const buyer = await ensurePlayer(client, req.steamId);
     const price = parseFloat(row.price);
     if ((parseFloat(buyer.balance) || 0) < price) throw new Error('Insufficient balance');
@@ -1858,7 +2054,7 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -price, 'auction_buy']);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [row.seller_steam_id, price, 'auction_sale']);
     await client.query(`UPDATE auction_listings SET status = 'sold', buyer_steam_id = $2, sold_at = NOW(), updated_at = NOW() WHERE id = $1`, [listingId, req.steamId]);
-    await client.query(`DELETE FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND status = 'listed'`, [row.seller_steam_id, row.item_id]);
+    await consumeInventoryItem(client, row.seller_steam_id, row.item_id, 'listed');
     await grantInventoryItem(client, req.steamId, row.item_id, 1, 'auction_buy');
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -1876,14 +2072,20 @@ app.post('/api/auction/buy-order', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const price = Math.floor(Number(req.body.price));
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
+  if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be ordered' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const player = await ensurePlayer(client, req.steamId);
-    if ((parseFloat(player.balance) || 0) < price) throw new Error('Buy order must be backed by wallet balance');
-    const order = await client.query(`INSERT INTO buy_orders (buyer_steam_id, item_id, price) VALUES ($1, $2, $3) RETURNING *`, [req.steamId, itemId, price]);
+    const balance = parseFloat(player.balance) || 0;
+    if (balance < price) throw new Error('Buy order must be backed by wallet balance');
+    const newBalance = balance - price;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -price, 'buy_order_escrow']);
+    const order = await client.query(`INSERT INTO buy_orders (buyer_steam_id, item_id, price, escrowed) VALUES ($1, $2, $3, true) RETURNING *`, [req.steamId, itemId, price]);
     await client.query('COMMIT');
-    res.json({ success: true, order: order.rows[0] });
+    invalidatePublicEconomyCache();
+    res.json({ success: true, order: order.rows[0], new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'Failed to create buy order' });
@@ -1896,12 +2098,175 @@ app.post('/api/auction/cancel-order', requireUser, async (req, res) => {
   setNoStore(res);
   const orderId = cleanAuctionId(req.body.id);
   if (!orderId) return res.status(400).json({ error: 'Invalid order id' });
+  const client = await pool.connect();
   try {
-    const result = await pool.query(`UPDATE buy_orders SET status = 'cancelled', updated_at = NOW() WHERE id = $1 AND buyer_steam_id = $2 AND status = 'active' RETURNING id`, [orderId, req.steamId]);
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Buy order not found' });
+    await client.query('BEGIN');
+    const order = await client.query(`SELECT * FROM buy_orders WHERE id = $1 AND buyer_steam_id = $2 AND status = 'active' FOR UPDATE`, [orderId, req.steamId]);
+    if (order.rows.length === 0) throw new Error('Buy order not found');
+    const row = order.rows[0];
+    let newBalance = null;
+    if (row.escrowed) {
+      const player = await ensurePlayer(client, req.steamId);
+      newBalance = (parseFloat(player.balance) || 0) + parseFloat(row.price);
+      await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, row.price, 'buy_order_refund']);
+    }
+    await client.query(`UPDATE buy_orders SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [orderId]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(err.message === 'Buy order not found' ? 404 : 500).json({ error: err.message || 'Failed to cancel buy order' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/auction/fill-order', requireUser, async (req, res) => {
+  setNoStore(res);
+  const orderId = cleanAuctionId(req.body.id);
+  if (!orderId) return res.status(400).json({ error: 'Invalid order id' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const order = await client.query(`SELECT * FROM buy_orders WHERE id = $1 AND status = 'active' FOR UPDATE`, [orderId]);
+    if (order.rows.length === 0) throw new Error('Buy order not found');
+    const row = order.rows[0];
+    if (row.buyer_steam_id === req.steamId) throw new Error('Cannot fill your own buy order');
+    if (!isAuctionableArcadeItem(row.item_id)) throw new Error('That Arcade item cannot be traded');
+    const price = parseFloat(row.price);
+
+    if (!row.escrowed) {
+      const buyer = await ensurePlayer(client, row.buyer_steam_id);
+      const buyerBalance = parseFloat(buyer.balance) || 0;
+      if (buyerBalance < price) throw new Error('Buyer no longer has enough balance');
+      await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [price, row.buyer_steam_id]);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [row.buyer_steam_id, -price, 'buy_order_fill']);
+    }
+
+    await consumeInventoryItem(client, req.steamId, row.item_id, 'active');
+    await grantInventoryItem(client, row.buyer_steam_id, row.item_id, 1, 'buy_order_fill');
+    const seller = await ensurePlayer(client, req.steamId);
+    const newBalance = (parseFloat(seller.balance) || 0) + price;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, price, 'buy_order_sale']);
+    await client.query(`UPDATE buy_orders SET status = 'filled', seller_steam_id = $2, filled_at = NOW(), updated_at = NOW() WHERE id = $1`, [orderId, req.steamId]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, item_id: row.item_id, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(400).json({ error: err.message || 'Failed to fill buy order' });
+  } finally {
+    client.release();
+  }
+});
+
+function normalizeTradeItems(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(entry => ({ itemId: cleanItemId(entry.itemId || entry.item_id || entry.id), qty: Math.max(1, Math.floor(Number(entry.qty || entry.quantity || 1))) }))
+    .filter(entry => entry.itemId && entry.qty > 0)
+    .slice(0, 4);
+}
+
+app.get('/api/trades', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await pool.query(
+      `SELECT id, from_user, to_user, from_items_json, to_items_json, status, created_at, updated_at
+       FROM trade_offers
+       WHERE from_user = $1 OR to_user = $1
+       ORDER BY created_at DESC
+       LIMIT 50`,
+      [req.steamId]
+    );
+    res.json({ trades: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch trades' });
+  }
+});
+
+app.post('/api/trades/create', requireUser, async (req, res) => {
+  setNoStore(res);
+  const toUser = String(req.body.toUser || req.body.to_user || '').trim();
+  const fromItems = normalizeTradeItems(req.body.fromItems || [{ itemId: req.body.offerItemId, qty: 1 }]);
+  const toItems = normalizeTradeItems(req.body.toItems || (req.body.requestItemId ? [{ itemId: req.body.requestItemId, qty: 1 }] : []));
+  if (!isValidPlayerId(toUser) || toUser === req.steamId) return res.status(400).json({ error: 'Invalid trade recipient' });
+  if (fromItems.length !== 1 || fromItems[0].qty !== 1) return res.status(400).json({ error: 'Choose one Arcade item to offer' });
+  if (toItems.length > 1 || (toItems[0] && toItems[0].qty !== 1)) return res.status(400).json({ error: 'Choose at most one requested item' });
+  if (!isTradeableArcadeItem(fromItems[0].itemId) || (toItems[0] && !isTradeableArcadeItem(toItems[0].itemId))) {
+    return res.status(400).json({ error: 'That Arcade item cannot be traded' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 FOR UPDATE', [toUser]);
+    if (recipient.rows.length === 0) throw new Error('Recipient not found');
+    await moveInventoryItem(client, req.steamId, fromItems[0].itemId, 'active', 'trade_locked', 'trade_offer');
+    const trade = await client.query(
+      `INSERT INTO trade_offers (from_user, to_user, from_items_json, to_items_json)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb)
+       RETURNING *`,
+      [req.steamId, toUser, JSON.stringify(fromItems), JSON.stringify(toItems)]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, trade: trade.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(err.message === 'Recipient not found' ? 404 : 400).json({ error: err.message || 'Failed to create trade' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/trades/respond', requireUser, async (req, res) => {
+  setNoStore(res);
+  const tradeId = cleanAuctionId(req.body.id);
+  const action = String(req.body.action || '').toLowerCase();
+  if (!tradeId || !['accept', 'decline', 'cancel'].includes(action)) return res.status(400).json({ error: 'Invalid trade action' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(`SELECT * FROM trade_offers WHERE id = $1 AND status = 'pending' FOR UPDATE`, [tradeId]);
+    if (result.rows.length === 0) throw new Error('Trade not found');
+    const trade = result.rows[0];
+    const fromItems = normalizeTradeItems(trade.from_items_json);
+    const toItems = normalizeTradeItems(trade.to_items_json);
+    const offered = fromItems[0];
+    const requested = toItems[0] || null;
+    if (!offered) throw new Error('Trade has no offered item');
+
+    if (action === 'cancel') {
+      if (trade.from_user !== req.steamId) throw new Error('Only the sender can cancel this trade');
+      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_cancel');
+      await client.query(`UPDATE trade_offers SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [tradeId]);
+    } else if (action === 'decline') {
+      if (trade.to_user !== req.steamId) throw new Error('Only the recipient can decline this trade');
+      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_decline');
+      await client.query(`UPDATE trade_offers SET status = 'declined', updated_at = NOW() WHERE id = $1`, [tradeId]);
+    } else {
+      if (trade.to_user !== req.steamId) throw new Error('Only the recipient can accept this trade');
+      if (requested) await moveInventoryItem(client, trade.to_user, requested.itemId, 'active', 'trade_locked', 'trade_accept');
+      await consumeInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked');
+      await grantInventoryItem(client, trade.to_user, offered.itemId, 1, 'trade_receive');
+      if (requested) {
+        await consumeInventoryItem(client, trade.to_user, requested.itemId, 'trade_locked');
+        await grantInventoryItem(client, trade.from_user, requested.itemId, 1, 'trade_receive');
+      }
+      await client.query(`UPDATE trade_offers SET status = 'accepted', updated_at = NOW() WHERE id = $1`, [tradeId]);
+    }
+
+    await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to cancel buy order' });
+    await client.query('ROLLBACK');
+    res.status(400).json({ error: err.message || 'Failed to update trade' });
+  } finally {
+    client.release();
   }
 });
 
