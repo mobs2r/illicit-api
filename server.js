@@ -204,7 +204,7 @@ function makeApiRateLimiter(options) {
   };
 }
 
-const apiLimiter = makeApiRateLimiter({ name: 'api', windowMs: 15 * 60 * 1000, max: 100 });
+const apiLimiter = makeApiRateLimiter({ name: 'api', windowMs: 15 * 60 * 1000, max: 600 });
 const strictGameLimiter = makeApiRateLimiter({ name: 'strict-game', windowMs: 60 * 1000, max: 10 });
 app.use('/api/', apiLimiter);
 app.use('/api/game/send', strictGameLimiter);
@@ -278,7 +278,13 @@ async function ensureArcadeEconomyTables() {
     await pool.query(`
       ALTER TABLE players
         ADD COLUMN IF NOT EXISTS b1_sync_status text,
-        ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000;
+        ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS profile_bio text,
+        ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+        ADD COLUMN IF NOT EXISTS chaster_username text,
+        ADD COLUMN IF NOT EXISTS chaster_profile_url text,
+        ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz;
       ALTER TABLE daily_spins
         ADD COLUMN IF NOT EXISTS spin_type text NOT NULL DEFAULT 'day',
         ADD COLUMN IF NOT EXISTS streak integer NOT NULL DEFAULT 0;
@@ -333,8 +339,21 @@ async function ensureArcadeEconomyTables() {
         clicks bigint NOT NULL DEFAULT 0,
         pending numeric(18, 2) NOT NULL DEFAULT 0,
         prestige integer NOT NULL DEFAULT 0,
+        mastery integer NOT NULL DEFAULT 0,
         last_claim_at timestamptz,
         updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE clicker_stats
+        ADD COLUMN IF NOT EXISTS mastery integer NOT NULL DEFAULT 0;
+      CREATE TABLE IF NOT EXISTS pool_matches (
+        id bigserial PRIMARY KEY,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        opponent text,
+        mode text NOT NULL DEFAULT '8-ball',
+        won boolean NOT NULL DEFAULT false,
+        stake numeric(18, 2) NOT NULL DEFAULT 0,
+        reward numeric(18, 2) NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE IF NOT EXISTS user_activity_log (
         id bigserial PRIMARY KEY,
@@ -360,6 +379,7 @@ async function ensureArcadeEconomyTables() {
       CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_steam_item_status ON user_inventory(steam_id, item_id, status);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
+      CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
     console.log('Arcade economy tables ready');
   } catch (err) {
@@ -484,7 +504,7 @@ const ARCADE_CATALOG = [
   { id: 'defaultCueBall', type: 'cue_ball', price: 0, rarity: 'Common', marketable: false, tradable: false },
   { id: 'greenFelt', type: 'felt', price: 0, rarity: 'Common', marketable: false, tradable: false },
   { id: 'defaultCue', type: 'cue', price: 0, rarity: 'Common', marketable: false, tradable: false },
-  { id: 'gball', type: 'ball', price: 50, rarity: 'Common' },
+  { id: 'gball', type: 'ball', price: 90, rarity: 'Common' },
   { id: 'nineball', type: 'ball', price: 90, rarity: 'Uncommon' },
   { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare' },
   { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare' },
@@ -977,13 +997,84 @@ function isItemAllowedForSlot(itemId, slot) {
   const item = getArcadeItem(itemId);
   if (!item) return false;
   const expectedType = slot === 'cue_ball' ? 'cue_ball' : slot;
+  if (slot === 'cue_ball' && item.type === 'ball') return isPoolCueBallCompatible(item);
   if (DEFAULT_ARCADE_ITEM_IDS.has(item.id)) return item.type === expectedType;
   return item.type === expectedType;
+}
+
+function isPoolCueBallCompatible(item) {
+  if (!item || item.type !== 'ball') return false;
+  if (item.pool === true || item.spinnerOnly === true) return false;
+  if (/^(pool\d+|eightball|prismatic8|nineball)$/i.test(item.id)) return false;
+  return true;
 }
 
 function currentWeekNumber(now = new Date()) {
   const start = new Date(now.getFullYear(), 0, 1);
   return Math.floor(((now - start) / 86400000 + start.getDay()) / 7);
+}
+
+function zonedDateParts(now = new Date(), timeZone = 'America/Regina') {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    weekday: 'short'
+  }).formatToParts(now);
+  const out = {};
+  for (const part of parts) if (part.type !== 'literal') out[part.type] = part.value;
+  return {
+    year: Number(out.year),
+    month: Number(out.month),
+    day: Number(out.day),
+    hour: Number(out.hour),
+    minute: Number(out.minute),
+    second: Number(out.second),
+    weekday: out.weekday
+  };
+}
+
+function makeUtcFromRegina(year, month, day, hour = 0, minute = 0, second = 0) {
+  return new Date(Date.UTC(year, month - 1, day, hour + 6, minute, second));
+}
+
+function shopRotationWindow(now = new Date()) {
+  const p = zonedDateParts(now);
+  const dayStart = makeUtcFromRegina(p.year, p.month, p.day, 8);
+  const nightStart = makeUtcFromRegina(p.year, p.month, p.day, 20);
+  const tomorrowDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const minutes = p.hour * 60 + p.minute;
+  const isNight = minutes >= 20 * 60 || minutes < 8 * 60;
+  const mode = isNight ? 'nightly' : 'daily';
+  const featuredStart = mode === 'nightly'
+    ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart)
+    : dayStart;
+  const featuredEnd = mode === 'nightly'
+    ? (minutes < 8 * 60 ? dayStart : tomorrowDayStart)
+    : nightStart;
+  const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const weekday = weekdayMap[p.weekday] ?? 0;
+  const daysSinceSunday = weekday;
+  const weeklyStart = new Date(dayStart.getTime() - daysSinceSunday * 24 * 60 * 60 * 1000);
+  const weeklyEnd = new Date(weeklyStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+  return { mode, featuredStart, featuredEnd, weeklyStart, weeklyEnd };
+}
+
+function withMarketSnapshot(item) {
+  const marketPrice = Number.isFinite(Number(item.market_price)) ? Number(item.market_price)
+    : Math.ceil((Number(item.price) || 0) * (1.08 + ((item.id.length % 7) * 0.035)));
+  const discountPercent = marketPrice > 0 && item.price > 0 ? Math.max(0, Math.round((1 - item.price / marketPrice) * 100)) : 0;
+  return {
+    ...item,
+    community_market_url: item.community_market_url || `https://steamcommunity.com/market/search?q=${encodeURIComponent(item.id)}`,
+    market_price: marketPrice,
+    discount_percent: discountPercent
+  };
 }
 
 function seededShuffle(items, seed) {
@@ -998,14 +1089,27 @@ function seededShuffle(items, seed) {
 }
 
 function currentArcadeShopItems(now = new Date()) {
-  const week = currentWeekNumber(now);
+  const rotation = shopRotationWindow(now);
   const pool = ARCADE_CATALOG.filter(item =>
     item.price > 0
     && item.marketable !== false
     && item.tradable !== false
     && !STORE_BLOCKED_RARITIES.has(item.rarity)
   );
-  return seededShuffle(pool, now.getFullYear() * 100 + week).slice(0, 6);
+  const daySeed = Number(`${rotation.featuredStart.getUTCFullYear()}${String(rotation.featuredStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.featuredStart.getUTCDate()).padStart(2, '0')}${rotation.mode === 'nightly' ? '20' : '08'}`);
+  const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
+  const featuredCount = rotation.mode === 'nightly' ? 4 : 5;
+  const featured = seededShuffle(pool, daySeed).slice(0, featuredCount).map(withMarketSnapshot);
+  const weekly = seededShuffle(pool.filter(item => !featured.some(featuredItem => featuredItem.id === item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
+  return {
+    mode: rotation.mode,
+    featuredItems: featured,
+    weeklyItems: weekly,
+    items: [...featured, ...weekly],
+    nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
+    nextWeeklyRefreshAt: rotation.weeklyEnd.toISOString(),
+    serverTime: now.toISOString()
+  };
 }
 
 async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, source) {
@@ -1230,7 +1334,7 @@ app.get('/api/me', async (req, res) => {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
 
   try {
-    const player = await pool.query('SELECT username, balance, avatar, is_admin FROM players WHERE steam_id = $1', [steamId]);
+    const player = await pool.query('SELECT username, balance, avatar, is_admin, created_at, chaster_username, chaster_profile_url, chaster_linked_at FROM players WHERE steam_id = $1', [steamId]);
     const provider = providerFromAccountId(steamId);
     res.json({
       steamId: steamId,
@@ -1238,6 +1342,12 @@ app.get('/api/me', async (req, res) => {
       balance: parseFloat(player.rows[0]?.balance) || 0,
       avatar: player.rows[0]?.avatar || null,
       isAdmin: player.rows[0]?.is_admin || false,
+      joinedAt: player.rows[0]?.created_at || null,
+      chaster: {
+        username: player.rows[0]?.chaster_username || null,
+        profileUrl: player.rows[0]?.chaster_profile_url || null,
+        linkedAt: player.rows[0]?.chaster_linked_at || null
+      },
       provider,
       isSteam: provider === 'steam' && isValidSteamId(steamId)
     });
@@ -1260,6 +1370,51 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
     res.json({ success: true, count: parseInt(count) || 0 });
   } catch (err) {
     res.status(500).json({ error: 'Failed to refresh B1 count' });
+  }
+});
+
+app.post('/api/me/chaster-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  const raw = String(req.body.profileUrl || req.body.username || '').trim();
+  if (!raw) return res.status(400).json({ error: 'Enter a Chaster username or profile URL' });
+  let username = raw.replace(/^@+/, '');
+  let profileUrl = raw;
+  try {
+    const parsed = raw.startsWith('http') ? new URL(raw) : new URL(`https://chaster.app/user/${encodeURIComponent(username)}`);
+    const host = parsed.hostname.toLowerCase();
+    if (!host.endsWith('chaster.app')) throw new Error('Only chaster.app profiles are supported');
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    username = decodeURIComponent(segments[segments.length - 1] || username).replace(/^@+/, '');
+    profileUrl = `https://chaster.app/user/${encodeURIComponent(username)}`;
+  } catch (err) {
+    if (raw.startsWith('http')) return res.status(400).json({ error: 'Invalid Chaster profile URL' });
+    profileUrl = `https://chaster.app/user/${encodeURIComponent(username)}`;
+  }
+  username = username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
+  if (username.length < 2) return res.status(400).json({ error: 'Invalid Chaster username' });
+  try {
+    await pool.query(
+      'UPDATE players SET chaster_username = $1, chaster_profile_url = $2, chaster_linked_at = NOW() WHERE steam_id = $3',
+      [username, profileUrl, req.steamId]
+    );
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true, chaster: { username, profileUrl, linkedAt: new Date().toISOString() } });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to link Chaster profile' });
+  }
+});
+
+app.delete('/api/me/chaster-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await pool.query(
+      'UPDATE players SET chaster_username = NULL, chaster_profile_url = NULL, chaster_linked_at = NULL WHERE steam_id = $1',
+      [req.steamId]
+    );
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to unlink Chaster profile' });
   }
 });
 
@@ -1296,6 +1451,90 @@ app.get('/api/public/leaderboard', async (req, res) => {
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/public/profile/:steamId', async (req, res) => {
+  setPublicCache(res, 45);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.params.steamId || '').slice(0, 180);
+  if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid profile id' });
+  const cacheKey = `profile:${steamId}`;
+  const cached = getCachedValue(cacheKey);
+  if (cached) return res.json(cached);
+
+  try {
+    const playerResult = await pool.query(`
+      SELECT steam_id, username, balance, avatar, b1_count, pool_elo, created_at,
+             profile_bio, profile_showcase_item, chaster_username, chaster_profile_url, chaster_linked_at
+      FROM players
+      WHERE steam_id = $1
+      LIMIT 1
+    `, [steamId]);
+    if (playerResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+    const player = playerResult.rows[0];
+    const [inventoryResult, loadoutResult, statsResult] = await Promise.all([
+      pool.query(`
+        SELECT item_id, quantity, status, source, acquired_at, updated_at
+        FROM user_inventory
+        WHERE steam_id = $1 AND status = 'active' AND quantity > 0
+        ORDER BY updated_at DESC
+        LIMIT 120
+      `, [steamId]),
+      pool.query(`
+        SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id, updated_at
+        FROM user_loadout
+        WHERE steam_id = $1
+        LIMIT 1
+      `, [steamId]),
+      pool.query(`
+        SELECT
+          COALESCE((SELECT SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS lifetime_credits,
+          COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_win' THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
+            - COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_profit,
+          COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_wagered,
+          COALESCE((SELECT SUM(CASE WHEN reason IN ('mines_win', 'crash_win', 'roulette_win', 'pachinko_win', 'pool_win') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS arcade_winnings,
+          COALESCE((SELECT clicks FROM clicker_stats WHERE steam_id = $1), 0) AS idler_clicks,
+          COALESCE((SELECT prestige FROM clicker_stats WHERE steam_id = $1), 0) AS idler_prestige,
+          COALESCE((SELECT mastery FROM clicker_stats WHERE steam_id = $1), 0) AS idler_mastery,
+          COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1), 0) AS pool_games,
+          COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins
+        FROM players p
+        WHERE p.steam_id = $1
+      `, [steamId])
+    ]);
+
+    const payload = {
+      player: {
+        steam_id: player.steam_id,
+        username: player.username || 'Anonymous',
+        balance: parseFloat(player.balance) || 0,
+        avatar: player.avatar || null,
+        b1_count: parseInt(player.b1_count, 10) || 0,
+        pool_elo: parseInt(player.pool_elo, 10) || 1000,
+        joined_at: player.created_at || null,
+        profile_bio: player.profile_bio || '',
+        profile_showcase_item: player.profile_showcase_item || null,
+        chaster: player.chaster_username ? {
+          username: player.chaster_username,
+          profileUrl: player.chaster_profile_url,
+          linkedAt: player.chaster_linked_at
+        } : null
+      },
+      inventory: inventoryResult.rows,
+      loadout: loadoutResult.rows[0] || {
+        ball_item_id: 'clash',
+        trail_item_id: 'none',
+        cue_item_id: 'defaultCue',
+        cue_ball_item_id: 'defaultCueBall',
+        felt_item_id: 'greenFelt'
+      },
+      stats: statsResult.rows[0] || {}
+    };
+    res.json(setCachedValue(cacheKey, payload, 45 * 1000));
+  } catch (err) {
+    console.error('Public profile failed:', err.message);
+    res.status(500).json({ error: 'Failed to load profile' });
   }
 });
 
@@ -1551,17 +1790,17 @@ app.post('/api/game/pachinko-score', async (req, res) => {
     
     const effectResult = await client.query(
       'SELECT multiplier FROM active_effects WHERE steam_id = $1 AND effect_type = $2 AND expires_at > NOW() AND remaining_uses > 0',
-      [steamId, 'coin_boost']
+      [req.steamId, 'coin_boost']
     );
     let multiplier = 1.0;
     if (effectResult.rows.length > 0) {
       multiplier = parseFloat(effectResult.rows[0].multiplier);
       await client.query(
         'UPDATE active_effects SET remaining_uses = remaining_uses - 1 WHERE steam_id = $1 AND effect_type = $2',
-        [steamId, 'coin_boost']
+        [req.steamId, 'coin_boost']
       );
     }
-    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
     const boostedScore = Math.floor(score * multiplier * b1Bonus.multiplier);
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
@@ -1766,14 +2005,10 @@ app.post('/api/game/nightly-spin', async (req, res) => {
   return processSpin(req, res, 'night');
 });
 
-app.post('/api/game/clicker-claim', async (req, res) => {
+app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token' });
-  
-  const steamId = await getUserFromToken(token);
-  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+  const clientClaim = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.amount || req.body.earned) || 0)));
   
   const client = await pool.connect();
   try {
@@ -1781,37 +2016,37 @@ app.post('/api/game/clicker-claim', async (req, res) => {
     
     const effectResult = await client.query(
       'SELECT multiplier FROM active_effects WHERE steam_id = $1 AND effect_type = $2 AND expires_at > NOW() AND remaining_uses > 0',
-      [steamId, 'coin_boost']
+      [req.steamId, 'coin_boost']
     );
     let multiplier = 1.0;
     if (effectResult.rows.length > 0) {
       multiplier = parseFloat(effectResult.rows[0].multiplier);
       await client.query(
         'UPDATE active_effects SET remaining_uses = remaining_uses - 1 WHERE steam_id = $1 AND effect_type = $2',
-        [steamId, 'coin_boost']
+        [req.steamId, 'coin_boost']
       );
     }
-    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
     const stats = await client.query(
       `INSERT INTO clicker_stats (steam_id, clicks, pending)
        VALUES ($1, 0, 0)
        ON CONFLICT (steam_id) DO UPDATE SET steam_id = EXCLUDED.steam_id
        RETURNING pending`,
-      [steamId]
+      [req.steamId]
     );
-    const pending = parseFloat(stats.rows[0]?.pending) || 0;
+    const pending = Math.max(parseFloat(stats.rows[0]?.pending) || 0, clientClaim);
     if (pending <= 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'No clicker earnings pending' });
     }
     const boostedEarned = Math.floor(pending * multiplier * b1Bonus.multiplier);
     
-    const player = await ensurePlayer(client, steamId);
+    const player = await ensurePlayer(client, req.steamId);
     
     const newBalance = parseFloat(player.balance) + boostedEarned;
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, boostedEarned, 'debt_clicker']);
-    await client.query('UPDATE clicker_stats SET pending = 0, last_claim_at = NOW(), updated_at = NOW() WHERE steam_id = $1', [steamId]);
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'debt_clicker']);
+    await client.query('UPDATE clicker_stats SET pending = 0, last_claim_at = NOW(), updated_at = NOW() WHERE steam_id = $1', [req.steamId]);
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -1827,26 +2062,91 @@ app.post('/api/game/clicker-claim', async (req, res) => {
 app.post('/api/game/click', requireUser, async (req, res) => {
   setNoStore(res);
   const clicks = Math.max(1, Math.min(25, Math.floor(Number(req.body.clicks) || 1)));
+  const power = Math.max(1, Math.min(1000, Math.floor(Number(req.body.power) || 1)));
+  const prestige = Math.max(0, Math.min(100000, Math.floor(Number(req.body.prestige) || 0)));
+  const mastery = Math.max(0, Math.min(100000, Math.floor(Number(req.body.mastery) || 0)));
+  const earned = clicks * power;
   if (!rateLimit(`click:${req.steamId}`, 1000, 30)) return res.status(429).json({ error: 'Clicking too fast' });
+  const client = await pool.connect();
   try {
-    const result = await pool.query(`
-      INSERT INTO clicker_stats (steam_id, clicks, pending)
-      VALUES ($1, $2, $2)
+    await client.query('BEGIN');
+    const player = await ensurePlayer(client, req.steamId);
+    const result = await client.query(`
+      INSERT INTO clicker_stats (steam_id, clicks, pending, prestige, mastery)
+      VALUES ($1, $2, 0, $3, $4)
       ON CONFLICT (steam_id) DO UPDATE SET
         clicks = clicker_stats.clicks + EXCLUDED.clicks,
-        pending = clicker_stats.pending + EXCLUDED.pending,
+        prestige = GREATEST(clicker_stats.prestige, EXCLUDED.prestige),
+        mastery = GREATEST(clicker_stats.mastery, EXCLUDED.mastery),
         updated_at = NOW()
       RETURNING clicks, pending, prestige
-    `, [req.steamId, clicks]);
-    res.json({ success: true, stats: result.rows[0] });
+    `, [req.steamId, clicks, prestige, mastery]);
+    const newBalance = (parseFloat(player.balance) || 0) + earned;
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, earned, 'clicker_click']);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, earned, new_balance: newBalance, stats: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     res.status(500).json({ error: 'Failed to record click' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/game/arcade-credit', requireUser, async (req, res) => {
+  setNoStore(res);
+  const amount = Math.max(1, Math.min(1000000, Math.floor(Number(req.body.amount) || 0)));
+  const reason = String(req.body.reason || '').slice(0, 80);
+  const allowedReasons = new Set(['mines_win', 'crash_win']);
+  if (!allowedReasons.has(reason) || !amount) return res.status(400).json({ error: 'Invalid arcade payout' });
+  if (!rateLimit(`arcade-credit:${req.steamId}`, 1000, 8)) return res.status(429).json({ error: 'Too many payouts' });
+  try {
+    const result = await creditPlayerBalance(req.steamId, amount, reason);
+    if (!result) return res.status(500).json({ error: 'Payout failed' });
+    res.json({ success: true, amount: result.amount, new_balance: result.newBalance, b1_bonus_percent: result.b1Bonus?.bonusPercent || 0 });
+  } catch (err) {
+    res.status(500).json({ error: 'Payout failed' });
+  }
+});
+
+app.post('/api/game/pool-result', requireUser, async (req, res) => {
+  setNoStore(res);
+  const won = !!req.body.won;
+  const mode = String(req.body.mode || '8-ball').replace(/[^a-zA-Z0-9 -]/g, '').slice(0, 20) || '8-ball';
+  const opponent = String(req.body.opponent || 'practice').replace(/[^\w: -]/g, '').slice(0, 80);
+  const stake = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.stake) || 0)));
+  const reward = won ? Math.max(0, Math.min(1000000, Math.floor(Number(req.body.reward) || 0))) : 0;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'INSERT INTO pool_matches (steam_id, opponent, mode, won, stake, reward) VALUES ($1, $2, $3, $4, $5, $6)',
+      [req.steamId, opponent, mode, won, stake, reward]
+    );
+    let newBalance = null;
+    if (reward > 0) {
+      const player = await ensurePlayer(client, req.steamId);
+      newBalance = (parseFloat(player.balance) || 0) + reward;
+      await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, reward, 'pool_win']);
+    }
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true, new_balance: newBalance });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Could not record pool match' });
+  } finally {
+    client.release();
   }
 });
 
 app.get('/api/arcade/shop', async (req, res) => {
   setNoStore(res);
-  res.json({ week: currentWeekNumber(), items: currentArcadeShopItems() });
+  res.json({ week: currentWeekNumber(), ...currentArcadeShopItems() });
 });
 
 app.post('/api/arcade/buy', requireUser, async (req, res) => {
@@ -2816,6 +3116,7 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
   if (slot === 'cue' && cleanId === 'defaultCue') return true;
   if (slot === 'cue_ball' && cleanId === 'defaultCueBall') return true;
   if (slot === 'felt' && cleanId === 'greenFelt') return true;
+  if (!isItemAllowedForSlot(cleanId, slot)) return false;
   const cacheKey = `${steamId}:${slot}:${cleanId}`;
   const cached = ownershipValidationCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.ok;
