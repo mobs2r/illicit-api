@@ -3116,14 +3116,15 @@
 
     .pool-rack-anim {
       position: absolute;
-      left: 65%;
+      left: 50%;
       top: 50%;
       width: 190px;
       height: 154px;
       z-index: 6;
       pointer-events: none;
-      transform: translate(75%, -50%) scale(0.96);
-      animation: poolRackSlide 1.25s cubic-bezier(.16, .84, .24, 1) forwards;
+      opacity: 0;
+      transform: translate(86%, -50%) scale(0.94);
+      animation: poolRackSlide 1.18s cubic-bezier(.16, .84, .24, 1) forwards;
       filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .42));
     }
 
@@ -3144,15 +3145,15 @@
 
     @keyframes poolRackSlide {
       0% {
-        transform: translate(75%, -50%) scale(0.96);
+        transform: translate(86%, -50%) scale(0.94);
         opacity: 0;
       }
 
-      16% {
+      18% {
         opacity: 1;
       }
 
-      74% {
+      72% {
         transform: translate(-50%, -50%) scale(1);
         opacity: 1;
       }
@@ -3287,8 +3288,7 @@
 
     .pool-ball-tray {
       display: grid;
-      grid-template-columns: repeat(15, minmax(24px, 1fr));
-      gap: 5px;
+      gap: 7px;
       margin: 8px 0 10px;
       padding: 8px;
       border: 1px solid #331111;
@@ -3296,10 +3296,33 @@
       background: rgba(0, 0, 0, .24);
     }
 
+    .pool-tray-group {
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pool-tray-label {
+      color: #FFC9C9;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .pool-tray-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
     .pool-tray-ball {
       width: 28px;
       height: 28px;
-      justify-self: center;
+      flex: 0 0 auto;
       border-radius: 50%;
       filter: saturate(1.18) brightness(1.06);
       transition: filter .2s ease, opacity .2s ease, transform .2s ease;
@@ -3490,6 +3513,10 @@
     .directory-widget[data-theme="light"] .roulette-terminal-empty,
     .directory-widget[data-theme="light"] .mines-status-note {
       color: #386C3B;
+    }
+
+    .directory-widget[data-theme="light"] .pool-tray-label {
+      color: #1B5E20;
     }
 
     .directory-widget[data-theme="light"] .clicker-meter strong,
@@ -8007,19 +8034,58 @@
         const loginBtn = document.getElementById('steamLoginModalBtn');
         if (loginBtn) loginBtn.addEventListener('click', () => {
           if (typeof playSound === 'function') playSound('click');
-          window.location.href = `${API_BASE}/auth/steam`;
+          beginSteamAuth();
         });
       }
+    }
+
+    function steamAuthReturnTo() {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('token');
+        url.searchParams.delete('error');
+        return url.toString();
+      } catch (e) {
+        return 'https://illicit.page/';
+      }
+    }
+
+    function steamAuthUrl() {
+      return `${API_BASE}/auth/steam?returnTo=${encodeURIComponent(steamAuthReturnTo())}`;
+    }
+
+    function beginSteamAuth() {
+      const url = steamAuthUrl();
+      try {
+        if (window.top !== window.self) {
+          const popup = window.open(url, '_blank', 'noopener,noreferrer');
+          if (popup) return;
+        }
+      } catch (e) {
+        // Cross-origin frames can throw when checking top/self; falling back keeps sign-in usable.
+      }
+      window.location.href = url;
+    }
+
+    function cleanSteamCallbackUrl() {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('token');
+      clean.searchParams.delete('error');
+      return `${clean.pathname}${clean.search}${clean.hash}`;
     }
 
     function handleSteamCallback() {
       const params = new URLSearchParams(window.location.search);
       const token = params.get('token');
+      const error = params.get('error');
       if (token) {
         localStorage.setItem('crabcoin_token', token);
         sessionStorage.setItem('omerta_just_signed_in', '1');
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
         checkLoginStatus();
+      } else if (error) {
+        showToast(`Steam sign-in failed: ${error.replace(/_/g, ' ')}`, 'warning');
+        window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
       } else {
         if (localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
@@ -8047,7 +8113,8 @@
             balance: data.balance,
             avatar: data.avatar,
             isAdmin: data.isAdmin,
-            isSteam: data.isSteam
+            isSteam: data.isSteam,
+            chaster: data.chaster || null
           };
           setPachinkoBalance(Number(data.balance) || 0);
           await syncSettingsFromProfile();
@@ -8608,7 +8675,7 @@
 
     function loginWithSteam() {
       if (typeof playSound === 'function') playSound('click');
-      window.location.href = `${API_BASE}/auth/steam`;
+      beginSteamAuth();
     }
 
     // Send Coins Modal
@@ -9544,6 +9611,60 @@
       return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - metrics.left) / metrics.width)));
     }
 
+    function pachinkoSlotCenter(slot, width) {
+      const metrics = pachinkoSlotMetrics(width);
+      return metrics.left + (slot + 0.5) * metrics.width;
+    }
+
+    function pachinkoSlotSafeX(slot, width, radius = 10) {
+      const metrics = pachinkoSlotMetrics(width);
+      const pad = Math.max(radius + 2, metrics.width * 0.18);
+      const min = metrics.left + slot * metrics.width + pad;
+      const max = metrics.left + (slot + 1) * metrics.width - pad;
+      return min + Math.random() * Math.max(1, max - min);
+    }
+
+    function choosePachinkoTargetSlot(risk = getPachinkoRisk()) {
+      const key = sanitizePachinkoRisk(risk);
+      const weightsByRisk = {
+        low: [1.2, 3, 4.5, 7, 12, 12, 9, 4.5, 3, 1.2],
+        medium: [1.5, 3.8, 4.8, 7.5, 10, 10, 7.5, 4.8, 3.8, 1.5],
+        high: [1, 5.4, 6.4, 4.4, 9, 9, 4.4, 6.4, 5.4, 1],
+        extreme: [0.8, 6, 7, 5, 10, 10, 5, 7, 6, 0.8]
+      };
+      const weights = weightsByRisk[key] || weightsByRisk.low;
+      const total = weights.reduce((sum, value) => sum + value, 0);
+      let roll = Math.random() * total;
+      for (let i = 0; i < weights.length; i++) {
+        roll -= weights[i];
+        if (roll <= 0) return i;
+      }
+      return weights.length - 1;
+    }
+
+    function preparePachinkoTarget(ball, canvas) {
+      if (Number.isInteger(ball.targetSlot) && Number.isFinite(Number(ball.targetX))) return;
+      const slot = Number.isInteger(ball.targetSlot)
+        ? Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, ball.targetSlot))
+        : choosePachinkoTargetSlot(ball.risk || getPachinkoRisk());
+      ball.targetSlot = slot;
+      ball.targetX = pachinkoSlotSafeX(slot, canvas.width, ball.r || 10);
+    }
+
+    function guidePachinkoBallToSlot(ball, canvas, steps) {
+      preparePachinkoTarget(ball, canvas);
+      const slotTop = canvas.height - 44;
+      if (ball.y < slotTop - 84 || ball.scored) return;
+      const progress = Math.max(0, Math.min(1, (ball.y - (slotTop - 84)) / 86));
+      const targetX = Number.isFinite(Number(ball.targetX)) ? Number(ball.targetX) : pachinkoSlotCenter(ball.targetSlot, canvas.width);
+      ball.vx += (targetX - ball.x) * (0.010 + progress * 0.044) / steps;
+      ball.vx *= Math.pow(0.94 - progress * 0.10, 1 / steps);
+      if (ball.y > slotTop - 4) {
+        const laneHalf = Math.max(4, (pachinkoSlotMetrics(canvas.width).width * 0.28));
+        ball.x = Math.max(targetX - laneHalf, Math.min(targetX + laneHalf, ball.x));
+      }
+    }
+
     function pachinkoMultiplier(slot, risk = getPachinkoRisk()) {
       const profile = PACHINKO_RISK_PROFILES[sanitizePachinkoRisk(risk)] || PACHINKO_RISK_PROFILES.low;
       return Number(profile[slot]) || 0;
@@ -9786,6 +9907,8 @@
         vy: Number((ball.vy || 0).toFixed(3)),
         r: ball.r,
         rot: Number((ball.rot || 0).toFixed(3)),
+        targetSlot: Number.isInteger(ball.targetSlot) ? ball.targetSlot : null,
+        targetX: Number.isFinite(Number(ball.targetX)) ? Number(Number(ball.targetX).toFixed(2)) : null,
         trail: (ball.trail || []).slice(0, 16).map(point => ({ x: Number(point.x.toFixed(2)), y: Number(point.y.toFixed(2)) })),
         scored: !!ball.scored
       });
@@ -9798,21 +9921,29 @@
       const item = getCatalogItem(selectedPachinkoBall);
       const risk = getPachinkoRisk();
       const clientIds = [];
+      const metrics = pachinkoSlotMetrics(canvas.width);
+      const spawnMin = metrics.left + metrics.width * 0.65;
+      const spawnMax = canvas.width - metrics.right - metrics.width * 0.65;
       for (let i = 0; i < count; i++) {
         const clientId = makePachinkoClientId();
         clientIds.push(clientId);
         setTimeout(() => {
+          const targetSlot = choosePachinkoTargetSlot(risk);
+          const targetX = pachinkoSlotSafeX(targetSlot, canvas.width, 10);
+          const spawnX = spawnMin + Math.random() * Math.max(1, spawnMax - spawnMin);
           const ball = {
             clientId,
             serverMode: !!options.serverMode,
-            x: canvas.width / 2 + (Math.random() - 0.5) * 34,
-            y: 26,
-            vx: (Math.random() - 0.5) * 0.8,
-            vy: 0.2,
+            x: spawnX,
+            y: 18 + Math.random() * 34,
+            vx: (pachinkoSlotCenter(targetSlot, canvas.width) - spawnX) * 0.002 + (Math.random() - 0.5) * 0.9,
+            vy: 0.14 + Math.random() * 0.36,
             r: 10,
             itemId: item.id,
             bet: betAmount,
             risk,
+            targetSlot,
+            targetX,
             trail: [],
             trailName: pachinkoTrail,
             rot: 0
@@ -10182,6 +10313,7 @@
           ball.vx *= -0.72;
           ball.x = Math.max(ball.r, Math.min(canvas.width - ball.r, ball.x));
         }
+        guidePachinkoBallToSlot(ball, canvas, steps);
       }
       ball.rot += ball.vx * 0.04;
       if (activeTrail !== 'none') {
@@ -10206,8 +10338,12 @@
         const activeTrail = ball.trailName || pachinkoTrail;
         stepPachinkoBall(ball, canvas, activeTrail);
         sendPachinkoBallState(ball);
-        if (ball.y > canvas.height - 42 && !ball.scored) {
-          const slot = pachinkoSlotFromX(ball.x, canvas.width);
+        if (ball.y > canvas.height - 34 && !ball.scored) {
+          preparePachinkoTarget(ball, canvas);
+          const slot = Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Number.isInteger(ball.targetSlot) ? ball.targetSlot : pachinkoSlotFromX(ball.x, canvas.width)));
+          ball.x = Number.isFinite(Number(ball.targetX)) ? Number(ball.targetX) : pachinkoSlotCenter(slot, canvas.width);
+          ball.vx = 0;
+          ball.vy = Math.max(1.05, Math.min(3.2, Math.abs(ball.vy || 0) * 0.45));
           const payout = pachinkoPayout(slot, ball.bet || 0, ball.risk || getPachinkoRisk());
           pachinkoScore += payout;
           if (payout) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
@@ -10787,6 +10923,27 @@
       return { id: `pool${num}`, name: `Pool ${num}`, type: 'ball', color: colorMap[num] || '#FFFFFF', symbol: String(num), pool: true, rarity: 'Common' };
     }
 
+    function hexToRgb(hex) {
+      const clean = String(hex || '#FFFFFF').replace('#', '').trim();
+      const expanded = clean.length === 3 ? clean.split('').map(ch => ch + ch).join('') : clean.padEnd(6, 'F').slice(0, 6);
+      const int = parseInt(expanded, 16);
+      return {
+        r: (int >> 16) & 255,
+        g: (int >> 8) & 255,
+        b: int & 255
+      };
+    }
+
+    function poolGuideColorForBall(ball) {
+      if (!ball || ball.id === 'cue') return '#FFFFFF';
+      return poolBallItem(ball.num).color || '#FFFFFF';
+    }
+
+    function poolGuideRgba(color, alpha = 1) {
+      const rgb = hexToRgb(color);
+      return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+    }
+
     function poolCueSkin() {
       const cue = getCatalogItem(getEquippedCueId());
       return {
@@ -10908,6 +11065,7 @@
     function renderPoolRackAnimation(table) {
       const rack = document.createElement('div');
       rack.className = 'pool-rack-anim';
+      rack.dataset.poolRackMode = String(poolMode);
       const framePath = poolMode === 9
         ? 'M95 9 181 77 95 145 9 77Z'
         : 'M12 77 178 9 178 145Z';
@@ -10922,14 +11080,14 @@
       poolRackRows(poolMode).forEach((row, rowIndex) => {
         const x = poolMode === 9 ? 38 + rowIndex * 27 : 36 + rowIndex * 28;
         row.forEach((num, col) => {
-        const ball = document.createElement('img');
-        ball.className = 'pool-rack-ball';
-        ball.alt = '';
-        ball.src = `data:image/svg+xml,${encodeURIComponent(ballSvg(poolBallItem(String(num)), 32))}`;
+          const ball = document.createElement('img');
+          ball.className = 'pool-rack-ball';
+          ball.alt = '';
+          ball.src = `data:image/svg+xml,${encodeURIComponent(ballSvg(poolBallItem(String(num)), 32))}`;
           ball.style.left = `${x}px`;
           ball.style.top = `${77 + (col - (row.length - 1) / 2) * 24}px`;
-        rack.appendChild(ball);
-      });
+          rack.appendChild(ball);
+        });
       });
       table.appendChild(rack);
     }
@@ -10958,8 +11116,9 @@
     const POOL_POCKETS = [[4.8,10.8],[50,9.3],[95.2,10.8],[4.8,89.2],[50,90.7],[95.2,89.2]];
     const POOL_POCKET_MOUTH_RADIUS = 5.8;
     const POOL_POCKET_SINK_RADIUS = 2.25;
-    const POOL_FRICTION = 0.984;
-    const POOL_RESTITUTION = 0.94;
+    const POOL_FRICTION = 0.968;
+    const POOL_RESTITUTION = 0.88;
+    const POOL_ROLLING_RESISTANCE = 0.018;
 
     function poolMoving() { return poolBallsState.some(ball => Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT) > 0.035); }
 
@@ -11190,24 +11349,31 @@
       };
     }
 
-    function setPoolGuideLine(line, from, to, rect) {
+    function setPoolGuideLine(line, from, to, rect, color = '#FFFFFF') {
       if (!line) return;
       const a = poolPointToPixels(from, rect);
       const b = poolPointToPixels(to, rect);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
+      const rgb = hexToRgb(color);
+      const glow = color.toUpperCase() === '#050505' ? 'rgba(0, 0, 0, .95)' : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, .8)`;
       line.style.display = 'block';
       line.style.left = `${a.x}px`;
       line.style.top = `${a.y}px`;
       line.style.width = `${Math.max(1, Math.hypot(dx, dy))}px`;
       line.style.transform = `translateY(-50%) rotate(${Math.atan2(dy, dx)}rad)`;
+      line.style.background = `linear-gradient(90deg, ${poolGuideRgba(color, .98)}, ${poolGuideRgba(color, .70)}, ${poolGuideRgba(color, 0)})`;
+      line.style.boxShadow = `0 0 2px rgba(255, 255, 255, .55), 0 0 13px ${glow}`;
     }
 
-    function setPoolGuideDot(dot, point) {
+    function setPoolGuideDot(dot, point, color = '#FFFFFF') {
       if (!dot || !point) return;
       dot.style.display = 'block';
       dot.style.left = `${point.x}%`;
       dot.style.top = `${point.y}%`;
+      dot.style.borderColor = poolGuideRgba(color, .78);
+      dot.style.background = poolGuideRgba(color, .12);
+      dot.style.boxShadow = `0 0 14px ${poolGuideRgba(color, color.toUpperCase() === '#050505' ? .86 : .38)}`;
     }
 
     function hidePoolGuides() {
@@ -11238,11 +11404,12 @@
       }
       const angle = Math.atan2(dy, dx);
       const projection = poolAimProjection(cue, angle);
-      setPoolGuideLine(line, cue, projection.aimEnd, poolAim.rect);
+      const guideColor = projection.target ? poolGuideColorForBall(projection.target) : '#FFFFFF';
+      setPoolGuideLine(line, cue, projection.aimEnd, poolAim.rect, guideColor);
       if (projection.target && projection.targetEnd) {
-        setPoolGuideLine(targetLine, projection.target, projection.targetEnd, poolAim.rect);
-        setPoolGuideDot(ghost, projection.ghost);
-        setPoolGuideDot(impact, projection.impact);
+        setPoolGuideLine(targetLine, projection.target, projection.targetEnd, poolAim.rect, guideColor);
+        setPoolGuideDot(ghost, projection.ghost, guideColor);
+        setPoolGuideDot(impact, projection.impact, guideColor);
       } else {
         if (targetLine) targetLine.style.display = 'none';
         if (ghost) ghost.style.display = 'none';
@@ -11282,9 +11449,9 @@
       }
       const ux = dx / rawLen;
       const uy = dy / rawLen;
-      const power = Math.min(7.2, Math.max(0.85, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.21));
-      cue.vx = Math.max(-7.2, Math.min(7.2, ux * power));
-      cue.vy = Math.max(-7.2, Math.min(7.2, uy * power * POOL_TABLE_ASPECT));
+      const power = Math.min(6.1, Math.max(0.75, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.17));
+      cue.vx = Math.max(-6.1, Math.min(6.1, ux * power));
+      cue.vy = Math.max(-6.1, Math.min(6.1, uy * power * POOL_TABLE_ASPECT));
       poolAim = null;
       poolShotPocketed = [];
       poolFirstHit = null;
@@ -11320,11 +11487,18 @@
         }
         resolvePoolBallCollisions(4);
         poolBallsState.forEach(ball => {
-          ball.vx = Math.max(-7.2, Math.min(7.2, ball.vx || 0));
-          ball.vy = Math.max(-7.2, Math.min(7.2, ball.vy || 0));
+          ball.vx = Math.max(-6.1, Math.min(6.1, ball.vx || 0));
+          ball.vy = Math.max(-6.1, Math.min(6.1, ball.vy || 0));
           ball.vx *= POOL_FRICTION;
           ball.vy *= POOL_FRICTION;
-          if (Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT) > 0.025) moving = true;
+          const visualVy = ball.vy / POOL_TABLE_ASPECT;
+          const speed = Math.hypot(ball.vx, visualVy);
+          if (speed > 0) {
+            const drag = Math.min(speed, POOL_ROLLING_RESISTANCE * (speed > 2.3 ? 0.72 : 1.22));
+            ball.vx -= (ball.vx / speed) * drag;
+            ball.vy -= (visualVy / speed) * drag * POOL_TABLE_ASPECT;
+          }
+          if (Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT) > 0.028) moving = true;
           else { ball.vx = 0; ball.vy = 0; }
           if (ball.id === 'cue' && getEquippedTrailName() !== 'none' && Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT) > 0.05) {
             ball.trail.unshift({ x: ball.x, y: ball.y });
@@ -11436,13 +11610,26 @@
     function renderPoolBallTray() {
       const tray = document.getElementById('poolBallTray');
       if (!tray) return;
-      const nums = poolMode === 9 ? [1,2,3,4,5,6,7,8,9] : [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+      const groups = poolMode === 9
+        ? [{ label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }]
+        : [
+            { label: 'Solids', nums: [1,2,3,4,5,6,7] },
+            { label: '8 ball', nums: [8] },
+            { label: 'Stripes', nums: [9,10,11,12,13,14,15] }
+          ];
       const onTable = new Set(poolBallsState.filter(ball => ball.id !== 'cue').map(ball => String(ball.num)));
-      tray.innerHTML = nums.map(num => {
-        const item = poolBallItem(String(num));
-        const pocketed = poolBallsState.length && !onTable.has(String(num));
-        return `<img class="pool-tray-ball ${pocketed ? 'pocketed' : ''}" alt="${escapeHtml(item.name)}" title="${escapeHtml(item.name)} ${pocketed ? 'pocketed' : 'on table'}" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 32))}">`;
-      }).join('');
+      tray.innerHTML = groups.map(group => `
+        <div class="pool-tray-group">
+          <span class="pool-tray-label">${escapeHtml(group.label)}</span>
+          <div class="pool-tray-row">
+            ${group.nums.map(num => {
+              const item = poolBallItem(String(num));
+              const pocketed = poolBallsState.length && !onTable.has(String(num));
+              return `<img class="pool-tray-ball ${pocketed ? 'pocketed' : ''}" alt="${escapeHtml(item.name)}" title="${escapeHtml(item.name)} ${pocketed ? 'pocketed' : 'on table'}" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 32))}">`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
     }
 
     function nearestPoolPocket(ball) {
