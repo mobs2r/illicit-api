@@ -273,6 +273,93 @@ async function ensureSessionTable() {
 
 ensureSessionTable();
 
+let authSchemaReadyPromise = null;
+
+async function runOptionalAuthSchemaQuery(sql, label) {
+  try {
+    await pool.query(sql);
+  } catch (err) {
+    console.warn(`Optional auth schema step skipped (${label}): ${err.message}`);
+  }
+}
+
+async function prepareAuthSchema() {
+  await pool.query(`
+    ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS login_username text,
+      ADD COLUMN IF NOT EXISTS login_username_normalized text,
+      ADD COLUMN IF NOT EXISTS email text,
+      ADD COLUMN IF NOT EXISTS email_normalized text,
+      ADD COLUMN IF NOT EXISTS password_hash text,
+      ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
+      ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+    CREATE TABLE IF NOT EXISTS auth_identities (
+      provider text NOT NULL,
+      provider_user_id text NOT NULL,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      username text,
+      avatar text,
+      email text,
+      email_normalized text,
+      display_on_profile boolean NOT NULL DEFAULT true,
+      linked_at timestamptz NOT NULL DEFAULT now(),
+      last_login_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (provider, provider_user_id)
+    );
+    ALTER TABLE auth_identities
+      ADD COLUMN IF NOT EXISTS email_normalized text,
+      ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    CREATE TABLE IF NOT EXISTS web_sessions (
+      token text PRIMARY KEY,
+      steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+      last_seen_at timestamptz
+    );
+    ALTER TABLE web_sessions
+      ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+      ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+    UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
+    UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
+    UPDATE web_sessions SET expires_at = created_at + INTERVAL '30 days' WHERE expires_at IS NULL;
+  `);
+  await runOptionalAuthSchemaQuery(
+    'CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL',
+    'login username uniqueness'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_players_email_normalized ON players(email_normalized) WHERE email_normalized IS NOT NULL',
+    'player email lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id)',
+    'identity account lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL',
+    'identity email lookup'
+  );
+}
+
+async function ensureAuthSchemaReady() {
+  if (!authSchemaReadyPromise) {
+    authSchemaReadyPromise = prepareAuthSchema()
+      .then(() => {
+        console.log('Auth schema ready');
+        return true;
+      })
+      .catch((err) => {
+        authSchemaReadyPromise = null;
+        console.error('Failed to prepare auth schema:', err.message);
+        throw err;
+      });
+  }
+  return authSchemaReadyPromise;
+}
+
+ensureAuthSchemaReady().catch(() => {});
+
 async function ensureArcadeEconomyTables() {
   try {
     await pool.query(`
@@ -807,6 +894,7 @@ setInterval(() => {
 async function getUserFromToken(token) {
   if (!dbConnected) return null;
   try {
+    await ensureAuthSchemaReady();
     const result = await pool.query(
       `UPDATE web_sessions
        SET last_seen_at = NOW()
@@ -1531,6 +1619,7 @@ function beginAuth(provider, options = {}) {
 }
 
 async function saveAuthenticatedUser(user, options = {}) {
+  await ensureAuthSchemaReady();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1571,6 +1660,7 @@ function completeAuth(provider) {
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        console.error(`${provider} login save failed: ${error.message}`, error.code ? `(${error.code})` : '');
         return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
       }
     })(req, res, next);
@@ -1580,6 +1670,11 @@ function completeAuth(provider) {
 app.post('/api/auth/register', async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json({ error: 'Auth schema is not ready' });
+  }
   if (!rateLimit(`local-register:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 8)) {
     return res.status(429).json({ error: 'Too many registration attempts' });
   }
@@ -1634,6 +1729,11 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/local', async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json({ error: 'Auth schema is not ready' });
+  }
   if (!rateLimit(`local-login:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 20)) {
     return res.status(429).json({ error: 'Too many login attempts' });
   }
@@ -1668,6 +1768,11 @@ app.post('/api/auth/local', async (req, res) => {
 
 app.post('/api/me/credentials', requireUser, async (req, res) => {
   setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json({ error: 'Auth schema is not ready' });
+  }
   const updates = {};
   if (Object.prototype.hasOwnProperty.call(req.body, 'username')) {
     const username = cleanLoginUsername(req.body.username);
