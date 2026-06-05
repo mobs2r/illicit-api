@@ -7039,6 +7039,36 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'furry', 'wiki', 'info']);
+
+    function requiresAccount(tabName) {
+      return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
+    }
+
+    function openAccountSettings() {
+      updateSteamUI();
+      document.getElementById('settingsModal')?.classList.add('active');
+    }
+
+    function requireSignedIn(feature = 'that feature') {
+      if (currentUser && getSessionToken()) return true;
+      showToast(`Sign in to use ${feature}.`, 'warning');
+      openAccountSettings();
+      return false;
+    }
+
+    function refreshAuthLockedTabs() {
+      ['games', 'profiles', 'market', 'inventory', 'auction', 'donations', 'profile'].forEach(tabName => {
+        const tab = document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
+        if (!tab) return;
+        const locked = !currentUser && requiresAccount(tabName);
+        tab.style.opacity = locked ? '0.45' : '';
+        tab.style.filter = locked ? 'grayscale(1)' : '';
+        tab.setAttribute('aria-disabled', locked ? 'true' : 'false');
+        tab.title = locked ? 'Sign in required' : '';
+      });
+    }
+
     function hasLinkedProvider(provider) {
       return (currentUser?.identities || []).some(identity => identity.provider === provider);
     }
@@ -7877,24 +7907,15 @@
           .map(item => ({ id: item.id || item.item_id, qty: item.qty || item.quantity || 1 }));
         return [...defaults, ...rows];
       }
-      try {
-        const saved = JSON.parse(localStorage.getItem('omerta_inventory') || '[]');
-        if (Array.isArray(saved) && saved.length) {
-          defaults.forEach(defaultItem => {
-            if (!saved.some(item => item.id === defaultItem.id)) saved.push({ ...defaultItem });
-          });
-          return saved.map(item => ({ id: item.id, qty: item.qty || 1 }));
-        }
-      } catch (e) {}
       return defaults;
     }
 
     function getAuctionUserKey() {
-      return currentUser?.steamId || currentUser?.id || currentUser?.username || 'local-player';
+      return currentUser?.steamId || currentUser?.id || currentUser?.username || null;
     }
 
     function getAuctionUserName() {
-      return currentUser?.username || 'Local Player';
+      return currentUser?.username || 'Signed In Player';
     }
 
     function saveLocalInventory(items) {
@@ -7927,7 +7948,7 @@
         renderPoolTable();
         return getLocalInventory();
       } catch (err) {
-        showToast('Server inventory is slow. Using local fallback for display.', 'warning');
+        showToast('Server inventory is slow. Showing default account items.', 'warning');
         return getLocalInventory();
       }
     }
@@ -8245,6 +8266,10 @@
     function renderMarket(){
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
+      if (!currentUser) {
+        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in required.</div><div class="item-meta">The Market uses your account inventory and balance.</div></div>';
+        return;
+      }
       const rotation = rotatingShopItems();
       const shop = rotation.items;
       const meta = null;
@@ -8286,6 +8311,10 @@
     function renderInventory() {
       const grid = document.getElementById('inventoryGrid');
       if (!grid) return;
+      if (!currentUser) {
+        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in required.</div><div class="item-meta">Inventory is stored on your account.</div></div>';
+        return;
+      }
       const inventory = getLocalInventory();
       normalizeEquippedLoadout();
       const loadout = getLoadout();
@@ -8358,6 +8387,7 @@
     }
 
     async function buyMarketItem(id) {
+      if (!requireSignedIn('the Market')) return;
       const item = getCatalogItem(id);
       if (getPachinkoBalance() < item.price) {
         showToast('Not enough balance. Use Daily Spin or Clicker to earn coins.', 'warning');
@@ -8378,9 +8408,6 @@
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
           await refreshServerInventory();
-        } else {
-          setPachinkoBalance(getPachinkoBalance() - item.price);
-          addLocalInventoryItem(id);
         }
       } catch (err) {
         showToast(err.message || 'Could not buy item.', 'warning');
@@ -8394,6 +8421,7 @@
     }
 
     async function equipInventoryItem(id, slotOverride = null) {
+      if (!requireSignedIn('Inventory')) return;
       const item = getCatalogItem(id);
       if (!item.locked && availableInventoryQuantity(id) <= 0) return showToast('That item is listed on the Auction House.', 'warning');
       const loadout = getLoadout();
@@ -8530,6 +8558,7 @@
     }
 
     async function cancelAuctionListing(id) {
+      if (!requireSignedIn('the Auction House')) return;
       if (currentUser) {
         const token = getSessionToken();
         try {
@@ -8549,17 +8578,10 @@
           return;
         }
       }
-      const state = getAuctionState();
-      const before = state.listings.length;
-      state.listings = state.listings.filter(listing => listing.id !== id || !isOwnAuctionRecord(listing, 'seller'));
-      if (state.listings.length === before) return showToast('You can only cancel your own listings.', 'warning');
-      saveAuctionState(state);
-      showToast('Listing cancelled.', 'success');
-      renderAuction();
-      renderInventory();
     }
 
     async function cancelBuyOrder(id) {
+      if (!requireSignedIn('the Auction House')) return;
       if (currentUser) {
         const token = getSessionToken();
         try {
@@ -8582,13 +8604,6 @@
           return;
         }
       }
-      const state = getAuctionState();
-      const before = state.orders.length;
-      state.orders = state.orders.filter(order => order.id !== id || !isOwnAuctionRecord(order, 'buyer'));
-      if (state.orders.length === before) return showToast('You can only cancel your own buy orders.', 'warning');
-      saveAuctionState(state);
-      showToast('Buy order cancelled.', 'success');
-      renderAuction();
     }
 
     function normalizeEquippedLoadout() {
@@ -8612,6 +8627,13 @@
     }
 
     async function renderAuction() {
+      if (!currentUser) {
+        ['auctionListings', 'buyOrders', 'allAuctionListings', 'allBuyOrders'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = '<div class="auction-empty">Sign in required.</div>';
+        });
+        return;
+      }
       if (currentUser) await refreshServerAuction();
       pruneUnderfundedBuyOrders({ silent: true });
       normalizeEquippedLoadout();
@@ -8769,6 +8791,7 @@
     }
 
     async function listAuctionItem() {
+      if (!requireSignedIn('the Auction House')) return;
       const itemId = document.getElementById('auctionItemSelect')?.value;
       const price = parseInt(document.getElementById('auctionPriceInput')?.value || '0', 10);
       if (!itemId || price <= 0) return showToast('Enter an item and price.', 'warning');
@@ -8799,16 +8822,10 @@
           return;
         }
       }
-      const state = getAuctionState();
-      state.listings.unshift({ id: auctionRecordId('listing'), itemId, price, seller: getAuctionUserName(), sellerKey: getAuctionUserKey(), createdAt: Date.now() });
-      saveAuctionState(state);
-      normalizeEquippedLoadout();
-      showToast('Auction listing created.', 'success');
-      renderAuction();
-      renderInventory();
     }
 
     async function createBuyOrder() {
+      if (!requireSignedIn('the Auction House')) return;
       const itemId = document.getElementById('buyOrderItemSelect')?.value;
       const price = parseInt(document.getElementById('buyOrderPriceInput')?.value || '0', 10);
       if (!itemId || price <= 0) return showToast('Enter an item and offer.', 'warning');
@@ -8836,11 +8853,6 @@
           return;
         }
       }
-      const state = getAuctionState();
-      state.orders.unshift({ id: auctionRecordId('order'), itemId, price, buyer: getAuctionUserName(), buyerKey: getAuctionUserKey(), createdAt: Date.now() });
-      saveAuctionState(state);
-      showToast('Buy order created.', 'success');
-      renderAuction();
     }
 
     function linkedAccountsHtml() {
@@ -9174,6 +9186,7 @@
         updateSteamUI();
         updateProfileUI();
         updateStatusBar();
+        refreshAuthLockedTabs();
         return;
       }
 
@@ -9224,6 +9237,7 @@
       updateSteamUI();
       updateProfileUI();
       updateStatusBar();
+      refreshAuthLockedTabs();
       renderChasterIntegration();
     }
 
@@ -9244,10 +9258,11 @@
       updateSteamUI();
       updateProfileUI();
       updateStatusBar();
+      refreshAuthLockedTabs();
       renderChasterIntegration();
     }
 
-    function updateStatusBar() {
+    function updateStatusBarLegacy() {
       const statusRight = document.getElementById('statusRight');
       if (statusRight) {
         if (currentUser) {
@@ -9264,9 +9279,9 @@
           if (sendBtn) {
             sendBtn.onclick = () => {
               if (currentUser) {
-                document.getElementById('sendModal').classList.add('active');
+                openSendCoinsModal();
               } else {
-                alert('Please login first.');
+                showToast('Sign in to continue.', 'warning');
               }
             };
           }
@@ -9278,25 +9293,23 @@
                 checkSpinStatus();
                 drawWheel();
               } else {
-                alert('Please login first.');
+                showToast('Sign in to continue.', 'warning');
               }
             };
           }
         } else {
-          statusRight.innerHTML = `🔒 Not logged in`;
+          statusRight.innerHTML = `Signed out`;
         }
       }
     }
 
     function openSendCoinsModal() {
-      if (currentUser) {
-        document.getElementById('sendModal')?.classList.add('active');
-      } else {
-        showToast('Sign in before sending coins.', 'warning');
-      }
+      if (!requireSignedIn('sending coins')) return;
+      document.getElementById('sendModal')?.classList.add('active');
     }
 
     function openSpinModal() {
+      if (!requireSignedIn('daily spins')) return;
       document.getElementById('spinModal')?.classList.add('active');
       if (typeof checkSpinStatus === 'function') checkSpinStatus();
       if (typeof drawWheel === 'function') drawWheel();
@@ -9305,9 +9318,17 @@
     function updateStatusBar() {
       const statusRight = document.getElementById('statusRight');
       if (!statusRight) return;
-      const balance = Number.isFinite(Number(currentUser?.balance)) ? Number(currentUser.balance) : getPachinkoBalance();
+      if (!currentUser) {
+        statusRight.innerHTML = `
+          <span class="status-user">Signed out</span>
+          <button type="button" class="status-action" id="statusSignInBtn">Sign In</button>
+        `;
+        document.getElementById('statusSignInBtn')?.addEventListener('click', openAccountSettings);
+        return;
+      }
+      const balance = Number.isFinite(Number(currentUser.balance)) ? Number(currentUser.balance) : 0;
       statusRight.innerHTML = `
-        <span class="status-user">${currentUser ? `Player ${escapeHtml(currentUser.username || 'Steam User')}` : 'Guest'}</span>
+        <span class="status-user">Player ${escapeHtml(currentUser.username || 'Steam User')}</span>
         <span class="status-balance">| Coins ${balance.toFixed(2)}</span>
         <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
         <button type="button" class="status-action" id="statusSpinBtn">Daily Spin</button>
@@ -9706,7 +9727,12 @@
       panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${publicProfileStatsGrid(profilePlayer, profileStats, inventory)}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}</div>`;
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
       panel.querySelector('[data-trade-player]')?.addEventListener('click', (e) => createTradeOffer(e.currentTarget.getAttribute('data-trade-player')));
-      panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => { document.getElementById('sendModal')?.classList.add('active'); const input = document.getElementById('recipientSteamId'); if (input) input.value = profilePlayer.steam_id || e.currentTarget.getAttribute('data-send-player') || ''; });
+      panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => {
+        if (!requireSignedIn('sending coins')) return;
+        openSendCoinsModal();
+        const input = document.getElementById('recipientSteamId');
+        if (input) input.value = profilePlayer.steam_id || e.currentTarget.getAttribute('data-send-player') || '';
+      });
       panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
@@ -10138,6 +10164,7 @@
 
     async function performSpin() {
       if (spinning) return;
+      if (!requireSignedIn('daily spins')) return;
       if (!isDailySpinHours()) {
         showToast('Daily spin is only available from 8 AM to 8 PM CST.', 'warning');
         updateSpinTimers();
@@ -10160,7 +10187,8 @@
 
       const token = localStorage.getItem('crabcoin_token');
       if (!token) {
-        alert('Please login first.');
+        showToast('Sign in to use daily spins.', 'warning');
+        openAccountSettings();
         spinning = false;
         spinButton.disabled = false;
         spinButton.textContent = 'SPIN THE WHEEL!';
@@ -10231,6 +10259,7 @@
     spinButton.addEventListener('click', performSpin);
     nightSpinButton.addEventListener('click', async () => {
       if (spinning) return;
+      if (!requireSignedIn('nightly spins')) return;
       if (!isNightHours()) {
         showToast('Nightly spin is only available from 8 PM to 8 AM CST.', 'warning');
         updateSpinTimers();
@@ -10249,7 +10278,8 @@
       spinResult.style.display = 'none';
       const token = localStorage.getItem('crabcoin_token');
       if (!token) {
-        showToast('Please login first.', 'warning');
+        showToast('Sign in to use nightly spins.', 'warning');
+        openAccountSettings();
         spinning = false;
         updateSpinTimers();
         return;
@@ -10436,7 +10466,7 @@
     let pachinkoStaticCanvas = null;
     let pachinkoStaticSignature = '';
     let pachinkoAutoTimer = null;
-    let pachinkoSessionBalance = Number(localStorage.getItem('omerta_pachinko_balance') || '0');
+    let pachinkoSessionBalance = 0;
     let pachinkoSocket = null;
     let pachinkoSocketReady = false;
     let pachinkoRemoteMode = false;
@@ -10563,11 +10593,17 @@
     }
 
     function getPachinkoBalanceKey() {
+      if (!currentUser) return null;
       const userId = currentUser?.steamId || currentUser?.id || currentUser?.username || 'local';
       return `omerta_pachinko_balance_${userId}`;
     }
 
     function refreshVisibleBalance() {
+      if (!currentUser) {
+        pachinkoSessionBalance = 0;
+        updateStatusBar();
+        return;
+      }
       if (currentUser) currentUser.balance = pachinkoSessionBalance;
       const balanceText = pachinkoSessionBalance.toFixed(2);
       const statusRight = document.getElementById('statusRight');
@@ -10580,6 +10616,7 @@
     }
 
     function getPachinkoBalance() {
+      if (!currentUser) return 0;
       const key = getPachinkoBalanceKey();
       if (Number.isFinite(Number(pachinkoSessionBalance))) return Number(pachinkoSessionBalance) || 0;
       const saved = localStorage.getItem(key);
@@ -10590,13 +10627,13 @@
       if (!Number.isFinite(pachinkoSessionBalance)) {
         pachinkoSessionBalance = 0;
       }
-      localStorage.setItem(key, String(pachinkoSessionBalance));
+      if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
       return pachinkoSessionBalance;
     }
 
     async function persistCoinSpend(amount, reason = 'arcade_spend') {
       const token = getSessionToken();
-      if (!token || !currentUser) return { success: false, localOnly: true };
+      if (!token || !currentUser) throw new Error('Sign in before spending coins.');
       const res = await fetch(`${API_BASE}/api/game/deduct-coins`, {
         method: 'POST',
         headers: {
@@ -10617,7 +10654,7 @@
 
     async function persistClickerClaim(amount) {
       const token = getSessionToken();
-      if (!token || !currentUser) return null;
+      if (!token || !currentUser) throw new Error('Sign in before claiming coins.');
       const res = await fetch(`${API_BASE}/api/game/clicker-claim`, {
         method: 'POST',
         headers: {
@@ -10638,7 +10675,7 @@
 
     async function persistArcadeCredit(amount, reason) {
       const token = getSessionToken();
-      if (!token || !currentUser) return null;
+      if (!token || !currentUser) throw new Error('Sign in before claiming payouts.');
       const res = await fetch(`${API_BASE}/api/game/arcade-credit`, {
         method: 'POST',
         headers: {
@@ -10669,10 +10706,16 @@
     }
 
     function setPachinkoBalance(value) {
+      if (!currentUser) {
+        pachinkoSessionBalance = 0;
+        const el = document.getElementById('pachinkoBalance');
+        if (el) el.textContent = '0';
+        updateStatusBar();
+        return;
+      }
       pachinkoSessionBalance = Number(value) || 0;
       const key = getPachinkoBalanceKey();
-      localStorage.setItem(key, String(pachinkoSessionBalance));
-      localStorage.setItem('omerta_pachinko_balance', String(pachinkoSessionBalance));
+      if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
       if (currentUser) currentUser.balance = pachinkoSessionBalance;
       const el = document.getElementById('pachinkoBalance');
       if (el) el.textContent = pachinkoSessionBalance.toFixed(0);
@@ -11079,6 +11122,7 @@
     }
 
     function startPachinkoAutoDrop() {
+      if (!requireSignedIn('Pachinko')) return;
       initPachinko();
       stopPachinkoAutoDrop(false);
       const total = Math.max(1, parseInt(document.getElementById('pachinkoAutoCount')?.value || '1', 10));
@@ -11124,6 +11168,7 @@
     }
 
     function dropSinglePachinkoBall() {
+      if (!requireSignedIn('Pachinko')) return;
       initPachinko();
       const bet = Math.max(1, parseInt(document.getElementById('pachinkoBetAmount')?.value || '1', 10));
       selectedPachinkoBall = getEquippedBallId();
@@ -11745,6 +11790,7 @@
     }
 
     function placeRouletteBet(kind, value) {
+      if (!requireSignedIn('Roulette')) return;
       connectPachinkoSync();
       const amount = Math.max(1, parseInt(document.getElementById('rouletteBetAmount')?.value || '1', 10));
       const cleanValue = kind === 'number' ? Math.max(0, Math.min(36, parseInt(value, 10))) : undefined;
@@ -11872,6 +11918,7 @@
     }
 
     async function buyClickerUpgrade(id) {
+      if (!requireSignedIn('Clicker upgrades')) return;
       const upgrade = clickerUpgradeDefs().find(item => item.id === id);
       if (!upgrade) return;
       const state = clickerUpgradeState();
@@ -11880,8 +11927,7 @@
       const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
       if (getPachinkoBalance() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
       try {
-        if (currentUser) await persistCoinSpend(cost, `clicker_upgrade_${id}`.slice(0, 80));
-        else setPachinkoBalance(getPachinkoBalance() - cost);
+        await persistCoinSpend(cost, `clicker_upgrade_${id}`.slice(0, 80));
       } catch (err) {
         showToast(err.message || 'Could not buy upgrade.', 'warning');
         return;
@@ -11916,10 +11962,10 @@
     }
 
     async function clickCrab() {
+      if (!requireSignedIn('Clicker')) return;
       const power = clickerClickPower();
       const meta = clickerMetaState();
       clickerClicks += 1;
-      if (!currentUser) setPachinkoBalance(getPachinkoBalance() + power);
       meta.totalEarned += power;
       meta.lifetimeClicks += 1;
       saveClickerMetaState(meta);
@@ -11948,25 +11994,23 @@
     }
 
     async function claimClicker() {
+      if (!requireSignedIn('Clicker claims')) return;
       if (clickerPending < 1) return showToast('No clicker coins to claim yet.', 'warning');
       const claimed = Math.floor(clickerPending);
       try {
-        if (currentUser) {
-          const result = await persistClickerClaim(claimed);
-          clickerPending = Number(result.pending) || 0;
-        }
-        else setPachinkoBalance(getPachinkoBalance() + claimed);
+        const result = await persistClickerClaim(claimed);
+        clickerPending = Number(result.pending) || 0;
       } catch (err) {
         showToast(err.message || 'Could not claim clicker coins.', 'warning');
         return;
       }
-      if (!currentUser) clickerPending -= claimed;
       updateClickerUI();
       showToast(`Claimed ${claimed} clicker coins.`, 'success');
       confettiBurst();
     }
 
     function prestigeClicker() {
+      if (!requireSignedIn('Clicker prestige')) return;
       const meta = clickerMetaState();
       const threshold = clickerPrestigeThreshold();
       if (meta.totalEarned < threshold) return showToast(`Prestige needs ${threshold} lifetime clicker coins.`, 'warning');
@@ -11982,11 +12026,11 @@
     }
 
     async function buyClickerMastery() {
+      if (!requireSignedIn('Clicker mastery')) return;
       const cost = clickerMasteryCost();
       if (getPachinkoBalance() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
       try {
-        if (currentUser) await persistCoinSpend(cost, 'clicker_mastery');
-        else setPachinkoBalance(getPachinkoBalance() - cost);
+        await persistCoinSpend(cost, 'clicker_mastery');
       } catch (err) {
         showToast(err.message || 'Could not buy mastery.', 'warning');
         return;
@@ -12175,12 +12219,12 @@
     }
 
     async function startPoolBotMatch() {
+      if (!requireSignedIn('Pool')) return;
       poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
       const cfg = poolBotConfig(poolBotDifficulty);
       if (getPachinkoBalance() < cfg.cost) return showToast(`Bot match costs ${cfg.cost} coins.`, 'warning');
       try {
-        if (currentUser) await persistCoinSpend(cfg.cost, `pool_bot_${poolBotDifficulty}`);
-        else setPachinkoBalance(getPachinkoBalance() - cfg.cost);
+        await persistCoinSpend(cfg.cost, `pool_bot_${poolBotDifficulty}`);
       } catch (err) {
         showToast(err.message || 'Could not start bot match.', 'warning');
         return;
@@ -12194,23 +12238,23 @@
     }
 
     async function startPoolWagerLobby() {
+      if (!requireSignedIn('Pool')) return;
       const wager = Math.max(10, Math.floor(Number(document.getElementById('poolWagerAmount')?.value) || 50));
       if (getPachinkoBalance() < wager) return showToast(`Wager lobby costs ${wager} coins.`, 'warning');
       try {
-        if (currentUser) await persistCoinSpend(wager, 'pool_wager_entry');
-        else setPachinkoBalance(getPachinkoBalance() - wager);
+        await persistCoinSpend(wager, 'pool_wager_entry');
       } catch (err) {
         showToast(err.message || 'Could not create wager lobby.', 'warning');
         return;
       }
       const lobbies = JSON.parse(localStorage.getItem('omerta_pool_lobbies') || '[]');
-      const guestFeltId = choosePoolOpponentFeltId('lobby-guest');
-      lobbies.unshift({ name: 'Wager Lobby', mode: poolMode, wager, bot: false, hostFeltId: getEquippedFeltId(), guestFeltId, createdAt: Date.now() });
+      const opponentFeltId = choosePoolOpponentFeltId('lobby-opponent');
+      lobbies.unshift({ name: 'Wager Lobby', mode: poolMode, wager, bot: false, hostFeltId: getEquippedFeltId(), guestFeltId: opponentFeltId, createdAt: Date.now() });
       localStorage.setItem('omerta_pool_lobbies', JSON.stringify(lobbies.slice(0, 6)));
       poolBotEnabled = false;
       poolMatchStake = wager;
       poolMatchReward = wager * 2;
-      setPoolMatchFeltMode('lobby', guestFeltId);
+      setPoolMatchFeltMode('lobby', opponentFeltId);
       renderPoolLobbiesWithFelts();
       animatePoolRack(`Wager lobby created. Winner takes ${poolMatchReward} coins.`);
       showToast('Pool wager lobby created.', 'success');
@@ -12407,6 +12451,7 @@
     }
 
     function breakPoolRack() {
+      if (!requireSignedIn('Pool')) return;
       animatePoolRack(`${poolRackName()} sliding balls into place.`);
     }
 
@@ -12984,12 +13029,12 @@
     }
 
     async function startMinesGame() {
+      if (!requireSignedIn('Mines')) return;
       const bet = Math.max(1, Math.floor(Number(document.getElementById('minesBetAmount')?.value) || 1));
       const mineCount = Math.max(1, Math.min(24, Math.floor(Number(document.getElementById('minesCountSelect')?.value) || 5)));
       if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Mines bet.', 'warning');
       try {
-        if (currentUser) await persistCoinSpend(bet, 'mines_bet');
-        else setPachinkoBalance(getPachinkoBalance() - bet);
+        await persistCoinSpend(bet, 'mines_bet');
       } catch (err) {
         showToast(err.message || 'Could not start Mines.', 'warning');
         return;
@@ -13021,12 +13066,12 @@
     }
 
     async function cashoutMines() {
+      if (!requireSignedIn('Mines')) return;
       if (!minesState?.active || !minesState.revealed.size) return showToast('Reveal at least one safe tile first.', 'warning');
       const payout = Math.floor(minesState.bet * minesCurrentMultiplier());
       minesState.active = false;
       try {
-        if (currentUser) await persistArcadeCredit(payout, 'mines_win');
-        else setPachinkoBalance(getPachinkoBalance() + payout);
+        await persistArcadeCredit(payout, 'mines_win');
       } catch (err) {
         showToast(err.message || 'Could not cash out Mines.', 'warning');
         return;
@@ -13059,12 +13104,12 @@
     }
 
     async function startCrashGame() {
+      if (!requireSignedIn('Crash')) return;
       if (crashState?.active) return showToast('Crash round already running.', 'warning');
       const bet = Math.max(1, Math.floor(Number(document.getElementById('crashBetAmount')?.value) || 1));
       if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Crash bet.', 'warning');
       try {
-        if (currentUser) await persistCoinSpend(bet, 'crash_bet');
-        else setPachinkoBalance(getPachinkoBalance() - bet);
+        await persistCoinSpend(bet, 'crash_bet');
       } catch (err) {
         showToast(err.message || 'Could not start Crash.', 'warning');
         return;
@@ -13098,13 +13143,13 @@
     }
 
     async function cashoutCrash() {
+      if (!requireSignedIn('Crash')) return;
       if (!crashState?.active || crashState.cashed) return showToast('No active Crash cashout.', 'warning');
       crashState.cashed = true;
       crashState.active = false;
       const payout = Math.floor(crashState.bet * crashState.multiplier);
       try {
-        if (currentUser) await persistArcadeCredit(payout, 'crash_win');
-        else setPachinkoBalance(getPachinkoBalance() + payout);
+        await persistArcadeCredit(payout, 'crash_win');
       } catch (err) {
         showToast(err.message || 'Could not cash out Crash.', 'warning');
         return;
@@ -13196,6 +13241,7 @@
       document.getElementById('buyOrderBtn')?.addEventListener('click', createBuyOrder);
       if (!clickerPassiveTimer) {
         clickerPassiveTimer = setInterval(() => {
+          if (!currentUser) return;
           const cps = clickerCps();
           if (cps > 0) {
             clickerPending += cps;
@@ -13220,6 +13266,11 @@
 
     function switchTab(tabName) {
       playSound('tab');
+      if (!currentUser && requiresAccount(tabName)) {
+        showToast('Sign in to access that section.', 'warning');
+        openAccountSettings();
+        tabName = 'navigation';
+      }
       document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
       const tabElement = document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
       if (tabElement) tabElement.classList.add('active');
@@ -13624,6 +13675,7 @@
     settingsToggle.addEventListener('click', () => {
       playSound('click');
       loadUserSettings();
+      if (getSessionToken()) checkLoginStatus();
       updateSteamUI();
       settingsModal.classList.add('active');
     });
@@ -13700,6 +13752,7 @@
         updateSteamUI();
         updateProfileUI();
         updateStatusBar();
+        refreshAuthLockedTabs();
         playSound('click');
         closeSettingsModal();
       }
