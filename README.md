@@ -99,11 +99,16 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 | GET | `/auth/google/callback` | Google redirects here after login |
 | GET | `/auth/discord` | Redirect to Discord OAuth2 login |
 | GET | `/auth/discord/callback` | Discord redirects here after login |
+| POST | `/api/auth/register` | Create a local Illicit account with login username, recovery email, and hashed password |
+| POST | `/api/auth/local` | Sign in with local username/email and password |
 | GET | `/api/me` | Get current user profile. Requires `Authorization: Bearer <token>` |
+| POST | `/api/me/credentials` | Set or update local login username, recovery email, display name, and password |
+| GET | `/api/me/identities` | List linked Steam/Google/Discord/local identities |
+| PATCH | `/api/me/identity-display` | Toggle whether a linked identity appears on the public profile |
 | POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count |
 | POST | `/api/logout` | Invalidate the current session token |
 
-All three providers (Steam, Google, Discord) are linked to the same player account via the `auth_identities` table. A player can sign in with any of their linked providers.
+Steam, Google, Discord, and local credentials are linked to the same player account via the `auth_identities` table. A player can sign in with any linked provider, and OAuth sign-ins can attach to an existing account by exact provider identity, explicit link session, or normalized recovery email match.
 
 ---
 
@@ -299,11 +304,11 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-The full schema is in `supabase-schema.sql`. Key tables:
+The full schema is in `supabase-schema.sql`; local additive SQL for this account-linking update is in `sql/2026-06-05_account_linking_credentials.sql`. Key tables:
 
-- `players` — core account record; holds balance, username, avatar, admin flag
-- `auth_identities` — one row per OAuth provider per player; supports Steam, Google, Discord
-- `web_sessions` — session tokens issued after login
+- `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, and password hash
+- `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials
+- `web_sessions` — 30-day session tokens issued after login
 - `transactions` — full audit log of every balance change
 - `items` — master item definitions with JSONB `properties` and `color_data`
 - `user_inventory` — per-player item ownership with `equipped` flag

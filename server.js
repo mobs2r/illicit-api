@@ -280,6 +280,13 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS b1_sync_status text,
         ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
         ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS login_username text,
+        ADD COLUMN IF NOT EXISTS login_username_normalized text,
+        ADD COLUMN IF NOT EXISTS email text,
+        ADD COLUMN IF NOT EXISTS email_normalized text,
+        ADD COLUMN IF NOT EXISTS password_hash text,
+        ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
+        ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
         ADD COLUMN IF NOT EXISTS profile_bio text,
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
         ADD COLUMN IF NOT EXISTS chaster_username text,
@@ -296,16 +303,34 @@ async function ensureArcadeEconomyTables() {
         username text,
         avatar text,
         email text,
+        email_normalized text,
+        display_on_profile boolean NOT NULL DEFAULT true,
+        linked_at timestamptz NOT NULL DEFAULT now(),
         last_login_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (provider, provider_user_id)
       );
+      ALTER TABLE auth_identities
+        ADD COLUMN IF NOT EXISTS email_normalized text,
+        ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
       CREATE TABLE IF NOT EXISTS web_sessions (
         token text PRIMARY KEY,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
-        created_at timestamptz NOT NULL DEFAULT now()
+        created_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+        last_seen_at timestamptz
       );
+      ALTER TABLE web_sessions
+        ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+        ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
       CREATE INDEX IF NOT EXISTS idx_web_sessions_token_created_at ON web_sessions(token, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_players_email_normalized ON players(email_normalized) WHERE email_normalized IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
+      CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL;
+      UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
+      UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
       ALTER TABLE daily_spins
         ADD COLUMN IF NOT EXISTS spin_type text NOT NULL DEFAULT 'day',
         ADD COLUMN IF NOT EXISTS streak integer NOT NULL DEFAULT 0;
@@ -435,6 +460,8 @@ passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((obj, done) => done(null, obj));
 
 const authProviders = new Set();
+const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'local']);
+const SESSION_TTL_DAYS = 30;
 
 function cleanAccountId(provider, providerUserId) {
   const safeProvider = String(provider || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -446,7 +473,7 @@ function cleanAccountId(provider, providerUserId) {
 function providerFromAccountId(accountId) {
   if (isValidSteamId(accountId)) return 'steam';
   const provider = String(accountId || '').split(':')[0];
-  return ['google', 'discord'].includes(provider) ? provider : 'steam';
+  return ['google', 'discord', 'local'].includes(provider) ? provider : 'steam';
 }
 
 function getDiscordAvatar(profile) {
@@ -517,15 +544,19 @@ if (DISCORD_CLIENT_ID && DISCORD_CLIENT_SECRET) {
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '515054177';
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|local:[a-f0-9-]{36})$/;
+const STEAM_EMOTE_INVENTORIES = [
+  { appId: '753', contextId: '6' },
+  { appId: '245070', contextId: '1' }
+];
 const publicCache = new Map();
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
 const ARCADE_CATALOG = [
-  { id: 'clash', type: 'ball', price: 0, rarity: 'Common', marketable: false, tradable: false },
-  { id: 'defaultCueBall', type: 'cue_ball', price: 0, rarity: 'Common', marketable: false, tradable: false },
-  { id: 'greenFelt', type: 'felt', price: 0, rarity: 'Common', marketable: false, tradable: false },
-  { id: 'defaultCue', type: 'cue', price: 0, rarity: 'Common', marketable: false, tradable: false },
+  { id: 'clash', type: 'ball', price: 0, rarity: 'Null', marketable: false, tradable: false },
+  { id: 'defaultCueBall', type: 'cue_ball', price: 0, rarity: 'Null', marketable: false, tradable: false },
+  { id: 'greenFelt', type: 'felt', price: 0, rarity: 'Null', marketable: false, tradable: false },
+  { id: 'defaultCue', type: 'cue', price: 0, rarity: 'Null', marketable: false, tradable: false },
   { id: 'gball', type: 'ball', price: 90, rarity: 'Common' },
   { id: 'nineball', type: 'ball', price: 90, rarity: 'Uncommon' },
   { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare' },
@@ -578,7 +609,7 @@ const ARCADE_CATALOG = [
   { id: 'eightball', type: 'ball', price: 0, rarity: 'Legendary', spinnerOnly: true },
   { id: 'eyeball', type: 'ball', price: 0, rarity: 'Mythical', spinnerOnly: true },
   { id: 'prismatic8', type: 'ball', price: 0, rarity: 'Shiny', spinnerOnly: true },
-  { id: 'voidball', type: 'ball', price: 0, rarity: 'Null', spinnerOnly: true },
+  { id: 'voidball', type: 'ball', price: 0, rarity: 'Mythical', spinnerOnly: true },
   { id: 'freakyBall', type: 'ball', price: 0, rarity: 'Freaky', spinnerOnly: true },
   { id: 'xeniumBall', type: 'ball', price: 0, rarity: 'Xenium', spinnerOnly: true },
   { id: 'twilightBall', type: 'ball', price: 0, rarity: 'Twilight', spinnerOnly: true },
@@ -600,6 +631,73 @@ function parseLimit(value, fallback = 100, max = 100) {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed < 1) return fallback;
   return Math.min(parsed, max);
+}
+
+function normalizeProvider(provider) {
+  const value = String(provider || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return AUTH_PROVIDER_NAMES.has(value) ? value : null;
+}
+
+function normalizeLoginUsername(username) {
+  return String(username || '').trim().toLowerCase();
+}
+
+function cleanLoginUsername(username) {
+  const value = String(username || '').trim().replace(/^@+/, '');
+  if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(value)) return null;
+  return value;
+}
+
+function normalizeEmail(email) {
+  const raw = String(email || '').trim().toLowerCase();
+  if (!raw || raw.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) return null;
+  const [localPart, domainPart] = raw.split('@');
+  if (!localPart || !domainPart) return null;
+  if (domainPart === 'gmail.com' || domainPart === 'googlemail.com') {
+    const canonicalLocal = localPart.split('+')[0].replace(/\./g, '');
+    return `${canonicalLocal}@gmail.com`;
+  }
+  return `${localPart.split('+')[0]}@${domainPart}`;
+}
+
+function cleanEmail(email) {
+  const raw = String(email || '').trim().toLowerCase();
+  return normalizeEmail(raw) ? raw : null;
+}
+
+function hashPassword(password) {
+  const raw = String(password || '');
+  if (raw.length < 10 || raw.length > 200) throw new Error('Password must be 10 to 200 characters');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const params = { n: 16384, r: 8, p: 1, keylen: 64 };
+  const hash = crypto.scryptSync(raw, salt, params.keylen, { N: params.n, r: params.r, p: params.p }).toString('hex');
+  return `scrypt$${params.n}$${params.r}$${params.p}$${salt}$${hash}`;
+}
+
+function verifyPassword(password, storedHash) {
+  try {
+    const parts = String(storedHash || '').split('$');
+    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+    const [, n, r, p, salt, expectedHex] = parts;
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (expected.length === 0) return false;
+    const actual = crypto.scryptSync(String(password || ''), salt, expected.length, {
+      N: Number(n),
+      r: Number(r),
+      p: Number(p)
+    });
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  } catch (err) {
+    return false;
+  }
+}
+
+function publicIdentityUrl(identity) {
+  const provider = String(identity?.provider || '');
+  const id = String(identity?.provider_user_id || '');
+  if (provider === 'steam' && isValidSteamId(id)) return `https://steamcommunity.com/profiles/${id}`;
+  if (provider === 'discord') return `https://discord.com/users/${encodeURIComponent(id)}`;
+  return null;
 }
 
 function setPublicCache(res, seconds = 60) {
@@ -635,7 +733,8 @@ function normalizeEmoteName(name) {
     .trim()
     .replace(/^:+|:+$/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase();
 }
 
 function isB1InventoryItem(asset, desc, classId) {
@@ -709,7 +808,11 @@ async function getUserFromToken(token) {
   if (!dbConnected) return null;
   try {
     const result = await pool.query(
-      'SELECT steam_id FROM web_sessions WHERE token = $1 AND created_at > NOW() - INTERVAL \'7 days\'',
+      `UPDATE web_sessions
+       SET last_seen_at = NOW()
+       WHERE token = $1
+         AND COALESCE(expires_at, created_at + INTERVAL '30 days') > NOW()
+       RETURNING steam_id`,
       [token]
     );
     return result.rows[0]?.steam_id;
@@ -733,9 +836,7 @@ async function getB1ClassId() {
   }
 }
 
-async function fetchUserInventory(steamId, startAssetId = null) {
-  const appId = '245070';
-  const contextId = '1';
+async function fetchUserInventory(steamId, startAssetId = null, appId = '753', contextId = '6') {
   const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
   
   return await fetchJsonWithTimeout(url, 10000);
@@ -747,53 +848,56 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
   
   const B1_CLASSID = await getB1ClassId();
   const emotesMap = new Map();
-  let startAssetId = null;
-  let more = true;
-  let pages = 0;
-  
-  while (more && pages < 25) {
-    try {
-      pages++;
-      const data = await fetchUserInventory(steamId, startAssetId);
-      
-      if (!data.assets || !data.assets.length) {
-        break;
-      }
-      
-      const descriptionsMap = new Map();
-      if (data.descriptions) {
-        for (const desc of data.descriptions) {
-          descriptionsMap.set(desc.classid, desc);
-        }
-      }
-      
-      for (const asset of data.assets) {
-        const classId = asset.classid;
-        const desc = descriptionsMap.get(classId);
+  const seenAssets = new Set();
+
+  for (const source of STEAM_EMOTE_INVENTORIES) {
+    let startAssetId = null;
+    let more = true;
+    let pages = 0;
+    
+    while (more && pages < 25) {
+      try {
+        pages++;
+        const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
         
-        if (desc && String(desc.type || '').toLowerCase().includes('emoticon')) {
-          const emoteName = desc.name || desc.market_hash_name || `emote_${classId}`;
-          const cleanName = normalizeEmoteName(emoteName);
-          const amount = parseInt(asset.amount) || 1;
-          
-          if (emotesMap.has(cleanName)) {
-            emotesMap.set(cleanName, emotesMap.get(cleanName) + amount);
-          } else {
-            emotesMap.set(cleanName, amount);
+        if (!data.assets || !data.assets.length) {
+          break;
+        }
+        
+        const descriptionsMap = new Map();
+        if (data.descriptions) {
+          for (const desc of data.descriptions) {
+            descriptionsMap.set(desc.classid, desc);
           }
         }
+        
+        for (const asset of data.assets) {
+          const classId = asset.classid;
+          const desc = descriptionsMap.get(classId);
+          const isB1 = isB1InventoryItem(asset, desc, B1_CLASSID);
+          const isEmoticon = desc && String(desc.type || '').toLowerCase().includes('emoticon');
+          if (!isB1 && !isEmoticon) continue;
+
+          const assetKey = `${source.appId}:${source.contextId}:${asset.assetid || asset.classid}:${asset.instanceid || ''}`;
+          if (seenAssets.has(assetKey)) continue;
+          seenAssets.add(assetKey);
+
+          const emoteName = isB1 ? 'b1' : (desc.name || desc.market_hash_name || `emote_${classId}`);
+          const cleanName = normalizeEmoteName(emoteName);
+          const amount = parseInt(asset.amount, 10) || 1;
+          emotesMap.set(cleanName, (emotesMap.get(cleanName) || 0) + amount);
+        }
+        
+        more = data.more === 1 || data.more === true || data.more === '1';
+        startAssetId = more ? data.last_assetid : null;
+        
+      } catch (err) {
+        if (retryCount < MAX_RETRIES) {
+          await new Promise(r => setTimeout(r, RETRY_DELAY));
+          return getAllEmotesFromInventory(steamId, retryCount + 1);
+        }
+        break;
       }
-      
-      more = data.more === 1;
-      if (more) startAssetId = data.last_assetid;
-      else startAssetId = null;
-      
-    } catch (err) {
-      if (retryCount < MAX_RETRIES) {
-        await new Promise(r => setTimeout(r, RETRY_DELAY));
-        return getAllEmotesFromInventory(steamId, retryCount + 1);
-      }
-      break;
     }
   }
   
@@ -802,90 +906,76 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
 
 async function countB1Emote(steamId, retryCount = 0) {
   const B1_CLASSID = await getB1ClassId();
-  const appId = '245070';
-  const contextId = '1';
-  
   let totalCount = 0;
-  let startAssetId = null;
-  let more = true;
   const seenAssets = new Set();
-  let pages = 0;
-  
-  while (more && pages < 25) {
-    const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
+
+  for (const source of STEAM_EMOTE_INVENTORIES) {
+    let startAssetId = null;
+    let more = true;
+    let pages = 0;
     
-    try {
-      pages++;
-      const data = await fetchJsonWithTimeout(url);
-      if (!data.assets || !data.assets.length) {
+    while (more && pages < 25) {
+      try {
+        pages++;
+        const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
+        if (!data.assets || !data.assets.length) {
+          break;
+        }
+
+        const descriptionsMap = new Map();
+        if (Array.isArray(data.descriptions)) {
+          for (const desc of data.descriptions) descriptionsMap.set(desc.classid, desc);
+        }
+        
+        let pageCount = 0;
+        for (const asset of data.assets) {
+          const assetKey = `${source.appId}:${source.contextId}:${asset.assetid || asset.classid}:${asset.instanceid || ''}`;
+          const desc = descriptionsMap.get(asset.classid);
+          if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
+            seenAssets.add(assetKey);
+            const amount = parseInt(asset.amount, 10) || 1;
+            pageCount += amount;
+          }
+        }
+        
+        totalCount += pageCount;
+        
+        more = data.more === 1 || data.more === true || data.more === '1';
+        startAssetId = more ? data.last_assetid : null;
+      } catch (err) {
+        if (retryCount < 3) {
+          await new Promise(r => setTimeout(r, 1000));
+          return countB1Emote(steamId, retryCount + 1);
+        }
         break;
       }
-
-      const descriptionsMap = new Map();
-      if (Array.isArray(data.descriptions)) {
-        for (const desc of data.descriptions) descriptionsMap.set(desc.classid, desc);
-      }
-      
-      let pageCount = 0;
-      for (const asset of data.assets) {
-        const assetKey = `${asset.classid}_${asset.instanceid || asset.assetid}`;
-        const desc = descriptionsMap.get(asset.classid);
-        if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
-          seenAssets.add(assetKey);
-          const amount = parseInt(asset.amount) || 1;
-          pageCount += amount;
-        }
-      }
-      
-      totalCount += pageCount;
-      
-      more = data.more === 1;
-      if (more) startAssetId = data.last_assetid;
-      else startAssetId = null;
-    } catch (err) {
-      if (retryCount < 3) {
-        await new Promise(r => setTimeout(r, 1000));
-        return countB1Emote(steamId, retryCount + 1);
-      }
-      break;
     }
   }
   
   return totalCount;
 }
 
-async function refreshAllEmotes(steamId) {
+async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
   if (!dbConnected) return null;
+  if (!isValidSteamId(steamInventoryId)) return null;
   try {
-    const emotesMap = await getAllEmotesFromInventory(steamId);
-    const b1Count = emotesMap.get('B1') || await countB1Emote(steamId);
+    const emotesMap = await getAllEmotesFromInventory(steamInventoryId);
+    const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamInventoryId);
     
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
-      [b1Count, steamId]
+      [b1Count, accountId]
     );
-    publicCache.delete(`b1count:${steamId}`);
+    publicCache.delete(`b1count:${accountId}`);
     invalidatePublicEconomyCache();
     
-    const existingEmotes = await pool.query(
-      'SELECT emote_name FROM player_emotes WHERE steam_id = $1',
-      [steamId]
-    );
-    
-    const existingEmoteNames = new Set(existingEmotes.rows.map(r => r.emote_name));
+    await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
     
     for (const [emoteName, count] of emotesMap.entries()) {
-      if (existingEmoteNames.has(emoteName)) {
-        await pool.query(
-          'UPDATE player_emotes SET count = $1, updated_at = NOW() WHERE steam_id = $2 AND emote_name = $3',
-          [count, steamId, emoteName]
-        );
-      } else {
-        await pool.query(
-          'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
-          [steamId, emoteName, count]
-        );
-      }
+      await pool.query(
+        'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
+        [accountId, emoteName, count]
+      );
     }
     
     return { emotesMap, b1Count };
@@ -894,41 +984,42 @@ async function refreshAllEmotes(steamId) {
   }
 }
 
-async function refreshB1Count(steamId) {
+async function refreshB1Count(accountId, steamInventoryId = accountId) {
   if (!dbConnected) return;
+  if (!isValidSteamId(steamInventoryId)) return 0;
   try {
-    await pool.query('UPDATE players SET b1_sync_status = $1 WHERE steam_id = $2', ['pending', steamId]);
-    const count = await countB1Emote(steamId);
+    await pool.query('UPDATE players SET b1_sync_status = $1 WHERE steam_id = $2', ['pending', accountId]);
+    const count = await countB1Emote(steamInventoryId);
     await pool.query(
       'UPDATE players SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = $3 WHERE steam_id = $2',
-      [count, steamId, 'success']
+      [count, accountId, 'success']
     );
-    broadcastToUser(steamId, { type: 'b1_update', steamId, b1_count: count, status: 'success' });
-    publicCache.delete(`b1count:${steamId}`);
+    broadcastToUser(accountId, { type: 'b1_update', steamId: accountId, b1_count: count, status: 'success' });
+    publicCache.delete(`b1count:${accountId}`);
     invalidatePublicEconomyCache();
     return count;
   } catch (err) {
     await pool.query(
       'UPDATE players SET b1_sync_status = $1 WHERE steam_id = $2',
-      ['error', steamId]
+      ['error', accountId]
     ).catch(() => {});
-    queueB1Retry(steamId);
+    queueB1Retry(accountId, steamInventoryId);
     return 0;
   }
 }
 
 const b1RetryAttempts = new Map();
-function queueB1Retry(steamId) {
-  const attempt = (b1RetryAttempts.get(steamId) || 0) + 1;
+function queueB1Retry(accountId, steamInventoryId = accountId) {
+  const attempt = (b1RetryAttempts.get(accountId) || 0) + 1;
   if (attempt > 3) {
-    b1RetryAttempts.delete(steamId);
+    b1RetryAttempts.delete(accountId);
     return;
   }
-  b1RetryAttempts.set(steamId, attempt);
+  b1RetryAttempts.set(accountId, attempt);
   const delay = 15000 * (2 ** (attempt - 1));
   setTimeout(async () => {
-    await refreshB1Count(steamId);
-    if ((b1RetryAttempts.get(steamId) || 0) >= attempt) b1RetryAttempts.delete(steamId);
+    await refreshB1Count(accountId, steamInventoryId);
+    if ((b1RetryAttempts.get(accountId) || 0) >= attempt) b1RetryAttempts.delete(accountId);
   }, delay).unref?.();
 }
 
@@ -1293,51 +1384,169 @@ function redirectWithParams(base, params) {
   return url.toString();
 }
 
+async function getLinkedSteamId(accountId, client = pool) {
+  if (isValidSteamId(accountId)) return accountId;
+  const result = await client.query(
+    `SELECT provider_user_id
+     FROM auth_identities
+     WHERE account_id = $1 AND provider = 'steam'
+     ORDER BY last_login_at DESC
+     LIMIT 1`,
+    [accountId]
+  );
+  return result.rows[0]?.provider_user_id || null;
+}
+
+async function getAccountIdentities(accountId, client = pool, publicOnly = false) {
+  const result = await client.query(
+    `SELECT provider, provider_user_id, username, avatar, email, display_on_profile, linked_at, last_login_at
+     FROM auth_identities
+     WHERE account_id = $1 ${publicOnly ? 'AND display_on_profile = true' : ''}
+     ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC`,
+    [accountId]
+  );
+  return result.rows.map(row => ({
+    provider: row.provider,
+    providerUserId: row.provider_user_id,
+    username: row.username || null,
+    avatar: row.avatar || null,
+    email: publicOnly ? null : row.email || null,
+    displayOnProfile: row.display_on_profile !== false,
+    linkedAt: row.linked_at || null,
+    lastLoginAt: row.last_login_at || null,
+    profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id })
+  }));
+}
+
+async function findAccountByNormalizedEmail(client, emailNormalized, rawEmail = null) {
+  if (!emailNormalized) return null;
+  const raw = String(rawEmail || emailNormalized).trim().toLowerCase();
+  const player = await client.query(
+    `SELECT steam_id
+     FROM players
+     WHERE email_normalized = $1 OR lower(email) = $2
+     ORDER BY last_login_at DESC NULLS LAST, created_at ASC
+     LIMIT 1`,
+    [emailNormalized, raw]
+  );
+  if (player.rows[0]?.steam_id) return player.rows[0].steam_id;
+
+  const identity = await client.query(
+    `SELECT account_id
+     FROM auth_identities
+     WHERE email_normalized = $1 OR lower(email) = $2
+     ORDER BY last_login_at DESC
+     LIMIT 1`,
+    [emailNormalized, raw]
+  );
+  return identity.rows[0]?.account_id || null;
+}
+
+async function resolveOAuthAccountId(client, user, options = {}) {
+  const provider = normalizeProvider(user.provider);
+  const providerUserId = String(user.providerUserId || '');
+  if (!provider || !providerUserId) throw new Error('Invalid identity');
+
+  if (options.linkAccountId) {
+    const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [options.linkAccountId]);
+    if (linkedAccount.rows.length > 0) return options.linkAccountId;
+  }
+
+  const existingIdentity = await client.query(
+    'SELECT account_id FROM auth_identities WHERE provider = $1 AND provider_user_id = $2 LIMIT 1',
+    [provider, providerUserId]
+  );
+  if (existingIdentity.rows[0]?.account_id) return existingIdentity.rows[0].account_id;
+
+  const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
+  if (emailAccount) return emailAccount;
+
+  return user.accountId || cleanAccountId(provider, providerUserId);
+}
+
+async function issueSessionToken(accountId, client = pool) {
+  const token = crypto.randomBytes(48).toString('hex');
+  await client.query(
+    `INSERT INTO web_sessions (token, steam_id, created_at, expires_at)
+     VALUES ($1, $2, NOW(), NOW() + ($3::int * INTERVAL '1 day'))`,
+    [token, accountId, SESSION_TTL_DAYS]
+  );
+  return token;
+}
+
+async function saveIdentity(client, accountId, user) {
+  const provider = normalizeProvider(user.provider);
+  const providerUserId = String(user.providerUserId || '');
+  if (!provider || !providerUserId) throw new Error('Invalid identity');
+  const email = cleanEmail(user.email);
+  const emailNormalized = normalizeEmail(email);
+  await client.query(
+    `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, linked_at, last_login_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())
+     ON CONFLICT (provider, provider_user_id) DO UPDATE
+     SET account_id = EXCLUDED.account_id,
+         username = EXCLUDED.username,
+         avatar = COALESCE(EXCLUDED.avatar, auth_identities.avatar),
+         email = COALESCE(EXCLUDED.email, auth_identities.email),
+         email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
+         last_login_at = NOW()`,
+    [provider, providerUserId, accountId, user.username, user.avatar, email, emailNormalized]
+  );
+}
+
+async function upsertPlayerFromIdentity(client, accountId, user) {
+  const email = cleanEmail(user.email);
+  const emailNormalized = normalizeEmail(email);
+  await client.query(
+    `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
+     VALUES ($1, $2, $3, $4, $5, NOW())
+     ON CONFLICT (steam_id) DO UPDATE
+     SET username = COALESCE(NULLIF(players.username, ''), EXCLUDED.username),
+         avatar = COALESCE(EXCLUDED.avatar, players.avatar),
+         email = COALESCE(players.email, EXCLUDED.email),
+         email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
+         last_login_at = NOW()`,
+    [accountId, user.username, user.avatar, email, emailNormalized]
+  );
+}
+
 function beginAuth(provider, options = {}) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!authProviders.has(provider)) {
       return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: `${provider}_not_configured` }));
     }
     const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
     req.session.authReturnTo = safeReturnTo;
+    req.session.authLinkAccountId = null;
+    if (req.query.linkToken) {
+      const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+      if (!linkAccountId) {
+        return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
+      }
+      req.session.authLinkAccountId = linkAccountId;
+    }
     res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
     passport.authenticate(provider, options)(req, res, next);
   };
 }
 
-async function saveAuthenticatedUser(user) {
-  const accountId = user.accountId || cleanAccountId(user.provider, user.providerUserId);
-  const token = crypto.randomBytes(48).toString('hex');
-  await pool.query(
-    `INSERT INTO players (steam_id, username, avatar)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (steam_id) DO UPDATE
-     SET username = EXCLUDED.username, avatar = EXCLUDED.avatar`,
-    [accountId, user.username, user.avatar]
-  );
+async function saveAuthenticatedUser(user, options = {}) {
+  const client = await pool.connect();
   try {
-    await pool.query(
-      `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, last_login_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       ON CONFLICT (provider, provider_user_id) DO UPDATE
-       SET account_id = EXCLUDED.account_id,
-           username = EXCLUDED.username,
-           avatar = EXCLUDED.avatar,
-           email = EXCLUDED.email,
-           last_login_at = NOW()`,
-      [user.provider, user.providerUserId, accountId, user.username, user.avatar, user.email]
-    );
+    await client.query('BEGIN');
+    const accountId = await resolveOAuthAccountId(client, user, options);
+    await upsertPlayerFromIdentity(client, accountId, user);
+    await saveIdentity(client, accountId, user);
+    const token = await issueSessionToken(accountId, client);
+    await client.query('COMMIT');
+    if (user.provider === 'steam') refreshAllEmotes(accountId, user.providerUserId);
+    return token;
   } catch (err) {
-    console.warn(`auth identity save skipped: ${err.message}`);
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  await pool.query('DELETE FROM web_sessions WHERE steam_id = $1 OR token = $2', [accountId, token]);
-  await pool.query(
-    `INSERT INTO web_sessions (token, steam_id, created_at)
-     VALUES ($1, $2, NOW())`,
-    [token, accountId]
-  );
-  if (user.provider === 'steam') refreshAllEmotes(accountId);
-  return token;
 }
 
 function completeAuth(provider) {
@@ -1353,17 +1562,235 @@ function completeAuth(provider) {
         return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
       }
       try {
-        const token = await saveAuthenticatedUser(user);
+        const linkAccountId = req.session.authLinkAccountId || null;
+        const token = await saveAuthenticatedUser(user, { linkAccountId });
         req.session.authReturnTo = null;
+        req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { token }));
       } catch (error) {
+        req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
       }
     })(req, res, next);
   };
 }
+
+app.post('/api/auth/register', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`local-register:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 8)) {
+    return res.status(429).json({ error: 'Too many registration attempts' });
+  }
+
+  const loginUsername = cleanLoginUsername(req.body.username);
+  const email = cleanEmail(req.body.email);
+  if (!loginUsername) return res.status(400).json({ error: 'Username must be 3-32 letters, numbers, dots, dashes, or underscores' });
+  if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+
+  let passwordHash;
+  try {
+    passwordHash = hashPassword(req.body.password);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  const accountId = `local:${crypto.randomUUID()}`;
+  const emailNormalized = normalizeEmail(email);
+  const loginNormalized = normalizeLoginUsername(loginUsername);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const emailAccount = await findAccountByNormalizedEmail(client, emailNormalized, email);
+    if (emailAccount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'That email is already tied to an account. Sign in with that account first.' });
+    }
+    await client.query(
+      `INSERT INTO players (steam_id, username, login_username, login_username_normalized, email, email_normalized, password_hash, password_updated_at, last_login_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+      [accountId, loginUsername, loginUsername, loginNormalized, email, emailNormalized, passwordHash]
+    );
+    await saveIdentity(client, accountId, {
+      provider: 'local',
+      providerUserId: accountId.slice('local:'.length),
+      username: loginUsername,
+      avatar: null,
+      email
+    });
+    const token = await issueSessionToken(accountId, client);
+    await client.query('COMMIT');
+    res.json({ success: true, token });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') return res.status(409).json({ error: 'That username or email is already in use' });
+    res.status(500).json({ error: 'Could not create account' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/auth/local', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`local-login:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 20)) {
+    return res.status(429).json({ error: 'Too many login attempts' });
+  }
+
+  const login = String(req.body.login || req.body.username || req.body.email || '').trim();
+  const password = String(req.body.password || '');
+  if (!login || !password) return res.status(400).json({ error: 'Missing login or password' });
+
+  const loginNormalized = normalizeLoginUsername(login);
+  const emailNormalized = normalizeEmail(login);
+  try {
+    const result = await pool.query(
+      `SELECT steam_id, password_hash
+       FROM players
+       WHERE login_username_normalized = $1
+          OR email_normalized = $2
+          OR lower(email) = $3
+       LIMIT 1`,
+      [loginNormalized, emailNormalized, login.toLowerCase()]
+    );
+    const row = result.rows[0];
+    if (!row?.password_hash || !verifyPassword(password, row.password_hash)) {
+      return res.status(401).json({ error: 'Invalid login or password' });
+    }
+    await pool.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
+    const token = await issueSessionToken(row.steam_id);
+    res.json({ success: true, token });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not sign in' });
+  }
+});
+
+app.post('/api/me/credentials', requireUser, async (req, res) => {
+  setNoStore(res);
+  const updates = {};
+  if (Object.prototype.hasOwnProperty.call(req.body, 'username')) {
+    const username = cleanLoginUsername(req.body.username);
+    if (!username) return res.status(400).json({ error: 'Username must be 3-32 letters, numbers, dots, dashes, or underscores' });
+    updates.loginUsername = username;
+    updates.loginUsernameNormalized = normalizeLoginUsername(username);
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body, 'email')) {
+    const email = cleanEmail(req.body.email);
+    if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+    updates.email = email;
+    updates.emailNormalized = normalizeEmail(email);
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body, 'displayName')) {
+    const displayName = String(req.body.displayName || '').trim().replace(/[<>]/g, '').slice(0, 80);
+    if (displayName.length < 2) return res.status(400).json({ error: 'Display name is too short' });
+    updates.displayName = displayName;
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body, 'password') && String(req.body.password || '').length > 0) {
+    try {
+      updates.passwordHash = hashPassword(req.body.password);
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  }
+  if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nothing to update' });
+
+  const assignments = [];
+  const values = [];
+  const push = (column, value) => {
+    values.push(value);
+    assignments.push(`${column} = $${values.length}`);
+  };
+  if (updates.loginUsername) {
+    push('login_username', updates.loginUsername);
+    push('login_username_normalized', updates.loginUsernameNormalized);
+  }
+  if (updates.email) {
+    push('email', updates.email);
+    push('email_normalized', updates.emailNormalized);
+  }
+  if (updates.displayName) push('username', updates.displayName);
+  if (updates.passwordHash) {
+    push('password_hash', updates.passwordHash);
+    assignments.push('password_updated_at = NOW()');
+  }
+  values.push(req.steamId);
+
+  try {
+    if (updates.email) {
+      const emailAccount = await findAccountByNormalizedEmail(pool, updates.emailNormalized, updates.email);
+      if (emailAccount && emailAccount !== req.steamId) {
+        return res.status(409).json({ error: 'That email is already tied to another account' });
+      }
+    }
+    await pool.query(`UPDATE players SET ${assignments.join(', ')} WHERE steam_id = $${values.length}`, values);
+    if ((updates.loginUsername || updates.email || updates.displayName || updates.passwordHash)) {
+      await pool.query(
+        `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, email, email_normalized, display_on_profile, linked_at, last_login_at)
+         VALUES ('local', $1, $2, $3, $4, $5, true, NOW(), NOW())
+         ON CONFLICT (provider, provider_user_id) DO UPDATE
+         SET account_id = EXCLUDED.account_id,
+             username = COALESCE(EXCLUDED.username, auth_identities.username),
+             email = COALESCE(EXCLUDED.email, auth_identities.email),
+             email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
+             last_login_at = NOW()`,
+        [
+          isValidPlayerId(req.steamId) && req.steamId.startsWith('local:') ? req.steamId.slice('local:'.length) : req.steamId,
+          req.steamId,
+          updates.loginUsername || updates.displayName || null,
+          updates.email || null,
+          updates.emailNormalized || null
+        ]
+      );
+    }
+    if (updates.loginUsername || updates.email || updates.displayName) {
+      await pool.query(
+        `UPDATE auth_identities
+         SET username = COALESCE($1, username),
+             email = COALESCE($2, email),
+             email_normalized = COALESCE($3, email_normalized)
+         WHERE account_id = $4 AND provider = 'local'`,
+        [updates.loginUsername || updates.displayName || null, updates.email || null, updates.emailNormalized || null, req.steamId]
+      );
+    }
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' });
+    res.status(500).json({ error: 'Could not update credentials' });
+  }
+});
+
+app.get('/api/me/identities', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    res.json({ identities: await getAccountIdentities(req.steamId) });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load linked accounts' });
+  }
+});
+
+app.patch('/api/me/identity-display', requireUser, async (req, res) => {
+  setNoStore(res);
+  const provider = normalizeProvider(req.body.provider);
+  const providerUserId = String(req.body.providerUserId || '').trim();
+  if (!provider || !providerUserId) return res.status(400).json({ error: 'Invalid linked account' });
+  const display = req.body.display !== false;
+  try {
+    const result = await pool.query(
+      `UPDATE auth_identities
+       SET display_on_profile = $1
+       WHERE account_id = $2 AND provider = $3 AND provider_user_id = $4
+       RETURNING provider`,
+      [display, req.steamId, provider, providerUserId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Linked account not found' });
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not update linked account visibility' });
+  }
+});
 
 app.get('/auth/steam', beginAuth('steam'));
 app.get('/auth/steam/callback', completeAuth('steam'));
@@ -1385,12 +1812,15 @@ app.get('/api/me', async (req, res) => {
   try {
     const player = await pool.query(`
       SELECT username, balance, avatar, is_admin, created_at,
+             login_username, email, password_hash,
              chaster_username, chaster_profile_url, chaster_linked_at,
              e621_username, e621_user_id, e621_profile_url, e621_linked_at
       FROM players
       WHERE steam_id = $1
     `, [steamId]);
     const provider = providerFromAccountId(steamId);
+    const identities = await getAccountIdentities(steamId);
+    const steamLinkedId = await getLinkedSteamId(steamId);
     res.json({
       steamId: steamId,
       username: player.rows[0]?.username || 'User',
@@ -1398,6 +1828,11 @@ app.get('/api/me', async (req, res) => {
       avatar: player.rows[0]?.avatar || null,
       isAdmin: player.rows[0]?.is_admin || false,
       joinedAt: player.rows[0]?.created_at || null,
+      loginUsername: player.rows[0]?.login_username || null,
+      email: player.rows[0]?.email || null,
+      hasPassword: !!player.rows[0]?.password_hash,
+      identities,
+      steamLinkedId,
       chaster: {
         username: player.rows[0]?.chaster_username || null,
         profileUrl: player.rows[0]?.chaster_profile_url || null,
@@ -1410,7 +1845,7 @@ app.get('/api/me', async (req, res) => {
         linkedAt: player.rows[0]?.e621_linked_at || null
       },
       provider,
-      isSteam: provider === 'steam' && isValidSteamId(steamId)
+      isSteam: !!steamLinkedId
     });
   } catch (err) {
     res.status(500).json({ error: 'Database error' });
@@ -1419,14 +1854,15 @@ app.get('/api/me', async (req, res) => {
 
 app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
   setNoStore(res);
-  if (!isValidSteamId(req.steamId)) return res.status(400).json({ error: 'Steam inventory refresh is only available for Steam accounts' });
+  const steamInventoryId = await getLinkedSteamId(req.steamId);
+  if (!isValidSteamId(steamInventoryId)) return res.status(400).json({ error: 'Link Steam before refreshing B1 inventory' });
   if (!rateLimit(`manual-b1:${req.steamId}`, 10 * 60 * 1000, 1)) {
     return res.status(429).json({ error: 'B1 refresh is cooling down. Try again in a few minutes.' });
   }
 
   try {
-    const result = await refreshAllEmotes(req.steamId);
-    const count = result?.b1Count ?? await refreshB1Count(req.steamId);
+    const result = await refreshAllEmotes(req.steamId, steamInventoryId);
+    const count = result?.b1Count ?? await refreshB1Count(req.steamId, steamInventoryId);
     publicCache.delete(`b1count:${req.steamId}`);
     res.json({ success: true, count: parseInt(count) || 0 });
   } catch (err) {
@@ -1616,7 +2052,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       }
     };
 
-    const [inventoryRows, loadoutRows, statsRows] = await Promise.all([
+    const [inventoryRows, loadoutRows, statsRows, identityRows] = await Promise.all([
       optionalRows('inventory', `
         SELECT item_id, quantity, status, source, acquired_at, updated_at
         FROM user_inventory
@@ -1654,7 +2090,13 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         idler_mastery: 0,
         pool_games: 0,
         pool_wins: 0
-      }])
+      }]),
+      optionalRows('identities', `
+        SELECT provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
+        FROM auth_identities
+        WHERE account_id = $1 AND display_on_profile = true
+        ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC
+      `, [steamId])
     ]);
 
     const payload = {
@@ -1669,6 +2111,14 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_bio: player.profile_bio || '',
         profile_showcase_item: player.profile_showcase_item || null
       },
+      identities: identityRows.map(identity => ({
+        provider: identity.provider,
+        provider_user_id: identity.provider_user_id,
+        username: identity.username || null,
+        avatar: identity.avatar || null,
+        linked_at: identity.linked_at || null,
+        profile_url: publicIdentityUrl(identity)
+      })),
       inventory: inventoryRows,
       loadout: loadoutRows[0] || {
         ball_item_id: 'clash',
@@ -1824,7 +2274,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
         );
       }
       
-      const b1Count = emotesMap.get('B1') || await countB1Emote(steamId);
+      const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamId);
       await pool.query(
         'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
         [b1Count, steamId]

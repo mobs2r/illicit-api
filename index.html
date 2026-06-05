@@ -1572,6 +1572,30 @@
       color: white;
     }
 
+    .auth-provider-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .auth-login-btn {
+      min-width: 118px;
+    }
+
+    .auth-login-btn.discord {
+      background: linear-gradient(145deg, #5865F2, #26307A);
+      border-color: #9EA7FF;
+      color: #FFFFFF;
+    }
+
+    .auth-login-btn.google {
+      background: linear-gradient(145deg, #FFFFFF, #E8F0FE);
+      border-color: #8AB4F8;
+      color: #1F1F1F;
+    }
+
     .logout-btn {
       background: linear-gradient(145deg, #660000, #330000);
       border: 1px solid #8B0000;
@@ -1923,7 +1947,7 @@
     .directory-widget[data-theme="light"] .section-header,
     .directory-widget[data-theme="light"] .profile-header,
     body.omerta-light-mode .settings-header {
-      background: linear-gradient(145deg, #2E7D32, #A5D6A7);
+      background: linear-gradient(145deg, #1B5E20, #2E7D32);
       border-bottom-color: #1B5E20;
       color: #FFFFFF;
     }
@@ -1993,6 +2017,11 @@
       color: #2E7D32;
     }
 
+    .directory-widget[data-theme="light"] .zap-logo {
+      filter: brightness(0) saturate(100%) invert(42%) sepia(34%) saturate(967%) hue-rotate(78deg) brightness(82%) contrast(85%);
+      text-shadow: 0 0 4px rgba(46, 125, 50, 0.45);
+    }
+
     .directory-widget[data-theme="light"] .win-title,
     .directory-widget[data-theme="light"] .pool-status,
     .directory-widget[data-theme="light"] .roulette-terminal-row,
@@ -2012,6 +2041,7 @@
     .directory-widget[data-theme="light"] .filter-select,
     .directory-widget[data-theme="light"] .setting-select,
     .directory-widget[data-theme="light"] .setting-input,
+    .directory-widget[data-theme="light"] .crypto-wallet-value,
     body.omerta-light-mode .send-input {
       background: #F6FFF6;
       border-color: #A5D6A7;
@@ -2022,6 +2052,8 @@
     .directory-widget[data-theme="light"] .audio-toggle,
     .directory-widget[data-theme="light"] .settings-toggle,
     .directory-widget[data-theme="light"] .back-to-games,
+    .directory-widget[data-theme="light"] .donation-link,
+    .directory-widget[data-theme="light"] .copy-wallet-btn,
     body.omerta-light-mode .settings-save {
       background: #F6FFF6;
       border-color: #2E7D32;
@@ -2242,7 +2274,7 @@
     }
 
     .directory-widget[data-theme="light"] #furryView>div>div:first-child {
-      background: linear-gradient(145deg, #2E7D32, #A5D6A7) !important;
+      background: linear-gradient(145deg, #1B5E20, #2E7D32) !important;
       border-bottom-color: #1B5E20 !important;
     }
 
@@ -3450,6 +3482,70 @@
       padding: 10px;
     }
 
+    .donation-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .donation-card,
+    .crypto-wallet-row {
+      background: #0A0A0A;
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      color: #FFCCCC;
+      padding: 10px;
+    }
+
+    .donation-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 118px;
+    }
+
+    .donation-title,
+    .crypto-wallet-label {
+      color: #FF8888;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .donation-link,
+    .copy-wallet-btn {
+      align-self: flex-start;
+      background: linear-gradient(145deg, #8B0000, #330000);
+      border: 1px solid #FF4444;
+      border-radius: 18px;
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 11px;
+      padding: 6px 12px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .crypto-wallet-row {
+      align-items: center;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: 90px minmax(0, 1fr) auto;
+      margin: 0 10px 8px;
+    }
+
+    .crypto-wallet-value {
+      background: #050505;
+      border: 1px solid #330000;
+      border-radius: 6px;
+      color: #AAA;
+      min-height: 28px;
+      overflow: hidden;
+      padding: 6px 8px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .pool-diamond {
       position: absolute;
       width: 5px;
@@ -3486,6 +3582,8 @@
     .directory-widget[data-theme="light"] .tool-section,
     .directory-widget[data-theme="light"] .ball-card,
     .directory-widget[data-theme="light"] .item-card,
+    .directory-widget[data-theme="light"] .donation-card,
+    .directory-widget[data-theme="light"] .crypto-wallet-row,
     .directory-widget[data-theme="light"] .game-canvas-wrap,
     .directory-widget[data-theme="light"] .mini-tab,
     .directory-widget[data-theme="light"] .omerta-btn,
@@ -3526,7 +3624,7 @@
     }
 
     .directory-widget[data-theme="light"] .tool-header {
-      background: linear-gradient(145deg, #2E7D32, #A5D6A7);
+      background: linear-gradient(145deg, #1B5E20, #2E7D32);
       border-bottom-color: #1B5E20;
     }
 
@@ -3570,6 +3668,8 @@
 
     .directory-widget[data-theme="light"] .market-page-name,
     .directory-widget[data-theme="light"] .item-name-small,
+    .directory-widget[data-theme="light"] .donation-title,
+    .directory-widget[data-theme="light"] .crypto-wallet-label,
     .directory-widget[data-theme="light"] .steam-user-name,
     .directory-widget[data-theme="light"] .wiki-card .item-name-small {
       color: #102A12;
@@ -3633,6 +3733,424 @@
     .directory-widget[data-theme="light"] .market-table th,
     .directory-widget[data-theme="light"] .market-table td {
       border-bottom-color: #C8E6C9;
+    }
+
+    body.omerta-light-mode *,
+    body.omerta-light-mode #dynamicContent,
+    body.omerta-light-mode .chat-iframe-container,
+    body.omerta-light-mode .settings-body,
+    body.omerta-light-mode .modal-body {
+      scrollbar-color: #2E7D32 #E8F5E9;
+    }
+
+    body.omerta-light-mode *::-webkit-scrollbar,
+    body.omerta-light-mode #dynamicContent::-webkit-scrollbar,
+    body.omerta-light-mode .settings-body::-webkit-scrollbar {
+      background: #E8F5E9;
+    }
+
+    body.omerta-light-mode *::-webkit-scrollbar-track,
+    body.omerta-light-mode #dynamicContent::-webkit-scrollbar-track,
+    body.omerta-light-mode .settings-body::-webkit-scrollbar-track {
+      background: #E8F5E9;
+    }
+
+    body.omerta-light-mode *::-webkit-scrollbar-thumb,
+    body.omerta-light-mode #dynamicContent::-webkit-scrollbar-thumb,
+    body.omerta-light-mode .settings-body::-webkit-scrollbar-thumb {
+      background: #2E7D32;
+      border-color: #C8E6C9;
+    }
+
+    body.omerta-light-mode *::-webkit-scrollbar-thumb:hover,
+    body.omerta-light-mode #dynamicContent::-webkit-scrollbar-thumb:hover,
+    body.omerta-light-mode .settings-body::-webkit-scrollbar-thumb:hover {
+      background: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+      outline-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .chat-header:hover,
+    .directory-widget[data-theme="light"] .section-footer,
+    body.omerta-light-mode .settings-footer {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .chat-header-title,
+    .directory-widget[data-theme="light"] .collapse-icon,
+    .directory-widget[data-theme="light"] .status-action:hover,
+    .directory-widget[data-theme="light"] .servers-title,
+    .directory-widget[data-theme="light"] .detail-header h2,
+    body.omerta-light-mode .send-header,
+    body.omerta-light-mode .spin-timer {
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .win-title {
+      color: #FFFFFF;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+
+    .directory-widget[data-theme="light"] .adult-toggle {
+      background: #F6FFF6;
+      border-color: #2E7D32;
+      color: #2E7D32;
+      box-shadow: inset 0 0 0 1px rgba(46, 125, 50, 0.08);
+    }
+
+    .directory-widget[data-theme="light"] .adult-toggle:hover {
+      background: #E8F5E9;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .adult-toggle.active {
+      background: linear-gradient(145deg, #E8F5E9, #BEE6C0);
+      border-color: #1B5E20;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .adult-toggle.blocked {
+      background: #F4F4F4;
+      border-color: #B8C5B8;
+      color: #7A847A;
+    }
+
+    body.omerta-light-mode .age-modal,
+    body.omerta-light-mode .settings-modal,
+    body.omerta-light-mode .send-modal,
+    body.omerta-light-mode .spin-modal {
+      background: rgba(253, 251, 247, 0.82);
+    }
+
+    body.omerta-light-mode .age-panel,
+    body.omerta-light-mode .spin-panel {
+      background: #FFFFFF;
+      border-color: #2E7D32;
+      box-shadow: 0 20px 40px rgba(46, 125, 50, 0.18);
+    }
+
+    body.omerta-light-mode .age-copy,
+    body.omerta-light-mode .setting-description {
+      color: #386C3B;
+    }
+
+    body.omerta-light-mode .settings-section-title {
+      border-left-color: #2E7D32;
+    }
+
+    body.omerta-light-mode .setting-row {
+      border-bottom-color: #D6E8D6;
+    }
+
+    body.omerta-light-mode .steam-setting-item,
+    body.omerta-light-mode .steam-user-info {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #1B1B1B;
+    }
+
+    body.omerta-light-mode .steam-setting-header {
+      color: #1B5E20;
+      border-bottom-color: #C8E6C9;
+    }
+
+    body.omerta-light-mode .setting-select,
+    body.omerta-light-mode .setting-input,
+    body.omerta-light-mode .cbox-input {
+      background: #FFFFFF;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    body.omerta-light-mode .setting-select:focus,
+    body.omerta-light-mode .setting-input:focus,
+    body.omerta-light-mode .cbox-input:focus {
+      border-color: #2E7D32;
+    }
+
+    body.omerta-light-mode .setting-input::placeholder,
+    body.omerta-light-mode .cbox-input::placeholder {
+      color: #6D936F;
+    }
+
+    body.omerta-light-mode .link-cbox-btn,
+    body.omerta-light-mode .cbox-verify-btn,
+    body.omerta-light-mode .logout-btn-modal,
+    body.omerta-light-mode .danger-btn {
+      background: #F6FFF6;
+      border-color: #2E7D32;
+      color: #2E7D32;
+    }
+
+    body.omerta-light-mode .link-cbox-btn:hover,
+    body.omerta-light-mode .cbox-verify-btn:hover,
+    body.omerta-light-mode .logout-btn-modal:hover,
+    body.omerta-light-mode .danger-btn:hover {
+      background: #E8F5E9;
+      color: #1B5E20;
+    }
+
+    body.omerta-light-mode .steam-user-name,
+    body.omerta-light-mode .cbox-status {
+      color: #1B5E20;
+    }
+
+    body.omerta-light-mode .volume-slider,
+    body.omerta-light-mode .setting-checkbox {
+      accent-color: #2E7D32;
+    }
+
+    body.omerta-light-mode .age-error {
+      color: #9B1C1C;
+    }
+
+    .directory-widget[data-theme="light"] .external-favicon .favicon-error,
+    .directory-widget[data-theme="light"] .player-list-search,
+    .directory-widget[data-theme="light"] .balance-card,
+    .directory-widget[data-theme="light"] .server-item,
+    .directory-widget[data-theme="light"] .server-address,
+    .directory-widget[data-theme="light"] .market-listing,
+    .directory-widget[data-theme="light"] .auction-panel,
+    .directory-widget[data-theme="light"] .auction-list,
+    .directory-widget[data-theme="light"] .auction-global,
+    .directory-widget[data-theme="light"] .auction-empty,
+    .directory-widget[data-theme="light"] .spin-result {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .server-item:hover,
+    .directory-widget[data-theme="light"] .market-listing:hover,
+    .directory-widget[data-theme="light"] .ball-card:hover,
+    .directory-widget[data-theme="light"] .item-card:hover {
+      background: #E8F5E9;
+      border-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .server-name-line,
+    .directory-widget[data-theme="light"] .server-address,
+    .directory-widget[data-theme="light"] .server-connect,
+    .directory-widget[data-theme="light"] .auction-section-head,
+    .directory-widget[data-theme="light"] .auction-panel-title,
+    .directory-widget[data-theme="light"] .pool-status,
+    .directory-widget[data-theme="light"] .pool-lobbies,
+    .directory-widget[data-theme="light"] .roulette-terminal-row,
+    .directory-widget[data-theme="light"] .roulette-terminal-empty {
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .server-connect,
+    .directory-widget[data-theme="light"] .detail-links a,
+    body.omerta-light-mode .spin-close,
+    body.omerta-light-mode .send-close {
+      background: #F6FFF6;
+      border-color: #2E7D32;
+      color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .server-connect:hover,
+    .directory-widget[data-theme="light"] .detail-links a:hover,
+    body.omerta-light-mode .spin-close:hover,
+    body.omerta-light-mode .send-close:hover {
+      background: #E8F5E9;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .detail-header,
+    .directory-widget[data-theme="light"] .auction-section-head,
+    .directory-widget[data-theme="light"] .auction-global-head {
+      background: #E8F5E9;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .tile-hover-info {
+      background: rgba(253, 251, 247, 0.92);
+      border-color: #2E7D32;
+      color: #1B1B1B;
+    }
+
+    .directory-widget[data-theme="light"] .hover-title,
+    .directory-widget[data-theme="light"] .hover-release,
+    .directory-widget[data-theme="light"] .hover-tag {
+      color: #1B5E20;
+      text-shadow: none;
+    }
+
+    .directory-widget[data-theme="light"] .hover-release,
+    .directory-widget[data-theme="light"] .hover-tag {
+      background: #E8F5E9;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .toast {
+      background: #FFFFFF;
+      border-color: #A5D6A7;
+      color: #1B1B1B;
+      box-shadow: 0 10px 24px rgba(46, 125, 50, 0.18);
+    }
+
+    body.omerta-light-mode .toast.success {
+      border-color: #2E7D32;
+      color: #1B5E20;
+    }
+
+    body.omerta-light-mode .toast.warning {
+      border-color: #A66A00;
+      color: #7A4E00;
+    }
+
+    body.omerta-light-mode .toast.error {
+      border-color: #B3261E;
+      color: #8E1B14;
+    }
+
+    .directory-widget[data-theme="light"] .public-profile-avatar {
+      background: #F6FFF6;
+      border-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .mines-tile {
+      background: linear-gradient(145deg, #FFFFFF, #DFF4E0);
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] #mascot-directory-filters,
+    .directory-widget[data-theme="light"] #mascot-directory-list,
+    .directory-widget[data-theme="light"] #type-filter-options,
+    .directory-widget[data-theme="light"] #artist-filter-options,
+    .directory-widget[data-theme="light"] #sort-options,
+    .directory-widget[data-theme="light"] #furryView>div>.status-bar,
+    .directory-widget[data-theme="light"] #furryView>div>div:last-child {
+      background: #FFFFFF !important;
+      border-color: #A5D6A7 !important;
+      color: #1B5E20 !important;
+      box-shadow: none !important;
+    }
+
+    .directory-widget[data-theme="light"] #type-filter-button,
+    .directory-widget[data-theme="light"] #artist-filter-button,
+    .directory-widget[data-theme="light"] #sort-button,
+    .directory-widget[data-theme="light"] #furrySortSelect,
+    .directory-widget[data-theme="light"] #clear-filters {
+      background: #F6FFF6 !important;
+      border-color: #2E7D32 !important;
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #type-filter-options>div,
+    .directory-widget[data-theme="light"] #artist-filter-options>div,
+    .directory-widget[data-theme="light"] #sort-options>div,
+    .directory-widget[data-theme="light"] #mascot-directory-list div[style*="grid-template-columns"] {
+      border-color: #C8E6C9 !important;
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #type-filter-options>div:hover,
+    .directory-widget[data-theme="light"] #artist-filter-options>div:hover,
+    .directory-widget[data-theme="light"] #sort-options>div:hover,
+    .directory-widget[data-theme="light"] #furryView .commission-item:hover {
+      background: #E8F5E9 !important;
+    }
+
+    .directory-widget[data-theme="light"] #mascot-directory-list>div:first-child {
+      background: #E8F5E9 !important;
+      border-bottom-color: #A5D6A7 !important;
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#FFF"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #FFF"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:white"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: white"] {
+      color: #102A12 !important;
+    }
+
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#AAA"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #AAA"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#CCC"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #CCC"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#DDD"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #DDD"] {
+      color: #386C3B !important;
+    }
+
+    .directory-widget[data-theme="light"] #globalStatsInside {
+      background: #F6FFF6 !important;
+      border-color: #A5D6A7 !important;
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color: #FF8888"],
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color:#FF8888"] {
+      color: #386C3B !important;
+    }
+
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color: #44FF00"],
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color:#44FF00"],
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color: #FFD700"],
+    .directory-widget[data-theme="light"] #globalStatsInside [style*="color:#FFD700"],
+    .directory-widget[data-theme="light"] #globalCoinCountInside,
+    .directory-widget[data-theme="light"] #globalB1CountInside {
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#FF8888"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #FF8888"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#FF0000"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #FF0000"] {
+      color: #2E7D32 !important;
+    }
+
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color:#FF6666"],
+    .directory-widget[data-theme="light"] #dynamicContent [style*="color: #FF6666"] {
+      color: #8E1B14 !important;
+    }
+
+    .directory-widget[data-theme="light"] .item-meta[style*="border:1px solid"],
+    .directory-widget[data-theme="light"] .item-meta[style*="border: 1px solid"] {
+      background: rgba(46, 125, 50, 0.08);
+      color: #102A12 !important;
+      font-weight: 700;
+    }
+
+    .directory-widget[data-theme="light"] #commissions-list [style*="color:#4ECDC4"] {
+      color: #0B5D58 !important;
+    }
+
+    .directory-widget[data-theme="light"] #commissions-list [style*="color:#D2A679"] {
+      color: #6B4A24 !important;
+    }
+
+    .directory-widget[data-theme="light"] #commissions-list .commission-item div {
+      color: #1B5E20 !important;
+    }
+
+    #gallery-modal {
+      z-index: 6;
+    }
+
+    #gallery-artist {
+      cursor: pointer;
+    }
+
+    #gallery-artist:hover {
+      text-decoration: underline !important;
+    }
+
+    .directory-widget[data-theme="light"] #gallery-artist {
+      color: #1B5E20 !important;
+    }
+
+    .directory-widget[data-theme="light"] #furryView>div>div:first-child,
+    .directory-widget[data-theme="light"] #furryView>div>div:first-child span {
+      color: #FFFFFF !important;
     }
 
     @media (max-width: 700px) {
@@ -3991,6 +4509,7 @@
       <div class="tab" id="tabWiki">📚<span>Item Wiki</span></div>
       <div class="tab" id="tabAuction">🏷️<span>Auction House</span></div>
       <div class="tab" id="tabFurry">🦊<span>Mascot</span></div>
+      <div class="tab" id="tabDonations">$<span>Donations</span></div>
       <div class="tab" id="tabInfo">📋<span>Info</span></div>
     </div>
 
@@ -4403,6 +4922,15 @@
                   <button type="button" class="omerta-btn" id="linkChasterBtn">Link Chaster</button>
                   <button type="button" class="omerta-btn" id="unlinkChasterBtn">Unlink</button>
                 </div>
+                <div style="height:1px;background:#330000;margin:12px 0;"></div>
+                <div class="item-name-small">18+ e621 Link</div>
+                <div class="item-meta" id="e621LinkStatus">Verify your e621 account once to link it to your Illicit API profile.</div>
+                <div class="game-controls" style="margin-top:8px;">
+                  <input type="text" id="e621UsernameInput" class="setting-input" placeholder="e621 username">
+                  <input type="password" id="e621ApiKeyInput" class="setting-input" placeholder="e621 API key - verified once, not stored">
+                  <button type="button" class="omerta-btn" id="linkE621Btn">Link e621</button>
+                  <button type="button" class="omerta-btn" id="unlinkE621Btn">Unlink</button>
+                </div>
               </div>
 
 
@@ -4421,7 +4949,7 @@
                     style="background:#1A1A1A;color:#FFF;padding:10px;margin-top:10px;border:1px solid #330000;border-radius:10px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                       <div style="min-width:0;">
-                        <span id="gallery-artist" style="font-weight:bold;font-size:15px;"></span>
+                        <a id="gallery-artist" target="_blank" rel="noopener" style="font-weight:bold;font-size:15px;text-decoration:none;"></a>
                         <span id="gallery-extra" style="color:#AAA;font-size:12px;margin-left:8px;"></span>
                       </div>
                       <div id="gallery-type"
@@ -5703,13 +6231,62 @@
               }
             }
 
+            function positionMascotGallery() {
+              const scroller = document.getElementById('dynamicContent');
+              if (!scroller || galleryModal.style.display !== 'block') return;
+              const rect = scroller.getBoundingClientRect();
+              const hostRect = (galleryModal.parentElement || scroller).getBoundingClientRect();
+              const pad = 8;
+              const width = Math.min(
+                Math.max(280, Math.round(hostRect.width)),
+                Math.max(280, Math.round(rect.width - pad * 2))
+              );
+              const minLeft = Math.round(rect.left + pad);
+              const maxLeft = Math.max(minLeft, Math.round(rect.right - pad - width));
+              const left = Math.max(minLeft, Math.min(Math.round(hostRect.left), maxLeft));
+              galleryModal.style.position = 'fixed';
+              galleryModal.style.top = `${Math.round(rect.top + pad)}px`;
+              galleryModal.style.left = `${left}px`;
+              galleryModal.style.width = `${width}px`;
+              galleryModal.style.maxHeight = `${Math.max(260, Math.round(rect.height - pad * 2))}px`;
+              galleryModal.style.overflowY = 'auto';
+              galleryModal.style.zIndex = '20';
+            }
+
+            function resetMascotGalleryPosition() {
+              galleryModal.style.position = '';
+              galleryModal.style.top = '';
+              galleryModal.style.left = '';
+              galleryModal.style.width = '';
+              galleryModal.style.maxHeight = '';
+              galleryModal.style.overflowY = '';
+              galleryModal.style.zIndex = '';
+            }
+
             function setMascotGalleryMode(open) {
               const filters = document.getElementById('mascot-directory-filters');
               const list = document.getElementById('mascot-directory-list');
+              const scroller = document.getElementById('dynamicContent');
+              const keepTop = scroller ? scroller.scrollTop : 0;
               galleryModal.style.display = open ? 'block' : 'none';
-              if (filters) filters.style.display = open ? 'none' : 'block';
-              if (list) list.style.display = open ? 'none' : 'block';
+              if (open) {
+                positionMascotGallery();
+              } else {
+                resetMascotGalleryPosition();
+              }
+              if (filters) {
+                filters.style.visibility = open ? 'hidden' : '';
+                filters.style.pointerEvents = open ? 'none' : '';
+              }
+              if (list) {
+                list.style.visibility = open ? 'hidden' : '';
+                list.style.pointerEvents = open ? 'none' : '';
+              }
               statusText.textContent = open ? 'Gallery viewer open' : 'Hover over artwork to preview • Click to open gallery';
+              if (scroller) requestAnimationFrame(() => {
+                scroller.scrollTop = keepTop;
+                if (open) positionMascotGallery();
+              });
             }
 
             function openGallery(element) {
@@ -5717,7 +6294,6 @@
               currentIndex = index;
               updateGallery();
               setMascotGalleryMode(true);
-              galleryModal.scrollIntoView({ block: 'start', behavior: 'smooth' });
             }
 
             function updateGallery() {
@@ -5726,6 +6302,9 @@
               galleryImage.src = commission.image;
               galleryLink.href = commission.artistUrl || '#';
               galleryArtist.textContent = commission.artist;
+              galleryArtist.href = commission.artistUrl || '#';
+              galleryArtist.title = commission.artistUrl ? `Open ${commission.artist}'s profile` : '';
+              galleryArtist.style.pointerEvents = commission.artistUrl ? 'auto' : 'none';
               galleryArtist.style.color = commission.artistColor;
               galleryType.textContent = commission.type;
               galleryType.style.backgroundColor = commission.artistColor + '40';
@@ -5822,6 +6401,8 @@
                 }
               }
             });
+
+            window.addEventListener('resize', positionMascotGallery);
 
             initGallery();
           </script>
@@ -5974,6 +6555,70 @@
           </div>
         </div>
 
+        <div id="donationsView" style="display: none;">
+          <div class="section">
+            <div class="section-header">Donations</div>
+            <div class="donation-grid">
+              <div class="donation-card">
+                <div class="donation-title">Ko-fi</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://ko-fi.com/mobs2r" target="_blank" rel="noopener">Open Ko-fi</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">Patreon</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://www.patreon.com/mobs2r" target="_blank" rel="noopener">Open Patreon</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">Twitch Subscription</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://www.twitch.tv/subs/mobs2r" target="_blank" rel="noopener">Open Twitch</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">PayPal</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://www.paypal.me/mobs2r" target="_blank" rel="noopener">Open PayPal</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">Streamlabs</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://streamlabs.com/mobs2r/tip" target="_blank" rel="noopener">Open Tip Page</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">Buy Me a Coffee</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://www.buymeacoffee.com/mobs2r" target="_blank" rel="noopener">Open BMC</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">GitHub Sponsors</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://github.com/sponsors/mobs2r" target="_blank" rel="noopener">Open Sponsors</a>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">Throne</div>
+                <div class="item-meta">mobs2r</div>
+                <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
+              </div>
+            </div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Wallets</div>
+            <div class="crypto-wallet-row">
+              <div class="crypto-wallet-label">BTC</div>
+              <code class="crypto-wallet-value">Not configured</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+            </div>
+            <div class="crypto-wallet-row">
+              <div class="crypto-wallet-label">ETH</div>
+              <code class="crypto-wallet-value">Not configured</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+            </div>
+            <div class="crypto-wallet-row">
+              <div class="crypto-wallet-label">SOL</div>
+              <code class="crypto-wallet-value">Not configured</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+            </div>
+          </div>
+        </div>
+
         <div id="infoView" style="display: none;">
           <div class="info-disclaimer-content">
             <div style="font-size: 32px; margin-bottom: 2px;">📜</div>
@@ -6025,7 +6670,7 @@
           <div class="collapse-icon">▼</div>
         </div>
         <div class="chat-iframe-container">
-          <iframe src="https://www3.cbox.ws/box/?boxid=3552850&boxtag=OR0AwM" width="100%" height="100%"
+          <iframe id="communityChatFrame" src="https://www3.cbox.ws/box/?boxid=3552850&boxtag=OR0AwM" width="100%" height="100%"
             allowtransparency="yes" allow="autoplay" frameborder="0" marginheight="0" marginwidth="0"
             scrolling="auto"></iframe>
         </div>
@@ -6356,6 +7001,64 @@
       }
     }
 
+    function isSteamAccountId(accountId) {
+      return /^\d{17}$/.test(String(accountId || ''));
+    }
+
+    function publicAccountLabel(accountId) {
+      const id = String(accountId || '');
+      if (isSteamAccountId(id)) return steamId64ToSteamId(id);
+      if (id.startsWith('discord:')) return 'Discord profile';
+      if (id.startsWith('google:')) return 'Google profile';
+      if (id.startsWith('local:')) return 'Illicit account';
+      return 'Illicit profile';
+    }
+
+    function providerName(provider) {
+      if (provider === 'steam') return 'Steam';
+      if (provider === 'discord') return 'Discord';
+      if (provider === 'google') return 'Google';
+      if (provider === 'local') return 'Illicit';
+      return 'Account';
+    }
+
+    function getSessionToken() {
+      return localStorage.getItem('crabcoin_token');
+    }
+
+    function currentSteamProfileId() {
+      if (!currentUser) return null;
+      return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
+    }
+
+    function hasLinkedProvider(provider) {
+      return (currentUser?.identities || []).some(identity => identity.provider === provider);
+    }
+
+    function identityDisplayName(identity) {
+      return identity?.username || providerName(identity?.provider);
+    }
+
+    function publicAccountLink(accountId) {
+      const id = String(accountId || '');
+      if (!id) return 'Illicit profile';
+      if (isSteamAccountId(id)) {
+        return `<a href="https://steamcommunity.com/profiles/${escapeHtml(id)}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(id)}</a>`;
+      }
+      return `<span class="b1-steam-link">${escapeHtml(publicAccountLabel(id))}</span>`;
+    }
+
+    function publicIdentityLinks(identities, fallbackAccountId) {
+      const links = (Array.isArray(identities) ? identities : []).map(identity => {
+        const provider = identity.provider;
+        const name = identity.username || providerName(provider);
+        const url = identity.profile_url || identity.profileUrl || '';
+        if (url) return `<a href="${escapeHtml(url)}" target="_blank" class="b1-steam-link">${escapeHtml(providerName(provider))}</a>`;
+        return `<span class="b1-steam-link">${escapeHtml(providerName(provider))}: ${escapeHtml(name)}</span>`;
+      });
+      return links.length ? links.join('<br>') : publicAccountLink(fallbackAccountId);
+    }
+
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/[&<>"']/g, function(m) {
@@ -6430,11 +7133,23 @@
 
       document.documentElement.classList.toggle('omerta-light-mode', normalizedTheme === 'light');
       document.body.classList.toggle('omerta-light-mode', normalizedTheme === 'light');
+      document.documentElement.style.colorScheme = normalizedTheme;
+      document.body.style.colorScheme = normalizedTheme;
+
+      const chatFrame = document.getElementById('communityChatFrame');
+      if (chatFrame) {
+        chatFrame.style.colorScheme = normalizedTheme;
+        chatFrame.parentElement.style.colorScheme = normalizedTheme;
+      }
 
       const toggle = document.getElementById('themeToggle');
       if (toggle) {
         toggle.textContent = normalizedTheme === 'light' ? '☀️' : '🌙';
         toggle.title = normalizedTheme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+      }
+
+      if (typeof window.refreshPachinkoTheme === 'function') {
+        window.refreshPachinkoTheme();
       }
     }
 
@@ -6465,7 +7180,7 @@
 
     async function saveSettingsToProfile() {
       const token = localStorage.getItem('crabcoin_token');
-      if (!token || !currentUser || currentUser.isSteam === false) return;
+      if (!token || !currentUser) return;
 
       try {
         await fetch(`${API_BASE}/api/settings`, {
@@ -6489,7 +7204,7 @@
 
     async function syncSettingsFromProfile() {
       const token = localStorage.getItem('crabcoin_token');
-      if (!token || !currentUser || currentUser.isSteam === false) return;
+      if (!token || !currentUser) return;
 
       try {
         const res = await fetch(`${API_BASE}/api/settings`, {
@@ -6548,6 +7263,7 @@
           : 'Link your Chaster profile to your Illicit API profile. OAuth from Garrys Lock can be layered on once Chaster client secrets are configured.';
       }
       if (input && chaster?.profileUrl) input.value = chaster.profileUrl;
+      renderE621Integration();
     }
 
     async function linkChasterProfile() {
@@ -6587,6 +7303,68 @@
         showToast('Chaster profile unlinked.', 'success');
       } catch (err) {
         showToast(err.message || 'Could not unlink Chaster.', 'warning');
+      }
+    }
+
+    function renderE621Integration() {
+      const status = document.getElementById('e621LinkStatus');
+      const usernameInput = document.getElementById('e621UsernameInput');
+      const keyInput = document.getElementById('e621ApiKeyInput');
+      if (!status) return;
+      if (!canViewAdultContent()) return;
+
+      const e621 = currentUser?.e621 || null;
+      if (!currentUser) {
+        status.textContent = 'Sign in before linking e621 to your Illicit API profile.';
+      } else if (e621?.profileUrl) {
+        status.innerHTML = `Linked to <a href="${escapeHtml(e621.profileUrl)}" target="_blank" class="b1-steam-link">${escapeHtml(e621.username || 'e621 profile')}</a>.`;
+      } else {
+        status.textContent = 'Verify your e621 account once to link it to your Illicit API profile. The API key is not stored.';
+      }
+      if (usernameInput && e621?.username) usernameInput.value = e621.username;
+      if (keyInput) keyInput.value = '';
+    }
+
+    async function linkE621Profile() {
+      if (!currentUser) return showToast('Sign in before linking e621.', 'warning');
+      if (!canViewAdultContent()) return showToast('Turn on 18+ mode first.', 'warning');
+      const username = document.getElementById('e621UsernameInput')?.value.trim();
+      const apiKey = document.getElementById('e621ApiKeyInput')?.value.trim();
+      if (!username || !apiKey) return showToast('Enter your e621 username and API key.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/e621-link`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ username, apiKey })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not link e621');
+        currentUser.e621 = data.e621;
+        renderE621Integration();
+        showToast('e621 profile linked.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not link e621.', 'warning');
+      }
+    }
+
+    async function unlinkE621Profile() {
+      if (!currentUser) return showToast('Sign in before unlinking e621.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/e621-link`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not unlink e621');
+        currentUser.e621 = null;
+        const usernameInput = document.getElementById('e621UsernameInput');
+        const keyInput = document.getElementById('e621ApiKeyInput');
+        if (usernameInput) usernameInput.value = '';
+        if (keyInput) keyInput.value = '';
+        renderE621Integration();
+        showToast('e621 profile unlinked.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not unlink e621.', 'warning');
       }
     }
 
@@ -6728,9 +7506,9 @@
     }
 
     const BALL_CATALOG = [
-      { id: 'clash', name: 'Clash Ball', type: 'ball', price: 0, color: '#FFD700', symbol: '\u26A1', rarity: 'Common', locked: true, marketable: false, tradable: false, defaultOnly: true },
-      { id: 'defaultCueBall', name: 'Classic Cue Ball', type: 'cue_ball', price: 0, color: '#F7F4EA', symbol: '\u26A1', rarity: 'Common', locked: true, marketable: false, tradable: false, defaultOnly: true },
-      { id: 'greenFelt', name: 'Classic Green Felt', type: 'felt', price: 0, color: '#0B6E35', felt: '#0B6E35', rarity: 'Common', locked: true, marketable: false, tradable: false, defaultOnly: true },
+      { id: 'clash', name: 'Clash Ball', type: 'ball', price: 0, color: '#FFD700', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
+      { id: 'defaultCueBall', name: 'Classic Cue Ball', type: 'cue_ball', price: 0, color: '#F7F4EA', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
+      { id: 'greenFelt', name: 'Classic Green Felt', type: 'felt', price: 0, color: '#0B6E35', felt: '#0B6E35', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
       { id: 'gball', name: 'G-Ball', type: 'ball', price: 90, color: '#4A90E2', symbol: '', rarity: 'Common' },
       { id: 'nineball', name: '9 Ball', type: 'ball', price: 90, color: '#F5C400', symbol: '9', pool: true, rarity: 'Uncommon' },
       { id: 'bitcoin', name: 'Bitcoin Ball', type: 'ball', price: 120, color: '#F7931A', symbol: '', crypto: 'btc', rarity: 'Rare' },
@@ -6747,7 +7525,7 @@
       { id: 'pool5', name: 'Pool 5 Ball', type: 'ball', price: 35, color: '#F47B20', symbol: '5', pool: true, rarity: 'Common' },
       { id: 'pool6', name: 'Pool 6 Ball', type: 'ball', price: 35, color: '#269B6D', symbol: '6', pool: true, rarity: 'Common' },
       { id: 'pool7', name: 'Pool 7 Ball', type: 'ball', price: 35, color: '#7A1D1D', symbol: '7', pool: true, rarity: 'Common' },
-      { id: 'defaultCue', name: 'Default Pool Cue', type: 'cue', price: 0, cue: 'default', color: '#C8954B', rarity: 'Common', locked: true, marketable: false, tradable: false },
+      { id: 'defaultCue', name: 'Default Pool Cue', type: 'cue', price: 0, cue: 'default', color: '#C8954B', rarity: 'Null', locked: true, marketable: false, tradable: false },
       { id: 'redwoodCue', name: 'Redwood Pool Cue', type: 'cue', price: 180, cue: 'redwood', color: '#8B3F20', rarity: 'Uncommon' },
       { id: 'carbonCue', name: 'Carbon Pool Cue', type: 'cue', price: 260, cue: 'carbon', color: '#1A1A1A', rarity: 'Rare' },
       { id: 'neonCue', name: 'Neon Pool Cue', type: 'cue', price: 360, cue: 'neon', color: '#66CCFF', rarity: 'Epic' },
@@ -6787,7 +7565,7 @@
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
       { id: 'eyeball', name: 'Adjustable Iris Eyeball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true, irisColor: '#4169E1' },
       { id: 'prismatic8', name: 'Prismatic 8 Ball', type: 'ball', price: 0, color: '#101010', symbol: '8', pool: true, rarity: 'Shiny', spinnerOnly: true, prismatic: true, animated: true },
-      { id: 'voidball', name: 'Void Ball', type: 'ball', price: 0, color: '#180018', symbol: '', rarity: 'Null', spinnerOnly: true, animated: true },
+      { id: 'voidball', name: 'Void Ball', type: 'ball', price: 0, color: '#180018', symbol: '', rarity: 'Mythical', spinnerOnly: true, animated: true },
       { id: 'freakyBall', name: 'Freaky Glow Ball', type: 'ball', price: 0, color: '#64FF64', symbol: '', rarity: 'Freaky', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'xeniumBall', name: 'Xenium Ball', type: 'ball', price: 0, color: '#FF9632', symbol: '', rarity: 'Xenium', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
@@ -7110,7 +7888,7 @@
       const textColor = ['#050505', '#101010', '#180018', '#7A1D1D'].includes(color) ? '#FFFFFF' : '#111111';
       const poolNumber = parseInt(item.symbol, 10);
       const stripe = item.pool && poolNumber >= 9;
-      const glowRarity = ['Shiny', 'Freaky', 'Xenium', 'Twilight', 'Null'].includes(item.rarity);
+      const glowRarity = ['Shiny', 'Freaky', 'Xenium', 'Twilight'].includes(item.rarity);
       const defs = [];
       const hasZapMark = (item.symbol || '') === '\u26A1';
       const zapMark = (fill = '#D6A900', opacity = '.92') => `<g transform="translate(24 24) scale(.62) translate(-24 -24)"><path d="M25 8 14 26h8l-3 14 15-21h-8l4-11Z" fill="${fill}" opacity="${opacity}"/></g>`;
@@ -7170,9 +7948,15 @@
     }
 
     function rarityBadge(item) {
+      if (!item || item.rarity === 'Null') return '';
       const rarity = item.rarity || 'Common';
       const info = RARITY_INFO[rarity] || RARITY_INFO.Common;
       return `<span class="item-meta" style="display:inline-block;color:${info.color};border:1px solid ${info.color};border-radius:12px;padding:2px 7px;">${escapeHtml(rarity)}</span>`;
+    }
+
+    function displayRarity(item, fallback = '') {
+      if (!item || item.rarity === 'Null') return fallback;
+      return item.rarity || fallback;
     }
 
     function itemCategory(item) {
@@ -7214,7 +7998,7 @@
       const rarityFilter = document.getElementById('wikiRarityFilter')?.value || 'all';
       const raritySelect = document.getElementById('wikiRarityFilter');
       if (raritySelect && raritySelect.options.length <= 1) {
-        Object.keys(RARITY_INFO).forEach(rarity => {
+        Object.keys(RARITY_INFO).filter(rarity => rarity !== 'Null').forEach(rarity => {
           const option = document.createElement('option');
           option.value = rarity;
           option.textContent = rarity;
@@ -7225,10 +8009,10 @@
       const wikiItems = ALL_ITEMS.filter(isWikiVisibleItem);
       const filtered = wikiItems.filter(item => {
         const category = itemCategory(item);
-        const haystack = `${item.name} ${item.id} ${item.type} ${category} ${item.rarity}`.toLowerCase();
+        const haystack = `${item.name} ${item.id} ${item.type} ${category} ${displayRarity(item)}`.toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (categoryFilter !== 'all' && category !== categoryFilter) return false;
-        if (rarityFilter !== 'all' && item.rarity !== rarityFilter) return false;
+        if (rarityFilter !== 'all' && displayRarity(item) !== rarityFilter) return false;
         return true;
       });
 
@@ -7404,7 +8188,7 @@
       const selected = getCatalogItem(selectedMarketItem);
       if (meta) meta.textContent = `Community Market · Week ${weekNumber()} shop rotation · rare drops appear in spin pools`;
       if (pages) {
-        pages.innerHTML = pageItems.map(item => `<button type="button" class="market-page-btn ${item.id === selectedMarketItem ? 'active' : ''}" data-market-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(item.rarity || 'Common')}</span></button>`).join('');
+        pages.innerHTML = pageItems.map(item => `<button type="button" class="market-page-btn ${item.id === selectedMarketItem ? 'active' : ''}" data-market-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(displayRarity(item))}</span></button>`).join('');
         pages.querySelectorAll('[data-market-page]').forEach(btn => btn.addEventListener('click', () => { selectedMarketItem = btn.getAttribute('data-market-page'); localStorage.setItem('omerta_market_item', selectedMarketItem); renderMarket(); }));
       }
       if (detail) {
@@ -7778,7 +8562,7 @@
       if (!allBalls.some(item => item.id === selectedAuctionItem)) selectedAuctionItem = allBalls[0]?.id || 'gball';
       const pages = document.getElementById('auctionItemPages');
       if (pages) {
-        pages.innerHTML = allBalls.map(item => `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(item.rarity || 'Common')}</span></button>`).join('');
+        pages.innerHTML = allBalls.map(item => `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(displayRarity(item))}</span></button>`).join('');
         pages.querySelectorAll('[data-auction-page]').forEach(btn => {
           btn.addEventListener('click', () => {
             selectedAuctionItem = btn.getAttribute('data-auction-page');
@@ -7992,6 +8776,122 @@
       renderAuction();
     }
 
+    function linkedAccountsHtml() {
+      const identities = currentUser?.identities || [];
+      if (!identities.length) return '<div class="item-meta">No linked accounts yet.</div>';
+      return identities.map(identity => {
+        const provider = providerName(identity.provider);
+        const label = escapeHtml(identityDisplayName(identity));
+        const checked = identity.displayOnProfile === false ? '' : 'checked';
+        return `
+          <div class="steam-user-info" style="margin-top:8px;">
+            <div class="steam-user-details">
+              <div class="steam-user-name">${escapeHtml(provider)}</div>
+              <div class="steam-user-balance" style="font-size:10px;color:#888;">${label}</div>
+            </div>
+            <label class="item-meta" style="display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" data-identity-display="${escapeHtml(identity.provider)}" data-identity-id="${escapeHtml(identity.providerUserId)}" ${checked}>
+              Display
+            </label>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function linkButtonsHtml() {
+      return ['steam', 'discord', 'google'].map(provider => {
+        const linked = hasLinkedProvider(provider);
+        return `<button class="steam-login-btn-modal auth-login-btn ${provider === 'discord' ? 'discord' : provider === 'google' ? 'google' : ''}" data-link-provider="${provider}" ${linked ? 'disabled' : ''}>${linked ? providerName(provider) + ' Linked' : 'Link ' + providerName(provider)}</button>`;
+      }).join('');
+    }
+
+    async function loginWithLocalAccount() {
+      const login = document.getElementById('localLoginInput')?.value.trim();
+      const password = document.getElementById('localPasswordInput')?.value || '';
+      if (!login || !password) return showToast('Enter your username/email and password.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/local`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not sign in');
+        localStorage.setItem('crabcoin_token', data.token);
+        sessionStorage.setItem('omerta_just_signed_in', '1');
+        await checkLoginStatus();
+      } catch (err) {
+        showToast(err.message || 'Could not sign in.', 'warning');
+      }
+    }
+
+    async function registerLocalAccount() {
+      const username = document.getElementById('localRegisterUsername')?.value.trim();
+      const email = document.getElementById('localRegisterEmail')?.value.trim();
+      const password = document.getElementById('localRegisterPassword')?.value || '';
+      if (!username || !email || !password) return showToast('Enter username, email, and password.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not create account');
+        localStorage.setItem('crabcoin_token', data.token);
+        sessionStorage.setItem('omerta_just_signed_in', '1');
+        await checkLoginStatus();
+      } catch (err) {
+        showToast(err.message || 'Could not create account.', 'warning');
+      }
+    }
+
+    async function saveAccountCredentials() {
+      if (!currentUser) return showToast('Sign in before updating credentials.', 'warning');
+      const username = document.getElementById('accountLoginUsername')?.value.trim();
+      const email = document.getElementById('accountRecoveryEmail')?.value.trim();
+      const password = document.getElementById('accountNewPassword')?.value || '';
+      const displayName = document.getElementById('accountDisplayName')?.value.trim();
+      const payload = {};
+      if (username) payload.username = username;
+      if (email) payload.email = email;
+      if (displayName) payload.displayName = displayName;
+      if (password) payload.password = password;
+      if (Object.keys(payload).length === 0) return showToast('Nothing to update.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/credentials`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update account');
+        showToast('Account credentials saved.', 'success');
+        await checkLoginStatus();
+      } catch (err) {
+        showToast(err.message || 'Could not update account.', 'warning');
+      }
+    }
+
+    async function setIdentityDisplay(provider, providerUserId, display) {
+      try {
+        const res = await fetch(`${API_BASE}/api/me/identity-display`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ provider, providerUserId, display })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update linked account');
+        if (currentUser?.identities) {
+          const identity = currentUser.identities.find(item => item.provider === provider && item.providerUserId === providerUserId);
+          if (identity) identity.displayOnProfile = display;
+        }
+        showToast('Linked account visibility updated.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not update linked account.', 'warning');
+      }
+    }
+
     function updateSteamUI() {
       const container = document.getElementById('steamAccountSection');
       if (!container) return;
@@ -8000,34 +8900,69 @@
         const avatar = getAvatarUrl();
         const displayName = currentUser.username || 'Steam User';
         const balance = (currentUser.balance || 0).toFixed(2);
+        const providerLabel = providerName(currentUser.provider);
+        const accountIdLabel = currentSteamProfileId() ? 'Steam linked' : `${providerLabel} ID`;
 
         container.innerHTML = `
           <div class="steam-setting-item">
             <div class="steam-setting-header">
-              <span>🎮 Steam Account</span>
+              <span>Account</span>
             </div>
             <div class="steam-user-info">
               <img class="steam-user-avatar" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
                 <div class="steam-user-name">${escapeHtml(displayName)}</div>
                 <div class="steam-user-balance">🪙 ${balance} CrabCoin</div>
-                <div class="steam-user-balance" style="font-size: 10px; color: #888;">Steam ID: ${escapeHtml(currentUser.steamId)}</div>
+                <div class="steam-user-balance" style="font-size: 10px; color: #888;">${escapeHtml(accountIdLabel)}: ${escapeHtml(currentSteamProfileId() || currentUser.steamId)}</div>
               </div>
               <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
+            </div>
+            <div style="margin-top:12px;display:grid;gap:8px;">
+              <input id="accountDisplayName" class="cbox-input" placeholder="Display name" value="${escapeHtml(currentUser.username || '')}">
+              <input id="accountLoginUsername" class="cbox-input" placeholder="Login username" value="${escapeHtml(currentUser.loginUsername || '')}">
+              <input id="accountRecoveryEmail" class="cbox-input" placeholder="Recovery email" value="${escapeHtml(currentUser.email || '')}">
+              <input id="accountNewPassword" class="cbox-input" type="password" placeholder="${currentUser.hasPassword ? 'New password' : 'Set password'}">
+              <button class="link-cbox-btn" id="saveAccountCredentialsBtn">Save Account</button>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="steam-setting-header"><span>Linked Accounts</span></div>
+              <div class="auth-provider-row" style="margin-top:8px;">${linkButtonsHtml()}</div>
+              <div style="margin-top:8px;">${linkedAccountsHtml()}</div>
             </div>
           </div>
         `;
         const logoutBtn = document.getElementById('logoutFromModal');
         if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
+        document.getElementById('saveAccountCredentialsBtn')?.addEventListener('click', saveAccountCredentials);
+        container.querySelectorAll('[data-link-provider]').forEach(btn => {
+          btn.addEventListener('click', () => linkAuthProvider(btn.getAttribute('data-link-provider')));
+        });
+        container.querySelectorAll('[data-identity-display]').forEach(input => {
+          input.addEventListener('change', () => {
+            setIdentityDisplay(input.getAttribute('data-identity-display'), input.getAttribute('data-identity-id'), input.checked);
+          });
+        });
       } else {
         container.innerHTML = `
           <div class="steam-setting-item">
             <div class="steam-setting-header">
-              <span>🎮 Steam Account</span>
+              <span>Account</span>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px; justify-content: center;">
-              <img class="steam-icon" src="https://store.steampowered.com/favicon.ico" alt="Steam">
-              <button class="steam-login-btn-modal" id="steamLoginModalBtn">Sign In</button>
+            <div class="auth-provider-row">
+              <button class="steam-login-btn-modal auth-login-btn" id="steamLoginModalBtn">Steam</button>
+              <button class="steam-login-btn-modal auth-login-btn discord" id="discordLoginModalBtn">Discord</button>
+              <button class="steam-login-btn-modal auth-login-btn google" id="googleLoginModalBtn">Google</button>
+            </div>
+            <div style="margin-top:12px;display:grid;gap:8px;">
+              <input id="localLoginInput" class="cbox-input" placeholder="Username or email">
+              <input id="localPasswordInput" class="cbox-input" type="password" placeholder="Password">
+              <button class="link-cbox-btn" id="localLoginBtn">Sign In</button>
+            </div>
+            <div style="margin-top:12px;display:grid;gap:8px;">
+              <input id="localRegisterUsername" class="cbox-input" placeholder="New username">
+              <input id="localRegisterEmail" class="cbox-input" placeholder="Recovery email">
+              <input id="localRegisterPassword" class="cbox-input" type="password" placeholder="Password">
+              <button class="link-cbox-btn" id="localRegisterBtn">Create Account</button>
             </div>
           </div>
         `;
@@ -8036,6 +8971,10 @@
           if (typeof playSound === 'function') playSound('click');
           beginSteamAuth();
         });
+        document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
+        document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
+        document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
+        document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
       }
     }
 
@@ -8050,12 +8989,19 @@
       }
     }
 
-    function steamAuthUrl() {
-      return `${API_BASE}/auth/steam?returnTo=${encodeURIComponent(steamAuthReturnTo())}`;
+    function authProviderUrl(provider, options = {}) {
+      const safeProvider = ['steam', 'discord', 'google'].includes(provider) ? provider : 'steam';
+      const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
+      if (options.link && getSessionToken()) params.set('linkToken', getSessionToken());
+      return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
     }
 
-    function beginSteamAuth() {
-      const url = steamAuthUrl();
+    function steamAuthUrl() {
+      return authProviderUrl('steam');
+    }
+
+    function beginAuthProvider(provider, options = {}) {
+      const url = authProviderUrl(provider, options);
       try {
         if (window.top !== window.self) {
           const popup = window.open(url, '_blank', 'noopener,noreferrer');
@@ -8065,6 +9011,15 @@
         // Cross-origin frames can throw when checking top/self; falling back keeps sign-in usable.
       }
       window.location.href = url;
+    }
+
+    function beginSteamAuth() {
+      beginAuthProvider('steam');
+    }
+
+    function linkAuthProvider(provider) {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before linking accounts.', 'warning');
+      beginAuthProvider(provider, { link: true });
     }
 
     function cleanSteamCallbackUrl() {
@@ -8084,7 +9039,7 @@
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
         checkLoginStatus();
       } else if (error) {
-        showToast(`Steam sign-in failed: ${error.replace(/_/g, ' ')}`, 'warning');
+        showToast(`Sign-in failed: ${error.replace(/_/g, ' ')}`, 'warning');
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
       } else {
         if (localStorage.getItem('crabcoin_token')) {
@@ -8113,8 +9068,15 @@
             balance: data.balance,
             avatar: data.avatar,
             isAdmin: data.isAdmin,
+            provider: data.provider,
             isSteam: data.isSteam,
-            chaster: data.chaster || null
+            loginUsername: data.loginUsername || '',
+            email: data.email || '',
+            hasPassword: !!data.hasPassword,
+            identities: Array.isArray(data.identities) ? data.identities : [],
+            steamLinkedId: data.steamLinkedId || null,
+            chaster: data.chaster || null,
+            e621: data.e621 || null
           };
           setPachinkoBalance(Number(data.balance) || 0);
           await syncSettingsFromProfile();
@@ -8154,6 +9116,7 @@
       updateSteamUI();
       updateProfileUI();
       updateStatusBar();
+      renderChasterIntegration();
     }
 
     function updateStatusBar() {
@@ -8236,10 +9199,11 @@
             <div class="profile-content" style="text-align: center;">
               <div style="font-size: 48px; margin-bottom: 16px;">🔒</div>
               <h2 style="color: #FF0000; margin: 0 0 12px 0;">Not Logged In</h2>
-              <p style="color: #AAA; margin: 0 0 20px 0;">Sign in with Steam to view your profile and balance</p>
-              <div style="display: flex; justify-content: center; gap: 12px; margin-top: 10px;">
-                <img class="steam-icon" src="https://store.steampowered.com/favicon.ico" alt="Steam" style="width: 24px; height: 24px;">
-                <button onclick="loginWithSteam()" class="steam-login-large" style="margin-top: 0;">Sign in through Steam</button>
+              <p style="color: #AAA; margin: 0 0 20px 0;">Sign in to view your profile and balance</p>
+              <div class="auth-provider-row">
+                <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">Steam</button>
+                <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">Discord</button>
+                <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">Google</button>
               </div>
             </div>
           </div>
@@ -8249,9 +9213,10 @@
 
       const avatar = getAvatarUrl();
       let userB1Count = 0;
+      const linkedSteamId = currentSteamProfileId();
       try {
-        const b1Res = await fetch(`${API_BASE}/api/public/b1count/${currentUser.steamId}`);
-        if (b1Res.ok) {
+        const b1Res = linkedSteamId ? await fetch(`${API_BASE}/api/public/b1count/${linkedSteamId}`) : null;
+        if (b1Res?.ok) {
           const b1Data = await b1Res.json();
           userB1Count = b1Data.count || 0;
         }
@@ -8272,6 +9237,17 @@
         showToast(`Happy birthday, ${currentUser.username || 'Steam User'}!`, 'success');
         confettiBurst();
       }
+      const profileProviderLabel = linkedSteamId ? 'Steam' : providerName(currentUser.provider);
+      const profileAccountHtml = linkedSteamId
+        ? `<a href="https://steamcommunity.com/profiles/${escapeHtml(linkedSteamId)}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(linkedSteamId)}</a>`
+        : escapeHtml(currentUser.steamId || '');
+      const visibleLinkedAccounts = (currentUser.identities || []).filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local');
+      const profileLinksHtml = [
+        linkedSteamId ? `<a href="https://steamcommunity.com/profiles/${escapeHtml(linkedSteamId)}" target="_blank" class="b1-steam-link">Steam</a>` : '',
+        ...visibleLinkedAccounts.filter(identity => identity.provider !== 'steam').map(identity => `${escapeHtml(providerName(identity.provider))}: ${escapeHtml(identityDisplayName(identity))}`),
+        userSettings.profileDiscord ? 'Discord: ' + escapeHtml(userSettings.profileDiscord) : '',
+        userSettings.profileWebsite ? '<a href="' + escapeHtml(userSettings.profileWebsite) + '" target="_blank" class="b1-steam-link">Other Profile</a>' : ''
+      ].filter(Boolean).join('<br>');
 
       profileContent.innerHTML = `
         <div class="profile-section">
@@ -8289,8 +9265,8 @@
                 <div class="profile-value">${escapeHtml(currentUser.username || 'Steam User')}</div>
               </div>
               <div class="profile-info-card">
-                <div class="profile-label">Steam ID</div>
-                <div class="profile-value"><a href="https://steamcommunity.com/profiles/${currentUser.steamId}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(currentUser.steamId)}</a></div>
+                <div class="profile-label">${escapeHtml(profileProviderLabel)} ID</div>
+                <div class="profile-value">${profileAccountHtml}</div>
               </div>
             </div>
             <div class="balance-card">
@@ -8314,9 +9290,7 @@
               <div class="profile-info-card">
                 <div class="profile-label">Links</div>
                 <div class="profile-value" style="font-size:12px;line-height:1.7;">
-                  <a href="https://steamcommunity.com/profiles/${currentUser.steamId}" target="_blank" class="b1-steam-link">Steam</a>
-                  ${userSettings.profileDiscord ? '<br>Discord: ' + escapeHtml(userSettings.profileDiscord) : ''}
-                  ${userSettings.profileWebsite ? '<br><a href="' + escapeHtml(userSettings.profileWebsite) + '" target="_blank" class="b1-steam-link">Other Profile</a>' : ''}
+                  ${profileLinksHtml || 'No links yet.'}
                 </div>
               </div>
             </div>
@@ -8347,10 +9321,10 @@
         }
 
         const playersWithB1 = await Promise.all(leaderboard.slice(0, 10).map(async (player) => {
-          let b1Count = 0;
+          let b1Count = parseInt(player.b1_count, 10) || 0;
           try {
-            const b1Res = await fetch(`${API_BASE}/api/public/b1count/${player.steam_id}`);
-            if (b1Res.ok) {
+            const b1Res = isSteamAccountId(player.steam_id) ? await fetch(`${API_BASE}/api/public/b1count/${player.steam_id}`) : null;
+            if (b1Res?.ok) {
               const b1Data = await b1Res.json();
               b1Count = b1Data.count || 0;
             }
@@ -8363,7 +9337,7 @@
           return `
           <div class="leaderboard-item" data-leaderboard-index="${idx}" style="cursor:pointer;">
             <span class="leaderboard-rank">#${idx + 1}</span>
-            <span class="leaderboard-name">${escapeHtml(player.username) || 'Anonymous'} <a href="https://steamcommunity.com/profiles/${player.steam_id}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(player.steam_id)}</a></span>
+            <span class="leaderboard-name">${escapeHtml(player.username) || 'Anonymous'} ${publicAccountLink(player.steam_id)}</span>
             <span class="leaderboard-balance">🪙 ${balance.toFixed(2)}</span>
             <span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${player.b1Count}</span>
           </div>
@@ -8379,7 +9353,7 @@
     }
 
     async function refreshMyB1Count() {
-      if (!currentUser?.steamId) return showToast('Sign in through Steam first.', 'warning');
+      if (!currentUser?.steamId || !currentSteamProfileId()) return showToast('Link Steam before refreshing :B1:.', 'warning');
       const token = localStorage.getItem('crabcoin_token');
       try {
         const res = await fetch(`${API_BASE}/api/me/refresh-b1`, {
@@ -8394,7 +9368,7 @@
         loadAllPlayers();
       } catch (e) {
         try {
-          const fallback = await fetch(`${API_BASE}/api/public/b1count/${currentUser.steamId}?refresh=true`);
+          const fallback = await fetch(`${API_BASE}/api/public/b1count/${currentSteamProfileId()}?refresh=true`);
           const data = await fallback.json();
           showToast(`:B1: count refreshed: ${data.count || 0}`, 'success');
           updateProfileUI();
@@ -8466,12 +9440,10 @@
         ['Pool Cue Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall'],
         ['Pool/Roulette Felt', loadout.felt_item_id || loadout.felt || 'greenFelt']
       ].filter(([, id]) => id && id !== 'none');
-      const chaster = player.chaster || null;
-      const chasterHtml = chaster?.profileUrl ? `<div class="item-card"><div class="item-name-small">Chaster Linked</div><div class="item-meta"><a href="${escapeHtml(chaster.profileUrl)}" target="_blank" class="b1-steam-link">${escapeHtml(chaster.username || 'Profile')}</a></div></div>` : '';
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id]) => {
         const item = catalogItemOrRaw(id);
         return `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(label)}</div><div class="item-meta">${escapeHtml(item.name)}</div></div>`;
-      }).join('')}${chasterHtml}</div>`;
+      }).join('')}</div>`;
     }
 
     function tradeableInventoryItems() {
@@ -8600,9 +9572,10 @@
       const b1Count = typeof profilePlayer.b1_count === 'number' ? profilePlayer.b1_count : parseInt(profilePlayer.b1_count || profilePlayer.b1Count) || 0;
       const inventory = Array.isArray(profileData.inventory) ? profileData.inventory : [];
       const profileStats = profileData.stats || {};
+      const linkedIdentityHtml = publicIdentityLinks(profileData.identities || [], profilePlayer.steam_id);
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
       panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(player.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(player.username || 'Anonymous')}</div><a href="https://steamcommunity.com/profiles/${escapeHtml(player.steam_id || '')}" target="_blank" class="b1-steam-link">${player.steam_id ? steamId64ToSteamId(player.steam_id) : 'Steam profile'}</a><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(player.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(player.username || '')}">Send Coins</button></div></div></div><div class="public-profile-grid"><div class="public-profile-stat"><strong>Balance</strong><br>🪙 ${balance.toFixed(2)}</div><div class="public-profile-stat"><strong>:B1:</strong><br>${b1Count}</div><div class="public-profile-stat"><strong>Inventory</strong><br>${inventory.length} showcased items</div><div class="public-profile-stat"><strong>Trade</strong><br>${player.steam_id ? 'Steam linked' : 'Local profile'}</div></div><div class="item-grid" style="padding:10px;margin-top:0;">${inventory.map(item => `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(item.name)}</div><div>${rarityBadge(item)}</div></div>`).join('')}</div></div>`;
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div><a href="https://steamcommunity.com/profiles/${escapeHtml(profilePlayer.steam_id || '')}" target="_blank" class="b1-steam-link">${profilePlayer.steam_id ? steamId64ToSteamId(profilePlayer.steam_id) : 'Steam profile'}</a><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${publicProfileStatsGrid(profilePlayer, profileStats, inventory)}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${publicProfileStatsGrid(profilePlayer, profileStats, inventory)}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}</div>`;
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
       panel.querySelector('[data-trade-player]')?.addEventListener('click', (e) => createTradeOffer(e.currentTarget.getAttribute('data-trade-player')));
       panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => { document.getElementById('sendModal')?.classList.add('active'); const input = document.getElementById('recipientSteamId'); if (input) input.value = profilePlayer.steam_id || e.currentTarget.getAttribute('data-send-player') || ''; });
@@ -8669,13 +9642,34 @@
     function renderPlayerList(players){
       const container = document.getElementById('allPlayersList'); if (!container) return;
       if (!players || players.length === 0) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">No players found.</div>'; return; }
-      container.innerHTML = players.map((player, idx) => { const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0; const b1Count = typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count) || 0; return `<div class="player-item" data-player-index="${idx}" style="cursor:pointer;"><span class="player-rank">#${idx + 1}</span><span class="player-name">${escapeHtml(player.username) || 'Anonymous'} <a href="https://steamcommunity.com/profiles/${player.steam_id}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(player.steam_id)}</a></span><span class="player-balance">🪙 ${balance.toFixed(2)}</span><span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span></div>`; }).join('');
+      container.innerHTML = players.map((player, idx) => { const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0; const b1Count = typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count) || 0; return `<div class="player-item" data-player-index="${idx}" style="cursor:pointer;"><span class="player-rank">#${idx + 1}</span><span class="player-name">${escapeHtml(player.username) || 'Anonymous'} ${publicAccountLink(player.steam_id)}</span><span class="player-balance">🪙 ${balance.toFixed(2)}</span><span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span></div>`; }).join('');
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(players[parseInt(row.getAttribute('data-player-index'), 10)]); }));
     }
 
     function loginWithSteam() {
       if (typeof playSound === 'function') playSound('click');
       beginSteamAuth();
+    }
+
+    function loginWithDiscord() {
+      if (typeof playSound === 'function') playSound('click');
+      beginAuthProvider('discord');
+    }
+
+    function loginWithGoogle() {
+      if (typeof playSound === 'function') playSound('click');
+      beginAuthProvider('google');
+    }
+
+    async function copyDonationWallet(button) {
+      const wallet = button?.getAttribute('data-wallet') || '';
+      if (!wallet) return showToast('Wallet not configured yet.', 'warning');
+      try {
+        await navigator.clipboard.writeText(wallet);
+        showToast('Wallet copied.', 'success');
+      } catch (err) {
+        showToast('Could not copy wallet.', 'warning');
+      }
     }
 
     // Send Coins Modal
@@ -9383,7 +10377,7 @@
       ctx.translate(ball.x, ball.y);
       ctx.rotate(ball.rot || 0);
       const radius = ball.r;
-      const isGlow = ['Shiny', 'Freaky', 'Xenium', 'Twilight', 'Null'].includes(item.rarity);
+      const isGlow = ['Shiny', 'Freaky', 'Xenium', 'Twilight'].includes(item.rarity);
       if (isGlow) {
         ctx.shadowColor = item.color;
         ctx.shadowBlur = 14 + Math.sin(Date.now() / 180) * 5;
@@ -9470,10 +10464,6 @@
       }
       localStorage.setItem(key, String(pachinkoSessionBalance));
       return pachinkoSessionBalance;
-    }
-
-    function getSessionToken() {
-      return localStorage.getItem('crabcoin_token');
     }
 
     async function persistCoinSpend(amount, reason = 'arcade_spend') {
@@ -10044,8 +11034,9 @@
 
     function getPachinkoStaticBoard(canvas) {
       const risk = getPachinkoRisk();
+      const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
       const profile = PACHINKO_RISK_PROFILES[risk] || PACHINKO_RISK_PROFILES.low;
-      const signature = `${canvas.width}x${canvas.height}:${pachinkoPins.length}:${risk}`;
+      const signature = `${canvas.width}x${canvas.height}:${pachinkoPins.length}:${risk}:${lightTheme ? 'light' : 'dark'}`;
       if (pachinkoStaticCanvas && pachinkoStaticSignature === signature) return pachinkoStaticCanvas;
       const board = document.createElement('canvas');
       board.width = canvas.width;
@@ -10054,23 +11045,50 @@
       const metrics = pachinkoSlotMetrics(board.width);
       const slotTop = board.height - 44;
       const slotHeight = 36;
-      ctx.fillStyle = '#0A0A0B';
+      const palette = lightTheme ? {
+        bg: '#F6FFF6',
+        glow: ['rgba(46, 125, 50, 0.18)', 'rgba(165, 214, 167, 0.16)', 'rgba(255, 255, 255, 0)'],
+        label: '#1B5E20',
+        pin: ['#FFFFFF', '#E8F5E9', '#7FB984'],
+        posEdge: '#2E7D32',
+        posMid: '#C8E6C9',
+        posStroke: '#1B5E20',
+        negFill: 'rgba(255, 235, 238, 0.96)',
+        negStroke: '#B71C1C',
+        posText: '#102A12',
+        negText: '#8E1B14',
+        lossText: '#B71C1C'
+      } : {
+        bg: '#0A0A0B',
+        glow: ['rgba(165, 15, 28, 0.32)', 'rgba(70, 0, 10, 0.18)', 'rgba(0, 0, 0, 0)'],
+        label: '#FF4259',
+        pin: ['#FFF', '#F4F6F8', '#9097A4'],
+        posEdge: '#A81521',
+        posMid: '#5D1118',
+        posStroke: '#FF6572',
+        negFill: null,
+        negStroke: '#FF4A5D',
+        posText: '#FFE7E9',
+        negText: '#FFD5D9',
+        lossText: '#FF6171'
+      };
+      ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, board.width, board.height);
       const glow = ctx.createRadialGradient(board.width / 2, 90, 20, board.width / 2, 190, 260);
-      glow.addColorStop(0, 'rgba(165, 15, 28, 0.32)');
-      glow.addColorStop(0.45, 'rgba(70, 0, 10, 0.18)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      glow.addColorStop(0, palette.glow[0]);
+      glow.addColorStop(0.45, palette.glow[1]);
+      glow.addColorStop(1, palette.glow[2]);
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, board.width, board.height);
-      ctx.fillStyle = '#FF4259';
+      ctx.fillStyle = palette.label;
       ctx.font = 'bold 9px Arial';
       ctx.textAlign = 'center';
       ctx.fillText(`RISK ${PACHINKO_RISK_LABELS[risk].toUpperCase()}`, board.width / 2, 23);
       pachinkoPins.forEach(pin => {
         const g = ctx.createRadialGradient(pin.x - 2, pin.y - 2, 0, pin.x, pin.y, pin.r);
-        g.addColorStop(0, '#FFF');
-        g.addColorStop(0.45, '#F4F6F8');
-        g.addColorStop(1, '#9097A4');
+        g.addColorStop(0, palette.pin[0]);
+        g.addColorStop(0.45, palette.pin[1]);
+        g.addColorStop(1, palette.pin[2]);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
@@ -10085,19 +11103,19 @@
         const strength = Math.min(1, Math.abs(value) / (risk === 'extreme' ? 24 : 6));
         const positiveEdge = i === 0 || i === PACHINKO_SLOT_COUNT - 1;
         const fill = isNegative
-          ? `rgba(${95 + Math.round(50 * strength)}, 8, ${18 + Math.round(18 * strength)}, 0.94)`
-          : positiveEdge ? '#A81521' : '#5D1118';
-        const stroke = positiveEdge ? '#FF6572' : (isNegative ? '#FF4A5D' : 'rgba(255, 160, 130, 0.45)');
+          ? (palette.negFill || `rgba(${95 + Math.round(50 * strength)}, 8, ${18 + Math.round(18 * strength)}, 0.94)`)
+          : positiveEdge ? palette.posEdge : palette.posMid;
+        const stroke = positiveEdge ? palette.posStroke : (isNegative ? palette.negStroke : palette.posStroke);
         ctx.fillStyle = fill;
         ctx.fillRect(x, y, w, slotHeight);
         ctx.strokeStyle = stroke;
         ctx.lineWidth = positiveEdge || isNegative ? 1.5 : 1;
         ctx.strokeRect(x, y, w, slotHeight);
-        ctx.fillStyle = isNegative ? '#FFD5D9' : '#FFE7E9';
+        ctx.fillStyle = isNegative ? palette.negText : palette.posText;
         ctx.font = 'bold 10px Arial';
         ctx.fillText(pachinkoMultiplierLabel(value), x + w / 2, y + 21);
         if (isNegative) {
-          ctx.fillStyle = '#FF6171';
+          ctx.fillStyle = palette.lossText;
           ctx.font = 'bold 8px Arial';
           ctx.fillText('LOSS', x + w / 2, y + 32);
         }
@@ -10118,7 +11136,7 @@
         drawPachinkoTrail(ctx, ball, ball.trailName || pachinkoTrail);
         drawPachinkoBall(ctx, ball, item, 1);
         if (ball.ownerName && ball.owner !== (currentUser?.steamId || currentUser?.id)) {
-          ctx.fillStyle = '#FFAAAA';
+          ctx.fillStyle = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light' ? '#1B5E20' : '#FFAAAA';
           ctx.font = '9px Arial';
           ctx.textAlign = 'center';
           ctx.fillText(ball.ownerName.slice(0, 12), ball.x, ball.y - ball.r - 5);
@@ -10380,6 +11398,14 @@
       document.getElementById('pachinkoBallsDropped').textContent = '0';
       drawPachinko();
     }
+
+    function refreshPachinkoTheme() {
+      pachinkoStaticCanvas = null;
+      pachinkoStaticSignature = '';
+      if (shouldRenderPachinko()) drawPachinko();
+    }
+
+    window.refreshPachinkoTheme = refreshPachinkoTheme;
 
     function rouletteNumberColor(number) {
       if (number === 0) return 'green';
@@ -12034,6 +13060,8 @@
       document.getElementById('poolBrowseLobbies')?.addEventListener('click', renderPoolLobbiesWithFelts);
       document.getElementById('linkChasterBtn')?.addEventListener('click', linkChasterProfile);
       document.getElementById('unlinkChasterBtn')?.addEventListener('click', unlinkChasterProfile);
+      document.getElementById('linkE621Btn')?.addEventListener('click', linkE621Profile);
+      document.getElementById('unlinkE621Btn')?.addEventListener('click', unlinkE621Profile);
       document.getElementById('refreshMarketBtn')?.addEventListener('click', () => { renderMarket(); showToast('Market refreshed.', 'success'); });
       document.getElementById('refreshInventoryBtn')?.addEventListener('click', () => { renderInventory(); showToast('Inventory refreshed.', 'success'); });
       document.getElementById('auctionListBtn')?.addEventListener('click', listAuctionItem);
@@ -12076,6 +13104,7 @@
       document.getElementById('inventoryView').style.display = 'none';
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
+      document.getElementById('donationsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
       document.getElementById('gameDetailContent').style.display = 'none';
@@ -12091,6 +13120,7 @@
         inventory: '📦',
         wiki: '📚',
         auction: '🏷️',
+        donations: '$',
         info: '📋',
         profile: '👤'
       };
@@ -12103,6 +13133,7 @@
         inventory: 'Inventory',
         wiki: 'Item Wiki',
         auction: 'Auction House',
+        donations: 'Donations',
         info: 'Info',
         profile: 'Profile'
       }[tabName];
@@ -12141,6 +13172,7 @@
     document.getElementById('tabInventory').addEventListener('click', () => switchTab('inventory'));
     document.getElementById('tabWiki').addEventListener('click', () => switchTab('wiki'));
     document.getElementById('tabAuction').addEventListener('click', () => switchTab('auction'));
+    document.getElementById('tabDonations').addEventListener('click', () => switchTab('donations'));
     document.getElementById('tabInfo').addEventListener('click', () => switchTab('info'));
 
     const gameDB = {
@@ -12331,6 +13363,7 @@
       document.getElementById('inventoryView').style.display = 'none';
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
+      document.getElementById('donationsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
 
@@ -12574,9 +13607,12 @@
     document.getElementById('sortGames').addEventListener('change', renderGames);
 
     window.loginWithSteam = loginWithSteam;
+    window.loginWithDiscord = loginWithDiscord;
+    window.loginWithGoogle = loginWithGoogle;
     window.logoutUser = logoutUser;
     window.loadAllPlayers = loadAllPlayers;
     window.switchOmertaTab = switchTab;
+    window.copyDonationWallet = copyDonationWallet;
 
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
@@ -12591,7 +13627,7 @@
 
       initAudio();
       const requestedTab = new URLSearchParams(window.location.search).get('tab') || window.location.hash.replace('#', '');
-      const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'info'];
+      const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
       switchTab(allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation');
       applySteamImageFallback();
       loadUserSettings();
