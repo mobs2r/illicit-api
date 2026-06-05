@@ -630,6 +630,7 @@ if (DISCORD_CLIENT_ID && DISCORD_CLIENT_SECRET) {
 
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '515054177';
+const B1_BONUS_PER_EMOTE = 0.0001;
 const STEAM_ID_RE = /^\d{17}$/;
 const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|local:[a-f0-9-]{36})$/;
 const STEAM_EMOTE_INVENTORIES = [
@@ -830,11 +831,59 @@ function isB1InventoryItem(asset, desc, classId) {
   return text.includes(':b1:') || normalizeEmoteName(text).split('_').includes('b1');
 }
 
+function parseSteamInventoryAmount(value) {
+  const cleaned = String(value ?? '').replace(/[^\d]/g, '');
+  const parsed = parseInt(cleaned, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function steamAssetAmount(asset, desc) {
+  return parseSteamInventoryAmount(asset?.amount)
+    ?? parseSteamInventoryAmount(asset?.quantity)
+    ?? parseSteamInventoryAmount(asset?.count)
+    ?? parseSteamInventoryAmount(asset?.stack_count)
+    ?? parseSteamInventoryAmount(desc?.amount)
+    ?? parseSteamInventoryAmount(desc?.quantity)
+    ?? parseSteamInventoryAmount(desc?.count)
+    ?? 1;
+}
+
+function steamAssetDedupeKey(source, asset, assetIndex) {
+  const assetId = asset?.assetid || asset?.id;
+  if (assetId) return `${source.appId}:${source.contextId}:asset:${assetId}`;
+  const classId = asset?.classid || 'unknown';
+  const instanceId = asset?.instanceid || '0';
+  return `${source.appId}:${source.contextId}:row:${assetIndex}:${classId}:${instanceId}`;
+}
+
+function mapSteamDescriptions(descriptions) {
+  const descriptionsMap = new Map();
+  if (!Array.isArray(descriptions)) return descriptionsMap;
+  for (const desc of descriptions) {
+    descriptionsMap.set(String(desc.classid), desc);
+    descriptionsMap.set(`${desc.classid}_${desc.instanceid || '0'}`, desc);
+  }
+  return descriptionsMap;
+}
+
+function steamDescriptionForAsset(descriptionsMap, asset) {
+  return descriptionsMap.get(`${asset?.classid}_${asset?.instanceid || '0'}`)
+    || descriptionsMap.get(String(asset?.classid));
+}
+
 function b1MultiplierFromCount(count) {
   const total = Math.max(parseInt(count, 10) || 0, 0);
-  const firstBand = Math.min(total, 5000) * 0.001;
-  const secondBand = Math.max(0, Math.min(total - 5000, 5000)) * 0.0005;
-  return Math.min(2.5, 1 + firstBand + secondBand);
+  return 1 + total * B1_BONUS_PER_EMOTE;
+}
+
+function b1BonusPercentFromMultiplier(multiplier) {
+  return Math.round((Math.max(Number(multiplier) || 1, 1) - 1) * 10000) / 100;
+}
+
+function applyB1BonusAmount(amount, b1Bonus, extraMultiplier = 1) {
+  const baseAmount = Math.max(Number(amount) || 0, 0);
+  const multiplier = Math.max(Number(extraMultiplier) || 1, 0) * Math.max(Number(b1Bonus?.multiplier) || 1, 1);
+  return Math.round(baseAmount * multiplier * 10000) / 10000;
 }
 
 function getBearerToken(req) {
@@ -925,7 +974,9 @@ async function getB1ClassId() {
 }
 
 async function fetchUserInventory(steamId, startAssetId = null, appId = '753', contextId = '6') {
-  const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/` + (startAssetId ? `?start_assetid=${startAssetId}` : '');
+  const params = new URLSearchParams({ l: 'english', count: '5000' });
+  if (startAssetId) params.set('start_assetid', startAssetId);
+  const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/?${params.toString()}`;
   
   return await fetchJsonWithTimeout(url, 10000);
 }
@@ -952,27 +1003,22 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
           break;
         }
         
-        const descriptionsMap = new Map();
-        if (data.descriptions) {
-          for (const desc of data.descriptions) {
-            descriptionsMap.set(desc.classid, desc);
-          }
-        }
+        const descriptionsMap = mapSteamDescriptions(data.descriptions);
         
-        for (const asset of data.assets) {
+        for (const [assetIndex, asset] of data.assets.entries()) {
           const classId = asset.classid;
-          const desc = descriptionsMap.get(classId);
+          const desc = steamDescriptionForAsset(descriptionsMap, asset);
           const isB1 = isB1InventoryItem(asset, desc, B1_CLASSID);
           const isEmoticon = desc && String(desc.type || '').toLowerCase().includes('emoticon');
           if (!isB1 && !isEmoticon) continue;
 
-          const assetKey = `${source.appId}:${source.contextId}:${asset.assetid || asset.classid}:${asset.instanceid || ''}`;
+          const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
           if (seenAssets.has(assetKey)) continue;
           seenAssets.add(assetKey);
 
           const emoteName = isB1 ? 'b1' : (desc.name || desc.market_hash_name || `emote_${classId}`);
           const cleanName = normalizeEmoteName(emoteName);
-          const amount = parseInt(asset.amount, 10) || 1;
+          const amount = steamAssetAmount(asset, desc);
           emotesMap.set(cleanName, (emotesMap.get(cleanName) || 0) + amount);
         }
         
@@ -1010,18 +1056,15 @@ async function countB1Emote(steamId, retryCount = 0) {
           break;
         }
 
-        const descriptionsMap = new Map();
-        if (Array.isArray(data.descriptions)) {
-          for (const desc of data.descriptions) descriptionsMap.set(desc.classid, desc);
-        }
+        const descriptionsMap = mapSteamDescriptions(data.descriptions);
         
         let pageCount = 0;
-        for (const asset of data.assets) {
-          const assetKey = `${source.appId}:${source.contextId}:${asset.assetid || asset.classid}:${asset.instanceid || ''}`;
-          const desc = descriptionsMap.get(asset.classid);
+        for (const [assetIndex, asset] of data.assets.entries()) {
+          const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
+          const desc = steamDescriptionForAsset(descriptionsMap, asset);
           if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
             seenAssets.add(assetKey);
-            const amount = parseInt(asset.amount, 10) || 1;
+            const amount = steamAssetAmount(asset, desc);
             pageCount += amount;
           }
         }
@@ -1156,11 +1199,11 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
 }
 
 async function getB1BonusForSteamId(steamId, client = pool) {
-  if (!dbConnected || !isValidSteamId(steamId)) return { count: 0, multiplier: 1, bonusPercent: 0 };
+  if (!dbConnected || !isValidPlayerId(steamId)) return { count: 0, multiplier: 1, bonusPercent: 0 };
   const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [steamId]);
   const count = parseInt(result.rows[0]?.b1_count, 10) || 0;
   const multiplier = b1MultiplierFromCount(count);
-  return { count, multiplier, bonusPercent: Math.round((multiplier - 1) * 1000) / 10 };
+  return { count, multiplier, bonusPercent: b1BonusPercentFromMultiplier(multiplier) };
 }
 
 function cleanItemId(value) {
@@ -2112,7 +2155,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT steam_id, username, balance, b1_count,
-             (balance * LEAST(2.5, 1 + LEAST(COALESCE(b1_count, 0), 5000) * 0.001 + GREATEST(0, LEAST(COALESCE(b1_count, 0) - 5000, 5000)) * 0.0005)) AS effective_balance
+             (balance * (1 + COALESCE(b1_count, 0) * ${B1_BONUS_PER_EMOTE})) AS effective_balance
       FROM players
       WHERE hide_from_leaderboard = false
       ORDER BY effective_balance DESC, balance DESC LIMIT $1 OFFSET $2
@@ -2122,7 +2165,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
       username: row.username || 'Anonymous',
       balance: parseFloat(row.balance) || 0,
       b1_count: parseInt(row.b1_count) || 0,
-      b1_bonus_percent: Math.round((b1MultiplierFromCount(row.b1_count) - 1) * 1000) / 10
+      b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count))
     }));
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
@@ -2507,18 +2550,18 @@ app.post('/api/game/pachinko-score', async (req, res) => {
     
     const effectResult = await client.query(
       'SELECT multiplier FROM active_effects WHERE steam_id = $1 AND effect_type = $2 AND expires_at > NOW() AND remaining_uses > 0',
-      [req.steamId, 'coin_boost']
+      [steamId, 'coin_boost']
     );
     let multiplier = 1.0;
     if (effectResult.rows.length > 0) {
       multiplier = parseFloat(effectResult.rows[0].multiplier);
       await client.query(
         'UPDATE active_effects SET remaining_uses = remaining_uses - 1 WHERE steam_id = $1 AND effect_type = $2',
-        [req.steamId, 'coin_boost']
+        [steamId, 'coin_boost']
       );
     }
-    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
-    const boostedScore = Math.floor(score * multiplier * b1Bonus.multiplier);
+    const b1Bonus = await getB1BonusForSteamId(steamId, client);
+    const boostedScore = applyB1BonusAmount(score, b1Bonus, multiplier);
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
@@ -2668,7 +2711,7 @@ async function processSpin(req, res, spinType) {
     let newBalance = parseFloat(player.balance) || 0;
     let reward = 0;
     if (prize.type === 'coin') {
-      reward = Math.floor(prize.amount * b1Bonus.multiplier);
+      reward = applyB1BonusAmount(prize.amount, b1Bonus);
       newBalance += reward;
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, reward, `${spinType}_spin`]);
@@ -2756,7 +2799,7 @@ app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'No clicker earnings pending' });
     }
-    const boostedEarned = Math.floor(pending * multiplier * b1Bonus.multiplier);
+    const boostedEarned = applyB1BonusAmount(pending, b1Bonus, multiplier);
     
     const player = await ensurePlayer(client, req.steamId);
     
@@ -2798,12 +2841,22 @@ app.post('/api/game/click', requireUser, async (req, res) => {
         updated_at = NOW()
       RETURNING clicks, pending, prestige
     `, [req.steamId, clicks, prestige, mastery]);
-    const newBalance = (parseFloat(player.balance) || 0) + earned;
+    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
+    const boostedEarned = applyB1BonusAmount(earned, b1Bonus);
+    const newBalance = (parseFloat(player.balance) || 0) + boostedEarned;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, earned, 'clicker_click']);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'clicker_click']);
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, earned, new_balance: newBalance, stats: result.rows[0] });
+    res.json({
+      success: true,
+      earned: boostedEarned,
+      base_earned: earned,
+      new_balance: newBalance,
+      stats: result.rows[0],
+      b1_count: b1Bonus.count,
+      b1_bonus_percent: b1Bonus.bonusPercent
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Failed to record click' });
@@ -2838,21 +2891,30 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
+    const boostedReward = applyB1BonusAmount(reward, b1Bonus);
     await client.query(
       'INSERT INTO pool_matches (steam_id, opponent, mode, won, stake, reward) VALUES ($1, $2, $3, $4, $5, $6)',
-      [req.steamId, opponent, mode, won, stake, reward]
+      [req.steamId, opponent, mode, won, stake, boostedReward]
     );
     let newBalance = null;
-    if (reward > 0) {
+    if (boostedReward > 0) {
       const player = await ensurePlayer(client, req.steamId);
-      newBalance = (parseFloat(player.balance) || 0) + reward;
+      newBalance = (parseFloat(player.balance) || 0) + boostedReward;
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
-      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, reward, 'pool_win']);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedReward, 'pool_win']);
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     publicCache.delete(`profile:${req.steamId}`);
-    res.json({ success: true, new_balance: newBalance });
+    res.json({
+      success: true,
+      reward: boostedReward,
+      base_reward: reward,
+      new_balance: newBalance,
+      b1_count: b1Bonus.count,
+      b1_bonus_percent: b1Bonus.bonusPercent
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Could not record pool match' });
@@ -3937,7 +3999,7 @@ async function awardPachinkoScore(steamId, score) {
   try {
     await client.query('BEGIN');
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
-    const boostedScore = Math.floor(score * b1Bonus.multiplier);
+    const boostedScore = applyB1BonusAmount(score, b1Bonus);
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     const newBalance = currentBalance + boostedScore;
@@ -4010,7 +4072,7 @@ async function creditPlayerBalance(steamId, amount, reason) {
   try {
     await client.query('BEGIN');
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
-    const boostedAmount = Math.floor(amount * b1Bonus.multiplier);
+    const boostedAmount = applyB1BonusAmount(amount, b1Bonus);
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     const newBalance = currentBalance + boostedAmount;
