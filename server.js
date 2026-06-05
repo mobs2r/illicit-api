@@ -1541,9 +1541,18 @@ async function resolveOAuthAccountId(client, user, options = {}) {
   }
 
   const existingIdentity = await client.query(
-    'SELECT account_id FROM auth_identities WHERE provider = $1 AND provider_user_id = $2 LIMIT 1',
+    `SELECT ai.account_id, p.steam_id AS existing_player_id
+     FROM auth_identities ai
+     LEFT JOIN players p ON p.steam_id = ai.account_id
+     WHERE ai.provider = $1 AND ai.provider_user_id = $2
+     LIMIT 1`,
     [provider, providerUserId]
   );
+  if (existingIdentity.rows[0]?.existing_player_id) return existingIdentity.rows[0].account_id;
+  if (existingIdentity.rows[0]?.account_id && provider === 'steam' && isValidSteamId(providerUserId)) {
+    console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
+    return providerUserId;
+  }
   if (existingIdentity.rows[0]?.account_id) return existingIdentity.rows[0].account_id;
 
   const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
@@ -1625,7 +1634,12 @@ async function saveAuthenticatedUser(user, options = {}) {
     await client.query('BEGIN');
     const accountId = await resolveOAuthAccountId(client, user, options);
     await upsertPlayerFromIdentity(client, accountId, user);
-    await saveIdentity(client, accountId, user);
+    try {
+      await saveIdentity(client, accountId, user);
+    } catch (identityErr) {
+      if (options.linkAccountId) throw identityErr;
+      console.warn(`${user.provider} identity save skipped for ${accountId}: ${identityErr.message}`, identityErr.code ? `(${identityErr.code})` : '');
+    }
     const token = await issueSessionToken(accountId, client);
     await client.query('COMMIT');
     if (user.provider === 'steam') refreshAllEmotes(accountId, user.providerUserId);
