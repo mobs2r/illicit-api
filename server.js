@@ -125,6 +125,15 @@ const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/c
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
 const GOOGLE_CALLBACK_URL = GOOGLE_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/google/callback`;
 const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/discord/callback`;
+const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
+  .update([
+    API_SECRET,
+    STEAM_API_KEY,
+    DATABASE_CONNECTION_URL,
+    'omerta-session-v1'
+  ].filter(Boolean).join('|') || 'omerta-session-dev')
+  .digest('hex');
+const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
@@ -157,7 +166,7 @@ if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET) {
   console.warn('Discord OAuth is not configured; set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET to enable it.');
 }
 if (!SESSION_SECRET) {
-  console.warn('SESSION_SECRET is not set; users may be signed out when the server restarts.');
+  console.warn('SESSION_SECRET is not set; using a stable derived session secret.');
 }
 console.log(`Auth origin ${API_ORIGIN}`);
 
@@ -529,7 +538,7 @@ app.use(session({
     tableName: 'session',
     createTableIfMissing: false
   }),
-  secret: SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+  secret: SESSION_COOKIE_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: { 
@@ -4803,6 +4812,7 @@ app.get('/health', (req, res) => {
     websocket_clients: wss.clients.size,
     uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
     steam_auth_configured: Boolean(STEAM_API_KEY && STEAM_CALLBACK_URL && STEAM_REALM),
+    session_secret_configured: Boolean(SESSION_SECRET),
     auth_providers: Array.from(authProviders),
     frontend_url: FRONTEND_URL
   });

@@ -9058,11 +9058,12 @@
         return;
       }
 
+      let signedInUser = null;
       try {
         const res = await fetch(`${API_BASE}/api/me?token=${encodeURIComponent(token)}`);
         if (res.ok) {
           const data = await res.json();
-          currentUser = {
+          signedInUser = {
             steamId: data.steamId,
             username: data.username,
             balance: data.balance,
@@ -9078,14 +9079,6 @@
             chaster: data.chaster || null,
             e621: data.e621 || null
           };
-          setPachinkoBalance(Number(data.balance) || 0);
-          await syncSettingsFromProfile();
-          await refreshServerInventory();
-          if (sessionStorage.getItem('omerta_just_signed_in') === '1') {
-            sessionStorage.removeItem('omerta_just_signed_in');
-            showToast(`Signed in as ${currentUser.username || 'Steam User'}.`, 'success');
-            confettiBurst();
-          }
         } else {
           localStorage.removeItem('crabcoin_token');
           currentUser = null;
@@ -9093,6 +9086,21 @@
       } catch (err) {
         console.error('Failed to fetch user:', err);
         currentUser = null;
+      }
+      if (signedInUser) {
+        currentUser = signedInUser;
+        setPachinkoBalance(Number(signedInUser.balance) || 0);
+        try {
+          await syncSettingsFromProfile();
+          await refreshServerInventory();
+        } catch (err) {
+          console.warn('Signed in, but profile extras did not finish loading:', err);
+        }
+        if (sessionStorage.getItem('omerta_just_signed_in') === '1') {
+          sessionStorage.removeItem('omerta_just_signed_in');
+          showToast(`Signed in as ${currentUser.username || 'Steam User'}.`, 'success');
+          try { confettiBurst(); } catch (err) {}
+        }
       }
       updateSteamUI();
       updateProfileUI();
