@@ -342,6 +342,52 @@ async function repairLegacySteamIdentities() {
   `);
 }
 
+async function repairWebSessionSchema() {
+  await pool.query(`
+    DO $$
+    DECLARE
+      constraint_ref record;
+      index_ref record;
+    BEGIN
+      FOR constraint_ref IN
+        SELECT n.nspname AS schema_name, c.relname AS table_name, con.conname AS constraint_name
+        FROM pg_constraint con
+        JOIN pg_class c ON c.oid = con.conrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = current_schema()
+          AND c.relname = 'web_sessions'
+          AND con.contype = 'u'
+          AND (
+            SELECT array_agg(a.attname ORDER BY a.attname)
+            FROM unnest(con.conkey) AS k(attnum)
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
+          ) = ARRAY['steam_id']
+      LOOP
+        EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT %I', constraint_ref.schema_name, constraint_ref.table_name, constraint_ref.constraint_name);
+      END LOOP;
+
+      FOR index_ref IN
+        SELECT idx.indexrelid::regclass AS index_name
+        FROM pg_index idx
+        JOIN pg_class tbl ON tbl.oid = idx.indrelid
+        JOIN pg_namespace n ON n.oid = tbl.relnamespace
+        WHERE n.nspname = current_schema()
+          AND tbl.relname = 'web_sessions'
+          AND idx.indisunique
+          AND NOT idx.indisprimary
+          AND (
+            SELECT array_agg(a.attname ORDER BY a.attname)
+            FROM unnest(idx.indkey) AS k(attnum)
+            JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
+            WHERE k.attnum <> 0
+          ) = ARRAY['steam_id']
+      LOOP
+        EXECUTE format('DROP INDEX IF EXISTS %s', index_ref.index_name);
+      END LOOP;
+    END $$;
+  `);
+}
+
 const ACCOUNT_ID_COLUMNS = [
   ['players', 'steam_id'],
   ['auth_identities', 'provider_user_id'],
@@ -450,6 +496,11 @@ async function prepareAuthSchema() {
     UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE web_sessions SET expires_at = created_at + INTERVAL '30 days' WHERE expires_at IS NULL;
   `);
+  await repairWebSessionSchema();
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id)',
+    'web session account lookup'
+  );
   await runOptionalAuthSchemaQuery(
     'CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL',
     'login username uniqueness'
@@ -1724,6 +1775,12 @@ function classifyAuthError(error) {
   return 'login_failed';
 }
 
+function isWebSessionSteamUniqueError(error) {
+  if (!error || error.code !== '23505') return false;
+  const text = `${error.constraint || ''} ${error.detail || ''} ${error.message || ''}`;
+  return /web_sessions.*steam_id|web_sessions_steam_id_key|steam_id/i.test(text);
+}
+
 function authErrorResponse(error) {
   const code = classifyAuthError(error);
   if (code === 'account_id_schema_too_short') {
@@ -1864,11 +1921,38 @@ async function resolveOAuthAccountId(client, user, options = {}) {
 
 async function issueSessionToken(accountId, client = pool) {
   const token = crypto.randomBytes(48).toString('hex');
-  await client.query(
+  const insertSession = () => client.query(
     `INSERT INTO web_sessions (token, steam_id, created_at, expires_at)
      VALUES ($1, $2, NOW(), NOW() + ($3::int * INTERVAL '1 day'))`,
     [token, accountId, SESSION_TTL_DAYS]
   );
+  if (client !== pool) {
+    await client.query('SAVEPOINT sp_issue_session');
+    try {
+      await insertSession();
+      await client.query('RELEASE SAVEPOINT sp_issue_session');
+      return token;
+    } catch (err) {
+      await client.query('ROLLBACK TO SAVEPOINT sp_issue_session').catch(() => {});
+      if (!isWebSessionSteamUniqueError(err)) {
+        await client.query('RELEASE SAVEPOINT sp_issue_session').catch(() => {});
+        throw err;
+      }
+      console.warn(`Replacing existing session token for ${accountId} because legacy web_sessions.steam_id uniqueness is still present.`);
+      await client.query('DELETE FROM web_sessions WHERE steam_id = $1', [accountId]);
+      await insertSession();
+      await client.query('RELEASE SAVEPOINT sp_issue_session').catch(() => {});
+      return token;
+    }
+  }
+  try {
+    await insertSession();
+  } catch (err) {
+    if (!isWebSessionSteamUniqueError(err)) throw err;
+    console.warn(`Replacing existing session token for ${accountId} because legacy web_sessions.steam_id uniqueness is still present.`);
+    await client.query('DELETE FROM web_sessions WHERE steam_id = $1', [accountId]);
+    await insertSession();
+  }
   return token;
 }
 
