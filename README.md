@@ -85,6 +85,30 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 | `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
 
+### OAuth dashboard callback URLs
+
+For the current Railway deployment, register these exact redirect/callback URLs with the providers. They must match byte-for-byte, with no trailing slash:
+
+| Provider | Dashboard field | Exact value |
+|---|---|---|
+| Steam | OpenID return URL / callback | `https://illicit.up.railway.app/auth/steam/callback` |
+| Google | Authorized redirect URI | `https://illicit.up.railway.app/auth/google/callback` |
+| Discord | OAuth2 Redirects | `https://illicit.up.railway.app/auth/discord/callback` |
+
+Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
+
+### `resupply.locker` profile domain
+
+Point `resupply.locker` at the Railway app if you want `https://resupply.locker/id/<username>` to render the profile widget directly. Add the custom domain in Railway first, then copy the exact DNS records Railway gives you into Hover:
+
+| Host | Type | Value |
+|---|---|---|
+| `@` | Hover ALIAS/ANAME or Railway-provided root-compatible CNAME target | Use the CNAME/target value Railway shows |
+| `@` or Railway-provided verification host | `TXT` | Use the verification token Railway shows |
+| `www` | `CNAME` | Use the CNAME/target value Railway shows |
+
+Railway currently requires both the CNAME-style routing record and the TXT ownership record. Requests can return `404` until the TXT record verifies and Railway issues HTTPS. If Hover does not allow a root CNAME/ALIAS style record, point only `www.resupply.locker` at Railway and redirect the root to `www`.
+
 ---
 
 ## API Reference
@@ -122,6 +146,9 @@ Steam, Google, Discord, and local credentials are linked to the same player acco
 | GET | `/api/public/b1count/:steamId` | Get a player's `:B1:` Steam emote count and last sync time |
 | GET | `/api/public/player-emotes/:steamId` | Get all tracked emote counts for a player |
 | GET | `/api/public/top-emotes` | Leaderboard of most-used emotes across all players |
+| GET | `/api/public/profile/:accountId` | Public profile by internal account id |
+| GET | `/api/public/profile/username/:username` | Public profile by login/display username |
+| GET | `/id/:username` | Profile deep link route for `resupply.locker` / Railway-hosted widget |
 
 ---
 

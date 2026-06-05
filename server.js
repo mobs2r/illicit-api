@@ -156,6 +156,8 @@ const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
+  'https://resupply.locker',
+  'https://www.resupply.locker',
   'https://crab.quest',
   'https://mmm.page',
   'http://localhost:3000',
@@ -208,7 +210,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: https:",
     "connect-src 'self' https: wss:",
     "font-src 'self' data:",
-    "frame-ancestors 'self' https://illicit.page https://www.illicit.page https://mmm.page https://*.mmm.page"
+    "frame-ancestors 'self' https://illicit.page https://www.illicit.page https://resupply.locker https://www.resupply.locker https://mmm.page https://*.mmm.page"
   ].join('; '));
   res.setHeader('X-Request-Id', crypto.randomUUID());
   next();
@@ -1010,6 +1012,12 @@ function cleanLoginUsername(username) {
   return value;
 }
 
+function cleanPublicUsername(username) {
+  const value = String(username || '').trim().replace(/^@+/, '').slice(0, 80);
+  if (!/^[a-zA-Z0-9_. -]{2,80}$/.test(value)) return null;
+  return value;
+}
+
 function normalizeEmail(email) {
   const raw = String(email || '').trim().toLowerCase();
   if (!raw || raw.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) return null;
@@ -1025,6 +1033,62 @@ function normalizeEmail(email) {
 function cleanEmail(email) {
   const raw = String(email || '').trim().toLowerCase();
   return normalizeEmail(raw) ? raw : null;
+}
+
+function sanitizeProfileUrl(value) {
+  const raw = String(value || '').trim().slice(0, 240);
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+    return parsed.toString();
+  } catch (err) {
+    return '';
+  }
+}
+
+function sanitizeUserSettings(value) {
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const settings = {};
+  const boolKeys = [
+    'hideFromLeaderboard',
+    'publicProfile',
+    'publicInventory',
+    'publicActivity',
+    'adultVerified',
+    'adultMode',
+    'adultBlocked',
+    'displayBirthday',
+    'cboxLinked'
+  ];
+  boolKeys.forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
+  });
+  const shortTextKeys = ['gravatarEmail', 'profileDiscord', 'cboxUsername', 'cboxUserId'];
+  shortTextKeys.forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      settings[key] = String(raw[key] || '').replace(/[<>]/g, '').trim().slice(0, 120);
+    }
+  });
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileBio')) {
+    settings.profileBio = String(raw.profileBio || '').replace(/[<>]/g, '').trim().slice(0, 220);
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileWebsite')) {
+    settings.profileWebsite = sanitizeProfileUrl(raw.profileWebsite);
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
+    settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'avatarSource')) {
+    settings.avatarSource = ['steam', 'gravatar', 'custom'].includes(raw.avatarSource) ? raw.avatarSource : 'steam';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
+    settings.theme = raw.theme === 'light' ? 'light' : 'dark';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileShowcaseItem')) {
+    settings.profileShowcaseItem = cleanItemId(raw.profileShowcaseItem) || 'clash';
+  }
+  return settings;
 }
 
 function hashPassword(password) {
@@ -1059,7 +1123,84 @@ function publicIdentityUrl(identity) {
   const id = String(identity?.provider_user_id || '');
   if (provider === 'steam' && isValidSteamId(id)) return `https://steamcommunity.com/profiles/${id}`;
   if (provider === 'discord') return `https://discord.com/users/${encodeURIComponent(id)}`;
+  if (provider === 'google') return 'https://www.google.com/account/about/';
   return null;
+}
+
+function publicIdentityPayload(identity) {
+  return {
+    provider: identity.provider,
+    provider_user_id: identity.provider_user_id,
+    username: identity.username || null,
+    avatar: identity.avatar || null,
+    linked_at: identity.linked_at || null,
+    profile_url: publicIdentityUrl(identity)
+  };
+}
+
+async function loadPublicIdentitiesByAccountIds(accountIds) {
+  const ids = [...new Set((accountIds || []).filter(Boolean))];
+  if (!ids.length || !dbConnected) return new Map();
+  try {
+    const result = await pool.query(
+      `SELECT account_id, provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
+       FROM auth_identities
+       WHERE account_id = ANY($1::text[])
+         AND display_on_profile = true
+         AND provider <> 'local'
+       ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC`,
+      [ids]
+    );
+    const byAccount = new Map(ids.map(id => [id, []]));
+    result.rows.forEach(row => {
+      const bucket = byAccount.get(row.account_id);
+      if (bucket) bucket.push(publicIdentityPayload(row));
+    });
+    return byAccount;
+  } catch (err) {
+    console.warn('Public identities skipped:', err.message);
+    return new Map(ids.map(id => [id, []]));
+  }
+}
+
+async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
+  const username = cleanPublicUsername(rawUsername);
+  if (!username) {
+    const err = new Error('Username must be 2-80 letters, numbers, spaces, dots, dashes, or underscores');
+    err.statusCode = 400;
+    throw err;
+  }
+  const loginCandidate = cleanLoginUsername(username);
+  const loginNormalized = normalizeLoginUsername(loginCandidate || username);
+  const displayNormalized = username.toLowerCase();
+  const result = await client.query(
+    `SELECT steam_id, username, login_username,
+            CASE WHEN login_username_normalized = $1 THEN 0 ELSE 1 END AS match_priority
+     FROM players
+     WHERE hide_from_leaderboard = false
+       AND (
+         login_username_normalized = $1
+         OR lower(username) = $2
+       )
+     ORDER BY match_priority ASC, last_login_at DESC NULLS LAST, created_at DESC NULLS LAST
+     LIMIT 3`,
+    [loginNormalized, displayNormalized]
+  );
+  if (result.rows.length === 0) {
+    const err = new Error('Profile not found');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const best = result.rows[0];
+  const bestPriority = Number(best.match_priority) || 0;
+  const samePriorityMatches = result.rows.filter(row => Number(row.match_priority) === bestPriority);
+  if (bestPriority > 0 && samePriorityMatches.length > 1) {
+    const err = new Error('That display name is shared. Ask the player to set a login username.');
+    err.statusCode = 409;
+    throw err;
+  }
+  return best.steam_id;
 }
 
 function setPublicCache(res, seconds = 60) {
@@ -2510,6 +2651,7 @@ app.patch('/api/me/identity-display', requireUser, async (req, res) => {
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Linked account not found' });
     publicCache.delete(`profile:${req.steamId}`);
+    invalidatePublicEconomyCache();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Could not update linked account visibility' });
@@ -2554,6 +2696,7 @@ app.get('/api/me', async (req, res) => {
       isAdmin: player.rows[0]?.is_admin || false,
       joinedAt: player.rows[0]?.created_at || null,
       loginUsername: player.rows[0]?.login_username || null,
+      profileUsername: player.rows[0]?.login_username || player.rows[0]?.username || null,
       email: player.rows[0]?.email || null,
       hasPassword: !!player.rows[0]?.password_hash,
       identities,
@@ -2719,22 +2862,37 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
-      SELECT steam_id, username, balance, b1_count,
+      SELECT steam_id, username, login_username, avatar, balance, b1_count,
              (balance * (1 + COALESCE(b1_count, 0) * ${B1_BONUS_PER_EMOTE})) AS effective_balance
       FROM players
       WHERE hide_from_leaderboard = false
       ORDER BY effective_balance DESC, balance DESC LIMIT $1 OFFSET $2
     `, [limit, offset]);
+    const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id));
     const formattedRows = result.rows.map(row => ({
       steam_id: row.steam_id,
       username: row.username || 'Anonymous',
+      profile_username: row.login_username || row.username || 'Anonymous',
+      avatar: row.avatar || null,
       balance: parseFloat(row.balance) || 0,
       b1_count: parseInt(row.b1_count) || 0,
-      b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count))
+      b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
+      identities: identitiesByAccount.get(row.steam_id) || []
     }));
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/public/profile/username/:username', async (req, res) => {
+  setPublicCache(res, 45);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const steamId = await resolvePublicPlayerIdByUsername(req.params.username);
+    return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}`);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
   }
 });
 
@@ -2751,7 +2909,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     let playerResult;
     try {
       playerResult = await pool.query(`
-        SELECT steam_id, username, balance, avatar, b1_count, pool_elo, created_at,
+        SELECT steam_id, username, login_username, balance, avatar, b1_count, pool_elo, created_at,
                profile_bio, profile_showcase_item
         FROM players
         WHERE steam_id = $1
@@ -2830,6 +2988,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       player: {
         steam_id: player.steam_id,
         username: player.username || 'Anonymous',
+        login_username: player.login_username || null,
+        profile_username: player.login_username || player.username || 'Anonymous',
         balance: parseFloat(player.balance) || 0,
         avatar: player.avatar || null,
         b1_count: parseInt(player.b1_count, 10) || 0,
@@ -2838,14 +2998,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_bio: player.profile_bio || '',
         profile_showcase_item: player.profile_showcase_item || null
       },
-      identities: identityRows.map(identity => ({
-        provider: identity.provider,
-        provider_user_id: identity.provider_user_id,
-        username: identity.username || null,
-        avatar: identity.avatar || null,
-        linked_at: identity.linked_at || null,
-        profile_url: publicIdentityUrl(identity)
-      })),
+      identities: identityRows.map(publicIdentityPayload),
       inventory: inventoryRows,
       loadout: loadoutRows[0] || {
         ball_item_id: 'clash',
@@ -3163,16 +3316,22 @@ app.post('/api/game/send', async (req, res) => {
   const senderSteamId = await getUserFromToken(token);
   if (!senderSteamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const recipientSteamId = String(req.body.recipientSteamId || '').trim();
+  const recipientInput = String(req.body.username || req.body.recipientUsername || req.body.recipientSteamId || '').trim();
   const amount = Math.round(Number(req.body.amount) * 100) / 100;
-  if (!isValidPlayerId(recipientSteamId) || !Number.isFinite(amount) || amount < 0.01 || amount > 1000000) {
-    return res.status(400).json({ error: 'Invalid recipient or amount' });
+  if (!recipientInput || !Number.isFinite(amount) || amount < 0.01 || amount > 1000000) {
+    return res.status(400).json({ error: 'Invalid username or amount' });
   }
-  if (recipientSteamId === senderSteamId) return res.status(400).json({ error: 'Cannot send coins to yourself' });
   
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const recipientSteamId = isValidPlayerId(recipientInput)
+      ? recipientInput
+      : await resolvePublicPlayerIdByUsername(recipientInput, client);
+    if (recipientSteamId === senderSteamId) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Cannot send coins to yourself' });
+    }
     
     const sender = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [senderSteamId]);
     if (sender.rows.length === 0) {
@@ -3199,6 +3358,7 @@ app.post('/api/game/send', async (req, res) => {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
     if (err.message === 'Recipient not found') return res.status(404).json({ error: 'Recipient must have signed in at least once' });
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
     res.status(500).json({ error: 'Failed to send coins' });
   } finally {
     client.release();
@@ -3333,7 +3493,7 @@ app.post('/api/game/nightly-spin', async (req, res) => {
 app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  const clientClaim = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.amount || req.body.earned) || 0)));
+  const clientClaim = Math.max(0, Math.min(100000, Math.floor(Number(req.body.amount || req.body.earned) || 0)));
   
   const client = await pool.connect();
   try {
@@ -3359,7 +3519,8 @@ app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
        RETURNING pending`,
       [req.steamId]
     );
-    const pending = Math.max(parseFloat(stats.rows[0]?.pending) || 0, clientClaim);
+    const dbPending = parseFloat(stats.rows[0]?.pending) || 0;
+    const pending = dbPending > 0 ? dbPending : Math.min(clientClaim, 10000);
     if (pending <= 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'No clicker earnings pending' });
@@ -4123,18 +4284,35 @@ app.post('/api/settings', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const { settings } = req.body;
-  if (!settings) return res.status(400).json({ error: 'Missing settings' });
+  const settings = sanitizeUserSettings(req.body.settings);
+  if (!Object.keys(settings).length) return res.status(400).json({ error: 'Missing settings' });
   
   try {
+    await ensureAuthSchemaReady();
     await pool.query(
       `INSERT INTO user_settings (steam_id, settings)
        VALUES ($1, $2)
        ON CONFLICT (steam_id) DO UPDATE SET settings = $2, updated_at = NOW()`,
       [steamId, JSON.stringify(settings)]
     );
+    await pool.query(
+      `UPDATE players
+       SET hide_from_leaderboard = COALESCE($1, hide_from_leaderboard),
+           profile_bio = COALESCE($2, profile_bio),
+           profile_showcase_item = COALESCE($3, profile_showcase_item)
+       WHERE steam_id = $4`,
+      [
+        Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard') ? settings.hideFromLeaderboard : null,
+        Object.prototype.hasOwnProperty.call(settings, 'profileBio') ? settings.profileBio : null,
+        Object.prototype.hasOwnProperty.call(settings, 'profileShowcaseItem') ? settings.profileShowcaseItem : null,
+        steamId
+      ]
+    );
+    publicCache.delete(`profile:${steamId}`);
+    invalidatePublicEconomyCache();
     res.json({ success: true });
   } catch (err) {
+    console.error('/api/settings failed:', err.message);
     res.status(500).json({ error: 'Failed to save settings' });
   }
 });
@@ -5388,20 +5566,24 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.get('/', (req, res) => {
+function sendWidgetHtml(res) {
   if (fs.existsSync(mainHtmlPath)) {
     res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(mainHtmlPath);
   }
   return sendFrontendMissingPage(res);
+}
+
+app.get(['/id/:username', '/u/:username', '/profile/:username'], (req, res) => {
+  return sendWidgetHtml(res);
+});
+
+app.get('/', (req, res) => {
+  return sendWidgetHtml(res);
 });
 
 app.get('/index.html', (req, res) => {
-  if (fs.existsSync(mainHtmlPath)) {
-    res.setHeader('Cache-Control', 'no-cache');
-    return res.sendFile(mainHtmlPath);
-  }
-  return sendFrontendMissingPage(res);
+  return sendWidgetHtml(res);
 });
 
 const b1LeaderboardRefreshInterval = setInterval(() => {

@@ -1937,6 +1937,42 @@
       text-decoration: underline;
     }
 
+    .social-link-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-height: 24px;
+      vertical-align: middle;
+    }
+
+    .social-favicon-link {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #5A0000;
+      border-radius: 6px;
+      background: #0A0A0A;
+      box-shadow: 0 0 8px rgba(255, 0, 0, 0.16);
+      text-decoration: none;
+      flex: 0 0 22px;
+    }
+
+    .social-favicon-link:hover {
+      border-color: #FF3333;
+      background: #1B0506;
+      box-shadow: 0 0 12px rgba(255, 0, 0, 0.34);
+    }
+
+    .social-favicon {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      display: block;
+    }
+
     .directory-widget[data-theme="light"] {
       background: #FDFBF7;
       border-color: #2E7D32;
@@ -2006,6 +2042,18 @@
       color: #0B6E1F;
       border-color: #39FF14;
       box-shadow: 0 0 14px rgba(57, 255, 20, 0.32);
+    }
+
+    .directory-widget[data-theme="light"] .social-favicon-link {
+      background: #F3FFF1;
+      border-color: #66BB6A;
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.2);
+    }
+
+    .directory-widget[data-theme="light"] .social-favicon-link:hover {
+      background: #E1FFD9;
+      border-color: #39FF14;
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.4);
     }
 
     .directory-widget[data-theme="light"] .tab,
@@ -6708,7 +6756,7 @@
   <div id="sendModal" class="send-modal">
     <div class="send-panel">
       <div class="send-header">Send Coins</div>
-      <input type="text" id="recipientSteamId" class="send-input" placeholder="17-digit Steam ID or account ID">
+      <input type="text" id="recipientSteamId" class="send-input" placeholder="Recipient username" autocomplete="off" autocapitalize="off" spellcheck="false">
       <input type="number" id="sendAmountInput" class="send-input" placeholder="Amount" step="0.01">
       <button id="sendCoinsModalBtn" class="send-btn">Send</button>
       <button id="closeSendModal" class="send-close">Cancel</button>
@@ -7047,6 +7095,39 @@
       return 'Account';
     }
 
+    function providerDomain(provider) {
+      if (provider === 'steam') return 'steamcommunity.com';
+      if (provider === 'discord') return 'discord.com';
+      if (provider === 'google') return 'google.com';
+      if (provider === 'chaster') return 'chaster.app';
+      if (provider === 'e621') return 'e621.net';
+      return 'illicit.page';
+    }
+
+    function providerFaviconUrl(provider) {
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(providerDomain(provider))}&sz=32`;
+    }
+
+    function providerProfileUrl(provider, providerUserId, fallbackUrl = '') {
+      const id = String(providerUserId || '');
+      if (fallbackUrl) return fallbackUrl;
+      if (provider === 'steam' && isSteamAccountId(id)) return `https://steamcommunity.com/profiles/${encodeURIComponent(id)}`;
+      if (provider === 'discord' && id) return `https://discord.com/users/${encodeURIComponent(id)}`;
+      if (provider === 'google') return 'https://www.google.com/account/about/';
+      return '';
+    }
+
+    function providerFaviconLink(provider, url = '', title = '') {
+      const safeProvider = String(provider || 'account').toLowerCase();
+      const label = title || providerName(safeProvider);
+      const favicon = providerFaviconUrl(safeProvider);
+      const content = `<img class="social-favicon" src="${escapeHtml(favicon)}" alt="${escapeHtml(label)}" loading="lazy">`;
+      if (!url) {
+        return `<span class="social-favicon-link" title="${escapeHtml(label)}">${content}</span>`;
+      }
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="social-favicon-link" title="${escapeHtml(label)}">${content}</a>`;
+    }
+
     function getSessionToken() {
       return localStorage.getItem('crabcoin_token');
     }
@@ -7056,7 +7137,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'furry', 'wiki', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'furry', 'wiki', 'info', 'profiles']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -7097,6 +7178,29 @@
       });
     }
 
+    function capturePageScroll() {
+      const selfScroll = { x: window.scrollX || 0, y: window.scrollY || 0 };
+      let topScroll = null;
+      try {
+        if (window.top && window.top !== window) {
+          topScroll = { x: window.top.scrollX || 0, y: window.top.scrollY || 0 };
+        }
+      } catch (e) {}
+      return () => requestAnimationFrame(() => {
+        window.scrollTo(selfScroll.x, selfScroll.y);
+        if (topScroll) {
+          try { window.top.scrollTo(topScroll.x, topScroll.y); } catch (e) {}
+        }
+      });
+    }
+
+    function scrollWidgetToElement(element) {
+      const scroller = document.getElementById('dynamicContent');
+      if (!scroller || !element) return;
+      const nextTop = Math.max(0, element.offsetTop - scroller.offsetTop - 8);
+      scroller.scrollTo({ top: nextTop, left: 0, behavior: 'smooth' });
+    }
+
     function hasLinkedProvider(provider) {
       return (currentUser?.identities || []).some(identity => identity.provider === provider);
     }
@@ -7105,24 +7209,41 @@
       return identity?.username || providerName(identity?.provider);
     }
 
+    function hardenAutocomplete(root = document) {
+      const signInAutocomplete = {
+        localLoginInput: 'username',
+        localPasswordInput: 'current-password'
+      };
+      root.querySelectorAll?.('input, textarea').forEach(input => {
+        const mode = signInAutocomplete[input.id] || 'off';
+        input.setAttribute('autocomplete', mode);
+        if (mode === 'off') {
+          input.setAttribute('autocapitalize', 'off');
+          input.setAttribute('spellcheck', 'false');
+        }
+      });
+    }
+
     function publicAccountLink(accountId) {
       const id = String(accountId || '');
-      if (!id) return 'Illicit profile';
+      if (!id) return '';
       if (isSteamAccountId(id)) {
-        return `<a href="https://steamcommunity.com/profiles/${escapeHtml(id)}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(id)}</a>`;
+        return providerFaviconLink('steam', `https://steamcommunity.com/profiles/${encodeURIComponent(id)}`, 'Steam');
       }
-      return `<span class="b1-steam-link">${escapeHtml(publicAccountLabel(id))}</span>`;
+      if (id.startsWith('discord:')) return providerFaviconLink('discord', providerProfileUrl('discord', id.slice('discord:'.length)), 'Discord');
+      if (id.startsWith('google:')) return providerFaviconLink('google', providerProfileUrl('google', id.slice('google:'.length)), 'Google');
+      return '';
     }
 
     function publicIdentityLinks(identities, fallbackAccountId) {
-      const links = (Array.isArray(identities) ? identities : []).map(identity => {
+      const identityList = Array.isArray(identities) ? identities : [];
+      const links = identityList.map(identity => {
         const provider = identity.provider;
         const name = identity.username || providerName(provider);
-        const url = identity.profile_url || identity.profileUrl || '';
-        if (url) return `<a href="${escapeHtml(url)}" target="_blank" class="b1-steam-link">${escapeHtml(providerName(provider))}</a>`;
-        return `<span class="b1-steam-link">${escapeHtml(providerName(provider))}: ${escapeHtml(name)}</span>`;
-      });
-      return links.length ? links.join('<br>') : publicAccountLink(fallbackAccountId);
+        const url = providerProfileUrl(provider, identity.provider_user_id || identity.providerUserId, identity.profile_url || identity.profileUrl || '');
+        return providerFaviconLink(provider, url, `${providerName(provider)}${name ? ': ' + name : ''}`);
+      }).filter(Boolean);
+      return links.length ? `<span class="social-link-row">${links.join('')}</span>` : '';
     }
 
     function escapeHtml(str) {
@@ -9016,6 +9137,8 @@
           const identity = currentUser.identities.find(item => item.provider === provider && item.providerUserId === providerUserId);
           if (identity) identity.displayOnProfile = display;
         }
+        loadLeaderboard?.();
+        if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
         showToast('Linked account visibility updated.', 'success');
       } catch (err) {
         showToast(err.message || 'Could not update linked account.', 'warning');
@@ -9065,6 +9188,7 @@
         const logoutBtn = document.getElementById('logoutFromModal');
         if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
         document.getElementById('saveAccountCredentialsBtn')?.addEventListener('click', saveAccountCredentials);
+        hardenAutocomplete(container);
         container.querySelectorAll('[data-link-provider]').forEach(btn => {
           btn.addEventListener('click', () => linkAuthProvider(btn.getAttribute('data-link-provider')));
         });
@@ -9106,6 +9230,7 @@
         document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
+        hardenAutocomplete(container);
       }
     }
 
@@ -9429,14 +9554,9 @@
         showToast(`Happy birthday, ${currentUser.username || 'Steam User'}!`, 'success');
         confettiBurst();
       }
-      const profileProviderLabel = linkedSteamId ? 'Steam' : providerName(currentUser.provider);
-      const profileAccountHtml = linkedSteamId
-        ? `<a href="https://steamcommunity.com/profiles/${escapeHtml(linkedSteamId)}" target="_blank" class="b1-steam-link">${steamId64ToSteamId(linkedSteamId)}</a>`
-        : escapeHtml(currentUser.steamId || '');
       const visibleLinkedAccounts = (currentUser.identities || []).filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local');
+      const accountLinksHtml = publicIdentityLinks(visibleLinkedAccounts, linkedSteamId || currentUser.steamId);
       const profileLinksHtml = [
-        linkedSteamId ? `<a href="https://steamcommunity.com/profiles/${escapeHtml(linkedSteamId)}" target="_blank" class="b1-steam-link">Steam</a>` : '',
-        ...visibleLinkedAccounts.filter(identity => identity.provider !== 'steam').map(identity => `${escapeHtml(providerName(identity.provider))}: ${escapeHtml(identityDisplayName(identity))}`),
         userSettings.profileDiscord ? 'Discord: ' + escapeHtml(userSettings.profileDiscord) : '',
         userSettings.profileWebsite ? '<a href="' + escapeHtml(userSettings.profileWebsite) + '" target="_blank" class="b1-steam-link">Other Profile</a>' : ''
       ].filter(Boolean).join('<br>');
@@ -9457,8 +9577,8 @@
                 <div class="profile-value">${escapeHtml(currentUser.username || 'Steam User')}</div>
               </div>
               <div class="profile-info-card">
-                <div class="profile-label">${escapeHtml(profileProviderLabel)} ID</div>
-                <div class="profile-value">${profileAccountHtml}</div>
+                <div class="profile-label">Linked Accounts</div>
+                <div class="profile-value">${accountLinksHtml || escapeHtml(currentUser.loginUsername || currentUser.username || '')}</div>
               </div>
             </div>
             <div class="balance-card">
@@ -9529,7 +9649,7 @@
           return `
           <div class="leaderboard-item" data-leaderboard-index="${idx}" style="cursor:pointer;">
             <span class="leaderboard-rank">#${idx + 1}</span>
-            <span class="leaderboard-name">${escapeHtml(player.username) || 'Anonymous'} ${publicAccountLink(player.steam_id)}</span>
+            <span class="leaderboard-name">${escapeHtml(player.username) || 'Anonymous'} ${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
             <span class="leaderboard-balance">🪙 ${balance.toFixed(2)}</span>
             <span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${player.b1Count}</span>
           </div>
@@ -9590,12 +9710,21 @@
       return data;
     }
 
+    async function fetchPublicProfileByUsername(username) {
+      if (!username) throw new Error('Missing username');
+      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Profile unavailable');
+      return data;
+    }
+
     function publicProfileStatsGrid(player, stats = {}, inventory = []) {
       const poolGames = Number(stats.pool_games) || 0;
       const poolWins = Number(stats.pool_wins) || 0;
       const winRate = poolGames ? Math.round((poolWins / poolGames) * 100) : 0;
       const joinedAt = player.joined_at || player.created_at || player.joinedAt;
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
+      const bio = String(player.profile_bio || '').trim();
       const cards = [
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         [':B1:', formatProfileCoins(player.b1_count)],
@@ -9610,6 +9739,7 @@
         ['Idler Rank', `P${Number(stats.idler_prestige) || 0} / M${Number(stats.idler_mastery) || 0}`],
         ['Arcade Winnings', `🪙 ${formatProfileCoins(stats.arcade_winnings)}`]
       ];
+      if (bio) cards.splice(3, 0, ['Bio', bio]);
       return `<div class="public-profile-grid">${cards.map(([label, value]) => `<div class="public-profile-stat"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(value)}</div>`).join('')}</div>`;
     }
 
@@ -9751,12 +9881,18 @@
 
     async function openPublicProfile(player){
       const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent'); if (!panel || !player) return;
+      const restoreScroll = capturePageScroll();
       panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Fetching real inventory and Arcade stats.</div></div></div>';
+      restoreScroll();
       let profileData = null;
       try {
-        profileData = await fetchPublicProfileData(player.steam_id);
+        profileData = player.steam_id
+          ? await fetchPublicProfileData(player.steam_id)
+          : await fetchPublicProfileByUsername(player.profile_username || player.username);
       } catch (err) {
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
+        restoreScroll();
+        scrollWidgetToElement(panel);
         return;
       }
       const profilePlayer = { ...player, ...(profileData.player || {}) };
@@ -9774,8 +9910,26 @@
         if (!requireSignedIn('sending coins')) return;
         openSendCoinsModal();
         const input = document.getElementById('recipientSteamId');
-        if (input) input.value = profilePlayer.steam_id || e.currentTarget.getAttribute('data-send-player') || '';
+        if (input) input.value = profilePlayer.profile_username || profilePlayer.login_username || e.currentTarget.getAttribute('data-send-player') || profilePlayer.username || '';
       });
+      restoreScroll();
+      scrollWidgetToElement(panel);
+    }
+
+    async function openPublicProfileByUsername(username) {
+      const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent');
+      if (!panel || !username) return;
+      const restoreScroll = capturePageScroll();
+      panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Opening profile link.</div></div></div>';
+      restoreScroll();
+      try {
+        const profileData = await fetchPublicProfileByUsername(username);
+        await openPublicProfile(profileData.player || { username });
+      } catch (err) {
+        panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
+      }
+      restoreScroll();
+      scrollWidgetToElement(panel);
     }
 
     async function loadAllPlayers() {
@@ -9838,7 +9992,7 @@
     function renderPlayerList(players){
       const container = document.getElementById('allPlayersList'); if (!container) return;
       if (!players || players.length === 0) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">No players found.</div>'; return; }
-      container.innerHTML = players.map((player, idx) => { const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0; const b1Count = typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count) || 0; return `<div class="player-item" data-player-index="${idx}" style="cursor:pointer;"><span class="player-rank">#${idx + 1}</span><span class="player-name">${escapeHtml(player.username) || 'Anonymous'} ${publicAccountLink(player.steam_id)}</span><span class="player-balance">🪙 ${balance.toFixed(2)}</span><span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span></div>`; }).join('');
+      container.innerHTML = players.map((player, idx) => { const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0; const b1Count = typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count) || 0; return `<div class="player-item" data-player-index="${idx}" style="cursor:pointer;"><span class="player-rank">#${idx + 1}</span><span class="player-name">${escapeHtml(player.username) || 'Anonymous'} ${publicIdentityLinks(player.identities || [], player.steam_id)}</span><span class="player-balance">🪙 ${balance.toFixed(2)}</span><span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span></div>`; }).join('');
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(players[parseInt(row.getAttribute('data-player-index'), 10)]); }));
     }
 
@@ -9893,7 +10047,10 @@
         showToast('Enter a valid recipient and amount.', 'warning');
         return;
       }
-      if (currentUser?.steamId && recipient === currentUser.steamId) {
+      const selfUsernames = [currentUser?.profileUsername, currentUser?.loginUsername, currentUser?.username]
+        .filter(Boolean)
+        .map(value => String(value).trim().toLowerCase());
+      if (selfUsernames.includes(recipient.toLowerCase())) {
         showToast('You cannot send coins to yourself.', 'warning');
         return;
       }
@@ -9909,7 +10066,7 @@
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
-          body: JSON.stringify({ recipientSteamId: recipient, amount })
+          body: JSON.stringify({ username: recipient, amount })
         });
         const data = await res.json();
       if (res.ok) {
@@ -13327,6 +13484,7 @@
     }
 
     function switchTab(tabName) {
+      const restoreScroll = capturePageScroll();
       playSound('tab');
       if (!currentUser && requiresAccount(tabName)) {
         showToast('Sign in to access that section.', 'warning');
@@ -13405,6 +13563,7 @@
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
       resetWidgetScroll();
+      restoreScroll();
     }
 
     document.getElementById('tabNavigation').addEventListener('click', () => switchTab('navigation'));
@@ -13860,6 +14019,17 @@
     window.switchOmertaTab = switchTab;
     window.copyDonationWallet = copyDonationWallet;
 
+    function requestedProfileUsername() {
+      try {
+        const url = new URL(window.location.href);
+        const queryProfile = url.searchParams.get('profile') || url.searchParams.get('id') || url.searchParams.get('user');
+        if (queryProfile) return queryProfile.replace(/^@+/, '').trim();
+        const match = url.pathname.match(/\/(?:id|u|profile)\/([^/?#]+)/i);
+        if (match) return decodeURIComponent(match[1]).replace(/^@+/, '').trim();
+      } catch (e) {}
+      return '';
+    }
+
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
@@ -13873,9 +14043,11 @@
       }, 1000);
 
       initAudio();
-      const requestedTab = new URLSearchParams(window.location.search).get('tab') || window.location.hash.replace('#', '');
+      const requestedProfile = requestedProfileUsername();
+      const requestedTab = requestedProfile || new URLSearchParams(window.location.search).get('tab') || window.location.hash.replace('#', '');
       const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
-      switchTab(allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation');
+      switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation');
+      if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
       applySteamImageFallback();
       loadUserSettings();
       setupArcadeControls();
@@ -13884,6 +14056,7 @@
       renderInventory();
       renderItemWiki();
       renderAuction();
+      hardenAutocomplete();
       updateStatusBar();
 
       function handleMouseEnter(e) {
