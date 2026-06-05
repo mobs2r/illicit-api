@@ -927,6 +927,25 @@ async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
   }
 }
 
+async function fetchTextWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function rateLimit(key, windowMs = 1000, maxRequests = 5) {
   const now = Date.now();
   const record = rateLimits.get(key) || { count: 0, resetAt: now + windowMs };
@@ -1679,6 +1698,115 @@ function beginAuth(provider, options = {}) {
   };
 }
 
+async function beginSteamOpenId(req, res) {
+  if (!STEAM_CALLBACK_URL || !STEAM_REALM) {
+    return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: 'steam_not_configured' }));
+  }
+  const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
+  req.session.authReturnTo = safeReturnTo;
+  req.session.authLinkAccountId = null;
+  const finish = () => {
+    res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
+    const params = new URLSearchParams({
+      'openid.ns': 'http://specs.openid.net/auth/2.0',
+      'openid.mode': 'checkid_setup',
+      'openid.return_to': STEAM_CALLBACK_URL,
+      'openid.realm': STEAM_REALM,
+      'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
+      'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select'
+    });
+    return res.redirect(`https://steamcommunity.com/openid/login?${params.toString()}`);
+  };
+
+  if (!req.query.linkToken) return finish();
+  try {
+    const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    if (!linkAccountId) {
+      return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
+    }
+    req.session.authLinkAccountId = linkAccountId;
+    return finish();
+  } catch (err) {
+    return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
+  }
+}
+
+function firstQueryValue(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function verifySteamOpenId(query) {
+  const mode = String(firstQueryValue(query['openid.mode']) || '');
+  if (mode !== 'id_res') throw new Error('Invalid Steam OpenID mode');
+  const claimedId = String(firstQueryValue(query['openid.claimed_id']) || firstQueryValue(query['openid.identity']) || '');
+  const match = claimedId.match(/^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/);
+  if (!match) throw new Error('Invalid Steam claimed ID');
+
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (!key.startsWith('openid.')) continue;
+    const normalizedValue = firstQueryValue(value);
+    if (normalizedValue !== undefined && normalizedValue !== null) params.set(key, String(normalizedValue));
+  }
+  params.set('openid.mode', 'check_authentication');
+
+  const body = await fetchTextWithTimeout('https://steamcommunity.com/openid/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString()
+  }, 10000);
+  if (!/^is_valid\s*:\s*true\s*$/mi.test(body)) throw new Error('Steam OpenID validation failed');
+  return match[1];
+}
+
+function readXmlTag(xml, tagName) {
+  const pattern = new RegExp(`<${tagName}>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/${tagName}>`, 'i');
+  const match = String(xml || '').match(pattern);
+  return (match?.[1] ?? match?.[2] ?? '').trim() || null;
+}
+
+async function getSteamPublicProfile(steamId) {
+  try {
+    const xml = await fetchTextWithTimeout(`https://steamcommunity.com/profiles/${steamId}?xml=1`, {}, 8000);
+    return {
+      username: readXmlTag(xml, 'steamID') || 'Steam User',
+      avatar: readXmlTag(xml, 'avatarFull') || readXmlTag(xml, 'avatarMedium') || readXmlTag(xml, 'avatarIcon') || null
+    };
+  } catch (err) {
+    return { username: 'Steam User', avatar: null };
+  }
+}
+
+async function completeSteamOpenId(req, res) {
+  const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
+  if (!dbConnected) {
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
+  }
+
+  try {
+    const steamId = await verifySteamOpenId(req.query);
+    const profile = await getSteamPublicProfile(steamId);
+    const token = await saveAuthenticatedUser({
+      provider: 'steam',
+      providerUserId: steamId,
+      accountId: steamId,
+      username: profile.username || 'Steam User',
+      avatar: profile.avatar || null,
+      email: null
+    }, { linkAccountId: req.session.authLinkAccountId || null });
+    req.session.authReturnTo = null;
+    req.session.authLinkAccountId = null;
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    return res.redirect(redirectWithParams(returnTo, { token }));
+  } catch (error) {
+    req.session.authLinkAccountId = null;
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    console.error('steam openid login failed:', error.message, error.code ? `(${error.code})` : '');
+    return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
+  }
+}
+
 async function saveAuthenticatedUser(user, options = {}) {
   await ensureAuthSchemaReady();
   const client = await pool.connect();
@@ -1963,8 +2091,8 @@ app.patch('/api/me/identity-display', requireUser, async (req, res) => {
   }
 });
 
-app.get('/auth/steam', beginAuth('steam'));
-app.get('/auth/steam/callback', completeAuth('steam'));
+app.get('/auth/steam', beginSteamOpenId);
+app.get('/auth/steam/callback', completeSteamOpenId);
 app.get('/auth/google', beginAuth('google', { scope: ['profile', 'email'] }));
 app.get('/auth/google/callback', completeAuth('google'));
 app.get('/auth/discord', beginAuth('discord'));
@@ -4811,7 +4939,8 @@ app.get('/health', (req, res) => {
     tournaments: tournaments.size,
     websocket_clients: wss.clients.size,
     uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
-    steam_auth_configured: Boolean(STEAM_API_KEY && STEAM_CALLBACK_URL && STEAM_REALM),
+    steam_auth_configured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
+    steam_api_key_configured: Boolean(STEAM_API_KEY),
     session_secret_configured: Boolean(SESSION_SECRET),
     auth_providers: Array.from(authProviders),
     frontend_url: FRONTEND_URL
