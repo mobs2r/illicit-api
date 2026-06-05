@@ -727,6 +727,7 @@ passport.deserializeUser((obj, done) => done(null, obj));
 const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'local']);
 const SESSION_TTL_DAYS = 30;
+const SESSION_TOKEN_COOKIE = 'omerta_session_token';
 
 function missingAuthEnv(entries) {
   return entries.filter(entry => !entry.value).map(entry => entry.name);
@@ -1114,7 +1115,7 @@ function applyB1BonusAmount(amount, b1Bonus, extraMultiplier = 1) {
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
   if (header.startsWith('Bearer ')) return header.slice(7);
-  return req.query.token;
+  return req.query.token || readCookie(req, SESSION_TOKEN_COOKIE);
 }
 
 async function requireUser(req, res, next) {
@@ -1752,6 +1753,25 @@ function authReturnCookieOptions(includeMaxAge = true) {
   return options;
 }
 
+function authSessionCookieOptions(includeMaxAge = true) {
+  const options = {
+    httpOnly: true,
+    sameSite: 'none',
+    secure: process.env.NODE_ENV === 'production' || API_ORIGIN.startsWith('https://'),
+    path: '/'
+  };
+  if (includeMaxAge) options.maxAge = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
+  return options;
+}
+
+function setAuthSessionCookie(res, token) {
+  if (token) res.cookie(SESSION_TOKEN_COOKIE, token, authSessionCookieOptions());
+}
+
+function clearAuthSessionCookie(res) {
+  res.clearCookie(SESSION_TOKEN_COOKIE, authSessionCookieOptions(false));
+}
+
 function redirectWithParams(base, params) {
   const url = new URL(getSafeReturnTo(base));
   for (const [key, value] of Object.entries(params)) {
@@ -2125,6 +2145,7 @@ async function completeSteamOpenId(req, res) {
     req.session.authReturnTo = null;
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    setAuthSessionCookie(res, token);
     return res.redirect(redirectWithParams(returnTo, { token }));
   } catch (error) {
     req.session.authLinkAccountId = null;
@@ -2177,6 +2198,7 @@ function completeAuth(provider) {
         req.session.authReturnTo = null;
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        setAuthSessionCookie(res, token);
         return res.redirect(redirectWithParams(returnTo, { token }));
       } catch (error) {
         req.session.authLinkAccountId = null;
@@ -2191,6 +2213,15 @@ function completeAuth(provider) {
 app.get('/api/auth/config', (req, res) => {
   setNoStore(res);
   res.json(authConfigSnapshot());
+});
+
+app.get('/api/auth/session-token', async (req, res) => {
+  setNoStore(res);
+  const token = readCookie(req, SESSION_TOKEN_COOKIE);
+  if (!token || !dbConnected) return res.status(401).json({ error: 'No session token' });
+  const accountId = await getUserFromToken(token);
+  if (!accountId) return res.status(401).json({ error: 'Invalid session token' });
+  res.json({ success: true, token });
 });
 
 app.post('/api/auth/register', async (req, res) => {
@@ -2242,6 +2273,7 @@ app.post('/api/auth/register', async (req, res) => {
     });
     const token = await issueSessionToken(accountId, client);
     await client.query('COMMIT');
+    setAuthSessionCookie(res, token);
     res.json({ success: true, token });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -2286,6 +2318,7 @@ app.post('/api/auth/local', async (req, res) => {
     }
     await pool.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
     const token = await issueSessionToken(row.steam_id);
+    setAuthSessionCookie(res, token);
     res.json({ success: true, token });
   } catch (err) {
     res.status(500).json(authErrorResponse(err));
@@ -2610,6 +2643,7 @@ app.post('/api/logout', async (req, res) => {
   setNoStore(res);
   const token = getBearerToken(req);
   if (token && dbConnected) await pool.query('DELETE FROM web_sessions WHERE token = $1', [token]);
+  clearAuthSessionCookie(res);
   res.json({ success: true });
 });
 

@@ -9114,8 +9114,25 @@
       return `${clean.pathname}${clean.search}${clean.hash}`;
     }
 
+    function authCallbackParams() {
+      const hrefs = [window.location.href];
+      try {
+        if (window.parent && window.parent !== window) hrefs.push(window.parent.location.href);
+      } catch (e) {}
+      try {
+        if (window.top && window.top !== window) hrefs.push(window.top.location.href);
+      } catch (e) {}
+      for (const href of hrefs) {
+        try {
+          const params = new URL(href).searchParams;
+          if (params.get('token') || params.get('error')) return params;
+        } catch (e) {}
+      }
+      return new URLSearchParams(window.location.search);
+    }
+
     function handleSteamCallback() {
-      const params = new URLSearchParams(window.location.search);
+      const params = authCallbackParams();
       const token = params.get('token');
       const error = params.get('error');
       if (token) {
@@ -9133,8 +9150,25 @@
       }
     }
 
+    async function recoverApiSessionToken() {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/session-token`, {
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) return null;
+        localStorage.setItem('crabcoin_token', data.token);
+        sessionStorage.setItem('omerta_just_signed_in', '1');
+        return data.token;
+      } catch (err) {
+        return null;
+      }
+    }
+
     async function checkLoginStatus() {
-      const token = localStorage.getItem('crabcoin_token');
+      let token = localStorage.getItem('crabcoin_token');
+      if (!token) token = await recoverApiSessionToken();
       if (!token) {
         currentUser = null;
         updateSteamUI();
@@ -9145,7 +9179,7 @@
 
       let signedInUser = null;
       try {
-        const res = await fetch(`${API_BASE}/api/me?token=${encodeURIComponent(token)}`);
+        const res = await fetch(`${API_BASE}/api/me?token=${encodeURIComponent(token)}`, { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
           signedInUser = {
@@ -9200,6 +9234,7 @@
         try {
           await fetch(`${API_BASE}/api/logout`, {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Authorization': `Bearer ${token}` }
           });
         } catch (e) {}
@@ -13655,6 +13690,7 @@
         if (token) {
           await fetch(`${API_BASE}/api/logout`, {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Authorization': `Bearer ${token}` }
           });
         }
