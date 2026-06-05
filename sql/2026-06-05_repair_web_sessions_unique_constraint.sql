@@ -16,7 +16,7 @@ BEGIN
       AND c.relname = 'web_sessions'
       AND con.contype = 'u'
       AND (
-        SELECT array_agg(a.attname ORDER BY a.attname)
+        SELECT array_agg(a.attname::text ORDER BY a.attname::text)
         FROM unnest(con.conkey) AS k(attnum)
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
       ) = ARRAY['steam_id']
@@ -34,7 +34,7 @@ BEGIN
       AND idx.indisunique
       AND NOT idx.indisprimary
       AND (
-        SELECT array_agg(a.attname ORDER BY a.attname)
+        SELECT array_agg(a.attname::text ORDER BY a.attname::text)
         FROM unnest(idx.indkey) AS k(attnum)
         JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
         WHERE k.attnum <> 0
