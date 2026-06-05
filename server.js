@@ -284,7 +284,28 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
         ADD COLUMN IF NOT EXISTS chaster_username text,
         ADD COLUMN IF NOT EXISTS chaster_profile_url text,
-        ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz;
+        ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS e621_username text,
+        ADD COLUMN IF NOT EXISTS e621_user_id text,
+        ADD COLUMN IF NOT EXISTS e621_profile_url text,
+        ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz;
+      CREATE TABLE IF NOT EXISTS auth_identities (
+        provider text NOT NULL,
+        provider_user_id text NOT NULL,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        username text,
+        avatar text,
+        email text,
+        last_login_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (provider, provider_user_id)
+      );
+      CREATE TABLE IF NOT EXISTS web_sessions (
+        token text PRIMARY KEY,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS idx_web_sessions_token_created_at ON web_sessions(token, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
       ALTER TABLE daily_spins
         ADD COLUMN IF NOT EXISTS spin_type text NOT NULL DEFAULT 'day',
         ADD COLUMN IF NOT EXISTS streak integer NOT NULL DEFAULT 0;
@@ -295,6 +316,7 @@ async function ensureArcadeEconomyTables() {
       ALTER TABLE user_inventory
         ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
         ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'legacy',
+        ADD COLUMN IF NOT EXISTS acquired_at timestamptz NOT NULL DEFAULT now(),
         ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
       ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_steam_id_item_id_key;
       CREATE TABLE IF NOT EXISTS user_loadout (
@@ -1233,12 +1255,34 @@ function getSafeReturnTo(value) {
   try {
     const parsed = new URL(value);
     if (!isAllowedOrigin(parsed.origin)) return fallback;
-    parsed.search = '';
-    parsed.hash = '';
+    parsed.searchParams.delete('token');
+    parsed.searchParams.delete('error');
     return parsed.toString().replace(/\/+$/, '');
   } catch (err) {
     return fallback;
   }
+}
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || '';
+  const prefix = `${name}=`;
+  const match = header.split(';').map(part => part.trim()).find(part => part.startsWith(prefix));
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match.slice(prefix.length));
+  } catch (err) {
+    return null;
+  }
+}
+
+function authReturnCookieOptions(includeMaxAge = true) {
+  const options = {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production'
+  };
+  if (includeMaxAge) options.maxAge = 10 * 60 * 1000;
+  return options;
 }
 
 function redirectWithParams(base, params) {
@@ -1254,7 +1298,9 @@ function beginAuth(provider, options = {}) {
     if (!authProviders.has(provider)) {
       return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: `${provider}_not_configured` }));
     }
-    req.session.authReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
+    const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
+    req.session.authReturnTo = safeReturnTo;
+    res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
     passport.authenticate(provider, options)(req, res, next);
   };
 }
@@ -1284,11 +1330,10 @@ async function saveAuthenticatedUser(user) {
   } catch (err) {
     console.warn(`auth identity save skipped: ${err.message}`);
   }
+  await pool.query('DELETE FROM web_sessions WHERE steam_id = $1 OR token = $2', [accountId, token]);
   await pool.query(
     `INSERT INTO web_sessions (token, steam_id, created_at)
-     VALUES ($1, $2, NOW())
-     ON CONFLICT (steam_id) DO UPDATE
-     SET token = $1, created_at = NOW()`,
+     VALUES ($1, $2, NOW())`,
     [token, accountId]
   );
   if (user.provider === 'steam') refreshAllEmotes(accountId);
@@ -1297,19 +1342,23 @@ async function saveAuthenticatedUser(user) {
 
 function completeAuth(provider) {
   return (req, res, next) => {
-    const returnTo = getSafeReturnTo(req.session.authReturnTo || FRONTEND_URL);
+    const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
     passport.authenticate(provider, { session: false }, async (err, user) => {
       if (err || !user) {
+        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'auth_failed' }));
       }
       if (!dbConnected) {
+        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
       }
       try {
         const token = await saveAuthenticatedUser(user);
         req.session.authReturnTo = null;
+        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { token }));
       } catch (error) {
+        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
       }
     })(req, res, next);
@@ -1334,7 +1383,13 @@ app.get('/api/me', async (req, res) => {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
 
   try {
-    const player = await pool.query('SELECT username, balance, avatar, is_admin, created_at, chaster_username, chaster_profile_url, chaster_linked_at FROM players WHERE steam_id = $1', [steamId]);
+    const player = await pool.query(`
+      SELECT username, balance, avatar, is_admin, created_at,
+             chaster_username, chaster_profile_url, chaster_linked_at,
+             e621_username, e621_user_id, e621_profile_url, e621_linked_at
+      FROM players
+      WHERE steam_id = $1
+    `, [steamId]);
     const provider = providerFromAccountId(steamId);
     res.json({
       steamId: steamId,
@@ -1347,6 +1402,12 @@ app.get('/api/me', async (req, res) => {
         username: player.rows[0]?.chaster_username || null,
         profileUrl: player.rows[0]?.chaster_profile_url || null,
         linkedAt: player.rows[0]?.chaster_linked_at || null
+      },
+      e621: {
+        username: player.rows[0]?.e621_username || null,
+        userId: player.rows[0]?.e621_user_id || null,
+        profileUrl: player.rows[0]?.e621_profile_url || null,
+        linkedAt: player.rows[0]?.e621_linked_at || null
       },
       provider,
       isSteam: provider === 'steam' && isValidSteamId(steamId)
@@ -1418,6 +1479,66 @@ app.delete('/api/me/chaster-link', requireUser, async (req, res) => {
   }
 });
 
+app.post('/api/me/e621-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`e621-link:${req.steamId}`, 15 * 60 * 1000, 5)) {
+    return res.status(429).json({ error: 'e621 link attempts are cooling down. Try again later.' });
+  }
+
+  const username = String(req.body.username || '').trim().replace(/^@+/, '').slice(0, 80);
+  const apiKey = String(req.body.apiKey || req.body.key || '').trim();
+  if (!/^[a-zA-Z0-9_-]{2,80}$/.test(username)) return res.status(400).json({ error: 'Enter a valid e621 username' });
+  if (apiKey.length < 12 || apiKey.length > 200) return res.status(400).json({ error: 'Enter a valid e621 API key' });
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const auth = Buffer.from(`${username}:${apiKey}`).toString('base64');
+    const verifyRes = await fetch('https://e621.net/users/me.json', {
+      signal: controller.signal,
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'User-Agent': 'IllicitPage/1.0 (by mobs2r on e621)'
+      }
+    });
+    const data = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok) throw new Error(data.message || `e621 returned HTTP ${verifyRes.status}`);
+
+    const identity = data.user || data;
+    const verifiedId = identity?.id ? String(identity.id) : '';
+    const verifiedName = String(identity?.name || '').trim();
+    if (!verifiedId || !verifiedName || verifiedName.toLowerCase() === 'anonymous') {
+      return res.status(400).json({ error: 'e621 did not verify that account' });
+    }
+
+    const profileUrl = `https://e621.net/users/${encodeURIComponent(verifiedId)}`;
+    await pool.query(
+      'UPDATE players SET e621_username = $1, e621_user_id = $2, e621_profile_url = $3, e621_linked_at = NOW() WHERE steam_id = $4',
+      [verifiedName, verifiedId, profileUrl, req.steamId]
+    );
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true, e621: { username: verifiedName, userId: verifiedId, profileUrl, linkedAt: new Date().toISOString() } });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Could not verify e621 account' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
+app.delete('/api/me/e621-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await pool.query(
+      'UPDATE players SET e621_username = NULL, e621_user_id = NULL, e621_profile_url = NULL, e621_linked_at = NULL WHERE steam_id = $1',
+      [req.steamId]
+    );
+    publicCache.delete(`profile:${req.steamId}`);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to unlink e621 profile' });
+  }
+});
+
 app.post('/api/logout', async (req, res) => {
   setNoStore(res);
   const token = getBearerToken(req);
@@ -1464,30 +1585,52 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const playerResult = await pool.query(`
-      SELECT steam_id, username, balance, avatar, b1_count, pool_elo, created_at,
-             profile_bio, profile_showcase_item, chaster_username, chaster_profile_url, chaster_linked_at
-      FROM players
-      WHERE steam_id = $1
-      LIMIT 1
-    `, [steamId]);
+    let playerResult;
+    try {
+      playerResult = await pool.query(`
+        SELECT steam_id, username, balance, avatar, b1_count, pool_elo, created_at,
+               profile_bio, profile_showcase_item
+        FROM players
+        WHERE steam_id = $1
+        LIMIT 1
+      `, [steamId]);
+    } catch (err) {
+      console.warn(`Public profile core fields fallback for ${steamId}: ${err.message}`);
+      playerResult = await pool.query(`
+        SELECT steam_id, username, balance, avatar, b1_count, created_at
+        FROM players
+        WHERE steam_id = $1
+        LIMIT 1
+      `, [steamId]);
+    }
     if (playerResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
     const player = playerResult.rows[0];
-    const [inventoryResult, loadoutResult, statsResult] = await Promise.all([
-      pool.query(`
+
+    const optionalRows = async (label, sql, params, fallback = []) => {
+      try {
+        const result = await pool.query(sql, params);
+        return result.rows;
+      } catch (err) {
+        console.warn(`Public profile ${label} skipped for ${steamId}: ${err.message}`);
+        return fallback;
+      }
+    };
+
+    const [inventoryRows, loadoutRows, statsRows] = await Promise.all([
+      optionalRows('inventory', `
         SELECT item_id, quantity, status, source, acquired_at, updated_at
         FROM user_inventory
         WHERE steam_id = $1 AND status = 'active' AND quantity > 0
         ORDER BY updated_at DESC
         LIMIT 120
       `, [steamId]),
-      pool.query(`
+      optionalRows('loadout', `
         SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id, updated_at
         FROM user_loadout
         WHERE steam_id = $1
         LIMIT 1
       `, [steamId]),
-      pool.query(`
+      optionalRows('stats', `
         SELECT
           COALESCE((SELECT SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS lifetime_credits,
           COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_win' THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
@@ -1501,7 +1644,17 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins
         FROM players p
         WHERE p.steam_id = $1
-      `, [steamId])
+      `, [steamId], [{
+        lifetime_credits: 0,
+        pachinko_profit: 0,
+        pachinko_wagered: 0,
+        arcade_winnings: 0,
+        idler_clicks: 0,
+        idler_prestige: 0,
+        idler_mastery: 0,
+        pool_games: 0,
+        pool_wins: 0
+      }])
     ]);
 
     const payload = {
@@ -1514,22 +1667,17 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         pool_elo: parseInt(player.pool_elo, 10) || 1000,
         joined_at: player.created_at || null,
         profile_bio: player.profile_bio || '',
-        profile_showcase_item: player.profile_showcase_item || null,
-        chaster: player.chaster_username ? {
-          username: player.chaster_username,
-          profileUrl: player.chaster_profile_url,
-          linkedAt: player.chaster_linked_at
-        } : null
+        profile_showcase_item: player.profile_showcase_item || null
       },
-      inventory: inventoryResult.rows,
-      loadout: loadoutResult.rows[0] || {
+      inventory: inventoryRows,
+      loadout: loadoutRows[0] || {
         ball_item_id: 'clash',
         trail_item_id: 'none',
         cue_item_id: 'defaultCue',
         cue_ball_item_id: 'defaultCueBall',
         felt_item_id: 'greenFelt'
       },
-      stats: statsResult.rows[0] || {}
+      stats: statsRows[0] || {}
     };
     res.json(setCachedValue(cacheKey, payload, 45 * 1000));
   } catch (err) {
@@ -3086,8 +3234,8 @@ const userConnections = new Map();
 const PACHINKO_WIDTH = 520;
 const PACHINKO_HEIGHT = 360;
 const PACHINKO_BALL_RADIUS = 10;
-const PACHINKO_SLOT_COUNT = 9;
-const PACHINKO_SLOT_VALUES = Array.from({ length: PACHINKO_SLOT_COUNT }, (_, i) => 100 + Math.abs(i - 4) * 50);
+const PACHINKO_SLOT_COUNT = 10;
+const PACHINKO_SLOT_VALUES = [560, 0, 210, 135, 90, 90, 135, 210, 0, 560];
 const pachinkoClients = new Set();
 const pachinkoBalls = new Map();
 let pachinkoBallSeq = 1;
@@ -3145,6 +3293,44 @@ function makePachinkoPins() {
 }
 
 const pachinkoPins = makePachinkoPins();
+
+function pachinkoSlotCenter(slot, width = PACHINKO_WIDTH) {
+  const slotW = width / PACHINKO_SLOT_COUNT;
+  return slot * slotW + slotW / 2;
+}
+
+function pachinkoSlotSafeX(slot, width = PACHINKO_WIDTH, radius = PACHINKO_BALL_RADIUS) {
+  const slotW = width / PACHINKO_SLOT_COUNT;
+  const pad = Math.max(radius + 2, slotW * 0.18);
+  const min = slot * slotW + pad;
+  const max = (slot + 1) * slotW - pad;
+  return min + Math.random() * Math.max(1, max - min);
+}
+
+function choosePachinkoTargetSlot() {
+  const weights = [1.2, 3, 4.5, 7, 12, 12, 9, 4.5, 3, 1.2];
+  const total = weights.reduce((sum, value) => sum + value, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return i;
+  }
+  return weights.length - 1;
+}
+
+function guidePachinkoServerBall(ball) {
+  if (!Number.isInteger(ball.targetSlot)) {
+    ball.targetSlot = choosePachinkoTargetSlot();
+    ball.targetX = pachinkoSlotSafeX(ball.targetSlot);
+  }
+  const slotTop = PACHINKO_HEIGHT - 44;
+  if (ball.y < slotTop - 78 || ball.scored) return;
+  const targetX = Number.isFinite(Number(ball.targetX)) ? Number(ball.targetX) : pachinkoSlotCenter(ball.targetSlot);
+  const progress = Math.max(0, Math.min(1, (ball.y - (slotTop - 78)) / 86));
+  ball.vx += (targetX - ball.x) * (0.010 + progress * 0.036);
+  ball.vx *= 0.94 - progress * 0.10;
+  if (ball.y > slotTop - 4) ball.x = Math.max(targetX - 12, Math.min(targetX + 12, ball.x));
+}
 
 function pachinkoSnapshot() {
   const now = Date.now();
@@ -3368,6 +3554,11 @@ async function createPachinkoBall(ws, data) {
 
   for (let i = 0; i < count; i++) {
     const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
+    const targetSlot = choosePachinkoTargetSlot();
+    const targetX = pachinkoSlotSafeX(targetSlot);
+    const spawnMin = PACHINKO_WIDTH * 0.14;
+    const spawnMax = PACHINKO_WIDTH * 0.86;
+    const spawnX = spawnMin + Math.random() * (spawnMax - spawnMin);
     pachinkoBalls.set(id, {
       id,
       owner: ws.steamId,
@@ -3375,11 +3566,13 @@ async function createPachinkoBall(ws, data) {
       itemId,
       trailName,
       bet,
-      x: PACHINKO_WIDTH / 2 + (Math.random() - 0.5) * 34,
-      y: 26 - i * 2,
-      vx: (Math.random() - 0.5) * 0.8,
-      vy: 0.2,
+      x: spawnX,
+      y: 18 + Math.random() * 34 - i * 1.5,
+      vx: (pachinkoSlotCenter(targetSlot) - spawnX) * 0.002 + (Math.random() - 0.5) * 0.9,
+      vy: 0.14 + Math.random() * 0.36,
       r: PACHINKO_BALL_RADIUS,
+      targetSlot,
+      targetX,
       rot: 0,
       trail: [],
       scored: false,
@@ -3430,9 +3623,12 @@ async function stepPachinkoServer() {
 
     if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * 0.82; }
     if (ball.x > PACHINKO_WIDTH - ball.r) { ball.x = PACHINKO_WIDTH - ball.r; ball.vx = -Math.abs(ball.vx) * 0.82; }
+    guidePachinkoServerBall(ball);
 
     if (!ball.scored && ball.y > canvasHeight - 48) {
-      const slot = Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor(ball.x / slotW)));
+      const slot = Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Number.isInteger(ball.targetSlot) ? ball.targetSlot : Math.floor(ball.x / slotW)));
+      ball.x = Number.isFinite(Number(ball.targetX)) ? Number(ball.targetX) : pachinkoSlotCenter(slot);
+      ball.vx = 0;
       const slotPoints = Math.floor(PACHINKO_SLOT_VALUES[slot] * Math.max(1, ball.bet || 1) / 100);
       ball.scored = true;
       awards.push({ id, steamId: ball.owner, score: slotPoints, slot });
