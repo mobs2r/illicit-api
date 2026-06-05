@@ -290,6 +290,10 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 7. Railway will redeploy on every push to the default branch.
 8. Run `supabase-schema.sql` against your database once to initialize all tables.
 
+Railway does not create secret variables from code. Add provider secrets in the Railway dashboard:
+`STEAM_API_KEY` (or `STEAM_WEB_API_KEY`), `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
+and `DISCORD_CLIENT_ID` + `DISCORD_CLIENT_SECRET`. The server also accepts the OAuth alias names listed above.
+
 ---
 
 ## Local Development

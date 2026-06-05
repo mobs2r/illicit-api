@@ -2429,6 +2429,17 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
   values.push(req.steamId);
 
   try {
+    if (updates.loginUsername || updates.email || updates.passwordHash) {
+      const authRow = await pool.query('SELECT password_hash FROM players WHERE steam_id = $1 LIMIT 1', [req.steamId]);
+      const existingPasswordHash = authRow.rows[0]?.password_hash || null;
+      if (existingPasswordHash) {
+        const currentPassword = String(req.body.currentPassword || '');
+        if (!currentPassword) return res.status(401).json({ error: 'Enter your current password before changing login credentials.' });
+        if (!verifyPassword(currentPassword, existingPasswordHash)) {
+          return res.status(401).json({ error: 'Current password is incorrect.' });
+        }
+      }
+    }
     if (updates.email) {
       const emailAccount = await findAccountByNormalizedEmail(pool, updates.emailNormalized, updates.email);
       if (emailAccount && emailAccount !== req.steamId) {
@@ -2469,7 +2480,8 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' });
-    res.status(500).json(authErrorResponse(err));
+    console.error('/api/me/credentials failed:', err.message, err.code ? `(${err.code})` : '');
+    res.status(500).json({ error: 'Could not update account', code: classifyAuthError(err) });
   }
 });
 

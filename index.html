@@ -1940,7 +1940,10 @@
     .directory-widget[data-theme="light"] {
       background: #FDFBF7;
       border-color: #2E7D32;
-      box-shadow: 0 10px 30px rgba(46, 125, 50, 0.18), 0 0 0 1px rgba(46, 125, 50, 0.18) inset;
+      box-shadow:
+        0 0 0 1px rgba(38, 166, 91, 0.42) inset,
+        0 0 18px rgba(57, 255, 20, 0.32),
+        0 14px 34px rgba(46, 125, 50, 0.22);
     }
 
     .directory-widget[data-theme="light"] .win-titlebar,
@@ -1990,6 +1993,19 @@
 
     .directory-widget[data-theme="light"] .section-item:hover {
       background: #E8F5E9;
+      box-shadow: inset 3px 0 0 #39FF14, 0 0 12px rgba(57, 255, 20, 0.2);
+    }
+
+    .directory-widget[data-theme="light"] .section-item:hover .item-name,
+    .directory-widget[data-theme="light"] .section-item:hover .item-status {
+      color: #0B6E1F;
+    }
+
+    .directory-widget[data-theme="light"] .item-hover-url {
+      background: #E9FFE8;
+      color: #0B6E1F;
+      border-color: #39FF14;
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.32);
     }
 
     .directory-widget[data-theme="light"] .tab,
@@ -2018,8 +2034,9 @@
     }
 
     .directory-widget[data-theme="light"] .zap-logo {
-      filter: brightness(0) saturate(100%) invert(42%) sepia(34%) saturate(967%) hue-rotate(78deg) brightness(82%) contrast(85%);
-      text-shadow: 0 0 4px rgba(46, 125, 50, 0.45);
+      color: #39FF14;
+      filter: drop-shadow(0 0 4px rgba(57, 255, 20, 0.95)) drop-shadow(0 0 10px rgba(57, 255, 20, 0.45));
+      text-shadow: 0 0 6px rgba(57, 255, 20, 0.95), 0 0 14px rgba(46, 125, 50, 0.55);
     }
 
     .directory-widget[data-theme="light"] .win-title,
@@ -7069,6 +7086,17 @@
       });
     }
 
+    function resetWidgetScroll() {
+      requestAnimationFrame(() => {
+        [document.getElementById('dynamicContent'), document.querySelector('.content-area')]
+          .filter(Boolean)
+          .forEach(el => {
+            if (typeof el.scrollTo === 'function') el.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+            else el.scrollTop = 0;
+          });
+      });
+    }
+
     function hasLinkedProvider(provider) {
       return (currentUser?.identities || []).some(identity => identity.provider === provider);
     }
@@ -8936,6 +8964,7 @@
       const username = document.getElementById('accountLoginUsername')?.value.trim();
       const email = document.getElementById('accountRecoveryEmail')?.value.trim();
       const password = document.getElementById('accountNewPassword')?.value || '';
+      const currentPassword = document.getElementById('accountCurrentPassword')?.value || '';
       const displayName = document.getElementById('accountDisplayName')?.value.trim();
       const payload = {};
       if (username) payload.username = username;
@@ -8944,6 +8973,15 @@
       if (password) {
         if (password.length < 10) return showToast('Password must be at least 10 characters.', 'warning');
         payload.password = password;
+      }
+      const sensitiveChange = Boolean(
+        password
+        || (username && username !== (currentUser.loginUsername || ''))
+        || (email && email !== (currentUser.email || ''))
+      );
+      if (currentUser.hasPassword && sensitiveChange) {
+        if (!currentPassword) return showToast('Enter your current password to change login credentials.', 'warning');
+        payload.currentPassword = currentPassword;
       }
       if (Object.keys(payload).length === 0) return showToast('Nothing to update.', 'warning');
       try {
@@ -8955,6 +8993,10 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not update account');
         showToast('Account credentials saved.', 'success');
+        const currentPasswordInput = document.getElementById('accountCurrentPassword');
+        const newPasswordInput = document.getElementById('accountNewPassword');
+        if (currentPasswordInput) currentPasswordInput.value = '';
+        if (newPasswordInput) newPasswordInput.value = '';
         await checkLoginStatus();
       } catch (err) {
         showToast(err.message || 'Could not update account.', 'warning');
@@ -9009,6 +9051,7 @@
               <input id="accountDisplayName" class="cbox-input" placeholder="Display name" value="${escapeHtml(currentUser.username || '')}">
               <input id="accountLoginUsername" class="cbox-input" placeholder="Login username" value="${escapeHtml(currentUser.loginUsername || '')}">
               <input id="accountRecoveryEmail" class="cbox-input" placeholder="Recovery email" value="${escapeHtml(currentUser.email || '')}">
+              ${currentUser.hasPassword ? '<input id="accountCurrentPassword" class="cbox-input" type="password" placeholder="Current password for credential changes">' : ''}
               <input id="accountNewPassword" class="cbox-input" type="password" placeholder="${currentUser.hasPassword ? 'New password' : 'Set password'}">
               <button class="link-cbox-btn" id="saveAccountCredentialsBtn">Save Account</button>
             </div>
@@ -9733,7 +9776,6 @@
         const input = document.getElementById('recipientSteamId');
         if (input) input.value = profilePlayer.steam_id || e.currentTarget.getAttribute('data-send-player') || '';
       });
-      panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
     async function loadAllPlayers() {
@@ -11347,7 +11389,8 @@
 
     function drawPachinkoTrail(ctx, ball, trailName = pachinkoTrail) {
       if (trailName === 'none' || !ball.trail.length) return;
-      const colors = trailPalette(trailName);
+      const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
+      const colors = trailName === 'zap' && lightTheme ? ['#39FF14', '#DFFF6A', '#00E676'] : trailPalette(trailName);
       const nonPride = ['zap', 'goldZap', 'smoke', 'beam', 'stardust', 'bubble', 'glitch'];
       if (!nonPride.includes(trailName)) {
         drawRibbonTrail(ctx, ball.trail, colors);
@@ -11357,7 +11400,7 @@
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        for (let pass = 0; pass < 2; pass++) {
+        for (let pass = 0; pass < 3; pass++) {
           ctx.beginPath();
           ball.trail.forEach((pos, idx) => {
             const jitter = trailName === 'glitch' && idx % 2 ? 4 : 0;
@@ -11365,22 +11408,28 @@
             else ctx.lineTo(pos.x + jitter, pos.y - jitter);
           });
           ctx.strokeStyle = trailName === 'glitch'
-            ? (pass ? 'rgba(220,31,255,0.95)' : 'rgba(0,255,163,0.5)')
-            : (pass ? 'rgba(255,255,255,0.95)' : 'rgba(102,204,255,0.48)');
-          ctx.lineWidth = pass ? 4 : 14;
+            ? (pass === 2 ? 'rgba(255,255,255,0.98)' : pass ? 'rgba(220,31,255,0.95)' : 'rgba(0,255,163,0.78)')
+            : (pass === 2 ? 'rgba(255,255,255,0.98)' : pass ? 'rgba(102,204,255,0.95)' : 'rgba(102,204,255,0.72)');
+          ctx.lineWidth = pass === 2 ? 3.2 : pass ? 6 : 18;
+          ctx.shadowColor = trailName === 'glitch' ? 'rgba(220,31,255,0.75)' : 'rgba(102,204,255,0.82)';
+          ctx.shadowBlur = pass ? 8 : 16;
           ctx.stroke();
         }
         ctx.restore();
         return;
       }
       ball.trail.forEach((pos, idx) => {
-        const alpha = Math.max(0.12, 1 - idx / ball.trail.length);
+        const alpha = Math.max(0.28, 1 - idx / ball.trail.length);
         ctx.save();
-        ctx.globalAlpha = alpha * (nonPride.includes(trailName) ? 1 : 0.86);
+        ctx.globalAlpha = Math.min(1, alpha * (nonPride.includes(trailName) ? 1.08 : 0.98));
         ctx.fillStyle = colors[idx % colors.length];
         if (trailName === 'zap' || trailName === 'goldZap') {
           ctx.strokeStyle = colors[idx % colors.length];
-          ctx.lineWidth = Math.max(2.2, 7 * alpha);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(3.2, 9.5 * alpha);
+          ctx.shadowColor = trailName === 'zap' && lightTheme ? 'rgba(57,255,20,0.92)' : 'rgba(255,215,0,0.82)';
+          ctx.shadowBlur = Math.max(5, 15 * alpha);
           ctx.beginPath();
           ctx.moveTo(pos.x - 8 * alpha, pos.y - 9 * alpha);
           ctx.lineTo(pos.x + 2 * alpha, pos.y - 2 * alpha);
@@ -11390,16 +11439,20 @@
         } else if (trailName === 'smoke') {
           const drift = Math.sin(idx * 1.7 + Date.now() / 280) * 5;
           ctx.fillStyle = colors[idx % colors.length];
+          ctx.shadowColor = 'rgba(210,210,210,0.38)';
+          ctx.shadowBlur = Math.max(3, 9 * alpha);
           ctx.beginPath();
-          ctx.arc(pos.x + drift, pos.y, Math.max(3, ball.r * alpha * 1.1), 0, Math.PI * 2);
+          ctx.arc(pos.x + drift, pos.y, Math.max(3.5, ball.r * alpha * 1.25), 0, Math.PI * 2);
           ctx.fill();
         } else if (trailName === 'bubble') {
           ctx.strokeStyle = colors[idx % colors.length];
-          ctx.lineWidth = Math.max(1, 2 * alpha);
+          ctx.lineWidth = Math.max(1.5, 3 * alpha);
+          ctx.shadowColor = 'rgba(121,231,255,0.75)';
+          ctx.shadowBlur = Math.max(4, 10 * alpha);
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, Math.max(3, ball.r * alpha * 0.95), 0, Math.PI * 2);
+          ctx.arc(pos.x, pos.y, Math.max(3.5, ball.r * alpha * 1.08), 0, Math.PI * 2);
           ctx.stroke();
-          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
           ctx.beginPath();
           ctx.arc(pos.x - 2, pos.y - 2, Math.max(1, 2 * alpha), 0, Math.PI * 2);
           ctx.fill();
@@ -11407,6 +11460,8 @@
           const spikes = 5;
           ctx.translate(pos.x, pos.y);
           ctx.rotate((Date.now() / 240 + idx) % Math.PI);
+          ctx.shadowColor = 'rgba(255,215,0,0.8)';
+          ctx.shadowBlur = Math.max(4, 12 * alpha);
           ctx.beginPath();
           for (let s = 0; s < spikes * 2; s++) {
             const r = s % 2 ? Math.max(1.5, 4 * alpha) : Math.max(3, 8 * alpha);
@@ -11419,8 +11474,10 @@
           ctx.closePath();
           ctx.fill();
         } else {
+          ctx.shadowColor = colors[idx % colors.length];
+          ctx.shadowBlur = Math.max(3, 8 * alpha);
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, Math.max(2, ball.r * alpha * 0.75), 0, Math.PI * 2);
+          ctx.arc(pos.x, pos.y, Math.max(2.6, ball.r * alpha * 0.9), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -11432,7 +11489,7 @@
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      const bandWidth = Math.max(1.4, 10 / colors.length);
+      const bandWidth = Math.max(1.9, 13 / colors.length);
       const center = (colors.length - 1) / 2;
       colors.forEach((color, band) => {
         ctx.beginPath();
@@ -11440,16 +11497,18 @@
           const prev = trail[Math.max(0, idx - 1)];
           const next = trail[Math.min(trail.length - 1, idx + 1)];
           const angle = Math.atan2(next.y - prev.y, next.x - prev.x) + Math.PI / 2;
-          const fade = Math.max(0.18, 1 - idx / trail.length);
+          const fade = Math.max(0.34, 1 - idx / trail.length);
           const offset = (band - center) * bandWidth;
           const x = pt.x + Math.cos(angle) * offset;
           const y = pt.y + Math.sin(angle) * offset + Math.sin(Date.now() / 180 + idx * 0.7) * 0.9;
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
-          ctx.globalAlpha = fade * 0.88;
+          ctx.globalAlpha = Math.min(1, fade * 0.98);
         });
         ctx.strokeStyle = color;
-        ctx.lineWidth = bandWidth + 0.45;
+        ctx.lineWidth = bandWidth + 0.9;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 7;
         ctx.stroke();
       });
       ctx.restore();
@@ -13169,7 +13228,10 @@
           document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minesPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
           btn.classList.add('active');
           document.getElementById(btn.getAttribute('data-mini-tab'))?.classList.add('active');
-          if (btn.getAttribute('data-mini-tab') === 'pachinkoPanel') initPachinko();
+          if (btn.getAttribute('data-mini-tab') === 'pachinkoPanel') {
+            initPachinko();
+            refreshPachinkoTheme();
+          }
           if (btn.getAttribute('data-mini-tab') === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
           if (btn.getAttribute('data-mini-tab') === 'poolPanel') renderPoolTable();
           if (btn.getAttribute('data-mini-tab') === 'minesPanel') updateMinesUI();
@@ -13334,6 +13396,7 @@
       if (tabName === 'games') {
         renderGames();
         initPachinko();
+        refreshPachinkoTheme();
       }
       if (tabName === 'profile') updateProfileUI();
       if (tabName === 'profiles') loadAllPlayers();
@@ -13341,6 +13404,7 @@
       if (tabName === 'inventory') renderInventory();
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
+      resetWidgetScroll();
     }
 
     document.getElementById('tabNavigation').addEventListener('click', () => switchTab('navigation'));
