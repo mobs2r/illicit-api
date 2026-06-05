@@ -72,15 +72,15 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
 | `SESSION_SECRET` | Recommended | Express session secret. If unset, the server derives a stable fallback from existing secrets |
-| `STEAM_API_KEY` | Optional | Steam Web API key for profile enrichment. Steam OpenID sign-in does not require it |
+| `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | Optional | Steam Web API key for profile enrichment. Steam OpenID sign-in does not require it |
 | `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
-| `GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID |
-| `GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret |
-| `GOOGLE_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/google/callback`; defaults from `API_BASE_URL` / Railway domain |
-| `DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
-| `DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
-| `DISCORD_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_ID` / `OAUTH_GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID |
+| `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_CLIENT_SECRET` / `OAUTH_GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret |
+| `GOOGLE_CALLBACK_URL` / `GOOGLE_CALLBACK` / `GOOGLE_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/google/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
+| `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
+| `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |

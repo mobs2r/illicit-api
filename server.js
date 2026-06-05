@@ -100,14 +100,28 @@ const {
   SUPABASE_DB_URL,
   POSTGRES_URL,
   DATABASE_SSL = 'true',
-  STEAM_API_KEY,
+  STEAM_API_KEY: STEAM_API_KEY_ENV,
+  STEAM_WEB_API_KEY,
+  STEAM_KEY,
   STEAM_CALLBACK_URL: STEAM_CALLBACK_URL_ENV,
   STEAM_REALM: STEAM_REALM_ENV,
-  GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET,
+  GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID_ENV,
+  GOOGLE_CLIENT_SECRET: GOOGLE_CLIENT_SECRET_ENV,
+  GOOGLE_OAUTH_CLIENT_ID,
+  GOOGLE_OAUTH_CLIENT_SECRET,
+  OAUTH_GOOGLE_CLIENT_ID,
+  OAUTH_GOOGLE_CLIENT_SECRET,
+  GOOGLE_CALLBACK,
+  GOOGLE_REDIRECT_URI,
   GOOGLE_CALLBACK_URL: GOOGLE_CALLBACK_URL_ENV,
-  DISCORD_CLIENT_ID,
-  DISCORD_CLIENT_SECRET,
+  DISCORD_CLIENT_ID: DISCORD_CLIENT_ID_ENV,
+  DISCORD_CLIENT_SECRET: DISCORD_CLIENT_SECRET_ENV,
+  DISCORD_OAUTH_CLIENT_ID,
+  DISCORD_OAUTH_CLIENT_SECRET,
+  OAUTH_DISCORD_CLIENT_ID,
+  OAUTH_DISCORD_CLIENT_SECRET,
+  DISCORD_CALLBACK,
+  DISCORD_REDIRECT_URI,
   DISCORD_CALLBACK_URL: DISCORD_CALLBACK_URL_ENV,
   API_BASE_URL,
   PUBLIC_API_URL,
@@ -120,11 +134,16 @@ const {
 } = process.env;
 
 const DATABASE_CONNECTION_URL = DATABASE_URL || SUPABASE_DB_URL || POSTGRES_URL;
+const STEAM_API_KEY = STEAM_API_KEY_ENV || STEAM_WEB_API_KEY || STEAM_KEY || '';
+const GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID_ENV || GOOGLE_OAUTH_CLIENT_ID || OAUTH_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET_ENV || GOOGLE_OAUTH_CLIENT_SECRET || OAUTH_GOOGLE_CLIENT_SECRET || '';
+const DISCORD_CLIENT_ID = DISCORD_CLIENT_ID_ENV || DISCORD_OAUTH_CLIENT_ID || OAUTH_DISCORD_CLIENT_ID || '';
+const DISCORD_CLIENT_SECRET = DISCORD_CLIENT_SECRET_ENV || DISCORD_OAUTH_CLIENT_SECRET || OAUTH_DISCORD_CLIENT_SECRET || '';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/callback`;
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
-const GOOGLE_CALLBACK_URL = GOOGLE_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/google/callback`;
-const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/discord/callback`;
+const GOOGLE_CALLBACK_URL = GOOGLE_CALLBACK_URL_ENV || GOOGLE_CALLBACK || GOOGLE_REDIRECT_URI || `${API_ORIGIN}/auth/google/callback`;
+const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || DISCORD_CALLBACK || DISCORD_REDIRECT_URI || `${API_ORIGIN}/auth/discord/callback`;
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -464,7 +483,14 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS password_hash text,
       ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
-      ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+      ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+      ADD COLUMN IF NOT EXISTS chaster_username text,
+      ADD COLUMN IF NOT EXISTS chaster_profile_url text,
+      ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS e621_username text,
+      ADD COLUMN IF NOT EXISTS e621_user_id text,
+      ADD COLUMN IF NOT EXISTS e621_profile_url text,
+      ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz;
     CREATE TABLE IF NOT EXISTS auth_identities (
       provider text NOT NULL,
       provider_user_id text NOT NULL,
@@ -733,14 +759,39 @@ function missingAuthEnv(entries) {
   return entries.filter(entry => !entry.value).map(entry => entry.name);
 }
 
+function missingAnyAuthEnv(label, entries) {
+  return entries.some(entry => entry.value) ? [] : [label];
+}
+
 function authConfigSnapshot() {
-  const googleMissing = missingAuthEnv([
-    { name: 'GOOGLE_CLIENT_ID', value: GOOGLE_CLIENT_ID },
-    { name: 'GOOGLE_CLIENT_SECRET', value: GOOGLE_CLIENT_SECRET }
-  ]);
-  const discordMissing = missingAuthEnv([
-    { name: 'DISCORD_CLIENT_ID', value: DISCORD_CLIENT_ID },
-    { name: 'DISCORD_CLIENT_SECRET', value: DISCORD_CLIENT_SECRET }
+  const googleMissing = [
+    ...missingAnyAuthEnv('GOOGLE_CLIENT_ID or GOOGLE_OAUTH_CLIENT_ID', [
+      { name: 'GOOGLE_CLIENT_ID', value: GOOGLE_CLIENT_ID_ENV },
+      { name: 'GOOGLE_OAUTH_CLIENT_ID', value: GOOGLE_OAUTH_CLIENT_ID },
+      { name: 'OAUTH_GOOGLE_CLIENT_ID', value: OAUTH_GOOGLE_CLIENT_ID }
+    ]),
+    ...missingAnyAuthEnv('GOOGLE_CLIENT_SECRET or GOOGLE_OAUTH_CLIENT_SECRET', [
+      { name: 'GOOGLE_CLIENT_SECRET', value: GOOGLE_CLIENT_SECRET_ENV },
+      { name: 'GOOGLE_OAUTH_CLIENT_SECRET', value: GOOGLE_OAUTH_CLIENT_SECRET },
+      { name: 'OAUTH_GOOGLE_CLIENT_SECRET', value: OAUTH_GOOGLE_CLIENT_SECRET }
+    ])
+  ];
+  const discordMissing = [
+    ...missingAnyAuthEnv('DISCORD_CLIENT_ID or DISCORD_OAUTH_CLIENT_ID', [
+      { name: 'DISCORD_CLIENT_ID', value: DISCORD_CLIENT_ID_ENV },
+      { name: 'DISCORD_OAUTH_CLIENT_ID', value: DISCORD_OAUTH_CLIENT_ID },
+      { name: 'OAUTH_DISCORD_CLIENT_ID', value: OAUTH_DISCORD_CLIENT_ID }
+    ]),
+    ...missingAnyAuthEnv('DISCORD_CLIENT_SECRET or DISCORD_OAUTH_CLIENT_SECRET', [
+      { name: 'DISCORD_CLIENT_SECRET', value: DISCORD_CLIENT_SECRET_ENV },
+      { name: 'DISCORD_OAUTH_CLIENT_SECRET', value: DISCORD_OAUTH_CLIENT_SECRET },
+      { name: 'OAUTH_DISCORD_CLIENT_SECRET', value: OAUTH_DISCORD_CLIENT_SECRET }
+    ])
+  ];
+  const steamMissing = missingAnyAuthEnv('STEAM_API_KEY or STEAM_WEB_API_KEY', [
+    { name: 'STEAM_API_KEY', value: STEAM_API_KEY_ENV },
+    { name: 'STEAM_WEB_API_KEY', value: STEAM_WEB_API_KEY },
+    { name: 'STEAM_KEY', value: STEAM_KEY }
   ]);
   return {
     providers: {
@@ -749,10 +800,7 @@ function authConfigSnapshot() {
         callbackUrl: STEAM_CALLBACK_URL,
         realm: STEAM_REALM,
         apiKeyConfigured: Boolean(STEAM_API_KEY),
-        missing: missingAuthEnv([
-          { name: 'STEAM_CALLBACK_URL', value: STEAM_CALLBACK_URL },
-          { name: 'STEAM_REALM', value: STEAM_REALM }
-        ])
+        missing: steamMissing
       },
       local: {
         enabled: true
@@ -1115,7 +1163,8 @@ function applyB1BonusAmount(amount, b1Bonus, extraMultiplier = 1) {
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
   if (header.startsWith('Bearer ')) return header.slice(7);
-  return req.query.token || readCookie(req, SESSION_TOKEN_COOKIE);
+  const queryToken = firstQueryValue(req.query.token);
+  return queryToken ? String(queryToken) : readCookie(req, SESSION_TOKEN_COOKIE);
 }
 
 async function requireUser(req, res, next) {
@@ -2097,11 +2146,9 @@ async function verifySteamOpenId(query) {
   }
   params.set('openid.mode', 'check_authentication');
 
-  const body = await fetchTextWithTimeout('https://steamcommunity.com/openid/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params.toString()
-  }, 10000);
+  const verifyUrl = new URL('https://steamcommunity.com/openid/login');
+  for (const [key, value] of params.entries()) verifyUrl.searchParams.set(key, value);
+  const body = await fetchTextWithTimeout(verifyUrl.toString(), { method: 'GET' }, 10000);
   if (!/^is_valid\s*:\s*true\s*$/mi.test(body)) throw new Error('Steam OpenID validation failed');
   return match[1];
 }
@@ -2146,7 +2193,7 @@ async function completeSteamOpenId(req, res) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
-    return res.redirect(redirectWithParams(returnTo, { token }));
+    return res.redirect(redirectWithParams(returnTo, { token, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -2199,7 +2246,8 @@ function completeAuth(provider) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         setAuthSessionCookie(res, token);
-        return res.redirect(redirectWithParams(returnTo, { token }));
+        const accountId = await getUserFromToken(token);
+        return res.redirect(redirectWithParams(returnTo, { token, accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -2470,10 +2518,11 @@ app.get('/api/me', async (req, res) => {
   const token = getBearerToken(req);
   if (!token) return res.status(401).json({ error: 'No token' });
 
-  const steamId = await getUserFromToken(token);
-  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
-
   try {
+    await ensureAuthSchemaReady();
+    const steamId = await getUserFromToken(token);
+    if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+
     const player = await pool.query(`
       SELECT username, balance, avatar, is_admin, created_at,
              login_username, email, password_hash,
@@ -2512,7 +2561,8 @@ app.get('/api/me', async (req, res) => {
       isSteam: !!steamLinkedId
     });
   } catch (err) {
-    res.status(500).json({ error: 'Database error' });
+    console.error('/api/me failed:', err.message, err.code ? `(${err.code})` : '');
+    res.status(500).json({ error: 'Could not load account', code: classifyAuthError(err) });
   }
 });
 
