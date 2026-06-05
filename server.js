@@ -283,6 +283,7 @@ async function ensureSessionTable() {
 ensureSessionTable();
 
 let authSchemaReadyPromise = null;
+let accountIdSchemaRepairStatus = { attempted: false, failed: [] };
 
 async function runOptionalAuthSchemaQuery(sql, label) {
   try {
@@ -292,7 +293,73 @@ async function runOptionalAuthSchemaQuery(sql, label) {
   }
 }
 
+const ACCOUNT_ID_COLUMNS = [
+  ['players', 'steam_id'],
+  ['auth_identities', 'provider_user_id'],
+  ['auth_identities', 'account_id'],
+  ['web_sessions', 'steam_id'],
+  ['user_settings', 'steam_id'],
+  ['user_inventory', 'steam_id'],
+  ['user_loadout', 'steam_id'],
+  ['daily_spins', 'steam_id'],
+  ['clicker_stats', 'steam_id'],
+  ['pool_matches', 'steam_id'],
+  ['user_activity_log', 'steam_id'],
+  ['trade_offers', 'from_user'],
+  ['trade_offers', 'to_user'],
+  ['auction_listings', 'seller_steam_id'],
+  ['auction_listings', 'buyer_steam_id'],
+  ['buy_orders', 'buyer_steam_id'],
+  ['buy_orders', 'seller_steam_id'],
+  ['transactions', 'steam_id'],
+  ['pachinko_scores', 'steam_id'],
+  ['player_emotes', 'steam_id'],
+  ['active_effects', 'steam_id'],
+  ['friends', 'steam_id'],
+  ['friends', 'friend_steam_id'],
+  ['user_daily_quests', 'steam_id'],
+  ['user_achievements', 'steam_id'],
+  ['lottery_tickets', 'steam_id'],
+  ['weekly_leaderboard', 'steam_id'],
+  ['tournament_participants', 'steam_id']
+];
+
+function sqlStringLiteral(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+async function widenAccountIdColumns() {
+  const failed = [];
+  for (const [tableName, columnName] of ACCOUNT_ID_COLUMNS) {
+    const label = `${tableName}.${columnName}`;
+    try {
+      await pool.query(`
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = ${sqlStringLiteral(tableName)}
+              AND column_name = ${sqlStringLiteral(columnName)}
+              AND data_type <> 'text'
+          ) THEN
+            EXECUTE 'ALTER TABLE ' || quote_ident(${sqlStringLiteral(tableName)}) ||
+                    ' ALTER COLUMN ' || quote_ident(${sqlStringLiteral(columnName)}) ||
+                    ' TYPE text USING ' || quote_ident(${sqlStringLiteral(columnName)}) || '::text';
+          END IF;
+        END $$;
+      `);
+    } catch (err) {
+      failed.push(label);
+      console.warn(`Account id column repair skipped (${label}): ${err.message}`);
+    }
+  }
+  accountIdSchemaRepairStatus = { attempted: true, failed };
+}
+
 async function prepareAuthSchema() {
+  await widenAccountIdColumns();
   await pool.query(`
     ALTER TABLE players
       ADD COLUMN IF NOT EXISTS login_username text,
@@ -4942,6 +5009,10 @@ app.get('/health', (req, res) => {
     steam_auth_configured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
     steam_api_key_configured: Boolean(STEAM_API_KEY),
     session_secret_configured: Boolean(SESSION_SECRET),
+    account_id_schema_repair: {
+      attempted: accountIdSchemaRepairStatus.attempted,
+      failed_columns: accountIdSchemaRepairStatus.failed.length
+    },
     auth_providers: Array.from(authProviders),
     frontend_url: FRONTEND_URL
   });
