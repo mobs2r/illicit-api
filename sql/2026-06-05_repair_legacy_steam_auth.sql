@@ -2,6 +2,7 @@
 -- Run this after 2026-06-05_account_linking_credentials.sql if Steam login still redirects with login_failed.
 
 -- Ensure every 17-digit Steam player has a matching Steam identity row.
+-- Existing identities are left alone unless they point at a deleted/nonexistent account.
 INSERT INTO auth_identities (
   provider,
   provider_user_id,
@@ -27,14 +28,13 @@ SELECT
   COALESCE(p.last_login_at, now())
 FROM players p
 WHERE p.steam_id ~ '^[0-9]{17}$'
-ON CONFLICT (provider, provider_user_id) DO UPDATE
-SET
-  account_id = EXCLUDED.account_id,
-  username = COALESCE(NULLIF(auth_identities.username, ''), EXCLUDED.username),
-  avatar = COALESCE(auth_identities.avatar, EXCLUDED.avatar),
-  email = COALESCE(auth_identities.email, EXCLUDED.email),
-  email_normalized = COALESCE(auth_identities.email_normalized, EXCLUDED.email_normalized),
-  last_login_at = now();
+  AND NOT EXISTS (
+    SELECT 1
+    FROM auth_identities ai
+    WHERE ai.provider = 'steam'
+      AND ai.provider_user_id = p.steam_id
+  )
+ON CONFLICT (provider, provider_user_id) DO NOTHING;
 
 -- If a Steam identity points at a deleted/nonexistent account, point it back to its Steam player row.
 UPDATE auth_identities ai

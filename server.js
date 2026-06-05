@@ -293,6 +293,55 @@ async function runOptionalAuthSchemaQuery(sql, label) {
   }
 }
 
+async function repairLegacySteamIdentities() {
+  await pool.query(`
+    INSERT INTO auth_identities (
+      provider,
+      provider_user_id,
+      account_id,
+      username,
+      avatar,
+      email,
+      email_normalized,
+      display_on_profile,
+      linked_at,
+      last_login_at
+    )
+    SELECT
+      'steam',
+      p.steam_id,
+      p.steam_id,
+      COALESCE(NULLIF(p.username, ''), 'Steam User'),
+      p.avatar,
+      p.email,
+      p.email_normalized,
+      true,
+      COALESCE(p.created_at, now()),
+      COALESCE(p.last_login_at, now())
+    FROM players p
+    WHERE p.steam_id ~ '^[0-9]{17}$'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM auth_identities ai
+        WHERE ai.provider = 'steam'
+          AND ai.provider_user_id = p.steam_id
+      )
+    ON CONFLICT (provider, provider_user_id) DO NOTHING;
+
+    UPDATE auth_identities ai
+    SET account_id = ai.provider_user_id,
+        last_login_at = now()
+    WHERE ai.provider = 'steam'
+      AND ai.provider_user_id ~ '^[0-9]{17}$'
+      AND NOT EXISTS (
+        SELECT 1 FROM players p WHERE p.steam_id = ai.account_id
+      )
+      AND EXISTS (
+        SELECT 1 FROM players p WHERE p.steam_id = ai.provider_user_id
+      );
+  `);
+}
+
 const ACCOUNT_ID_COLUMNS = [
   ['players', 'steam_id'],
   ['auth_identities', 'provider_user_id'],
@@ -362,6 +411,7 @@ async function prepareAuthSchema() {
   await widenAccountIdColumns();
   await pool.query(`
     ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
       ADD COLUMN IF NOT EXISTS login_username_normalized text,
       ADD COLUMN IF NOT EXISTS email text,
@@ -416,6 +466,7 @@ async function prepareAuthSchema() {
     'CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL',
     'identity email lookup'
   );
+  await repairLegacySteamIdentities();
 }
 
 async function ensureAuthSchemaReady() {
@@ -1661,9 +1712,13 @@ function redirectWithParams(base, params) {
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
   const message = String(error.message || '');
+  const constraint = String(error.constraint || '');
+  const detail = String(error.detail || '');
+  const conflictText = `${constraint} ${detail} ${message}`;
   if (error.code === '22001') return 'account_id_schema_too_short';
   if (error.code === '23503') return 'auth_reference_failed';
-  if (error.code === '23505') return 'identity_already_linked';
+  if (error.code === '23505' && /auth_identities|provider_user_id|provider/i.test(conflictText)) return 'identity_already_linked';
+  if (error.code === '23505') return 'auth_unique_conflict';
   if (/Steam OpenID validation|Invalid Steam/i.test(message)) return 'steam_validation_failed';
   if (/Auth schema/i.test(message)) return 'auth_schema_failed';
   return 'login_failed';
@@ -1679,6 +1734,9 @@ function authErrorResponse(error) {
   }
   if (code === 'identity_already_linked') {
     return { code, error: 'That external account is already linked to another account.' };
+  }
+  if (code === 'auth_unique_conflict') {
+    return { code, error: 'That account conflicts with an existing login record.' };
   }
   if (code === 'auth_reference_failed') {
     return { code, error: 'Auth identity could not attach to a player account.' };
@@ -1752,11 +1810,6 @@ async function resolveOAuthAccountId(client, user, options = {}) {
   const providerUserId = String(user.providerUserId || '');
   if (!provider || !providerUserId) throw new Error('Invalid identity');
 
-  if (options.linkAccountId) {
-    const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [options.linkAccountId]);
-    if (linkedAccount.rows.length > 0) return options.linkAccountId;
-  }
-
   const existingIdentity = await client.query(
     `SELECT ai.account_id, p.steam_id AS existing_player_id
      FROM auth_identities ai
@@ -1765,12 +1818,33 @@ async function resolveOAuthAccountId(client, user, options = {}) {
      LIMIT 1`,
     [provider, providerUserId]
   );
-  if (existingIdentity.rows[0]?.existing_player_id) return existingIdentity.rows[0].account_id;
+  if (existingIdentity.rows[0]?.existing_player_id) {
+    if (options.linkAccountId && existingIdentity.rows[0].account_id !== options.linkAccountId) {
+      console.warn(`${provider} identity ${providerUserId} already belongs to ${existingIdentity.rows[0].account_id}; signing into that account instead of relinking to ${options.linkAccountId}.`);
+    }
+    return existingIdentity.rows[0].account_id;
+  }
+  if (provider === 'steam' && isValidSteamId(providerUserId)) {
+    const steamPlayer = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [providerUserId]);
+    if (steamPlayer.rows.length > 0) {
+      if (existingIdentity.rows[0]?.account_id && existingIdentity.rows[0].account_id !== providerUserId) {
+        console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
+      } else if (options.linkAccountId && options.linkAccountId !== providerUserId) {
+        console.warn(`Steam ${providerUserId} has a legacy player row; signing into the Steam account instead of relinking to ${options.linkAccountId}.`);
+      }
+      return providerUserId;
+    }
+  }
   if (existingIdentity.rows[0]?.account_id && provider === 'steam' && isValidSteamId(providerUserId)) {
     console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
     return providerUserId;
   }
   if (existingIdentity.rows[0]?.account_id) return existingIdentity.rows[0].account_id;
+
+  if (options.linkAccountId) {
+    const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [options.linkAccountId]);
+    if (linkedAccount.rows.length > 0) return options.linkAccountId;
+  }
 
   const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
   if (emailAccount) return emailAccount;
