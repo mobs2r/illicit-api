@@ -37,6 +37,9 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 const startedAt = Date.now();
 const mainHtmlPath = path.join(__dirname, 'index.html');
+const manifestPath = path.join(__dirname, 'manifest.webmanifest');
+const serviceWorkerPath = path.join(__dirname, 'sw.js');
+const omertaIconPath = path.join(__dirname, 'omerta-icon.svg');
 
 function sendFrontendMissingPage(res) {
   res.status(503).type('html').send(`<!DOCTYPE html>
@@ -210,6 +213,8 @@ app.use((req, res, next) => {
     "img-src 'self' data: https:",
     "connect-src 'self' https: wss:",
     "font-src 'self' data:",
+    "manifest-src 'self'",
+    "worker-src 'self'",
     "frame-ancestors 'self' https://illicit.page https://www.illicit.page https://resupply.locker https://www.resupply.locker https://mmm.page https://*.mmm.page"
   ].join('; '));
   res.setHeader('X-Request-Id', crypto.randomUUID());
@@ -489,10 +494,20 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS chaster_username text,
       ADD COLUMN IF NOT EXISTS chaster_profile_url text,
       ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS chaster_display_on_profile boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS e621_username text,
       ADD COLUMN IF NOT EXISTS e621_user_id text,
       ADD COLUMN IF NOT EXISTS e621_profile_url text,
-      ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz;
+      ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS e621_display_on_profile boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS lovense_username text,
+      ADD COLUMN IF NOT EXISTS lovense_profile_url text,
+      ADD COLUMN IF NOT EXISTS lovense_linked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS lovense_display_on_profile boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS pishock_username text,
+      ADD COLUMN IF NOT EXISTS pishock_profile_url text,
+      ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
     CREATE TABLE IF NOT EXISTS auth_identities (
       provider text NOT NULL,
       provider_user_id text NOT NULL,
@@ -585,10 +600,20 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS chaster_username text,
         ADD COLUMN IF NOT EXISTS chaster_profile_url text,
         ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS chaster_display_on_profile boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS e621_username text,
         ADD COLUMN IF NOT EXISTS e621_user_id text,
         ADD COLUMN IF NOT EXISTS e621_profile_url text,
-        ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz;
+        ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS e621_display_on_profile boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS lovense_username text,
+        ADD COLUMN IF NOT EXISTS lovense_profile_url text,
+        ADD COLUMN IF NOT EXISTS lovense_linked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS lovense_display_on_profile boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS pishock_username text,
+        ADD COLUMN IF NOT EXISTS pishock_profile_url text,
+        ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
       CREATE TABLE IF NOT EXISTS auth_identities (
         provider text NOT NULL,
         provider_user_id text NOT NULL,
@@ -754,6 +779,13 @@ passport.deserializeUser((obj, done) => done(null, obj));
 
 const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'local']);
+const ADULT_CONNECTION_PROVIDERS = new Set(['chaster', 'e621', 'lovense', 'pishock']);
+const ADULT_CONNECTION_DISPLAY_COLUMNS = {
+  chaster: 'chaster_display_on_profile',
+  e621: 'e621_display_on_profile',
+  lovense: 'lovense_display_on_profile',
+  pishock: 'pishock_display_on_profile'
+};
 const SESSION_TTL_DAYS = 30;
 const SESSION_TOKEN_COOKIE = 'omerta_session_token';
 
@@ -1002,6 +1034,24 @@ function normalizeProvider(provider) {
   return AUTH_PROVIDER_NAMES.has(value) ? value : null;
 }
 
+function normalizeAdultConnectionProvider(provider) {
+  const value = String(provider || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return ADULT_CONNECTION_PROVIDERS.has(value) ? value : null;
+}
+
+function wantsAdultPublicConnections(req) {
+  const raw = String(req?.query?.adult || req?.query?.adultConnections || '').trim().toLowerCase();
+  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+}
+
+function clearPublicProfileCache(accountId) {
+  const id = String(accountId || '');
+  if (!id) return;
+  publicCache.delete(`profile:${id}`);
+  publicCache.delete(`profile:${id}:sfw`);
+  publicCache.delete(`profile:${id}:adult`);
+}
+
 function normalizeLoginUsername(username) {
   return String(username || '').trim().toLowerCase();
 }
@@ -1080,7 +1130,7 @@ function sanitizeUserSettings(value) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'avatarSource')) {
-    settings.avatarSource = ['steam', 'gravatar', 'custom'].includes(raw.avatarSource) ? raw.avatarSource : 'steam';
+    settings.avatarSource = ['steam', 'discord', 'google', 'gravatar', 'custom'].includes(raw.avatarSource) ? raw.avatarSource : 'steam';
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
     settings.theme = raw.theme === 'light' ? 'light' : 'dark';
@@ -1089,6 +1139,29 @@ function sanitizeUserSettings(value) {
     settings.profileShowcaseItem = cleanItemId(raw.profileShowcaseItem) || 'clash';
   }
   return settings;
+}
+
+async function resolveProfileAvatarFromSettings(accountId, settings) {
+  if (!Object.prototype.hasOwnProperty.call(settings, 'avatarSource')) return null;
+  const source = settings.avatarSource;
+  if (source === 'gravatar') {
+    const email = cleanEmail(settings.gravatarEmail || '');
+    if (!email) return null;
+    const hash = crypto.createHash('md5').update(email.trim().toLowerCase()).digest('hex');
+    return `https://www.gravatar.com/avatar/${hash}?s=128&d=identicon`;
+  }
+  if (source === 'discord' || source === 'google' || source === 'steam') {
+    const result = await pool.query(
+      `SELECT avatar
+       FROM auth_identities
+       WHERE account_id = $1 AND provider = $2 AND avatar IS NOT NULL AND avatar <> ''
+       ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
+       LIMIT 1`,
+      [accountId, source]
+    );
+    return result.rows[0]?.avatar || null;
+  }
+  return null;
 }
 
 function hashPassword(password) {
@@ -1121,9 +1194,15 @@ function verifyPassword(password, storedHash) {
 function publicIdentityUrl(identity) {
   const provider = String(identity?.provider || '');
   const id = String(identity?.provider_user_id || '');
+  const explicitUrl = sanitizeProfileUrl(identity?.profile_url || identity?.profileUrl || '');
+  if (explicitUrl) return explicitUrl;
   if (provider === 'steam' && isValidSteamId(id)) return `https://steamcommunity.com/profiles/${id}`;
   if (provider === 'discord') return `https://discord.com/users/${encodeURIComponent(id)}`;
   if (provider === 'google') return 'https://www.google.com/account/about/';
+  if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
+  if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
+  if (provider === 'lovense') return 'https://www.lovense.com/';
+  if (provider === 'pishock') return 'https://pishock.com/';
   return null;
 }
 
@@ -1138,7 +1217,81 @@ function publicIdentityPayload(identity) {
   };
 }
 
-async function loadPublicIdentitiesByAccountIds(accountIds) {
+function adultConnectionPayload(provider, row) {
+  if (provider === 'chaster') {
+    if (!row.chaster_username || row.chaster_display_on_profile === false) return null;
+    return publicIdentityPayload({
+      provider,
+      provider_user_id: row.chaster_username,
+      username: row.chaster_username,
+      profile_url: row.chaster_profile_url,
+      linked_at: row.chaster_linked_at
+    });
+  }
+  if (provider === 'e621') {
+    if (!row.e621_username || row.e621_display_on_profile === false) return null;
+    return publicIdentityPayload({
+      provider,
+      provider_user_id: row.e621_user_id || row.e621_username,
+      username: row.e621_username,
+      profile_url: row.e621_profile_url,
+      linked_at: row.e621_linked_at
+    });
+  }
+  if (provider === 'lovense') {
+    if (!row.lovense_username || row.lovense_display_on_profile === false) return null;
+    return publicIdentityPayload({
+      provider,
+      provider_user_id: row.lovense_username,
+      username: row.lovense_username,
+      profile_url: row.lovense_profile_url,
+      linked_at: row.lovense_linked_at
+    });
+  }
+  if (provider === 'pishock') {
+    if (!row.pishock_username || row.pishock_display_on_profile === false) return null;
+    return publicIdentityPayload({
+      provider,
+      provider_user_id: row.pishock_username,
+      username: row.pishock_username,
+      profile_url: row.pishock_profile_url,
+      linked_at: row.pishock_linked_at
+    });
+  }
+  return null;
+}
+
+async function loadPublicAdultConnectionsByAccountIds(accountIds) {
+  const ids = [...new Set((accountIds || []).filter(Boolean))];
+  const empty = new Map(ids.map(id => [id, []]));
+  if (!ids.length || !dbConnected) return empty;
+  try {
+    const result = await pool.query(
+      `SELECT steam_id,
+              chaster_username, chaster_profile_url, chaster_linked_at, chaster_display_on_profile,
+              e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
+              lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
+              pishock_username, pishock_profile_url, pishock_linked_at, pishock_display_on_profile
+       FROM players
+       WHERE steam_id = ANY($1::text[])`,
+      [ids]
+    );
+    result.rows.forEach(row => {
+      const bucket = empty.get(row.steam_id);
+      if (!bucket) return;
+      ['chaster', 'e621', 'lovense', 'pishock'].forEach(provider => {
+        const payload = adultConnectionPayload(provider, row);
+        if (payload) bucket.push(payload);
+      });
+    });
+    return empty;
+  } catch (err) {
+    console.warn('Public adult connections skipped:', err.message);
+    return empty;
+  }
+}
+
+async function loadPublicIdentitiesByAccountIds(accountIds, includeAdultConnections = false) {
   const ids = [...new Set((accountIds || []).filter(Boolean))];
   if (!ids.length || !dbConnected) return new Map();
   try {
@@ -1156,6 +1309,13 @@ async function loadPublicIdentitiesByAccountIds(accountIds) {
       const bucket = byAccount.get(row.account_id);
       if (bucket) bucket.push(publicIdentityPayload(row));
     });
+    if (includeAdultConnections) {
+      const adultByAccount = await loadPublicAdultConnectionsByAccountIds(ids);
+      adultByAccount.forEach((connections, accountId) => {
+        const bucket = byAccount.get(accountId);
+        if (bucket && connections.length) bucket.push(...connections);
+      });
+    }
     return byAccount;
   } catch (err) {
     console.warn('Public identities skipped:', err.message);
@@ -2617,7 +2777,7 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
         [updates.loginUsername || updates.displayName || null, updates.email || null, updates.emailNormalized || null, req.steamId]
       );
     }
-    publicCache.delete(`profile:${req.steamId}`);
+    clearPublicProfileCache(req.steamId);
     res.json({ success: true });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' });
@@ -2650,7 +2810,7 @@ app.patch('/api/me/identity-display', requireUser, async (req, res) => {
       [display, req.steamId, provider, providerUserId]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Linked account not found' });
-    publicCache.delete(`profile:${req.steamId}`);
+    clearPublicProfileCache(req.steamId);
     invalidatePublicEconomyCache();
     res.json({ success: true });
   } catch (err) {
@@ -2680,8 +2840,10 @@ app.get('/api/me', async (req, res) => {
     const player = await pool.query(`
       SELECT username, balance, avatar, is_admin, created_at,
              login_username, email, password_hash,
-             chaster_username, chaster_profile_url, chaster_linked_at,
-             e621_username, e621_user_id, e621_profile_url, e621_linked_at
+             chaster_username, chaster_profile_url, chaster_linked_at, chaster_display_on_profile,
+             e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
+             lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
+             pishock_username, pishock_profile_url, pishock_linked_at, pishock_display_on_profile
       FROM players
       WHERE steam_id = $1
     `, [steamId]);
@@ -2704,13 +2866,27 @@ app.get('/api/me', async (req, res) => {
       chaster: {
         username: player.rows[0]?.chaster_username || null,
         profileUrl: player.rows[0]?.chaster_profile_url || null,
+        displayOnProfile: player.rows[0]?.chaster_display_on_profile !== false,
         linkedAt: player.rows[0]?.chaster_linked_at || null
       },
       e621: {
         username: player.rows[0]?.e621_username || null,
         userId: player.rows[0]?.e621_user_id || null,
         profileUrl: player.rows[0]?.e621_profile_url || null,
+        displayOnProfile: player.rows[0]?.e621_display_on_profile !== false,
         linkedAt: player.rows[0]?.e621_linked_at || null
+      },
+      lovense: {
+        username: player.rows[0]?.lovense_username || null,
+        profileUrl: player.rows[0]?.lovense_profile_url || null,
+        displayOnProfile: player.rows[0]?.lovense_display_on_profile !== false,
+        linkedAt: player.rows[0]?.lovense_linked_at || null
+      },
+      pishock: {
+        username: player.rows[0]?.pishock_username || null,
+        profileUrl: player.rows[0]?.pishock_profile_url || null,
+        displayOnProfile: player.rows[0]?.pishock_display_on_profile !== false,
+        linkedAt: player.rows[0]?.pishock_linked_at || null
       },
       provider,
       isSteam: !!steamLinkedId
@@ -2739,34 +2915,71 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
   }
 });
 
+function parseAdultProfileLink(provider, rawValue) {
+  const raw = String(rawValue || '').trim().slice(0, 240);
+  if (!raw) {
+    const err = new Error(`Enter a ${provider} username or profile URL`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const config = {
+    chaster: { domain: 'chaster.app', baseUrl: 'https://chaster.app/user/' },
+    lovense: { domain: 'lovense.com', baseUrl: 'https://www.lovense.com/' },
+    pishock: { domain: 'pishock.com', baseUrl: 'https://pishock.com/' }
+  }[provider];
+  if (!config) {
+    const err = new Error('Unsupported profile connection');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let username = raw.replace(/^@+/, '');
+  let profileUrl = '';
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const host = parsed.hostname.toLowerCase();
+      if (host !== config.domain && !host.endsWith(`.${config.domain}`)) throw new Error();
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      username = decodeURIComponent(segments[segments.length - 1] || username).replace(/^@+/, '');
+      profileUrl = parsed.toString();
+    } catch (err) {
+      const friendly = provider === 'pishock' ? 'PiShock' : provider === 'lovense' ? 'Lovense' : 'Chaster';
+      const error = new Error(`Invalid ${friendly} profile URL`);
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  username = username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
+  if (username.length < 2) {
+    const friendly = provider === 'pishock' ? 'PiShock' : provider === 'lovense' ? 'Lovense' : 'Chaster';
+    const err = new Error(`Invalid ${friendly} username`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!profileUrl) {
+    profileUrl = provider === 'chaster'
+      ? `${config.baseUrl}${encodeURIComponent(username)}`
+      : config.baseUrl;
+  }
+  return { username, profileUrl };
+}
+
 app.post('/api/me/chaster-link', requireUser, async (req, res) => {
   setNoStore(res);
-  const raw = String(req.body.profileUrl || req.body.username || '').trim();
-  if (!raw) return res.status(400).json({ error: 'Enter a Chaster username or profile URL' });
-  let username = raw.replace(/^@+/, '');
-  let profileUrl = raw;
   try {
-    const parsed = raw.startsWith('http') ? new URL(raw) : new URL(`https://chaster.app/user/${encodeURIComponent(username)}`);
-    const host = parsed.hostname.toLowerCase();
-    if (!host.endsWith('chaster.app')) throw new Error('Only chaster.app profiles are supported');
-    const segments = parsed.pathname.split('/').filter(Boolean);
-    username = decodeURIComponent(segments[segments.length - 1] || username).replace(/^@+/, '');
-    profileUrl = `https://chaster.app/user/${encodeURIComponent(username)}`;
-  } catch (err) {
-    if (raw.startsWith('http')) return res.status(400).json({ error: 'Invalid Chaster profile URL' });
-    profileUrl = `https://chaster.app/user/${encodeURIComponent(username)}`;
-  }
-  username = username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
-  if (username.length < 2) return res.status(400).json({ error: 'Invalid Chaster username' });
-  try {
+    const { username, profileUrl } = parseAdultProfileLink('chaster', req.body.profileUrl || req.body.username);
     await pool.query(
-      'UPDATE players SET chaster_username = $1, chaster_profile_url = $2, chaster_linked_at = NOW() WHERE steam_id = $3',
+      'UPDATE players SET chaster_username = $1, chaster_profile_url = $2, chaster_linked_at = NOW(), chaster_display_on_profile = true WHERE steam_id = $3',
       [username, profileUrl, req.steamId]
     );
-    publicCache.delete(`profile:${req.steamId}`);
-    res.json({ success: true, chaster: { username, profileUrl, linkedAt: new Date().toISOString() } });
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, chaster: { username, profileUrl, displayOnProfile: true, linkedAt: new Date().toISOString() } });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to link Chaster profile' });
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Failed to link Chaster profile' });
   }
 });
 
@@ -2777,7 +2990,7 @@ app.delete('/api/me/chaster-link', requireUser, async (req, res) => {
       'UPDATE players SET chaster_username = NULL, chaster_profile_url = NULL, chaster_linked_at = NULL WHERE steam_id = $1',
       [req.steamId]
     );
-    publicCache.delete(`profile:${req.steamId}`);
+    clearPublicProfileCache(req.steamId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed to unlink Chaster profile' });
@@ -2818,11 +3031,11 @@ app.post('/api/me/e621-link', requireUser, async (req, res) => {
 
     const profileUrl = `https://e621.net/users/${encodeURIComponent(verifiedId)}`;
     await pool.query(
-      'UPDATE players SET e621_username = $1, e621_user_id = $2, e621_profile_url = $3, e621_linked_at = NOW() WHERE steam_id = $4',
+      'UPDATE players SET e621_username = $1, e621_user_id = $2, e621_profile_url = $3, e621_linked_at = NOW(), e621_display_on_profile = true WHERE steam_id = $4',
       [verifiedName, verifiedId, profileUrl, req.steamId]
     );
-    publicCache.delete(`profile:${req.steamId}`);
-    res.json({ success: true, e621: { username: verifiedName, userId: verifiedId, profileUrl, linkedAt: new Date().toISOString() } });
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, e621: { username: verifiedName, userId: verifiedId, profileUrl, displayOnProfile: true, linkedAt: new Date().toISOString() } });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Could not verify e621 account' });
   } finally {
@@ -2837,10 +3050,99 @@ app.delete('/api/me/e621-link', requireUser, async (req, res) => {
       'UPDATE players SET e621_username = NULL, e621_user_id = NULL, e621_profile_url = NULL, e621_linked_at = NULL WHERE steam_id = $1',
       [req.steamId]
     );
-    publicCache.delete(`profile:${req.steamId}`);
+    clearPublicProfileCache(req.steamId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed to unlink e621 profile' });
+  }
+});
+
+function adultConnectionResponse(provider, username, profileUrl) {
+  return {
+    [provider]: {
+      username,
+      profileUrl,
+      displayOnProfile: true,
+      linkedAt: new Date().toISOString()
+    }
+  };
+}
+
+app.post('/api/me/lovense-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const { username, profileUrl } = parseAdultProfileLink('lovense', req.body.profileUrl || req.body.username);
+    await pool.query(
+      'UPDATE players SET lovense_username = $1, lovense_profile_url = $2, lovense_linked_at = NOW(), lovense_display_on_profile = true WHERE steam_id = $3',
+      [username, profileUrl, req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, ...adultConnectionResponse('lovense', username, profileUrl) });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Failed to link Lovense profile' });
+  }
+});
+
+app.delete('/api/me/lovense-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await pool.query(
+      'UPDATE players SET lovense_username = NULL, lovense_profile_url = NULL, lovense_linked_at = NULL WHERE steam_id = $1',
+      [req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to unlink Lovense profile' });
+  }
+});
+
+app.post('/api/me/pishock-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const { username, profileUrl } = parseAdultProfileLink('pishock', req.body.profileUrl || req.body.username);
+    await pool.query(
+      'UPDATE players SET pishock_username = $1, pishock_profile_url = $2, pishock_linked_at = NOW(), pishock_display_on_profile = true WHERE steam_id = $3',
+      [username, profileUrl, req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, ...adultConnectionResponse('pishock', username, profileUrl) });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Failed to link PiShock profile' });
+  }
+});
+
+app.delete('/api/me/pishock-link', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await pool.query(
+      'UPDATE players SET pishock_username = NULL, pishock_profile_url = NULL, pishock_linked_at = NULL WHERE steam_id = $1',
+      [req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to unlink PiShock profile' });
+  }
+});
+
+app.patch('/api/me/adult-connection-display', requireUser, async (req, res) => {
+  setNoStore(res);
+  const provider = normalizeAdultConnectionProvider(req.body.provider);
+  const column = ADULT_CONNECTION_DISPLAY_COLUMNS[provider];
+  if (!provider || !column) return res.status(400).json({ error: 'Invalid adult profile connection' });
+  const display = req.body.display !== false;
+  try {
+    const result = await pool.query(
+      `UPDATE players SET ${column} = $1 WHERE steam_id = $2 RETURNING steam_id`,
+      [display, req.steamId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+    clearPublicProfileCache(req.steamId);
+    invalidatePublicEconomyCache();
+    res.json({ success: true, provider, displayOnProfile: display });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not update profile connection visibility' });
   }
 });
 
@@ -2857,7 +3159,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (!dbConnected) return res.json([]);
   const limit = parseLimit(req.query.limit, 100, 250);
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
-  const cacheKey = `leaderboard:${limit}:${offset}`;
+  const includeAdultConnections = wantsAdultPublicConnections(req);
+  const cacheKey = `leaderboard:${limit}:${offset}:${includeAdultConnections ? 'adult' : 'sfw'}`;
   const cached = getCachedValue(cacheKey);
   if (cached) return res.json(cached);
   try {
@@ -2868,7 +3171,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
       WHERE hide_from_leaderboard = false
       ORDER BY effective_balance DESC, balance DESC LIMIT $1 OFFSET $2
     `, [limit, offset]);
-    const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id));
+    const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
     const formattedRows = result.rows.map(row => ({
       steam_id: row.steam_id,
       username: row.username || 'Anonymous',
@@ -2890,7 +3193,8 @@ app.get('/api/public/profile/username/:username', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamId = await resolvePublicPlayerIdByUsername(req.params.username);
-    return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}`);
+    const suffix = wantsAdultPublicConnections(req) ? '?adult=true' : '';
+    return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
   }
@@ -2901,7 +3205,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const steamId = String(req.params.steamId || '').slice(0, 180);
   if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid profile id' });
-  const cacheKey = `profile:${steamId}`;
+  const includeAdultConnections = wantsAdultPublicConnections(req);
+  const cacheKey = `profile:${steamId}:${includeAdultConnections ? 'adult' : 'sfw'}`;
   const cached = getCachedValue(cacheKey);
   if (cached) return res.json(cached);
 
@@ -2979,10 +3284,16 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       optionalRows('identities', `
         SELECT provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
         FROM auth_identities
-        WHERE account_id = $1 AND display_on_profile = true
+        WHERE account_id = $1 AND display_on_profile = true AND provider <> 'local'
         ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC
       `, [steamId])
     ]);
+
+    let identityPayloads = identityRows.map(publicIdentityPayload);
+    if (includeAdultConnections) {
+      const adultByAccount = await loadPublicAdultConnectionsByAccountIds([steamId]);
+      identityPayloads = identityPayloads.concat(adultByAccount.get(steamId) || []);
+    }
 
     const payload = {
       player: {
@@ -2998,7 +3309,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_bio: player.profile_bio || '',
         profile_showcase_item: player.profile_showcase_item || null
       },
-      identities: identityRows.map(publicIdentityPayload),
+      identities: identityPayloads,
       inventory: inventoryRows,
       loadout: loadoutRows[0] || {
         ball_item_id: 'clash',
@@ -3632,7 +3943,7 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    publicCache.delete(`profile:${req.steamId}`);
+    clearPublicProfileCache(req.steamId);
     res.json({
       success: true,
       reward: boostedReward,
@@ -4289,6 +4600,7 @@ app.post('/api/settings', async (req, res) => {
   
   try {
     await ensureAuthSchemaReady();
+    const resolvedAvatar = await resolveProfileAvatarFromSettings(steamId, settings);
     await pool.query(
       `INSERT INTO user_settings (steam_id, settings)
        VALUES ($1, $2)
@@ -4299,18 +4611,20 @@ app.post('/api/settings', async (req, res) => {
       `UPDATE players
        SET hide_from_leaderboard = COALESCE($1, hide_from_leaderboard),
            profile_bio = COALESCE($2, profile_bio),
-           profile_showcase_item = COALESCE($3, profile_showcase_item)
-       WHERE steam_id = $4`,
+           profile_showcase_item = COALESCE($3, profile_showcase_item),
+           avatar = COALESCE($4, avatar)
+       WHERE steam_id = $5`,
       [
         Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard') ? settings.hideFromLeaderboard : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileBio') ? settings.profileBio : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileShowcaseItem') ? settings.profileShowcaseItem : null,
+        resolvedAvatar,
         steamId
       ]
     );
-    publicCache.delete(`profile:${steamId}`);
+    clearPublicProfileCache(steamId);
     invalidatePublicEconomyCache();
-    res.json({ success: true });
+    res.json({ success: true, avatar: resolvedAvatar || null });
   } catch (err) {
     console.error('/api/settings failed:', err.message);
     res.status(500).json({ error: 'Failed to save settings' });
@@ -5573,6 +5887,25 @@ function sendWidgetHtml(res) {
   }
   return sendFrontendMissingPage(res);
 }
+
+app.get('/manifest.webmanifest', (req, res) => {
+  if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('application/manifest+json').sendFile(manifestPath);
+});
+
+app.get('/sw.js', (req, res) => {
+  if (!fs.existsSync(serviceWorkerPath)) return res.status(404).type('application/javascript').send('');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.type('application/javascript').sendFile(serviceWorkerPath);
+});
+
+app.get('/omerta-icon.svg', (req, res) => {
+  if (!fs.existsSync(omertaIconPath)) return res.status(404).type('image/svg+xml').send('');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.type('image/svg+xml').sendFile(omertaIconPath);
+});
 
 app.get(['/id/:username', '/u/:username', '/profile/:username'], (req, res) => {
   return sendWidgetHtml(res);

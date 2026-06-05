@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OMERTA · compact steam grid</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#39ff14">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Questrial&display=swap" rel="stylesheet">
@@ -142,17 +144,23 @@
     .win-btn {
       width: 16px;
       height: 16px;
-      border: none;
+      border: 1px solid #660000;
       border-radius: 50%;
-      font-size: 0;
-      color: transparent;
+      background: #220000;
+      color: #FFECEC;
+      font-size: 10px;
+      font-weight: 700;
       text-align: center;
       line-height: 16px;
-      cursor: default;
+      cursor: pointer !important;
       box-shadow: 0 2px 4px rgba(255, 0, 0, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.3);
       transition: all 0.2s ease;
       position: relative;
-      pointer-events: none;
+      padding: 0;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .win-btn:hover {
@@ -173,36 +181,6 @@
     .win-btn.maximize {
       background: #330000;
       border: 1px solid #660000;
-    }
-
-    .win-btn.close:hover::after {
-      content: "?";
-      font-size: 10px;
-      color: white;
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
-
-    .win-btn.minimize:hover::after {
-      content: "-";
-      font-size: 10px;
-      color: white;
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
-
-    .win-btn.maximize:hover::after {
-      content: "?";
-      font-size: 8px;
-      color: white;
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
     }
 
     .tab-bar {
@@ -1582,6 +1560,10 @@
 
     .auth-login-btn {
       min-width: 118px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
     .auth-login-btn.discord {
@@ -1973,6 +1955,57 @@
       display: block;
     }
 
+    .auth-login-btn .social-favicon,
+    .steam-user-name .social-favicon,
+    .adult-connection-title .social-favicon {
+      display: inline-block;
+      vertical-align: -3px;
+      margin-right: 6px;
+    }
+
+    .adult-connection-grid {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .adult-connection-row {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      background: #101010;
+      border: 1px solid #330000;
+      border-radius: 8px;
+    }
+
+    .adult-connection-title {
+      color: #FFAAAA;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .adult-connection-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .adult-connection-actions.e621 {
+      grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) auto auto;
+    }
+
+    .adult-connection-display {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #AAAAAA;
+      font-size: 11px;
+    }
+
     .directory-widget[data-theme="light"] {
       background: #FDFBF7;
       border-color: #2E7D32;
@@ -1980,6 +2013,10 @@
         0 0 0 1px rgba(38, 166, 91, 0.42) inset,
         0 0 18px rgba(57, 255, 20, 0.32),
         0 14px 34px rgba(46, 125, 50, 0.22);
+    }
+
+    .directory-widget.omerta-closed {
+      display: none;
     }
 
     .directory-widget[data-theme="light"] .win-titlebar,
@@ -2056,6 +2093,16 @@
       box-shadow: 0 0 14px rgba(57, 255, 20, 0.4);
     }
 
+    .directory-widget[data-theme="light"] .adult-connection-row {
+      background: #F7FFF4;
+      border-color: #A5D6A7;
+    }
+
+    .directory-widget[data-theme="light"] .adult-connection-title,
+    .directory-widget[data-theme="light"] .adult-connection-display {
+      color: #1B5E20;
+    }
+
     .directory-widget[data-theme="light"] .tab,
     .directory-widget[data-theme="light"] .setting-label,
     .directory-widget[data-theme="light"] .detail-description,
@@ -2082,9 +2129,14 @@
     }
 
     .directory-widget[data-theme="light"] .zap-logo {
-      color: #39FF14;
-      filter: drop-shadow(0 0 4px rgba(57, 255, 20, 0.95)) drop-shadow(0 0 10px rgba(57, 255, 20, 0.45));
-      text-shadow: 0 0 6px rgba(57, 255, 20, 0.95), 0 0 14px rgba(46, 125, 50, 0.55);
+      color: #39FF14 !important;
+      filter: drop-shadow(0 0 4px rgba(57, 255, 20, 0.95)) drop-shadow(0 0 10px rgba(57, 255, 20, 0.45)) !important;
+      text-shadow: 0 0 6px rgba(57, 255, 20, 0.95), 0 0 14px rgba(46, 125, 50, 0.55) !important;
+    }
+
+    .directory-widget[data-theme="light"] .info-footer,
+    .directory-widget[data-theme="light"] .status-omerta {
+      color: #2E7D32 !important;
     }
 
     .directory-widget[data-theme="light"] .win-title,
@@ -3531,11 +3583,17 @@
       display: grid;
       place-items: center;
       border-radius: 50%;
-      background: #FFD700;
+      background: rgba(255, 255, 255, 0.08);
       color: #1A0900;
       font-size: 25px;
-      box-shadow: 0 0 18px rgba(255, 215, 0, .5);
+      box-shadow: 0 0 18px rgba(57, 255, 20, .45);
       transition: left .08s linear, bottom .08s linear;
+    }
+
+    .crash-rocket .ball-preview {
+      width: 38px;
+      height: 38px;
+      margin: 0;
     }
 
     .adult-integration-card {
@@ -4297,6 +4355,11 @@
         grid-column: 1 / -1;
       }
 
+      .adult-connection-actions,
+      .adult-connection-actions.e621 {
+        grid-template-columns: 1fr;
+      }
+
       .market-hero {
         grid-template-columns: 52px minmax(0, 1fr);
       }
@@ -4557,9 +4620,9 @@
         <span id="currentViewTitle">Navigation</span>
       </div>
       <div class="win-controls">
-        <div class="win-btn close"></div>
-        <div class="win-btn minimize"></div>
-        <div class="win-btn maximize"></div>
+        <button type="button" class="win-btn maximize" id="fullscreenWindowBtn" title="Fullscreen">◰</button>
+        <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app">-</button>
+        <button type="button" class="win-btn close" id="closeWindowBtn" title="Close">x</button>
       </div>
     </div>
 
@@ -4978,26 +5041,6 @@
                   <div>👥 <strong id="artist-count">34</strong> Artists</div>
                 </div>
               </div>
-
-              <div class="adult-integration-card" id="chasterIntegrationCard" style="display:none;">
-                <div class="item-name-small">18+ Chaster Link</div>
-                <div class="item-meta" id="chasterLinkStatus">Link your Chaster profile to your Illicit API profile.</div>
-                <div class="game-controls" style="margin-top:8px;">
-                  <input type="text" id="chasterProfileInput" class="setting-input" placeholder="Chaster username or profile URL">
-                  <button type="button" class="omerta-btn" id="linkChasterBtn">Link Chaster</button>
-                  <button type="button" class="omerta-btn" id="unlinkChasterBtn">Unlink</button>
-                </div>
-                <div style="height:1px;background:#330000;margin:12px 0;"></div>
-                <div class="item-name-small">18+ e621 Link</div>
-                <div class="item-meta" id="e621LinkStatus">Verify your e621 account once to link it to your Illicit API profile.</div>
-                <div class="game-controls" style="margin-top:8px;">
-                  <input type="text" id="e621UsernameInput" class="setting-input" placeholder="e621 username">
-                  <input type="password" id="e621ApiKeyInput" class="setting-input" placeholder="e621 API key - verified once, not stored">
-                  <button type="button" class="omerta-btn" id="linkE621Btn">Link e621</button>
-                  <button type="button" class="omerta-btn" id="unlinkE621Btn">Unlink</button>
-                </div>
-              </div>
-
 
               <div id="gallery-modal"
                 style="display:none;background:#050505;border:1px solid #8B0000;border-radius:14px;margin-bottom:15px;overflow:hidden;box-shadow:0 0 18px rgba(255,0,0,.16);">
@@ -6824,6 +6867,8 @@
             <div class="setting-control">
               <select id="avatarSource" class="setting-select">
                 <option value="steam">Steam Avatar</option>
+                <option value="discord">Discord Avatar</option>
+                <option value="google">Google Avatar</option>
                 <option value="gravatar">Gravatar (Email)</option>
               </select>
             </div>
@@ -7036,6 +7081,7 @@
     let serverLoadoutCache = null;
     let serverAuctionCache = null;
     let marketCountdownTimer = null;
+    let deferredOmertaInstallPrompt = null;
     let userSettings = {
       avatarSource: 'steam',
       gravatarEmail: '',
@@ -7092,6 +7138,10 @@
       if (provider === 'discord') return 'Discord';
       if (provider === 'google') return 'Google';
       if (provider === 'local') return 'Illicit';
+      if (provider === 'chaster') return 'Chaster';
+      if (provider === 'e621') return 'e621';
+      if (provider === 'lovense') return 'Lovense';
+      if (provider === 'pishock') return 'PiShock';
       return 'Account';
     }
 
@@ -7101,6 +7151,8 @@
       if (provider === 'google') return 'google.com';
       if (provider === 'chaster') return 'chaster.app';
       if (provider === 'e621') return 'e621.net';
+      if (provider === 'lovense') return 'lovense.com';
+      if (provider === 'pishock') return 'pishock.com';
       return 'illicit.page';
     }
 
@@ -7114,14 +7166,23 @@
       if (provider === 'steam' && isSteamAccountId(id)) return `https://steamcommunity.com/profiles/${encodeURIComponent(id)}`;
       if (provider === 'discord' && id) return `https://discord.com/users/${encodeURIComponent(id)}`;
       if (provider === 'google') return 'https://www.google.com/account/about/';
+      if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
+      if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
+      if (provider === 'lovense') return 'https://www.lovense.com/';
+      if (provider === 'pishock') return 'https://pishock.com/';
       return '';
+    }
+
+    function providerFaviconImg(provider, title = '') {
+      const safeProvider = String(provider || 'account').toLowerCase();
+      const label = title || providerName(safeProvider);
+      return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${escapeHtml(label)}" loading="lazy">`;
     }
 
     function providerFaviconLink(provider, url = '', title = '') {
       const safeProvider = String(provider || 'account').toLowerCase();
       const label = title || providerName(safeProvider);
-      const favicon = providerFaviconUrl(safeProvider);
-      const content = `<img class="social-favicon" src="${escapeHtml(favicon)}" alt="${escapeHtml(label)}" loading="lazy">`;
+      const content = providerFaviconImg(safeProvider, label);
       if (!url) {
         return `<span class="social-favicon-link" title="${escapeHtml(label)}">${content}</span>`;
       }
@@ -7146,6 +7207,70 @@
     function openAccountSettings() {
       updateSteamUI();
       document.getElementById('settingsModal')?.classList.add('active');
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredOmertaInstallPrompt = event;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredOmertaInstallPrompt = null;
+      showToast('OMERTA app installed.', 'success');
+    });
+
+    async function fullscreenOmertaPage() {
+      const target = document.querySelector('.directory-widget') || document.documentElement;
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else if (target?.requestFullscreen) {
+          await target.requestFullscreen();
+        }
+      } catch (err) {
+        showToast('Fullscreen is blocked in this embed.', 'warning');
+      }
+    }
+
+    async function openOmertaAsApp() {
+      try {
+        if ('serviceWorker' in navigator && location.protocol === 'https:') {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+        if (deferredOmertaInstallPrompt) {
+          deferredOmertaInstallPrompt.prompt();
+          await deferredOmertaInstallPrompt.userChoice.catch(() => null);
+          deferredOmertaInstallPrompt = null;
+          return;
+        }
+        const popup = window.open(window.location.href, 'omerta_app', 'popup,width=430,height=760,noopener,noreferrer');
+        if (popup) {
+          showToast('Opened OMERTA in its own window.', 'success');
+        } else {
+          showToast('Popup blocked. Use browser install app from this page.', 'warning');
+        }
+      } catch (err) {
+        showToast('Could not open OMERTA as an app.', 'warning');
+      }
+    }
+
+    function closeOmertaPage() {
+      try { window.close(); } catch (err) {}
+      setTimeout(() => {
+        if (window.closed) return;
+        if (history.length > 1) {
+          history.back();
+          return;
+        }
+        document.querySelector('.directory-widget')?.classList.add('omerta-closed');
+        showToast('This tab cannot be closed by the embed.', 'warning');
+      }, 80);
+    }
+
+    function setupWindowControls() {
+      document.getElementById('fullscreenWindowBtn')?.addEventListener('click', fullscreenOmertaPage);
+      document.getElementById('externalAppBtn')?.addEventListener('click', openOmertaAsApp);
+      document.getElementById('closeWindowBtn')?.addEventListener('click', closeOmertaPage);
     }
 
     function requireSignedIn(feature = 'that feature') {
@@ -7246,6 +7371,20 @@
       return links.length ? `<span class="social-link-row">${links.join('')}</span>` : '';
     }
 
+    function currentAdultConnectionIdentities() {
+      if (!canViewAdultContent() || !currentUser) return [];
+      return ['chaster', 'e621', 'lovense', 'pishock'].map(provider => {
+        const connection = currentUser[provider];
+        if (!connection || connection.displayOnProfile === false || (!connection.username && !connection.profileUrl)) return null;
+        return {
+          provider,
+          providerUserId: connection.userId || connection.username || provider,
+          username: connection.username || providerName(provider),
+          profileUrl: connection.profileUrl || ''
+        };
+      }).filter(Boolean);
+    }
+
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/[&<>"']/g, function(m) {
@@ -7295,7 +7434,7 @@
       const disabled = options.disabled || !configured;
       const text = !configured && !options.disabled ? `${providerName(provider)} Not Configured` : label;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
-      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</button>`;
+      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(text)}</span></button>`;
     }
 
     async function loadAuthConfig() {
@@ -7420,6 +7559,10 @@
       return !!userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate);
     }
 
+    function publicAdultQuerySuffix() {
+      return canViewAdultContent() ? '?adult=true' : '';
+    }
+
     function saveSettingsToLocal() {
       localStorage.setItem('omerta_settings', JSON.stringify(userSettings));
     }
@@ -7429,7 +7572,7 @@
       if (!token || !currentUser) return;
 
       try {
-        await fetch(`${API_BASE}/api/settings`, {
+        const res = await fetch(`${API_BASE}/api/settings`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -7437,6 +7580,8 @@
           },
           body: JSON.stringify({ settings: userSettings })
         });
+        const data = await res.json().catch(() => ({}));
+        if (data?.avatar && currentUser) currentUser.avatar = data.avatar;
       } catch (e) {
         console.warn('Failed to save profile settings:', e);
       }
@@ -7493,126 +7638,165 @@
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
       renderChasterIntegration();
+      if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+      if (document.getElementById('profileView')?.style.display !== 'none' && currentUser) updateProfileUI?.();
+    }
+
+    const ADULT_CONNECTION_UI = [
+      { provider: 'chaster', inputId: 'chasterProfileInput', linkLabel: 'Link Chaster', placeholder: 'Chaster username or profile URL' },
+      { provider: 'e621', inputId: 'e621UsernameInput', keyId: 'e621ApiKeyInput', linkLabel: 'Verify e621', placeholder: 'e621 username' },
+      { provider: 'lovense', inputId: 'lovenseProfileInput', linkLabel: 'Link Lovense', placeholder: 'Lovense username or profile URL' },
+      { provider: 'pishock', inputId: 'pishockProfileInput', linkLabel: 'Link PiShock', placeholder: 'PiShock username or profile URL' }
+    ];
+
+    function adultConnectionHtml(config) {
+      const provider = config.provider;
+      const label = providerName(provider);
+      const connection = currentUser?.[provider] || null;
+      const linked = !!(connection?.username || connection?.profileUrl);
+      const checked = connection?.displayOnProfile === false ? '' : 'checked';
+      const status = !currentUser
+        ? `Sign in before linking ${label}.`
+        : linked
+          ? `Linked to <a href="${escapeHtml(providerProfileUrl(provider, connection.userId || connection.username, connection.profileUrl || ''))}" target="_blank" class="b1-steam-link">${escapeHtml(connection.username || `${label} profile`)}</a>.`
+          : provider === 'e621'
+            ? 'Verify once with your e621 API key. The key is not stored.'
+            : `Link a ${label} profile for your public profile connections.`;
+      const disabled = currentUser ? '' : 'disabled';
+      const genericProviderUrl = providerProfileUrl(provider, '');
+      const savedProfileUrl = connection?.profileUrl || '';
+      const inputValue = linked ? escapeHtml(savedProfileUrl && savedProfileUrl !== genericProviderUrl ? savedProfileUrl : connection.username || savedProfileUrl) : '';
+      const displayControl = linked
+        ? `<label class="adult-connection-display"><input type="checkbox" data-adult-display="${escapeHtml(provider)}" ${checked}> Display on profile</label>`
+        : '<span class="adult-connection-display">Profile display appears after linking.</span>';
+      const actions = provider === 'e621'
+        ? `<div class="adult-connection-actions e621">
+             <input type="text" id="${config.inputId}" class="setting-input" placeholder="${escapeHtml(config.placeholder)}" value="${escapeHtml(connection?.username || '')}" ${disabled}>
+             <input type="password" id="${config.keyId}" class="setting-input" placeholder="e621 API key - verified once, not stored" ${disabled}>
+             <button type="button" class="omerta-btn" data-adult-link="${escapeHtml(provider)}" ${disabled}>${escapeHtml(config.linkLabel)}</button>
+             <button type="button" class="omerta-btn" data-adult-unlink="${escapeHtml(provider)}" ${linked ? '' : 'disabled'}>Unlink</button>
+           </div>`
+        : `<div class="adult-connection-actions">
+             <input type="text" id="${config.inputId}" class="setting-input" placeholder="${escapeHtml(config.placeholder)}" value="${inputValue}" ${disabled}>
+             <button type="button" class="omerta-btn" data-adult-link="${escapeHtml(provider)}" ${disabled}>${escapeHtml(config.linkLabel)}</button>
+             <button type="button" class="omerta-btn" data-adult-unlink="${escapeHtml(provider)}" ${linked ? '' : 'disabled'}>Unlink</button>
+           </div>`;
+      return `
+        <div class="adult-connection-row">
+          <div class="adult-connection-title">${providerFaviconImg(provider, label)}<span>${escapeHtml(label)}</span></div>
+          <div class="item-meta" id="${escapeHtml(provider)}LinkStatus">${status}</div>
+          ${actions}
+          ${displayControl}
+        </div>
+      `;
+    }
+
+    function adultConnectionsHtml() {
+      return `<div class="adult-connection-grid">${ADULT_CONNECTION_UI.map(adultConnectionHtml).join('')}</div>`;
+    }
+
+    function bindAdultConnectionControls(root = document) {
+      root.querySelectorAll('[data-adult-link]').forEach(btn => {
+        btn.addEventListener('click', () => linkAdultProfileConnection(btn.getAttribute('data-adult-link')));
+      });
+      root.querySelectorAll('[data-adult-unlink]').forEach(btn => {
+        btn.addEventListener('click', () => unlinkAdultProfileConnection(btn.getAttribute('data-adult-unlink')));
+      });
+      root.querySelectorAll('[data-adult-display]').forEach(input => {
+        input.addEventListener('change', () => setAdultConnectionDisplay(input.getAttribute('data-adult-display'), input.checked));
+      });
+    }
+
+    function renderAdultConnections() {
+      const container = document.getElementById('adultConnectionsSection');
+      if (!container) return;
+      container.innerHTML = adultConnectionsHtml();
+      bindAdultConnectionControls(container);
+      hardenAutocomplete(container);
     }
 
     function renderChasterIntegration() {
-      const card = document.getElementById('chasterIntegrationCard');
-      const status = document.getElementById('chasterLinkStatus');
-      const input = document.getElementById('chasterProfileInput');
-      const canShow = !!userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate);
-      if (card) card.style.display = canShow ? 'block' : 'none';
-      if (!canShow) return;
-      const chaster = currentUser?.chaster || null;
-      if (status) {
-        status.innerHTML = chaster?.profileUrl
-          ? `Linked to <a href="${escapeHtml(chaster.profileUrl)}" target="_blank" class="b1-steam-link">${escapeHtml(chaster.username || 'Chaster profile')}</a>.`
-          : 'Link your Chaster profile to your Illicit API profile. OAuth from Garrys Lock can be layered on once Chaster client secrets are configured.';
-      }
-      if (input && chaster?.profileUrl) input.value = chaster.profileUrl;
-      renderE621Integration();
-    }
-
-    async function linkChasterProfile() {
-      if (!currentUser) return showToast('Sign in before linking Chaster.', 'warning');
-      if (!canViewAdultContent()) return showToast('Turn on 18+ mode first.', 'warning');
-      const profileUrl = document.getElementById('chasterProfileInput')?.value.trim();
-      if (!profileUrl) return showToast('Enter a Chaster username or profile URL.', 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/me/chaster-link`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ profileUrl })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not link Chaster');
-        currentUser.chaster = data.chaster;
-        renderChasterIntegration();
-        showToast('Chaster profile linked.', 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not link Chaster.', 'warning');
-      }
-    }
-
-    async function unlinkChasterProfile() {
-      if (!currentUser) return showToast('Sign in before unlinking Chaster.', 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/me/chaster-link`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${getSessionToken()}` }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not unlink Chaster');
-        currentUser.chaster = null;
-        const input = document.getElementById('chasterProfileInput');
-        if (input) input.value = '';
-        renderChasterIntegration();
-        showToast('Chaster profile unlinked.', 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not unlink Chaster.', 'warning');
-      }
+      renderAdultConnections();
     }
 
     function renderE621Integration() {
-      const status = document.getElementById('e621LinkStatus');
-      const usernameInput = document.getElementById('e621UsernameInput');
-      const keyInput = document.getElementById('e621ApiKeyInput');
-      if (!status) return;
-      if (!canViewAdultContent()) return;
-
-      const e621 = currentUser?.e621 || null;
-      if (!currentUser) {
-        status.textContent = 'Sign in before linking e621 to your Illicit API profile.';
-      } else if (e621?.profileUrl) {
-        status.innerHTML = `Linked to <a href="${escapeHtml(e621.profileUrl)}" target="_blank" class="b1-steam-link">${escapeHtml(e621.username || 'e621 profile')}</a>.`;
-      } else {
-        status.textContent = 'Verify your e621 account once to link it to your Illicit API profile. The API key is not stored.';
-      }
-      if (usernameInput && e621?.username) usernameInput.value = e621.username;
-      if (keyInput) keyInput.value = '';
+      renderAdultConnections();
     }
 
-    async function linkE621Profile() {
-      if (!currentUser) return showToast('Sign in before linking e621.', 'warning');
+    async function linkAdultProfileConnection(provider) {
+      const config = ADULT_CONNECTION_UI.find(item => item.provider === provider);
+      if (!config) return;
+      if (!currentUser) return showToast(`Sign in before linking ${providerName(provider)}.`, 'warning');
       if (!canViewAdultContent()) return showToast('Turn on 18+ mode first.', 'warning');
-      const username = document.getElementById('e621UsernameInput')?.value.trim();
-      const apiKey = document.getElementById('e621ApiKeyInput')?.value.trim();
-      if (!username || !apiKey) return showToast('Enter your e621 username and API key.', 'warning');
+      const body = {};
+      if (provider === 'e621') {
+        body.username = document.getElementById(config.inputId)?.value.trim() || '';
+        body.apiKey = document.getElementById(config.keyId)?.value.trim() || '';
+        if (!body.username || !body.apiKey) return showToast('Enter your e621 username and API key.', 'warning');
+      } else {
+        body.profileUrl = document.getElementById(config.inputId)?.value.trim() || '';
+        if (!body.profileUrl) return showToast(`Enter a ${providerName(provider)} username or profile URL.`, 'warning');
+      }
       try {
-        const res = await fetch(`${API_BASE}/api/me/e621-link`, {
+        const res = await fetch(`${API_BASE}/api/me/${provider}-link`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ username, apiKey })
+          body: JSON.stringify(body)
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not link e621');
-        currentUser.e621 = data.e621;
-        renderE621Integration();
-        showToast('e621 profile linked.', 'success');
+        if (!res.ok) throw new Error(data.error || `Could not link ${providerName(provider)}`);
+        currentUser[provider] = data[provider];
+        renderAdultConnections();
+        loadLeaderboard?.();
+        if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+        showToast(`${providerName(provider)} profile linked.`, 'success');
       } catch (err) {
-        showToast(err.message || 'Could not link e621.', 'warning');
+        showToast(err.message || `Could not link ${providerName(provider)}.`, 'warning');
       }
     }
 
-    async function unlinkE621Profile() {
-      if (!currentUser) return showToast('Sign in before unlinking e621.', 'warning');
+    async function unlinkAdultProfileConnection(provider) {
+      if (!currentUser) return showToast(`Sign in before unlinking ${providerName(provider)}.`, 'warning');
       try {
-        const res = await fetch(`${API_BASE}/api/me/e621-link`, {
+        const res = await fetch(`${API_BASE}/api/me/${provider}-link`, {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${getSessionToken()}` }
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not unlink e621');
-        currentUser.e621 = null;
-        const usernameInput = document.getElementById('e621UsernameInput');
-        const keyInput = document.getElementById('e621ApiKeyInput');
-        if (usernameInput) usernameInput.value = '';
-        if (keyInput) keyInput.value = '';
-        renderE621Integration();
-        showToast('e621 profile unlinked.', 'success');
+        if (!res.ok) throw new Error(data.error || `Could not unlink ${providerName(provider)}`);
+        currentUser[provider] = null;
+        renderAdultConnections();
+        loadLeaderboard?.();
+        if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+        showToast(`${providerName(provider)} profile unlinked.`, 'success');
       } catch (err) {
-        showToast(err.message || 'Could not unlink e621.', 'warning');
+        showToast(err.message || `Could not unlink ${providerName(provider)}.`, 'warning');
       }
     }
+
+    async function setAdultConnectionDisplay(provider, display) {
+      if (!currentUser) return showToast('Sign in before updating profile display.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/adult-connection-display`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ provider, display })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update profile display');
+        if (currentUser[provider]) currentUser[provider].displayOnProfile = display;
+        loadLeaderboard?.();
+        if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+        showToast('Profile connection visibility updated.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not update profile display.', 'warning');
+      }
+    }
+
+    function linkChasterProfile() { return linkAdultProfileConnection('chaster'); }
+    function unlinkChasterProfile() { return unlinkAdultProfileConnection('chaster'); }
+    function linkE621Profile() { return linkAdultProfileConnection('e621'); }
+    function unlinkE621Profile() { return unlinkAdultProfileConnection('e621'); }
 
     let pendingAgeResolve = null;
 
@@ -7742,6 +7926,10 @@
       if (userSettings.avatarSource === 'gravatar' && userSettings.gravatarEmail && window.CryptoJS && CryptoJS.MD5) {
         const emailHash = CryptoJS.MD5(userSettings.gravatarEmail.trim().toLowerCase()).toString();
         return `https://www.gravatar.com/avatar/${emailHash}?s=80&d=identicon`;
+      }
+      if (['discord', 'google', 'steam'].includes(userSettings.avatarSource)) {
+        const linkedAvatar = (currentUser?.identities || []).find(identity => identity.provider === userSettings.avatarSource && identity.avatar)?.avatar;
+        if (linkedAvatar) return linkedAvatar;
       }
       // Return stored avatar or Steam default silhouette
       return currentUser?.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
@@ -8207,9 +8395,9 @@
     function itemWikiDescription(item) {
       if (item.description) return item.description;
       if (item.type === 'ball') {
-        if (item.defaultOnly) return 'Default non-marketable, non-tradable Pachinko/Roulette ball. Uses the Pachinko ball slot.';
+        if (item.defaultOnly) return 'Default non-marketable, non-tradable Bet Ball. Uses the shared betting ball slot.';
         if (item.spinnerOnly) return item.nightOnly ? 'Night spin exclusive ball from the 8 PM-8 AM CST pool.' : 'Daily spin exclusive ball from the 8 AM-8 PM CST pool.';
-        return 'Pachinko/Roulette ball cosmetic. Uses the Pachinko ball slot.';
+        return 'Bet Ball cosmetic. Uses the shared betting ball slot.';
       }
       if (item.type === 'trail') return item.spinnerOnly ? 'Spinner-exclusive trail cosmetic for Pachinko and pool cue movement.' : 'Trail cosmetic for Pachinko drops and pool cue movement.';
       if (item.type === 'cue_ball') return 'Pool cue-ball cosmetic. Uses the Pool cue ball slot.';
@@ -8394,7 +8582,7 @@
 
     function marketItemRole(item) {
       return {
-        ball: 'Pachinko/Roulette ball cosmetic',
+        ball: 'Bet Ball cosmetic',
         trail: 'Shared trail cosmetic',
         cue: 'Pool cue-stick cosmetic',
         cue_ball: 'Pool cue-ball cosmetic',
@@ -8404,7 +8592,7 @@
 
     function inventoryItemDescriptor(item) {
       return {
-        ball: 'Pachinko/Roulette ball slot',
+        ball: 'Bet Ball slot',
         cue_ball: 'Pool cue ball slot',
         trail: 'Shared Pachinko/Pool trail',
         cue: 'Pool cue slot',
@@ -8482,7 +8670,7 @@
         loadoutGrid.innerHTML = `
           <div class="item-card loadout-card">
             ${renderBallPreview(ballItem)}
-            <div class="item-name-small">Pachinko Ball</div>
+            <div class="item-name-small">Bet Ball</div>
             <div class="item-meta">${escapeHtml(ballItem.name)}</div>
           </div>
           <div class="item-card loadout-card">
@@ -9014,7 +9202,7 @@
         return `
           <div class="steam-user-info" style="margin-top:8px;">
             <div class="steam-user-details">
-              <div class="steam-user-name">${escapeHtml(provider)}</div>
+              <div class="steam-user-name">${providerFaviconImg(identity.provider, provider)}${escapeHtml(provider)}</div>
               <div class="steam-user-balance" style="font-size:10px;color:#888;">${label}</div>
             </div>
             <label class="item-meta" style="display:flex;align-items:center;gap:6px;">
@@ -9183,6 +9371,11 @@
               <div class="auth-provider-row" style="margin-top:8px;">${linkButtonsHtml()}</div>
               <div style="margin-top:8px;">${linkedAccountsHtml()}</div>
             </div>
+            <div style="margin-top:12px;">
+              <div class="steam-setting-header"><span>18+ Connections</span></div>
+              <div class="item-meta">Displayed only to profile viewers with 18+ enabled.</div>
+              <div id="adultConnectionsSection"></div>
+            </div>
           </div>
         `;
         const logoutBtn = document.getElementById('logoutFromModal');
@@ -9197,6 +9390,7 @@
             setIdentityDisplay(input.getAttribute('data-identity-display'), input.getAttribute('data-identity-id'), input.checked);
           });
         });
+        renderAdultConnections();
       } else {
         container.innerHTML = `
           <div class="steam-setting-item">
@@ -9377,7 +9571,9 @@
             identities: Array.isArray(data.identities) ? data.identities : [],
             steamLinkedId: data.steamLinkedId || null,
             chaster: data.chaster || null,
-            e621: data.e621 || null
+            e621: data.e621 || null,
+            lovense: data.lovense || null,
+            pishock: data.pishock || null
           };
         } else {
           localStorage.removeItem('crabcoin_token');
@@ -9518,9 +9714,9 @@
               <h2 style="color: #FF0000; margin: 0 0 12px 0;">Not Logged In</h2>
               <p style="color: #AAA; margin: 0 0 20px 0;">Sign in to view your profile and balance</p>
               <div class="auth-provider-row">
-                <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">Steam</button>
-                <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">Discord</button>
-                <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">Google</button>
+                <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">${providerFaviconImg('steam', 'Steam')}<span>Steam</span></button>
+                <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">${providerFaviconImg('discord', 'Discord')}<span>Discord</span></button>
+                <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">${providerFaviconImg('google', 'Google')}<span>Google</span></button>
               </div>
             </div>
           </div>
@@ -9554,7 +9750,9 @@
         showToast(`Happy birthday, ${currentUser.username || 'Steam User'}!`, 'success');
         confettiBurst();
       }
-      const visibleLinkedAccounts = (currentUser.identities || []).filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local');
+      const visibleLinkedAccounts = (currentUser.identities || [])
+        .filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local')
+        .concat(currentAdultConnectionIdentities());
       const accountLinksHtml = publicIdentityLinks(visibleLinkedAccounts, linkedSteamId || currentUser.steamId);
       const profileLinksHtml = [
         userSettings.profileDiscord ? 'Discord: ' + escapeHtml(userSettings.profileDiscord) : '',
@@ -9621,7 +9819,7 @@
 
     async function loadLeaderboard() {
       try {
-        const res = await fetch(`${API_BASE}/api/public/leaderboard`);
+        const res = await fetch(`${API_BASE}/api/public/leaderboard${publicAdultQuerySuffix()}`);
         if (!res.ok) throw new Error();
         const leaderboard = await res.json();
         const content = document.getElementById('leaderboardContent');
@@ -9704,7 +9902,7 @@
 
     async function fetchPublicProfileData(steamId) {
       if (!steamId) throw new Error('Missing profile id');
-      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}`);
+      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}${publicAdultQuerySuffix()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Profile unavailable');
       return data;
@@ -9712,7 +9910,7 @@
 
     async function fetchPublicProfileByUsername(username) {
       if (!username) throw new Error('Missing username');
-      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}`);
+      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}${publicAdultQuerySuffix()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Profile unavailable');
       return data;
@@ -9756,7 +9954,7 @@
 
     function publicLoadoutGrid(loadout = {}, player = {}) {
       const entries = [
-        ['Pachinko/Roulette Ball', loadout.ball_item_id || loadout.ball || 'clash'],
+        ['Bet Ball', loadout.ball_item_id || loadout.ball || 'clash'],
         ['Trail', loadout.trail_item_id || loadout.trail || 'none'],
         ['Pool Cue', loadout.cue_item_id || loadout.cue || 'defaultCue'],
         ['Pool Cue Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall'],
@@ -9945,7 +10143,7 @@
           document.getElementById('globalB1CountInside').innerText = stats.total_b1 || 0;
         }
 
-        const res = await fetch(`${API_BASE}/api/public/leaderboard`);
+        const res = await fetch(`${API_BASE}/api/public/leaderboard${publicAdultQuerySuffix()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         let data = await res.json();
 
@@ -13314,6 +13512,11 @@
       const progress = Math.min(1, ((crashState?.multiplier || 1) - 1) / 6);
       if (line) line.style.width = `${Math.max(30, 30 + progress * 60)}%`;
       if (rocket) {
+        const ballId = getEquippedBallId();
+        if (rocket.getAttribute('data-ball-id') !== ballId) {
+          rocket.setAttribute('data-ball-id', ballId);
+          rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
+        }
         rocket.style.left = `${24 + progress * 62}%`;
         rocket.style.bottom = `${42 + progress * 136}px`;
       }
@@ -14050,6 +14253,7 @@
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
       applySteamImageFallback();
       loadUserSettings();
+      setupWindowControls();
       setupArcadeControls();
       setupItemWikiControls();
       renderMarket();

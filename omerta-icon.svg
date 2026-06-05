@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="OMERTA">
+  <rect width="128" height="128" rx="24" fill="#050505"/>
+  <path d="M75 8 30 72h28l-9 48 49-72H68z" fill="#39ff14"/>
+  <path d="M75 8 30 72h28l-9 48 49-72H68z" fill="none" stroke="#eaffea" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M75 8 30 72h28l-9 48 49-72H68z" fill="none" stroke="#39ff14" stroke-width="12" stroke-linejoin="round" opacity=".35"/>
+</svg>
