@@ -157,7 +157,7 @@ function isAllowedOrigin(origin) {
 }
 
 if (!STEAM_API_KEY) {
-  console.warn('STEAM_API_KEY is not set; Steam sign-in will fail until it is configured.');
+  console.warn('STEAM_API_KEY is not set; Steam OpenID sign-in still works, but Steam Web API profile enrichment is disabled.');
 }
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
   console.warn('Google OAuth is not configured; set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it.');
@@ -622,9 +622,53 @@ app.use(passport.session());
 passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((obj, done) => done(null, obj));
 
-const authProviders = new Set();
+const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'local']);
 const SESSION_TTL_DAYS = 30;
+
+function missingAuthEnv(entries) {
+  return entries.filter(entry => !entry.value).map(entry => entry.name);
+}
+
+function authConfigSnapshot() {
+  const googleMissing = missingAuthEnv([
+    { name: 'GOOGLE_CLIENT_ID', value: GOOGLE_CLIENT_ID },
+    { name: 'GOOGLE_CLIENT_SECRET', value: GOOGLE_CLIENT_SECRET }
+  ]);
+  const discordMissing = missingAuthEnv([
+    { name: 'DISCORD_CLIENT_ID', value: DISCORD_CLIENT_ID },
+    { name: 'DISCORD_CLIENT_SECRET', value: DISCORD_CLIENT_SECRET }
+  ]);
+  return {
+    providers: {
+      steam: {
+        enabled: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
+        callbackUrl: STEAM_CALLBACK_URL,
+        realm: STEAM_REALM,
+        apiKeyConfigured: Boolean(STEAM_API_KEY),
+        missing: missingAuthEnv([
+          { name: 'STEAM_CALLBACK_URL', value: STEAM_CALLBACK_URL },
+          { name: 'STEAM_REALM', value: STEAM_REALM }
+        ])
+      },
+      local: {
+        enabled: true
+      },
+      google: {
+        enabled: googleMissing.length === 0,
+        callbackUrl: GOOGLE_CALLBACK_URL,
+        missing: googleMissing
+      },
+      discord: {
+        enabled: discordMissing.length === 0,
+        callbackUrl: DISCORD_CALLBACK_URL,
+        missing: discordMissing
+      }
+    },
+    frontendUrl: FRONTEND_URL,
+    apiOrigin: API_ORIGIN
+  };
+}
 
 function cleanAccountId(provider, providerUserId) {
   const safeProvider = String(provider || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -646,6 +690,10 @@ function getDiscordAvatar(profile) {
   return `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.${ext}?size=128`;
 }
 
+if (STEAM_CALLBACK_URL && STEAM_REALM) {
+  authProviders.add('steam');
+}
+
 if (STEAM_API_KEY) {
   passport.use(new SteamStrategy({
     returnURL: STEAM_CALLBACK_URL,
@@ -663,7 +711,6 @@ if (STEAM_API_KEY) {
       email: null
     });
   }));
-  authProviders.add('steam');
 }
 
 if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
@@ -1574,6 +1621,7 @@ function getSafeReturnTo(value) {
     if (!isAllowedOrigin(parsed.origin)) return fallback;
     parsed.searchParams.delete('token');
     parsed.searchParams.delete('error');
+    parsed.searchParams.delete('detail');
     return parsed.toString().replace(/\/+$/, '');
   } catch (err) {
     return fallback;
@@ -1608,6 +1656,37 @@ function redirectWithParams(base, params) {
     if (value !== undefined && value !== null) url.searchParams.set(key, value);
   }
   return url.toString();
+}
+
+function classifyAuthError(error) {
+  if (!error) return 'login_failed';
+  const message = String(error.message || '');
+  if (error.code === '22001') return 'account_id_schema_too_short';
+  if (error.code === '23503') return 'auth_reference_failed';
+  if (error.code === '23505') return 'identity_already_linked';
+  if (/Steam OpenID validation|Invalid Steam/i.test(message)) return 'steam_validation_failed';
+  if (/Auth schema/i.test(message)) return 'auth_schema_failed';
+  return 'login_failed';
+}
+
+function authErrorResponse(error) {
+  const code = classifyAuthError(error);
+  if (code === 'account_id_schema_too_short') {
+    return {
+      code,
+      error: 'Auth account IDs are still too short in the database. Run sql/2026-06-05_widen_account_ids_for_oauth.sql and redeploy.'
+    };
+  }
+  if (code === 'identity_already_linked') {
+    return { code, error: 'That external account is already linked to another account.' };
+  }
+  if (code === 'auth_reference_failed') {
+    return { code, error: 'Auth identity could not attach to a player account.' };
+  }
+  if (code === 'auth_schema_failed') {
+    return { code, error: 'Auth schema is not ready.' };
+  }
+  return { code, error: 'Could not complete sign-in.' };
 }
 
 async function getLinkedSteamId(accountId, client = pool) {
@@ -1870,7 +1949,7 @@ async function completeSteamOpenId(req, res) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     console.error('steam openid login failed:', error.message, error.code ? `(${error.code})` : '');
-    return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
+    return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) }));
   }
 }
 
@@ -1922,11 +2001,16 @@ function completeAuth(provider) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         console.error(`${provider} login save failed: ${error.message}`, error.code ? `(${error.code})` : '');
-        return res.redirect(redirectWithParams(returnTo, { error: 'login_failed' }));
+        return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) }));
       }
     })(req, res, next);
   };
 }
+
+app.get('/api/auth/config', (req, res) => {
+  setNoStore(res);
+  res.json(authConfigSnapshot());
+});
 
 app.post('/api/auth/register', async (req, res) => {
   setNoStore(res);
@@ -1934,7 +2018,7 @@ app.post('/api/auth/register', async (req, res) => {
   try {
     await ensureAuthSchemaReady();
   } catch (err) {
-    return res.status(503).json({ error: 'Auth schema is not ready' });
+    return res.status(503).json(authErrorResponse(err));
   }
   if (!rateLimit(`local-register:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 8)) {
     return res.status(429).json({ error: 'Too many registration attempts' });
@@ -1981,7 +2065,7 @@ app.post('/api/auth/register', async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.code === '23505') return res.status(409).json({ error: 'That username or email is already in use' });
-    res.status(500).json({ error: 'Could not create account' });
+    res.status(500).json(authErrorResponse(err));
   } finally {
     client.release();
   }
@@ -1993,7 +2077,7 @@ app.post('/api/auth/local', async (req, res) => {
   try {
     await ensureAuthSchemaReady();
   } catch (err) {
-    return res.status(503).json({ error: 'Auth schema is not ready' });
+    return res.status(503).json(authErrorResponse(err));
   }
   if (!rateLimit(`local-login:${req.ip || req.socket.remoteAddress}`, 15 * 60 * 1000, 20)) {
     return res.status(429).json({ error: 'Too many login attempts' });
@@ -2023,7 +2107,7 @@ app.post('/api/auth/local', async (req, res) => {
     const token = await issueSessionToken(row.steam_id);
     res.json({ success: true, token });
   } catch (err) {
-    res.status(500).json({ error: 'Could not sign in' });
+    res.status(500).json(authErrorResponse(err));
   }
 });
 
@@ -2032,7 +2116,7 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
   try {
     await ensureAuthSchemaReady();
   } catch (err) {
-    return res.status(503).json({ error: 'Auth schema is not ready' });
+    return res.status(503).json(authErrorResponse(err));
   }
   const updates = {};
   if (Object.prototype.hasOwnProperty.call(req.body, 'username')) {
@@ -2123,7 +2207,7 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' });
-    res.status(500).json({ error: 'Could not update credentials' });
+    res.status(500).json(authErrorResponse(err));
   }
 });
 
@@ -5000,6 +5084,12 @@ app.post('/api/private/create-item', requireApiKey, async (req, res) => {
 });
 
 app.get('/health', (req, res) => {
+  const authConfig = authConfigSnapshot();
+  const missingAuthEnvByProvider = Object.fromEntries(
+    Object.entries(authConfig.providers)
+      .map(([provider, config]) => [provider, config.missing || []])
+      .filter(([, missing]) => missing.length > 0)
+  );
   res.json({ 
     status: 'ok', 
     db: dbConnected ? 'connected' : 'disconnected',
@@ -5013,8 +5103,11 @@ app.get('/health', (req, res) => {
       attempted: accountIdSchemaRepairStatus.attempted,
       failed_columns: accountIdSchemaRepairStatus.failed.length
     },
-    auth_providers: Array.from(authProviders),
-    frontend_url: FRONTEND_URL
+    auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
+    missing_auth_env: missingAuthEnvByProvider,
+    auth_config: authConfig.providers,
+    frontend_url: FRONTEND_URL,
+    api_origin: API_ORIGIN
   });
 });
 

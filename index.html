@@ -6959,6 +6959,14 @@
     const localStorage = makeSafeStorage('localStorage');
     const sessionStorage = makeSafeStorage('sessionStorage');
     let currentUser = null;
+    let authConfig = {
+      providers: {
+        steam: { enabled: true },
+        local: { enabled: true },
+        discord: { enabled: false, missing: ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET'] },
+        google: { enabled: false, missing: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] }
+      }
+    };
     let serverInventoryCache = null;
     let serverLoadoutCache = null;
     let serverAuctionCache = null;
@@ -7084,6 +7092,65 @@
         toast.style.transform = 'translateX(12px)';
         setTimeout(() => toast.remove(), 220);
       }, 3200);
+    }
+
+    function authProviderEnabled(provider) {
+      return authConfig?.providers?.[provider]?.enabled === true;
+    }
+
+    function authProviderDisabledReason(provider) {
+      const config = authConfig?.providers?.[provider] || {};
+      const missing = Array.isArray(config.missing) ? config.missing.filter(Boolean) : [];
+      if (missing.length) return `Railway is missing ${missing.join(', ')}`;
+      return `${providerName(provider)} sign-in is not configured yet`;
+    }
+
+    function authProviderClass(provider) {
+      if (provider === 'discord') return ' discord';
+      if (provider === 'google') return ' google';
+      return '';
+    }
+
+    function authProviderButton(provider, attributes, label, options = {}) {
+      const configured = authProviderEnabled(provider);
+      const disabled = options.disabled || !configured;
+      const text = !configured && !options.disabled ? `${providerName(provider)} Not Configured` : label;
+      const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
+      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</button>`;
+    }
+
+    async function loadAuthConfig() {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/config`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Auth config returned ${res.status}`);
+        const data = await res.json();
+        if (data?.providers) {
+          authConfig = data;
+          updateSteamUI();
+        }
+      } catch (err) {
+        console.warn('Could not load auth provider config:', err);
+      }
+      return authConfig;
+    }
+
+    function describeAuthError(errorCode) {
+      const code = String(errorCode || 'login_failed');
+      const messages = {
+        account_id_schema_too_short: 'the database account ID columns are still too short. Run sql/2026-06-05_widen_account_ids_for_oauth.sql, then redeploy.',
+        auth_failed: 'the OAuth provider did not return a usable account.',
+        auth_reference_failed: 'the linked login could not attach to a player account.',
+        auth_schema_failed: 'the auth tables are not ready yet.',
+        database_not_connected: 'the API cannot reach the database right now.',
+        discord_not_configured: 'Discord OAuth is missing Railway variables.',
+        google_not_configured: 'Google OAuth is missing Railway variables.',
+        identity_already_linked: 'that external account is already linked to another account.',
+        link_session_expired: 'the account-link session expired. Sign in and try linking again.',
+        login_failed: 'the login could not be completed.',
+        steam_not_configured: 'Steam callback URL or realm is not configured on Railway.',
+        steam_validation_failed: 'Steam did not validate the OpenID response. Try again from the main illicit.page tab.'
+      };
+      return messages[code] || code.replace(/_/g, ' ');
     }
 
     function confettiBurst() {
@@ -8801,7 +8868,12 @@
     function linkButtonsHtml() {
       return ['steam', 'discord', 'google'].map(provider => {
         const linked = hasLinkedProvider(provider);
-        return `<button class="steam-login-btn-modal auth-login-btn ${provider === 'discord' ? 'discord' : provider === 'google' ? 'google' : ''}" data-link-provider="${provider}" ${linked ? 'disabled' : ''}>${linked ? providerName(provider) + ' Linked' : 'Link ' + providerName(provider)}</button>`;
+        return authProviderButton(
+          provider,
+          `data-link-provider="${provider}"`,
+          linked ? `${providerName(provider)} Linked` : `Link ${providerName(provider)}`,
+          { disabled: linked, title: linked ? 'Already linked' : '' }
+        );
       }).join('');
     }
 
@@ -8830,6 +8902,7 @@
       const email = document.getElementById('localRegisterEmail')?.value.trim();
       const password = document.getElementById('localRegisterPassword')?.value || '';
       if (!username || !email || !password) return showToast('Enter username, email, and password.', 'warning');
+      if (password.length < 10) return showToast('Password must be at least 10 characters.', 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/auth/register`, {
           method: 'POST',
@@ -8856,7 +8929,10 @@
       if (username) payload.username = username;
       if (email) payload.email = email;
       if (displayName) payload.displayName = displayName;
-      if (password) payload.password = password;
+      if (password) {
+        if (password.length < 10) return showToast('Password must be at least 10 characters.', 'warning');
+        payload.password = password;
+      }
       if (Object.keys(payload).length === 0) return showToast('Nothing to update.', 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/me/credentials`, {
@@ -8949,9 +9025,9 @@
               <span>Account</span>
             </div>
             <div class="auth-provider-row">
-              <button class="steam-login-btn-modal auth-login-btn" id="steamLoginModalBtn">Steam</button>
-              <button class="steam-login-btn-modal auth-login-btn discord" id="discordLoginModalBtn">Discord</button>
-              <button class="steam-login-btn-modal auth-login-btn google" id="googleLoginModalBtn">Google</button>
+              ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
+              ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
+              ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
             </div>
             <div style="margin-top:12px;display:grid;gap:8px;">
               <input id="localLoginInput" class="cbox-input" placeholder="Username or email">
@@ -8983,6 +9059,7 @@
         const url = new URL(window.location.href);
         url.searchParams.delete('token');
         url.searchParams.delete('error');
+        url.searchParams.delete('detail');
         return url.toString();
       } catch (e) {
         return 'https://illicit.page/';
@@ -9001,14 +9078,21 @@
     }
 
     function beginAuthProvider(provider, options = {}) {
+      if (!authProviderEnabled(provider)) {
+        showToast(authProviderDisabledReason(provider), 'warning');
+        return;
+      }
       const url = authProviderUrl(provider, options);
       try {
         if (window.top !== window.self) {
-          const popup = window.open(url, '_blank', 'noopener,noreferrer');
-          if (popup) return;
+          window.top.location.href = url;
+          return;
         }
       } catch (e) {
-        // Cross-origin frames can throw when checking top/self; falling back keeps sign-in usable.
+        try {
+          const topNav = window.open(url, '_top');
+          if (topNav) return;
+        } catch (popupErr) {}
       }
       window.location.href = url;
     }
@@ -9026,6 +9110,7 @@
       const clean = new URL(window.location.href);
       clean.searchParams.delete('token');
       clean.searchParams.delete('error');
+      clean.searchParams.delete('detail');
       return `${clean.pathname}${clean.search}${clean.hash}`;
     }
 
@@ -9039,7 +9124,7 @@
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
         checkLoginStatus();
       } else if (error) {
-        showToast(`Sign-in failed: ${error.replace(/_/g, ' ')}`, 'warning');
+        showToast(`Sign-in failed: ${describeAuthError(params.get('detail') || error)}`, 'warning');
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
       } else {
         if (localStorage.getItem('crabcoin_token')) {
@@ -13627,6 +13712,7 @@
       window.__omertaWidgetInitialized = true;
 
       handleSteamCallback();
+      loadAuthConfig();
       setTimeout(() => {
         if (!currentUser && localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();

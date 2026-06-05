@@ -71,16 +71,16 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 |---|---|---|
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
-| `SESSION_SECRET` | No | Express session secret. Falls back to a random value if unset — **set this in production** or sessions won't survive restarts |
-| `STEAM_API_KEY` | No | Steam Web API key. If absent, `/auth/steam` returns 503 but everything else works |
-| `STEAM_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/steam/callback` |
-| `STEAM_REALM` | No | OpenID realm, e.g. `https://your-app.up.railway.app` |
-| `GOOGLE_CLIENT_ID` | No | Google OAuth2 client ID |
-| `GOOGLE_CLIENT_SECRET` | No | Google OAuth2 client secret |
-| `GOOGLE_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/google/callback` |
-| `DISCORD_CLIENT_ID` | No | Discord OAuth2 application client ID |
-| `DISCORD_CLIENT_SECRET` | No | Discord OAuth2 application client secret |
-| `DISCORD_CALLBACK_URL` | No | e.g. `https://your-app.up.railway.app/auth/discord/callback` |
+| `SESSION_SECRET` | Recommended | Express session secret. If unset, the server derives a stable fallback from existing secrets |
+| `STEAM_API_KEY` | Optional | Steam Web API key for profile enrichment. Steam OpenID sign-in does not require it |
+| `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
+| `GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID |
+| `GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret |
+| `GOOGLE_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/google/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
+| `DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
+| `DISCORD_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
@@ -93,7 +93,8 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/auth/steam` | Redirect to Steam OpenID login (503 if `STEAM_API_KEY` not configured) |
+| GET | `/api/auth/config` | Public, secret-safe auth provider status and missing Railway env var names |
+| GET | `/auth/steam` | Redirect to Steam OpenID login |
 | GET | `/auth/steam/callback` | Steam redirects here after login |
 | GET | `/auth/google` | Redirect to Google OAuth2 login |
 | GET | `/auth/google/callback` | Google redirects here after login |
