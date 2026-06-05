@@ -1718,7 +1718,7 @@ function classifyAuthError(error) {
   if (error.code === '22001') return 'account_id_schema_too_short';
   if (error.code === '23503') return 'auth_reference_failed';
   if (error.code === '23505' && /auth_identities|provider_user_id|provider/i.test(conflictText)) return 'identity_already_linked';
-  if (error.code === '23505') return 'auth_unique_conflict';
+  if (error.code === '23505') return 'login_failed';
   if (/Steam OpenID validation|Invalid Steam/i.test(message)) return 'steam_validation_failed';
   if (/Auth schema/i.test(message)) return 'auth_schema_failed';
   return 'login_failed';
@@ -1735,9 +1735,6 @@ function authErrorResponse(error) {
   if (code === 'identity_already_linked') {
     return { code, error: 'That external account is already linked to another account.' };
   }
-  if (code === 'auth_unique_conflict') {
-    return { code, error: 'That account conflicts with an existing login record.' };
-  }
   if (code === 'auth_reference_failed') {
     return { code, error: 'Auth identity could not attach to a player account.' };
   }
@@ -1745,6 +1742,19 @@ function authErrorResponse(error) {
     return { code, error: 'Auth schema is not ready.' };
   }
   return { code, error: 'Could not complete sign-in.' };
+}
+
+async function withSavepoint(client, name, fn) {
+  await client.query(`SAVEPOINT ${name}`);
+  try {
+    const result = await fn();
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+    return result;
+  } catch (err) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => {});
+    await client.query(`RELEASE SAVEPOINT ${name}`).catch(() => {});
+    throw err;
+  }
 }
 
 async function getLinkedSteamId(accountId, client = pool) {
@@ -1885,17 +1895,30 @@ async function saveIdentity(client, accountId, user) {
 async function upsertPlayerFromIdentity(client, accountId, user) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
-  await client.query(
-    `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
-     VALUES ($1, $2, $3, $4, $5, NOW())
-     ON CONFLICT (steam_id) DO UPDATE
-     SET username = COALESCE(NULLIF(players.username, ''), EXCLUDED.username),
-         avatar = COALESCE(EXCLUDED.avatar, players.avatar),
-         email = COALESCE(players.email, EXCLUDED.email),
-         email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
-         last_login_at = NOW()`,
-    [accountId, user.username, user.avatar, email, emailNormalized]
-  );
+  try {
+    await withSavepoint(client, 'sp_oauth_player_profile', () => client.query(
+      `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())
+       ON CONFLICT (steam_id) DO UPDATE
+       SET username = COALESCE(NULLIF(players.username, ''), EXCLUDED.username),
+           avatar = COALESCE(EXCLUDED.avatar, players.avatar),
+           email = COALESCE(players.email, EXCLUDED.email),
+           email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
+           last_login_at = NOW()`,
+      [accountId, user.username, user.avatar, email, emailNormalized]
+    ));
+  } catch (err) {
+    if (err.code !== '23505') throw err;
+    console.warn(`OAuth profile fields skipped for ${accountId}: ${err.message}`, err.constraint ? `(${err.constraint})` : '');
+    await client.query(
+      `INSERT INTO players (steam_id, avatar, last_login_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (steam_id) DO UPDATE
+       SET avatar = COALESCE(EXCLUDED.avatar, players.avatar),
+           last_login_at = NOW()`,
+      [accountId, user.avatar || null]
+    );
+  }
 }
 
 function beginAuth(provider, options = {}) {
@@ -2035,7 +2058,7 @@ async function saveAuthenticatedUser(user, options = {}) {
     const accountId = await resolveOAuthAccountId(client, user, options);
     await upsertPlayerFromIdentity(client, accountId, user);
     try {
-      await saveIdentity(client, accountId, user);
+      await withSavepoint(client, 'sp_oauth_identity', () => saveIdentity(client, accountId, user));
     } catch (identityErr) {
       if (options.linkAccountId) throw identityErr;
       console.warn(`${user.provider} identity save skipped for ${accountId}: ${identityErr.message}`, identityErr.code ? `(${identityErr.code})` : '');
