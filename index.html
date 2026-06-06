@@ -7111,8 +7111,20 @@
             '</div>';
         }
 
-        window.addEventListener('error', function(event) { showBootError(event.error || event.message); });
-        window.addEventListener('unhandledrejection', function(event) { showBootError(event.reason || event); });
+        function reportRuntimeError(error, label) {
+          var message = error && (error.message || error.reason || error.toString()) || 'Unknown runtime error';
+          console.error(label || 'OMERTA runtime error', error);
+          if (!window.__omertaWidgetInitialized) {
+            showBootError(error);
+            return;
+          }
+          var arcadeStatus = document.getElementById('arcadeStatus');
+          if (arcadeStatus) arcadeStatus.textContent = 'Arcade recovered from a module error';
+          if (typeof showToast === 'function') showToast(message, 'warning');
+        }
+
+        window.addEventListener('error', function(event) { reportRuntimeError(event.error || event.message, 'OMERTA runtime error'); });
+        window.addEventListener('unhandledrejection', function(event) { reportRuntimeError(event.reason || event, 'OMERTA async error'); });
 
     // ============================================================================
     // STEAM LOGIN FUNCTIONALITY (updated for avatar)
@@ -7137,6 +7149,34 @@
     }
     const localStorage = makeSafeStorage('localStorage');
     const sessionStorage = makeSafeStorage('sessionStorage');
+
+    function safeOn(target, eventName, handler, options) {
+      const element = typeof target === 'string' ? document.getElementById(target) : target;
+      if (!element || typeof element.addEventListener !== 'function') return false;
+      element.addEventListener(eventName, handler, options);
+      return true;
+    }
+
+    function safeStartupStep(label, fn) {
+      try {
+        return fn();
+      } catch (err) {
+        reportRuntimeError(err, `OMERTA ${label} failed`);
+        return null;
+      }
+    }
+
+    function safeArcadeStep(label, fn) {
+      try {
+        return fn();
+      } catch (err) {
+        console.error(`Arcade ${label} failed:`, err);
+        const arcadeStatus = document.getElementById('arcadeStatus');
+        if (arcadeStatus) arcadeStatus.textContent = `${label} paused after an error`;
+        return null;
+      }
+    }
+
     const ADULT_MODE_SESSION_KEY = 'omerta_adult_mode_enabled';
     let currentUser = null;
     let authConfig = {
@@ -10567,7 +10607,7 @@
     const tradeSubmitBtn = document.getElementById('tradeSubmitBtn');
     const closeTradeModal = document.getElementById('closeTradeModal');
 
-    closeSendModal.addEventListener('click', () => {
+    safeOn(closeSendModal, 'click', () => {
       sendModal.classList.remove('active');
     });
 
@@ -10577,7 +10617,7 @@
 
     tradeSubmitBtn?.addEventListener('click', submitTradeOffer);
 
-    sendCoinsBtn.addEventListener('click', async () => {
+    safeOn(sendCoinsBtn, 'click', async () => {
       const recipient = document.getElementById('recipientSteamId').value.trim();
       const amount = parseFloat(document.getElementById('sendAmountInput').value);
       if (!recipient || isNaN(amount) || amount <= 0) {
@@ -10988,12 +11028,12 @@
       }
     }
 
-    closeSpinModal.addEventListener('click', () => {
+    safeOn(closeSpinModal, 'click', () => {
       spinModal.classList.remove('active');
     });
 
-    spinButton.addEventListener('click', performSpin);
-    nightSpinButton.addEventListener('click', async () => {
+    safeOn(spinButton, 'click', performSpin);
+    safeOn(nightSpinButton, 'click', async () => {
       if (spinning) return;
       if (!requireSignedIn('nightly spins')) return;
       if (!isNightHours()) {
@@ -11054,7 +11094,7 @@
         updateSpinTimers();
       }
     });
-    testSpinButton.addEventListener('click', () => {
+    safeOn(testSpinButton, 'click', () => {
       if (spinning) return;
       activeRewards = rewards;
       drawWheel();
@@ -11641,10 +11681,50 @@
       });
     }
 
+    function normalizeRemotePachinkoBall(ball) {
+      const id = String(ball?.id || '');
+      if (!id) return null;
+      const x = Number(ball.x);
+      const y = Number(ball.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const trail = Array.isArray(ball.trail)
+        ? ball.trail.map(point => ({ x: Number(point.x), y: Number(point.y) })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)).slice(0, 38)
+        : [];
+      return {
+        remote: true,
+        remoteId: id,
+        owner: String(ball.owner || ''),
+        ownerName: String(ball.ownerName || '').slice(0, 80),
+        itemId: getCatalogItem(ball.itemId || 'clash').id,
+        trailName: ball.trailName || 'none',
+        x,
+        y,
+        vx: Number(ball.vx) || 0,
+        vy: Number(ball.vy) || 0,
+        r: Math.max(6, Math.min(18, Number(ball.r) || 10)),
+        rot: Number(ball.rot) || 0,
+        trail,
+        remoteSeenAt: Date.now()
+      };
+    }
+
+    function applyPachinkoSnapshot(data) {
+      const mine = currentUser?.steamId || currentUser?.id || '';
+      const remoteBalls = (Array.isArray(data.balls) ? data.balls : [])
+        .filter(ball => String(ball.owner || '') !== String(mine))
+        .map(normalizeRemotePachinkoBall)
+        .filter(Boolean);
+      const localBalls = pachinkoBalls.filter(ball => !ball.remote);
+      pachinkoBalls = localBalls.concat(remoteBalls).slice(-120);
+      pachinkoRemoteMode = remoteBalls.length > 0;
+      schedulePachinkoRender();
+      if (remoteBalls.length && shouldRenderPachinko()) runPachinko();
+    }
+
     function handlePachinkoSocketMessage(data) {
       if (data.type === 'auth_success') return;
       if (data.type === 'pachinko_snapshot') {
-        pachinkoRemoteMode = false;
+        applyPachinkoSnapshot(data);
         return;
       }
       if (data.type === 'pachinko_bet_accepted') {
@@ -11814,6 +11894,10 @@
     function dropPachinko(count, betAmount = 0, options = {}) {
       initPachinko();
       const canvas = document.getElementById('omertaPachinkoCanvas');
+      if (!canvas) {
+        showToast('Pachinko board is not ready yet.', 'warning');
+        return [];
+      }
       selectedPachinkoBall = getEquippedBallId();
       const item = getCatalogItem(selectedPachinkoBall);
       const risk = getPachinkoRisk();
@@ -12279,6 +12363,10 @@
       if (!canvas) return;
       for (let idx = pachinkoBalls.length - 1; idx >= 0; idx--) {
         const ball = pachinkoBalls[idx];
+        if (ball.remote) {
+          if (Date.now() - (ball.remoteSeenAt || 0) > 1200 || ball.y > canvas.height + 50) pachinkoBalls.splice(idx, 1);
+          continue;
+        }
         const activeTrail = ball.trailName || pachinkoTrail;
         stepPachinkoBall(ball, canvas, activeTrail);
         sendPachinkoBallState(ball);
@@ -12307,8 +12395,15 @@
           pachinkoAnim = null;
           return;
         }
-        updatePachinko();
-        drawPachinko();
+        const ok = safeArcadeStep('Pachinko frame', () => {
+          updatePachinko();
+          drawPachinko();
+          return true;
+        });
+        if (!ok) {
+          pachinkoAnim = null;
+          return;
+        }
         if (pachinkoBalls.length > 0) pachinkoAnim = requestAnimationFrame(loop);
         else pachinkoAnim = null;
       };
@@ -12320,8 +12415,10 @@
       pachinkoBalls = [];
       pachinkoScore = 0;
       pachinkoDrops = 0;
-      document.getElementById('pachinkoScore').textContent = '0';
-      document.getElementById('pachinkoBallsDropped').textContent = '0';
+      const score = document.getElementById('pachinkoScore');
+      const drops = document.getElementById('pachinkoBallsDropped');
+      if (score) score.textContent = '0';
+      if (drops) drops.textContent = '0';
       drawPachinko();
     }
 
@@ -12536,7 +12633,14 @@
           rouletteAnim = null;
           return;
         }
-        updateRouletteUI();
+        const ok = safeArcadeStep('Roulette frame', () => {
+          updateRouletteUI();
+          return true;
+        });
+        if (!ok) {
+          rouletteAnim = null;
+          return;
+        }
         rouletteAnim = requestAnimationFrame(loop);
       };
       loop();
@@ -13881,20 +13985,28 @@
     function runCrashLoop() {
       if (crashAnim) cancelAnimationFrame(crashAnim);
       const step = async () => {
-        if (!crashState?.active) return;
-        const elapsed = (performance.now() - crashState.startedAt) / 1000;
-        crashState.multiplier = Math.floor((1 + elapsed * 0.55 + elapsed * elapsed * 0.08) * 100) / 100;
-        if (crashState.multiplier >= crashState.crashAt) {
-          const crashedAt = crashState.crashAt;
-          crashState.active = false;
-          document.getElementById('crashLast').textContent = `${crashedAt.toFixed(2)}x`;
-          const status = document.getElementById('crashStatus');
-          if (status) status.textContent = `Crashed at ${crashedAt.toFixed(2)}x.`;
+        const ok = safeArcadeStep('Crash frame', () => {
+          if (!crashState?.active) return false;
+          const elapsed = (performance.now() - crashState.startedAt) / 1000;
+          crashState.multiplier = Math.floor((1 + elapsed * 0.55 + elapsed * elapsed * 0.08) * 100) / 100;
+          if (crashState.multiplier >= crashState.crashAt) {
+            const crashedAt = crashState.crashAt;
+            crashState.active = false;
+            const last = document.getElementById('crashLast');
+            if (last) last.textContent = `${crashedAt.toFixed(2)}x`;
+            const status = document.getElementById('crashStatus');
+            if (status) status.textContent = `Crashed at ${crashedAt.toFixed(2)}x.`;
+            updateCrashUI();
+            showToast('Crash round lost.', 'warning');
+            return false;
+          }
           updateCrashUI();
-          showToast('Crash round lost.', 'warning');
+          return true;
+        });
+        if (!ok) {
+          crashAnim = null;
           return;
         }
-        updateCrashUI();
         crashAnim = requestAnimationFrame(step);
       };
       crashAnim = requestAnimationFrame(step);
@@ -13923,18 +14035,20 @@
     function setupArcadeControls() {
       document.querySelectorAll('[data-mini-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-          document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minesPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
-          btn.classList.add('active');
-          document.getElementById(btn.getAttribute('data-mini-tab'))?.classList.add('active');
-          if (btn.getAttribute('data-mini-tab') === 'pachinkoPanel') {
-            initPachinko();
-            refreshPachinkoTheme();
-          }
-          if (btn.getAttribute('data-mini-tab') === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
-          if (btn.getAttribute('data-mini-tab') === 'poolPanel') renderPoolTable();
-          if (btn.getAttribute('data-mini-tab') === 'minesPanel') updateMinesUI();
-          if (btn.getAttribute('data-mini-tab') === 'crashPanel') updateCrashUI();
+          safeArcadeStep('tab switch', () => {
+            document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minesPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.getAttribute('data-mini-tab'))?.classList.add('active');
+            if (btn.getAttribute('data-mini-tab') === 'pachinkoPanel') {
+              initPachinko();
+              refreshPachinkoTheme();
+            }
+            if (btn.getAttribute('data-mini-tab') === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
+            if (btn.getAttribute('data-mini-tab') === 'poolPanel') renderPoolTable();
+            if (btn.getAttribute('data-mini-tab') === 'minesPanel') updateMinesUI();
+            if (btn.getAttribute('data-mini-tab') === 'crashPanel') updateCrashUI();
+          });
         });
       });
       document.getElementById('pachinkoDropOne')?.addEventListener('click', dropSinglePachinkoBall);
@@ -14110,16 +14224,16 @@
       restoreScroll();
     }
 
-    document.getElementById('tabNavigation').addEventListener('click', () => switchTab('navigation'));
-    document.getElementById('tabGames').addEventListener('click', () => switchTab('games'));
-    document.getElementById('tabFurry').addEventListener('click', () => switchTab('furry'));
-    document.getElementById('tabProfiles').addEventListener('click', () => switchTab('profiles'));
-    document.getElementById('tabMarket').addEventListener('click', () => switchTab('market'));
-    document.getElementById('tabInventory').addEventListener('click', () => switchTab('inventory'));
-    document.getElementById('tabWiki').addEventListener('click', () => switchTab('wiki'));
-    document.getElementById('tabAuction').addEventListener('click', () => switchTab('auction'));
-    document.getElementById('tabDonations').addEventListener('click', () => switchTab('donations'));
-    document.getElementById('tabInfo').addEventListener('click', () => switchTab('info'));
+    safeOn('tabNavigation', 'click', () => switchTab('navigation'));
+    safeOn('tabGames', 'click', () => switchTab('games'));
+    safeOn('tabFurry', 'click', () => switchTab('furry'));
+    safeOn('tabProfiles', 'click', () => switchTab('profiles'));
+    safeOn('tabMarket', 'click', () => switchTab('market'));
+    safeOn('tabInventory', 'click', () => switchTab('inventory'));
+    safeOn('tabWiki', 'click', () => switchTab('wiki'));
+    safeOn('tabAuction', 'click', () => switchTab('auction'));
+    safeOn('tabDonations', 'click', () => switchTab('donations'));
+    safeOn('tabInfo', 'click', () => switchTab('info'));
 
     const gameDB = {
       treason: {
@@ -14468,7 +14582,7 @@
     const cboxUsername = document.getElementById('cboxUsername');
     const cboxUserId = document.getElementById('cboxUserId');
 
-    themeToggle.addEventListener('click', () => {
+    safeOn(themeToggle, 'click', () => {
       const nextTheme = userSettings.theme === 'light' ? 'dark' : 'light';
       applyTheme(nextTheme);
       persistUserSettings();
@@ -14488,11 +14602,11 @@
       await requestAdultAccess({ enableAdultMode: true });
     }
 
-    adultToggle.addEventListener('click', toggleAdultMode);
-    adultModeSettingBtn.addEventListener('click', toggleAdultMode);
+    safeOn(adultToggle, 'click', toggleAdultMode);
+    safeOn(adultModeSettingBtn, 'click', toggleAdultMode);
     refreshB1Btn?.addEventListener('click', refreshMyB1Count);
 
-    ageVerifyBtn.addEventListener('click', () => {
+    safeOn(ageVerifyBtn, 'click', () => {
       const birthdate = ageBirthdateInput.value;
       if (!birthdate) {
         ageError.textContent = 'Enter a valid birthday.';
@@ -14516,17 +14630,17 @@
       closeAgeModal(birthdate);
     });
 
-    ageCancelBtn.addEventListener('click', () => closeAgeModal(null));
-    ageModal.addEventListener('click', (e) => {
+    safeOn(ageCancelBtn, 'click', () => closeAgeModal(null));
+    safeOn(ageModal, 'click', (e) => {
       if (e.target === ageModal) closeAgeModal(null);
     });
 
-    settingsToggle.addEventListener('mouseenter', () => {
+    safeOn(settingsToggle, 'mouseenter', () => {
       settingsToggle.classList.add('spin');
       setTimeout(() => settingsToggle.classList.remove('spin'), 300);
     });
 
-    settingsToggle.addEventListener('click', () => {
+    safeOn(settingsToggle, 'click', () => {
       playSound('click');
       loadUserSettings();
       if (getSessionToken()) checkLoginStatus();
@@ -14538,19 +14652,19 @@
       settingsModal.classList.remove('active');
     }
 
-    closeSettings.addEventListener('click', closeSettingsModal);
-    settingsModal.addEventListener('click', (e) => {
+    safeOn(closeSettings, 'click', closeSettingsModal);
+    safeOn(settingsModal, 'click', (e) => {
       if (e.target === settingsModal) closeSettingsModal();
     });
 
-    volumeSliderSetting.addEventListener('input', (e) => {
+    safeOn(volumeSliderSetting, 'input', (e) => {
       const val = e.target.value;
       volumeValueSetting.textContent = val + '%';
       currentVolume = val / 100;
       if (masterGain) masterGain.gain.value = Math.max(0, Math.min(1, currentVolume));
     });
 
-    avatarSource.addEventListener('change', () => {
+    safeOn(avatarSource, 'change', () => {
       const gravatarRow = document.getElementById('gravatarEmailRow');
       if (avatarSource.value === 'gravatar') {
         gravatarRow.style.display = 'flex';
@@ -14559,7 +14673,7 @@
       }
     });
 
-    linkCboxBtn.addEventListener('click', () => {
+    safeOn(linkCboxBtn, 'click', () => {
       if (userSettings.cboxLinked) {
         userSettings.cboxLinked = false;
         userSettings.cboxUsername = '';
@@ -14574,7 +14688,7 @@
       }
     });
 
-    verifyCboxBtn.addEventListener('click', () => {
+    safeOn(verifyCboxBtn, 'click', () => {
       const username = cboxUsername.value.trim();
       const userId = cboxUserId.value.trim();
       if (username && userId) {
@@ -14590,7 +14704,7 @@
       }
     });
 
-    clearSessionsBtn.addEventListener('click', async () => {
+    safeOn(clearSessionsBtn, 'click', async () => {
       if (confirm('Clear all active sessions? This will log you out everywhere.')) {
         const token = localStorage.getItem('crabcoin_token');
         if (token) {
@@ -14612,7 +14726,7 @@
       }
     });
 
-    saveSettingsBtn.addEventListener('click', () => {
+    safeOn(saveSettingsBtn, 'click', () => {
       playSound('click');
       saveUserSettings();
       audioEnabled = soundToggleSetting.checked;
@@ -14623,7 +14737,7 @@
       closeSettingsModal();
     });
 
-    soundToggleSetting.addEventListener('change', () => {
+    safeOn(soundToggleSetting, 'change', () => {
       if (!soundToggleSetting.checked && audioEnabled) {
         audioEnabled = false;
         const audioToggleBtn = document.getElementById('audioToggle');
@@ -14637,10 +14751,10 @@
       }
     });
 
-    document.getElementById('gameSearch').addEventListener('input', renderGames);
-    document.getElementById('tagFilter').addEventListener('change', renderGames);
-    document.getElementById('devFilter').addEventListener('change', renderGames);
-    document.getElementById('sortGames').addEventListener('change', renderGames);
+    safeOn('gameSearch', 'input', renderGames);
+    safeOn('tagFilter', 'change', renderGames);
+    safeOn('devFilter', 'change', renderGames);
+    safeOn('sortGames', 'change', renderGames);
 
     window.loginWithSteam = loginWithSteam;
     window.loginWithDiscord = loginWithDiscord;
@@ -14665,31 +14779,31 @@
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
 
-      handleSteamCallback();
-      loadAuthConfig();
+      safeStartupStep('auth callback', handleSteamCallback);
+      safeStartupStep('auth config', loadAuthConfig);
       setTimeout(() => {
         if (!currentUser && localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
         }
       }, 1000);
 
-      initAudio();
+      safeStartupStep('audio init', initAudio);
       const requestedProfile = requestedProfileUsername();
       const requestedTab = requestedProfile || new URLSearchParams(window.location.search).get('tab') || window.location.hash.replace('#', '');
       const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
-      switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation');
+      safeStartupStep('initial tab', () => switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation'));
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
-      applySteamImageFallback();
-      loadUserSettings();
-      setupWindowControls();
-      setupArcadeControls();
-      setupItemWikiControls();
-      renderMarket();
-      renderInventory();
-      renderItemWiki();
-      renderAuction();
-      hardenAutocomplete();
-      updateStatusBar();
+      safeStartupStep('Steam image fallback', applySteamImageFallback);
+      safeStartupStep('user settings', loadUserSettings);
+      safeStartupStep('window controls', setupWindowControls);
+      safeStartupStep('Arcade controls', setupArcadeControls);
+      safeStartupStep('wiki controls', setupItemWikiControls);
+      safeStartupStep('market render', renderMarket);
+      safeStartupStep('inventory render', renderInventory);
+      safeStartupStep('wiki render', renderItemWiki);
+      safeStartupStep('auction render', renderAuction);
+      safeStartupStep('autocomplete hardening', hardenAutocomplete);
+      safeStartupStep('status bar', updateStatusBar);
 
       function handleMouseEnter(e) {
         const el = e.currentTarget;
