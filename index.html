@@ -1039,7 +1039,8 @@
       margin: 8px 0;
     }
 
-    .detail-links a {
+    .detail-links a,
+    .detail-links button {
       background: #1A1A1A;
       padding: 8px 16px;
       border-radius: 40px;
@@ -1052,12 +1053,36 @@
       align-items: center;
       gap: 6px;
       transition: all 0.2s ease;
+      cursor: pointer;
     }
 
-    .detail-links a:hover {
+    .detail-links a:hover,
+    .detail-links button:hover {
       background: #330000;
       border-color: #FF0000;
       color: #FFF;
+    }
+
+    .locked-launch-panel {
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      background: #100;
+      padding: 12px;
+      margin-top: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .locked-launch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+    }
+
+    .locked-launch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .detail-description {
@@ -2123,8 +2148,16 @@
     .directory-widget[data-theme="light"] .profile-label,
     .directory-widget[data-theme="light"] .settings-section-title,
     .directory-widget[data-theme="light"] .b1-steam-link,
+    .directory-widget[data-theme="light"] .status-user,
+    .directory-widget[data-theme="light"] .status-balance,
     .directory-widget[data-theme="light"] .status-action,
     body.omerta-light-mode .settings-section-title {
+      color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .status-bar {
+      background: #F6FFF6;
+      border-top-color: #66BB6A;
       color: #2E7D32;
     }
 
@@ -4054,6 +4087,7 @@
     .directory-widget[data-theme="light"] .auction-list,
     .directory-widget[data-theme="light"] .auction-global,
     .directory-widget[data-theme="light"] .auction-empty,
+    .directory-widget[data-theme="light"] .locked-launch-panel,
     .directory-widget[data-theme="light"] .spin-result {
       background: #F6FFF6;
       border-color: #A5D6A7;
@@ -4082,6 +4116,7 @@
 
     .directory-widget[data-theme="light"] .server-connect,
     .directory-widget[data-theme="light"] .detail-links a,
+    .directory-widget[data-theme="light"] .detail-links button,
     body.omerta-light-mode .spin-close,
     body.omerta-light-mode .send-close {
       background: #F6FFF6;
@@ -4091,6 +4126,7 @@
 
     .directory-widget[data-theme="light"] .server-connect:hover,
     .directory-widget[data-theme="light"] .detail-links a:hover,
+    .directory-widget[data-theme="light"] .detail-links button:hover,
     body.omerta-light-mode .spin-close:hover,
     body.omerta-light-mode .send-close:hover {
       background: #E8F5E9;
@@ -6920,7 +6956,7 @@
           <div id="cboxSettings">
             <div class="setting-row">
               <div>
-                <div class="setting-label">Link Cbox Account (WIP)</div>
+                <div class="setting-label">Link Cbox Account</div>
                 <div class="setting-description" id="cboxStatus">Not linked...</div>
               </div>
               <div class="setting-control">
@@ -6987,10 +7023,11 @@
 
         <div class="settings-section">
           <div class="settings-section-title">🔒 Privacy</div>
+          <div class="setting-description" style="margin-bottom:8px;">Show on profile</div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Public Stats (WIP)</div>
-              <div class="setting-description">Allow others to view your stats & append y. (WIP)</div>
+              <div class="setting-label">Hide From Leaderboards</div>
+              <div class="setting-description">Remove your balance and :B1: score from public ranking lists.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="hideFromLeaderboard" class="setting-checkbox">
@@ -6998,8 +7035,8 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Public Profile (WIP)</div>
-              <div class="setting-description">Allow others to view your profile. (WIP)</div>
+              <div class="setting-label">Profile</div>
+              <div class="setting-description">Allow other users to open your profile page.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="publicProfile" class="setting-checkbox" checked>
@@ -7007,8 +7044,8 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Public Inventory</div>
-              <div class="setting-description">Allow others to view your inventory. (WIP)</div>
+              <div class="setting-label">Inventory</div>
+              <div class="setting-description">Show owned Arcade items and preferred loadout.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="publicInventory" class="setting-checkbox" checked>
@@ -7016,13 +7053,14 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Public Game Activity (WIP)</div>
-              <div class="setting-description">Allow others to view your live game activity. (WIP)</div>
+              <div class="setting-label">Game Stats</div>
+              <div class="setting-description">Show arcade, pool, pachinko, and idler stats.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="publicActivity" class="setting-checkbox" checked>
             </div>
           </div>
+          <div id="linkedAccountsPrivacySection"></div>
         </div>
 
         <div class="settings-section">
@@ -7106,7 +7144,12 @@
         steam: { enabled: true },
         local: { enabled: true },
         discord: { enabled: false, missing: ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET'] },
-        google: { enabled: false, missing: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] }
+        google: { enabled: false, missing: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] },
+        chaster: { enabled: false, missing: ['CHASTER_CLIENT_ID', 'CHASTER_CLIENT_SECRET'] },
+        reddit: { enabled: false, missing: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'] },
+        xbox: { enabled: false, missing: ['XBOX_CLIENT_ID', 'XBOX_CLIENT_SECRET'] },
+        epic: { enabled: false, missing: ['EPIC_CLIENT_ID', 'EPIC_CLIENT_SECRET'] },
+        psn: { enabled: false, manualOnly: true, missing: ['PlayStation OAuth is partner-gated; use a manual profile link for now.'] }
       }
     };
     let serverInventoryCache = null;
@@ -7161,6 +7204,10 @@
       if (isSteamAccountId(id)) return steamId64ToSteamId(id);
       if (id.startsWith('discord:')) return 'Discord profile';
       if (id.startsWith('google:')) return 'Google profile';
+      if (id.startsWith('chaster:')) return 'Chaster profile';
+      if (id.startsWith('reddit:')) return 'Reddit profile';
+      if (id.startsWith('xbox:')) return 'Xbox/Microsoft profile';
+      if (id.startsWith('epic:')) return 'Epic profile';
       if (id.startsWith('local:')) return 'Illicit account';
       return 'Illicit profile';
     }
@@ -7171,10 +7218,18 @@
       if (provider === 'google') return 'Google';
       if (provider === 'local') return 'Illicit';
       if (provider === 'chaster') return 'Chaster';
+      if (provider === 'reddit') return 'Reddit';
+      if (provider === 'xbox') return 'Xbox/Microsoft';
+      if (provider === 'epic') return 'Epic';
+      if (provider === 'psn') return 'PlayStation';
       if (provider === 'e621') return 'e621';
       if (provider === 'lovense') return 'Lovense';
       if (provider === 'pishock') return 'PiShock';
       return 'Account';
+    }
+
+    function isAdultAuthProvider(provider) {
+      return provider === 'chaster';
     }
 
     function providerDomain(provider) {
@@ -7182,6 +7237,10 @@
       if (provider === 'discord') return 'discord.com';
       if (provider === 'google') return 'google.com';
       if (provider === 'chaster') return 'chaster.app';
+      if (provider === 'reddit') return 'reddit.com';
+      if (provider === 'xbox') return 'xbox.com';
+      if (provider === 'epic') return 'epicgames.com';
+      if (provider === 'psn') return 'playstation.com';
       if (provider === 'e621') return 'e621.net';
       if (provider === 'lovense') return 'lovense.com';
       if (provider === 'pishock') return 'pishock.com';
@@ -7199,6 +7258,10 @@
       if (provider === 'discord' && id) return `https://discord.com/users/${encodeURIComponent(id)}`;
       if (provider === 'google') return 'https://www.google.com/account/about/';
       if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
+      if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
+      if (provider === 'xbox') return 'https://www.xbox.com/play';
+      if (provider === 'epic') return 'https://www.epicgames.com/account/personal';
+      if (provider === 'psn') return 'https://www.playstation.com/';
       if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
       if (provider === 'lovense') return 'https://www.lovense.com/';
       if (provider === 'pishock') return 'https://pishock.com/';
@@ -7405,7 +7468,7 @@
 
     function currentAdultConnectionIdentities() {
       if (!canViewAdultContent() || !currentUser) return [];
-      return ['chaster', 'e621', 'lovense', 'pishock'].map(provider => {
+      return ['e621', 'lovense', 'pishock'].map(provider => {
         const connection = currentUser[provider];
         if (!connection || connection.displayOnProfile === false || (!connection.username && !connection.profileUrl)) return null;
         return {
@@ -7458,6 +7521,10 @@
     function authProviderClass(provider) {
       if (provider === 'discord') return ' discord';
       if (provider === 'google') return ' google';
+      if (provider === 'chaster') return ' chaster';
+      if (provider === 'reddit') return ' reddit';
+      if (provider === 'xbox') return ' xbox';
+      if (provider === 'epic') return ' epic';
       return '';
     }
 
@@ -7494,6 +7561,10 @@
         database_not_connected: 'the API cannot reach the database right now.',
         discord_not_configured: 'Discord OAuth is missing Railway variables.',
         google_not_configured: 'Google OAuth is missing Railway variables.',
+        chaster_not_configured: 'Chaster OAuth is missing CHASTER_CLIENT_ID and CHASTER_CLIENT_SECRET on Railway.',
+        reddit_not_configured: 'Reddit OAuth is missing REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET on Railway.',
+        xbox_not_configured: 'Xbox/Microsoft OAuth is missing XBOX_CLIENT_ID and XBOX_CLIENT_SECRET on Railway.',
+        epic_not_configured: 'Epic OAuth is missing EPIC_CLIENT_ID and EPIC_CLIENT_SECRET on Railway.',
         identity_already_linked: 'that external account is already linked to another account.',
         link_session_expired: 'the account-link session expired. Sign in and try linking again.',
         login_failed: 'the login could not be completed.',
@@ -7684,7 +7755,7 @@
         el.classList.toggle('blocked', !!userSettings.adultBlocked && !isAdult);
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
-      if (document.getElementById('settingsModal')?.classList.contains('active') && currentUser) {
+      if (document.getElementById('settingsModal')?.classList.contains('active')) {
         updateSteamUI();
       } else {
         renderChasterIntegration();
@@ -7698,7 +7769,6 @@
     }
 
     const ADULT_CONNECTION_UI = [
-      { provider: 'chaster', inputId: 'chasterProfileInput', linkLabel: 'Link Chaster', placeholder: 'Chaster username or profile URL' },
       { provider: 'e621', inputId: 'e621UsernameInput', keyId: 'e621ApiKeyInput', linkLabel: 'Verify e621', placeholder: 'e621 username' },
       { provider: 'lovense', inputId: 'lovenseProfileInput', linkLabel: 'Link Lovense', placeholder: 'Lovense username or profile URL' },
       { provider: 'pishock', inputId: 'pishockProfileInput', linkLabel: 'Link PiShock', placeholder: 'PiShock username or profile URL' }
@@ -7852,8 +7922,6 @@
       }
     }
 
-    function linkChasterProfile() { return linkAdultProfileConnection('chaster'); }
-    function unlinkChasterProfile() { return unlinkAdultProfileConnection('chaster'); }
     function linkE621Profile() { return linkAdultProfileConnection('e621'); }
     function unlinkE621Profile() { return unlinkAdultProfileConnection('e621'); }
 
@@ -9425,7 +9493,8 @@
     }
 
     function linkedAccountsHtml() {
-      const identities = currentUser?.identities || [];
+      const identities = (currentUser?.identities || [])
+        .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
       if (!identities.length) return '<div class="item-meta">No linked accounts yet.</div>';
       return identities.map(identity => {
         const provider = providerName(identity.provider);
@@ -9446,8 +9515,27 @@
       }).join('');
     }
 
+    function renderLinkedAccountsPrivacy() {
+      const container = document.getElementById('linkedAccountsPrivacySection');
+      if (!container) return;
+      if (!currentUser) {
+        container.innerHTML = '<div class="item-meta">Sign in to manage linked account display.</div>';
+        return;
+      }
+      container.innerHTML = `
+        <div class="setting-description" style="margin:10px 0 4px;">Linked accounts</div>
+        ${linkedAccountsHtml()}
+      `;
+      container.querySelectorAll('[data-identity-display]').forEach(input => {
+        input.addEventListener('change', () => {
+          setIdentityDisplay(input.getAttribute('data-identity-display'), input.getAttribute('data-identity-id'), input.checked);
+        });
+      });
+    }
+
     function linkButtonsHtml() {
-      return ['steam', 'discord', 'google'].map(provider => {
+      const providers = ['steam', 'discord', 'google', ...(canViewAdultContent() ? ['chaster'] : []), 'reddit', 'xbox', 'epic'];
+      return providers.map(provider => {
         const linked = hasLinkedProvider(provider);
         return authProviderButton(
           provider,
@@ -9601,7 +9689,6 @@
             <div style="margin-top:12px;">
               <div class="steam-setting-header"><span>Linked Accounts</span></div>
               <div class="auth-provider-row" style="margin-top:8px;">${linkButtonsHtml()}</div>
-              <div style="margin-top:8px;">${linkedAccountsHtml()}</div>
             </div>
             ${canViewAdultContent() ? `
               <div style="margin-top:12px;">
@@ -9619,11 +9706,7 @@
         container.querySelectorAll('[data-link-provider]').forEach(btn => {
           btn.addEventListener('click', () => linkAuthProvider(btn.getAttribute('data-link-provider')));
         });
-        container.querySelectorAll('[data-identity-display]').forEach(input => {
-          input.addEventListener('change', () => {
-            setIdentityDisplay(input.getAttribute('data-identity-display'), input.getAttribute('data-identity-id'), input.checked);
-          });
-        });
+        renderLinkedAccountsPrivacy();
         renderAdultConnections();
       } else {
         container.innerHTML = `
@@ -9635,6 +9718,10 @@
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
+              ${canViewAdultContent() ? authProviderButton('chaster', 'id="chasterLoginModalBtn"', 'Chaster') : ''}
+              ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
+              ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
+              ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
             </div>
             <div style="margin-top:12px;display:grid;gap:8px;">
               <input id="localLoginInput" class="cbox-input" placeholder="Username or email">
@@ -9656,9 +9743,14 @@
         });
         document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
         document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
+        document.getElementById('chasterLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('chaster'));
+        document.getElementById('redditLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('reddit'));
+        document.getElementById('xboxLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('xbox'));
+        document.getElementById('epicLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('epic'));
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
         hardenAutocomplete(container);
+        renderLinkedAccountsPrivacy();
       }
     }
 
@@ -9675,7 +9767,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'xbox', 'epic'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.link && getSessionToken()) params.set('linkToken', getSessionToken());
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -9804,7 +9896,6 @@
             hasPassword: !!data.hasPassword,
             identities: Array.isArray(data.identities) ? data.identities : [],
             steamLinkedId: data.steamLinkedId || null,
-            chaster: data.chaster || null,
             e621: data.e621 || null,
             lovense: data.lovense || null,
             pishock: data.pishock || null
@@ -9951,6 +10042,7 @@
                 <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">${providerFaviconImg('steam', 'Steam')}<span>Steam</span></button>
                 <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">${providerFaviconImg('discord', 'Discord')}<span>Discord</span></button>
                 <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">${providerFaviconImg('google', 'Google')}<span>Google</span></button>
+                ${canViewAdultContent() ? `<button onclick="beginAuthProvider('chaster')" class="steam-login-large auth-login-btn chaster" style="margin-top: 0;">${providerFaviconImg('chaster', 'Chaster')}<span>Chaster</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -9986,6 +10078,7 @@
       }
       const visibleLinkedAccounts = (currentUser.identities || [])
         .filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local')
+        .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider))
         .concat(currentAdultConnectionIdentities());
       const accountLinksHtml = publicIdentityLinks(visibleLinkedAccounts, linkedSteamId || currentUser.steamId);
       const profileLinksHtml = [
@@ -10136,7 +10229,10 @@
 
     async function fetchPublicProfileData(steamId) {
       if (!steamId) throw new Error('Missing profile id');
-      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}${publicAdultQuerySuffix()}`);
+      const token = getSessionToken();
+      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}${publicAdultQuerySuffix()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Profile unavailable');
       return data;
@@ -10144,7 +10240,10 @@
 
     async function fetchPublicProfileByUsername(username) {
       if (!username) throw new Error('Missing username');
-      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}${publicAdultQuerySuffix()}`);
+      const token = getSessionToken();
+      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}${publicAdultQuerySuffix()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Profile unavailable');
       return data;
@@ -10334,8 +10433,14 @@
       const profileStats = profileData.stats || {};
       const linkedIdentityHtml = publicIdentityLinks(profileData.identities || [], profilePlayer.steam_id);
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
+      const privacy = profileData.privacy || {};
+      const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
+      const hiddenInventoryHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Inventory hidden.</div><div class="item-meta">This player keeps item inventory private.</div></div>';
+      const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : publicProfileStatsGrid(profilePlayer, profileStats, inventory);
+      const loadoutHtml = privacy.publicInventory === false && !isSelf ? hiddenInventoryHtml : publicLoadoutGrid(profileData.loadout || {}, profilePlayer);
+      const inventoryHtml = privacy.publicInventory === false && !isSelf ? hiddenInventoryHtml : publicInventoryGrid(inventory);
       panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(player.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(player.username || 'Anonymous')}</div><a href="https://steamcommunity.com/profiles/${escapeHtml(player.steam_id || '')}" target="_blank" class="b1-steam-link">${player.steam_id ? steamId64ToSteamId(player.steam_id) : 'Steam profile'}</a><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(player.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(player.username || '')}">Send Coins</button></div></div></div><div class="public-profile-grid"><div class="public-profile-stat"><strong>Balance</strong><br>🪙 ${balance.toFixed(2)}</div><div class="public-profile-stat"><strong>:B1:</strong><br>${b1Count}</div><div class="public-profile-stat"><strong>Inventory</strong><br>${inventory.length} showcased items</div><div class="public-profile-stat"><strong>Trade</strong><br>${player.steam_id ? 'Steam linked' : 'Local profile'}</div></div><div class="item-grid" style="padding:10px;margin-top:0;">${inventory.map(item => `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(item.name)}</div><div>${rarityBadge(item)}</div></div>`).join('')}</div></div>`;
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${publicProfileStatsGrid(profilePlayer, profileStats, inventory)}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${statsHtml}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${loadoutHtml}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${inventoryHtml}</div>`;
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
       panel.querySelector('[data-trade-player]')?.addEventListener('click', (e) => createTradeOffer(e.currentTarget.getAttribute('data-trade-player')));
       panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => {
@@ -13887,8 +13992,6 @@
       document.getElementById('poolBotMode')?.addEventListener('click', startPoolBotMatch);
       document.getElementById('poolCreateLobby')?.addEventListener('click', startPoolWagerLobby);
       document.getElementById('poolBrowseLobbies')?.addEventListener('click', renderPoolLobbiesWithFelts);
-      document.getElementById('linkChasterBtn')?.addEventListener('click', linkChasterProfile);
-      document.getElementById('unlinkChasterBtn')?.addEventListener('click', unlinkChasterProfile);
       document.getElementById('linkE621Btn')?.addEventListener('click', linkE621Profile);
       document.getElementById('unlinkE621Btn')?.addEventListener('click', unlinkE621Profile);
       document.getElementById('refreshMarketBtn')?.addEventListener('click', () => { renderMarket(); showToast('Market refreshed.', 'success'); });
@@ -13974,6 +14077,10 @@
         profile: 'Profile'
       }[tabName];
 
+      if (game.lockedLaunch && canViewAdultContent()) {
+        serverList.innerHTML = `${lockedLaunchPanelHtml(gameId, game)}${serverList.innerHTML}`;
+      }
+
       const iconContainer = document.getElementById('currentViewIcon');
       iconContainer.innerHTML = '';
       if (tabName === 'profiles') {
@@ -14032,6 +14139,8 @@
         tags: ['Sandbox'],
         releaseDate: '2006-11-29',
         steamId: '4000',
+        lockedLaunch: true,
+        lockedLaunchSource: 'garrys_lock',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4000/header.jpg',
         steam: 'https://store.steampowered.com/app/4000/',
         steamdb: 'https://steamdb.info/app/4000/',
@@ -14076,6 +14185,8 @@
         tags: ['FPS'],
         releaseDate: '2007-10-10',
         steamId: '440',
+        lockedLaunch: true,
+        lockedLaunchSource: 'peen_fortress',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/440/header.jpg',
         steam: 'https://store.steampowered.com/app/440/',
         steamdb: 'https://steamdb.info/app/440/',
@@ -14109,6 +14220,8 @@
         tags: ['FPS'],
         releaseDate: '2023-09-27',
         steamId: '730',
+        lockedLaunch: true,
+        lockedLaunchSource: 'steam_demo_share_code',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/header.jpg',
         steam: 'https://store.steampowered.com/app/730/',
         steamdb: 'https://steamdb.info/app/730/',
@@ -14190,6 +14303,84 @@
       }).join('');
     }
 
+    function lockedLaunchGameCopy(gameId) {
+      if (gameId === 'gmod') return 'Garrys Lock web mode. Lua addons should display backend state and emit consensual events, not own secrets.';
+      if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons stay visual while Railway owns scoring, audit logs, and Chaster/device state.';
+      if (gameId === 'cs2') return 'Chaster-Strike mode. Save your demo share code for post-match analysis; time changes apply after match completion.';
+      return 'Railway-backed locked launch session.';
+    }
+
+    function lockedLaunchPanelHtml(gameId, game) {
+      if (!game.lockedLaunch || !canViewAdultContent()) return '';
+      if (!currentUser) {
+        return `<div class="locked-launch-panel"><div class="item-name-small">Locked Launch</div><div class="item-meta">Sign in before using 18+ game integrations.</div></div>`;
+      }
+      const cs2Fields = gameId === 'cs2'
+        ? `<div><div class="setting-label">CS2 Demo Share Code</div><input id="lockedLaunchShareCode" class="setting-input" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></div>
+           <label class="item-meta" style="display:flex;gap:6px;align-items:center;"><input id="lockedLaunchPishockZeus" type="checkbox"> PiShock on Zeus events after match analysis</label>`
+        : '';
+      return `
+        <div class="locked-launch-panel" id="lockedLaunchPanel" data-locked-game="${escapeHtml(gameId)}">
+          <div>
+            <div class="item-name-small">Locked Launch</div>
+            <div class="item-meta">${escapeHtml(lockedLaunchGameCopy(gameId))}</div>
+          </div>
+          <div class="locked-launch-grid">
+            <div><div class="setting-label">Chaster Lock ID</div><input id="lockedLaunchLockId" class="setting-input" placeholder="Optional lock id"></div>
+            ${cs2Fields}
+          </div>
+          <div class="locked-launch-actions">
+            <button type="button" class="omerta-btn" onclick="saveLockedLaunchConfig('${escapeHtml(gameId)}')">Save Config</button>
+            <button type="button" class="omerta-btn" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Start Locked Launch</button>
+            <button type="button" class="omerta-btn" onclick="beginAuthProvider('chaster', { link: true })">${hasLinkedProvider('chaster') ? 'Chaster Linked' : 'Link Chaster'}</button>
+          </div>
+          <div class="item-meta" id="lockedLaunchStatus">Uses Steam account data where available. Addons/HUDs are display/event bridges only.</div>
+        </div>
+      `;
+    }
+
+    async function saveLockedLaunchConfig(gameId) {
+      if (!requireSignedIn('Locked Launch')) return;
+      if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/locked-launch/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({
+            gameId,
+            chasterLockId: document.getElementById('lockedLaunchLockId')?.value.trim() || '',
+            cs2ShareCode: document.getElementById('lockedLaunchShareCode')?.value.trim() || '',
+            pishockZeusEnabled: document.getElementById('lockedLaunchPishockZeus')?.checked === true
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not save Locked Launch config');
+        showToast('Locked Launch config saved.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not save Locked Launch config.', 'warning');
+      }
+    }
+
+    async function startLockedLaunch(gameId) {
+      if (!requireSignedIn('Locked Launch')) return;
+      if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/locked-launch/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ gameId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not start Locked Launch');
+        showToast(`Locked Launch session created for ${data.game?.name || gameId}.`, 'success');
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = data.notes || 'Session created.';
+        if (data.steamUrl) window.open(data.steamUrl, '_blank');
+      } catch (err) {
+        showToast(err.message || 'Could not start Locked Launch.', 'warning');
+      }
+    }
+
     window.showGameDetail = function(gameId) {
       playSound('click');
       const game = gameDB[gameId];
@@ -14218,6 +14409,7 @@
 
       let linksHtml = `<a href="${game.steam}" target="_blank">🔗 Steam</a><a href="${game.steamdb}" target="_blank">📊 SteamDB</a>`;
       if (game.official) linksHtml += `<a href="${game.official}" target="_blank">🌐 Official Website</a>`;
+      if (game.lockedLaunch && canViewAdultContent()) linksHtml += `<button type="button" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Locked Launch</button>`;
       document.getElementById('detailLinks').innerHTML = linksHtml;
 
       const serverList = document.getElementById('serverList');

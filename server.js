@@ -126,6 +126,39 @@ const {
   DISCORD_CALLBACK,
   DISCORD_REDIRECT_URI,
   DISCORD_CALLBACK_URL: DISCORD_CALLBACK_URL_ENV,
+  CHASTER_CLIENT_ID: CHASTER_CLIENT_ID_ENV,
+  CHASTER_CLIENT_SECRET: CHASTER_CLIENT_SECRET_ENV,
+  CHASTER_OAUTH_CLIENT_ID,
+  CHASTER_OAUTH_CLIENT_SECRET,
+  OAUTH_CHASTER_CLIENT_ID,
+  OAUTH_CHASTER_CLIENT_SECRET,
+  CHASTER_CALLBACK,
+  CHASTER_REDIRECT_URI,
+  CHASTER_CALLBACK_URL: CHASTER_CALLBACK_URL_ENV,
+  CHASTER_OAUTH_SCOPE,
+  REDDIT_CLIENT_ID: REDDIT_CLIENT_ID_ENV,
+  REDDIT_CLIENT_SECRET: REDDIT_CLIENT_SECRET_ENV,
+  REDDIT_OAUTH_CLIENT_ID,
+  REDDIT_OAUTH_CLIENT_SECRET,
+  OAUTH_REDDIT_CLIENT_ID,
+  OAUTH_REDDIT_CLIENT_SECRET,
+  REDDIT_CALLBACK,
+  REDDIT_REDIRECT_URI,
+  REDDIT_CALLBACK_URL: REDDIT_CALLBACK_URL_ENV,
+  XBOX_CLIENT_ID: XBOX_CLIENT_ID_ENV,
+  XBOX_CLIENT_SECRET: XBOX_CLIENT_SECRET_ENV,
+  MICROSOFT_CLIENT_ID,
+  MICROSOFT_CLIENT_SECRET,
+  XBOX_CALLBACK,
+  XBOX_REDIRECT_URI,
+  XBOX_CALLBACK_URL: XBOX_CALLBACK_URL_ENV,
+  EPIC_CLIENT_ID: EPIC_CLIENT_ID_ENV,
+  EPIC_CLIENT_SECRET: EPIC_CLIENT_SECRET_ENV,
+  EPIC_OAUTH_CLIENT_ID,
+  EPIC_OAUTH_CLIENT_SECRET,
+  EPIC_CALLBACK,
+  EPIC_REDIRECT_URI,
+  EPIC_CALLBACK_URL: EPIC_CALLBACK_URL_ENV,
   API_BASE_URL,
   PUBLIC_API_URL,
   RAILWAY_PUBLIC_DOMAIN,
@@ -142,11 +175,23 @@ const GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID_ENV || GOOGLE_OAUTH_CLIENT_ID || OAUTH
 const GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET_ENV || GOOGLE_OAUTH_CLIENT_SECRET || OAUTH_GOOGLE_CLIENT_SECRET || '';
 const DISCORD_CLIENT_ID = DISCORD_CLIENT_ID_ENV || DISCORD_OAUTH_CLIENT_ID || OAUTH_DISCORD_CLIENT_ID || '';
 const DISCORD_CLIENT_SECRET = DISCORD_CLIENT_SECRET_ENV || DISCORD_OAUTH_CLIENT_SECRET || OAUTH_DISCORD_CLIENT_SECRET || '';
+const CHASTER_CLIENT_ID = CHASTER_CLIENT_ID_ENV || CHASTER_OAUTH_CLIENT_ID || OAUTH_CHASTER_CLIENT_ID || '';
+const CHASTER_CLIENT_SECRET = CHASTER_CLIENT_SECRET_ENV || CHASTER_OAUTH_CLIENT_SECRET || OAUTH_CHASTER_CLIENT_SECRET || '';
+const REDDIT_CLIENT_ID = REDDIT_CLIENT_ID_ENV || REDDIT_OAUTH_CLIENT_ID || OAUTH_REDDIT_CLIENT_ID || '';
+const REDDIT_CLIENT_SECRET = REDDIT_CLIENT_SECRET_ENV || REDDIT_OAUTH_CLIENT_SECRET || OAUTH_REDDIT_CLIENT_SECRET || '';
+const XBOX_CLIENT_ID = XBOX_CLIENT_ID_ENV || MICROSOFT_CLIENT_ID || '';
+const XBOX_CLIENT_SECRET = XBOX_CLIENT_SECRET_ENV || MICROSOFT_CLIENT_SECRET || '';
+const EPIC_CLIENT_ID = EPIC_CLIENT_ID_ENV || EPIC_OAUTH_CLIENT_ID || '';
+const EPIC_CLIENT_SECRET = EPIC_CLIENT_SECRET_ENV || EPIC_OAUTH_CLIENT_SECRET || '';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/callback`;
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
 const GOOGLE_CALLBACK_URL = GOOGLE_CALLBACK_URL_ENV || GOOGLE_CALLBACK || GOOGLE_REDIRECT_URI || `${API_ORIGIN}/auth/google/callback`;
 const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || DISCORD_CALLBACK || DISCORD_REDIRECT_URI || `${API_ORIGIN}/auth/discord/callback`;
+const CHASTER_CALLBACK_URL = CHASTER_CALLBACK_URL_ENV || CHASTER_CALLBACK || CHASTER_REDIRECT_URI || `${API_ORIGIN}/auth/chaster/callback`;
+const REDDIT_CALLBACK_URL = REDDIT_CALLBACK_URL_ENV || REDDIT_CALLBACK || REDDIT_REDIRECT_URI || `${API_ORIGIN}/auth/reddit/callback`;
+const XBOX_CALLBACK_URL = XBOX_CALLBACK_URL_ENV || XBOX_CALLBACK || XBOX_REDIRECT_URI || `${API_ORIGIN}/auth/xbox/callback`;
+const EPIC_CALLBACK_URL = EPIC_CALLBACK_URL_ENV || EPIC_CALLBACK || EPIC_REDIRECT_URI || `${API_ORIGIN}/auth/epic/callback`;
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -188,6 +233,9 @@ if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
 }
 if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET) {
   console.warn('Discord OAuth is not configured; set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET to enable it.');
+}
+if (!CHASTER_CLIENT_ID || !CHASTER_CLIENT_SECRET) {
+  console.warn('Chaster OAuth is not configured; set CHASTER_CLIENT_ID and CHASTER_CLIENT_SECRET to enable it.');
 }
 if (!SESSION_SECRET) {
   console.warn('SESSION_SECRET is not set; using a stable derived session secret.');
@@ -414,6 +462,30 @@ async function repairWebSessionSchema() {
   `);
 }
 
+function oauthTokenKey() {
+  return crypto.createHash('sha256').update(`${SESSION_COOKIE_SECRET}|oauth-token-v1`).digest();
+}
+
+function encryptOAuthToken(value) {
+  const raw = String(value || '');
+  if (!raw) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', oauthTokenKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(raw, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64')}:${tag.toString('base64')}:${encrypted.toString('base64')}`;
+}
+
+function decryptOAuthToken(value) {
+  const raw = String(value || '');
+  if (!raw) return '';
+  const [ivText, tagText, bodyText] = raw.split(':');
+  if (!ivText || !tagText || !bodyText) return '';
+  const decipher = crypto.createDecipheriv('aes-256-gcm', oauthTokenKey(), Buffer.from(ivText, 'base64'));
+  decipher.setAuthTag(Buffer.from(tagText, 'base64'));
+  return Buffer.concat([decipher.update(Buffer.from(bodyText, 'base64')), decipher.final()]).toString('utf8');
+}
+
 const ACCOUNT_ID_COLUMNS = [
   ['players', 'steam_id'],
   ['auth_identities', 'provider_user_id'],
@@ -442,7 +514,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['user_achievements', 'steam_id'],
   ['lottery_tickets', 'steam_id'],
   ['weekly_leaderboard', 'steam_id'],
-  ['tournament_participants', 'steam_id']
+  ['tournament_participants', 'steam_id'],
+  ['locked_launch_configs', 'account_id'],
+  ['locked_launch_sessions', 'account_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -525,6 +599,38 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    CREATE TABLE IF NOT EXISTS oauth_tokens (
+      provider text NOT NULL,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      access_token_cipher text,
+      refresh_token_cipher text,
+      expires_at timestamptz,
+      scopes text,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (provider, account_id)
+    );
+    CREATE TABLE IF NOT EXISTS locked_launch_configs (
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      game_id text NOT NULL,
+      steam_app_id text NOT NULL,
+      chaster_lock_id text,
+      cs2_share_code_cipher text,
+      pishock_zeus_enabled boolean NOT NULL DEFAULT false,
+      lovense_enabled boolean NOT NULL DEFAULT false,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (account_id, game_id)
+    );
+    CREATE TABLE IF NOT EXISTS locked_launch_sessions (
+      id text PRIMARY KEY,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      game_id text NOT NULL,
+      steam_app_id text NOT NULL,
+      status text NOT NULL DEFAULT 'created',
+      chaster_lock_id text,
+      started_at timestamptz NOT NULL DEFAULT now(),
+      ended_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS web_sessions (
       token text PRIMARY KEY,
       steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -559,6 +665,14 @@ async function prepareAuthSchema() {
   await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL',
     'identity email lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id)',
+    'oauth token account lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC)',
+    'locked launch session lookup'
   );
   await repairLegacySteamIdentities();
 }
@@ -631,6 +745,38 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS email_normalized text,
         ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE IF NOT EXISTS oauth_tokens (
+        provider text NOT NULL,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        access_token_cipher text,
+        refresh_token_cipher text,
+        expires_at timestamptz,
+        scopes text,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (provider, account_id)
+      );
+      CREATE TABLE IF NOT EXISTS locked_launch_configs (
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        game_id text NOT NULL,
+        steam_app_id text NOT NULL,
+        chaster_lock_id text,
+        cs2_share_code_cipher text,
+        pishock_zeus_enabled boolean NOT NULL DEFAULT false,
+        lovense_enabled boolean NOT NULL DEFAULT false,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (account_id, game_id)
+      );
+      CREATE TABLE IF NOT EXISTS locked_launch_sessions (
+        id text PRIMARY KEY,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        game_id text NOT NULL,
+        steam_app_id text NOT NULL,
+        status text NOT NULL DEFAULT 'created',
+        chaster_lock_id text,
+        started_at timestamptz NOT NULL DEFAULT now(),
+        ended_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE IF NOT EXISTS web_sessions (
         token text PRIMARY KEY,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -647,6 +793,8 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_players_email_normalized ON players(email_normalized) WHERE email_normalized IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
       CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
+      CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC);
       UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
       UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
       ALTER TABLE daily_spins
@@ -778,10 +926,10 @@ passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((obj, done) => done(null, obj));
 
 const authProviders = new Set(['local']);
-const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'local']);
-const ADULT_CONNECTION_PROVIDERS = new Set(['chaster', 'e621', 'lovense', 'pishock']);
+const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'local']);
+const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
+const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
-  chaster: 'chaster_display_on_profile',
   e621: 'e621_display_on_profile',
   lovense: 'lovense_display_on_profile',
   pishock: 'pishock_display_on_profile'
@@ -798,30 +946,90 @@ function missingAnyAuthEnv(label, entries) {
 }
 
 function authConfigSnapshot() {
-  const googleMissing = [
-    ...missingAnyAuthEnv('GOOGLE_CLIENT_ID or GOOGLE_OAUTH_CLIENT_ID', [
+  const oauthMissing = (idLabel, secretLabel, idEntries, secretEntries) => [
+    ...missingAnyAuthEnv(idLabel, idEntries),
+    ...missingAnyAuthEnv(secretLabel, secretEntries)
+  ];
+  const googleMissing = oauthMissing(
+    'GOOGLE_CLIENT_ID or GOOGLE_OAUTH_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET or GOOGLE_OAUTH_CLIENT_SECRET',
+    [
       { name: 'GOOGLE_CLIENT_ID', value: GOOGLE_CLIENT_ID_ENV },
       { name: 'GOOGLE_OAUTH_CLIENT_ID', value: GOOGLE_OAUTH_CLIENT_ID },
       { name: 'OAUTH_GOOGLE_CLIENT_ID', value: OAUTH_GOOGLE_CLIENT_ID }
-    ]),
-    ...missingAnyAuthEnv('GOOGLE_CLIENT_SECRET or GOOGLE_OAUTH_CLIENT_SECRET', [
+    ],
+    [
       { name: 'GOOGLE_CLIENT_SECRET', value: GOOGLE_CLIENT_SECRET_ENV },
       { name: 'GOOGLE_OAUTH_CLIENT_SECRET', value: GOOGLE_OAUTH_CLIENT_SECRET },
       { name: 'OAUTH_GOOGLE_CLIENT_SECRET', value: OAUTH_GOOGLE_CLIENT_SECRET }
-    ])
-  ];
-  const discordMissing = [
-    ...missingAnyAuthEnv('DISCORD_CLIENT_ID or DISCORD_OAUTH_CLIENT_ID', [
+    ]
+  );
+  const discordMissing = oauthMissing(
+    'DISCORD_CLIENT_ID or DISCORD_OAUTH_CLIENT_ID',
+    'DISCORD_CLIENT_SECRET or DISCORD_OAUTH_CLIENT_SECRET',
+    [
       { name: 'DISCORD_CLIENT_ID', value: DISCORD_CLIENT_ID_ENV },
       { name: 'DISCORD_OAUTH_CLIENT_ID', value: DISCORD_OAUTH_CLIENT_ID },
       { name: 'OAUTH_DISCORD_CLIENT_ID', value: OAUTH_DISCORD_CLIENT_ID }
-    ]),
-    ...missingAnyAuthEnv('DISCORD_CLIENT_SECRET or DISCORD_OAUTH_CLIENT_SECRET', [
+    ],
+    [
       { name: 'DISCORD_CLIENT_SECRET', value: DISCORD_CLIENT_SECRET_ENV },
       { name: 'DISCORD_OAUTH_CLIENT_SECRET', value: DISCORD_OAUTH_CLIENT_SECRET },
       { name: 'OAUTH_DISCORD_CLIENT_SECRET', value: OAUTH_DISCORD_CLIENT_SECRET }
-    ])
-  ];
+    ]
+  );
+  const chasterMissing = oauthMissing(
+    'CHASTER_CLIENT_ID or CHASTER_OAUTH_CLIENT_ID',
+    'CHASTER_CLIENT_SECRET or CHASTER_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'CHASTER_CLIENT_ID', value: CHASTER_CLIENT_ID_ENV },
+      { name: 'CHASTER_OAUTH_CLIENT_ID', value: CHASTER_OAUTH_CLIENT_ID },
+      { name: 'OAUTH_CHASTER_CLIENT_ID', value: OAUTH_CHASTER_CLIENT_ID }
+    ],
+    [
+      { name: 'CHASTER_CLIENT_SECRET', value: CHASTER_CLIENT_SECRET_ENV },
+      { name: 'CHASTER_OAUTH_CLIENT_SECRET', value: CHASTER_OAUTH_CLIENT_SECRET },
+      { name: 'OAUTH_CHASTER_CLIENT_SECRET', value: OAUTH_CHASTER_CLIENT_SECRET }
+    ]
+  );
+  const redditMissing = oauthMissing(
+    'REDDIT_CLIENT_ID or REDDIT_OAUTH_CLIENT_ID',
+    'REDDIT_CLIENT_SECRET or REDDIT_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'REDDIT_CLIENT_ID', value: REDDIT_CLIENT_ID_ENV },
+      { name: 'REDDIT_OAUTH_CLIENT_ID', value: REDDIT_OAUTH_CLIENT_ID },
+      { name: 'OAUTH_REDDIT_CLIENT_ID', value: OAUTH_REDDIT_CLIENT_ID }
+    ],
+    [
+      { name: 'REDDIT_CLIENT_SECRET', value: REDDIT_CLIENT_SECRET_ENV },
+      { name: 'REDDIT_OAUTH_CLIENT_SECRET', value: REDDIT_OAUTH_CLIENT_SECRET },
+      { name: 'OAUTH_REDDIT_CLIENT_SECRET', value: OAUTH_REDDIT_CLIENT_SECRET }
+    ]
+  );
+  const xboxMissing = oauthMissing(
+    'XBOX_CLIENT_ID or MICROSOFT_CLIENT_ID',
+    'XBOX_CLIENT_SECRET or MICROSOFT_CLIENT_SECRET',
+    [
+      { name: 'XBOX_CLIENT_ID', value: XBOX_CLIENT_ID_ENV },
+      { name: 'MICROSOFT_CLIENT_ID', value: MICROSOFT_CLIENT_ID }
+    ],
+    [
+      { name: 'XBOX_CLIENT_SECRET', value: XBOX_CLIENT_SECRET_ENV },
+      { name: 'MICROSOFT_CLIENT_SECRET', value: MICROSOFT_CLIENT_SECRET }
+    ]
+  );
+  const epicMissing = oauthMissing(
+    'EPIC_CLIENT_ID or EPIC_OAUTH_CLIENT_ID',
+    'EPIC_CLIENT_SECRET or EPIC_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'EPIC_CLIENT_ID', value: EPIC_CLIENT_ID_ENV },
+      { name: 'EPIC_OAUTH_CLIENT_ID', value: EPIC_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'EPIC_CLIENT_SECRET', value: EPIC_CLIENT_SECRET_ENV },
+      { name: 'EPIC_OAUTH_CLIENT_SECRET', value: EPIC_OAUTH_CLIENT_SECRET }
+    ]
+  );
   const steamMissing = missingAnyAuthEnv('STEAM_API_KEY or STEAM_WEB_API_KEY', [
     { name: 'STEAM_API_KEY', value: STEAM_API_KEY_ENV },
     { name: 'STEAM_WEB_API_KEY', value: STEAM_WEB_API_KEY },
@@ -848,6 +1056,36 @@ function authConfigSnapshot() {
         enabled: discordMissing.length === 0,
         callbackUrl: DISCORD_CALLBACK_URL,
         missing: discordMissing
+      },
+      chaster: {
+        enabled: chasterMissing.length === 0,
+        callbackUrl: CHASTER_CALLBACK_URL,
+        scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder',
+        adultOnly: true,
+        missing: chasterMissing
+      },
+      reddit: {
+        enabled: redditMissing.length === 0,
+        callbackUrl: REDDIT_CALLBACK_URL,
+        scope: 'identity',
+        missing: redditMissing
+      },
+      xbox: {
+        enabled: xboxMissing.length === 0,
+        callbackUrl: XBOX_CALLBACK_URL,
+        scope: 'User.Read',
+        missing: xboxMissing
+      },
+      epic: {
+        enabled: epicMissing.length === 0,
+        callbackUrl: EPIC_CALLBACK_URL,
+        scope: 'basic_profile',
+        missing: epicMissing
+      },
+      psn: {
+        enabled: false,
+        manualOnly: true,
+        missing: ['PlayStation Network OAuth is partner-gated; add as a manual profile link for now.']
       }
     },
     frontendUrl: FRONTEND_URL,
@@ -865,7 +1103,7 @@ function cleanAccountId(provider, providerUserId) {
 function providerFromAccountId(accountId) {
   if (isValidSteamId(accountId)) return 'steam';
   const provider = String(accountId || '').split(':')[0];
-  return ['google', 'discord', 'local'].includes(provider) ? provider : 'steam';
+  return ['google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'local'].includes(provider) ? provider : 'steam';
 }
 
 function getDiscordAvatar(profile) {
@@ -936,15 +1174,65 @@ if (DISCORD_CLIENT_ID && DISCORD_CLIENT_SECRET) {
   authProviders.add('discord');
 }
 
+const DIRECT_OAUTH_PROVIDERS = {
+  chaster: {
+    clientId: CHASTER_CLIENT_ID,
+    clientSecret: CHASTER_CLIENT_SECRET,
+    callbackUrl: CHASTER_CALLBACK_URL,
+    authorizationUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/auth',
+    tokenUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/token',
+    userInfoUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/userinfo',
+    scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder'
+  },
+  reddit: {
+    clientId: REDDIT_CLIENT_ID,
+    clientSecret: REDDIT_CLIENT_SECRET,
+    callbackUrl: REDDIT_CALLBACK_URL,
+    authorizationUrl: 'https://www.reddit.com/api/v1/authorize',
+    tokenUrl: 'https://www.reddit.com/api/v1/access_token',
+    userInfoUrl: 'https://oauth.reddit.com/api/v1/me',
+    scope: 'identity',
+    authParams: { duration: 'permanent' },
+    basicAuth: true
+  },
+  xbox: {
+    clientId: XBOX_CLIENT_ID,
+    clientSecret: XBOX_CLIENT_SECRET,
+    callbackUrl: XBOX_CALLBACK_URL,
+    authorizationUrl: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token',
+    userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+    scope: 'User.Read'
+  },
+  epic: {
+    clientId: EPIC_CLIENT_ID,
+    clientSecret: EPIC_CLIENT_SECRET,
+    callbackUrl: EPIC_CALLBACK_URL,
+    authorizationUrl: 'https://www.epicgames.com/id/authorize',
+    tokenUrl: 'https://api.epicgames.dev/epic/oauth/v2/token',
+    userInfoUrl: 'https://api.epicgames.dev/epic/oauth/v2/userInfo',
+    scope: 'basic_profile'
+  }
+};
+
+for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
+  if (config.clientId && config.clientSecret) authProviders.add(provider);
+}
+
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '515054177';
 const B1_BONUS_PER_EMOTE = 0.0001;
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|local:[a-f0-9-]{36})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|chaster:[a-zA-Z0-9_.:-]{3,160}|reddit:[a-zA-Z0-9_.:-]{3,160}|xbox:[a-zA-Z0-9_.:-]{3,160}|epic:[a-zA-Z0-9_.:-]{3,160}|local:[a-f0-9-]{36})$/;
 const STEAM_EMOTE_INVENTORIES = [
   { appId: '753', contextId: '6' },
   { appId: '245070', contextId: '1' }
 ];
+const LOCKED_LAUNCH_GAMES = {
+  gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
+  tf2: { id: 'tf2', name: 'Team Fortress 2', steamAppId: '440', source: 'peen_fortress', supportsHud: true },
+  cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true }
+};
 const publicCache = new Map();
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
@@ -1022,6 +1310,11 @@ function isValidSteamId(steamId) {
 
 function isValidPlayerId(playerId) {
   return PLAYER_ID_RE.test(String(playerId || ''));
+}
+
+function cleanLockedLaunchGameId(value) {
+  const id = String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return LOCKED_LAUNCH_GAMES[id] ? id : null;
 }
 
 function parseLimit(value, fallback = 100, max = 100) {
@@ -1201,6 +1494,9 @@ function publicIdentityUrl(identity) {
   if (provider === 'discord') return `https://discord.com/users/${encodeURIComponent(id)}`;
   if (provider === 'google') return 'https://www.google.com/account/about/';
   if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
+  if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
+  if (provider === 'xbox') return 'https://www.xbox.com/play';
+  if (provider === 'epic') return 'https://www.epicgames.com/account/personal';
   if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
   if (provider === 'lovense') return 'https://www.lovense.com/';
   if (provider === 'pishock') return 'https://pishock.com/';
@@ -1219,16 +1515,6 @@ function publicIdentityPayload(identity) {
 }
 
 function adultConnectionPayload(provider, row) {
-  if (provider === 'chaster') {
-    if (!row.chaster_username || row.chaster_display_on_profile === false) return null;
-    return publicIdentityPayload({
-      provider,
-      provider_user_id: row.chaster_username,
-      username: row.chaster_username,
-      profile_url: row.chaster_profile_url,
-      linked_at: row.chaster_linked_at
-    });
-  }
   if (provider === 'e621') {
     if (!row.e621_username || row.e621_display_on_profile === false) return null;
     return publicIdentityPayload({
@@ -1269,7 +1555,6 @@ async function loadPublicAdultConnectionsByAccountIds(accountIds) {
   try {
     const result = await pool.query(
       `SELECT steam_id,
-              chaster_username, chaster_profile_url, chaster_linked_at, chaster_display_on_profile,
               e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
               lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
               pishock_username, pishock_profile_url, pishock_linked_at, pishock_display_on_profile
@@ -1280,7 +1565,7 @@ async function loadPublicAdultConnectionsByAccountIds(accountIds) {
     result.rows.forEach(row => {
       const bucket = empty.get(row.steam_id);
       if (!bucket) return;
-      ['chaster', 'e621', 'lovense', 'pishock'].forEach(provider => {
+      ['e621', 'lovense', 'pishock'].forEach(provider => {
         const payload = adultConnectionPayload(provider, row);
         if (payload) bucket.push(payload);
       });
@@ -1305,8 +1590,11 @@ async function loadPublicIdentitiesByAccountIds(accountIds, includeAdultConnecti
        ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC`,
       [ids]
     );
+    const identityRows = includeAdultConnections
+      ? result.rows
+      : result.rows.filter(row => !ADULT_AUTH_PROVIDER_NAMES.has(row.provider));
     const byAccount = new Map(ids.map(id => [id, []]));
-    result.rows.forEach(row => {
+    identityRows.forEach(row => {
       const bucket = byAccount.get(row.account_id);
       if (bucket) bucket.push(publicIdentityPayload(row));
     });
@@ -2376,6 +2664,35 @@ async function saveIdentity(client, accountId, user) {
   );
 }
 
+async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
+  const normalizedProvider = normalizeProvider(provider);
+  if (!normalizedProvider || !accountId) return;
+  const accessToken = tokenSet.access_token || tokenSet.accessToken || '';
+  const refreshToken = tokenSet.refresh_token || tokenSet.refreshToken || '';
+  if (!accessToken && !refreshToken) return;
+  const expiresIn = Number(tokenSet.expires_in || tokenSet.expiresIn || 0);
+  const expiresAt = expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000) : null;
+  const scopes = String(tokenSet.scope || tokenSet.scopes || '').slice(0, 400);
+  await client.query(
+    `INSERT INTO oauth_tokens (provider, account_id, access_token_cipher, refresh_token_cipher, expires_at, scopes, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW())
+     ON CONFLICT (provider, account_id) DO UPDATE
+     SET access_token_cipher = COALESCE(EXCLUDED.access_token_cipher, oauth_tokens.access_token_cipher),
+         refresh_token_cipher = COALESCE(EXCLUDED.refresh_token_cipher, oauth_tokens.refresh_token_cipher),
+         expires_at = EXCLUDED.expires_at,
+         scopes = COALESCE(EXCLUDED.scopes, oauth_tokens.scopes),
+         updated_at = NOW()`,
+    [
+      normalizedProvider,
+      accountId,
+      encryptOAuthToken(accessToken),
+      encryptOAuthToken(refreshToken),
+      expiresAt,
+      scopes || null
+    ]
+  );
+}
+
 async function upsertPlayerFromIdentity(client, accountId, user) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
@@ -2533,6 +2850,176 @@ async function completeSteamOpenId(req, res) {
   }
 }
 
+function directOAuthConfig(provider) {
+  const normalized = normalizeProvider(provider);
+  const config = DIRECT_OAUTH_PROVIDERS[normalized];
+  if (!normalized || !config || !config.clientId || !config.clientSecret) return null;
+  return { provider: normalized, ...config };
+}
+
+function oauthStateStore(req) {
+  if (!req.session.directOAuthStates || typeof req.session.directOAuthStates !== 'object') {
+    req.session.directOAuthStates = {};
+  }
+  return req.session.directOAuthStates;
+}
+
+async function beginDirectOAuth(req, res, provider) {
+  const config = directOAuthConfig(provider);
+  const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
+  if (!config) return res.redirect(redirectWithParams(safeReturnTo, { error: `${provider}_not_configured` }));
+
+  let linkAccountId = null;
+  if (req.query.linkToken) {
+    linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    if (!linkAccountId) return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
+  }
+
+  const state = crypto.randomBytes(24).toString('hex');
+  oauthStateStore(req)[state] = {
+    provider: config.provider,
+    returnTo: safeReturnTo,
+    linkAccountId,
+    createdAt: Date.now()
+  };
+  res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
+
+  const url = new URL(config.authorizationUrl);
+  url.searchParams.set('client_id', config.clientId);
+  url.searchParams.set('redirect_uri', config.callbackUrl);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', config.scope);
+  url.searchParams.set('state', state);
+  for (const [key, value] of Object.entries(config.authParams || {})) url.searchParams.set(key, value);
+  return res.redirect(url.toString());
+}
+
+async function exchangeDirectOAuthCode(config, code) {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: config.callbackUrl
+  });
+  if (!config.basicAuth) {
+    body.set('client_id', config.clientId);
+    body.set('client_secret', config.clientSecret);
+  }
+  const headers = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'Accept': 'application/json',
+    'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+  };
+  if (config.basicAuth) {
+    headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(config.tokenUrl, {
+      method: 'POST',
+      headers,
+      body,
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error_description || data.error || data.message || `OAuth token HTTP ${response.status}`);
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchOAuthUserInfo(config, tokenSet) {
+  const accessToken = tokenSet.access_token || tokenSet.accessToken;
+  if (!accessToken) throw new Error('OAuth provider did not return an access token');
+  const response = await fetch(config.userInfoUrl, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error_description || data.error || data.message || `OAuth profile HTTP ${response.status}`);
+  return data;
+}
+
+function providerDisplayName(provider) {
+  return {
+    steam: 'Steam',
+    google: 'Google',
+    discord: 'Discord',
+    chaster: 'Chaster',
+    reddit: 'Reddit',
+    xbox: 'Xbox',
+    epic: 'Epic'
+  }[provider] || 'OAuth';
+}
+
+function normalizeDirectOAuthProfile(provider, profile) {
+  const id = profile.sub || profile.id || profile.account_id || profile.accountId || profile.name || profile.preferred_username;
+  if (!id) throw new Error('OAuth provider did not return a user id');
+  const username = profile.preferred_username
+    || profile.username
+    || profile.name
+    || profile.displayName
+    || profile.display_name
+    || profile.email?.split('@')[0]
+    || `${providerDisplayName(provider)} User`;
+  const avatar = profile.picture
+    || profile.avatar
+    || profile.icon_img
+    || profile.avatar_url
+    || null;
+  return {
+    provider,
+    providerUserId: String(id),
+    accountId: cleanAccountId(provider, id),
+    username,
+    avatar,
+    email: profile.email || null
+  };
+}
+
+async function completeDirectOAuth(req, res, provider) {
+  const config = directOAuthConfig(provider);
+  const state = String(firstQueryValue(req.query.state) || '');
+  const store = oauthStateStore(req);
+  const savedState = store[state];
+  const returnTo = getSafeReturnTo(savedState?.returnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
+  delete store[state];
+
+  if (!config) return res.redirect(redirectWithParams(returnTo, { error: `${provider}_not_configured` }));
+  if (!savedState || savedState.provider !== config.provider || Date.now() - savedState.createdAt > 10 * 60 * 1000) {
+    return res.redirect(redirectWithParams(returnTo, { error: 'auth_failed', detail: 'oauth_state_invalid' }));
+  }
+  if (firstQueryValue(req.query.error)) {
+    return res.redirect(redirectWithParams(returnTo, { error: 'auth_failed', detail: String(firstQueryValue(req.query.error)) }));
+  }
+  if (!dbConnected) return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
+
+  try {
+    const code = String(firstQueryValue(req.query.code) || '');
+    if (!code) throw new Error('Missing OAuth code');
+    const tokenSet = await exchangeDirectOAuthCode(config, code);
+    const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
+    const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
+    const token = await saveAuthenticatedUser(user, {
+      linkAccountId: savedState.linkAccountId || null,
+      tokenSet
+    });
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    setAuthSessionCookie(res, token);
+    const accountId = await getUserFromToken(token);
+    return res.redirect(redirectWithParams(returnTo, { token, accountId, provider: config.provider }));
+  } catch (error) {
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    console.error(`${provider} oauth login failed:`, error.message);
+    return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) || 'auth_failed' }));
+  }
+}
+
 async function saveAuthenticatedUser(user, options = {}) {
   await ensureAuthSchemaReady();
   const client = await pool.connect();
@@ -2545,6 +3032,9 @@ async function saveAuthenticatedUser(user, options = {}) {
     } catch (identityErr) {
       if (options.linkAccountId) throw identityErr;
       console.warn(`${user.provider} identity save skipped for ${accountId}: ${identityErr.message}`, identityErr.code ? `(${identityErr.code})` : '');
+    }
+    if (options.tokenSet) {
+      await withSavepoint(client, 'sp_oauth_tokens', () => saveOAuthTokenSet(client, accountId, user.provider, options.tokenSet));
     }
     const token = await issueSessionToken(accountId, client);
     await client.query('COMMIT');
@@ -2854,6 +3344,14 @@ app.get('/auth/google', beginAuth('google', { scope: ['profile', 'email'] }));
 app.get('/auth/google/callback', completeAuth('google'));
 app.get('/auth/discord', beginAuth('discord'));
 app.get('/auth/discord/callback', completeAuth('discord'));
+app.get('/auth/chaster', (req, res) => beginDirectOAuth(req, res, 'chaster'));
+app.get('/auth/chaster/callback', (req, res) => completeDirectOAuth(req, res, 'chaster'));
+app.get('/auth/reddit', (req, res) => beginDirectOAuth(req, res, 'reddit'));
+app.get('/auth/reddit/callback', (req, res) => completeDirectOAuth(req, res, 'reddit'));
+app.get('/auth/xbox', (req, res) => beginDirectOAuth(req, res, 'xbox'));
+app.get('/auth/xbox/callback', (req, res) => completeDirectOAuth(req, res, 'xbox'));
+app.get('/auth/epic', (req, res) => beginDirectOAuth(req, res, 'epic'));
+app.get('/auth/epic/callback', (req, res) => completeDirectOAuth(req, res, 'epic'));
 
 app.get('/api/me', async (req, res) => {
   setNoStore(res);
@@ -2870,7 +3368,6 @@ app.get('/api/me', async (req, res) => {
     const player = await pool.query(`
       SELECT username, balance, avatar, is_admin, created_at,
              login_username, email, password_hash,
-             chaster_username, chaster_profile_url, chaster_linked_at, chaster_display_on_profile,
              e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
              lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
              pishock_username, pishock_profile_url, pishock_linked_at, pishock_display_on_profile
@@ -2893,12 +3390,6 @@ app.get('/api/me', async (req, res) => {
       hasPassword: !!player.rows[0]?.password_hash,
       identities,
       steamLinkedId,
-      chaster: {
-        username: player.rows[0]?.chaster_username || null,
-        profileUrl: player.rows[0]?.chaster_profile_url || null,
-        displayOnProfile: player.rows[0]?.chaster_display_on_profile !== false,
-        linkedAt: player.rows[0]?.chaster_linked_at || null
-      },
       e621: {
         username: player.rows[0]?.e621_username || null,
         userId: player.rows[0]?.e621_user_id || null,
@@ -2954,7 +3445,6 @@ function parseAdultProfileLink(provider, rawValue) {
   }
 
   const config = {
-    chaster: { domain: 'chaster.app', baseUrl: 'https://chaster.app/user/' },
     lovense: { domain: 'lovense.com', baseUrl: 'https://www.lovense.com/' },
     pishock: { domain: 'pishock.com', baseUrl: 'https://pishock.com/' }
   }[provider];
@@ -2975,7 +3465,7 @@ function parseAdultProfileLink(provider, rawValue) {
       username = decodeURIComponent(segments[segments.length - 1] || username).replace(/^@+/, '');
       profileUrl = parsed.toString();
     } catch (err) {
-      const friendly = provider === 'pishock' ? 'PiShock' : provider === 'lovense' ? 'Lovense' : 'Chaster';
+      const friendly = provider === 'pishock' ? 'PiShock' : 'Lovense';
       const error = new Error(`Invalid ${friendly} profile URL`);
       error.statusCode = 400;
       throw error;
@@ -2984,48 +3474,17 @@ function parseAdultProfileLink(provider, rawValue) {
 
   username = username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
   if (username.length < 2) {
-    const friendly = provider === 'pishock' ? 'PiShock' : provider === 'lovense' ? 'Lovense' : 'Chaster';
+    const friendly = provider === 'pishock' ? 'PiShock' : 'Lovense';
     const err = new Error(`Invalid ${friendly} username`);
     err.statusCode = 400;
     throw err;
   }
 
   if (!profileUrl) {
-    profileUrl = provider === 'chaster'
-      ? `${config.baseUrl}${encodeURIComponent(username)}`
-      : config.baseUrl;
+    profileUrl = config.baseUrl;
   }
   return { username, profileUrl };
 }
-
-app.post('/api/me/chaster-link', requireUser, async (req, res) => {
-  setNoStore(res);
-  try {
-    const { username, profileUrl } = parseAdultProfileLink('chaster', req.body.profileUrl || req.body.username);
-    await pool.query(
-      'UPDATE players SET chaster_username = $1, chaster_profile_url = $2, chaster_linked_at = NOW(), chaster_display_on_profile = true WHERE steam_id = $3',
-      [username, profileUrl, req.steamId]
-    );
-    clearPublicProfileCache(req.steamId);
-    res.json({ success: true, chaster: { username, profileUrl, displayOnProfile: true, linkedAt: new Date().toISOString() } });
-  } catch (err) {
-    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Failed to link Chaster profile' });
-  }
-});
-
-app.delete('/api/me/chaster-link', requireUser, async (req, res) => {
-  setNoStore(res);
-  try {
-    await pool.query(
-      'UPDATE players SET chaster_username = NULL, chaster_profile_url = NULL, chaster_linked_at = NULL WHERE steam_id = $1',
-      [req.steamId]
-    );
-    clearPublicProfileCache(req.steamId);
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to unlink Chaster profile' });
-  }
-});
 
 app.post('/api/me/e621-link', requireUser, async (req, res) => {
   setNoStore(res);
@@ -3176,6 +3635,134 @@ app.patch('/api/me/adult-connection-display', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/locked-launch/status', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const [configs, identities, tokenRows, playerRows] = await Promise.all([
+      pool.query(
+        `SELECT game_id, steam_app_id, chaster_lock_id, cs2_share_code_cipher IS NOT NULL AS has_cs2_share_code,
+                pishock_zeus_enabled, lovense_enabled, updated_at
+         FROM locked_launch_configs
+         WHERE account_id = $1`,
+        [req.steamId]
+      ),
+      getAccountIdentities(req.steamId),
+      pool.query('SELECT provider, expires_at, scopes, updated_at FROM oauth_tokens WHERE account_id = $1', [req.steamId]),
+      pool.query(
+        `SELECT pishock_username, pishock_linked_at, lovense_username, lovense_linked_at
+         FROM players
+         WHERE steam_id = $1`,
+        [req.steamId]
+      )
+    ]);
+    const linkedProviders = new Set(identities.map(identity => identity.provider));
+    const tokenProviders = new Set(tokenRows.rows.map(row => row.provider));
+    const player = playerRows.rows[0] || {};
+    res.json({
+      supportedGames: Object.values(LOCKED_LAUNCH_GAMES),
+      linked: {
+        steam: linkedProviders.has('steam') || isValidSteamId(req.steamId),
+        chaster: linkedProviders.has('chaster'),
+        chasterToken: tokenProviders.has('chaster'),
+        pishock: Boolean(player.pishock_username || player.pishock_linked_at),
+        lovense: Boolean(player.lovense_username || player.lovense_linked_at)
+      },
+      oauthTokens: tokenRows.rows.map(row => ({
+        provider: row.provider,
+        expiresAt: row.expires_at,
+        scopes: row.scopes || '',
+        updatedAt: row.updated_at
+      })),
+      configs: configs.rows.map(row => ({
+        gameId: row.game_id,
+        steamAppId: row.steam_app_id,
+        chasterLockId: row.chaster_lock_id || '',
+        hasCs2ShareCode: !!row.has_cs2_share_code,
+        pishockZeusEnabled: !!row.pishock_zeus_enabled,
+        lovenseEnabled: !!row.lovense_enabled,
+        updatedAt: row.updated_at
+      }))
+    });
+  } catch (err) {
+    console.error('/api/locked-launch/status failed:', err.message);
+    res.status(500).json({ error: 'Failed to load Locked Launch status' });
+  }
+});
+
+app.post('/api/locked-launch/config', requireUser, async (req, res) => {
+  setNoStore(res);
+  const gameId = cleanLockedLaunchGameId(req.body.gameId);
+  const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
+  if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
+  const chasterLockId = String(req.body.chasterLockId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 160) || null;
+  const cs2ShareCode = game.supportsDemoShareCode ? String(req.body.cs2ShareCode || '').trim().slice(0, 600) : '';
+  try {
+    await pool.query(
+      `INSERT INTO locked_launch_configs (
+         account_id, game_id, steam_app_id, chaster_lock_id, cs2_share_code_cipher,
+         pishock_zeus_enabled, lovense_enabled, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+       ON CONFLICT (account_id, game_id) DO UPDATE
+       SET steam_app_id = EXCLUDED.steam_app_id,
+           chaster_lock_id = EXCLUDED.chaster_lock_id,
+           cs2_share_code_cipher = COALESCE(EXCLUDED.cs2_share_code_cipher, locked_launch_configs.cs2_share_code_cipher),
+           pishock_zeus_enabled = EXCLUDED.pishock_zeus_enabled,
+           lovense_enabled = EXCLUDED.lovense_enabled,
+           updated_at = NOW()`,
+      [
+        req.steamId,
+        game.id,
+        game.steamAppId,
+        chasterLockId,
+        cs2ShareCode ? encryptOAuthToken(cs2ShareCode) : null,
+        req.body.pishockZeusEnabled === true,
+        req.body.lovenseEnabled === true
+      ]
+    );
+    res.json({ success: true, gameId: game.id });
+  } catch (err) {
+    console.error('/api/locked-launch/config failed:', err.message);
+    res.status(500).json({ error: 'Failed to save Locked Launch config' });
+  }
+});
+
+app.post('/api/locked-launch/session', requireUser, async (req, res) => {
+  setNoStore(res);
+  const gameId = cleanLockedLaunchGameId(req.body.gameId);
+  const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
+  if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
+  try {
+    const config = await pool.query(
+      `SELECT chaster_lock_id, pishock_zeus_enabled, lovense_enabled
+       FROM locked_launch_configs
+       WHERE account_id = $1 AND game_id = $2
+       LIMIT 1`,
+      [req.steamId, game.id]
+    );
+    const row = config.rows[0] || {};
+    const sessionId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO locked_launch_sessions (id, account_id, game_id, steam_app_id, status, chaster_lock_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [sessionId, req.steamId, game.id, game.steamAppId, 'created', row.chaster_lock_id || null]
+    );
+    res.json({
+      success: true,
+      sessionId,
+      game,
+      steamUrl: `steam://run/${game.steamAppId}`,
+      status: 'created',
+      notes: game.id === 'cs2'
+        ? 'CS2 demo share-code analysis is queued for a future worker; time changes should only apply after match completion.'
+        : 'Addon/HUD surfaces can display this session while Railway remains the source of truth.'
+    });
+  } catch (err) {
+    console.error('/api/locked-launch/session failed:', err.message);
+    res.status(500).json({ error: 'Failed to start Locked Launch session' });
+  }
+});
+
 app.post('/api/logout', async (req, res) => {
   setNoStore(res);
   const token = getBearerToken(req);
@@ -3191,7 +3778,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
   const includeAdultConnections = wantsAdultPublicConnections(req);
   const cacheKey = `leaderboard:${limit}:${offset}:${includeAdultConnections ? 'adult' : 'sfw'}`;
-  const cached = getCachedValue(cacheKey);
+  const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
@@ -3236,8 +3823,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
   const steamId = String(req.params.steamId || '').slice(0, 180);
   if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid profile id' });
   const includeAdultConnections = wantsAdultPublicConnections(req);
-  const cacheKey = `profile:${steamId}:${includeAdultConnections ? 'adult' : 'sfw'}`;
-  const cached = getCachedValue(cacheKey);
+  const requesterId = await getUserFromToken(getBearerToken(req)).catch(() => null);
+  const isSelfRequest = requesterId === steamId;
+  const cacheKey = isSelfRequest ? null : `profile:${steamId}:${includeAdultConnections ? 'adult' : 'sfw'}`;
+  const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
 
   try {
@@ -3272,7 +3861,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       }
     };
 
-    const [inventoryRows, loadoutRows, statsRows, identityRows] = await Promise.all([
+    let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows] = await Promise.all([
       optionalRows('inventory', `
         SELECT item_id, quantity, status, source, acquired_at, updated_at
         FROM user_inventory
@@ -3316,8 +3905,30 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         FROM auth_identities
         WHERE account_id = $1 AND display_on_profile = true AND provider <> 'local'
         ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC
+      `, [steamId]),
+      optionalRows('settings', `
+        SELECT settings
+        FROM user_settings
+        WHERE steam_id = $1
+        LIMIT 1
       `, [steamId])
     ]);
+    const profileSettings = privacyRows[0]?.settings && typeof privacyRows[0].settings === 'object' ? privacyRows[0].settings : {};
+    const privacy = {
+      publicProfile: profileSettings.publicProfile !== false,
+      publicInventory: profileSettings.publicInventory !== false,
+      publicActivity: profileSettings.publicActivity !== false
+    };
+    if (!privacy.publicProfile && !isSelfRequest) {
+      return res.status(403).json({ error: 'This profile is private' });
+    }
+    if (!privacy.publicInventory && !isSelfRequest) {
+      inventoryRows = [];
+      loadoutRows = [];
+    }
+    if (!privacy.publicActivity && !isSelfRequest) {
+      statsRows = [{}];
+    }
 
     let identityPayloads = identityRows.map(publicIdentityPayload);
     if (includeAdultConnections) {
@@ -3348,9 +3959,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         cue_ball_item_id: 'defaultCueBall',
         felt_item_id: 'greenFelt'
       },
-      stats: statsRows[0] || {}
+      stats: statsRows[0] || {},
+      privacy
     };
-    res.json(setCachedValue(cacheKey, payload, 45 * 1000));
+    res.json(cacheKey ? setCachedValue(cacheKey, payload, 45 * 1000) : payload);
   } catch (err) {
     console.error('Public profile failed:', err.message);
     res.status(500).json({ error: 'Failed to load profile' });
@@ -3367,6 +3979,7 @@ app.get('/api/public/weekly-leaderboard', async (req, res) => {
       FROM weekly_leaderboard wl
       JOIN players p ON p.steam_id = wl.steam_id
       WHERE wl.week_start = (SELECT MAX(week_start) FROM weekly_leaderboard)
+        AND p.hide_from_leaderboard = false
       ORDER BY wl.rank ASC
       LIMIT $1
     `, [limit]);
