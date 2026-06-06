@@ -2728,6 +2728,18 @@
       background: #070707;
     }
 
+    .market-section {
+      border: 1px solid #5A0000;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #070707;
+      margin-bottom: 10px;
+    }
+
+    .market-section:last-child {
+      margin-bottom: 0;
+    }
+
     .market-listing {
       display: grid;
       grid-template-columns: 42px minmax(0, 1fr) auto auto;
@@ -3755,6 +3767,7 @@
     .directory-widget[data-theme="light"] .market-detail,
     .directory-widget[data-theme="light"] .market-pages,
     .directory-widget[data-theme="light"] .market-list,
+    .directory-widget[data-theme="light"] .market-section,
     .directory-widget[data-theme="light"] .market-listing,
     .directory-widget[data-theme="light"] .public-profile-panel,
     .directory-widget[data-theme="light"] .public-profile-stat,
@@ -6553,7 +6566,7 @@
         <div id="marketView" style="display: none;">
           <div class="tool-section">
             <div class="tool-header">
-              <span>🛒 Weekly Shop</span>
+              <span>🛒 Arcade Shop</span>
               <button type="button" class="omerta-btn" id="refreshMarketBtn">Refresh</button>
             </div>
             <div class="tool-body">
@@ -6708,6 +6721,24 @@
                 <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
               </div>
             </div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Ball Unlocks</div>
+            <div class="donation-grid">
+              <div class="donation-card">
+                <div class="donation-title">$BTC Ball</div>
+                <div class="item-meta">Pay-what-you-want donation unlock. Removed from shop and wheel pools.</div>
+                <button type="button" class="donation-link" onclick="showToast('BTC wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">$ETH Ball</div>
+                <div class="item-meta">Pay-what-you-want donation unlock. EVM wallet support can be added with Privy.</div>
+                <button type="button" class="donation-link" onclick="showToast('ETH wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+              </div>
+              <div class="donation-card">
+                <div class="donation-title">$SOL Ball</div>
+                <div class="item-meta">Pay-what-you-want donation unlock. Removed from nightly, daily, and weekly rotations.</div>
+                <button type="button" class="donation-link" onclick="showToast('SOL wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+              </div>
+            </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Wallets</div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">BTC</div>
@@ -6839,8 +6870,8 @@
   <div id="ageModal" class="age-modal">
     <div class="age-panel">
       <div class="age-header">18+ Content Check</div>
-      <div class="age-copy">Enter your birthday to view uncensored sensitive gallery content. If you are signed in
-        through Steam, this can be saved with your profile settings.</div>
+      <div class="age-copy">Enter your birthday to view uncensored sensitive gallery content. Your birthdate can be
+        saved with profile settings, but 18+ mode stays session-only.</div>
       <input type="date" id="ageBirthdateInput" class="send-input">
       <div id="ageError" class="age-error"></div>
       <button id="ageVerifyBtn" class="send-btn">Verify Birthday</button>
@@ -7068,6 +7099,7 @@
     }
     const localStorage = makeSafeStorage('localStorage');
     const sessionStorage = makeSafeStorage('sessionStorage');
+    const ADULT_MODE_SESSION_KEY = 'omerta_adult_mode_enabled';
     let currentUser = null;
     let authConfig = {
       providers: {
@@ -7555,6 +7587,19 @@
       return age >= 18;
     }
 
+    function setAdultModeSession(enabled) {
+      if (enabled) sessionStorage.setItem(ADULT_MODE_SESSION_KEY, '1');
+      else sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+    }
+
+    function restoreSessionAdultMode() {
+      userSettings.adultMode = sessionStorage.getItem(ADULT_MODE_SESSION_KEY) === '1' && isAdultBirthdate(userSettings.adultBirthdate);
+    }
+
+    function settingsForPersistence() {
+      return { ...userSettings, adultMode: false };
+    }
+
     function canViewAdultContent() {
       return !!userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate);
     }
@@ -7564,7 +7609,7 @@
     }
 
     function saveSettingsToLocal() {
-      localStorage.setItem('omerta_settings', JSON.stringify(userSettings));
+      localStorage.setItem('omerta_settings', JSON.stringify(settingsForPersistence()));
     }
 
     async function saveSettingsToProfile() {
@@ -7578,7 +7623,7 @@
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
-          body: JSON.stringify({ settings: userSettings })
+          body: JSON.stringify({ settings: settingsForPersistence() })
         });
         const data = await res.json().catch(() => ({}));
         if (data?.avatar && currentUser) currentUser.avatar = data.avatar;
@@ -7605,6 +7650,7 @@
         const data = await res.json();
         if (data?.settings && typeof data.settings === 'object') {
           userSettings = { ...userSettings, ...data.settings };
+          restoreSessionAdultMode();
           saveSettingsToLocal();
           applyTheme(userSettings.theme);
           updateAdultControls();
@@ -7624,6 +7670,7 @@
     function updateAdultControls() {
       const isAdult = isAdultBirthdate(userSettings.adultBirthdate);
       if (!isAdult) userSettings.adultMode = false;
+      if (!userSettings.adultMode || !isAdult) setAdultModeSession(false);
 
       const adultToggle = document.getElementById('adultToggle');
       const settingBtn = document.getElementById('adultModeSettingBtn');
@@ -7637,8 +7684,16 @@
         el.classList.toggle('blocked', !!userSettings.adultBlocked && !isAdult);
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
-      renderChasterIntegration();
-      if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+      if (document.getElementById('settingsModal')?.classList.contains('active') && currentUser) {
+        updateSteamUI();
+      } else {
+        renderChasterIntegration();
+      }
+      if (document.getElementById('profilesView')?.style.display !== 'none') {
+        const publicPanel = document.getElementById('publicProfilePanel');
+        if (publicPanel && !canViewAdultContent()) publicPanel.innerHTML = '';
+        loadAllPlayers?.();
+      }
       if (document.getElementById('profileView')?.style.display !== 'none' && currentUser) updateProfileUI?.();
     }
 
@@ -7710,6 +7765,10 @@
     function renderAdultConnections() {
       const container = document.getElementById('adultConnectionsSection');
       if (!container) return;
+      if (!canViewAdultContent()) {
+        container.innerHTML = '';
+        return;
+      }
       container.innerHTML = adultConnectionsHtml();
       bindAdultConnectionControls(container);
       hardenAutocomplete(container);
@@ -7830,7 +7889,8 @@
       if (isAdultBirthdate(userSettings.adultBirthdate)) {
         userSettings.adultVerified = true;
         userSettings.adultBlocked = false;
-        if (options.enableAdultMode) userSettings.adultMode = true;
+        userSettings.adultMode = !!options.enableAdultMode;
+        setAdultModeSession(userSettings.adultMode);
         persistUserSettings();
         refreshAdultContentUI();
         return true;
@@ -7844,6 +7904,7 @@
       userSettings.adultVerified = allowed;
       userSettings.adultBlocked = !allowed;
       userSettings.adultMode = allowed && !!options.enableAdultMode;
+      setAdultModeSession(userSettings.adultMode);
       persistUserSettings();
       refreshAdultContentUI();
       return allowed;
@@ -7862,6 +7923,7 @@
           userSettings = { ...userSettings, ...JSON.parse(saved) };
         } catch (e) {}
       }
+      restoreSessionAdultMode();
       document.getElementById('avatarSource').value = userSettings.avatarSource;
       document.getElementById('gravatarEmail').value = userSettings.gravatarEmail || '';
       document.getElementById('hideFromLeaderboard').checked = userSettings.hideFromLeaderboard;
@@ -7945,9 +8007,9 @@
       { id: 'greenFelt', name: 'Classic Green Felt', type: 'felt', price: 0, color: '#0B6E35', felt: '#0B6E35', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
       { id: 'gball', name: 'G-Ball', type: 'ball', price: 90, color: '#4A90E2', symbol: '', rarity: 'Common' },
       { id: 'nineball', name: '9 Ball', type: 'ball', price: 90, color: '#F5C400', symbol: '9', pool: true, rarity: 'Uncommon' },
-      { id: 'bitcoin', name: 'Bitcoin Ball', type: 'ball', price: 120, color: '#F7931A', symbol: '', crypto: 'btc', rarity: 'Rare' },
-      { id: 'ethereum', name: 'Ethereum Ball', type: 'ball', price: 120, color: '#627EEA', symbol: '', crypto: 'eth', rarity: 'Rare' },
-      { id: 'solana', name: 'Solana Ball', type: 'ball', price: 120, color: '#00FFA3', symbol: '', crypto: 'sol', rarity: 'Rare' },
+      { id: 'bitcoin', name: 'Bitcoin Ball', type: 'ball', price: 120, color: '#F7931A', symbol: '', crypto: 'btc', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
+      { id: 'ethereum', name: 'Ethereum Ball', type: 'ball', price: 120, color: '#627EEA', symbol: '', crypto: 'eth', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
+      { id: 'solana', name: 'Solana Ball', type: 'ball', price: 120, color: '#00FFA3', symbol: '', crypto: 'sol', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
       { id: 'pearlBall', name: 'Pearl Ball', type: 'ball', price: 140, color: '#F8F0DD', symbol: '', rarity: 'Rare', pearlescent: true },
       { id: 'rubyBall', name: 'Ruby Ball', type: 'ball', price: 180, color: '#B4002D', symbol: '', rarity: 'Epic', animated: true },
       { id: 'slimeBall', name: 'Slime Ball', type: 'ball', price: 160, color: '#62FF6E', symbol: '', rarity: 'Epic', animated: true },
@@ -8005,6 +8067,12 @@
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#FFD700', symbol: '', rarity: 'Legendary', spinnerOnly: true }
     ];
+    const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
+
+    function isCryptoDonationItem(itemOrId) {
+      const id = typeof itemOrId === 'string' ? itemOrId : itemOrId?.id;
+      return CRYPTO_DONATION_ITEM_IDS.has(String(id || ''));
+    }
 
     const CRAB_QUEST_ITEMS = [
       { id: 'cq_meat', name: 'Creature Meat', type: 'gmod_item', category: 'Crab Quest (GMod)', rarity: 'Common', color: '#A06A48', symbol: '', description: 'Base collectible sold to vendors; value is modified by rarity, poison, weight, and daily butcher bonuses.' },
@@ -8531,13 +8599,27 @@
       const tomorrowDay = new Date(dayStart.getTime() + 86400000);
       const minutes = p.hour * 60 + p.minute;
       const mode = (minutes >= 20 * 60 || minutes < 8 * 60) ? 'nightly' : 'daily';
+      const displayDailyStart = minutes >= 20 * 60 ? tomorrowDay : dayStart;
+      const displayDailyEnd = new Date(displayDailyStart.getTime() + 12 * 60 * 60 * 1000);
+      const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart;
+      const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
       const featuredStart = mode === 'nightly'
         ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart)
         : dayStart;
       const featuredEnd = mode === 'nightly' ? (minutes < 8 * 60 ? dayStart : tomorrowDay) : nightStart;
       const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
       const weeklyStart = new Date(dayStart.getTime() - (weekdayMap[p.weekday] || 0) * 86400000);
-      return { mode, featuredStart, featuredEnd, weeklyEnd: new Date(weeklyStart.getTime() + 7 * 86400000) };
+      return {
+        mode,
+        featuredStart,
+        featuredEnd,
+        displayDailyStart,
+        displayDailyEnd,
+        nightlyStart,
+        nightlyEnd,
+        weeklyStart,
+        weeklyEnd: new Date(weeklyStart.getTime() + 7 * 86400000)
+      };
     }
 
     function shopMarketSnapshot(item) {
@@ -8551,7 +8633,7 @@
       };
     }
 
-    function formatCountdown(target) {
+    function formatMarketCountdown(target) {
       const ms = Math.max(0, target.getTime() - Date.now());
       const totalSeconds = Math.floor(ms / 1000);
       const hours = Math.floor(totalSeconds / 3600);
@@ -8562,12 +8644,36 @@
 
     function rotatingShopItems() {
       const rotation = shopRotation();
-      const shopPool = BALL_CATALOG.filter(item => isStoreVisibleItem(item) && item.price > 0 && item.marketable !== false && !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity));
-      const daySeed = Number(`${rotation.featuredStart.getUTCFullYear()}${String(rotation.featuredStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.featuredStart.getUTCDate()).padStart(2, '0')}${rotation.mode === 'nightly' ? '20' : '08'}`);
-      const weeklySeed = Number(`${rotation.weeklyEnd.getUTCFullYear()}${String(rotation.weeklyEnd.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyEnd.getUTCDate()).padStart(2, '0')}`);
-      const featured = seededShuffle(shopPool, daySeed).slice(0, rotation.mode === 'nightly' ? 4 : 5).map(shopMarketSnapshot);
-      const weekly = seededShuffle(shopPool.filter(item => !featured.some(active => active.id === item.id)), weeklySeed).slice(0, 4).map(shopMarketSnapshot);
-      return { ...rotation, featured, weekly, items: [...featured, ...weekly] };
+      const shopPool = BALL_CATALOG.filter(item =>
+        isStoreVisibleItem(item)
+        && !isCryptoDonationItem(item)
+        && item.price > 0
+        && item.marketable !== false
+        && !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity)
+      );
+      const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
+      const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
+      const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
+      const daily = seededShuffle(shopPool, dailySeed).slice(0, 5).map(shopMarketSnapshot);
+      const nightly = seededShuffle(shopPool.filter(item => !daily.some(active => active.id === item.id)), nightlySeed).slice(0, 4).map(shopMarketSnapshot);
+      const reserved = new Set([...daily, ...nightly].map(item => item.id));
+      const weekly = seededShuffle(shopPool.filter(item => !reserved.has(item.id)), weeklySeed).slice(0, 4).map(shopMarketSnapshot);
+      const featured = rotation.mode === 'nightly' ? nightly : daily;
+      return {
+        ...rotation,
+        featured,
+        daily,
+        nightly,
+        weekly,
+        dailyItems: daily,
+        nightlyItems: nightly,
+        weeklyItems: weekly,
+        items: [...daily, ...nightly, ...weekly],
+        nextFeaturedRefreshAt: rotation.featuredEnd,
+        nextDailyRefreshAt: rotation.mode === 'daily' ? rotation.displayDailyEnd : rotation.displayDailyStart,
+        nextNightlyRefreshAt: rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart,
+        nextWeeklyRefreshAt: rotation.weeklyEnd
+      };
     }
 
     function renderShowcaseSelect() {
@@ -8600,13 +8706,139 @@
       }[item.type] || marketItemRole(item);
     }
 
-    function renderMarket(){
+    function shopDate(value, fallback = new Date()) {
+      const date = value instanceof Date ? value : new Date(value || fallback);
+      return Number.isNaN(date.getTime()) ? fallback : date;
+    }
+
+    function hydrateShopItem(raw) {
+      const id = raw?.id || raw?.item_id;
+      const catalog = getCatalogItem(id);
+      const snapshot = shopMarketSnapshot({ ...catalog, ...raw, id: catalog.id || id });
+      return {
+        ...snapshot,
+        price: Number(raw?.price ?? catalog.price ?? snapshot.price) || 0,
+        marketPrice: Number(raw?.market_price ?? raw?.marketPrice ?? snapshot.marketPrice ?? snapshot.price) || 0,
+        discount: Number(raw?.discount_percent ?? raw?.discount ?? snapshot.discount) || 0,
+        marketUrl: raw?.community_market_url || raw?.marketUrl || snapshot.marketUrl
+      };
+    }
+
+    function normalizeShopSnapshot(raw) {
+      const fallback = rotatingShopItems();
+      const dailyItems = Array.isArray(raw?.dailyItems) ? raw.dailyItems.map(hydrateShopItem) : fallback.dailyItems;
+      const nightlyItems = Array.isArray(raw?.nightlyItems) ? raw.nightlyItems.map(hydrateShopItem) : fallback.nightlyItems;
+      const weeklyItems = Array.isArray(raw?.weeklyItems) ? raw.weeklyItems.map(hydrateShopItem) : fallback.weeklyItems;
+      const mode = raw?.mode || fallback.mode;
+      return {
+        ...fallback,
+        ...raw,
+        mode,
+        dailyItems,
+        nightlyItems,
+        weeklyItems,
+        featuredItems: mode === 'nightly' ? nightlyItems : dailyItems,
+        items: [...dailyItems, ...nightlyItems, ...weeklyItems],
+        nextDailyRefreshAt: raw?.nextDailyRefreshAt || fallback.nextDailyRefreshAt,
+        nextNightlyRefreshAt: raw?.nextNightlyRefreshAt || fallback.nextNightlyRefreshAt,
+        nextWeeklyRefreshAt: raw?.nextWeeklyRefreshAt || fallback.nextWeeklyRefreshAt
+      };
+    }
+
+    async function loadArcadeShopSnapshot() {
+      try {
+        const res = await fetch(`${API_BASE}/api/arcade/shop`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Shop returned ${res.status}`);
+        return normalizeShopSnapshot(await res.json());
+      } catch (err) {
+        console.warn('Shop API unavailable, using local rotation:', err);
+        return normalizeShopSnapshot(rotatingShopItems());
+      }
+    }
+
+    function shopSectionHtml(title, items, options = {}) {
+      const active = !!options.active;
+      const target = shopDate(options.refreshAt);
+      const disabled = options.buyDisabled ? 'disabled aria-disabled="true"' : '';
+      const buyTitle = options.buyDisabled ? `title="${escapeHtml(options.disabledTitle || 'This shop window is not open right now')}"` : '';
+      const body = items.length
+        ? items.map(item => {
+          const activeListings = (getAuctionState().listings || []).filter(listing => listing.itemId === item.id && Number(listing.price) > 0);
+          const communityPrice = activeListings.length ? Math.min(...activeListings.map(listing => Number(listing.price))) : (item.marketPrice || item.price);
+          const discount = communityPrice > 0 && item.price > 0 ? Math.max(0, Math.round((1 - item.price / communityPrice) * 100)) : (Number(item.discount) || 0);
+          return `<div class="market-listing" data-market-item="${escapeHtml(item.id)}">
+            <div>${renderBallPreview(item)}</div>
+            <div>
+              <div class="item-name-small">${escapeHtml(item.name)}</div>
+              <div style="margin-top:4px;">${rarityBadge(item)}</div>
+              <div class="item-meta">Market: ${communityPrice}${activeListings.length ? ' listed' : ' estimate'}${discount ? ` - ${discount}% off` : ''}</div>
+            </div>
+            <div class="market-price">🪙 ${item.price}</div>
+            <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${ownsItem(item.id) ? 'Buy Another' : 'Buy'}</button>
+          </div>`;
+        }).join('')
+        : '<div class="item-card"><div class="item-name-small">No items in this rotation.</div><div class="item-meta">Refresh the shop or check the next window.</div></div>';
+      return `<div class="market-section">
+        <div class="market-hero">
+          <div>
+            <div class="item-name-small">${escapeHtml(title)}</div>
+            <div class="item-meta">${escapeHtml(options.status || (active ? 'Open' : 'Preview'))} · ${escapeHtml(options.detail || '')}</div>
+            <div class="item-meta">${escapeHtml(options.countdownLabel || 'Refresh')}: ${formatMarketCountdown(target)}</div>
+          </div>
+          <div class="market-price">${active ? 'Active' : 'Preview'}</div>
+        </div>
+        <div class="market-list">${body}</div>
+      </div>`;
+    }
+
+    async function renderMarket(){
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
       if (!currentUser) {
         grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in required.</div><div class="item-meta">The Market uses your account inventory and balance.</div></div>';
         return;
       }
+      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Fetching Daily, Nightly, and Weekly rotations.</div></div>';
+      const shopRotationData = await loadArcadeShopSnapshot();
+      const dailyActive = shopRotationData.mode === 'daily';
+      const nightlyActive = shopRotationData.mode === 'nightly';
+      grid.innerHTML = [
+        shopSectionHtml('Daily Shop', shopRotationData.dailyItems || [], {
+          active: dailyActive,
+          buyDisabled: !dailyActive,
+          disabledTitle: 'Daily Shop opens from 8 AM to 8 PM Regina time',
+          status: dailyActive ? 'Open now' : 'Opens at 8 AM Regina time',
+          detail: '8 AM-8 PM Regina time',
+          countdownLabel: dailyActive ? 'Closes in' : 'Opens in',
+          refreshAt: shopRotationData.nextDailyRefreshAt
+        }),
+        shopSectionHtml('Nightly Shop', shopRotationData.nightlyItems || [], {
+          active: nightlyActive,
+          buyDisabled: !nightlyActive,
+          disabledTitle: 'Nightly Shop opens from 8 PM to 8 AM Regina time',
+          status: nightlyActive ? 'Open now' : 'Opens at 8 PM Regina time',
+          detail: '8 PM-8 AM Regina time',
+          countdownLabel: nightlyActive ? 'Closes in' : 'Opens in',
+          refreshAt: shopRotationData.nextNightlyRefreshAt
+        }),
+        shopSectionHtml('Weekly Shop', shopRotationData.weeklyItems || [], {
+          active: true,
+          status: `Week ${weekNumber()} rotation`,
+          detail: 'Always open',
+          countdownLabel: 'Refreshes in',
+          refreshAt: shopRotationData.nextWeeklyRefreshAt
+        })
+      ].join('');
+      grid.querySelectorAll('.market-listing[data-market-item]').forEach(row => row.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const item = getCatalogItem(row.getAttribute('data-market-item'));
+        showToast(`${item.name}: ${marketItemRole(item)}.`, 'success');
+      }));
+      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => {
+        if (btn.disabled) return showToast(btn.title || 'That shop window is not open right now.', 'warning');
+        buyMarketItem(btn.getAttribute('data-buy-item'));
+      }));
+      return;
       const rotation = rotatingShopItems();
       const shop = rotation.items;
       const meta = null;
@@ -9371,11 +9603,13 @@
               <div class="auth-provider-row" style="margin-top:8px;">${linkButtonsHtml()}</div>
               <div style="margin-top:8px;">${linkedAccountsHtml()}</div>
             </div>
-            <div style="margin-top:12px;">
-              <div class="steam-setting-header"><span>18+ Connections</span></div>
-              <div class="item-meta">Displayed only to profile viewers with 18+ enabled.</div>
-              <div id="adultConnectionsSection"></div>
-            </div>
+            ${canViewAdultContent() ? `
+              <div style="margin-top:12px;">
+                <div class="steam-setting-header"><span>18+ Connections</span></div>
+                <div class="item-meta">Displayed only to profile viewers with 18+ enabled.</div>
+                <div id="adultConnectionsSection"></div>
+              </div>
+            ` : ''}
           </div>
         `;
         const logoutBtn = document.getElementById('logoutFromModal');
@@ -10311,8 +10545,8 @@
       { type: 'item', itemId: 'lesbianTrail', color: '#D52D00', label: 'LESBIAN' },
       { type: 'item', itemId: 'goldZapTrail', color: '#FFD700', label: 'GOLD ZAP' }
     ];
-    const DAILY_BALL_POOL = ['eightball', 'eyeball'];
-    const NIGHTLY_BALL_POOL = ['freakyBall', 'xeniumBall', 'voidball'];
+    const DAILY_BALL_POOL = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
+    const NIGHTLY_BALL_POOL = ['freakyBall', 'xeniumBall', 'voidball', 'twilightBall'].filter(itemId => !isCryptoDonationItem(itemId));
     let serverDailyCanSpin = true;
 
     function getCstDateParts(date = new Date()) {
@@ -14053,6 +14287,7 @@
       playSound('click');
       if (userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate)) {
         userSettings.adultMode = false;
+        setAdultModeSession(false);
         persistUserSettings();
         refreshAdultContentUI();
         return;
@@ -14077,6 +14312,7 @@
         userSettings.adultVerified = false;
         userSettings.adultBlocked = true;
         userSettings.adultMode = false;
+        setAdultModeSession(false);
         persistUserSettings();
         refreshAdultContentUI();
         ageError.textContent = 'You must be 18+ to view uncensored sensitive content.';

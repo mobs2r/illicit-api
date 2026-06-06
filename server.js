@@ -955,9 +955,9 @@ const ARCADE_CATALOG = [
   { id: 'defaultCue', type: 'cue', price: 0, rarity: 'Null', marketable: false, tradable: false },
   { id: 'gball', type: 'ball', price: 90, rarity: 'Common' },
   { id: 'nineball', type: 'ball', price: 90, rarity: 'Uncommon' },
-  { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare' },
-  { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare' },
-  { id: 'solana', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'solana', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'pearlBall', type: 'ball', price: 140, rarity: 'Rare' },
   { id: 'rubyBall', type: 'ball', price: 180, rarity: 'Epic' },
   { id: 'slimeBall', type: 'ball', price: 160, rarity: 'Epic' },
@@ -1014,6 +1014,7 @@ const ARCADE_CATALOG = [
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
+const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
 
 function isValidSteamId(steamId) {
   return STEAM_ID_RE.test(String(steamId || ''));
@@ -1815,6 +1816,12 @@ function getArcadeItem(itemId) {
   return ARCADE_CATALOG_BY_ID.get(cleanItemId(itemId));
 }
 
+function isCryptoDonationItem(itemId) {
+  const cleanId = cleanItemId(itemId);
+  const item = getArcadeItem(cleanId);
+  return CRYPTO_DONATION_ITEM_IDS.has(cleanId) || item?.cryptoDonationOnly === true;
+}
+
 function isAuctionableArcadeItem(itemId) {
   const item = getArcadeItem(itemId);
   return !!item
@@ -1890,6 +1897,10 @@ function shopRotationWindow(now = new Date()) {
   const minutes = p.hour * 60 + p.minute;
   const isNight = minutes >= 20 * 60 || minutes < 8 * 60;
   const mode = isNight ? 'nightly' : 'daily';
+  const displayDailyStart = minutes >= 20 * 60 ? tomorrowDayStart : dayStart;
+  const displayDailyEnd = new Date(displayDailyStart.getTime() + 12 * 60 * 60 * 1000);
+  const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart;
+  const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
   const featuredStart = mode === 'nightly'
     ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart)
     : dayStart;
@@ -1901,7 +1912,17 @@ function shopRotationWindow(now = new Date()) {
   const daysSinceSunday = weekday;
   const weeklyStart = new Date(dayStart.getTime() - daysSinceSunday * 24 * 60 * 60 * 1000);
   const weeklyEnd = new Date(weeklyStart.getTime() + 7 * 24 * 60 * 60 * 1000);
-  return { mode, featuredStart, featuredEnd, weeklyStart, weeklyEnd };
+  return {
+    mode,
+    featuredStart,
+    featuredEnd,
+    displayDailyStart,
+    displayDailyEnd,
+    nightlyStart,
+    nightlyEnd,
+    weeklyStart,
+    weeklyEnd
+  };
 }
 
 function withMarketSnapshot(item) {
@@ -1931,21 +1952,30 @@ function currentArcadeShopItems(now = new Date()) {
   const rotation = shopRotationWindow(now);
   const pool = ARCADE_CATALOG.filter(item =>
     item.price > 0
+    && !isCryptoDonationItem(item.id)
     && item.marketable !== false
     && item.tradable !== false
     && !STORE_BLOCKED_RARITIES.has(item.rarity)
   );
-  const daySeed = Number(`${rotation.featuredStart.getUTCFullYear()}${String(rotation.featuredStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.featuredStart.getUTCDate()).padStart(2, '0')}${rotation.mode === 'nightly' ? '20' : '08'}`);
+  const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
+  const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
   const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-  const featuredCount = rotation.mode === 'nightly' ? 4 : 5;
-  const featured = seededShuffle(pool, daySeed).slice(0, featuredCount).map(withMarketSnapshot);
-  const weekly = seededShuffle(pool.filter(item => !featured.some(featuredItem => featuredItem.id === item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
+  const daily = seededShuffle(pool, dailySeed).slice(0, 5).map(withMarketSnapshot);
+  const nightly = seededShuffle(pool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 4).map(withMarketSnapshot);
+  const featured = rotation.mode === 'nightly' ? nightly : daily;
+  const featuredIds = new Set([...daily, ...nightly].map(item => item.id));
+  const weekly = seededShuffle(pool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
   return {
     mode: rotation.mode,
     featuredItems: featured,
+    dailyItems: daily,
+    nightlyItems: nightly,
     weeklyItems: weekly,
-    items: [...featured, ...weekly],
+    items: [...daily, ...nightly, ...weekly],
+    activeItemIds: featured.map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
+    nextDailyRefreshAt: (rotation.mode === 'daily' ? rotation.displayDailyEnd : rotation.displayDailyStart).toISOString(),
+    nextNightlyRefreshAt: (rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
     nextWeeklyRefreshAt: rotation.weeklyEnd.toISOString(),
     serverTime: now.toISOString()
   };
@@ -2032,8 +2062,8 @@ function reginaSlotInfo(spinType, now = new Date()) {
 }
 
 function choosePrize(spinType, streak = 0) {
-  const rareDayBalls = ['eightball', 'eyeball'];
-  const rareNightBalls = ['xeniumBall', 'voidball', 'freakyBall', 'twilightBall'];
+  const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
+  const rareNightBalls = ['xeniumBall', 'voidball', 'freakyBall', 'twilightBall'].filter(itemId => !isCryptoDonationItem(itemId));
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -3969,7 +3999,10 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
   const item = getArcadeItem(itemId);
-  if (!item || item.price <= 0 || item.marketable === false || item.tradable === false || STORE_BLOCKED_RARITIES.has(item.rarity)) {
+  const shopSnapshot = currentArcadeShopItems();
+  const buyableShopItems = [...(shopSnapshot.featuredItems || []), ...(shopSnapshot.weeklyItems || [])];
+  const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
+  if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || STORE_BLOCKED_RARITIES.has(item.rarity)) {
     return res.status(400).json({ error: 'Item is not purchasable' });
   }
 
