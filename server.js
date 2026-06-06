@@ -2181,19 +2181,18 @@ function shopRotationWindow(now = new Date()) {
   const p = zonedDateParts(now);
   const dayStart = makeUtcFromRegina(p.year, p.month, p.day, 8);
   const nightStart = makeUtcFromRegina(p.year, p.month, p.day, 20);
-  const tomorrowDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
   const minutes = p.hour * 60 + p.minute;
   const isNight = minutes >= 20 * 60 || minutes < 8 * 60;
   const mode = isNight ? 'nightly' : 'daily';
-  const displayDailyStart = minutes >= 20 * 60 ? tomorrowDayStart : dayStart;
-  const displayDailyEnd = new Date(displayDailyStart.getTime() + 12 * 60 * 60 * 1000);
+  const displayDailyStart = minutes < 8 * 60 ? new Date(dayStart.getTime() - 24 * 60 * 60 * 1000) : dayStart;
+  const displayDailyEnd = new Date(displayDailyStart.getTime() + 24 * 60 * 60 * 1000);
   const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart;
   const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
   const featuredStart = mode === 'nightly'
     ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart)
     : dayStart;
   const featuredEnd = mode === 'nightly'
-    ? (minutes < 8 * 60 ? dayStart : tomorrowDayStart)
+    ? nightlyEnd
     : nightStart;
   const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const weekday = weekdayMap[p.weekday] ?? 0;
@@ -2262,7 +2261,7 @@ function currentArcadeShopItems(now = new Date()) {
     items: [...daily, ...nightly, ...weekly],
     activeItemIds: featured.map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
-    nextDailyRefreshAt: (rotation.mode === 'daily' ? rotation.displayDailyEnd : rotation.displayDailyStart).toISOString(),
+    nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
     nextNightlyRefreshAt: (rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
     nextWeeklyRefreshAt: rotation.weeklyEnd.toISOString(),
     serverTime: now.toISOString()
@@ -4613,7 +4612,7 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const item = getArcadeItem(itemId);
   const shopSnapshot = currentArcadeShopItems();
-  const buyableShopItems = [...(shopSnapshot.featuredItems || []), ...(shopSnapshot.weeklyItems || [])];
+  const buyableShopItems = [...(shopSnapshot.dailyItems || []), ...(shopSnapshot.weeklyItems || [])];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
   if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || STORE_BLOCKED_RARITIES.has(item.rarity)) {
     return res.status(400).json({ error: 'Item is not purchasable' });

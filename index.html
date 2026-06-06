@@ -2801,6 +2801,77 @@
       white-space: nowrap;
     }
 
+    .shop-rotations {
+      display: grid;
+      gap: 12px;
+    }
+
+    .shop-section {
+      border: 1px solid #5A0000;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #070707;
+    }
+
+    .shop-section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      background: linear-gradient(180deg, #2A0508, #0A0A0A);
+      border-bottom: 1px solid #8B0000;
+    }
+
+    .shop-section-title {
+      color: #FFF;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .shop-section-status {
+      color: #FFAAAA;
+      font-size: 11px;
+      text-align: right;
+    }
+
+    .shop-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .shop-card {
+      min-height: 196px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      justify-items: center;
+      text-align: center;
+      background: linear-gradient(180deg, #180B0D, #080808);
+      border: 1px solid #5A0000;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .shop-card:hover {
+      border-color: #C00000;
+      background: linear-gradient(180deg, #22090C, #0B0000);
+    }
+
+    .shop-card .ball-preview {
+      margin: 0 auto;
+      transform: scale(1.12);
+    }
+
+    .shop-card-meta {
+      color: #888;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
     .auction-board {
       display: grid;
       gap: 10px;
@@ -4083,6 +4154,8 @@
     .directory-widget[data-theme="light"] .server-item,
     .directory-widget[data-theme="light"] .server-address,
     .directory-widget[data-theme="light"] .market-listing,
+    .directory-widget[data-theme="light"] .shop-section,
+    .directory-widget[data-theme="light"] .shop-card,
     .directory-widget[data-theme="light"] .auction-panel,
     .directory-widget[data-theme="light"] .auction-list,
     .directory-widget[data-theme="light"] .auction-global,
@@ -4096,6 +4169,7 @@
 
     .directory-widget[data-theme="light"] .server-item:hover,
     .directory-widget[data-theme="light"] .market-listing:hover,
+    .directory-widget[data-theme="light"] .shop-card:hover,
     .directory-widget[data-theme="light"] .ball-card:hover,
     .directory-widget[data-theme="light"] .item-card:hover {
       background: #E8F5E9;
@@ -4138,6 +4212,16 @@
     .directory-widget[data-theme="light"] .auction-global-head {
       background: #E8F5E9;
       border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .shop-section-head {
+      background: #E8F5E9;
+      border-color: #A5D6A7;
+    }
+
+    .directory-widget[data-theme="light"] .shop-section-title,
+    .directory-widget[data-theme="light"] .shop-section-status {
       color: #1B5E20;
     }
 
@@ -7333,7 +7417,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'furry', 'wiki', 'info', 'profiles']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'furry', 'profiles', 'market', 'wiki', 'info']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -8704,17 +8788,16 @@
       const p = reginaNowParts(now);
       const dayStart = reginaUtcDate(p.year, p.month, p.day, 8);
       const nightStart = reginaUtcDate(p.year, p.month, p.day, 20);
-      const tomorrowDay = new Date(dayStart.getTime() + 86400000);
       const minutes = p.hour * 60 + p.minute;
       const mode = (minutes >= 20 * 60 || minutes < 8 * 60) ? 'nightly' : 'daily';
-      const displayDailyStart = minutes >= 20 * 60 ? tomorrowDay : dayStart;
-      const displayDailyEnd = new Date(displayDailyStart.getTime() + 12 * 60 * 60 * 1000);
+      const displayDailyStart = minutes < 8 * 60 ? new Date(dayStart.getTime() - 86400000) : dayStart;
+      const displayDailyEnd = new Date(displayDailyStart.getTime() + 24 * 60 * 60 * 1000);
       const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart;
       const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
       const featuredStart = mode === 'nightly'
         ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart)
         : dayStart;
-      const featuredEnd = mode === 'nightly' ? (minutes < 8 * 60 ? dayStart : tomorrowDay) : nightStart;
+      const featuredEnd = mode === 'nightly' ? nightlyEnd : nightStart;
       const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
       const weeklyStart = new Date(dayStart.getTime() - (weekdayMap[p.weekday] || 0) * 86400000);
       return {
@@ -8778,7 +8861,7 @@
         weeklyItems: weekly,
         items: [...daily, ...nightly, ...weekly],
         nextFeaturedRefreshAt: rotation.featuredEnd,
-        nextDailyRefreshAt: rotation.mode === 'daily' ? rotation.displayDailyEnd : rotation.displayDailyStart,
+        nextDailyRefreshAt: rotation.displayDailyEnd,
         nextNightlyRefreshAt: rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart,
         nextWeeklyRefreshAt: rotation.weeklyEnd
       };
@@ -8899,7 +8982,7 @@
       </div>`;
     }
 
-    async function renderMarket(){
+    async function renderMarketLegacyUnused(){
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
       if (!currentUser) {
@@ -8982,6 +9065,71 @@
           });
         });
       }
+      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyMarketItem(btn.getAttribute('data-buy-item'))));
+    }
+
+    function shopCardHtml(item, options = {}) {
+      const activeListings = (getAuctionState().listings || []).filter(listing => listing.itemId === item.id && Number(listing.price) > 0);
+      const communityPrice = activeListings.length ? Math.min(...activeListings.map(listing => Number(listing.price))) : (item.marketPrice || item.price);
+      const discount = communityPrice > 0 && item.price > 0 ? Math.max(0, Math.round((1 - item.price / communityPrice) * 100)) : (Number(item.discount) || 0);
+      const disabled = options.disabled ? 'disabled aria-disabled="true"' : '';
+      const buyTitle = options.disabled ? `title="${escapeHtml(options.disabledTitle || 'This item is not purchasable right now')}"` : '';
+      const buyText = !currentUser ? 'Sign In to Buy' : (ownsItem(item.id) ? 'Buy Another' : 'Buy');
+      return `<div class="shop-card" data-market-item="${escapeHtml(item.id)}">
+        <div>${renderBallPreview(item)}</div>
+        <div>
+          <div class="item-name-small">${escapeHtml(item.name)}</div>
+          <div style="margin-top:4px;">${rarityBadge(item)}</div>
+          <div class="shop-card-meta">Market: ${communityPrice}${activeListings.length ? ' listed' : ' estimate'}${discount ? `<br>${discount}% below market` : ''}</div>
+        </div>
+        <div>
+          <div class="market-price">Coins ${item.price}</div>
+          <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${buyText}</button>
+        </div>
+      </div>`;
+    }
+
+    function shopGridSectionHtml(title, items, options = {}) {
+      const target = shopDate(options.refreshAt);
+      const body = items.length
+        ? items.map(item => shopCardHtml(item, options)).join('')
+        : '<div class="item-card"><div class="item-name-small">No items in this rotation.</div><div class="item-meta">Refresh the shop or check the next window.</div></div>';
+      return `<section class="shop-section">
+        <div class="shop-section-head">
+          <div>
+            <div class="shop-section-title">${escapeHtml(title)}</div>
+            <div class="item-meta">${escapeHtml(options.detail || '')}</div>
+          </div>
+          <div class="shop-section-status">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>
+        </div>
+        <div class="shop-card-grid">${body}</div>
+      </section>`;
+    }
+
+    async function renderMarket() {
+      const grid = document.getElementById('marketGrid');
+      if (!grid) return;
+      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Fetching Daily and Weekly rotations.</div></div>';
+      const shopRotationData = await loadArcadeShopSnapshot();
+      grid.innerHTML = `<div class="shop-rotations">
+        ${shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
+          status: 'Daily rotation',
+          detail: 'Refreshes every morning at 8 AM Regina time',
+          countdownLabel: 'Refreshes in',
+          refreshAt: shopRotationData.nextDailyRefreshAt
+        })}
+        ${shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
+          status: `Week ${shopRotationData.week || weekNumber()} rotation`,
+          detail: 'Featured weekly cosmetics',
+          countdownLabel: 'Refreshes in',
+          refreshAt: shopRotationData.nextWeeklyRefreshAt
+        })}
+      </div>`;
+      grid.querySelectorAll('[data-market-item]').forEach(row => row.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const item = getCatalogItem(row.getAttribute('data-market-item'));
+        showToast(`${item.name}: ${marketItemRole(item)}.`, 'success');
+      }));
       grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyMarketItem(btn.getAttribute('data-buy-item'))));
     }
 
@@ -14191,10 +14339,6 @@
         profile: 'Profile'
       }[tabName];
 
-      if (game.lockedLaunch && canViewAdultContent()) {
-        serverList.innerHTML = `${lockedLaunchPanelHtml(gameId, game)}${serverList.innerHTML}`;
-      }
-
       const iconContainer = document.getElementById('currentViewIcon');
       iconContainer.innerHTML = '';
       if (tabName === 'profiles') {
@@ -14530,6 +14674,10 @@
       serverList.innerHTML = `<div class="coming-soon" style="padding:20px;">🚧 Coming soon!<div class="coming-soon-sub">Community servers are under development...</div></div>`;
 
       const iconContainer = document.getElementById('currentViewIcon');
+      if (game.lockedLaunch && canViewAdultContent()) {
+        serverList.innerHTML = `${lockedLaunchPanelHtml(gameId, game)}${serverList.innerHTML || ''}`;
+      }
+
       const gameIconUrl = gameIcons[gameId];
       if (gameIconUrl) {
         iconContainer.innerHTML = '';
