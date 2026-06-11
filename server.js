@@ -1250,6 +1250,16 @@ const ARCADE_CATALOG = [
   { id: 'rubyBall', type: 'ball', price: 180, rarity: 'Epic' },
   { id: 'slimeBall', type: 'ball', price: 160, rarity: 'Epic' },
   { id: 'plasmaBall', type: 'ball', price: 260, rarity: 'Legendary' },
+  { id: 'matteWhiteBall', type: 'ball', price: 45, rarity: 'Common' },
+  { id: 'amberBall', type: 'ball', price: 95, rarity: 'Uncommon' },
+  { id: 'sapphireBall', type: 'ball', price: 150, rarity: 'Rare' },
+  { id: 'nebulaBall', type: 'ball', price: 230, rarity: 'Epic' },
+  { id: 'solarBall', type: 'ball', price: 360, rarity: 'Legendary' },
+  { id: 'eclipseBall', type: 'ball', price: 460, rarity: 'Mythical' },
+  { id: 'chromeBall', type: 'ball', price: 520, rarity: 'Shiny' },
+  { id: 'freakyEyeBall', type: 'ball', price: 420, rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumCoreBall', type: 'ball', price: 580, rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+  { id: 'twilightPearlBall', type: 'ball', price: 720, rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
   { id: 'pool1', type: 'ball', price: 35, rarity: 'Common' },
   { id: 'pool2', type: 'ball', price: 35, rarity: 'Common' },
   { id: 'pool3', type: 'ball', price: 35, rarity: 'Common' },
@@ -1290,19 +1300,63 @@ const ARCADE_CATALOG = [
   { id: 'demigirlTrail', type: 'trail', price: 220, rarity: 'Epic' },
   { id: 'polysexualTrail', type: 'trail', price: 220, rarity: 'Epic' },
   { id: 'bigenderTrail', type: 'trail', price: 220, rarity: 'Epic' },
+  { id: 'mapleCue', type: 'cue', price: 70, rarity: 'Common' },
+  { id: 'practiceFelt', type: 'felt', price: 85, rarity: 'Common' },
+  { id: 'porcelainCueBall', type: 'cue_ball', price: 75, rarity: 'Common' },
+  { id: 'chalkDustTrail', type: 'trail', price: 65, rarity: 'Common' },
+  { id: 'brassCue', type: 'cue', price: 140, rarity: 'Uncommon' },
+  { id: 'lagoonFelt', type: 'felt', price: 150, rarity: 'Uncommon' },
+  { id: 'mintCueBall', type: 'cue_ball', price: 135, rarity: 'Uncommon' },
+  { id: 'cometTrail', type: 'trail', price: 150, rarity: 'Uncommon' },
+  { id: 'galaxyCue', type: 'cue', price: 300, rarity: 'Rare' },
+  { id: 'stormFelt', type: 'felt', price: 260, rarity: 'Rare' },
+  { id: 'moonCueBall', type: 'cue_ball', price: 240, rarity: 'Rare' },
+  { id: 'ionTrail', type: 'trail', price: 240, rarity: 'Rare' },
+  { id: 'auroraCue', type: 'cue', price: 390, rarity: 'Epic' },
+  { id: 'nebulaFelt', type: 'felt', price: 410, rarity: 'Epic' },
+  { id: 'candyCueBall', type: 'cue_ball', price: 350, rarity: 'Epic' },
+  { id: 'emberTrail', type: 'trail', price: 340, rarity: 'Epic' },
+  { id: 'sunburstCueBall', type: 'cue_ball', price: 470, rarity: 'Legendary' },
+  { id: 'dragonFelt', type: 'felt', price: 560, rarity: 'Legendary' },
+  { id: 'dragonTrail', type: 'trail', price: 540, rarity: 'Legendary' },
+  { id: 'phantomCue', type: 'cue', price: 660, rarity: 'Mythical' },
+  { id: 'voidFelt', type: 'felt', price: 720, rarity: 'Mythical' },
+  { id: 'runeCueBall', type: 'cue_ball', price: 620, rarity: 'Mythical' },
+  { id: 'voidTrail', type: 'trail', price: 640, rarity: 'Mythical' },
+  { id: 'prismaticCue', type: 'cue', price: 760, rarity: 'Shiny' },
+  { id: 'mirrorFelt', type: 'felt', price: 820, rarity: 'Shiny' },
+  { id: 'crystalCueBall', type: 'cue_ball', price: 740, rarity: 'Shiny' },
+  { id: 'prismTrail', type: 'trail', price: 760, rarity: 'Shiny' },
+  { id: 'freakyCue', type: 'cue', price: 460, rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+  { id: 'freakyFelt', type: 'felt', price: 500, rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+  { id: 'freakyCueBall', type: 'cue_ball', price: 440, rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+  { id: 'freakyTrail', type: 'trail', price: 470, rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumCue', type: 'cue', price: 620, rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumFelt', type: 'felt', price: 680, rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumCueBall', type: 'cue_ball', price: 600, rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumTrail', type: 'trail', price: 640, rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+  { id: 'twilightCue', type: 'cue', price: 760, rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+  { id: 'twilightFelt', type: 'felt', price: 820, rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+  { id: 'twilightCueBall', type: 'cue_ball', price: 740, rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+  { id: 'twilightTrail', type: 'trail', price: 790, rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
   { id: 'eightball', type: 'ball', price: 0, rarity: 'Legendary', spinnerOnly: true },
   { id: 'eyeball', type: 'ball', price: 0, rarity: 'Mythical', spinnerOnly: true },
   { id: 'prismatic8', type: 'ball', price: 0, rarity: 'Shiny', spinnerOnly: true },
   { id: 'voidball', type: 'ball', price: 0, rarity: 'Mythical', spinnerOnly: true },
-  { id: 'freakyBall', type: 'ball', price: 0, rarity: 'Freaky', spinnerOnly: true },
-  { id: 'xeniumBall', type: 'ball', price: 0, rarity: 'Xenium', spinnerOnly: true },
-  { id: 'twilightBall', type: 'ball', price: 0, rarity: 'Twilight', spinnerOnly: true },
+  { id: 'freakyBall', type: 'ball', price: 420, rarity: 'Freaky', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
+  { id: 'xeniumBall', type: 'ball', price: 560, rarity: 'Xenium', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
+  { id: 'twilightBall', type: 'ball', price: 720, rarity: 'Twilight', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
+const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
 const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
+
+function isNightShopItem(item) {
+  return !!item && (item.nightShopOnly === true || NIGHT_SHOP_RARITIES.has(item.rarity));
+}
 
 function isValidSteamId(steamId) {
   return STEAM_ID_RE.test(String(steamId || ''));
@@ -2237,21 +2291,29 @@ function seededShuffle(items, seed) {
 
 function currentArcadeShopItems(now = new Date()) {
   const rotation = shopRotationWindow(now);
-  const pool = ARCADE_CATALOG.filter(item =>
-    item.price > 0
+  const canSell = item =>
+    Number(item.price) > 0
     && !isCryptoDonationItem(item.id)
     && item.marketable !== false
-    && item.tradable !== false
+    && item.tradable !== false;
+  const dailyPool = ARCADE_CATALOG.filter(item =>
+    canSell(item)
+    && !item.nightOnly
+    && !isNightShopItem(item)
     && !STORE_BLOCKED_RARITIES.has(item.rarity)
   );
+  const nightlySpecialPool = ARCADE_CATALOG.filter(item => canSell(item) && isNightShopItem(item));
+  const nightlyGeneralPool = dailyPool.filter(item => !nightlySpecialPool.some(special => special.id === item.id));
+  const nightlyPool = [...nightlySpecialPool, ...nightlyGeneralPool];
+  const weeklyPool = dailyPool.filter(item => !item.nightOnly && !isNightShopItem(item));
   const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
   const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
   const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-  const daily = seededShuffle(pool, dailySeed).slice(0, 5).map(withMarketSnapshot);
-  const nightly = seededShuffle(pool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 4).map(withMarketSnapshot);
+  const daily = seededShuffle(dailyPool, dailySeed).slice(0, 5).map(withMarketSnapshot);
+  const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 6).map(withMarketSnapshot);
   const featured = rotation.mode === 'nightly' ? nightly : daily;
   const featuredIds = new Set([...daily, ...nightly].map(item => item.id));
-  const weekly = seededShuffle(pool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
+  const weekly = seededShuffle(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
   return {
     mode: rotation.mode,
     featuredItems: featured,
@@ -2259,7 +2321,7 @@ function currentArcadeShopItems(now = new Date()) {
     nightlyItems: nightly,
     weeklyItems: weekly,
     items: [...daily, ...nightly, ...weekly],
-    activeItemIds: featured.map(item => item.id),
+    activeItemIds: [...featured, ...weekly].map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
     nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
     nextNightlyRefreshAt: (rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
@@ -2350,7 +2412,7 @@ function reginaSlotInfo(spinType, now = new Date()) {
 
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
-  const rareNightBalls = ['xeniumBall', 'voidball', 'freakyBall', 'twilightBall'].filter(itemId => !isCryptoDonationItem(itemId));
+  const rareNightBalls = ['xeniumBall', 'xeniumCoreBall', 'voidball', 'freakyBall', 'freakyEyeBall', 'twilightBall', 'twilightPearlBall'].filter(itemId => !isCryptoDonationItem(itemId));
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -4612,9 +4674,10 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const item = getArcadeItem(itemId);
   const shopSnapshot = currentArcadeShopItems();
-  const buyableShopItems = [...(shopSnapshot.dailyItems || []), ...(shopSnapshot.weeklyItems || [])];
+  const buyableShopItems = [...(shopSnapshot.featuredItems || []), ...(shopSnapshot.weeklyItems || [])];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
-  if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || STORE_BLOCKED_RARITIES.has(item.rarity)) {
+  const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item);
+  if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || rarityBlocked) {
     return res.status(400).json({ error: 'Item is not purchasable' });
   }
 
