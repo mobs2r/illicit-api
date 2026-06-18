@@ -5626,9 +5626,13 @@ const tournaments = new Map();
 const userConnections = new Map();
 
 const PACHINKO_WIDTH = 520;
-const PACHINKO_HEIGHT = 360;
+const PACHINKO_HEIGHT = 300;
 const PACHINKO_BALL_RADIUS = 10;
 const PACHINKO_SLOT_COUNT = 10;
+const PACHINKO_PIN_ROWS = 9;
+const PACHINKO_PIN_SPACING = 42;
+const PACHINKO_PIN_TOP = 42;
+const PACHINKO_PIN_ROW_GAP = 23;
 const PACHINKO_SLOT_VALUES = [560, 0, 210, 135, 90, 90, 135, 210, 0, 560];
 const pachinkoClients = new Set();
 const pachinkoBalls = new Map();
@@ -5675,12 +5679,15 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
 
 function makePachinkoPins() {
   const pins = [];
-  const spacing = 34;
-  for (let row = 0; row < 9; row++) {
-    const count = 5 + row;
-    const startX = (PACHINKO_WIDTH - (count - 1) * spacing) / 2;
+  for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
+    const count = 3 + row;
+    const startX = (PACHINKO_WIDTH - (count - 1) * PACHINKO_PIN_SPACING) / 2;
     for (let col = 0; col < count; col++) {
-      pins.push({ x: startX + col * spacing, y: 60 + row * 26, r: 5 });
+      pins.push({
+        x: startX + col * PACHINKO_PIN_SPACING,
+        y: PACHINKO_PIN_TOP + row * PACHINKO_PIN_ROW_GAP,
+        r: 4.5
+      });
     }
   }
   return pins;
@@ -5950,9 +5957,7 @@ async function createPachinkoBall(ws, data) {
     const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
     const targetSlot = choosePachinkoTargetSlot();
     const targetX = pachinkoSlotSafeX(targetSlot);
-    const spawnMin = PACHINKO_WIDTH * 0.14;
-    const spawnMax = PACHINKO_WIDTH * 0.86;
-    const spawnX = spawnMin + Math.random() * (spawnMax - spawnMin);
+    const spawnX = PACHINKO_WIDTH / 2;
     pachinkoBalls.set(id, {
       id,
       owner: ws.steamId,
@@ -5961,16 +5966,18 @@ async function createPachinkoBall(ws, data) {
       trailName,
       bet,
       x: spawnX,
-      y: 18 + Math.random() * 34 - i * 1.5,
-      vx: (pachinkoSlotCenter(targetSlot) - spawnX) * 0.002 + (Math.random() - 0.5) * 0.9,
-      vy: 0.14 + Math.random() * 0.36,
+      y: 16 - i * (PACHINKO_BALL_RADIUS * 2 + 4),
+      vx: 0,
+      vy: 0.24,
       r: PACHINKO_BALL_RADIUS,
       targetSlot,
       targetX,
       rot: 0,
       trail: [],
       scored: false,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      maxY: 16,
+      lastProgressAt: Date.now()
     });
     if (pachinkoBalls.size > PACHINKO_MAX_ACTIVE_BALLS) {
       const oldest = pachinkoBalls.keys().next().value;
@@ -5987,7 +5994,7 @@ async function stepPachinkoServer() {
   const slotW = PACHINKO_WIDTH / PACHINKO_SLOT_COUNT;
   const awards = [];
   pachinkoBalls.forEach((ball, id) => {
-    ball.vy += 0.16;
+    ball.vy += 0.19;
     ball.vx *= 0.986;
     ball.vy *= 0.992;
     ball.x += ball.vx;
@@ -6010,10 +6017,24 @@ async function stepPachinkoServer() {
         const dot = ball.vx * nx + ball.vy * ny;
         ball.x = pin.x + nx * (ball.r + pin.r);
         ball.y = pin.y + ny * (ball.r + pin.r);
-        ball.vx = (ball.vx - 2 * dot * nx) * 0.82 + (Math.random() - 0.5) * 0.25;
-        ball.vy = (ball.vy - 2 * dot * ny) * 0.82;
+        if (dot < 0) {
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.82 + (Math.random() - 0.5) * 0.25;
+          ball.vy = (ball.vy - 2 * dot * ny) * 0.82;
+        }
       }
     });
+
+    const now = Date.now();
+    if (!Number.isFinite(ball.maxY) || ball.y > ball.maxY + 1) {
+      ball.maxY = ball.y;
+      ball.lastProgressAt = now;
+    } else if (now - (ball.lastProgressAt || now) > 650 && ball.y < PACHINKO_HEIGHT - 80) {
+      const direction = Math.random() < 0.5 ? -1 : 1;
+      ball.x += direction * 8;
+      ball.vx = direction * (0.9 + Math.random() * 0.5);
+      ball.vy = Math.max(1.35, Math.abs(ball.vy));
+      ball.lastProgressAt = now;
+    }
 
     if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * 0.82; }
     if (ball.x > PACHINKO_WIDTH - ball.r) { ball.x = PACHINKO_WIDTH - ball.r; ball.vx = -Math.abs(ball.vx) * 0.82; }

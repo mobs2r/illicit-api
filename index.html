@@ -5405,6 +5405,199 @@
       }
     }
 
+    #pachinkoPanel {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .pachinko-stage {
+      width: min(100%, 720px);
+      min-width: 0;
+      max-width: 720px;
+      min-height: 0;
+      max-height: 300px;
+      aspect-ratio: 26 / 15;
+      margin-inline: auto;
+      border-radius: 14px;
+      isolation: isolate;
+      box-shadow: inset 0 0 30px rgba(255, 40, 65, 0.11), 0 10px 26px rgba(0, 0, 0, 0.24);
+    }
+
+    .pachinko-stage canvas {
+      display: block;
+      width: min(100%, 520px);
+      min-width: 0;
+      max-width: 520px;
+      height: auto;
+      aspect-ratio: 26 / 15;
+      flex: 0 1 520px;
+    }
+
+    .pachinko-stage::before {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, transparent 0 46%, rgba(255, 70, 90, 0.08) 50%, transparent 54%);
+      background-size: 100% 90px;
+      animation: pachinkoScan 4.2s linear infinite;
+      mix-blend-mode: screen;
+    }
+
+    .pachinko-stage::after {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      top: -18px;
+      left: 50%;
+      width: 116px;
+      height: 72px;
+      pointer-events: none;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse, rgba(255, 74, 92, 0.35), rgba(255, 20, 45, 0.08) 45%, transparent 72%);
+      animation: pachinkoPortalPulse 1.7s ease-in-out infinite;
+    }
+
+    .pachinko-stage-status {
+      position: absolute;
+      z-index: 3;
+      top: 8px;
+      left: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border: 1px solid rgba(255, 80, 100, 0.38);
+      border-radius: 999px;
+      background: rgba(8, 8, 10, 0.7);
+      color: #ffc9cf;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+
+    .pachinko-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ff4058;
+      box-shadow: 0 0 10px #ff4058;
+      animation: pachinkoDotPulse 1.1s ease-in-out infinite;
+    }
+
+    #pachinkoPanel .pachinko-controls {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 8px;
+      align-items: stretch;
+      margin-top: 10px;
+    }
+
+    #pachinkoPanel .pachinko-controls > .game-stat,
+    #pachinkoPanel .pachinko-controls > .setting-input,
+    #pachinkoPanel .pachinko-controls > .filter-select {
+      grid-column: span 2;
+      width: 100%;
+      min-width: 0;
+    }
+
+    #pachinkoPanel .pachinko-controls > .game-stat {
+      justify-content: center;
+      text-align: center;
+    }
+
+    #pachinkoPanel .pachinko-controls > .omerta-btn {
+      grid-column: span 3;
+      width: 100%;
+      min-width: 0;
+    }
+
+    #pachinkoBallPicker {
+      display: flex;
+      grid-template-columns: none;
+      gap: 8px;
+      width: 100%;
+      padding: 2px 0 5px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+    }
+
+    #pachinkoBallPicker .ball-card {
+      flex: 0 0 88px;
+      min-height: 76px;
+      padding: 7px;
+      scroll-snap-align: start;
+    }
+
+    #pachinkoPanel .pachinko-cosmetic-controls {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) auto minmax(120px, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    @keyframes pachinkoScan {
+      from { background-position-y: -90px; }
+      to { background-position-y: 300px; }
+    }
+
+    @keyframes pachinkoPortalPulse {
+      0%, 100% { opacity: 0.58; transform: translateX(-50%) scale(0.88); }
+      50% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+    }
+
+    @keyframes pachinkoDotPulse {
+      0%, 100% { opacity: 0.45; transform: scale(0.75); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    @media (max-width: 700px) {
+      .pachinko-stage {
+        width: 100%;
+        max-height: min(300px, 32dvh);
+      }
+
+      #pachinkoPanel .pachinko-controls {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+      }
+
+      #pachinkoPanel .pachinko-controls > .game-stat,
+      #pachinkoPanel .pachinko-controls > .setting-input,
+      #pachinkoPanel .pachinko-controls > .filter-select {
+        grid-column: span 2;
+        min-height: 42px;
+        font-size: 12px;
+      }
+
+      #pachinkoPanel .pachinko-controls > .omerta-btn {
+        grid-column: span 3;
+        min-height: 44px;
+        font-size: 13px;
+      }
+
+      #pachinkoPanel .pachinko-cosmetic-controls {
+        grid-template-columns: minmax(0, 1fr) auto minmax(90px, 0.7fr) !important;
+      }
+
+      #pachinkoPanel .pachinko-cosmetic-controls > * {
+        min-width: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pachinko-stage::before,
+      .pachinko-stage::after,
+      .pachinko-live-dot {
+        animation: none !important;
+      }
+    }
+
   </style>
 </head>
 
@@ -5638,10 +5831,11 @@
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
               </div>
               <div id="pachinkoPanel" class="game-panel active">
-                <div class="game-canvas-wrap">
-                  <canvas id="omertaPachinkoCanvas" width="520" height="360"></canvas>
+                <div class="game-canvas-wrap pachinko-stage">
+                  <div class="pachinko-stage-status" aria-hidden="true"><span class="pachinko-live-dot"></span>Center drop</div>
+                  <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board with a centered top drop zone"></canvas>
                 </div>
-                <div class="game-controls">
+                <div class="game-controls pachinko-controls">
                   <div class="game-stat">Balls: <span id="pachinkoBallsDropped">0</span></div>
                   <div class="game-stat">Score: <span id="pachinkoScore">0</span></div>
                   <div class="game-stat">Bank: <span id="pachinkoBalance">0</span></div>
@@ -5659,7 +5853,7 @@
                   <button type="button" class="omerta-btn" id="pachinkoReset">Reset</button>
                 </div>
                 <div class="ball-picker" id="pachinkoBallPicker"></div>
-                <div class="game-controls">
+                <div class="game-controls pachinko-cosmetic-controls">
                   <select id="pachinkoTrailSelect" class="filter-select">
                     <option value="none">No Trail</option>
                     <option value="zap">Zap Trail</option>
@@ -12052,6 +12246,10 @@
     const PACHINKO_SLOT_COUNT = 10;
     const PACHINKO_SLOT_LEFT = 10;
     const PACHINKO_SLOT_RIGHT = 10;
+    const PACHINKO_PIN_ROWS = 9;
+    const PACHINKO_PIN_SPACING = 42;
+    const PACHINKO_PIN_TOP = 42;
+    const PACHINKO_PIN_ROW_GAP = 23;
     const PACHINKO_RISK_PROFILES = {
       low: [5.6, -0.35, 2.1, 1.35, 0.9, 0.9, 1.35, 2.1, -0.35, 5.6],
       medium: [12, -1.2, 3.2, -0.4, 1.1, 1.1, -0.4, 3.2, -1.2, 12],
@@ -12073,6 +12271,7 @@
     let pachinkoRenderQueued = false;
     let pachinkoStaticCanvas = null;
     let pachinkoStaticSignature = '';
+    let pachinkoEffects = [];
     let pachinkoAutoTimer = null;
     let pachinkoSessionBalance = 0;
     let pachinkoSocket = null;
@@ -12636,13 +12835,15 @@
       const riskSelect = document.getElementById('pachinkoRiskSelect');
       if (riskSelect) riskSelect.value = getPachinkoRisk();
       pachinkoPins = [];
-      const metrics = pachinkoSlotMetrics(canvas.width);
-      for (let row = 0; row < 9; row++) {
+      for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
         const count = 3 + row;
-        const spacing = metrics.width;
-        const startX = canvas.width / 2 - ((count - 1) * spacing) / 2;
+        const startX = canvas.width / 2 - ((count - 1) * PACHINKO_PIN_SPACING) / 2;
         for (let col = 0; col < count; col++) {
-          pachinkoPins.push({ x: startX + col * spacing, y: 60 + row * 26, r: 5 });
+          pachinkoPins.push({
+            x: startX + col * PACHINKO_PIN_SPACING,
+            y: PACHINKO_PIN_TOP + row * PACHINKO_PIN_ROW_GAP,
+            r: 4.5
+          });
         }
       }
       pachinkoStaticCanvas = null;
@@ -12734,23 +12935,20 @@
       const item = getCatalogItem(selectedPachinkoBall);
       const risk = getPachinkoRisk();
       const clientIds = [];
-      const metrics = pachinkoSlotMetrics(canvas.width);
-      const spawnMin = metrics.left + metrics.width * 0.65;
-      const spawnMax = canvas.width - metrics.right - metrics.width * 0.65;
       for (let i = 0; i < count; i++) {
         const clientId = makePachinkoClientId();
         clientIds.push(clientId);
         setTimeout(() => {
           const targetSlot = choosePachinkoTargetSlot(risk);
           const targetX = pachinkoSlotSafeX(targetSlot, canvas.width, 10);
-          const spawnX = spawnMin + Math.random() * Math.max(1, spawnMax - spawnMin);
+          const spawnX = canvas.width / 2;
           const ball = {
             clientId,
             serverMode: !!options.serverMode,
             x: spawnX,
-            y: 18 + Math.random() * 34,
-            vx: (pachinkoSlotCenter(targetSlot, canvas.width) - spawnX) * 0.002 + (Math.random() - 0.5) * 0.9,
-            vy: 0.14 + Math.random() * 0.36,
+            y: 16,
+            vx: 0,
+            vy: 0.24,
             r: 10,
             itemId: item.id,
             bet: betAmount,
@@ -12759,9 +12957,12 @@
             targetX,
             trail: [],
             trailName: pachinkoTrail,
-            rot: 0
+            rot: 0,
+            maxY: 16,
+            lastProgressAt: performance.now()
           };
           pachinkoBalls.push(ball);
+          addPachinkoEffect(spawnX, 18, 'drop');
           sendPachinkoBallState(ball, true);
           if (pachinkoBalls.length > 90) pachinkoBalls = pachinkoBalls.slice(-90);
           runPachinko();
@@ -12899,16 +13100,26 @@
       };
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, board.width, board.height);
-      const glow = ctx.createRadialGradient(board.width / 2, 90, 20, board.width / 2, 190, 260);
+      const glow = ctx.createRadialGradient(board.width / 2, 58, 12, board.width / 2, 154, 250);
       glow.addColorStop(0, palette.glow[0]);
       glow.addColorStop(0.45, palette.glow[1]);
       glow.addColorStop(1, palette.glow[2]);
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, board.width, board.height);
+      ctx.strokeStyle = lightTheme ? 'rgba(46,125,50,0.38)' : 'rgba(255,66,89,0.42)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(board.width / 2 - 18, 4);
+      ctx.lineTo(board.width / 2 - 18, 31);
+      ctx.moveTo(board.width / 2 + 18, 4);
+      ctx.lineTo(board.width / 2 + 18, 31);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.fillStyle = palette.label;
       ctx.font = 'bold 9px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(`RISK ${PACHINKO_RISK_LABELS[risk].toUpperCase()}`, board.width / 2, 23);
+      ctx.textAlign = 'right';
+      ctx.fillText(`RISK ${PACHINKO_RISK_LABELS[risk].toUpperCase()}`, board.width - 12, 18);
       pachinkoPins.forEach(pin => {
         const g = ctx.createRadialGradient(pin.x - 2, pin.y - 2, 0, pin.x, pin.y, pin.r);
         g.addColorStop(0, palette.pin[0]);
@@ -12950,11 +13161,87 @@
       return board;
     }
 
+    function addPachinkoEffect(x, y, kind = 'pin', label = '') {
+      pachinkoEffects.push({ x, y, kind, label, createdAt: performance.now() });
+      if (pachinkoEffects.length > 56) pachinkoEffects = pachinkoEffects.slice(-56);
+    }
+
+    function drawPachinkoEnergy(ctx, canvas) {
+      const now = performance.now();
+      const centerX = canvas.width / 2;
+      const pulse = (Math.sin(now / 170) + 1) / 2;
+      ctx.save();
+
+      const portal = ctx.createRadialGradient(centerX, 17, 2, centerX, 17, 24 + pulse * 7);
+      portal.addColorStop(0, 'rgba(255,255,255,0.96)');
+      portal.addColorStop(0.18, 'rgba(255,88,108,0.86)');
+      portal.addColorStop(1, 'rgba(255,22,54,0)');
+      ctx.fillStyle = portal;
+      ctx.beginPath();
+      ctx.arc(centerX, 17, 31 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,115,130,${0.42 + pulse * 0.34})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(centerX, 17, 16 + pulse * 5, 6 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 14; i++) {
+        const travel = (now * (0.018 + (i % 3) * 0.004) + i * 39) % (canvas.height - 58);
+        const x = centerX + Math.sin(now / 510 + i * 1.7) * (72 + (i % 4) * 35);
+        const y = 32 + travel;
+        ctx.fillStyle = `rgba(255,${70 + (i % 3) * 35},${88 + (i % 4) * 24},${0.12 + (i % 5) * 0.045})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 1 + (i % 3) * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      pachinkoPins.forEach((pin, index) => {
+        if ((index + Math.floor(now / 115)) % 17 !== 0) return;
+        ctx.strokeStyle = 'rgba(255,112,128,0.4)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(pin.x, pin.y, pin.r + 3 + pulse * 2, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      pachinkoEffects = pachinkoEffects.filter(effect => now - effect.createdAt < (effect.kind === 'score' ? 900 : 520));
+      pachinkoEffects.forEach(effect => {
+        const lifetime = effect.kind === 'score' ? 900 : 520;
+        const progress = Math.max(0, Math.min(1, (now - effect.createdAt) / lifetime));
+        const alpha = 1 - progress;
+        const color = effect.kind === 'score' ? '255,215,72' : '255,72,96';
+        ctx.strokeStyle = `rgba(${color},${alpha * 0.9})`;
+        ctx.lineWidth = Math.max(0.7, 2.4 - progress * 1.7);
+        ctx.beginPath();
+        ctx.arc(effect.x, effect.y, 4 + progress * (effect.kind === 'score' ? 30 : 16), 0, Math.PI * 2);
+        ctx.stroke();
+        const rays = effect.kind === 'score' ? 10 : 6;
+        for (let ray = 0; ray < rays; ray++) {
+          const angle = (Math.PI * 2 * ray / rays) + progress;
+          const inner = 5 + progress * 5;
+          const outer = inner + (effect.kind === 'score' ? 18 : 9) * (1 - progress);
+          ctx.beginPath();
+          ctx.moveTo(effect.x + Math.cos(angle) * inner, effect.y + Math.sin(angle) * inner);
+          ctx.lineTo(effect.x + Math.cos(angle) * outer, effect.y + Math.sin(angle) * outer);
+          ctx.stroke();
+        }
+        if (effect.label) {
+          ctx.fillStyle = `rgba(255,235,150,${alpha})`;
+          ctx.font = 'bold 11px Arial';
+          ctx.textAlign = 'center';
+          ctx.fillText(effect.label, effect.x, effect.y - 12 - progress * 18);
+        }
+      });
+      ctx.restore();
+    }
+
     function drawPachinko() {
       const canvas = document.getElementById('omertaPachinkoCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(getPachinkoStaticBoard(canvas), 0, 0);
+      drawPachinkoEnergy(ctx, canvas);
       const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < canvas.height + 50);
       visibleBalls.forEach(ball => {
         const item = getCatalogItem(ball.itemId);
@@ -13141,9 +13428,13 @@
         const restitution = 0.58;
         ball.vx -= (1 + restitution) * normalVelocity * nx;
         ball.vy -= (1 + restitution) * normalVelocity * ny;
-        const tangentKick = (Math.random() - 0.5) * 0.08;
+        const tangentKick = (Math.random() - 0.5) * 0.18;
         ball.vx += -ny * tangentKick;
         ball.vy += nx * tangentKick;
+      }
+      if (performance.now() - (ball.lastPinEffectAt || 0) > 80) {
+        ball.lastPinEffectAt = performance.now();
+        addPachinkoEffect(pin.x, pin.y, 'pin');
       }
       return true;
     }
@@ -13153,7 +13444,7 @@
       const steps = Math.max(2, Math.min(6, Math.ceil(speed / 2.6)));
       for (let step = 0; step < steps; step++) {
         let hitPin = false;
-        ball.vy += 0.16 / steps;
+        ball.vy += 0.19 / steps;
         ball.vx *= Math.pow(0.986, 1 / steps);
         ball.vy *= Math.pow(0.992, 1 / steps);
         ball.vx = Math.max(-6, Math.min(6, ball.vx));
@@ -13174,6 +13465,17 @@
           ball.x = Math.max(ball.r, Math.min(canvas.width - ball.r, ball.x));
         }
         guidePachinkoBallToSlot(ball, canvas, steps);
+      }
+      const now = performance.now();
+      if (!Number.isFinite(ball.maxY) || ball.y > ball.maxY + 1) {
+        ball.maxY = ball.y;
+        ball.lastProgressAt = now;
+      } else if (now - (ball.lastProgressAt || now) > 650 && ball.y < canvas.height - 80) {
+        const direction = Math.random() < 0.5 ? -1 : 1;
+        ball.x += direction * 8;
+        ball.vx = direction * (0.9 + Math.random() * 0.5);
+        ball.vy = Math.max(1.35, Math.abs(ball.vy));
+        ball.lastProgressAt = now;
       }
       ball.rot += ball.vx * 0.04;
       if (activeTrail !== 'none') {
@@ -13209,6 +13511,12 @@
           ball.vx = 0;
           ball.vy = Math.max(1.05, Math.min(3.2, Math.abs(ball.vy || 0) * 0.45));
           const payout = pachinkoPayout(slot, ball.bet || 0, ball.risk || getPachinkoRisk());
+          addPachinkoEffect(
+            ball.x,
+            canvas.height - 43,
+            'score',
+            pachinkoMultiplierLabel(pachinkoMultiplier(slot, ball.risk || getPachinkoRisk()))
+          );
           pachinkoScore += payout;
           if (payout) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
           ball.scored = true;
@@ -13236,7 +13544,7 @@
           pachinkoAnim = null;
           return;
         }
-        if (pachinkoBalls.length > 0) pachinkoAnim = requestAnimationFrame(loop);
+        if (pachinkoBalls.length > 0 || pachinkoEffects.length > 0) pachinkoAnim = requestAnimationFrame(loop);
         else pachinkoAnim = null;
       };
       loop();
@@ -13245,6 +13553,7 @@
     function resetPachinko() {
       stopPachinkoAutoDrop(false);
       pachinkoBalls = [];
+      pachinkoEffects = [];
       pachinkoScore = 0;
       pachinkoDrops = 0;
       const score = document.getElementById('pachinkoScore');
