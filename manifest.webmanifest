@@ -1,12 +1,12 @@
 {
-  "name": "Omerta Chat",
+  "name": "OMERTA | CrabCoin Arcade",
   "short_name": "OMERTA",
-  "description": "Omerta Chat profile, arcade, and account widget.",
+  "description": "CrabCoin arcade, profiles, inventory, marketplace, and community chat.",
   "start_url": "/?tab=profiles",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#39ff14",
+  "background_color": "#060607",
+  "theme_color": "#760000",
   "icons": [
     {
       "src": "/omerta-icon.svg",

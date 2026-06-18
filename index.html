@@ -1,10 +1,16 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OMERTA · compact steam grid</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="OMERTA and CrabCoin community arcade, profiles, inventory, and marketplace.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>OMERTA | CrabCoin Arcade</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#39ff14">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4741,6 +4747,664 @@
         transition-duration: 0.01ms !important;
       }
     }
+    /* Chrome on Android and Windows 11 platform polish */
+    :root {
+      color-scheme: dark;
+      --platform-accent: #ff4343;
+      --platform-accent-strong: #ff1717;
+      --platform-accent-soft: rgba(255, 67, 67, 0.14);
+    }
+
+    html,
+    body {
+      min-width: 320px;
+      overscroll-behavior: none;
+    }
+
+    html.omerta-light-mode,
+    body.omerta-light-mode {
+      color-scheme: light;
+    }
+
+    .omerta-page-shell {
+      --platform-shell-inline: max(clamp(12px, 2vw, 24px), env(safe-area-inset-left));
+      --platform-shell-block: max(clamp(10px, 2vh, 20px), env(safe-area-inset-top));
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      padding:
+        var(--platform-shell-block)
+        max(clamp(12px, 2vw, 24px), env(safe-area-inset-right))
+        max(clamp(10px, 2vh, 20px), env(safe-area-inset-bottom))
+        var(--platform-shell-inline);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(255, 42, 42, 0.13), transparent 31rem),
+        radial-gradient(circle at 88% 92%, rgba(139, 0, 0, 0.12), transparent 34rem),
+        #060607;
+    }
+
+    body.omerta-light-mode .omerta-page-shell {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(46, 125, 50, 0.12), transparent 31rem),
+        radial-gradient(circle at 88% 92%, rgba(102, 187, 106, 0.12), transparent 34rem),
+        #f5f7f5;
+    }
+
+    .directory-widget {
+      --platform-bg: #0a0a0c;
+      --platform-surface: #141416;
+      --platform-surface-raised: #1b1b1e;
+      --platform-line: rgba(255, 67, 67, 0.33);
+      --platform-line-soft: rgba(255, 67, 67, 0.16);
+      --platform-text: #fff6f6;
+      --platform-muted: #c7b9b9;
+      width: min(1180px, 100%);
+      min-width: 0;
+      max-width: 1180px;
+      height: min(960px, 100%);
+      min-height: 0;
+      max-height: 100% !important;
+      border: 1px solid rgba(255, 67, 67, 0.5);
+      border-radius: 24px;
+      background: rgba(10, 10, 12, 0.96);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.62),
+        0 0 0 1px rgba(255, 255, 255, 0.035) inset,
+        0 0 42px rgba(255, 0, 0, 0.1);
+      backdrop-filter: blur(20px) saturate(1.15);
+    }
+
+    .directory-widget[data-theme="light"] {
+      --platform-bg: #f8fbf8;
+      --platform-surface: #ffffff;
+      --platform-surface-raised: #eff6ef;
+      --platform-line: rgba(46, 125, 50, 0.38);
+      --platform-line-soft: rgba(46, 125, 50, 0.17);
+      --platform-text: #102411;
+      --platform-muted: #49634b;
+      border-color: rgba(46, 125, 50, 0.5);
+      background: rgba(255, 255, 255, 0.97);
+      box-shadow:
+        0 28px 70px rgba(25, 65, 28, 0.18),
+        0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+    }
+
+    .win-titlebar {
+      min-height: 50px;
+      height: 50px;
+      padding: 0 14px 0 18px;
+      border-radius: 23px 23px 0 0;
+      background: linear-gradient(135deg, #a50000 0%, #620000 48%, #250306 100%);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+    }
+
+    .win-title {
+      min-width: 0;
+      font-size: 15px;
+      letter-spacing: 0.03em;
+    }
+
+    #currentViewTitle {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .win-controls {
+      gap: 7px;
+    }
+
+    .win-btn {
+      width: 30px;
+      height: 30px;
+      min-width: 30px;
+      min-height: 30px;
+      border-radius: 9px;
+      line-height: 1;
+      font-size: 12px;
+      box-shadow: none;
+    }
+
+    .win-btn:hover {
+      transform: none;
+      filter: brightness(1.22);
+    }
+
+    .tab-bar {
+      min-height: 56px;
+      padding: 4px 10px 0;
+      gap: 4px;
+      align-items: stretch;
+      scroll-padding-inline: 10px;
+      scroll-snap-type: x proximity;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x;
+      background: color-mix(in srgb, var(--platform-surface) 94%, black);
+      border-bottom: 1px solid var(--platform-line);
+    }
+
+    .tab {
+      min-height: 51px;
+      padding: 8px 12px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      border-radius: 12px 12px 0 0;
+      appearance: none;
+      background: transparent;
+      scroll-snap-align: start;
+      font-family: inherit;
+      font-size: 19px;
+    }
+
+    .tab:hover {
+      background: var(--platform-accent-soft);
+    }
+
+    .tab.active {
+      background: linear-gradient(180deg, rgba(255, 67, 67, 0.16), rgba(255, 67, 67, 0.06));
+      border-bottom-color: var(--platform-accent);
+      color: #ff7474;
+    }
+
+    .menu-bar {
+      min-height: 48px;
+      padding: 5px 14px;
+      gap: 8px;
+      background: var(--platform-surface);
+      border-bottom: 1px solid var(--platform-line);
+      box-shadow: none;
+    }
+
+    .theme-toggle,
+    .audio-toggle,
+    .settings-toggle,
+    .adult-toggle {
+      min-width: 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border-color: var(--platform-line);
+      background: var(--platform-surface-raised);
+      box-sizing: border-box;
+    }
+
+    .adult-toggle {
+      width: auto;
+      min-width: 48px;
+      padding-inline: 10px;
+    }
+
+    .menu-status {
+      min-height: 36px;
+      padding-inline: 8px;
+      border-radius: 12px;
+      background: rgba(255, 67, 67, 0.07);
+    }
+
+    .content-area,
+    #dynamicContent {
+      background: var(--platform-bg);
+    }
+
+    #dynamicContent {
+      padding: clamp(14px, 2vw, 22px);
+      scroll-padding-block: 16px;
+      overscroll-behavior: contain;
+    }
+
+    .section,
+    .tool-section,
+    .servers-section,
+    .market-shell,
+    .public-profile-panel,
+    .auction-panel,
+    .shop-section {
+      border-color: var(--platform-line);
+      border-radius: 16px;
+      background: var(--platform-surface);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+    }
+
+    .section-header,
+    .tool-header {
+      min-height: 44px;
+      padding: 10px 16px;
+      align-items: center;
+      box-sizing: border-box;
+      background: linear-gradient(135deg, #8e0000, #390206);
+      border-bottom-color: var(--platform-accent-strong);
+    }
+
+    .item-content {
+      min-height: 52px;
+      padding: 10px 16px;
+      box-sizing: border-box;
+    }
+
+    .section-item {
+      border-bottom-color: var(--platform-line-soft);
+    }
+
+    .item-name {
+      color: #ff5f5f;
+      word-break: break-word;
+    }
+
+    .item-status,
+    .game-stat,
+    .item-meta {
+      border-color: var(--platform-line);
+      background: color-mix(in srgb, var(--platform-bg) 86%, transparent);
+    }
+
+    .tool-body {
+      padding: clamp(12px, 2vw, 18px);
+    }
+
+    .mini-tab,
+    .omerta-btn,
+    .search-input,
+    .filter-select,
+    .setting-input,
+    .setting-select,
+    .send-input,
+    .send-btn,
+    .send-close,
+    .cbox-input,
+    .auth-login-btn,
+    .link-cbox-btn,
+    .settings-save,
+    .back-to-games,
+    .detail-links a,
+    .detail-links button {
+      min-height: 40px;
+      border-radius: 12px;
+      border-color: var(--platform-line);
+      box-sizing: border-box;
+    }
+
+    .search-input,
+    .filter-select,
+    .setting-input,
+    .setting-select,
+    .send-input {
+      background: var(--platform-surface-raised);
+      color: var(--platform-text);
+    }
+
+    .settings-close {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 10px;
+    }
+
+    .mini-tab.active,
+    .omerta-btn:active {
+      background: #8f0000;
+    }
+
+    .game-canvas-wrap,
+    .roulette-table,
+    .pool-table,
+    .crash-stage,
+    .roulette-bet-terminal,
+    .pool-ball-tray {
+      border-color: var(--platform-line);
+    }
+
+    .chat-wrapper {
+      max-height: min(260px, 32dvh);
+      border-top: 1px solid var(--platform-line);
+      background: var(--platform-surface);
+    }
+
+    .chat-header {
+      min-height: 40px;
+      padding: 8px 14px;
+      box-sizing: border-box;
+      background: linear-gradient(90deg, #260406, var(--platform-surface));
+      border-bottom-color: var(--platform-line);
+    }
+
+    .chat-wrapper:not(.collapsed) .chat-iframe-container {
+      max-height: min(220px, calc(32dvh - 40px));
+    }
+
+    .status-bar {
+      min-height: 36px;
+      height: auto;
+      padding: 4px 16px max(4px, env(safe-area-inset-bottom));
+      gap: 10px;
+      box-sizing: border-box;
+      background: var(--platform-surface);
+      border-top: 1px solid var(--platform-line);
+    }
+
+    .status-right {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .settings-panel,
+    .send-panel,
+    .age-panel,
+    .modal-content,
+    .settings-content {
+      width: min(520px, calc(100vw - 32px));
+      max-height: min(760px, calc(100dvh - 32px));
+      border-radius: 20px;
+      border-color: var(--platform-line);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+    }
+
+    .settings-body,
+    .modal-body {
+      max-height: calc(100dvh - 120px);
+      overscroll-behavior: contain;
+    }
+
+    .toast-container {
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(16px, env(safe-area-inset-left));
+      width: auto;
+      max-width: 420px;
+      margin-left: auto;
+    }
+
+    @media (min-width: 901px) {
+      .tab span {
+        display: inline;
+        font-size: 12px;
+      }
+
+      #navigationView {
+        columns: 2;
+        column-gap: 16px;
+      }
+
+      #navigationView .section {
+        break-inside: avoid;
+      }
+
+      .games-horizontal-grid {
+        gap: 12px;
+      }
+
+      .game-tile-btn {
+        width: calc(25% - 9px);
+        min-width: calc(25% - 9px);
+        max-width: calc(25% - 9px);
+      }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .directory-widget :is(a, button, .tab, .theme-toggle, .settings-toggle, .audio-toggle, .adult-toggle) {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .item-hover-url {
+        display: none;
+      }
+
+      .game-tile-btn .tile-hover-info {
+        opacity: 1;
+        background: linear-gradient(transparent 42%, rgba(10, 0, 0, 0.92));
+      }
+    }
+
+    @media (max-width: 700px) {
+      .omerta-page-shell {
+        --platform-shell-inline: max(6px, env(safe-area-inset-left));
+        --platform-shell-block: max(6px, env(safe-area-inset-top));
+        padding:
+          var(--platform-shell-block)
+          max(6px, env(safe-area-inset-right))
+          max(6px, env(safe-area-inset-bottom))
+          var(--platform-shell-inline);
+      }
+
+      .directory-widget {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: 100% !important;
+        border-radius: 19px;
+      }
+
+      .win-titlebar {
+        min-height: 48px;
+        height: 48px;
+        padding-inline: 14px 10px;
+        border-radius: 18px 18px 0 0;
+      }
+
+      .win-btn {
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        min-height: 32px;
+      }
+
+      .tab-bar {
+        min-height: 68px;
+        padding: 4px 8px 0;
+      }
+
+      .tab {
+        flex: 0 0 72px;
+        min-width: 72px;
+        min-height: 63px;
+        padding: 7px 5px 6px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        font-size: 20px;
+      }
+
+      .tab span {
+        display: block;
+        max-width: 68px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      .tab .b1-tab-icon {
+        width: 22px;
+        height: 22px;
+      }
+
+      .menu-bar {
+        min-height: 52px;
+        padding: 5px 9px;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        overflow-x: auto;
+      }
+
+      .theme-toggle,
+      .audio-toggle,
+      .settings-toggle,
+      .adult-toggle {
+        flex: 0 0 auto;
+        min-width: 40px;
+        width: 40px;
+        height: 40px;
+      }
+
+      .adult-toggle {
+        width: auto;
+        min-width: 50px;
+      }
+
+      .menu-status {
+        flex: 0 0 auto;
+        min-height: 40px;
+        font-size: 10px;
+      }
+
+      #dynamicContent {
+        padding: 12px;
+      }
+
+      .section,
+      .tool-section,
+      .servers-section,
+      .market-shell,
+      .public-profile-panel,
+      .auction-panel,
+      .shop-section {
+        border-radius: 14px;
+      }
+
+      .section-header,
+      .tool-header {
+        min-height: 46px;
+        padding: 10px 14px;
+      }
+
+      .item-content {
+        min-height: 56px;
+        padding: 10px 14px;
+      }
+
+      .mini-tab,
+      .omerta-btn,
+      .search-input,
+      .filter-select,
+      .setting-input,
+      .setting-select,
+      .send-input,
+      .send-btn,
+      .send-close,
+      .cbox-input,
+      .auth-login-btn,
+      .link-cbox-btn,
+      .settings-save,
+      .back-to-games,
+      .detail-links a,
+      .detail-links button {
+        min-height: 48px;
+        font-size: 16px;
+      }
+
+      .settings-close {
+        min-width: 44px;
+        min-height: 44px;
+      }
+
+      .game-stat,
+      .item-meta {
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+      }
+
+      .pool-table,
+      .roulette-table {
+        left: auto;
+        width: 100%;
+        max-width: 100%;
+        transform: none;
+      }
+
+      .clicker-stage {
+        grid-template-columns: 1fr;
+      }
+
+      .mines-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 5px;
+      }
+
+      .chat-wrapper {
+        max-height: min(220px, 27dvh);
+      }
+
+      .chat-header {
+        min-height: 44px;
+      }
+
+      .chat-wrapper:not(.collapsed) .chat-iframe-container {
+        max-height: min(176px, calc(27dvh - 44px));
+      }
+
+      .status-bar {
+        min-height: 40px;
+        padding-inline: 12px;
+      }
+
+      .status-omerta {
+        font-size: 11px;
+      }
+
+      .status-right {
+        font-size: 10px;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .win-title {
+        font-size: 14px;
+      }
+
+      .win-controls {
+        gap: 4px;
+      }
+
+      .tab {
+        flex-basis: 68px;
+        min-width: 68px;
+      }
+
+      .menu-status {
+        padding-inline: 4px;
+      }
+
+      .tool-body {
+        padding: 10px;
+      }
+
+      .game-controls,
+      .wiki-controls,
+      .auction-form,
+      .games-filters {
+        gap: 8px;
+      }
+
+      .settings-panel,
+      .send-panel,
+      .age-panel,
+      .modal-content,
+      .settings-content {
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 16px);
+        border-radius: 16px;
+      }
+    }
+
+    @media (max-height: 620px) and (min-width: 701px) {
+      .win-titlebar {
+        min-height: 42px;
+        height: 42px;
+      }
+
+      .tab-bar {
+        min-height: 48px;
+      }
+
+      .tab {
+        min-height: 43px;
+      }
+
+      .menu-bar {
+        min-height: 42px;
+      }
+    }
+
   </style>
 </head>
 
@@ -4759,19 +5423,19 @@
       </div>
     </div>
 
-    <div class="tab-bar" id="tabBar">
-      <div class="tab active" id="tabNavigation">🔎<span>Navigation</span></div>
-      <div class="tab" id="tabGames">🎮<span>Games</span></div>
-      <div class="tab" id="tabProfiles">
+    <div class="tab-bar" id="tabBar" role="tablist" aria-label="Primary navigation">
+      <button type="button" class="tab active" id="tabNavigation" role="tab" aria-selected="true">🔎<span>Navigation</span></button>
+      <button type="button" class="tab" id="tabGames" role="tab" aria-selected="false">🎮<span>Games</span></button>
+      <button type="button" class="tab" id="tabProfiles" role="tab" aria-selected="false">
         <img class="b1-tab-icon" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png" onerror="this.style.display='none';"><span>Profiles</span>
-      </div>
-      <div class="tab" id="tabMarket">🛒<span>Market</span></div>
-      <div class="tab" id="tabInventory">📦<span>📦 Inventory</span></div>
-      <div class="tab" id="tabWiki">📚<span>Item Wiki</span></div>
-      <div class="tab" id="tabAuction">🏷️<span>Auction House</span></div>
-      <div class="tab" id="tabFurry">🦊<span>Mascot</span></div>
-      <div class="tab" id="tabDonations">$<span>Donations</span></div>
-      <div class="tab" id="tabInfo">📋<span>Info</span></div>
+      </button>
+      <button type="button" class="tab" id="tabMarket" role="tab" aria-selected="false">🛒<span>Market</span></button>
+      <button type="button" class="tab" id="tabInventory" role="tab" aria-selected="false">📦<span>Inventory</span></button>
+      <button type="button" class="tab" id="tabWiki" role="tab" aria-selected="false">📚<span>Item Wiki</span></button>
+      <button type="button" class="tab" id="tabAuction" role="tab" aria-selected="false">🏷️<span>Auction House</span></button>
+      <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Mascot</span></button>
+      <button type="button" class="tab" id="tabDonations" role="tab" aria-selected="false">$<span>Donations</span></button>
+      <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Info</span></button>
     </div>
 
     <div class="menu-bar">
@@ -11273,11 +11937,34 @@
 
     const chatWrapper = document.getElementById('chatWrapper');
     const chatHeader = document.getElementById('chatHeader');
-    if (chatHeader) {
+    const chatPreferenceKey = 'omerta_chat_collapsed';
+    if (chatWrapper && chatHeader) {
+      const savedChatPreference = localStorage.getItem(chatPreferenceKey);
+      const shouldCollapseChat = savedChatPreference === null
+        ? window.matchMedia('(max-width: 700px)').matches
+        : savedChatPreference === 'true';
+      chatWrapper.classList.toggle('collapsed', shouldCollapseChat);
+      chatHeader.setAttribute('role', 'button');
+      chatHeader.setAttribute('tabindex', '0');
+      chatHeader.setAttribute('aria-controls', 'communityChatFrame');
+      chatHeader.setAttribute('aria-expanded', String(!shouldCollapseChat));
+
+      const toggleChat = () => {
+        chatWrapper.classList.toggle('collapsed');
+        const isCollapsed = chatWrapper.classList.contains('collapsed');
+        chatHeader.setAttribute('aria-expanded', String(!isCollapsed));
+        localStorage.setItem(chatPreferenceKey, String(isCollapsed));
+        if (typeof playSound === 'function') playSound('click');
+      };
+
       chatHeader.addEventListener('click', (e) => {
         e.stopPropagation();
-        chatWrapper.classList.toggle('collapsed');
-        if (typeof playSound === 'function') playSound('click');
+        toggleChat();
+      });
+      chatHeader.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        toggleChat();
       });
     }
 
@@ -14293,9 +14980,15 @@
         openAccountSettings();
         tabName = 'navigation';
       }
-      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.remove('active');
+        tab.setAttribute('aria-selected', 'false');
+      });
       const tabElement = document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
-      if (tabElement) tabElement.classList.add('active');
+      if (tabElement) {
+        tabElement.classList.add('active');
+        tabElement.setAttribute('aria-selected', 'true');
+      }
 
       document.getElementById('navigationView').style.display = 'none';
       document.getElementById('gamesView').style.display = 'none';
