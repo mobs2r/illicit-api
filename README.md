@@ -41,7 +41,11 @@ The primary hub. Players earn and spend IllicitCoins directly in the browser thr
 The original integration. The Lua game server calls `/api/private/add` and `/api/private/deduct` to reward or deduct IllicitCoins on kill events, quest completions, and special interactions. Inventory items and equipped cosmetics are readable server-side via `/api/private/inventory/:steamId`.
 
 **GMod DarkRP**
+
 Drop-in integration for DarkRP servers. The private API maps naturally onto DarkRP's job/salary system, prop purchases, and custom entities — servers use the balance endpoints as a cross-server wallet layer, letting players carry coins between DarkRP servers sharing the same API key.
+
+**Garry's Lock / Locked Launch**
+The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays the synchronized lock timer, and forwards server/player events for auditing.
 
 ### 🔜 Planned / Researching
 
@@ -81,6 +85,10 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID with profile/locks/keyholder scopes |
+| `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
+| `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
+| `CHASTER_API_URL` | No | Chaster API origin; defaults to `https://api.chaster.app` |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
@@ -178,10 +186,23 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 |---|---|---|
 | GET | `/api/inventory` | Get the authenticated player's full inventory |
 | POST | `/api/inventory/equip` | Equip or unequip an inventory item |
+| POST | `/api/inventory/repair` | Repair a worn Arcade item with coins or an Item Repair Kit |
 | POST | `/api/inventory/use` | Use a consumable item (applies effects, deducts uses) |
 | GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
 | GET | `/api/shop/items` | List all active shop items with prices |
 | POST | `/api/shop/buy` | Purchase a shop item; deducts balance and adds to inventory |
+
+**Locked Launch**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/locked-launch/status` | Get saved game configs, linked services, and recent sessions |
+| POST | `/api/locked-launch/config` | Save Chaster and game-specific settings |
+| POST | `/api/locked-launch/session` | Start a timed session and issue its bridge token |
+| GET | `/api/locked-launch/session/:id` | Refresh the local and Chaster timer state |
+| POST | `/api/locked-launch/session/:id/end` | End an active session |
+| GET | `/api/locked-launch/bridge/:id` | Authenticated Garry's Mod timer endpoint |
+| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
 
 **Social**
 

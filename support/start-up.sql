@@ -193,6 +193,31 @@ CREATE TABLE IF NOT EXISTS locked_launch_sessions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE locked_launch_sessions
+  ADD COLUMN IF NOT EXISTS duration_seconds integer NOT NULL DEFAULT 1800,
+  ADD COLUMN IF NOT EXISTS ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS last_sync_at timestamptz,
+  ADD COLUMN IF NOT EXISTS remote_status text,
+  ADD COLUMN IF NOT EXISTS bridge_token_hash text,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS locked_launch_events (
+  id bigserial PRIMARY KEY,
+  session_id text NOT NULL REFERENCES locked_launch_sessions(id) ON DELETE CASCADE,
+  event_type text NOT NULL,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE user_inventory
+  ADD COLUMN IF NOT EXISTS wear_float numeric(6,5) NOT NULL DEFAULT 0;
+
+ALTER TABLE user_inventory
+  DROP CONSTRAINT IF EXISTS user_inventory_wear_float_check;
+ALTER TABLE user_inventory
+  ADD CONSTRAINT user_inventory_wear_float_check
+  CHECK (wear_float >= 0 AND wear_float <= 1);
+
 -- Remove legacy one-session-per-account constraints. Those constraints block a
 -- user from signing in again while an older session row still exists.
 DO $startup$
@@ -281,6 +306,9 @@ CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
   ON locked_launch_sessions(account_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_locked_launch_events_session_id
+  ON locked_launch_events(session_id, created_at DESC);
 
 UPDATE players
 SET email_normalized = lower(email)
