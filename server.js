@@ -38,8 +38,6 @@ const wss = new WebSocket.Server({ server });
 const startedAt = Date.now();
 const mainHtmlPath = path.join(__dirname, 'index.html');
 const manifestPath = path.join(__dirname, 'manifest.webmanifest');
-const serviceWorkerPath = path.join(__dirname, 'sw.js');
-const omertaIconPath = path.join(__dirname, 'omerta-icon.svg');
 
 function sendFrontendMissingPage(res) {
   res.status(503).type('html').send(`<!DOCTYPE html>
@@ -2535,7 +2533,7 @@ function authErrorResponse(error) {
   if (code === 'account_id_schema_too_short') {
     return {
       code,
-      error: 'Auth account IDs are still too short in the database. Run sql/2026-06-05_widen_account_ids_for_oauth.sql and redeploy.'
+      error: 'Auth account IDs are still too short in the database. Run support/start-up.sql and redeploy.'
     };
   }
   if (code === 'identity_already_linked') {
@@ -6600,19 +6598,6 @@ app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('application/manifest+json').sendFile(manifestPath);
-});
-
-app.get('/sw.js', (req, res) => {
-  if (!fs.existsSync(serviceWorkerPath)) return res.status(404).type('application/javascript').send('');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Service-Worker-Allowed', '/');
-  res.type('application/javascript').sendFile(serviceWorkerPath);
-});
-
-app.get('/omerta-icon.svg', (req, res) => {
-  if (!fs.existsSync(omertaIconPath)) return res.status(404).type('image/svg+xml').send('');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.type('image/svg+xml').sendFile(omertaIconPath);
 });
 
 app.get(['/id/:username', '/u/:username', '/profile/:username'], (req, res) => {

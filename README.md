@@ -336,7 +336,7 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-The full schema is in `supabase-schema.sql`; local additive SQL for this account-linking update is in `sql/2026-06-05_account_linking_credentials.sql`. Key tables:
+The core economy schema must already provide `players` and the game tables. Run the consolidated, repeatable `support/start-up.sql` once after that base schema and again after future deployments when needed. Key tables:
 
 - `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, and password hash
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials

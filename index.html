@@ -8117,9 +8117,6 @@
 
     async function openOmertaAsApp() {
       try {
-        if ('serviceWorker' in navigator && location.protocol === 'https:') {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        }
         if (deferredOmertaInstallPrompt) {
           deferredOmertaInstallPrompt.prompt();
           await deferredOmertaInstallPrompt.userChoice.catch(() => null);
@@ -8342,7 +8339,7 @@
     function describeAuthError(errorCode) {
       const code = String(errorCode || 'login_failed');
       const messages = {
-        account_id_schema_too_short: 'the database account ID columns are still too short. Run sql/2026-06-05_widen_account_ids_for_oauth.sql, then redeploy.',
+        account_id_schema_too_short: 'the database account ID columns are still too short. Run support/start-up.sql, then redeploy.',
         auth_failed: 'the OAuth provider did not return a usable account.',
         auth_reference_failed: 'the linked login could not attach to a player account.',
         auth_schema_failed: 'the auth tables are not ready yet.',

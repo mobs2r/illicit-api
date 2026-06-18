@@ -6,7 +6,6 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "migrate": "node-pg-migrate up",
     "check": "node --check server.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
   },
   "engines": {
@@ -20,7 +19,6 @@
     "express-validator": "^7.2.1",
     "express-session": "^1.18.0",
     "node-cron": "^3.0.3",
-    "node-pg-migrate": "^7.9.1",
     "passport": "^0.7.0",
     "passport-discord": "^0.1.4",
     "passport-google-oauth20": "^2.0.0",

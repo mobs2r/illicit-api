@@ -1,0 +1,355 @@
+-- OMERTA / CrabCoin database startup
+--
+-- Consolidates the former dated SQL patches into one ordered, idempotent script.
+-- Run this in the PostgreSQL/Supabase SQL editor after the core economy schema has
+-- created the players table. The script is transactional: a failure rolls back the
+-- entire startup instead of leaving a partially merged schema.
+
+BEGIN;
+
+-- The application has always depended on a pre-existing core economy schema. Fail
+-- with a useful message instead of producing a chain of misleading ALTER errors.
+DO $startup$
+BEGIN
+  IF to_regclass(format('%I.players', current_schema())) IS NULL THEN
+    RAISE EXCEPTION
+      'Missing required %.players table. Load the core economy schema before support/start-up.sql.',
+      current_schema();
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'players'
+      AND column_name = 'steam_id'
+  ) THEN
+    RAISE EXCEPTION 'Missing required players.steam_id column.';
+  END IF;
+END
+$startup$;
+
+-- Widen legacy Steam-only identifiers before creating new foreign keys. Child
+-- columns come first so old varchar account keys can be upgraded safely.
+DO $startup$
+DECLARE
+  column_ref record;
+BEGIN
+  FOR column_ref IN
+    SELECT *
+    FROM (VALUES
+      ('auth_identities', 'provider_user_id'),
+      ('auth_identities', 'account_id'),
+      ('web_sessions', 'steam_id'),
+      ('user_settings', 'steam_id'),
+      ('user_inventory', 'steam_id'),
+      ('user_loadout', 'steam_id'),
+      ('daily_spins', 'steam_id'),
+      ('clicker_stats', 'steam_id'),
+      ('pool_matches', 'steam_id'),
+      ('user_activity_log', 'steam_id'),
+      ('trade_offers', 'from_user'),
+      ('trade_offers', 'to_user'),
+      ('auction_listings', 'seller_steam_id'),
+      ('auction_listings', 'buyer_steam_id'),
+      ('buy_orders', 'buyer_steam_id'),
+      ('buy_orders', 'seller_steam_id'),
+      ('transactions', 'steam_id'),
+      ('pachinko_scores', 'steam_id'),
+      ('player_emotes', 'steam_id'),
+      ('active_effects', 'steam_id'),
+      ('friends', 'steam_id'),
+      ('friends', 'friend_steam_id'),
+      ('user_daily_quests', 'steam_id'),
+      ('user_achievements', 'steam_id'),
+      ('lottery_tickets', 'steam_id'),
+      ('weekly_leaderboard', 'steam_id'),
+      ('tournament_participants', 'steam_id'),
+      ('locked_launch_configs', 'account_id'),
+      ('locked_launch_sessions', 'account_id'),
+      ('players', 'steam_id')
+    ) AS refs(table_name, column_name)
+  LOOP
+    IF EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = column_ref.table_name
+        AND column_name = column_ref.column_name
+        AND data_type <> 'text'
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE %I.%I ALTER COLUMN %I TYPE text USING %I::text',
+        current_schema(),
+        column_ref.table_name,
+        column_ref.column_name,
+        column_ref.column_name
+      );
+    END IF;
+  END LOOP;
+END
+$startup$;
+
+ALTER TABLE players
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS login_username text,
+  ADD COLUMN IF NOT EXISTS login_username_normalized text,
+  ADD COLUMN IF NOT EXISTS email text,
+  ADD COLUMN IF NOT EXISTS email_normalized text,
+  ADD COLUMN IF NOT EXISTS password_hash text,
+  ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+  ADD COLUMN IF NOT EXISTS profile_bio text,
+  ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+  ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS chaster_username text,
+  ADD COLUMN IF NOT EXISTS chaster_profile_url text,
+  ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS chaster_display_on_profile boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS e621_username text,
+  ADD COLUMN IF NOT EXISTS e621_user_id text,
+  ADD COLUMN IF NOT EXISTS e621_profile_url text,
+  ADD COLUMN IF NOT EXISTS e621_linked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS e621_display_on_profile boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS lovense_username text,
+  ADD COLUMN IF NOT EXISTS lovense_profile_url text,
+  ADD COLUMN IF NOT EXISTS lovense_linked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS lovense_display_on_profile boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS pishock_username text,
+  ADD COLUMN IF NOT EXISTS pishock_profile_url text,
+  ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS auth_identities (
+  provider text NOT NULL,
+  provider_user_id text NOT NULL,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  username text,
+  avatar text,
+  email text,
+  email_normalized text,
+  display_on_profile boolean NOT NULL DEFAULT true,
+  linked_at timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, provider_user_id)
+);
+
+ALTER TABLE auth_identities
+  ADD COLUMN IF NOT EXISTS username text,
+  ADD COLUMN IF NOT EXISTS avatar text,
+  ADD COLUMN IF NOT EXISTS email text,
+  ADD COLUMN IF NOT EXISTS email_normalized text,
+  ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS last_login_at timestamptz NOT NULL DEFAULT now();
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_auth_identities_provider_user
+  ON auth_identities(provider, provider_user_id);
+
+CREATE TABLE IF NOT EXISTS web_sessions (
+  token text PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+  last_seen_at timestamptz
+);
+
+ALTER TABLE web_sessions
+  ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
+  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  provider text NOT NULL,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  access_token_cipher text,
+  refresh_token_cipher text,
+  expires_at timestamptz,
+  scopes text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, account_id)
+);
+
+CREATE TABLE IF NOT EXISTS locked_launch_configs (
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  game_id text NOT NULL,
+  steam_app_id text NOT NULL,
+  chaster_lock_id text,
+  cs2_share_code_cipher text,
+  pishock_zeus_enabled boolean NOT NULL DEFAULT false,
+  lovense_enabled boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, game_id)
+);
+
+CREATE TABLE IF NOT EXISTS locked_launch_sessions (
+  id text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  game_id text NOT NULL,
+  steam_app_id text NOT NULL,
+  status text NOT NULL DEFAULT 'created',
+  chaster_lock_id text,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Remove legacy one-session-per-account constraints. Those constraints block a
+-- user from signing in again while an older session row still exists.
+DO $startup$
+DECLARE
+  constraint_ref record;
+  index_ref record;
+BEGIN
+  FOR constraint_ref IN
+    SELECT n.nspname AS schema_name, c.relname AS table_name, con.conname AS constraint_name
+    FROM pg_constraint con
+    JOIN pg_class c ON c.oid = con.conrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = current_schema()
+      AND c.relname = 'web_sessions'
+      AND con.contype = 'u'
+      AND (
+        SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+        FROM unnest(con.conkey) AS k(attnum)
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
+      ) = ARRAY['steam_id']
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE %I.%I DROP CONSTRAINT %I',
+      constraint_ref.schema_name,
+      constraint_ref.table_name,
+      constraint_ref.constraint_name
+    );
+  END LOOP;
+
+  FOR index_ref IN
+    SELECT idx.indexrelid::regclass AS index_name
+    FROM pg_index idx
+    JOIN pg_class tbl ON tbl.oid = idx.indrelid
+    JOIN pg_namespace n ON n.oid = tbl.relnamespace
+    WHERE n.nspname = current_schema()
+      AND tbl.relname = 'web_sessions'
+      AND idx.indisunique
+      AND NOT idx.indisprimary
+      AND (
+        SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+        FROM unnest(idx.indkey) AS k(attnum)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
+        WHERE k.attnum <> 0
+      ) = ARRAY['steam_id']
+  LOOP
+    EXECUTE format('DROP INDEX IF EXISTS %s', index_ref.index_name);
+  END LOOP;
+END
+$startup$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized
+  ON players(login_username_normalized)
+  WHERE login_username_normalized IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_players_email_normalized
+  ON players(email_normalized)
+  WHERE email_normalized IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_players_username_lower_public
+  ON players(lower(username))
+  WHERE username IS NOT NULL AND hide_from_leaderboard = false;
+
+CREATE INDEX IF NOT EXISTS idx_players_adult_connection_visibility
+  ON players(steam_id)
+  WHERE chaster_display_on_profile = true
+     OR e621_display_on_profile = true
+     OR lovense_display_on_profile = true
+     OR pishock_display_on_profile = true;
+
+CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id
+  ON auth_identities(account_id);
+
+CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized
+  ON auth_identities(email_normalized)
+  WHERE email_normalized IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_auth_identities_account_display_public
+  ON auth_identities(account_id, display_on_profile, provider)
+  WHERE display_on_profile = true;
+
+CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id
+  ON web_sessions(steam_id);
+
+CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id
+  ON oauth_tokens(account_id);
+
+CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
+  ON locked_launch_sessions(account_id, created_at DESC);
+
+UPDATE players
+SET email_normalized = lower(email)
+WHERE email IS NOT NULL
+  AND email_normalized IS NULL;
+
+UPDATE auth_identities
+SET email_normalized = lower(email)
+WHERE email IS NOT NULL
+  AND email_normalized IS NULL;
+
+UPDATE web_sessions
+SET expires_at = created_at + INTERVAL '30 days'
+WHERE expires_at IS NULL;
+
+ALTER TABLE web_sessions
+  ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '30 days'),
+  ALTER COLUMN expires_at SET NOT NULL;
+
+-- Ensure every legacy 17-digit Steam player has a matching identity without
+-- changing balances, inventory, transactions, or account settings.
+INSERT INTO auth_identities (
+  provider,
+  provider_user_id,
+  account_id,
+  username,
+  avatar,
+  email,
+  email_normalized,
+  display_on_profile,
+  linked_at,
+  last_login_at
+)
+SELECT
+  'steam',
+  p.steam_id,
+  p.steam_id,
+  COALESCE(NULLIF(p.username, ''), 'Steam User'),
+  p.avatar,
+  p.email,
+  p.email_normalized,
+  true,
+  COALESCE(p.created_at, now()),
+  COALESCE(p.last_login_at, now())
+FROM players p
+WHERE p.steam_id ~ '^[0-9]{17}$'
+ON CONFLICT (provider, provider_user_id) DO NOTHING;
+
+UPDATE auth_identities ai
+SET account_id = ai.provider_user_id,
+    last_login_at = now()
+WHERE ai.provider = 'steam'
+  AND ai.provider_user_id ~ '^[0-9]{17}$'
+  AND NOT EXISTS (
+    SELECT 1 FROM players p WHERE p.steam_id = ai.account_id
+  )
+  AND EXISTS (
+    SELECT 1 FROM players p WHERE p.steam_id = ai.provider_user_id
+  );
+
+UPDATE players p
+SET username = COALESCE(NULLIF(p.username, ''), NULLIF(ai.username, ''), 'Steam User')
+FROM auth_identities ai
+WHERE ai.provider = 'steam'
+  AND ai.provider_user_id = p.steam_id
+  AND p.steam_id ~ '^[0-9]{17}$'
+  AND (p.username IS NULL OR p.username = '');
+
+DELETE FROM web_sessions
+WHERE COALESCE(expires_at, created_at + INTERVAL '30 days') < now();
+
+COMMIT;
