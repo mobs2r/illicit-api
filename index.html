@@ -883,10 +883,10 @@
       background: none;
       border: none;
       padding: 0;
-      width: calc(25% - 6px);
-      min-width: calc(25% - 6px);
-      max-width: calc(25% - 6px);
-      flex: 0 0 calc(25% - 6px);
+      width: calc(20% - 7px);
+      min-width: calc(20% - 7px);
+      max-width: calc(20% - 7px);
+      flex: 0 0 calc(20% - 7px);
       cursor: pointer;
       border: 1px solid #8B0000;
       border-radius: 8px;
@@ -1294,6 +1294,72 @@
       display: flex;
       flex-direction: column;
     }
+
+    #settingsModal { align-items: flex-start; padding-top: min(5vh, 34px); }
+    #settingsModal .settings-panel {
+      border-radius: 16px;
+      max-height: min(82vh, 650px);
+      width: min(560px, calc(100vw - 24px));
+    }
+    #settingsModal .settings-body { padding: 10px 12px; }
+    #settingsModal .settings-section { border: 1px solid #333; border-radius: 9px; margin-bottom: 8px; overflow: hidden; }
+    #settingsModal .settings-section-title {
+      align-items: center;
+      background: #111;
+      border: 0;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      margin: 0;
+      padding: 9px 10px;
+      text-transform: none;
+    }
+    #settingsModal .settings-section-title::after { content: '−'; font-size: 15px; }
+    #settingsModal .settings-section.collapsed .settings-section-title::after { content: '+'; }
+    #settingsModal .settings-section-content { padding: 0 10px 7px; }
+    #settingsModal .settings-section.collapsed .settings-section-content { display: none; }
+    #settingsModal .settings-section[data-account-required].signed-out-hidden { display: none; }
+
+    .linked-account-list { display: grid; gap: 6px; margin: 8px 0; }
+    .linked-account-row {
+      align-items: center;
+      background: #0A0A0A;
+      border: 1px solid #333;
+      border-radius: 9px;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      min-height: 42px;
+      padding: 6px 8px;
+    }
+    .linked-account-row[draggable="true"] { cursor: grab; }
+    .linked-account-row.dragging { opacity: .45; }
+    .linked-account-grip { color: #777; letter-spacing: -2px; }
+    .linked-account-title { color: #EEE; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .linked-account-meta { color: #777; font-size: 9px; }
+    .linked-account-icon-btn {
+      background: transparent;
+      border: 1px solid #555;
+      border-radius: 50%;
+      color: #BBB;
+      cursor: pointer;
+      height: 26px;
+      padding: 0;
+      width: 26px;
+    }
+    .linked-account-remove { opacity: 0; transition: opacity .15s; }
+    .linked-account-row:hover .linked-account-remove,
+    .linked-account-row:focus-within .linked-account-remove { opacity: 1; }
+    .linked-account-row.is-hidden { opacity: .65; }
+    .account-add-modal .auth-provider-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    body.omerta-light-mode #settingsModal .settings-section,
+    body.omerta-light-mode .linked-account-row { background: #FFF; border-color: #8AC998; }
+    body.omerta-light-mode #settingsModal .settings-section-title { background: #F2F7EF; color: #17652A; }
+    body.omerta-light-mode .linked-account-title { color: #174B25; }
+    body.omerta-light-mode .linked-account-meta,
+    body.omerta-light-mode .linked-account-grip { color: #4D7657; }
+    body.omerta-light-mode .linked-account-icon-btn { border-color: #53A565; color: #17652A; }
 
     .settings-body::-webkit-scrollbar {
       width: 6px;
@@ -4970,6 +5036,35 @@
       z-index: 1200;
     }
 
+    .inventory-inspector-portal {
+      background: #080808;
+      border: 1px solid #D00000;
+      border-radius: 10px;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .86);
+      display: none;
+      max-width: 310px;
+      min-width: 260px;
+      padding: 11px;
+      pointer-events: none;
+      position: fixed;
+      z-index: 40000;
+    }
+
+    .inventory-inspector-portal.active { display: block; }
+    .inventory-inspector-portal .inventory-hover-preview {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      display: block;
+      left: auto;
+      max-width: none;
+      min-width: 0;
+      padding: 0;
+      position: static;
+      top: auto;
+      transform: none;
+    }
+
     .inventory-card:hover .inventory-hover-preview,
     .inventory-card:focus-within .inventory-hover-preview,
     .inventory-card.menu-open .inventory-hover-preview {
@@ -4987,6 +5082,23 @@
       margin-bottom: 8px;
       overflow: hidden;
       position: relative;
+    }
+
+    .inventory-inspect-stage.ball-stage {
+      background:
+        radial-gradient(circle at 28% 22%, rgba(255,255,255,.12), transparent 25%),
+        repeating-linear-gradient(32deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
+        var(--preview-felt, #176B3A);
+    }
+
+    .inventory-inspect-stage .inspection-item-icon {
+      filter: drop-shadow(0 4px 7px rgba(0,0,0,.65));
+      height: 46px;
+      position: absolute;
+      right: 9px;
+      top: 9px;
+      width: 46px;
+      z-index: 3;
     }
 
     .inventory-inspect-stage .ball-preview {
@@ -5068,13 +5180,171 @@
     .trade-up-slot.filled { border-style: solid; color: #EEE; }
 
     body.omerta-light-mode .inventory-action-menu,
-    body.omerta-light-mode .inventory-hover-preview {
+    body.omerta-light-mode .inventory-hover-preview,
+    body.omerta-light-mode .inventory-inspector-portal {
       background: #FFF;
+      border-color: #2F8F46;
       box-shadow: 0 12px 28px rgba(30, 0, 0, .22);
     }
 
     body.omerta-light-mode .inventory-class-name { color: #555; }
     body.omerta-light-mode .inventory-condition { color: #111; }
+
+    @media (hover: hover) and (pointer: fine) {
+      .inventory-card:hover .inventory-hover-preview,
+      .inventory-card:focus-within .inventory-hover-preview,
+      .inventory-card.menu-open .inventory-hover-preview { display: none; }
+    }
+
+    .inventory-tags {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .inventory-inspect-stage .inspection-item-icon {
+      align-items: center;
+      display: flex;
+      justify-content: center;
+    }
+
+    .inventory-inspect-stage .inspection-item-icon .ball-preview {
+      height: 42px;
+      margin: 0;
+      width: 42px;
+    }
+
+    .trade-contract-launch {
+      align-items: center;
+      background: linear-gradient(145deg, #111, #080808);
+      border: 1px solid #8B0000;
+      border-radius: 9px;
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      margin: 7px 0 10px;
+      padding: 8px 10px;
+    }
+
+    .trade-contract-panel { width: min(720px, calc(100vw - 24px)); }
+    .trade-contract-body { padding: 12px; }
+    .trade-contract-intro {
+      background: #0B0B0B;
+      border: 1px solid #3A3A3A;
+      border-radius: 9px;
+      color: #CFCFCF;
+      font-size: 10px;
+      line-height: 1.55;
+      margin-bottom: 10px;
+      padding: 9px 10px;
+    }
+    .trade-contract-slots {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      margin-bottom: 10px;
+    }
+    .trade-contract-slot {
+      align-items: center;
+      background: #090909;
+      border: 1px dashed #6A3030;
+      border-radius: 8px;
+      color: #777;
+      display: flex;
+      flex-direction: column;
+      font-size: 9px;
+      justify-content: center;
+      min-height: 74px;
+      overflow: hidden;
+      padding: 5px;
+      text-align: center;
+    }
+    .trade-contract-slot.filled { border-style: solid; color: #EEE; }
+    .trade-contract-slot .ball-preview { height: 30px; margin: 0 0 3px; width: 30px; }
+    .trade-contract-eligible {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      max-height: 190px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .trade-contract-item {
+      background: #0A0A0A;
+      border: 1px solid #3A3A3A;
+      border-radius: 8px;
+      color: #DDD;
+      cursor: pointer;
+      font: inherit;
+      min-height: 70px;
+      padding: 7px;
+      text-align: left;
+    }
+    .trade-contract-item.selected { box-shadow: inset 0 0 0 2px #D00000; }
+    .trade-contract-item:disabled { cursor: not-allowed; opacity: .38; }
+    .trade-contract-output {
+      border-left: 3px solid #D00000;
+      margin: 10px 0;
+      padding: 3px 0 3px 9px;
+    }
+    .trade-contract-terms {
+      background: #090909;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #AAA;
+      font-size: 9px;
+      line-height: 1.5;
+      margin: 9px 0;
+      max-height: 88px;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .trade-contract-signature { display: grid; gap: 7px; grid-template-columns: 1fr auto; }
+    .trade-contract-consent { align-items: flex-start; color: #BBB; display: flex; font-size: 9px; gap: 7px; margin: 8px 0; }
+
+    body.omerta-light-mode .trade-contract-launch,
+    body.omerta-light-mode .trade-contract-intro,
+    body.omerta-light-mode .trade-contract-slot,
+    body.omerta-light-mode .trade-contract-item,
+    body.omerta-light-mode .trade-contract-terms {
+      background: #FFF;
+      border-color: #7DBF8A;
+      color: #174B25;
+    }
+    body.omerta-light-mode .trade-contract-item.selected { box-shadow: inset 0 0 0 2px #23823B; }
+    body.omerta-light-mode .trade-contract-output { border-left-color: #23823B; }
+
+    @media (max-width: 560px) {
+      .trade-contract-slots { grid-template-columns: repeat(5, minmax(50px, 1fr)); overflow-x: auto; }
+      .trade-contract-slot { min-height: 64px; }
+      .trade-contract-signature { grid-template-columns: 1fr; }
+    }
+
+    .pool-table { left: auto; margin: 8px auto; max-width: 700px; transform: none; width: min(100%, 700px); }
+    .pool-table::after {
+      background: repeating-linear-gradient(118deg, transparent 0 8px, rgba(255,255,255,.018) 8px 9px, transparent 9px 17px), radial-gradient(circle at 30% 18%, rgba(255,255,255,.1), transparent 28%), linear-gradient(17deg, rgba(0,0,0,.08), transparent 45%), var(--table-felt);
+      box-shadow: inset 0 0 20px rgba(0,0,0,.72), 0 0 0 5px rgba(82,42,20,.95), 0 0 0 7px rgba(218,176,92,.4);
+    }
+    .pool-pocket { background: radial-gradient(circle at 44% 38%, #17100A 0 16%, #020202 40% 68%, #000 70%); box-shadow: inset 0 6px 8px #000, 0 0 0 4px rgba(45,22,9,.92), 0 2px 3px rgba(255,210,120,.32); }
+    .roulette-table { margin: 7px auto; max-width: 700px; width: 100%; }
+    .roulette-table canvas { aspect-ratio: 15 / 7; display: block; height: auto; width: 100%; }
+    .roulette-felt-mark { color: color-mix(in srgb, var(--roulette-felt, #0B6E35) 40%, white); font-size: 10px; font-weight: 800; letter-spacing: .12em; margin: 5px auto 0; opacity: .72; text-align: center; }
+    .mines-grid { gap: 6px; margin: 8px auto; max-width: 520px; width: 100%; }
+    .mines-tile { aspect-ratio: 1; min-height: 0; }
+    .pachinko-stage { max-width: 520px; width: min(100%, 520px); }
+    .pachinko-live-feed { margin-left: auto; margin-right: auto; max-width: 620px; }
+    .wiki-economy-guide { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); margin-bottom: 12px; }
+    .wiki-guide-card { background: #0A0A0A; border: 1px solid #333; border-radius: 9px; padding: 9px; }
+    body.omerta-light-mode .wiki-guide-card { background: #FFF; border-color: #8AC998; color: #174B25; }
+
+    body.omerta-light-mode :is(.directory-widget,.tool-section,.profile-section,.modal-content,.send-panel,.age-panel) { background: #FFF; border-color: #2F8F46; }
+    body.omerta-light-mode :is(.win-titlebar,.tool-header,.profile-header,.settings-header,.section-header) { background: linear-gradient(145deg, #2F8F46, #17652A); border-color: #17652A; color: #FFF; }
+    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.status-action,.danger-btn,.logout-btn-modal) { background: #FFF; border-color: #2F8F46; color: #17652A; }
+    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.status-action,.danger-btn,.logout-btn-modal):hover { background: #EAF5E8; color: #0E4A1C; }
+    body.omerta-light-mode :is(.item-name-small,.setting-label,.pool-status,.game-stat) { color: #174B25; }
+    body.omerta-light-mode :is(.item-meta,.setting-description,.wiki-desc) { color: #4D7657; }
 
     @media (hover: none), (max-width: 700px) {
       .inventory-card:hover:not(.menu-open) .inventory-hover-preview {
@@ -5378,9 +5648,9 @@
     }
 
     .pachinko-stage {
-      width: min(100%, 460px);
+      width: min(100%, 520px);
       min-width: 0;
-      max-width: 460px;
+      max-width: 520px;
       min-height: 0;
       max-height: 300px;
       margin-inline: auto;
@@ -5392,7 +5662,7 @@
       display: block;
       width: 100%;
       min-width: 0;
-      max-width: 460px;
+      max-width: 520px;
       height: auto;
       aspect-ratio: 26 / 15;
       flex: 0 1 520px;
@@ -5840,6 +6110,7 @@
                 <div class="pool-status" id="rouletteStatus">Live table opens a 20 second betting window after every
                   spin.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
+                <div class="roulette-felt-mark" id="rouletteFeltMark">&#9889; OMERTA LIVE TABLE</div>
               </div>
               <div id="clickerPanel" class="game-panel">
                 <div class="game-controls">
@@ -7526,10 +7797,9 @@
               <div class="settings-section-title">Loadout</div>
               <div class="item-grid" id="loadoutGrid"></div>
               <div class="settings-section-title">Items</div>
-              <div class="trade-up-bar" id="tradeUpBar" hidden>
-                <div><div class="item-name-small">Trade Up</div><div class="item-meta" id="tradeUpStatus">Select 5 items from one rarity tier.</div></div>
-                <div class="trade-up-slots" id="tradeUpSlots"></div>
-                <button type="button" class="omerta-btn" id="tradeUpBtn" disabled>Trade Up 0/5</button>
+              <div class="trade-contract-launch" id="tradeUpBar">
+                <div><div class="item-name-small">Trade Up Contract</div><div class="item-meta" id="tradeUpStatus">Combine five eligible items from one rarity tier.</div></div>
+                <button type="button" class="omerta-btn" id="openTradeUpContractBtn">Open Contract</button>
               </div>
               <div class="item-grid" id="inventoryGrid"></div>
             </div>
@@ -7797,6 +8067,7 @@
   </div>
   </div>
 
+  <div id="inventoryInspector" class="inventory-inspector-portal" role="tooltip"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <div id="sendModal" class="send-modal">
@@ -7851,6 +8122,48 @@
     </div>
   </div>
 
+  <div class="settings-modal" id="tradeUpContractModal" aria-hidden="true">
+    <div class="settings-panel trade-contract-panel" role="dialog" aria-modal="true" aria-labelledby="tradeUpContractTitle">
+      <div class="settings-header">
+        <h3 id="tradeUpContractTitle">Trade Up Contract</h3>
+        <button type="button" class="settings-close" id="closeTradeUpContract" aria-label="Close trade up contract">&times;</button>
+      </div>
+      <div class="settings-body trade-contract-body">
+        <div class="trade-contract-intro">Select five individual items from the same rarity tier. The contract permanently burns those instances and mints one item from the next tier. Five Vintage items guarantee Vintage; five Genuine items guarantee Genuine. Mixed permanent qualities do not create a permanent-quality output.</div>
+        <div class="trade-contract-slots" id="tradeUpSlots"></div>
+        <div class="trade-contract-output">
+          <div class="item-name-small">Projected Result</div>
+          <div class="item-meta" id="tradeUpProjection">Choose an item to establish the eligible rarity tier.</div>
+        </div>
+        <div class="settings-section-title">Eligible Items</div>
+        <div class="trade-contract-eligible" id="tradeUpEligibleItems"></div>
+        <div class="trade-contract-terms">
+          <strong>Trade Up Terms</strong><br>
+          Signing authorizes an immediate and irreversible exchange. All five selected inventory instances are burned and do not return to the player economy, market, or support inventory. The result is selected from the next configured rarity tier. All five inputs must share one rarity tier. Five matching conditions preserve that condition where supported; mixed conditions use their float values to calculate the output range. Vintage and Genuine items never wear and may be substantially more valuable, so include them only when you intend to destroy them. Completed contracts cannot be reversed for market movement, price changes, accidental selection, or preference.
+        </div>
+        <label class="trade-contract-consent"><input type="checkbox" id="tradeUpConsent"> I understand that the five selected items will be permanently burned and the result is final.</label>
+        <div class="trade-contract-signature">
+          <input type="text" id="tradeUpSignature" class="setting-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your username to sign">
+          <button type="button" class="settings-save" id="tradeUpBtn" disabled>Sign and Trade Up</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-modal" id="addAccountModal" aria-hidden="true">
+    <div class="settings-panel account-add-modal" role="dialog" aria-modal="true" aria-labelledby="addAccountTitle">
+      <div class="settings-header">
+        <h3 id="addAccountTitle">Add Account</h3>
+        <button type="button" class="settings-close" id="closeAddAccount" aria-label="Close add account">&times;</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-description" style="margin-bottom:8px;">Link a sign-in or profile provider. Adult connections only appear while verified 18+ mode is active.</div>
+        <div class="auth-provider-row" id="addAccountProviders"></div>
+        <div id="addAccountAdultConnections"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="settings-modal" id="settingsModal">
     <div class="settings-panel">
       <div class="settings-header">
@@ -7860,7 +8173,7 @@
       <div class="settings-body">
         <div id="steamAccountSection"></div>
 
-        <div class="settings-section">
+        <div class="settings-section" data-account-required>
           <div class="settings-section-title">🖼️ Display</div>
           <div class="setting-row">
             <div>
@@ -7887,7 +8200,7 @@
           </div>
         </div>
 
-        <div class="settings-section">
+        <div class="settings-section" data-account-required>
           <div class="settings-section-title">💬 Chat Settings</div>
           <div id="cboxSettings">
             <div class="setting-row">
@@ -7909,7 +8222,7 @@
           </div>
         </div>
 
-        <div class="settings-section">
+        <div class="settings-section" data-account-required>
           <div class="settings-section-title">👤 Profile</div>
           <div class="setting-row">
             <div>
@@ -7938,15 +8251,6 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Item Showcase</div>
-              <div class="setting-description">Pick a favorite owned item.</div>
-            </div>
-            <div class="setting-control">
-              <select id="profileShowcaseInput" class="setting-select"></select>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div>
               <div class="setting-label">Birthday Confetti</div>
               <div class="setting-description">Celebrate profile birthdays today.</div>
             </div>
@@ -7954,10 +8258,9 @@
               <input type="checkbox" id="displayBirthday" class="setting-checkbox" checked>
             </div>
           </div>
-          <button type="button" id="refreshB1Btn" class="link-cbox-btn">Refresh :B1: Count</button>
         </div>
 
-        <div class="settings-section">
+        <div class="settings-section" data-account-required>
           <div class="settings-section-title">🔒 Privacy</div>
           <div class="setting-description" style="margin-bottom:8px;">Show on profile</div>
           <div class="setting-row">
@@ -8016,7 +8319,7 @@
           </div>
         </div>
 
-        <div class="settings-section danger-zone">
+        <div class="settings-section danger-zone" data-account-required>
           <div class="settings-section-title">⚠️ Danger Zone</div>
           <button id="clearSessionsBtn" class="danger-btn">Clear All Sessions</button>
         </div>
@@ -8164,7 +8467,8 @@
       cboxUsername: '',
       cboxUserId: '',
       soundEnabled: true,
-      soundVolume: 15
+      soundVolume: 15,
+      linkedAccountOrder: []
     };
 
     function steamId64ToSteamId(steamId64) {
@@ -8290,7 +8594,38 @@
     function openAccountSettings() {
       loadUserSettings();
       updateSteamUI();
+      enhanceSettingsSections();
       document.getElementById('settingsModal')?.classList.add('active');
+    }
+
+    function enhanceSettingsSections() {
+      document.querySelectorAll('#settingsModal .settings-section').forEach((section, index) => {
+        if (section.querySelector('#cboxSettings')) {
+          section.remove();
+          return;
+        }
+        section.classList.toggle('signed-out-hidden', !currentUser && section.hasAttribute('data-account-required'));
+        if (section.dataset.collapsibleBound) return;
+        section.dataset.collapsibleBound = '1';
+        const title = section.querySelector(':scope > .settings-section-title');
+        if (!title) return;
+        const content = document.createElement('div');
+        content.className = 'settings-section-content';
+        [...section.children].filter(child => child !== title).forEach(child => content.appendChild(child));
+        section.appendChild(content);
+        title.setAttribute('role', 'button');
+        title.setAttribute('tabindex', '0');
+        const storageKey = `omerta_settings_section_${index}`;
+        section.classList.toggle('collapsed', localStorage.getItem(storageKey) === 'collapsed');
+        const toggle = () => {
+          section.classList.toggle('collapsed');
+          localStorage.setItem(storageKey, section.classList.contains('collapsed') ? 'collapsed' : 'open');
+        };
+        title.addEventListener('click', toggle);
+        title.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
+        });
+      });
     }
 
     window.addEventListener('beforeinstallprompt', (event) => {
@@ -8449,7 +8784,12 @@
     }
 
     function publicIdentityLinks(identities, fallbackAccountId) {
-      const identityList = Array.isArray(identities) ? identities : [];
+      const order = new Map((userSettings.linkedAccountOrder || []).map((key, index) => [key, index]));
+      const identityList = (Array.isArray(identities) ? [...identities] : []).sort((a, b) => {
+        const aKey = `${a.provider}:${a.provider_user_id || a.providerUserId || ''}`;
+        const bKey = `${b.provider}:${b.provider_user_id || b.providerUserId || ''}`;
+        return (order.get(aKey) ?? 999) - (order.get(bKey) ?? 999);
+      });
       const links = identityList.map(identity => {
         const provider = identity.provider;
         const name = identity.username || providerName(provider);
@@ -9192,7 +9532,7 @@
     const SPINNER_RARES = [
       { id: 'repairKit', name: 'Item Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
-      { id: 'eyeball', name: 'Adjustable Iris Eyeball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true, irisColor: '#4169E1' },
+      { id: 'eyeball', name: 'Iris Ball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true },
       { id: 'prismatic8', name: 'Prismatic 8 Ball', type: 'ball', price: 0, color: '#101010', symbol: '8', pool: true, rarity: 'Shiny', spinnerOnly: true, prismatic: true, animated: true },
       { id: 'voidball', name: 'Void Ball', type: 'ball', price: 0, color: '#180018', symbol: '', rarity: 'Mythical', spinnerOnly: true, animated: true },
       { id: 'freakyBall', name: 'Freaky Glow Ball', type: 'ball', price: 0, color: '#64FF64', symbol: '', rarity: 'Freaky', spinnerOnly: true, nightOnly: true, animated: true },
@@ -9680,7 +10020,7 @@
       if (item.crypto === 'sol') return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="s-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/></linearGradient></defs><circle cx="24" cy="24" r="22" fill="url(#s-${id})"/><path d="M15 15h20l-4 5H11l4-5Zm2 8h20l-4 5H13l4-5Zm-2 8h20l-4 5H11l4-5Z" fill="#111"/></svg>`;
       if (item.crypto === 'btc') return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#F7931A"/><circle cx="17" cy="16" r="9" fill="#fff" opacity=".25"/><path d="M24 10v4h3c4.4 0 7.1 2 7.1 5 0 2-1.1 3.6-3.1 4.4 2.6.7 4.1 2.5 4.1 5.1 0 3.7-3 5.8-7.8 5.8H20v4h-3v-4h-3v-4h3V18h-3v-4h3v-4h3v4h1v-4h3Zm-3 11h5.4c2 0 3-.7 3-2.1 0-1.3-1-2-3-2H21v4.1Zm0 9.2h5.9c2.3 0 3.5-.8 3.5-2.4s-1.2-2.4-3.5-2.4H21v4.8Z" fill="#fff"/></svg>`;
       if (item.id === 'eyeball') {
-        const iris = item.irisColor || localStorage.getItem('omerta_iris_color') || '#4169E1';
+        const iris = `hsl(${paintHue} 72% 50%)`;
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="13" fill="${iris}"/><circle cx="24" cy="24" r="6" fill="#050505"/><circle cx="20" cy="20" r="3" fill="#fff" opacity=".9"/><circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".25"/></svg>`;
       }
       const fill = item.prismatic ? `url(#p-${id})` : patternedFinish ? `url(#k-${id})` : color;
@@ -9775,27 +10115,37 @@
       })).filter(group => group.items.length);
 
       document.getElementById('wikiCount').textContent = `${filtered.length} items`;
-      root.innerHTML = grouped.map(group => `
+      const economyGuide = `<div class="wiki-economy-guide">
+        <div class="wiki-guide-card"><div class="item-name-small">Season 0 Collection</div><div class="wiki-desc">The current cosmetic catalog. New seasons may rotate later; no additional skins are introduced here.</div></div>
+        <div class="wiki-guide-card"><div class="item-name-small">Condition</div><div class="wiki-desc">Vendor items mint Factory New, then wear through Minimal, Field Tested, Well Worn, Battle Scarred, and Broken. Repairs return standard items to Refurbished.</div></div>
+        <div class="wiki-guide-card"><div class="item-name-small">Permanent Quality</div><div class="wiki-desc">Vintage and Genuine never wear. Five matching permanent-quality inputs preserve that quality in a Trade Up Contract.</div></div>
+        <div class="wiki-guide-card"><div class="item-name-small">Paint Identity</div><div class="wiki-desc">Paint index and seed are persistent values from 0000-9999. Pattern-heavy finishes use them for rare visual placements; other skins retain them as provenance.</div></div>
+        <div class="wiki-guide-card"><div class="item-name-small">Player Economy</div><div class="wiki-desc">Auctions and direct transfers never receive :B1: bonuses. Arcade rewards and daily spins do; listings preserve the exact item instance, float, quality, and seed.</div></div>
+        <div class="wiki-guide-card"><div class="item-name-small">Trade Ups</div><div class="wiki-desc">Five items from one rarity tier burn permanently for one next-tier item. Matching condition is preserved; mixed floats calculate the result.</div></div>
+      </div>`;
+      root.innerHTML = economyGuide + grouped.map(group => `
         <div class="wiki-category">
           <div class="wiki-category-title">${escapeHtml(group.category)}</div>
           <div class="item-grid">
             ${group.items.map(item => `
-              <button type="button" class="item-card wiki-card" data-wiki-item="${escapeHtml(item.id)}">
+              <button type="button" class="item-card wiki-card inventory-card" data-wiki-item="${escapeHtml(item.id)}">
                 <div class="wiki-card-top">
                   ${itemWikiIcon(item)}
                   <div>
                     <div class="item-name-small">${escapeHtml(item.name)}</div>
-                    ${rarityBadge(item)}
+                    <div class="inventory-tags">${rarityBadge(item)}</div>
                   </div>
                 </div>
                 <div class="item-meta">${escapeHtml(itemCategory(item))}</div>
                 <div class="item-meta">${escapeHtml(inventoryItemDescriptor(item))}</div>
+                ${inventoryPreviewHtml(item, { instanceId: `wiki-${item.id}`, quality: item.locked ? 'default' : 'standard', wearClass: item.locked ? 'default' : 'wear', wearFloat: 0, acquisitionSeason: 'Season 0', paintIndex: 0, paintSeed: 0 }, item.locked ? 'Default' : 'Factory New', item.locked ? 'default' : 'wear', 0, paintPatternLabel(item, { paintIndex: 0, paintSeed: 0 }))}
               </button>
             `).join('')}
           </div>
         </div>
       `).join('') || '<div class="coming-soon" style="padding:20px;">No items found.</div>';
       root.querySelectorAll('[data-wiki-item]').forEach(card => card.addEventListener('click', () => openAuctionItem(card.getAttribute('data-wiki-item'))));
+      installInventoryInspector();
     }
 
     function setupItemWikiControls() {
@@ -9991,23 +10341,90 @@
     function inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern) {
       const mode = inventoryPreviewModes.get(entry.instanceId || `default-${item.id}`) || 'pool';
       const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
+      const equippedFeltItem = getCatalogItem(getEquippedFeltId());
+      const equippedFeltColor = safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#176B3A');
+      const cornerIcon = `<div class="inspection-item-icon">${renderBallPreview(item, entry)}</div>`;
       let stage = `<div class="inventory-inspect-stage">${renderBallPreview(item, entry)}</div>`;
       if (item.type === 'ball' || item.type === 'cue_ball') {
-        stage = `<div class="inventory-inspect-stage ball-stage">${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor}">${renderBallPreview(item, entry)}</div>`;
       } else if (item.type === 'cue') {
-        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor}"></div>`;
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}">${cornerIcon}</div>`;
       } else if (item.type === 'felt') {
-        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}"></div>`;
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}">${cornerIcon}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       return `<div class="inventory-hover-preview">
         ${stage}
         <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>
         <div class="item-meta">${escapeHtml(inventoryClassName(item))} | ${escapeHtml(condition)}</div>
+        <div class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
         ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
         <div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>
       </div>`;
+    }
+
+    let inventoryInspectorActiveCard = null;
+
+    function positionInventoryInspector(clientX, clientY, anchor = null) {
+      const portal = document.getElementById('inventoryInspector');
+      if (!portal?.classList.contains('active')) return;
+      const anchorRect = anchor?.getBoundingClientRect();
+      const preferredX = Number.isFinite(clientX) ? clientX + 16 : (anchorRect?.right || 16) + 10;
+      const preferredY = Number.isFinite(clientY) ? clientY + 16 : (anchorRect?.top || 16);
+      const rect = portal.getBoundingClientRect();
+      const margin = 10;
+      let left = Math.min(preferredX, window.innerWidth - rect.width - margin);
+      let top = Math.min(preferredY, window.innerHeight - rect.height - margin);
+      if (Number.isFinite(clientY) && clientY + rect.height + 20 > window.innerHeight) top = clientY - rect.height - 14;
+      portal.style.left = `${Math.max(margin, left)}px`;
+      portal.style.top = `${Math.max(margin, top)}px`;
+    }
+
+    function showInventoryInspector(card, event = null) {
+      if (!card || window.matchMedia('(hover: none), (pointer: coarse)').matches) return;
+      const preview = card.querySelector('.inventory-hover-preview');
+      const portal = document.getElementById('inventoryInspector');
+      if (!preview || !portal) return;
+      inventoryInspectorActiveCard = card;
+      portal.innerHTML = preview.innerHTML;
+      portal.classList.add('active');
+      portal.setAttribute('aria-hidden', 'false');
+      positionInventoryInspector(event?.clientX, event?.clientY, card);
+    }
+
+    function hideInventoryInspector(card = null) {
+      if (card && inventoryInspectorActiveCard !== card) return;
+      const portal = document.getElementById('inventoryInspector');
+      inventoryInspectorActiveCard = null;
+      portal?.classList.remove('active');
+      portal?.setAttribute('aria-hidden', 'true');
+    }
+
+    function installInventoryInspector() {
+      if (document.documentElement.dataset.inventoryInspectorBound) return;
+      document.documentElement.dataset.inventoryInspectorBound = '1';
+      document.addEventListener('pointerover', event => {
+        if (event.pointerType && event.pointerType !== 'mouse') return;
+        const card = event.target.closest?.('.inventory-card');
+        if (card && !card.contains(event.relatedTarget)) showInventoryInspector(card, event);
+      });
+      document.addEventListener('pointermove', event => {
+        if (inventoryInspectorActiveCard && (!event.pointerType || event.pointerType === 'mouse')) positionInventoryInspector(event.clientX, event.clientY, inventoryInspectorActiveCard);
+      });
+      document.addEventListener('pointerout', event => {
+        const card = event.target.closest?.('.inventory-card');
+        if (card && !card.contains(event.relatedTarget)) hideInventoryInspector(card);
+      });
+      document.addEventListener('focusin', event => {
+        const card = event.target.closest?.('.inventory-card');
+        if (card) showInventoryInspector(card);
+      });
+      document.addEventListener('focusout', event => {
+        const card = event.target.closest?.('.inventory-card');
+        if (card && !card.contains(event.relatedTarget)) hideInventoryInspector(card);
+      });
+      window.addEventListener('blur', () => hideInventoryInspector());
     }
 
     function shopDate(value, fallback = new Date()) {
@@ -10259,7 +10676,7 @@
       return `${season} · ${date}`;
     }
 
-    function updateTradeUpBar() {
+    function updateTradeUpBarLegacy() {
       const selected = getLocalInventory().filter(entry => tradeUpSelection.has(entry.instanceId));
       [...tradeUpSelection].forEach(id => {
         if (!selected.some(entry => entry.instanceId === id)) tradeUpSelection.delete(id);
@@ -10291,20 +10708,137 @@
             : `${selected.length}/5 selected · condition affects the output float`;
     }
 
+    function tradeUpEligibleInventory() {
+      const inventory = getLocalInventory().filter(entry => {
+        const item = getCatalogItem(entry.id);
+        return entry.instanceId && entry.status === 'active' && !item.locked && item.type !== 'utility'
+          && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableInventoryQuantity(item.id) > 0;
+      });
+      const selected = inventory.filter(entry => tradeUpSelection.has(entry.instanceId));
+      const selectedTier = selected.length ? TRADE_UP_TIERS.get(getCatalogItem(selected[0].id).rarity) : null;
+      return inventory.filter(entry => selectedTier === null || TRADE_UP_TIERS.get(getCatalogItem(entry.id).rarity) === selectedTier);
+    }
+
+    function tradeUpEntryCondition(entry) {
+      const item = getCatalogItem(entry.id);
+      const wearClass = item.locked ? 'default' : entry.wearClass || 'vintage';
+      const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
+      return itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
+    }
+
+    function updateTradeUpBar() {
+      const selected = getLocalInventory().filter(entry => tradeUpSelection.has(entry.instanceId));
+      [...tradeUpSelection].forEach(id => {
+        if (!selected.some(entry => entry.instanceId === id)) tradeUpSelection.delete(id);
+      });
+      const button = document.getElementById('tradeUpBtn');
+      const status = document.getElementById('tradeUpStatus');
+      const slots = document.getElementById('tradeUpSlots');
+      const eligibleRoot = document.getElementById('tradeUpEligibleItems');
+      const projection = document.getElementById('tradeUpProjection');
+      const consent = document.getElementById('tradeUpConsent');
+      const signature = document.getElementById('tradeUpSignature');
+      const tiers = selected.map(entry => TRADE_UP_TIERS.get(getCatalogItem(entry.id).rarity));
+      const sameTier = selected.length > 0 && tiers.every(tier => Number.isInteger(tier) && tier === tiers[0]);
+      const special = selected.filter(entry => ['vintage', 'genuine'].includes(entry.quality));
+      const allVintage = selected.length === 5 && selected.every(entry => entry.quality === 'vintage');
+      const allGenuine = selected.length === 5 && selected.every(entry => entry.quality === 'genuine');
+      if (button) {
+        button.textContent = `Sign and Trade Up ${selected.length}/5`;
+        const signatureMatches = String(signature?.value || '').trim().toLowerCase() === String(currentUser?.username || '').trim().toLowerCase();
+        button.disabled = selected.length !== 5 || !sameTier || !consent?.checked || !signatureMatches;
+      }
+      if (slots) slots.innerHTML = Array.from({ length: 5 }, (_, index) => {
+        const entry = selected[index];
+        if (!entry) return '<div class="trade-contract-slot">Empty</div>';
+        const item = getCatalogItem(entry.id);
+        return `<button type="button" class="trade-contract-slot filled" data-contract-remove="${escapeHtml(entry.instanceId)}" style="border-color:${inventoryNameColor(item, entry)}">${renderBallPreview(item, entry)}<span>${escapeHtml(item.name)}</span></button>`;
+      }).join('');
+      if (status) status.textContent = selected.length === 0
+        ? 'Combine five eligible items from one rarity tier.'
+        : !sameTier ? 'Selections must share one rarity tier.'
+          : special.length ? `${selected.length}/5 selected | ${special.length} permanent-quality item${special.length === 1 ? '' : 's'}`
+            : `${selected.length}/5 selected | condition affects the output float`;
+      if (projection) {
+        if (!selected.length) projection.textContent = 'Choose an item to establish the eligible rarity tier.';
+        else {
+          const item = getCatalogItem(selected[0].id);
+          const nextTier = [...TRADE_UP_TIERS.entries()].find(([, tier]) => tier === TRADE_UP_TIERS.get(item.rarity) + 1)?.[0] || 'next rarity';
+          const conditions = selected.map(tradeUpEntryCondition);
+          const sameCondition = conditions.length === 5 && conditions.every(value => value === conditions[0]);
+          const qualityText = allVintage ? 'Guaranteed Vintage' : allGenuine ? 'Guaranteed Genuine' : special.length ? 'Standard quality; mixed permanent qualities do not carry' : 'Standard quality';
+          projection.textContent = `${nextTier} | ${qualityText} | ${sameCondition ? `Guaranteed ${conditions[0]}` : 'Output float calculated from all five inputs'}`;
+        }
+      }
+      if (eligibleRoot) {
+        const eligible = tradeUpEligibleInventory();
+        eligibleRoot.innerHTML = eligible.length ? eligible.map(entry => {
+          const item = getCatalogItem(entry.id);
+          const selectedEntry = tradeUpSelection.has(entry.instanceId);
+          return `<button type="button" class="trade-contract-item ${selectedEntry ? 'selected' : ''}" data-contract-instance="${escapeHtml(entry.instanceId)}" ${!selectedEntry && tradeUpSelection.size >= 5 ? 'disabled' : ''}>
+            <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>
+            <div class="item-meta">${escapeHtml(item.rarity)} | ${escapeHtml(tradeUpEntryCondition(entry))}</div>
+            <div class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</div>
+          </button>`;
+        }).join('') : '<div class="item-meta">No eligible items are available in this rarity tier.</div>';
+        eligibleRoot.querySelectorAll('[data-contract-instance]').forEach(control => control.addEventListener('click', () => {
+          const id = control.getAttribute('data-contract-instance');
+          if (tradeUpSelection.has(id)) tradeUpSelection.delete(id);
+          else if (tradeUpSelection.size < 5) tradeUpSelection.add(id);
+          updateTradeUpBar();
+        }));
+      }
+      slots?.querySelectorAll('[data-contract-remove]').forEach(control => control.addEventListener('click', () => {
+        tradeUpSelection.delete(control.getAttribute('data-contract-remove'));
+        updateTradeUpBar();
+      }));
+    }
+
+    function openTradeUpContract(instanceId = null) {
+      if (!requireSignedIn('Trade Up Contracts')) return;
+      if (getActiveArcadeSession()) return showToast('Finish the live arcade round before changing inventory.', 'warning');
+      if (instanceId && !tradeUpSelection.has(instanceId)) {
+        if (tradeUpSelection.size >= 5) tradeUpSelection.clear();
+        const candidate = getLocalInventory().find(entry => entry.instanceId === instanceId);
+        const selected = getLocalInventory().filter(entry => tradeUpSelection.has(entry.instanceId));
+        if (candidate && selected.length && TRADE_UP_TIERS.get(getCatalogItem(candidate.id).rarity) !== TRADE_UP_TIERS.get(getCatalogItem(selected[0].id).rarity)) tradeUpSelection.clear();
+        if (candidate) tradeUpSelection.add(instanceId);
+      }
+      openInventoryMenuInstance = null;
+      const modal = document.getElementById('tradeUpContractModal');
+      modal?.classList.add('active');
+      modal?.setAttribute('aria-hidden', 'false');
+      const consent = document.getElementById('tradeUpConsent');
+      const signature = document.getElementById('tradeUpSignature');
+      if (consent) consent.checked = false;
+      if (signature) signature.value = '';
+      updateTradeUpBar();
+      signature?.focus();
+    }
+
+    function closeTradeUpContract() {
+      const modal = document.getElementById('tradeUpContractModal');
+      modal?.classList.remove('active');
+      modal?.setAttribute('aria-hidden', 'true');
+    }
+
     async function submitInventoryTradeUp() {
       const selected = getLocalInventory().filter(entry => tradeUpSelection.has(entry.instanceId));
       if (selected.length !== 5) return showToast('Select exactly five item instances.', 'warning');
-      const special = selected.filter(entry => ['vintage', 'genuine'].includes(entry.quality));
-      if (special.length && !window.confirm(`This consumes ${special.length} Vintage/Genuine item${special.length === 1 ? '' : 's'} permanently. These items never wear and are normally much more valuable. Continue?`)) return;
+      const signature = String(document.getElementById('tradeUpSignature')?.value || '').trim();
+      if (!document.getElementById('tradeUpConsent')?.checked || signature.toLowerCase() !== String(currentUser?.username || '').trim().toLowerCase()) {
+        return showToast('Accept the burn terms and sign with your exact username.', 'warning');
+      }
       try {
         const res = await fetch(`${API_BASE}/api/inventory/trade-up`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ instanceIds: selected.map(entry => entry.instanceId) })
+          body: JSON.stringify({ instanceIds: selected.map(entry => entry.instanceId), consent: true, signature })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Trade-up failed');
         tradeUpSelection.clear();
+        closeTradeUpContract();
         await refreshServerInventory();
         showToast(`Trade-up complete: ${data.item?.name || 'new item'}.`, 'success');
         confettiBurst();
@@ -10400,11 +10934,12 @@
               <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</span>
               <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
               <span class="inventory-condition">${escapeHtml(condition)}${entry.status !== 'active' ? ` | ${escapeHtml(entry.status)}` : ''}</span>
+              <span class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</span>
             </button>
             ${inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern)}
             <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
               ${standardEquip}${betEquip}${poolEquip}
-              ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Remove from Trade Up' : 'Add to Trade Up'}</button>` : ''}
+              ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Trade Up' : 'Trade Up Contract'}</button>` : ''}
               ${!item.locked && item.type !== 'utility' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
               ${feltPreviewActions}
               ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item)}</button>` : ''}
@@ -10417,18 +10952,17 @@
         openInventoryMenuInstance = openInventoryMenuInstance === key ? null : key;
         renderInventory();
       }));
+      grid.querySelectorAll('[data-inventory-menu]').forEach(btn => btn.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        const key = btn.getAttribute('data-inventory-menu');
+        openInventoryMenuInstance = openInventoryMenuInstance === key ? null : key;
+        renderInventory();
+      }));
       grid.querySelectorAll('[data-equip-item]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-item'))));
       grid.querySelectorAll('[data-equip-bet-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-bet-ball'), 'ball')));
       grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball')));
       grid.querySelectorAll('[data-trade-up-instance]').forEach(input => input.addEventListener('click', () => {
-        const id = input.getAttribute('data-trade-up-instance');
-        if (!tradeUpSelection.has(id)) {
-          if (tradeUpSelection.size >= 5) {
-            return showToast('A trade-up uses exactly five items.', 'warning');
-          }
-          tradeUpSelection.add(id);
-        } else tradeUpSelection.delete(id);
-        renderInventory();
+        openTradeUpContract(input.getAttribute('data-trade-up-instance'));
       }));
       grid.querySelectorAll('[data-view-market-item]').forEach(btn => btn.addEventListener('click', () => {
         selectedMarketItem = btn.getAttribute('data-view-market-item') || selectedMarketItem;
@@ -10442,8 +10976,7 @@
       }));
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
-      const tradeUpButton = document.getElementById('tradeUpBtn');
-      if (tradeUpButton) tradeUpButton.onclick = submitInventoryTradeUp;
+      installInventoryInspector();
       updateTradeUpBar();
       renderPachinkoPicker();
       renderPoolTable();
@@ -11045,7 +11578,7 @@
       }
     }
 
-    function linkedAccountsHtml() {
+    function linkedAccountsHtmlLegacy() {
       const identities = (currentUser?.identities || [])
         .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
       if (!identities.length) return '<div class="item-meta">No linked accounts yet.</div>';
@@ -11068,7 +11601,7 @@
       }).join('');
     }
 
-    function renderLinkedAccountsPrivacy() {
+    function renderLinkedAccountsPrivacyLegacy() {
       const container = document.getElementById('linkedAccountsPrivacySection');
       if (!container) return;
       if (!currentUser) {
@@ -11227,6 +11760,7 @@
               <div class="steam-user-details">
                 <div class="steam-user-name">${escapeHtml(displayName)}</div>
                 <div class="steam-user-balance">🪙 ${balance} CrabCoin</div>
+                <div class="steam-user-balance" style="font-size:10px;">:B1: ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
                 <div class="steam-user-balance" style="font-size: 10px; color: #888;">${escapeHtml(accountIdLabel)}: ${escapeHtml(currentSteamProfileId() || currentUser.steamId)}</div>
               </div>
               <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
@@ -11239,28 +11773,21 @@
               <input id="accountNewPassword" class="cbox-input" type="password" placeholder="${currentUser.hasPassword ? 'New password' : 'Set password'}">
               <button class="link-cbox-btn" id="saveAccountCredentialsBtn">Save Account</button>
             </div>
-            <div style="margin-top:12px;">
-              <div class="steam-setting-header"><span>Linked Accounts</span></div>
-              <div class="auth-provider-row" style="margin-top:8px;">${linkButtonsHtml()}</div>
+            <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+              <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Add Account</button>
             </div>
-            ${canViewAdultContent() ? `
-              <div style="margin-top:12px;">
-                <div class="steam-setting-header"><span>18+ Connections</span></div>
-                <div class="item-meta">Displayed only to profile viewers with 18+ enabled.</div>
-                <div id="adultConnectionsSection"></div>
-              </div>
-            ` : ''}
           </div>
         `;
         const logoutBtn = document.getElementById('logoutFromModal');
         if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
         document.getElementById('saveAccountCredentialsBtn')?.addEventListener('click', saveAccountCredentials);
+        document.getElementById('openAddAccountTopBtn')?.addEventListener('click', openAddAccountModal);
         hardenAutocomplete(container);
         container.querySelectorAll('[data-link-provider]').forEach(btn => {
           btn.addEventListener('click', () => linkAuthProvider(btn.getAttribute('data-link-provider')));
         });
         renderLinkedAccountsPrivacy();
-        renderAdultConnections();
+        enhanceSettingsSections();
       } else {
         container.innerHTML = `
           <div class="steam-setting-item">
@@ -11302,6 +11829,7 @@
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
         hardenAutocomplete(container);
         renderLinkedAccountsPrivacy();
+        enhanceSettingsSections();
       }
     }
 
@@ -11449,6 +11977,9 @@
             loginUsername: data.loginUsername || '',
             email: data.email || '',
             hasPassword: !!data.hasPassword,
+            b1Count: Math.max(0, Number(data.b1Count) || 0),
+            b1BonusPercent: Math.max(0, Number(data.b1BonusPercent) || 0),
+            b1LastSynced: data.b1LastSynced || null,
             identities: Array.isArray(data.identities) ? data.identities : [],
             steamLinkedId: data.steamLinkedId || null,
             e621: data.e621 || null,
@@ -11703,12 +12234,143 @@
           <div id="leaderboardContent" style="padding: 12px;"></div>
         </div>
       `;
-      document.getElementById('profileRefreshB1Btn')?.addEventListener('click', refreshMyB1Count);
       document.getElementById('profilePromoRedeem')?.addEventListener('click', redeemProfilePromoCode);
       document.getElementById('profilePromoCode')?.addEventListener('keydown', event => {
         if (event.key === 'Enter') redeemProfilePromoCode();
       });
       loadLeaderboard();
+    }
+
+    function linkedAccountEntries() {
+      const identities = (currentUser?.identities || [])
+        .filter(identity => identity.provider !== 'local' && (canViewAdultContent() || !isAdultAuthProvider(identity.provider)))
+        .map(identity => ({
+          key: `${identity.provider}:${identity.providerUserId}`,
+          provider: identity.provider,
+          providerUserId: identity.providerUserId,
+          username: identityDisplayName(identity),
+          display: identity.displayOnProfile !== false,
+          adultProfile: false
+        }));
+      if (canViewAdultContent()) {
+        ['e621', 'lovense', 'pishock'].forEach(provider => {
+          const connection = currentUser?.[provider];
+          if (!connection || (!connection.username && !connection.profileUrl)) return;
+          identities.push({
+            key: `${provider}:${connection.userId || connection.username || provider}`,
+            provider,
+            providerUserId: connection.userId || connection.username || provider,
+            username: connection.username || providerName(provider),
+            display: connection.displayOnProfile !== false,
+            adultProfile: true
+          });
+        });
+      }
+      const order = new Map((userSettings.linkedAccountOrder || []).map((key, index) => [key, index]));
+      return identities.sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999));
+    }
+
+    function linkedAccountsHtml() {
+      const entries = linkedAccountEntries();
+      if (!entries.length) return '<div class="item-meta">No linked accounts yet. Use Add Account to connect one.</div>';
+      return `<div class="linked-account-list">${entries.map(entry => `
+        <div class="linked-account-row ${entry.display ? '' : 'is-hidden'}" draggable="true" data-account-key="${escapeHtml(entry.key)}" data-account-provider="${escapeHtml(entry.provider)}" data-account-id="${escapeHtml(entry.providerUserId)}" data-account-adult="${entry.adultProfile ? 'true' : 'false'}">
+          <span class="linked-account-grip" aria-hidden="true">:::</span>
+          <div><div class="linked-account-title">${providerFaviconImg(entry.provider, providerName(entry.provider))}${escapeHtml(entry.display ? providerName(entry.provider) : `${providerName(entry.provider)} Hidden`)}</div><div class="linked-account-meta">${escapeHtml(entry.username)}</div></div>
+          <button type="button" class="linked-account-icon-btn" data-account-visibility title="${entry.display ? 'Hide from profiles' : 'Show on profiles'}" aria-label="${entry.display ? 'Hide' : 'Show'} ${escapeHtml(providerName(entry.provider))}">&#128065;</button>
+          <button type="button" class="linked-account-icon-btn linked-account-remove" data-account-unlink title="Unlink account" aria-label="Unlink ${escapeHtml(providerName(entry.provider))}">&times;</button>
+        </div>`).join('')}</div>`;
+    }
+
+    function renderLinkedAccountsPrivacy() {
+      const container = document.getElementById('linkedAccountsPrivacySection');
+      if (!container) return;
+      if (!currentUser) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = `<div class="setting-description" style="margin:10px 0 4px;">Linked account showcase</div>${linkedAccountsHtml()}<button type="button" class="link-cbox-btn" id="openAddAccountBtn">Add Account</button>`;
+      container.querySelectorAll('[data-account-visibility]').forEach(button => button.addEventListener('click', async () => {
+        const row = button.closest('[data-account-key]');
+        const entry = linkedAccountEntries().find(item => item.key === row?.dataset.accountKey);
+        if (!entry) return;
+        if (entry.adultProfile) await setAdultConnectionDisplay(entry.provider, !entry.display);
+        else await setIdentityDisplay(entry.provider, entry.providerUserId, !entry.display);
+        if (entry.adultProfile && currentUser?.[entry.provider]) currentUser[entry.provider].displayOnProfile = !entry.display;
+        renderLinkedAccountsPrivacy();
+      }));
+      container.querySelectorAll('[data-account-unlink]').forEach(button => button.addEventListener('click', () => {
+        const row = button.closest('[data-account-key]');
+        const entry = linkedAccountEntries().find(item => item.key === row?.dataset.accountKey);
+        if (entry) unlinkLinkedAccount(entry);
+      }));
+      let draggedKey = null;
+      container.querySelectorAll('[data-account-key]').forEach(row => {
+        row.addEventListener('dragstart', () => { draggedKey = row.dataset.accountKey; row.classList.add('dragging'); });
+        row.addEventListener('dragend', () => { draggedKey = null; row.classList.remove('dragging'); });
+        row.addEventListener('dragover', event => event.preventDefault());
+        row.addEventListener('drop', event => {
+          event.preventDefault();
+          const targetKey = row.dataset.accountKey;
+          if (!draggedKey || draggedKey === targetKey) return;
+          const order = linkedAccountEntries().map(entry => entry.key).filter(key => key !== draggedKey);
+          order.splice(Math.max(0, order.indexOf(targetKey)), 0, draggedKey);
+          userSettings.linkedAccountOrder = order;
+          persistUserSettings();
+          renderLinkedAccountsPrivacy();
+        });
+      });
+      document.getElementById('openAddAccountBtn')?.addEventListener('click', openAddAccountModal);
+    }
+
+    async function unlinkLinkedAccount(entry) {
+      if (!window.confirm(`Unlink ${providerName(entry.provider)}? This removes it from your account and every profile showcase. You may lose this sign-in method.`)) return;
+      if (entry.adultProfile) {
+        await unlinkAdultProfileConnection(entry.provider);
+      } else if (entry.provider === 'chaster') {
+        await disconnectChaster();
+      } else {
+        try {
+          const res = await fetch(`${API_BASE}/api/me/identity`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+            body: JSON.stringify({ provider: entry.provider, providerUserId: entry.providerUserId })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not unlink account');
+          showToast(`${providerName(entry.provider)} unlinked.`, 'success');
+          await checkLoginStatus();
+        } catch (err) {
+          showToast(err.message || 'Could not unlink account.', 'warning');
+        }
+      }
+      userSettings.linkedAccountOrder = (userSettings.linkedAccountOrder || []).filter(key => key !== entry.key);
+      persistUserSettings();
+      renderLinkedAccountsPrivacy();
+    }
+
+    function openAddAccountModal() {
+      if (!currentUser) return;
+      const modal = document.getElementById('addAccountModal');
+      const providers = document.getElementById('addAccountProviders');
+      if (providers) {
+        providers.innerHTML = linkButtonsHtml();
+        providers.querySelectorAll('[data-link-provider]').forEach(button => button.addEventListener('click', () => linkAuthProvider(button.getAttribute('data-link-provider'))));
+      }
+      const adult = document.getElementById('addAccountAdultConnections');
+      if (adult) {
+        adult.innerHTML = canViewAdultContent() ? `<div class="settings-section-title" style="margin-top:12px;">18+ Connections</div>${adultConnectionsHtml()}` : '';
+        bindAdultConnectionControls(adult);
+        hardenAutocomplete(adult);
+      }
+      modal?.classList.add('active');
+      modal?.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAddAccountModal() {
+      const modal = document.getElementById('addAccountModal');
+      modal?.classList.remove('active');
+      modal?.setAttribute('aria-hidden', 'true');
     }
 
     async function redeemProfilePromoCode() {
@@ -11790,32 +12452,6 @@
         const content = document.getElementById('leaderboardContent');
         if (content) {
           content.innerHTML = '<div style="color: #FF6666; text-align: center; padding: 20px;">Failed to load leaderboard</div>';
-        }
-      }
-    }
-
-    async function refreshMyB1Count() {
-      if (!currentUser?.steamId || !currentSteamProfileId()) return showToast('Link Steam before refreshing :B1:.', 'warning');
-      const token = localStorage.getItem('crabcoin_token');
-      try {
-        const res = await fetch(`${API_BASE}/api/me/refresh-b1`, {
-          method: 'POST',
-          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        showToast(`:B1: count refreshed: ${data.count || 0}`, 'success');
-        confettiBurst();
-        updateProfileUI();
-        loadAllPlayers();
-      } catch (e) {
-        try {
-          const fallback = await fetch(`${API_BASE}/api/public/b1count/${currentSteamProfileId()}?refresh=true`);
-          const data = await fallback.json();
-          showToast(`:B1: count refreshed: ${data.count || 0}`, 'success');
-          updateProfileUI();
-        } catch (err) {
-          showToast('Could not refresh :B1: count right now.', 'error');
         }
       }
     }
@@ -12909,6 +13545,7 @@
     let clickerClicks = 0;
     let clickerPending = 0;
     let clickerPassiveTimer = null;
+    let lastClickerSyncAt = 0;
     let minesState = null;
     let crashState = null;
     let crashAnim = null;
@@ -12983,7 +13620,7 @@
           drawZapMark(ctx, radius, '#D6A900', 0.92);
         }
       } else if (item.id === 'eyeball') {
-        const iris = localStorage.getItem('omerta_iris_color') || '#4169E1';
+        const iris = `hsl(${(paintSeed * 137.508) % 360} 72% 50%)`;
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = iris;
@@ -13728,11 +14365,11 @@
         posEdge: '#2E7D32',
         posMid: '#C8E6C9',
         posStroke: '#1B5E20',
-        negFill: 'rgba(255, 235, 238, 0.96)',
-        negStroke: '#B71C1C',
+        negFill: 'rgba(242, 247, 239, 0.96)',
+        negStroke: '#2E7D32',
         posText: '#102A12',
-        negText: '#8E1B14',
-        lossText: '#B71C1C'
+        negText: '#1B5E20',
+        lossText: '#1B5E20'
       } : {
         bg: '#0A0A0B',
         glow: ['rgba(165, 15, 28, 0.32)', 'rgba(70, 0, 10, 0.18)', 'rgba(0, 0, 0, 0)'],
@@ -13887,6 +14524,26 @@
       if (trailName === 'none' || !ball.trail.length) return;
       const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
       const colors = trailName === 'zap' && lightTheme ? ['#39FF14', '#DFFF6A', '#00E676'] : trailPalette(trailName);
+      if (trailName === 'zap' || trailName === 'goldZap') {
+        const points = ball.trail.filter((_, index) => index % 2 === 0);
+        if (points.length < 2) return;
+        ctx.save();
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          const offset = index % 2 ? 2 : -2;
+          if (index === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x + offset, point.y);
+        });
+        ctx.strokeStyle = colors[0];
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = trailName === 'zap' && lightTheme ? 'rgba(57,255,20,.65)' : 'rgba(255,215,0,.62)';
+        ctx.shadowBlur = 6;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       const nonPride = ['zap', 'goldZap', 'smoke', 'beam', 'stardust', 'bubble', 'glitch'];
       if (!nonPride.includes(trailName)) {
         drawRibbonTrail(ctx, ball.trail, colors);
@@ -14227,7 +14884,10 @@
       if (!canvas) return;
       const table = canvas.closest('.roulette-table');
       const felt = getEquippedFeltColor();
-      if (table) table.style.setProperty('--table-felt', felt);
+      if (table) {
+        table.style.setProperty('--table-felt', felt);
+        table.style.setProperty('--roulette-felt', felt);
+      }
       rouletteHitRegions = [];
       const ctx = canvas.getContext('2d');
       const w = canvas.width;
@@ -14510,6 +15170,33 @@
       localStorage.setItem('omerta_clicker_meta', JSON.stringify(meta));
     }
 
+    function applyClickerServerState(state = {}) {
+      if (!state || typeof state !== 'object') return;
+      clickerClicks = Math.max(0, Number(state.clicks) || 0);
+      clickerPending = Math.max(0, Number(state.pending) || 0);
+      saveClickerUpgradeState(state.upgrades && typeof state.upgrades === 'object' ? state.upgrades : {});
+      saveClickerMetaState({
+        prestige: Math.max(0, Number(state.prestige) || 0),
+        mastery: Math.max(0, Number(state.mastery) || 0),
+        totalEarned: Math.max(0, Number(state.totalEarned) || 0),
+        lifetimeClicks: clickerClicks
+      });
+      lastClickerSyncAt = Date.now();
+      updateClickerUI();
+    }
+
+    async function syncClickerState() {
+      if (!currentUser || !getSessionToken()) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/game/clicker-state`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Idler state unavailable');
+        applyClickerServerState(data.state);
+      } catch (err) {
+        console.warn('Idler sync delayed:', err.message || err);
+      }
+    }
+
     function clickerMultiplier() {
       const meta = clickerMetaState();
       return 1 + meta.prestige * 0.28 + meta.mastery * 0.12;
@@ -14532,16 +15219,16 @@
 
     function clickerUpgradeDefs() {
       return [
-        { id: 'hermit', name: 'Hermit Autoclicker', cost: 50, cps: 0.2, icon: 'I' },
-        { id: 'shrimp', name: 'Shrimp Crew', cost: 180, cps: 0.8, icon: 'II' },
-        { id: 'snackCart', name: 'Snack Cart', cost: 520, cps: 2.3, icon: 'III' },
-        { id: 'crabFishery', name: 'Crab Fishery', cost: 650, cps: 3, icon: 'IV' },
-        { id: 'arcadeCab', name: 'Arcade Cabinet', cost: 1250, cps: 5.7, icon: 'V' },
-        { id: 'lobsterUnion', name: 'Lobster Union', cost: 2200, cps: 9, icon: 'VI' },
-        { id: 'neonPier', name: 'Neon Pier', cost: 5200, cps: 19, icon: 'VII' },
-        { id: 'kingCrabFleet', name: 'King Crab Fleet', cost: 9000, cps: 32, icon: 'VIII' },
-        { id: 'vaultFloor', name: 'Vault Floor', cost: 22000, cps: 88, icon: 'IX' },
-        { id: 'prestigeEngine', name: 'Prestige Engine', cost: 65000, cps: 210, icon: 'X' }
+        { id: 'hermit', name: 'Utility I: Tap Relay', cost: 50, cps: 0.2, icon: 'I' },
+        { id: 'shrimp', name: 'Utility II: Input Queue', cost: 180, cps: 0.8, icon: 'II' },
+        { id: 'snackCart', name: 'Utility III: Auto Bank', cost: 520, cps: 2.3, icon: 'III' },
+        { id: 'crabFishery', name: 'Utility IV: Power Bus', cost: 650, cps: 3, icon: 'IV' },
+        { id: 'arcadeCab', name: 'Utility V: Cabinet Link', cost: 1250, cps: 5.7, icon: 'V' },
+        { id: 'lobsterUnion', name: 'Utility VI: Batch Relay', cost: 2200, cps: 9, icon: 'VI' },
+        { id: 'neonPier', name: 'Utility VII: Neon Grid', cost: 5200, cps: 19, icon: 'VII' },
+        { id: 'kingCrabFleet', name: 'Utility VIII: Fleet Bus', cost: 9000, cps: 32, icon: 'VIII' },
+        { id: 'vaultFloor', name: 'Utility IX: Vault Floor', cost: 22000, cps: 88, icon: 'IX' },
+        { id: 'prestigeEngine', name: 'Utility X: Prestige Engine', cost: 65000, cps: 210, icon: 'X' }
       ];
     }
 
@@ -14573,14 +15260,17 @@
       const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
       if (getPachinkoBalance() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
       try {
-        await persistCoinSpend(cost, `clicker_upgrade_${id}`.slice(0, 80));
+        const res = await fetch(`${API_BASE}/api/game/clicker-upgrade`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ id })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not buy Idler utility');
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
+        applyClickerServerState(data.state);
       } catch (err) {
         showToast(err.message || 'Could not buy upgrade.', 'warning');
         return;
       }
-      state[id] = level + 1;
-      saveClickerUpgradeState(state);
-      renderClickerUpgrades();
       showToast(`${upgrade.name} upgraded.`, 'success');
     }
 
@@ -14624,51 +15314,43 @@
         fetch(`${API_BASE}/api/game/click`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ clicks: 1, power, prestige: meta.prestige, mastery: meta.mastery })
+          body: JSON.stringify({ clicks: 1 })
         }).then(res => res.ok ? res.json() : null).then(data => {
-          if (data?.stats) {
-            clickerClicks = Number(data.stats.clicks) || clickerClicks;
-            if (Number.isFinite(Number(data.new_balance))) {
-              setPachinkoBalance(Number(data.new_balance));
-              if (currentUser) currentUser.balance = Number(data.new_balance);
-              updateStatusBar();
-            }
-            updateClickerUI();
-          }
+          if (data?.state) applyClickerServerState(data.state);
         }).catch(() => {});
       }
     }
 
     async function claimClicker() {
       if (!requireSignedIn('Clicker claims')) return;
-      if (clickerPending < 1) return showToast('No clicker coins to claim yet.', 'warning');
-      const claimed = Math.floor(clickerPending);
+      if (clickerPending < 0.001) return showToast('No Idler coins to claim yet.', 'warning');
+      const claimed = clickerPending;
+      let result = null;
       try {
-        const result = await persistClickerClaim(claimed);
-        clickerPending = Number(result.pending) || 0;
+        result = await persistClickerClaim(claimed);
+        applyClickerServerState(result.state || { ...clickerMetaState(), pending: 0, clicks: clickerClicks, upgrades: clickerUpgradeState() });
       } catch (err) {
         showToast(err.message || 'Could not claim clicker coins.', 'warning');
         return;
       }
       updateClickerUI();
-      showToast(`Claimed ${claimed} clicker coins.`, 'success');
+      showToast(`Claimed ${Number(result.earned || claimed).toFixed(3)} Idler coins.`, 'success');
       confettiBurst();
     }
 
-    function prestigeClicker() {
+    async function prestigeClicker() {
       if (!requireSignedIn('Clicker prestige')) return;
       const meta = clickerMetaState();
       const threshold = clickerPrestigeThreshold();
       if (meta.totalEarned < threshold) return showToast(`Prestige needs ${threshold} lifetime clicker coins.`, 'warning');
-      meta.prestige += 1;
-      meta.totalEarned = 0;
-      clickerPending = 0;
-      clickerClicks = 0;
-      saveClickerUpgradeState({});
-      saveClickerMetaState(meta);
-      updateClickerUI();
-      showToast(`Prestige ${meta.prestige} reached. Production multiplier increased.`, 'success');
-      confettiBurst();
+      try {
+        const res = await fetch(`${API_BASE}/api/game/clicker-prestige`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not prestige');
+        applyClickerServerState(data.state);
+        showToast(`Prestige ${data.state.prestige} reached. Production multiplier increased.`, 'success');
+        confettiBurst();
+      } catch (err) { showToast(err.message || 'Could not prestige Idler.', 'warning'); }
     }
 
     async function buyClickerMastery() {
@@ -14676,16 +15358,16 @@
       const cost = clickerMasteryCost();
       if (getPachinkoBalance() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
       try {
-        await persistCoinSpend(cost, 'clicker_mastery');
+        const res = await fetch(`${API_BASE}/api/game/clicker-mastery`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not buy mastery');
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
+        applyClickerServerState(data.state);
+        showToast(`Mastery ${data.state.mastery} unlocked.`, 'success');
       } catch (err) {
         showToast(err.message || 'Could not buy mastery.', 'warning');
         return;
       }
-      const meta = clickerMetaState();
-      meta.mastery += 1;
-      saveClickerMetaState(meta);
-      updateClickerUI();
-      showToast(`Mastery ${meta.mastery} unlocked.`, 'success');
     }
 
     function poolFeltItemById(id) {
@@ -15681,9 +16363,7 @@
 
     function minesCurrentMultiplier() {
       if (!minesState) return 1;
-      const revealed = minesState.revealed?.size || 0;
-      const mines = minesState.mineCount || 5;
-      return Math.max(1, 1 + revealed * (0.18 + mines * 0.026) + Math.max(0, revealed - 3) * 0.08);
+      return Math.max(1, Number(minesState.multiplier) || 1);
     }
 
     async function startMinesGame() {
@@ -15692,14 +16372,17 @@
       const mineCount = Math.max(1, Math.min(24, Math.floor(Number(document.getElementById('minesCountSelect')?.value) || 5)));
       if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Mines bet.', 'warning');
       try {
-        await persistCoinSpend(bet, 'mines_bet');
+        const res = await fetch(`${API_BASE}/api/game/mines/start`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet, mineCount })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not start Mines');
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
+        minesState = { active: true, sessionId: data.session.id, bet, mineCount, mines: new Set(), revealed: new Set(), multiplier: Number(data.multiplier) || 1 };
       } catch (err) {
         showToast(err.message || 'Could not start Mines.', 'warning');
         return;
       }
-      const mines = new Set();
-      while (mines.size < mineCount) mines.add(Math.floor(Math.random() * 25));
-      minesState = { active: true, bet, mineCount, mines, revealed: new Set() };
       const status = document.getElementById('minesStatus');
       if (status) status.textContent = `Mines armed. Reveal safe tiles or cash out.`;
       updateMinesUI();
@@ -15707,8 +16390,21 @@
 
     async function revealMinesTile(index) {
       if (!minesState?.active || minesState.revealed.has(index)) return;
-      minesState.revealed.add(index);
-      if (minesState.mines.has(index)) {
+      let data;
+      try {
+        const res = await fetch(`${API_BASE}/api/game/mines/reveal`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: minesState.sessionId, index })
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not reveal tile');
+      } catch (err) {
+        showToast(err.message || 'Could not reveal Mines tile.', 'warning');
+        return;
+      }
+      minesState.revealed = new Set((data.revealed || []).map(Number));
+      minesState.multiplier = Number(data.multiplier) || minesState.multiplier;
+      if (data.hit) {
+        minesState.mines = new Set((data.minePositions || []).map(Number));
         minesState.active = false;
         const status = document.getElementById('minesStatus');
         if (status) status.textContent = `Mine hit. Lost ${minesState.bet} coins.`;
@@ -15727,17 +16423,23 @@
       if (!requireSignedIn('Mines')) return;
       if (!minesState?.active || !minesState.revealed.size) return showToast('Reveal at least one safe tile first.', 'warning');
       const payout = Number((minesState.bet * minesCurrentMultiplier()).toFixed(3));
-      minesState.active = false;
+      let data;
       try {
-        await persistArcadeCredit(payout, 'mines_win');
+        const res = await fetch(`${API_BASE}/api/game/mines/cashout`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: minesState.sessionId })
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not cash out Mines');
+        minesState.active = false;
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
       } catch (err) {
         showToast(err.message || 'Could not cash out Mines.', 'warning');
         return;
       }
       const status = document.getElementById('minesStatus');
-      if (status) status.textContent = `Cashed out ${payout} coins.`;
+      if (status) status.textContent = `Cashed out ${Number(data.payout || payout).toFixed(3)} coins.`;
       updateMinesUI();
-      showToast(`Mines paid ${payout} coins.`, 'success');
+      showToast(`Mines paid ${Number(data.payout || payout).toFixed(3)} coins.`, 'success');
       confettiBurst();
     }
 
@@ -15772,26 +16474,33 @@
       const bet = Math.max(0.001, Number(Number(document.getElementById('crashBetAmount')?.value || 0.001).toFixed(3)));
       if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Crash bet.', 'warning');
       try {
-        await persistCoinSpend(bet, 'crash_bet');
+        const res = await fetch(`${API_BASE}/api/game/crash/start`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not start Crash');
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
+        crashState = { active: true, cashed: false, sessionId: data.session.id, bet, multiplier: 1 };
       } catch (err) {
         showToast(err.message || 'Could not start Crash.', 'warning');
         return;
       }
-      crashState = { active: true, cashed: false, bet, multiplier: 1, crashAt: crashPoint(), startedAt: performance.now() };
       const status = document.getElementById('crashStatus');
       if (status) status.textContent = 'Multiplier climbing. Cash out before it crashes.';
       runCrashLoop();
     }
 
     function runCrashLoop() {
-      if (crashAnim) cancelAnimationFrame(crashAnim);
+      if (crashAnim) { cancelAnimationFrame(crashAnim); clearTimeout(crashAnim); }
       const step = async () => {
-        const ok = safeArcadeStep('Crash frame', () => {
-          if (!crashState?.active) return false;
-          const elapsed = (performance.now() - crashState.startedAt) / 1000;
-          crashState.multiplier = Math.floor((1 + elapsed * 0.55 + elapsed * elapsed * 0.08) * 100) / 100;
-          if (crashState.multiplier >= crashState.crashAt) {
-            const crashedAt = crashState.crashAt;
+        if (!crashState?.active) { crashAnim = null; return; }
+        try {
+          const res = await fetch(`${API_BASE}/api/game/crash/${encodeURIComponent(crashState.sessionId)}`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Crash status unavailable');
+          crashState.multiplier = Number(data.multiplier) || crashState.multiplier;
+          if (data.status === 'crashed') {
+            const crashedAt = Number(data.crashPoint || data.multiplier) || 1;
             crashState.active = false;
             const last = document.getElementById('crashLast');
             if (last) last.textContent = `${crashedAt.toFixed(2)}x`;
@@ -15799,37 +16508,43 @@
             if (status) status.textContent = `Crashed at ${crashedAt.toFixed(2)}x.`;
             updateCrashUI();
             showToast('Crash round lost.', 'warning');
-            return false;
+            crashAnim = null;
+            return;
           }
           updateCrashUI();
-          return true;
-        });
-        if (!ok) {
-          crashAnim = null;
-          return;
+        } catch (err) {
+          const status = document.getElementById('crashStatus');
+          if (status) status.textContent = 'Checking authoritative round state...';
         }
-        crashAnim = requestAnimationFrame(step);
+        crashAnim = setTimeout(step, 140);
       };
-      crashAnim = requestAnimationFrame(step);
+      step();
     }
 
     async function cashoutCrash() {
       if (!requireSignedIn('Crash')) return;
       if (!crashState?.active || crashState.cashed) return showToast('No active Crash cashout.', 'warning');
       crashState.cashed = true;
-      crashState.active = false;
-      const payout = Number((crashState.bet * crashState.multiplier).toFixed(3));
+      let data;
       try {
-        await persistArcadeCredit(payout, 'crash_win');
+        const res = await fetch(`${API_BASE}/api/game/crash/cashout`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: crashState.sessionId })
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not cash out Crash');
+        crashState.active = false;
+        crashState.multiplier = Number(data.multiplier) || crashState.multiplier;
+        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
       } catch (err) {
+        crashState.cashed = false;
         showToast(err.message || 'Could not cash out Crash.', 'warning');
         return;
       }
       document.getElementById('crashLast').textContent = `${crashState.multiplier.toFixed(2)}x`;
       const status = document.getElementById('crashStatus');
-      if (status) status.textContent = `Cashed out ${payout} coins at ${crashState.multiplier.toFixed(2)}x.`;
+      if (status) status.textContent = `Cashed out ${Number(data.payout).toFixed(3)} coins at ${crashState.multiplier.toFixed(2)}x.`;
       updateCrashUI();
-      showToast(`Crash paid ${payout} coins.`, 'success');
+      showToast(`Crash paid ${Number(data.payout).toFixed(3)} coins.`, 'success');
       confettiBurst();
     }
 
@@ -15897,6 +16612,14 @@
         renderInventory();
         showToast('Inventory sync finished.', 'success');
       });
+      document.getElementById('openTradeUpContractBtn')?.addEventListener('click', () => openTradeUpContract());
+      document.getElementById('closeTradeUpContract')?.addEventListener('click', closeTradeUpContract);
+      document.getElementById('tradeUpBtn')?.addEventListener('click', submitInventoryTradeUp);
+      document.getElementById('tradeUpConsent')?.addEventListener('change', updateTradeUpBar);
+      document.getElementById('tradeUpSignature')?.addEventListener('input', updateTradeUpBar);
+      document.getElementById('tradeUpContractModal')?.addEventListener('click', event => {
+        if (event.target.id === 'tradeUpContractModal') closeTradeUpContract();
+      });
       document.getElementById('auctionListBtn')?.addEventListener('click', listAuctionItem);
       document.getElementById('buyOrderBtn')?.addEventListener('click', createBuyOrder);
       if (!clickerPassiveTimer) {
@@ -15910,6 +16633,7 @@
             saveClickerMetaState(meta);
             updateClickerUI();
           }
+          if (Date.now() - lastClickerSyncAt > 15000) syncClickerState();
         }, 1000);
       }
       if (!marketCountdownTimer) {
@@ -15922,6 +16646,7 @@
         }, 1000);
       }
       updateClickerUI();
+      syncClickerState();
       updateMinesUI();
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Practice, Bot Match, or Wager Lobby to start Pool.');
@@ -16609,7 +17334,6 @@
     const hideFromLeaderboard = document.getElementById('hideFromLeaderboard');
     const publicProfile = document.getElementById('publicProfile');
     const clearSessionsBtn = document.getElementById('clearSessionsBtn');
-    const refreshB1Btn = document.getElementById('refreshB1Btn');
     const linkCboxBtn = document.getElementById('linkCboxBtn');
     const cboxLinkForm = document.getElementById('cboxLinkForm');
     const verifyCboxBtn = document.getElementById('verifyCboxBtn');
@@ -16638,7 +17362,6 @@
 
     safeOn(adultToggle, 'click', toggleAdultMode);
     safeOn(adultModeSettingBtn, 'click', toggleAdultMode);
-    refreshB1Btn?.addEventListener('click', refreshMyB1Count);
 
     safeOn(ageVerifyBtn, 'click', () => {
       const birthdate = ageBirthdateInput.value;
@@ -16679,6 +17402,7 @@
       loadUserSettings();
       if (getSessionToken()) checkLoginStatus();
       updateSteamUI();
+      enhanceSettingsSections();
       settingsModal.classList.add('active');
     });
 
@@ -16689,6 +17413,10 @@
     safeOn(closeSettings, 'click', closeSettingsModal);
     safeOn(settingsModal, 'click', (e) => {
       if (e.target === settingsModal) closeSettingsModal();
+    });
+    safeOn(document.getElementById('closeAddAccount'), 'click', closeAddAccountModal);
+    safeOn(document.getElementById('addAccountModal'), 'click', (e) => {
+      if (e.target.id === 'addAccountModal') closeAddAccountModal();
     });
 
     safeOn(volumeSliderSetting, 'input', (e) => {
@@ -16743,7 +17471,7 @@
       if (confirm('Clear all active sessions? This will log you out everywhere.')) {
         const token = localStorage.getItem('crabcoin_token');
         if (token) {
-          await fetch(`${API_BASE}/api/logout`, {
+          await fetch(`${API_BASE}/api/logout-all`, {
             method: 'POST',
             credentials: 'include',
             headers: { 'Authorization': `Bearer ${token}` }

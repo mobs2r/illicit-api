@@ -22,3 +22,6 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local database continuation; forkable schema belongs in support/start-up.sql.
+support/continued-development.local.sql

@@ -123,6 +123,13 @@ CREATE TABLE IF NOT EXISTS app_config (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+INSERT INTO app_config (key, value, description)
+VALUES
+  ('b1_classid', '171857344', 'Steam Community :B1: class ID for app 753 context 6'),
+  ('arcade_collection', 'Season 0 Collection', 'Current cosmetic catalog collection')
+ON CONFLICT (key) DO UPDATE
+SET value = EXCLUDED.value, description = EXCLUDED.description, updated_at = now();
+
 CREATE TABLE IF NOT EXISTS "session" (
   sid varchar NOT NULL PRIMARY KEY,
   sess json NOT NULL,
@@ -171,9 +178,60 @@ CREATE TABLE IF NOT EXISTS clicker_stats (
   pending numeric(20,3) NOT NULL DEFAULT 0,
   prestige integer NOT NULL DEFAULT 0,
   mastery integer NOT NULL DEFAULT 0,
+  upgrades jsonb NOT NULL DEFAULT '{}'::jsonb,
+  total_earned numeric(20,3) NOT NULL DEFAULT 0,
+  last_tick_at timestamptz NOT NULL DEFAULT now(),
   last_claim_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE clicker_stats
+  ADD COLUMN IF NOT EXISTS upgrades jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS total_earned numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS last_tick_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS inventory_trade_up_contracts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  signer_username text NOT NULL,
+  input_instance_ids uuid[] NOT NULL,
+  input_snapshot jsonb NOT NULL DEFAULT '[]'::jsonb,
+  output_instance_id uuid,
+  output_snapshot jsonb NOT NULL DEFAULT '{}'::jsonb,
+  accepted_terms_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS arcade_mines_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  bet numeric(20,3) NOT NULL CHECK (bet > 0),
+  mine_count integer NOT NULL CHECK (mine_count BETWEEN 1 AND 24),
+  mine_positions integer[] NOT NULL,
+  revealed_positions integer[] NOT NULL DEFAULT '{}',
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','lost','cashed_out')),
+  payout numeric(20,3) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_mines_player_active
+  ON arcade_mines_sessions (steam_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS arcade_crash_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  bet numeric(20,3) NOT NULL CHECK (bet > 0),
+  crash_point numeric(12,6) NOT NULL CHECK (crash_point >= 1),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','crashed','cashed_out')),
+  cashout_multiplier numeric(12,6),
+  payout numeric(20,3) NOT NULL DEFAULT 0,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_crash_player_active
+  ON arcade_crash_sessions (steam_id, status, started_at DESC);
 
 CREATE TABLE IF NOT EXISTS pool_matches (
   id bigserial PRIMARY KEY,
