@@ -846,7 +846,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS repair_count integer NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS item_quality text NOT NULL DEFAULT 'vintage',
         ADD COLUMN IF NOT EXISTS paint_index integer NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0;
+        ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS acquisition_season text NOT NULL DEFAULT 'Pre-Alpha Artifact';
       UPDATE user_inventory
       SET item_quality = CASE
             WHEN wear_class = 'default' THEN 'default'
@@ -854,9 +855,7 @@ async function ensureArcadeEconomyTables() {
             WHEN item_quality NOT IN ('standard', 'genuine') THEN 'standard'
             ELSE item_quality
           END,
-          acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END,
-          paint_index = CASE WHEN paint_index = 0 THEN 1 + (abs(hashtext(item_id)::bigint) % 999) ELSE paint_index END,
-          paint_seed = CASE WHEN paint_seed = 0 THEN abs(hashtext(instance_id::text)::bigint) % 1000 ELSE paint_seed END;
+          acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END;
       ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_steam_id_item_id_key;
       CREATE TABLE IF NOT EXISTS user_loadout (
         steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -943,6 +942,7 @@ async function ensureArcadeEconomyTables() {
         reward_item_id text,
         reward_quantity integer NOT NULL DEFAULT 0,
         reward_quality text NOT NULL DEFAULT 'genuine',
+        reward_items jsonb NOT NULL DEFAULT '[]'::jsonb,
         per_account_limit integer NOT NULL DEFAULT 1,
         max_redemptions integer,
         starts_at timestamptz,
@@ -951,6 +951,8 @@ async function ensureArcadeEconomyTables() {
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE promo_codes
+        ADD COLUMN IF NOT EXISTS reward_items jsonb NOT NULL DEFAULT '[]'::jsonb;
       CREATE TABLE IF NOT EXISTS promo_code_redemptions (
         code text NOT NULL REFERENCES promo_codes(code) ON DELETE CASCADE,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -966,20 +968,105 @@ async function ensureArcadeEconomyTables() {
           per_account_limit = EXCLUDED.per_account_limit,
           active = true,
           updated_at = now();
+      CREATE TABLE IF NOT EXISTS arcade_seasons (
+        id text PRIMARY KEY,
+        name text NOT NULL,
+        starts_at timestamptz NOT NULL,
+        ends_at timestamptz,
+        active boolean NOT NULL DEFAULT false,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      INSERT INTO arcade_seasons (id, name, starts_at, active)
+      VALUES ('season-0', 'Season 0', TIMESTAMPTZ '2026-06-18 00:00:00-06', true)
+      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, active = true;
+      WITH frozen_catalog AS (
+        SELECT jsonb_agg(item_id ORDER BY ord) AS reward_items
+        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
+      )
+      INSERT INTO promo_codes
+        (code, reward_items, reward_quality, per_account_limit, max_redemptions, metadata)
+      SELECT 'V0-' || upper(substr(md5('crabcoin-season0-vintage-' || series.n), 1, 16)),
+             frozen_catalog.reward_items, 'vintage', 1, 111,
+             jsonb_build_object('campaign', 'Season 0 Catalog Vault', 'catalog_size', jsonb_array_length(frozen_catalog.reward_items), 'code_number', series.n)
+      FROM generate_series(1, 111) AS series(n)
+      CROSS JOIN frozen_catalog
+      ON CONFLICT (code) DO UPDATE SET
+        reward_items = EXCLUDED.reward_items,
+        reward_quality = 'vintage',
+        per_account_limit = 1,
+        max_redemptions = 111,
+        active = true,
+        metadata = EXCLUDED.metadata,
+        updated_at = now();
+      CREATE TABLE IF NOT EXISTS season_arcade_stats (
+        season_id text NOT NULL REFERENCES arcade_seasons(id) ON DELETE CASCADE,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        pachinko_drops bigint NOT NULL DEFAULT 0,
+        pachinko_wagered numeric(20,3) NOT NULL DEFAULT 0,
+        pachinko_winnings numeric(20,3) NOT NULL DEFAULT 0,
+        roulette_bets bigint NOT NULL DEFAULT 0,
+        roulette_wagered numeric(20,3) NOT NULL DEFAULT 0,
+        roulette_winnings numeric(20,3) NOT NULL DEFAULT 0,
+        mines_games bigint NOT NULL DEFAULT 0,
+        mines_wagered numeric(20,3) NOT NULL DEFAULT 0,
+        mines_winnings numeric(20,3) NOT NULL DEFAULT 0,
+        crash_games bigint NOT NULL DEFAULT 0,
+        crash_wagered numeric(20,3) NOT NULL DEFAULT 0,
+        crash_winnings numeric(20,3) NOT NULL DEFAULT 0,
+        pool_games bigint NOT NULL DEFAULT 0,
+        pool_wins bigint NOT NULL DEFAULT 0,
+        pool_wagered numeric(20,3) NOT NULL DEFAULT 0,
+        pool_winnings numeric(20,3) NOT NULL DEFAULT 0,
+        clicker_clicks bigint NOT NULL DEFAULT 0,
+        clicker_claimed numeric(20,3) NOT NULL DEFAULT 0,
+        trade_ups bigint NOT NULL DEFAULT 0,
+        promo_redemptions bigint NOT NULL DEFAULT 0,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (season_id, steam_id)
+      );
+      CREATE TABLE IF NOT EXISTS pachinko_daily_activity (
+        activity_date date PRIMARY KEY,
+        drops bigint NOT NULL DEFAULT 0,
+        wagered numeric(20,3) NOT NULL DEFAULT 0,
+        winnings numeric(20,3) NOT NULL DEFAULT 0,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE INDEX IF NOT EXISTS idx_auction_listings_item_id ON auction_listings(item_id, status, price);
       CREATE INDEX IF NOT EXISTS idx_buy_orders_item_id ON buy_orders(item_id, status, price DESC);
       CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status ON trade_offers(from_user, to_user, status, created_at DESC);
       DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
       INSERT INTO user_inventory
         (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
-         wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id)
+         wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id, acquisition_season)
       SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.updated_at,
              ui.wear_float, ui.wear_class, ui.acquisition_float, ui.repair_count,
-             ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid()
+             ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.acquisition_season
       FROM user_inventory ui
       CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
       WHERE ui.quantity > 1;
       UPDATE user_inventory SET quantity = 1 WHERE quantity > 1;
+      ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_paint_seed_check;
+      UPDATE user_inventory
+      SET paint_index = abs(hashtext(instance_id::text || ':paint')::bigint) % 10000,
+          paint_seed = abs(hashtext(instance_id::text || ':seed')::bigint) % 10000,
+          acquisition_season = 'Pre-Alpha Artifact'
+      WHERE item_quality = 'vintage';
+      ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_paint_seed_check CHECK (paint_seed >= 0 AND paint_seed <= 9999);
+      DO $$
+      DECLARE target record;
+      BEGIN
+        FOR target IN SELECT * FROM (VALUES
+          ('players','balance'), ('transactions','amount'), ('auction_listings','price'),
+          ('buy_orders','price'), ('clicker_stats','pending'), ('pool_matches','stake'),
+          ('pool_matches','reward'), ('promo_codes','reward_coins'), ('lottery_draws','ticket_price'),
+          ('lottery_draws','jackpot'), ('tournaments','prize_pool')
+        ) AS columns_to_convert(table_name, column_name)
+        LOOP
+          IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN
+            EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE numeric(20,3) USING round(%I::numeric, 3)', target.table_name, target.column_name, target.column_name);
+          END IF;
+        END LOOP;
+      END $$;
       CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_instance_id ON user_inventory(instance_id);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
       CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account ON promo_code_redemptions(steam_id, redeemed_at DESC);
@@ -1442,6 +1529,10 @@ const ARCADE_CATALOG = [
   { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
+const TRADE_UP_RARITY_TIERS = new Map([
+  ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
+  ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
+]);
 const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
@@ -2281,17 +2372,13 @@ function isTradeableArcadeItem(itemId) {
 function isItemAllowedForSlot(itemId, slot) {
   const item = getArcadeItem(itemId);
   if (!item) return false;
-  const expectedType = slot === 'cue_ball' ? 'cue_ball' : slot;
-  if (slot === 'cue_ball' && item.type === 'ball') return isPoolCueBallCompatible(item);
-  if (DEFAULT_ARCADE_ITEM_IDS.has(item.id)) return item.type === expectedType;
-  return item.type === expectedType;
+  if (slot === 'ball') return item.type === 'ball' || item.type === 'cue_ball';
+  if (slot === 'cue_ball') return item.type === 'cue_ball';
+  return item.type === slot;
 }
 
 function isPoolCueBallCompatible(item) {
-  if (!item || item.type !== 'ball') return false;
-  if (item.pool === true || item.spinnerOnly === true) return false;
-  if (/^(pool\d+|eightball|prismatic8|nineball)$/i.test(item.id)) return false;
-  return true;
+  return !!item && item.type === 'cue_ball';
 }
 
 function currentWeekNumber(now = new Date()) {
@@ -2406,11 +2493,11 @@ function currentArcadeShopItems(now = new Date()) {
   const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
   const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
   const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-  const daily = seededShuffle(dailyPool, dailySeed).slice(0, 5).map(withMarketSnapshot);
-  const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 6).map(withMarketSnapshot);
+  const daily = seededShuffle(dailyPool, dailySeed).slice(0, 8).map(withMarketSnapshot);
+  const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 10).map(withMarketSnapshot);
   const featured = rotation.mode === 'nightly' ? nightly : daily;
   const featuredIds = new Set([...daily, ...nightly].map(item => item.id));
-  const weekly = seededShuffle(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 4).map(withMarketSnapshot);
+  const weekly = seededShuffle(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 8).map(withMarketSnapshot);
   return {
     mode: rotation.mode,
     featuredItems: featured,
@@ -2429,17 +2516,44 @@ function currentArcadeShopItems(now = new Date()) {
 
 const SHOP_GENUINE_MINT_CHANCE = 0.03;
 
-function inventoryPaintIndex(itemId) {
-  let hash = 2166136261;
-  for (const char of String(itemId || 'item')) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return 1 + ((hash >>> 0) % 999);
+function randomPaintIdentity() {
+  return Math.floor(Math.random() * 10000);
 }
 
 function randomInitialWear() {
   return Number((0.001 + Math.pow(Math.random(), 1.85) * 0.72).toFixed(5));
+}
+
+function normalizeCoinAmount(value, minimum = 0, maximum = 1000000) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return minimum;
+  return Number(Math.max(minimum, Math.min(maximum, amount)).toFixed(3));
+}
+
+const SEASON_STAT_FIELDS = new Set([
+  'pachinko_drops', 'pachinko_wagered', 'pachinko_winnings',
+  'roulette_bets', 'roulette_wagered', 'roulette_winnings',
+  'mines_games', 'mines_wagered', 'mines_winnings',
+  'crash_games', 'crash_wagered', 'crash_winnings',
+  'pool_games', 'pool_wins', 'pool_wagered', 'pool_winnings',
+  'clicker_clicks', 'clicker_claimed', 'trade_ups', 'promo_redemptions'
+]);
+
+async function incrementSeasonStats(db, steamId, changes = {}) {
+  const entries = Object.entries(changes)
+    .filter(([field, value]) => SEASON_STAT_FIELDS.has(field) && Number.isFinite(Number(value)) && Number(value) !== 0);
+  if (!steamId || !entries.length) return;
+  const columns = entries.map(([field]) => field);
+  const values = entries.map(([, value]) => Number(value));
+  const placeholders = values.map((_, index) => `$${index + 3}`);
+  const updates = columns.map(field => `${field} = season_arcade_stats.${field} + EXCLUDED.${field}`);
+  await db.query(
+    `INSERT INTO season_arcade_stats (season_id, steam_id, ${columns.join(', ')})
+     VALUES ($1, $2, ${placeholders.join(', ')})
+     ON CONFLICT (season_id, steam_id) DO UPDATE SET
+       ${updates.join(', ')}, updated_at = now()`,
+    ['season-0', steamId, ...values]
+  );
 }
 
 function inventoryState(row = {}) {
@@ -2452,8 +2566,10 @@ function inventoryState(row = {}) {
     wearClass: row.wear_class || 'vintage',
     repairCount: Math.max(0, Number(row.repair_count) || 0),
     quality: row.item_quality || 'vintage',
-    paintIndex: Math.max(0, Number(row.paint_index) || 0),
-    paintSeed: Math.max(0, Math.min(999, Number(row.paint_seed) || 0))
+    paintIndex: Math.max(0, Math.min(9999, Number(row.paint_index) || 0)),
+    paintSeed: Math.max(0, Math.min(9999, Number(row.paint_seed) || 0)),
+    acquisitionSeason: row.acquisition_season || 'Pre-Alpha Artifact',
+    acquiredAt: row.acquired_at || null
   };
 }
 
@@ -2464,7 +2580,7 @@ async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, 
   if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
   const inv = await client.query(
     `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
-            repair_count, item_quality, paint_index, paint_seed
+            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at
      FROM user_inventory
      WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
        AND ($4::uuid IS NULL OR instance_id = $4::uuid)
@@ -2480,18 +2596,18 @@ async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, 
     const moved = await client.query(
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
-        repair_count, item_quality, paint_index, paint_seed)
-       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+        repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at)
+       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
       [steamId, cleanId, toStatus, source, row.wear_float, row.acquisition_float, row.wear_class,
-        row.repair_count, row.item_quality, row.paint_index, row.paint_seed]
+        row.repair_count, row.item_quality, row.paint_index, row.paint_seed, row.acquisition_season, row.acquired_at]
     );
     return inventoryState(moved.rows[0]);
   }
   const moved = await client.query(
     `UPDATE user_inventory SET status = $2, source = $3, updated_at = NOW()
      WHERE id = $1
-     RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+     RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
     [row.id, toStatus, source]
   );
   return inventoryState(moved.rows[0]);
@@ -2504,7 +2620,7 @@ async function consumeInventoryItem(client, steamId, itemId, status, instanceId 
   if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
   const inv = await client.query(
     `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
-            repair_count, item_quality, paint_index, paint_seed
+            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at
      FROM user_inventory
      WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
        AND ($4::uuid IS NULL OR instance_id = $4::uuid)
@@ -2614,19 +2730,21 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
       ? Number.isFinite(Number(requested.acquisitionFloat)) ? Math.max(0, Math.min(1, Number(requested.acquisitionFloat))) : wearFloat
       : null;
     const paintIndex = Number.isInteger(Number(requested.paintIndex))
-      ? Math.max(1, Math.min(9999, Number(requested.paintIndex)))
-      : inventoryPaintIndex(cleanId);
+      ? Math.max(0, Math.min(9999, Number(requested.paintIndex)))
+      : randomPaintIdentity();
     const paintSeed = Number.isInteger(Number(requested.paintSeed))
-      ? Math.max(0, Math.min(999, Number(requested.paintSeed)))
-      : Math.floor(Math.random() * 1000);
+      ? Math.max(0, Math.min(9999, Number(requested.paintSeed)))
+      : randomPaintIdentity();
     const result = await client.query(
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
-        repair_count, item_quality, paint_index, paint_seed)
-       VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+        repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at)
+       VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10, $11,
+               COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()))
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
       [steamId, cleanId, source, wearFloat, acquisitionFloat, wearClass,
-        Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed]
+        Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed,
+        requested.acquisitionSeason || 'Season 0', requested.instanceId || null, requested.acquiredAt || null]
     );
     granted.push(inventoryState(result.rows[0]));
   }
@@ -4373,6 +4491,34 @@ app.get('/api/public/leaderboard', async (req, res) => {
   }
 });
 
+app.get('/api/public/pachinko-leaderboard', async (req, res) => {
+  setPublicCache(res, 30);
+  if (!dbConnected) return res.json([]);
+  const limit = parseLimit(req.query.limit, 20, 100);
+  try {
+    const result = await pool.query(
+      `SELECT s.steam_id, COALESCE(p.username, 'Anonymous') AS username, p.avatar,
+              s.pachinko_drops, s.pachinko_wagered, s.pachinko_winnings,
+              (s.pachinko_winnings - s.pachinko_wagered) AS profit
+       FROM season_arcade_stats s
+       JOIN players p ON p.steam_id = s.steam_id
+       WHERE s.season_id = 'season-0' AND p.hide_from_leaderboard = false
+       ORDER BY profit DESC, s.pachinko_winnings DESC, s.pachinko_drops DESC
+       LIMIT $1`,
+      [limit]
+    );
+    res.json(result.rows.map(row => ({
+      ...row,
+      pachinko_wagered: Number(row.pachinko_wagered) || 0,
+      pachinko_winnings: Number(row.pachinko_winnings) || 0,
+      profit: Number(row.profit) || 0,
+      pachinko_drops: Number(row.pachinko_drops) || 0
+    })));
+  } catch (err) {
+    res.status(500).json({ error: 'Pachinko leaderboard unavailable' });
+  }
+});
+
 app.get('/api/public/profile/username/:username', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -4432,7 +4578,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows] = await Promise.all([
       optionalRows('inventory', `
         SELECT instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-               wear_class, repair_count, item_quality, paint_index, paint_seed, acquired_at, updated_at
+               wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at
         FROM user_inventory
         WHERE steam_id = $1 AND status = 'active' AND quantity > 0
         ORDER BY updated_at DESC
@@ -4455,7 +4601,19 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           COALESCE((SELECT prestige FROM clicker_stats WHERE steam_id = $1), 0) AS idler_prestige,
           COALESCE((SELECT mastery FROM clicker_stats WHERE steam_id = $1), 0) AS idler_mastery,
           COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1), 0) AS pool_games,
-          COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins
+          COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins,
+          COALESCE((SELECT pachinko_drops FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_drops,
+          COALESCE((SELECT pachinko_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_wagered,
+          COALESCE((SELECT pachinko_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_winnings,
+          COALESCE((SELECT roulette_bets FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_roulette_bets,
+          COALESCE((SELECT roulette_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_roulette_wagered,
+          COALESCE((SELECT roulette_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_roulette_winnings,
+          COALESCE((SELECT mines_games FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_mines_games,
+          COALESCE((SELECT mines_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_mines_winnings,
+          COALESCE((SELECT crash_games FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_crash_games,
+          COALESCE((SELECT crash_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_crash_winnings,
+          COALESCE((SELECT trade_ups FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_trade_ups,
+          COALESCE((SELECT promo_redemptions FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_promo_redemptions
         FROM players p
         WHERE p.steam_id = $1
       `, [steamId], [{
@@ -4747,7 +4905,7 @@ app.post('/api/game/deduct-coins', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const amount = Number(req.body.amount);
+  const amount = normalizeCoinAmount(req.body.amount, 0.001);
   const reason = String(req.body.reason || 'game_bet').slice(0, 80);
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: 'Invalid amount' });
   
@@ -4762,6 +4920,9 @@ app.post('/api/game/deduct-coins', async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
     if (reason === 'mines_bet' || reason === 'crash_bet') {
       await applyEquippedWear(client, steamId, ['felt'], 0.0015);
+      await incrementSeasonStats(client, steamId, reason === 'mines_bet'
+        ? { mines_games: 1, mines_wagered: amount }
+        : { crash_games: 1, crash_wagered: amount });
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -4843,8 +5004,8 @@ app.post('/api/game/send', async (req, res) => {
   if (!senderSteamId) return res.status(401).json({ error: 'Invalid token' });
   
   const recipientInput = String(req.body.username || req.body.recipientUsername || req.body.recipientSteamId || '').trim();
-  const amount = Math.round(Number(req.body.amount) * 100) / 100;
-  if (!recipientInput || !Number.isFinite(amount) || amount < 0.01 || amount > 1000000) {
+  const amount = normalizeCoinAmount(req.body.amount, 0.001);
+  if (!recipientInput || !Number.isFinite(Number(req.body.amount)) || amount < 0.001 || amount > 1000000) {
     return res.status(400).json({ error: 'Invalid username or amount' });
   }
   
@@ -5059,6 +5220,7 @@ app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'debt_clicker']);
     await client.query('UPDATE clicker_stats SET pending = 0, last_claim_at = NOW(), updated_at = NOW() WHERE steam_id = $1', [req.steamId]);
+    await incrementSeasonStats(client, req.steamId, { clicker_claimed: boostedEarned });
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -5098,6 +5260,7 @@ app.post('/api/game/click', requireUser, async (req, res) => {
     const newBalance = (parseFloat(player.balance) || 0) + boostedEarned;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'clicker_click']);
+    await incrementSeasonStats(client, req.steamId, { clicker_clicks: clicks });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     res.json({
@@ -5119,7 +5282,7 @@ app.post('/api/game/click', requireUser, async (req, res) => {
 
 app.post('/api/game/arcade-credit', requireUser, async (req, res) => {
   setNoStore(res);
-  const amount = Math.max(1, Math.min(1000000, Math.floor(Number(req.body.amount) || 0)));
+  const amount = normalizeCoinAmount(req.body.amount, 0.001);
   const reason = String(req.body.reason || '').slice(0, 80);
   const allowedReasons = new Set(['mines_win', 'crash_win']);
   if (!allowedReasons.has(reason) || !amount) return res.status(400).json({ error: 'Invalid arcade payout' });
@@ -5127,6 +5290,9 @@ app.post('/api/game/arcade-credit', requireUser, async (req, res) => {
   try {
     const result = await creditPlayerBalance(req.steamId, amount, reason);
     if (!result) return res.status(500).json({ error: 'Payout failed' });
+    await incrementSeasonStats(pool, req.steamId, reason === 'mines_win'
+      ? { mines_winnings: result.amount }
+      : { crash_winnings: result.amount });
     res.json({ success: true, amount: result.amount, new_balance: result.newBalance, b1_bonus_percent: result.b1Bonus?.bonusPercent || 0 });
   } catch (err) {
     res.status(500).json({ error: 'Payout failed' });
@@ -5138,8 +5304,8 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
   const won = !!req.body.won;
   const mode = String(req.body.mode || '8-ball').replace(/[^a-zA-Z0-9 -]/g, '').slice(0, 20) || '8-ball';
   const opponent = String(req.body.opponent || 'practice').replace(/[^\w: -]/g, '').slice(0, 80);
-  const stake = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.stake) || 0)));
-  const reward = won ? Math.max(0, Math.min(1000000, Math.floor(Number(req.body.reward) || 0))) : 0;
+  const stake = normalizeCoinAmount(req.body.stake, 0);
+  const reward = won ? normalizeCoinAmount(req.body.reward, 0) : 0;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -5157,6 +5323,12 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedReward, 'pool_win']);
     }
     await applyEquippedWear(client, req.steamId, ['cue', 'cue_ball', 'felt'], 0.004);
+    await incrementSeasonStats(client, req.steamId, {
+      pool_games: 1,
+      pool_wins: won ? 1 : 0,
+      pool_wagered: stake,
+      pool_winnings: boostedReward
+    });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(req.steamId);
@@ -5228,7 +5400,7 @@ app.get('/api/inventory', async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-             wear_class, repair_count, item_quality, paint_index, paint_seed, acquired_at, updated_at
+             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at
       FROM user_inventory
       WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
       ORDER BY acquired_at DESC
@@ -5388,6 +5560,111 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
   }
 });
 
+function tradeUpCondition(row) {
+  const quality = row.item_quality || 'standard';
+  if (quality === 'vintage') return 'Vintage';
+  if (quality === 'genuine') return 'Genuine';
+  const value = Math.max(0, Math.min(1, Number(row.wear_float) || 0));
+  if (value >= 1) return 'Broken';
+  if ((Number(row.repair_count) || 0) > 0 && value < 0.15) return 'Refurbished';
+  if (value < 0.07) return 'Factory New';
+  if (value < 0.15) return 'Minimal Wear';
+  if (value < 0.38) return 'Field Tested';
+  if (value < 0.45) return 'Well Worn';
+  return 'Battle Scarred';
+}
+
+function randomFloatForCondition(condition) {
+  const ranges = {
+    'Factory New': [0.001, 0.06999],
+    'Refurbished': [0.06, 0.06999],
+    'Minimal Wear': [0.07, 0.14999],
+    'Field Tested': [0.15, 0.37999],
+    'Well Worn': [0.38, 0.44999],
+    'Battle Scarred': [0.45, 0.99999],
+    Broken: [1, 1]
+  };
+  const [minimum, maximum] = ranges[condition] || ranges['Field Tested'];
+  return Number((minimum + Math.random() * (maximum - minimum)).toFixed(5));
+}
+
+app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
+  setNoStore(res);
+  const instanceIds = [...new Set((Array.isArray(req.body.instanceIds) ? req.body.instanceIds : [])
+    .map(cleanAuctionId).filter(Boolean))];
+  if (instanceIds.length !== 5) return res.status(400).json({ error: 'Select exactly five unique inventory items' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [`trade-up:${req.steamId}`]);
+    if (!lock.rows[0]?.locked) throw new Error('A trade-up is already in progress');
+    const inventory = await client.query(
+      `SELECT id, instance_id, item_id, wear_float, acquisition_float, wear_class,
+              repair_count, item_quality, paint_index, paint_seed
+       FROM user_inventory
+       WHERE steam_id = $1 AND status = 'active' AND quantity = 1
+         AND instance_id = ANY($2::uuid[])
+       FOR UPDATE`,
+      [req.steamId, instanceIds]
+    );
+    if (inventory.rows.length !== 5) throw new Error('One or more selected items are no longer available');
+    const items = inventory.rows.map(row => getArcadeItem(row.item_id));
+    if (items.some((item, index) => !item || item.type === 'utility' || !isTradeableArcadeItem(inventory.rows[index].item_id))) {
+      throw new Error('Defaults, utilities, and non-tradeable items cannot be traded up');
+    }
+    const tiers = items.map(item => TRADE_UP_RARITY_TIERS.get(item.rarity));
+    if (tiers.some(tier => !Number.isInteger(tier)) || !tiers.every(tier => tier === tiers[0])) {
+      throw new Error('All five items must share the same rarity tier');
+    }
+    const nextTier = [...TRADE_UP_RARITY_TIERS.values()].filter(tier => tier > tiers[0]).sort((a, b) => a - b)[0];
+    if (!Number.isInteger(nextTier)) throw new Error('Twilight items are already the highest trade-up tier');
+    const candidates = ARCADE_CATALOG.filter(item =>
+      TRADE_UP_RARITY_TIERS.get(item.rarity) === nextTier
+      && item.type !== 'utility'
+      && isTradeableArcadeItem(item.id)
+    );
+    if (!candidates.length) throw new Error('No catalog item exists in the next rarity tier');
+    const outputItem = candidates[Math.floor(Math.random() * candidates.length)];
+    const conditions = inventory.rows.map(tradeUpCondition);
+    const allSameCondition = conditions.every(condition => condition === conditions[0]);
+    const allVintage = inventory.rows.every(row => row.item_quality === 'vintage');
+    const allGenuine = inventory.rows.every(row => row.item_quality === 'genuine');
+    const outputQuality = allVintage ? 'vintage' : allGenuine ? 'genuine' : 'standard';
+    let outputFloat = 0;
+    let repairCount = 0;
+    if (outputQuality === 'standard') {
+      if (allSameCondition && !['Vintage', 'Genuine'].includes(conditions[0])) {
+        outputFloat = randomFloatForCondition(conditions[0]);
+        repairCount = conditions[0] === 'Refurbished' ? 1 : 0;
+      } else {
+        const floats = inventory.rows.map(row => ['vintage', 'genuine'].includes(row.item_quality)
+          ? Math.max(0, Math.min(1, Number(row.acquisition_float) || 0))
+          : Math.max(0, Math.min(1, Number(row.wear_float) || 0)));
+        const average = floats.reduce((sum, value) => sum + value, 0) / floats.length;
+        const spread = Math.max(...floats) - Math.min(...floats);
+        outputFloat = Number(Math.max(0.001, Math.min(1, average + Math.random() * spread * 0.2)).toFixed(5));
+      }
+    }
+    await client.query('DELETE FROM user_inventory WHERE id = ANY($1::bigint[])', [inventory.rows.map(row => row.id)]);
+    const [output] = await grantInventoryItem(client, req.steamId, outputItem.id, 1, 'inventory_trade_up', {
+      quality: outputQuality,
+      wearFloat: outputFloat,
+      acquisitionFloat: outputFloat,
+      repairCount
+    });
+    await incrementSeasonStats(client, req.steamId, { trade_ups: 1 });
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, item: outputItem, instance: output, consumed: instanceIds, inputConditions: conditions });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    const status = /already in progress/i.test(err.message) ? 409 : 400;
+    res.status(status).json({ error: err.message || 'Trade-up failed' });
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/promos/redemptions', requireUser, async (req, res) => {
   setNoStore(res);
   try {
@@ -5434,13 +5711,27 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
     const rewardCoins = Math.max(0, Number(promo.reward_coins) || 0);
     const rewardItemId = promo.reward_item_id ? cleanItemId(promo.reward_item_id) : null;
     const rewardQuantity = rewardItemId ? Math.max(1, Math.min(100, Number(promo.reward_quantity) || 1)) : 0;
-    if (!rewardCoins && !rewardItemId) throw new Error('Promo code has no configured reward');
+    const rewardQuality = ['standard', 'genuine', 'vintage'].includes(promo.reward_quality) ? promo.reward_quality : 'genuine';
+    const configuredBundle = Array.isArray(promo.reward_items) ? promo.reward_items : [];
+    const rewardItems = configuredBundle.map((entry) => {
+      const itemId = cleanItemId(typeof entry === 'string' ? entry : entry?.itemId || entry?.id);
+      return itemId ? {
+        itemId,
+        quantity: Math.max(1, Math.min(10, Number(entry?.quantity) || 1)),
+        quality: ['standard', 'genuine', 'vintage'].includes(entry?.quality) ? entry.quality : rewardQuality
+      } : null;
+    }).filter(Boolean).slice(0, 150);
+    if (!rewardCoins && !rewardItemId && !rewardItems.length) throw new Error('Promo code has no configured reward');
     if (rewardItemId && !getArcadeItem(rewardItemId)) throw new Error('Promo item is not in the Arcade catalog');
+    if (rewardItems.some(reward => !getArcadeItem(reward.itemId) || DEFAULT_ARCADE_ITEM_IDS.has(reward.itemId))) {
+      throw new Error('Promo bundle contains an unavailable Arcade item');
+    }
     const rewardSnapshot = {
       coins: rewardCoins,
       itemId: rewardItemId,
       quantity: rewardQuantity,
-      quality: rewardItemId ? 'genuine' : null
+      quality: rewardItemId ? rewardQuality : null,
+      items: rewardItems
     };
     await client.query(
       `INSERT INTO promo_code_redemptions (code, steam_id, redemption_number, reward_snapshot)
@@ -5459,8 +5750,13 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
     }
     let grantedItems = [];
     if (rewardItemId) {
-      grantedItems = await grantInventoryItem(client, req.steamId, rewardItemId, rewardQuantity, `promo:${code}`, { quality: 'genuine' });
+      grantedItems = await grantInventoryItem(client, req.steamId, rewardItemId, rewardQuantity, `promo:${code}`, { quality: rewardQuality });
     }
+    for (const reward of rewardItems) {
+      const granted = await grantInventoryItem(client, req.steamId, reward.itemId, reward.quantity, `promo:${code}`, { quality: reward.quality });
+      grantedItems.push(...granted.map(instance => ({ ...instance, itemId: reward.itemId })));
+    }
+    await incrementSeasonStats(client, req.steamId, { promo_redemptions: 1 });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(req.steamId);
@@ -5468,7 +5764,7 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     const busy = /already in progress/i.test(err.message);
-    const knownError = busy || /not found|inactive|expired|not active yet|already redeemed|limit reached|no configured reward|not in the Arcade catalog/i.test(err.message);
+    const knownError = busy || /not found|inactive|expired|not active yet|already redeemed|limit reached|no configured reward|not in the Arcade catalog|bundle contains/i.test(err.message);
     res.status(busy ? 409 : knownError ? 400 : 500).json({ error: knownError ? err.message : 'Promo redemption failed' });
   } finally {
     client.release();
@@ -5510,12 +5806,12 @@ app.get('/api/auction', async (req, res) => {
 app.post('/api/auction/list', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
-  const price = Math.floor(Number(req.body.price));
+  const price = normalizeCoinAmount(req.body.price, 0.001);
   const inventoryInstanceId = req.body.inventoryInstanceId ? cleanAuctionId(req.body.inventoryInstanceId) : null;
   if (req.body.inventoryInstanceId && !inventoryInstanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
   if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be listed' });
-  const fee = Math.max(1, Math.ceil(price * 0.05));
+  const fee = normalizeCoinAmount(price * 0.05, 0.001);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -5599,7 +5895,7 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
 app.post('/api/auction/buy-order', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
-  const price = Math.floor(Number(req.body.price));
+  const price = normalizeCoinAmount(req.body.price, 0.001);
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
   if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be ordered' });
   const client = await pool.connect();
@@ -6337,13 +6633,28 @@ const PACHINKO_PIN_ROW_GAP = 25;
 const PACHINKO_SLOT_LEFT = 10;
 const PACHINKO_SLOT_RIGHT = 10;
 const PACHINKO_SLOT_VALUES = [560, 0, 210, 135, 90, 90, 135, 210, 0, 560];
-const PACHINKO_GRAVITY = 0.17;
+const PACHINKO_GRAVITY = 0.145;
 const PACHINKO_DRAG_X = 0.996;
 const PACHINKO_DRAG_Y = 0.9995;
-const PACHINKO_RESTITUTION = 0.34;
-const PACHINKO_COLLISION_JITTER = 0.03;
+const PACHINKO_RESTITUTION = 0.29;
+const PACHINKO_COLLISION_JITTER = 0.008;
 const pachinkoClients = new Set();
 const pachinkoBalls = new Map();
+const pachinkoFeed = [];
+let pachinkoDailyState = { date: null, drops: 0, wagered: 0, winnings: 0 };
+setTimeout(async () => {
+  try {
+    const current = await pool.query('SELECT activity_date, drops, wagered, winnings FROM pachinko_daily_activity WHERE activity_date = CURRENT_DATE');
+    if (current.rows[0]) pachinkoDailyState = {
+      date: current.rows[0].activity_date,
+      drops: Number(current.rows[0].drops) || 0,
+      wagered: Number(current.rows[0].wagered) || 0,
+      winnings: Number(current.rows[0].winnings) || 0
+    };
+  } catch (err) {
+    console.warn('Pachinko daily activity preload skipped:', err.message);
+  }
+}, 1500).unref?.();
 let pachinkoBallSeq = 1;
 const PACHINKO_SERVER_TICK_MS = 1000 / 60;
 const PACHINKO_SNAPSHOT_MS = 50;
@@ -6451,7 +6762,9 @@ function pachinkoSnapshot() {
       r: ball.r,
       rot: Number((ball.rot || 0).toFixed(3))
     })),
-    viewers: pachinkoClients.size
+    viewers: pachinkoClients.size,
+    daily: pachinkoDailyState,
+    feed: pachinkoFeed.slice(0, 18)
   };
 }
 
@@ -6477,6 +6790,22 @@ async function awardPachinkoScore(steamId, score, options = {}) {
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, boostedScore, 'pachinko_win']);
       await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, boostedScore]);
     }
+    await incrementSeasonStats(client, steamId, { pachinko_winnings: boostedScore });
+    const daily = await client.query(
+      `INSERT INTO pachinko_daily_activity (activity_date, winnings)
+       VALUES (CURRENT_DATE, $1)
+       ON CONFLICT (activity_date) DO UPDATE SET
+         winnings = pachinko_daily_activity.winnings + EXCLUDED.winnings,
+         updated_at = now()
+       RETURNING activity_date, drops, wagered, winnings`,
+      [boostedScore]
+    );
+    pachinkoDailyState = {
+      date: daily.rows[0]?.activity_date,
+      drops: Number(daily.rows[0]?.drops) || 0,
+      wagered: Number(daily.rows[0]?.wagered) || 0,
+      winnings: Number(daily.rows[0]?.winnings) || 0
+    };
     await applyInventoryWear(client, steamId, options.itemIds || [], 0.0025);
     if (options.repairKitAwarded) {
       await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
@@ -6493,7 +6822,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
   }
 }
 
-async function deductPachinkoBet(steamId, amount) {
+async function deductPachinkoBet(steamId, amount, drops = 1) {
   if (!dbConnected) throw new Error('Database not connected');
   const client = await pool.connect();
   try {
@@ -6506,6 +6835,23 @@ async function deductPachinkoBet(steamId, amount) {
     const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, 'pachinko_bet']);
+    await incrementSeasonStats(client, steamId, { pachinko_drops: drops, pachinko_wagered: amount });
+    const daily = await client.query(
+      `INSERT INTO pachinko_daily_activity (activity_date, drops, wagered)
+       VALUES (CURRENT_DATE, $1, $2)
+       ON CONFLICT (activity_date) DO UPDATE SET
+         drops = pachinko_daily_activity.drops + EXCLUDED.drops,
+         wagered = pachinko_daily_activity.wagered + EXCLUDED.wagered,
+         updated_at = now()
+       RETURNING activity_date, drops, wagered, winnings`,
+      [drops, amount]
+    );
+    pachinkoDailyState = {
+      date: daily.rows[0]?.activity_date,
+      drops: Number(daily.rows[0]?.drops) || 0,
+      wagered: Number(daily.rows[0]?.wagered) || 0,
+      winnings: Number(daily.rows[0]?.winnings) || 0
+    };
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     return newBalance;
@@ -6609,13 +6955,14 @@ async function placeRouletteBet(ws, data) {
   if (!validKinds.includes(kind) || (kind === 'number' && (!Number.isInteger(value) || value < 0 || value > 36))) {
     return ws.send(JSON.stringify({ type: 'roulette_error', error: 'Invalid roulette bet.' }));
   }
-  const amount = Math.max(1, Math.min(1000000, Math.floor(Number(data.amount) || 1)));
+  const amount = normalizeCoinAmount(data.amount, 0.001);
   const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
   const ownsBall = await validateOwnedCosmetic(ws.steamId, itemId, 'ball');
   if (!ownsBall) return ws.send(JSON.stringify({ type: 'roulette_error', error: 'You do not own that equipped ball.' }));
   let newBalance;
   try {
     newBalance = await debitPlayerBalance(ws.steamId, amount, 'roulette_bet');
+    await incrementSeasonStats(pool, ws.steamId, { roulette_bets: 1, roulette_wagered: amount });
   } catch (err) {
     return ws.send(JSON.stringify({ type: 'roulette_error', error: err.message === 'Insufficient balance' ? 'Insufficient balance' : 'Could not place roulette bet.' }));
   }
@@ -6641,7 +6988,7 @@ async function createPachinkoBall(ws, data) {
     sendError('Sign in before dropping synced balls.');
     return;
   }
-  const bet = Math.max(1, Math.min(1000000, Math.floor(Number(data.bet) || 1)));
+  const bet = normalizeCoinAmount(data.bet, 0.001);
   const count = Math.max(1, Math.min(25, Math.floor(Number(data.count) || 1)));
   const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
   const trailName = cleanItemId(data.trailName || 'none') || 'none';
@@ -6665,18 +7012,36 @@ async function createPachinkoBall(ws, data) {
   const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
   let newBalance;
   try {
-    newBalance = await deductPachinkoBet(ws.steamId, bet * count);
+    newBalance = await deductPachinkoBet(ws.steamId, normalizeCoinAmount(bet * count), count);
   } catch (err) {
     sendError(err.message === 'Insufficient balance' ? 'Insufficient balance' : 'Could not place bet');
     return;
   }
 
   const ownerName = String(data.ownerName || ws.steamId).slice(0, 80);
+  const batchId = `pf-${Date.now().toString(36)}-${pachinkoBallSeq}`;
+  pachinkoFeed.unshift({
+    id: batchId,
+    owner: ws.steamId,
+    ownerName,
+    itemId,
+    quality: cosmetic.quality,
+    paintIndex: cosmetic.paintIndex,
+    paintSeed: cosmetic.paintSeed,
+    count,
+    bet,
+    totalBet: normalizeCoinAmount(bet * count),
+    winnings: 0,
+    settled: 0,
+    createdAt: Date.now()
+  });
+  if (pachinkoFeed.length > 30) pachinkoFeed.length = 30;
 
   for (let i = 0; i < count; i++) {
     const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
     const clientId = clientIds[i] || null;
-    const spawnX = PACHINKO_WIDTH / 2;
+    const lane = hashPachinkoSeed(clientId || id) % 3;
+    const spawnX = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
     pachinkoBalls.set(id, {
       id,
       clientId,
@@ -6689,11 +7054,12 @@ async function createPachinkoBall(ws, data) {
       quality: cosmetic.quality,
       paintIndex: cosmetic.paintIndex,
       paintSeed: cosmetic.paintSeed,
+      batchId,
       bet,
       x: spawnX,
-      y: 16 - i * (PACHINKO_BALL_RADIUS * 2 + 4),
+      y: 12 - i * 2.5,
       vx: 0,
-      vy: 0.24,
+      vy: 0.18,
       r: PACHINKO_BALL_RADIUS,
       rot: 0,
       randomState: hashPachinkoSeed(clientId || id),
@@ -6716,7 +7082,7 @@ async function createPachinkoBall(ws, data) {
     clientIds,
     new_balance: newBalance
   }));
-  broadcastPachinko({ type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName });
+  broadcastPachinko({ type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName, batchId, bet, daily: pachinkoDailyState });
   broadcastPachinko(pachinkoSnapshot());
 }
 
@@ -6775,21 +7141,22 @@ function stepPachinkoServer() {
     if (!Number.isFinite(ball.maxY) || ball.y > ball.maxY + 1) {
       ball.maxY = ball.y;
       ball.lastProgressAt = now;
-    } else if (now - (ball.lastProgressAt || now) > 800 && ball.y < PACHINKO_HEIGHT - 80) {
-      const direction = pachinkoRandom(ball) < 0.5 ? -1 : 1;
-      ball.vx += direction * 0.16;
-      ball.vy = Math.max(0.8, Math.abs(ball.vy) + 0.16);
+    } else if (now - (ball.lastProgressAt || now) > 1200 && ball.y < PACHINKO_HEIGHT - 80) {
+      const direction = ball.x < PACHINKO_WIDTH / 2 ? 1 : -1;
+      ball.vx += direction * 0.055;
+      ball.vy = Math.max(0.58, Math.abs(ball.vy) + 0.08);
       ball.lastProgressAt = now;
     }
 
     if (!ball.scored && ball.y > PACHINKO_HEIGHT - 48) {
       const slot = pachinkoSlotFromX(ball.x);
-      const slotPoints = Math.floor(PACHINKO_SLOT_VALUES[slot] * Math.max(1, ball.bet || 1) / 100);
+      const slotPoints = normalizeCoinAmount(PACHINKO_SLOT_VALUES[slot] * Math.max(0.001, ball.bet || 0.001) / 100);
       ball.scored = true;
       awards.push({
         id,
         clientId: ball.clientId,
         steamId: ball.owner,
+        batchId: ball.batchId,
         score: slotPoints,
         slot,
         itemIds: [ball.itemId, ball.trailName],
@@ -6807,6 +7174,11 @@ function stepPachinkoServer() {
 async function settlePachinkoAwards(awards) {
   await Promise.all(awards.map(async award => {
     const result = await awardPachinkoScore(award.steamId, award.score, award);
+    const feedEntry = pachinkoFeed.find(entry => entry.id === award.batchId);
+    if (feedEntry) {
+      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score || award.score));
+      feedEntry.settled += 1;
+    }
     broadcastPachinko({
       type: 'pachinko_score',
       ballId: award.id,
@@ -6820,6 +7192,7 @@ async function settlePachinkoAwards(awards) {
       b1_bonus_percent: result?.b1Bonus?.bonusPercent || 0,
       repair_kit_awarded: result?.repairKitAwarded === true
     });
+    if (feedEntry) broadcastPachinko({ type: 'pachinko_feed', feed: pachinkoFeed.slice(0, 18), daily: pachinkoDailyState });
   }));
 }
 
@@ -6860,6 +7233,7 @@ setInterval(async () => {
     const multiplier = rouletteBetWins(bet, result);
     if (multiplier > 0) {
       const paid = await creditPlayerBalance(bet.steamId, bet.amount * multiplier, 'roulette_win');
+      await incrementSeasonStats(pool, bet.steamId, { roulette_winnings: paid?.amount || bet.amount * multiplier });
       payouts.push({
         steamId: bet.steamId,
         player: bet.ownerName,
