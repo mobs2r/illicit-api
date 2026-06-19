@@ -615,12 +615,18 @@ async function prepareAuthSchema() {
       game_id text NOT NULL,
       steam_app_id text NOT NULL,
       chaster_lock_id text,
+      chaster_required boolean NOT NULL DEFAULT true,
       cs2_share_code_cipher text,
       pishock_zeus_enabled boolean NOT NULL DEFAULT false,
       lovense_enabled boolean NOT NULL DEFAULT false,
       updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (account_id, game_id)
     );
+    ALTER TABLE locked_launch_configs
+      ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true;
+    UPDATE locked_launch_configs
+      SET chaster_required = false
+      WHERE chaster_lock_id IS NULL AND updated_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
     CREATE TABLE IF NOT EXISTS locked_launch_sessions (
       id text PRIMARY KEY,
       account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -635,10 +641,19 @@ async function prepareAuthSchema() {
     ALTER TABLE locked_launch_sessions
       ADD COLUMN IF NOT EXISTS duration_seconds integer NOT NULL DEFAULT 1800,
       ADD COLUMN IF NOT EXISTS ends_at timestamptz,
+      ADD COLUMN IF NOT EXISTS requested_ends_at timestamptz,
+      ADD COLUMN IF NOT EXISTS chaster_ends_at timestamptz,
+      ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS last_sync_at timestamptz,
       ADD COLUMN IF NOT EXISTS remote_status text,
+      ADD COLUMN IF NOT EXISTS sync_state text NOT NULL DEFAULT 'local',
+      ADD COLUMN IF NOT EXISTS last_sync_error text,
+      ADD COLUMN IF NOT EXISTS sync_failures integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS bridge_token_hash text,
       ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+    UPDATE locked_launch_sessions
+      SET chaster_required = false
+      WHERE chaster_lock_id IS NULL AND created_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
     CREATE TABLE IF NOT EXISTS locked_launch_events (
       id bigserial PRIMARY KEY,
       session_id text NOT NULL REFERENCES locked_launch_sessions(id) ON DELETE CASCADE,
@@ -775,12 +790,18 @@ async function ensureArcadeEconomyTables() {
         game_id text NOT NULL,
         steam_app_id text NOT NULL,
         chaster_lock_id text,
+        chaster_required boolean NOT NULL DEFAULT true,
         cs2_share_code_cipher text,
         pishock_zeus_enabled boolean NOT NULL DEFAULT false,
         lovense_enabled boolean NOT NULL DEFAULT false,
         updated_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (account_id, game_id)
       );
+      ALTER TABLE locked_launch_configs
+        ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true;
+      UPDATE locked_launch_configs
+        SET chaster_required = false
+        WHERE chaster_lock_id IS NULL AND updated_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
       CREATE TABLE IF NOT EXISTS locked_launch_sessions (
         id text PRIMARY KEY,
         account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -795,10 +816,19 @@ async function ensureArcadeEconomyTables() {
       ALTER TABLE locked_launch_sessions
         ADD COLUMN IF NOT EXISTS duration_seconds integer NOT NULL DEFAULT 1800,
         ADD COLUMN IF NOT EXISTS ends_at timestamptz,
+        ADD COLUMN IF NOT EXISTS requested_ends_at timestamptz,
+        ADD COLUMN IF NOT EXISTS chaster_ends_at timestamptz,
+        ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS last_sync_at timestamptz,
         ADD COLUMN IF NOT EXISTS remote_status text,
+        ADD COLUMN IF NOT EXISTS sync_state text NOT NULL DEFAULT 'local',
+        ADD COLUMN IF NOT EXISTS last_sync_error text,
+        ADD COLUMN IF NOT EXISTS sync_failures integer NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS bridge_token_hash text,
         ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+      UPDATE locked_launch_sessions
+        SET chaster_required = false
+        WHERE chaster_lock_id IS NULL AND created_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
       CREATE TABLE IF NOT EXISTS locked_launch_events (
         id bigserial PRIMARY KEY,
         session_id text NOT NULL REFERENCES locked_launch_sessions(id) ON DELETE CASCADE,
@@ -1361,7 +1391,9 @@ const DIRECT_OAUTH_PROVIDERS = {
     authorizationUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/auth',
     tokenUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/token',
     userInfoUrl: 'https://sso.chaster.app/auth/realms/app/protocol/openid-connect/userinfo',
-    scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder'
+    // Read-only session verification needs personal locks, not keyholder control.
+    scope: CHASTER_OAUTH_SCOPE || 'profile locks',
+    pkce: true
   },
   reddit: {
     clientId: REDDIT_CLIENT_ID,
@@ -1629,6 +1661,44 @@ function sanitizeProfileUrl(value) {
   }
 }
 
+async function allowsAdultPublicConnections(req) {
+  if (!wantsAdultPublicConnections(req)) return false;
+  const token = getBearerToken(req);
+  if (!token) return false;
+  const accountId = await getUserFromToken(token);
+  return accountHasAdultAccess(accountId);
+}
+
+function adultBirthdateIs18(value, now = new Date()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const birthdate = new Date(Date.UTC(year, month - 1, day));
+  if (birthdate.getUTCFullYear() !== year || birthdate.getUTCMonth() !== month - 1 || birthdate.getUTCDate() !== day) return false;
+  const regina = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Regina', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now).reduce((parts, part) => {
+    if (part.type !== 'literal') parts[part.type] = Number(part.value);
+    return parts;
+  }, {});
+  let age = regina.year - year;
+  if (regina.month < month || (regina.month === month && regina.day < day)) age -= 1;
+  return age >= 18 && age < 130;
+}
+
+async function accountHasAdultAccess(accountId, db = pool) {
+  if (!accountId) return false;
+  try {
+    const result = await db.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [accountId]);
+    const settings = result.rows[0]?.settings || {};
+    return adultBirthdateIs18(settings.adultBirthdate) && settings.adultBlocked !== true;
+  } catch (err) {
+    return false;
+  }
+}
+
 function sanitizeUserSettings(value) {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const settings = {};
@@ -1637,9 +1707,6 @@ function sanitizeUserSettings(value) {
     'publicProfile',
     'publicInventory',
     'publicActivity',
-    'adultVerified',
-    'adultMode',
-    'adultBlocked',
     'displayBirthday',
     'cboxLinked',
     'soundEnabled'
@@ -1661,6 +1728,10 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
+    const adultAllowed = adultBirthdateIs18(settings.adultBirthdate);
+    settings.adultVerified = adultAllowed;
+    settings.adultBlocked = Boolean(settings.adultBirthdate) && !adultAllowed;
+    settings.adultMode = adultAllowed && raw.adultMode === true;
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'avatarSource')) {
     settings.avatarSource = ['steam', 'discord', 'google', 'gravatar', 'custom'].includes(raw.avatarSource) ? raw.avatarSource : 'steam';
@@ -2007,6 +2078,14 @@ async function requireUser(req, res, next) {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   req.token = token;
   req.steamId = steamId;
+  next();
+}
+
+async function requireAdultAccess(req, res, next) {
+  if (!req.steamId) return res.status(401).json({ error: 'Sign in before using adult integrations' });
+  if (!await accountHasAdultAccess(req.steamId)) {
+    return res.status(403).json({ error: 'Verified 18+ access is required for this integration' });
+  }
   next();
 }
 
@@ -3099,6 +3178,8 @@ async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
   );
 }
 
+const providerTokenRefreshes = new Map();
+
 async function getProviderAccessToken(accountId, provider) {
   const normalizedProvider = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalizedProvider];
@@ -3113,24 +3194,35 @@ async function getProviderAccessToken(accountId, provider) {
   const accessToken = decryptOAuthToken(row.access_token_cipher);
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0;
   if (accessToken && (!expiresAt || expiresAt > Date.now() + 60000)) return accessToken;
-  const refreshToken = decryptOAuthToken(row.refresh_token_cipher);
-  if (!refreshToken) throw new Error(`${providerName(normalizedProvider)} authorization expired; link it again`);
-  const body = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-    client_id: config.clientId,
-    client_secret: config.clientSecret
-  });
-  const response = await fetch(config.tokenUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body
-  });
-  const tokenSet = await response.json().catch(() => ({}));
-  if (!response.ok || !tokenSet.access_token) throw new Error(`${providerName(normalizedProvider)} authorization refresh failed`);
-  if (!tokenSet.refresh_token) tokenSet.refresh_token = refreshToken;
-  await saveOAuthTokenSet(pool, accountId, normalizedProvider, tokenSet);
-  return tokenSet.access_token;
+  const refreshKey = `${normalizedProvider}:${accountId}`;
+  if (providerTokenRefreshes.has(refreshKey)) return providerTokenRefreshes.get(refreshKey);
+  const refreshPromise = (async () => {
+    const refreshToken = decryptOAuthToken(row.refresh_token_cipher);
+    if (!refreshToken) throw new Error(`${providerName(normalizedProvider)} authorization expired; link it again`);
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: config.clientId,
+      client_secret: config.clientSecret
+    });
+    const response = await fetch(config.tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    const tokenSet = await response.json().catch(() => ({}));
+    if (!response.ok || !tokenSet.access_token) throw new Error(`${providerName(normalizedProvider)} authorization refresh failed`);
+    if (!tokenSet.refresh_token) tokenSet.refresh_token = refreshToken;
+    await saveOAuthTokenSet(pool, accountId, normalizedProvider, tokenSet);
+    return tokenSet.access_token;
+  })();
+  providerTokenRefreshes.set(refreshKey, refreshPromise);
+  try {
+    return await refreshPromise;
+  } finally {
+    providerTokenRefreshes.delete(refreshKey);
+  }
 }
 
 function chasterDateValue(lock, keys) {
@@ -3147,14 +3239,30 @@ function chasterDateValue(lock, keys) {
 
 function normalizeChasterLock(lock, fallbackLockId) {
   const source = lock?.lock || lock?.data || lock || {};
-  const endsAt = chasterDateValue(source, ['endDate', 'endAt', 'endsAt', 'end_date', 'end_time']);
-  const status = String(source.status || source.state || (source.isLocked === false ? 'unlocked' : 'locked')).toLowerCase();
-  const active = source.isLocked !== false && !['unlocked', 'ended', 'completed', 'archived'].includes(status) && (!endsAt || endsAt.getTime() > Date.now());
+  const endsAt = chasterDateValue(source, [
+    'endDate', 'endAt', 'endsAt', 'end_date', 'end_time',
+    'maxDate', 'maxEndDate', 'expectedEndDate', 'estimatedEndDate'
+  ]);
+  const status = String(source.status || source.state || source.lockStatus || 'unknown').trim().toLowerCase();
+  const inactiveStatuses = new Set(['unlocked', 'ended', 'completed', 'archived', 'deleted', 'inactive']);
+  const activeStatuses = new Set(['locked', 'active', 'running', 'frozen']);
+  const explicitlyInactive = source.isLocked === false || source.locked === false || source.unlocked === true
+    || Boolean(source.unlockedAt || source.endedAt) || inactiveStatuses.has(status);
+  const explicitlyActive = source.isLocked === true || source.locked === true || activeStatuses.has(status);
+  const elapsed = Boolean(endsAt && endsAt.getTime() <= Date.now());
+  const inactive = explicitlyInactive;
+  const active = explicitlyActive && !inactive;
+  const role = String(source.role || source.userRole || (source.isKeyholder ? 'keyholder' : source.isWearer ? 'wearer' : '')).slice(0, 40);
   return {
     id: String(source._id || source.id || fallbackLockId || ''),
     title: String(source.title || source.name || 'Chaster lock').slice(0, 120),
     status,
     active,
+    inactive,
+    verified: active || inactive,
+    elapsed,
+    role,
+    indefinite: active && !endsAt,
     endsAt: endsAt?.toISOString() || null,
     remainingSeconds: endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 1000)) : null
   };
@@ -3165,7 +3273,8 @@ async function fetchChasterLock(accountId, lockId) {
   if (!cleanLockId) return null;
   const accessToken = await getProviderAccessToken(accountId, 'chaster');
   const response = await fetch(`${CHASTER_API_ORIGIN}/locks/${encodeURIComponent(cleanLockId)}`, {
-    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -3175,7 +3284,26 @@ async function fetchChasterLock(accountId, lockId) {
   return normalizeChasterLock(payload, cleanLockId);
 }
 
-async function upsertPlayerFromIdentity(client, accountId, user) {
+async function fetchChasterLocks(accountId) {
+  const accessToken = await getProviderAccessToken(accountId, 'chaster');
+  const response = await fetch(`${CHASTER_API_ORIGIN}/locks`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = String(payload.message || payload.error || `HTTP ${response.status}`).slice(0, 160);
+    throw new Error(`Chaster lock list failed: ${detail}`);
+  }
+  const rows = Array.isArray(payload) ? payload
+    : Array.isArray(payload.locks) ? payload.locks
+      : Array.isArray(payload.data) ? payload.data
+        : Array.isArray(payload.results) ? payload.results
+          : [];
+  return rows.map(lock => normalizeChasterLock(lock)).filter(lock => lock.id);
+}
+
+async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
   try {
@@ -3184,11 +3312,11 @@ async function upsertPlayerFromIdentity(client, accountId, user) {
        VALUES ($1, $2, $3, $4, $5, NOW())
        ON CONFLICT (steam_id) DO UPDATE
        SET username = COALESCE(NULLIF(players.username, ''), EXCLUDED.username),
-           avatar = COALESCE(EXCLUDED.avatar, players.avatar),
+           avatar = CASE WHEN $6::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
            email = COALESCE(players.email, EXCLUDED.email),
            email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
            last_login_at = NOW()`,
-      [accountId, user.username, user.avatar, email, emailNormalized]
+      [accountId, user.username, user.avatar, email, emailNormalized, options.preserveProfile === true]
     ));
   } catch (err) {
     if (err.code !== '23505') throw err;
@@ -3197,9 +3325,9 @@ async function upsertPlayerFromIdentity(client, accountId, user) {
       `INSERT INTO players (steam_id, avatar, last_login_at)
        VALUES ($1, $2, NOW())
        ON CONFLICT (steam_id) DO UPDATE
-       SET avatar = COALESCE(EXCLUDED.avatar, players.avatar),
+       SET avatar = CASE WHEN $3::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
            last_login_at = NOW()`,
-      [accountId, user.avatar || null]
+      [accountId, user.avatar || null, options.preserveProfile === true]
     );
   }
 }
@@ -3357,12 +3485,21 @@ async function beginDirectOAuth(req, res, provider) {
     if (!linkAccountId) return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
   }
 
+  if (config.provider === 'chaster') {
+    if (!linkAccountId) return res.redirect(redirectWithParams(safeReturnTo, { error: 'chaster_link_requires_account' }));
+    if (!await accountHasAdultAccess(linkAccountId)) {
+      return res.redirect(redirectWithParams(safeReturnTo, { error: 'adult_verification_required' }));
+    }
+  }
+
   const state = crypto.randomBytes(24).toString('hex');
+  const codeVerifier = config.pkce ? crypto.randomBytes(48).toString('base64url') : null;
   oauthStateStore(req)[state] = {
     provider: config.provider,
     returnTo: safeReturnTo,
     linkAccountId,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    codeVerifier
   };
   res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
 
@@ -3372,11 +3509,15 @@ async function beginDirectOAuth(req, res, provider) {
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', config.scope);
   url.searchParams.set('state', state);
+  if (codeVerifier) {
+    url.searchParams.set('code_challenge_method', 'S256');
+    url.searchParams.set('code_challenge', crypto.createHash('sha256').update(codeVerifier).digest('base64url'));
+  }
   for (const [key, value] of Object.entries(config.authParams || {})) url.searchParams.set(key, value);
   return res.redirect(url.toString());
 }
 
-async function exchangeDirectOAuthCode(config, code) {
+async function exchangeDirectOAuthCode(config, code, codeVerifier = null) {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -3386,6 +3527,7 @@ async function exchangeDirectOAuthCode(config, code) {
     body.set('client_id', config.clientId);
     body.set('client_secret', config.clientSecret);
   }
+  if (codeVerifier) body.set('code_verifier', codeVerifier);
   const headers = {
     'Content-Type': 'application/x-www-form-urlencoded',
     'Accept': 'application/json',
@@ -3484,7 +3626,10 @@ async function completeDirectOAuth(req, res, provider) {
   try {
     const code = String(firstQueryValue(req.query.code) || '');
     if (!code) throw new Error('Missing OAuth code');
-    const tokenSet = await exchangeDirectOAuthCode(config, code);
+    if (config.provider === 'chaster' && (!savedState.linkAccountId || !await accountHasAdultAccess(savedState.linkAccountId))) {
+      throw new Error('Verified 18+ access is required to finish linking Chaster');
+    }
+    const tokenSet = await exchangeDirectOAuthCode(config, code, savedState.codeVerifier || null);
     const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
     const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
     const token = await saveAuthenticatedUser(user, {
@@ -3508,7 +3653,7 @@ async function saveAuthenticatedUser(user, options = {}) {
   try {
     await client.query('BEGIN');
     const accountId = await resolveOAuthAccountId(client, user, options);
-    await upsertPlayerFromIdentity(client, accountId, user);
+    await upsertPlayerFromIdentity(client, accountId, user, { preserveProfile: Boolean(options.linkAccountId) });
     try {
       await withSavepoint(client, 'sp_oauth_identity', () => saveIdentity(client, accountId, user));
     } catch (identityErr) {
@@ -3968,7 +4113,7 @@ function parseAdultProfileLink(provider, rawValue) {
   return { username, profileUrl };
 }
 
-app.post('/api/me/e621-link', requireUser, async (req, res) => {
+app.post('/api/me/e621-link', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`e621-link:${req.steamId}`, 15 * 60 * 1000, 5)) {
     return res.status(429).json({ error: 'e621 link attempts are cooling down. Try again later.' });
@@ -4039,7 +4184,7 @@ function adultConnectionResponse(provider, username, profileUrl) {
   };
 }
 
-app.post('/api/me/lovense-link', requireUser, async (req, res) => {
+app.post('/api/me/lovense-link', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   try {
     const { username, profileUrl } = parseAdultProfileLink('lovense', req.body.profileUrl || req.body.username);
@@ -4068,7 +4213,7 @@ app.delete('/api/me/lovense-link', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/me/pishock-link', requireUser, async (req, res) => {
+app.post('/api/me/pishock-link', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   try {
     const { username, profileUrl } = parseAdultProfileLink('pishock', req.body.profileUrl || req.body.username);
@@ -4097,7 +4242,7 @@ app.delete('/api/me/pishock-link', requireUser, async (req, res) => {
   }
 });
 
-app.patch('/api/me/adult-connection-display', requireUser, async (req, res) => {
+app.patch('/api/me/adult-connection-display', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const provider = normalizeAdultConnectionProvider(req.body.provider);
   const column = ADULT_CONNECTION_DISPLAY_COLUMNS[provider];
@@ -4117,25 +4262,67 @@ app.patch('/api/me/adult-connection-display', requireUser, async (req, res) => {
   }
 });
 
-app.get('/api/locked-launch/status', requireUser, async (req, res) => {
+app.get('/api/chaster/locks', requireUser, requireAdultAccess, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`chaster-locks:${req.steamId}`, 15000, 6)) return res.status(429).json({ error: 'Chaster locks are being refreshed too quickly' });
+  try {
+    const locks = await fetchChasterLocks(req.steamId);
+    const activeLocks = locks.filter(lock => lock.active);
+    res.json({ locks, activeLocks, activeLockCount: activeLocks.length, syncedAt: new Date().toISOString() });
+  } catch (err) {
+    const relink = /expired|refresh failed|not linked/i.test(err.message);
+    res.status(relink ? 401 : 502).json({ error: err.message || 'Could not load Chaster locks', relink });
+  }
+});
+
+app.delete('/api/chaster/disconnect', requireUser, async (req, res) => {
+  setNoStore(res);
+  let client = null;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const ended = await client.query(
+      `UPDATE locked_launch_sessions
+       SET status = 'ended', ended_at = NOW(), sync_state = 'disconnected',
+           last_sync_error = 'Chaster API access disconnected by account owner'
+       WHERE account_id = $1 AND chaster_lock_id IS NOT NULL AND status IN ('created', 'active')
+       RETURNING id`,
+      [req.steamId]
+    );
+    for (const row of ended.rows) {
+      await recordLockedLaunchEvent(client, row.id, 'chaster_disconnected', { remoteLockChanged: false });
+    }
+    await client.query('DELETE FROM oauth_tokens WHERE provider = $1 AND account_id = $2', ['chaster', req.steamId]);
+    await client.query('COMMIT');
+    res.json({ success: true, endedSessionCount: ended.rows.length, remoteLockChanged: false });
+  } catch (err) {
+    try { if (client) await client.query('ROLLBACK'); } catch {}
+    res.status(500).json({ error: 'Could not disconnect Chaster API access' });
+  } finally {
+    client?.release();
+  }
+});
+
+app.get('/api/locked-launch/status', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   try {
     await pool.query(
       `UPDATE locked_launch_sessions
        SET status = 'completed', ended_at = COALESCE(ended_at, NOW())
-       WHERE account_id = $1 AND status IN ('created', 'active') AND ends_at IS NOT NULL AND ends_at <= NOW()`,
+       WHERE account_id = $1 AND status IN ('created', 'active') AND chaster_required = false
+         AND ends_at IS NOT NULL AND ends_at <= NOW()`,
       [req.steamId]
     );
     const [configs, identities, tokenRows, playerRows, sessionRows] = await Promise.all([
       pool.query(
-        `SELECT game_id, steam_app_id, chaster_lock_id, cs2_share_code_cipher IS NOT NULL AS has_cs2_share_code,
+        `SELECT game_id, steam_app_id, chaster_lock_id, chaster_required, cs2_share_code_cipher IS NOT NULL AS has_cs2_share_code,
                 pishock_zeus_enabled, lovense_enabled, updated_at
          FROM locked_launch_configs
          WHERE account_id = $1`,
         [req.steamId]
       ),
       getAccountIdentities(req.steamId),
-      pool.query('SELECT provider, expires_at, scopes, updated_at FROM oauth_tokens WHERE account_id = $1', [req.steamId]),
+      pool.query('SELECT provider, expires_at, scopes, refresh_token_cipher IS NOT NULL AS refreshable, updated_at FROM oauth_tokens WHERE account_id = $1', [req.steamId]),
       pool.query(
         `SELECT pishock_username, pishock_linked_at, lovense_username, lovense_linked_at
          FROM players
@@ -4143,7 +4330,9 @@ app.get('/api/locked-launch/status', requireUser, async (req, res) => {
         [req.steamId]
       ),
       pool.query(
-        `SELECT id, game_id, status, chaster_lock_id, duration_seconds, ends_at, remote_status, started_at, ended_at
+        `SELECT id, game_id, status, chaster_lock_id, chaster_required, duration_seconds,
+                requested_ends_at, chaster_ends_at, ends_at, remote_status, sync_state,
+                last_sync_at, last_sync_error, sync_failures, started_at, ended_at
          FROM locked_launch_sessions
          WHERE account_id = $1
          ORDER BY created_at DESC LIMIT 12`,
@@ -4162,16 +4351,35 @@ app.get('/api/locked-launch/status', requireUser, async (req, res) => {
         pishock: Boolean(player.pishock_username || player.pishock_linked_at),
         lovense: Boolean(player.lovense_username || player.lovense_linked_at)
       },
+      capabilities: {
+        chaster: {
+          apiSync: tokenProviders.has('chaster'),
+          mode: 'read-only lock verification',
+          controlsRemoteLock: false
+        },
+        pishock: {
+          apiSync: false,
+          mode: 'profile link and audited bridge events only',
+          controlsDevice: false
+        },
+        lovense: {
+          apiSync: false,
+          mode: 'profile link only',
+          controlsDevice: false
+        }
+      },
       oauthTokens: tokenRows.rows.map(row => ({
         provider: row.provider,
         expiresAt: row.expires_at,
         scopes: row.scopes || '',
+        refreshable: !!row.refreshable,
         updatedAt: row.updated_at
       })),
       configs: configs.rows.map(row => ({
         gameId: row.game_id,
         steamAppId: row.steam_app_id,
         chasterLockId: row.chaster_lock_id || '',
+        chasterRequired: row.chaster_required !== false,
         hasCs2ShareCode: !!row.has_cs2_share_code,
         pishockZeusEnabled: !!row.pishock_zeus_enabled,
         lovenseEnabled: !!row.lovense_enabled,
@@ -4182,9 +4390,16 @@ app.get('/api/locked-launch/status', requireUser, async (req, res) => {
         gameId: row.game_id,
         status: row.status,
         chasterLockId: row.chaster_lock_id || '',
+        chasterRequired: row.chaster_required !== false,
         durationSeconds: Number(row.duration_seconds) || 0,
+        requestedEndsAt: row.requested_ends_at,
+        chasterEndsAt: row.chaster_ends_at,
         endsAt: row.ends_at,
         remoteStatus: row.remote_status || '',
+        syncState: row.sync_state || 'local',
+        lastSyncAt: row.last_sync_at,
+        lastSyncError: row.last_sync_error || '',
+        syncFailures: Number(row.sync_failures) || 0,
         startedAt: row.started_at,
         endedAt: row.ended_at,
         remainingSeconds: row.ends_at ? Math.max(0, Math.ceil((new Date(row.ends_at).getTime() - Date.now()) / 1000)) : null
@@ -4196,23 +4411,25 @@ app.get('/api/locked-launch/status', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/locked-launch/config', requireUser, async (req, res) => {
+app.post('/api/locked-launch/config', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const gameId = cleanLockedLaunchGameId(req.body.gameId);
   const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
   if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
   const chasterLockId = String(req.body.chasterLockId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 160) || null;
+  const chasterRequired = req.body.chasterRequired !== false;
   const cs2ShareCode = game.supportsDemoShareCode ? String(req.body.cs2ShareCode || '').trim().slice(0, 600) : '';
   try {
     await pool.query(
       `INSERT INTO locked_launch_configs (
-         account_id, game_id, steam_app_id, chaster_lock_id, cs2_share_code_cipher,
+         account_id, game_id, steam_app_id, chaster_lock_id, chaster_required, cs2_share_code_cipher,
          pishock_zeus_enabled, lovense_enabled, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
        ON CONFLICT (account_id, game_id) DO UPDATE
        SET steam_app_id = EXCLUDED.steam_app_id,
            chaster_lock_id = EXCLUDED.chaster_lock_id,
+           chaster_required = EXCLUDED.chaster_required,
            cs2_share_code_cipher = COALESCE(EXCLUDED.cs2_share_code_cipher, locked_launch_configs.cs2_share_code_cipher),
            pishock_zeus_enabled = EXCLUDED.pishock_zeus_enabled,
            lovense_enabled = EXCLUDED.lovense_enabled,
@@ -4222,61 +4439,109 @@ app.post('/api/locked-launch/config', requireUser, async (req, res) => {
         game.id,
         game.steamAppId,
         chasterLockId,
+        chasterRequired,
         cs2ShareCode ? encryptOAuthToken(cs2ShareCode) : null,
         req.body.pishockZeusEnabled === true,
         req.body.lovenseEnabled === true
       ]
     );
-    res.json({ success: true, gameId: game.id });
+    res.json({ success: true, gameId: game.id, chasterRequired });
   } catch (err) {
     console.error('/api/locked-launch/config failed:', err.message);
     res.status(500).json({ error: 'Failed to save Locked Launch config' });
   }
 });
 
-app.post('/api/locked-launch/session', requireUser, async (req, res) => {
+app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const gameId = cleanLockedLaunchGameId(req.body.gameId);
   const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
   if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
   const durationMinutes = Math.max(5, Math.min(1440, Math.floor(Number(req.body.durationMinutes) || 30)));
+  let client = null;
   try {
-    const config = await pool.query(
-      `SELECT chaster_lock_id, pishock_zeus_enabled, lovense_enabled
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`locked-launch:${req.steamId}:${game.id}`]);
+    await client.query(
+      `UPDATE locked_launch_sessions
+       SET status = 'completed', ended_at = COALESCE(ended_at, NOW())
+       WHERE account_id = $1 AND game_id = $2 AND chaster_required = false
+         AND status IN ('created', 'active') AND ends_at IS NOT NULL AND ends_at <= NOW()`,
+      [req.steamId, game.id]
+    );
+    const existing = await client.query(
+      `SELECT id FROM locked_launch_sessions
+       WHERE account_id = $1 AND game_id = $2 AND status IN ('created', 'active')
+       LIMIT 1`,
+      [req.steamId, game.id]
+    );
+    if (existing.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'This game already has an active tracked session' });
+    }
+    const config = await client.query(
+      `SELECT chaster_lock_id, chaster_required, pishock_zeus_enabled, lovense_enabled
        FROM locked_launch_configs
        WHERE account_id = $1 AND game_id = $2
        LIMIT 1`,
       [req.steamId, game.id]
     );
     const row = config.rows[0] || {};
+    const chasterRequired = row.chaster_required !== false;
+    if (chasterRequired && !row.chaster_lock_id) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Select an active Chaster lock before starting this session' });
+    }
     const sessionId = crypto.randomUUID();
     const bridgeToken = crypto.randomBytes(24).toString('base64url');
     const bridgeTokenHash = crypto.createHash('sha256').update(bridgeToken).digest('hex');
     let chasterLock = null;
-    if (row.chaster_lock_id) chasterLock = await fetchChasterLock(req.steamId, row.chaster_lock_id);
-    if (chasterLock && !chasterLock.active) return res.status(409).json({ error: 'The selected Chaster lock is not active' });
-    const localEndsAt = new Date(Date.now() + durationMinutes * 60 * 1000);
-    const endsAt = chasterLock?.endsAt && new Date(chasterLock.endsAt).getTime() < localEndsAt.getTime()
-      ? new Date(chasterLock.endsAt)
-      : localEndsAt;
-    await pool.query(
+    if (row.chaster_lock_id) {
+      try {
+        chasterLock = await fetchChasterLock(req.steamId, row.chaster_lock_id);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        return res.status(502).json({ error: `Chaster could not verify this lock: ${String(err.message || 'sync failed').slice(0, 140)}` });
+      }
+    }
+    if (chasterRequired && !chasterLock?.active) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'The selected Chaster lock is not currently active' });
+    }
+    const requestedEndsAt = new Date(Date.now() + durationMinutes * 60 * 1000);
+    const chasterEndsAt = chasterLock?.endsAt ? new Date(chasterLock.endsAt) : null;
+    const endsAt = chasterRequired ? chasterEndsAt : requestedEndsAt;
+    await client.query(
       `INSERT INTO locked_launch_sessions (
-         id, account_id, game_id, steam_app_id, status, chaster_lock_id,
-         duration_seconds, ends_at, last_sync_at, remote_status, bridge_token_hash, metadata
-       ) VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, NOW(), $8, $9, $10::jsonb)`,
+         id, account_id, game_id, steam_app_id, status, chaster_lock_id, chaster_required,
+         duration_seconds, requested_ends_at, chaster_ends_at, ends_at, last_sync_at,
+         remote_status, sync_state, bridge_token_hash, metadata
+       ) VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13, $14::jsonb)`,
       [
         sessionId,
         req.steamId,
         game.id,
         game.steamAppId,
         row.chaster_lock_id || null,
+        chasterRequired,
         durationMinutes * 60,
+        requestedEndsAt,
+        chasterEndsAt,
         endsAt,
         chasterLock?.status || null,
+        chasterLock ? 'synced' : 'local',
         bridgeTokenHash,
-        JSON.stringify({ chaster: chasterLock, source: game.source })
+        JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
       ]
     );
+    await recordLockedLaunchEvent(client, sessionId, 'session_started', {
+      gameId: game.id,
+      chasterRequired,
+      requestedEndsAt: requestedEndsAt.toISOString(),
+      chasterEndsAt: chasterEndsAt?.toISOString() || null
+    });
+    await client.query('COMMIT');
     res.json({
       success: true,
       sessionId,
@@ -4284,35 +4549,60 @@ app.post('/api/locked-launch/session', requireUser, async (req, res) => {
       steamUrl: `steam://run/${game.steamAppId}`,
       status: 'active',
       durationSeconds: durationMinutes * 60,
-      endsAt: endsAt.toISOString(),
-      remainingSeconds: Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 1000)),
+      chasterRequired,
+      requestedEndsAt: requestedEndsAt.toISOString(),
+      chasterEndsAt: chasterEndsAt?.toISOString() || null,
+      endsAt: endsAt?.toISOString() || null,
+      remainingSeconds: endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 1000)) : null,
       chasterLock,
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
-      notes: game.id === 'cs2'
-        ? 'CS2 demo share-code analysis is queued for a future worker; time changes should only apply after match completion.'
-        : 'Addon/HUD surfaces can display this session while Railway remains the source of truth.'
+      notes: 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
+    try { if (client) await client.query('ROLLBACK'); } catch {}
     console.error('/api/locked-launch/session failed:', err.message);
     res.status(500).json({ error: 'Failed to start Locked Launch session' });
+  } finally {
+    client?.release();
   }
 });
 
+async function recordLockedLaunchEvent(db, sessionId, eventType, payload = {}) {
+  const payloadText = JSON.stringify(payload && typeof payload === 'object' ? payload : {});
+  const storedPayload = payloadText.length <= 12000 ? payloadText : JSON.stringify({ truncated: true });
+  await db.query(
+    `INSERT INTO locked_launch_events (session_id, event_type, payload) VALUES ($1, $2, $3::jsonb)`,
+    [sessionId, String(eventType || 'event').slice(0, 60), storedPayload]
+  );
+}
+
 function lockedLaunchSessionJson(row, chasterLock = null) {
   const endsAt = row.ends_at ? new Date(row.ends_at) : null;
-  const expired = endsAt && endsAt.getTime() <= Date.now();
-  const status = expired && ['created', 'active'].includes(row.status) ? 'completed' : row.status;
+  const requestedEndsAt = row.requested_ends_at ? new Date(row.requested_ends_at) : null;
+  const chasterEndsAt = row.chaster_ends_at ? new Date(row.chaster_ends_at) : null;
+  const chasterRequired = row.chaster_required !== false;
+  const localExpired = !chasterRequired && endsAt && endsAt.getTime() <= Date.now();
+  const status = localExpired && ['created', 'active'].includes(row.status) ? 'completed' : row.status;
   return {
     id: row.id,
     gameId: row.game_id,
     status,
-    active: status === 'active' && !expired,
+    active: status === 'active' && !localExpired,
     chasterLockId: row.chaster_lock_id || '',
+    chasterRequired,
     durationSeconds: Number(row.duration_seconds) || 0,
+    requestedEndsAt: requestedEndsAt?.toISOString() || null,
+    requestedRemainingSeconds: requestedEndsAt ? Math.max(0, Math.ceil((requestedEndsAt.getTime() - Date.now()) / 1000)) : null,
+    chasterEndsAt: chasterEndsAt?.toISOString() || null,
+    chasterRemainingSeconds: chasterEndsAt ? Math.max(0, Math.ceil((chasterEndsAt.getTime() - Date.now()) / 1000)) : null,
     endsAt: endsAt?.toISOString() || null,
     remainingSeconds: endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 1000)) : null,
     remoteStatus: chasterLock?.status || row.remote_status || '',
+    syncState: row.sync_state || (row.chaster_lock_id ? 'pending' : 'local'),
+    lastSyncAt: row.last_sync_at || null,
+    lastSyncError: row.last_sync_error || '',
+    syncFailures: Number(row.sync_failures) || 0,
     chasterLock,
     startedAt: row.started_at,
     endedAt: row.ended_at
@@ -4338,27 +4628,43 @@ async function refreshLockedLaunchSession(row) {
     try {
       chasterLock = await fetchChasterLock(row.account_id, row.chaster_lock_id);
       const remoteEnd = chasterLock?.endsAt ? new Date(chasterLock.endsAt) : null;
-      const currentEnd = row.ends_at ? new Date(row.ends_at) : null;
-      const nextEnd = remoteEnd && (!currentEnd || remoteEnd.getTime() < currentEnd.getTime()) ? remoteEnd : currentEnd;
-      const nextStatus = chasterLock?.active === false ? 'completed' : row.status;
+      const chasterRequired = row.chaster_required !== false;
+      const nextEnd = chasterRequired ? remoteEnd : (row.requested_ends_at || row.ends_at || null);
+      const nextStatus = chasterLock?.inactive === true ? 'completed' : row.status;
+      const syncState = chasterLock?.verified ? 'synced' : 'unverified';
+      const syncChanged = nextStatus !== row.status || String(row.chaster_ends_at || '') !== String(remoteEnd || '')
+        || String(row.remote_status || '') !== String(chasterLock?.status || '');
       const updated = await pool.query(
         `UPDATE locked_launch_sessions
-         SET ends_at = $2, remote_status = $3, last_sync_at = NOW(), status = $4,
-             ended_at = CASE WHEN $4 = 'completed' THEN COALESCE(ended_at, NOW()) ELSE ended_at END
+         SET chaster_ends_at = $2, ends_at = $3, remote_status = $4, last_sync_at = NOW(), status = $5,
+             sync_state = $6, last_sync_error = NULL, sync_failures = 0,
+             ended_at = CASE WHEN $5 = 'completed' THEN COALESCE(ended_at, NOW()) ELSE ended_at END
          WHERE id = $1 RETURNING *`,
-        [row.id, nextEnd, chasterLock?.status || null, nextStatus]
+        [row.id, remoteEnd, nextEnd, chasterLock?.status || null, nextStatus, syncState]
       );
       row = updated.rows[0] || row;
+      if (syncChanged) {
+        await recordLockedLaunchEvent(pool, row.id, 'chaster_sync', {
+          status: chasterLock?.status || null,
+          active: chasterLock?.active === true,
+          endsAt: chasterLock?.endsAt || null
+        });
+      }
     } catch (err) {
-      const syncError = `sync_error:${String(err.message || 'unknown').slice(0, 120)}`;
-      await pool.query(
-        `UPDATE locked_launch_sessions SET last_sync_at = NOW(), remote_status = $2 WHERE id = $1`,
+      const syncError = String(err.message || 'Chaster sync failed').slice(0, 180);
+      const updated = await pool.query(
+        `UPDATE locked_launch_sessions
+         SET last_sync_at = NOW(), sync_state = 'degraded', last_sync_error = $2,
+             sync_failures = COALESCE(sync_failures, 0) + 1
+         WHERE id = $1 RETURNING *`,
         [row.id, syncError]
       );
-      row = { ...row, last_sync_at: new Date(), remote_status: syncError };
+      row = updated.rows[0] || { ...row, last_sync_at: new Date(), sync_state: 'degraded', last_sync_error: syncError };
+      await recordLockedLaunchEvent(pool, row.id, 'chaster_sync_failed', { error: syncError });
     }
   }
-  if (row.ends_at && new Date(row.ends_at).getTime() <= Date.now() && ['created', 'active'].includes(row.status)) {
+  if (row.chaster_required === false && row.ends_at && new Date(row.ends_at).getTime() <= Date.now()
+      && ['created', 'active'].includes(row.status)) {
     const updated = await pool.query(
       `UPDATE locked_launch_sessions SET status = 'completed', ended_at = COALESCE(ended_at, NOW())
        WHERE id = $1 RETURNING *`,
@@ -4369,7 +4675,7 @@ async function refreshLockedLaunchSession(row) {
   return { row, chasterLock };
 }
 
-app.get('/api/locked-launch/session/:id', requireUser, async (req, res) => {
+app.get('/api/locked-launch/session/:id', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const sessionId = String(req.params.id || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80);
   try {
@@ -4382,19 +4688,25 @@ app.get('/api/locked-launch/session/:id', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/locked-launch/session/:id/end', requireUser, async (req, res) => {
+app.post('/api/locked-launch/session/:id/end', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const sessionId = String(req.params.id || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80);
   try {
     const result = await pool.query(
       `UPDATE locked_launch_sessions
-       SET status = 'ended', ended_at = NOW(), ends_at = LEAST(COALESCE(ends_at, NOW()), NOW())
+       SET status = 'ended', ended_at = NOW(), sync_state = 'tracking_ended'
        WHERE id = $1 AND account_id = $2 AND status IN ('created', 'active')
        RETURNING *`,
       [sessionId, req.steamId]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Active Locked Launch session not found' });
-    res.json({ success: true, session: lockedLaunchSessionJson(result.rows[0]) });
+    await recordLockedLaunchEvent(pool, sessionId, 'tracking_ended_by_user', { remoteLockChanged: false });
+    res.json({
+      success: true,
+      remoteLockChanged: false,
+      message: 'Tracking ended. The Chaster lock was not changed.',
+      session: lockedLaunchSessionJson(result.rows[0])
+    });
   } catch (err) {
     res.status(500).json({ error: 'Could not end Locked Launch session' });
   }
@@ -4435,14 +4747,13 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Garry\'s Lock bridge token' });
     if (!rateLimit(`garrys-lock:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
+    const refreshed = await refreshLockedLaunchSession(row);
+    if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
+      return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
+    }
     const eventType = String(req.body.eventType || 'event').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 60) || 'event';
     const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
-    const payloadText = JSON.stringify(payload);
-    const storedPayload = payloadText.length <= 12000 ? payloadText : JSON.stringify({ truncated: true, eventType });
-    await pool.query(
-      `INSERT INTO locked_launch_events (session_id, event_type, payload) VALUES ($1, $2, $3::jsonb)`,
-      [row.id, eventType, storedPayload]
-    );
+    await recordLockedLaunchEvent(pool, row.id, eventType, payload);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Could not record Garry\'s Lock event' });
@@ -4462,7 +4773,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (!dbConnected) return res.json([]);
   const limit = parseLimit(req.query.limit, 100, 250);
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
-  const includeAdultConnections = wantsAdultPublicConnections(req);
+  const includeAdultConnections = await allowsAdultPublicConnections(req);
   const cacheKey = `leaderboard:${limit}:${offset}:${includeAdultConnections ? 'adult' : 'sfw'}`;
   const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
@@ -4524,7 +4835,7 @@ app.get('/api/public/profile/username/:username', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamId = await resolvePublicPlayerIdByUsername(req.params.username);
-    const suffix = wantsAdultPublicConnections(req) ? '?adult=true' : '';
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
     return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
@@ -4536,7 +4847,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const steamId = String(req.params.steamId || '').slice(0, 180);
   if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid profile id' });
-  const includeAdultConnections = wantsAdultPublicConnections(req);
+  const includeAdultConnections = await allowsAdultPublicConnections(req);
   const requesterId = await getUserFromToken(getBearerToken(req)).catch(() => null);
   const isSelfRequest = requesterId === steamId;
   const cacheKey = isSelfRequest ? null : `profile:${steamId}:${includeAdultConnections ? 'adult' : 'sfw'}`;
@@ -5375,7 +5686,11 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
     const quality = Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard';
-    const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', { quality });
+    const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
+      quality,
+      wearFloat: 0,
+      acquisitionFloat: 0
+    });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance, instance: granted });
@@ -5633,7 +5948,9 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     let outputFloat = 0;
     let repairCount = 0;
     if (outputQuality === 'standard') {
-      if (allSameCondition && !['Vintage', 'Genuine'].includes(conditions[0])) {
+      if (allSameCondition && conditions[0] === 'Factory New') {
+        outputFloat = 0;
+      } else if (allSameCondition && !['Vintage', 'Genuine'].includes(conditions[0])) {
         outputFloat = randomFloatForCondition(conditions[0]);
         repairCount = conditions[0] === 'Refurbished' ? 1 : 0;
       } else {
@@ -6254,7 +6571,11 @@ app.post('/api/shop/buy', async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -price, 'shop_purchase']);
     
     const quality = Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard';
-    const [granted] = await grantInventoryItem(client, steamId, itemId, 1, 'shop_purchase', { quality });
+    const [granted] = await grantInventoryItem(client, steamId, itemId, 1, 'shop_purchase', {
+      quality,
+      wearFloat: 0,
+      acquisitionFloat: 0
+    });
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();

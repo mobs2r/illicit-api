@@ -1,8 +1,9 @@
 # Garry's Lock bridge
 
-This addon displays the authoritative Locked Launch timer from CrabCoin API and
-forwards a small set of Garry's Mod events. The API remains the source of truth;
-the addon never receives Chaster OAuth credentials.
+This addon displays read-only Chaster state from CrabCoin API and forwards a
+small set of Garry's Mod events. Chaster remains authoritative for lock status
+and extensions; the addon never receives OAuth credentials and cannot unlock or
+change a Chaster lock.
 
 1. Copy the `garrys_lock` folder into `garrysmod/addons/`.
 2. Start a Garry's Mod Locked Launch session from the web widget.

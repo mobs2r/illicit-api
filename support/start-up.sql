@@ -1,33 +1,297 @@
 -- OMERTA / CrabCoin database startup
 --
--- Consolidates the former dated SQL patches into one ordered, idempotent script.
--- Run this in the PostgreSQL/Supabase SQL editor after the core economy schema has
--- created the players table. The script is transactional: a failure rolls back the
--- entire startup instead of leaving a partially merged schema.
+-- Consolidates the base schema and former dated patches into one ordered,
+-- idempotent script. It can initialize an empty PostgreSQL/Supabase database or
+-- upgrade an existing deployment. A failure rolls back the entire startup.
 
 BEGIN;
 
--- The application has always depended on a pre-existing core economy schema. Fail
--- with a useful message instead of producing a chain of misleading ALTER errors.
-DO $startup$
-BEGIN
-  IF to_regclass(format('%I.players', current_schema())) IS NULL THEN
-    RAISE EXCEPTION
-      'Missing required %.players table. Load the core economy schema before support/start-up.sql.',
-      current_schema();
-  END IF;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-  IF NOT EXISTS (
-    SELECT 1
-    FROM information_schema.columns
-    WHERE table_schema = current_schema()
-      AND table_name = 'players'
-      AND column_name = 'steam_id'
-  ) THEN
-    RAISE EXCEPTION 'Missing required players.steam_id column.';
-  END IF;
-END
-$startup$;
+-- Foundational tables for clean forks. Existing databases keep their data because
+-- every definition is additive and all repair/backfill statements below are repeatable.
+CREATE TABLE IF NOT EXISTS players (
+  steam_id text PRIMARY KEY,
+  username text,
+  avatar text,
+  balance numeric(20,3) NOT NULL DEFAULT 0,
+  b1_count integer NOT NULL DEFAULT 0,
+  b1_last_synced timestamptz,
+  b1_sync_status text,
+  pool_elo integer NOT NULL DEFAULT 1000,
+  is_admin boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  amount numeric(20,3) NOT NULL,
+  reason text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS items (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  type text NOT NULL DEFAULT 'item',
+  rarity text NOT NULL DEFAULT 'Common',
+  price numeric(20,3) NOT NULL DEFAULT 0,
+  properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+  color_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_inventory (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  item_id text NOT NULL,
+  quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  status text NOT NULL DEFAULT 'active',
+  source text NOT NULL DEFAULT 'legacy',
+  acquired_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_settings (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS daily_spins (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  spin_type text NOT NULL DEFAULT 'day',
+  last_spin timestamptz,
+  spin_count integer NOT NULL DEFAULT 0,
+  total_won numeric(20,3) NOT NULL DEFAULT 0,
+  streak integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (steam_id, spin_type)
+);
+
+CREATE TABLE IF NOT EXISTS pachinko_scores (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  score numeric(20,3) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS shop_items (
+  id text PRIMARY KEY,
+  item_id text NOT NULL,
+  name text NOT NULL,
+  type text NOT NULL DEFAULT 'item',
+  price numeric(20,3) NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS active_effects (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  effect_type text NOT NULL,
+  multiplier numeric(12,5) NOT NULL DEFAULT 1,
+  remaining_uses integer,
+  expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS friends (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  friend_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (steam_id, friend_steam_id),
+  CHECK (steam_id <> friend_steam_id)
+);
+
+CREATE TABLE IF NOT EXISTS player_emotes (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  emote_name text NOT NULL,
+  count integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (steam_id, emote_name)
+);
+
+CREATE TABLE IF NOT EXISTS app_config (
+  key text PRIMARY KEY,
+  value text,
+  description text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "session" (
+  sid varchar NOT NULL PRIMARY KEY,
+  sess json NOT NULL,
+  expire timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_loadout (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  ball_item_id text NOT NULL DEFAULT 'clash',
+  trail_item_id text NOT NULL DEFAULT 'none',
+  cue_item_id text NOT NULL DEFAULT 'defaultCue',
+  cue_ball_item_id text NOT NULL DEFAULT 'defaultCueBall',
+  felt_item_id text NOT NULL DEFAULT 'greenFelt',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS auction_listings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  seller_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  item_id text NOT NULL,
+  price numeric(20,3) NOT NULL CHECK (price > 0),
+  status text NOT NULL DEFAULT 'active',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  sold_at timestamptz,
+  buyer_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  inventory_instance_id uuid
+);
+
+CREATE TABLE IF NOT EXISTS buy_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  buyer_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  item_id text NOT NULL,
+  price numeric(20,3) NOT NULL CHECK (price > 0),
+  status text NOT NULL DEFAULT 'active',
+  escrowed boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  filled_at timestamptz,
+  seller_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS clicker_stats (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  clicks bigint NOT NULL DEFAULT 0,
+  pending numeric(20,3) NOT NULL DEFAULT 0,
+  prestige integer NOT NULL DEFAULT 0,
+  mastery integer NOT NULL DEFAULT 0,
+  last_claim_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pool_matches (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  opponent text,
+  mode text NOT NULL DEFAULT '8-ball',
+  won boolean NOT NULL DEFAULT false,
+  stake numeric(20,3) NOT NULL DEFAULT 0,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_activity_log (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  action text NOT NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS trade_offers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  to_user text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  from_items_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+  to_items_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (from_user <> to_user)
+);
+
+CREATE TABLE IF NOT EXISTS daily_quests (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  quest_type text NOT NULL,
+  target integer NOT NULL DEFAULT 1,
+  reward_coins numeric(20,3) NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS user_daily_quests (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  quest_id bigint NOT NULL REFERENCES daily_quests(id) ON DELETE CASCADE,
+  quest_date date NOT NULL DEFAULT current_date,
+  progress integer NOT NULL DEFAULT 0,
+  completed boolean NOT NULL DEFAULT false,
+  claimed boolean NOT NULL DEFAULT false,
+  UNIQUE (steam_id, quest_id, quest_date)
+);
+
+CREATE TABLE IF NOT EXISTS achievements (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  category text NOT NULL DEFAULT 'General',
+  achievement_type text,
+  target integer NOT NULL DEFAULT 1,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS user_achievements (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  achievement_id bigint NOT NULL REFERENCES achievements(id) ON DELETE CASCADE,
+  progress integer NOT NULL DEFAULT 0,
+  completed boolean NOT NULL DEFAULT false,
+  completed_at timestamptz,
+  PRIMARY KEY (steam_id, achievement_id)
+);
+
+CREATE TABLE IF NOT EXISTS lottery_draws (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL DEFAULT 'Lottery',
+  ticket_price numeric(20,3) NOT NULL DEFAULT 1,
+  jackpot numeric(20,3) NOT NULL DEFAULT 0,
+  tickets_sold integer NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'active',
+  draw_date timestamptz,
+  winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lottery_tickets (
+  id bigserial PRIMARY KEY,
+  draw_id bigint NOT NULL REFERENCES lottery_draws(id) ON DELETE CASCADE,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
+  purchased_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tournaments (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL,
+  prize_pool numeric(20,3) NOT NULL DEFAULT 0,
+  started_at timestamptz,
+  ended_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tournament_participants (
+  tournament_id bigint NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  placement integer,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  PRIMARY KEY (tournament_id, steam_id)
+);
+
+CREATE TABLE IF NOT EXISTS weekly_leaderboard (
+  week_start date NOT NULL,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  rank integer NOT NULL,
+  prize numeric(20,3) NOT NULL DEFAULT 0,
+  balance_snapshot numeric(20,3) NOT NULL DEFAULT 0,
+  PRIMARY KEY (week_start, steam_id)
+);
 
 -- Widen legacy Steam-only identifiers before creating new foreign keys. Child
 -- columns come first so old varchar account keys can be upgraded safely.
@@ -175,12 +439,21 @@ CREATE TABLE IF NOT EXISTS locked_launch_configs (
   game_id text NOT NULL,
   steam_app_id text NOT NULL,
   chaster_lock_id text,
+  chaster_required boolean NOT NULL DEFAULT true,
   cs2_share_code_cipher text,
   pishock_zeus_enabled boolean NOT NULL DEFAULT false,
   lovense_enabled boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (account_id, game_id)
 );
+
+ALTER TABLE locked_launch_configs
+  ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true;
+
+UPDATE locked_launch_configs
+SET chaster_required = false
+WHERE chaster_lock_id IS NULL
+  AND updated_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
 
 CREATE TABLE IF NOT EXISTS locked_launch_sessions (
   id text PRIMARY KEY,
@@ -196,11 +469,32 @@ CREATE TABLE IF NOT EXISTS locked_launch_sessions (
 
 ALTER TABLE locked_launch_sessions
   ADD COLUMN IF NOT EXISTS duration_seconds integer NOT NULL DEFAULT 1800,
+  ADD COLUMN IF NOT EXISTS requested_ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS chaster_ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS ends_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_sync_at timestamptz,
   ADD COLUMN IF NOT EXISTS remote_status text,
+  ADD COLUMN IF NOT EXISTS sync_state text NOT NULL DEFAULT 'local',
+  ADD COLUMN IF NOT EXISTS last_sync_error text,
+  ADD COLUMN IF NOT EXISTS sync_failures integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS bridge_token_hash text,
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+UPDATE locked_launch_sessions
+SET chaster_required = false
+WHERE chaster_lock_id IS NULL
+  AND created_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
+
+UPDATE locked_launch_sessions
+SET requested_ends_at = COALESCE(requested_ends_at, ends_at),
+    chaster_ends_at = CASE
+      WHEN chaster_lock_id IS NOT NULL THEN COALESCE(chaster_ends_at, ends_at)
+      ELSE chaster_ends_at
+    END,
+    sync_state = CASE WHEN chaster_lock_id IS NOT NULL THEN 'pending' ELSE 'local' END
+WHERE requested_ends_at IS NULL
+   OR (chaster_lock_id IS NOT NULL AND chaster_ends_at IS NULL);
 
 CREATE TABLE IF NOT EXISTS locked_launch_events (
   id bigserial PRIMARY KEY,
@@ -412,6 +706,27 @@ CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
 CREATE INDEX IF NOT EXISTS idx_locked_launch_events_session_id
   ON locked_launch_events(session_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_transactions_steam_created
+  ON transactions(steam_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status
+  ON user_inventory(steam_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_auction_listings_status_price
+  ON auction_listings(status, price, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_buy_orders_status_price
+  ON buy_orders(status, price, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status
+  ON trade_offers(from_user, to_user, status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id
+  ON pachinko_scores(steam_id);
+
+CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id
+  ON pool_matches(steam_id, created_at DESC);
+
 UPDATE players
 SET email_normalized = lower(email)
 WHERE email IS NOT NULL
@@ -536,6 +851,17 @@ CREATE TABLE IF NOT EXISTS pachinko_daily_activity (
   wagered numeric(20,3) NOT NULL DEFAULT 0, winnings numeric(20,3) NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Correct untouched copies minted by the former randomized-wear vendor flow.
+UPDATE user_inventory
+SET wear_float = 0,
+    acquisition_float = 0,
+    updated_at = now()
+WHERE source IN ('arcade_shop', 'shop_purchase')
+  AND item_quality = 'standard'
+  AND wear_class = 'wear'
+  AND repair_count = 0
+  AND wear_float = acquisition_float;
 
 DO $$
 DECLARE target record;

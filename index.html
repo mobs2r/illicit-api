@@ -4865,6 +4865,242 @@
       padding: 8px;
     }
 
+    #inventoryGrid {
+      align-items: start;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      overflow: visible;
+    }
+
+    .inventory-card {
+      overflow: visible;
+      padding: 0;
+      position: relative;
+      text-align: left;
+    }
+
+    .inventory-card-button {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      display: block;
+      font: inherit;
+      min-height: 86px;
+      padding: 9px;
+      text-align: left;
+      width: 100%;
+    }
+
+    .inventory-card-button:focus-visible {
+      box-shadow: inset 0 0 0 2px #FFF;
+      outline: 2px solid #D00000;
+      outline-offset: 2px;
+    }
+
+    .inventory-skin-name {
+      display: -webkit-box;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 5px;
+      min-height: 27px;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .inventory-class-name,
+    .inventory-condition {
+      color: #AAA;
+      font-size: 10px;
+      line-height: 1.3;
+    }
+
+    .inventory-condition {
+      color: #EEE;
+      margin-top: 3px;
+    }
+
+    .inventory-action-menu {
+      background: #101010;
+      border: 1px solid #D00000;
+      border-radius: 7px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .72);
+      display: none;
+      gap: 4px;
+      left: 7px;
+      min-width: calc(100% - 14px);
+      padding: 6px;
+      position: absolute;
+      right: 7px;
+      top: calc(100% - 3px);
+      z-index: 55;
+    }
+
+    .inventory-card.menu-open {
+      z-index: 54;
+    }
+
+    .inventory-card.menu-open .inventory-action-menu {
+      display: grid;
+    }
+
+    .inventory-action-menu .omerta-btn {
+      justify-content: flex-start;
+      min-width: 0;
+      text-align: left;
+      width: 100%;
+    }
+
+    .inventory-hover-preview {
+      background: #080808;
+      border: 1px solid #D00000;
+      border-radius: 10px;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .86);
+      display: none;
+      left: 50vw;
+      max-width: min(310px, calc(100vw - 28px));
+      min-width: min(260px, calc(100vw - 28px));
+      padding: 11px;
+      pointer-events: none;
+      position: fixed;
+      top: 50vh;
+      transform: translate(-50%, -50%);
+      z-index: 1200;
+    }
+
+    .inventory-card:hover .inventory-hover-preview,
+    .inventory-card:focus-within .inventory-hover-preview,
+    .inventory-card.menu-open .inventory-hover-preview {
+      display: block;
+    }
+
+    .inventory-inspect-stage {
+      align-items: center;
+      background: radial-gradient(circle at center, #242424, #050505 72%);
+      border: 1px solid #333;
+      border-radius: 8px;
+      display: flex;
+      height: 130px;
+      justify-content: center;
+      margin-bottom: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .inventory-inspect-stage .ball-preview {
+      height: 84px;
+      margin: 0;
+      width: 84px;
+    }
+
+    .inventory-inspect-stage.ball-stage .ball-preview {
+      animation: inventory-ball-spin 4s linear infinite;
+    }
+
+    @keyframes inventory-ball-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .inventory-inspect-stage.cue-stage::before,
+    .inventory-inspect-stage.felt-stage::before {
+      background: var(--preview-felt, #176B3A);
+      border: 8px solid #3A1C0A;
+      border-radius: 18px;
+      content: '';
+      height: 76px;
+      position: absolute;
+      width: 190px;
+    }
+
+    .inventory-inspect-stage.cue-stage::after {
+      background: linear-gradient(90deg, #E8D2A8 0 8%, var(--cue-color, #9A5D2B) 8% 82%, #24160C 82%);
+      border-radius: 4px;
+      box-shadow: 0 2px 5px #000;
+      content: '';
+      height: 8px;
+      position: absolute;
+      transform: rotate(-21deg);
+      width: 210px;
+    }
+
+    .inventory-inspect-stage.felt-stage.roulette::after {
+      border: 9px dotted #EEE;
+      border-radius: 50%;
+      content: '';
+      height: 48px;
+      position: absolute;
+      width: 48px;
+    }
+
+    .inventory-inspect-stage.felt-stage.pachinko::after {
+      color: rgba(255, 255, 255, .75);
+      content: '.  .  .  .  .\A  .  .  .  .\A.  .  .  .  .';
+      font: 24px/22px monospace;
+      position: absolute;
+      white-space: pre;
+    }
+
+    .trade-up-bar[hidden] { display: none; }
+
+    .trade-up-slots {
+      display: grid;
+      gap: 4px;
+      grid-template-columns: repeat(5, minmax(30px, 1fr));
+      width: 100%;
+    }
+
+    .trade-up-slot {
+      align-items: center;
+      border: 1px dashed #633;
+      border-radius: 5px;
+      color: #777;
+      display: flex;
+      font-size: 9px;
+      justify-content: center;
+      min-height: 34px;
+      overflow: hidden;
+      padding: 3px;
+      text-align: center;
+    }
+
+    .trade-up-slot.filled { border-style: solid; color: #EEE; }
+
+    body.omerta-light-mode .inventory-action-menu,
+    body.omerta-light-mode .inventory-hover-preview {
+      background: #FFF;
+      box-shadow: 0 12px 28px rgba(30, 0, 0, .22);
+    }
+
+    body.omerta-light-mode .inventory-class-name { color: #555; }
+    body.omerta-light-mode .inventory-condition { color: #111; }
+
+    @media (hover: none), (max-width: 700px) {
+      .inventory-card:hover:not(.menu-open) .inventory-hover-preview {
+        display: none;
+      }
+
+      .inventory-card.menu-open .inventory-hover-preview {
+        left: auto;
+        margin: 0 7px 6px;
+        max-width: none;
+        min-width: 0;
+        position: relative;
+        top: auto;
+        transform: none;
+      }
+
+      .inventory-card.menu-open .inventory-action-menu {
+        left: auto;
+        margin: 0 7px 7px;
+        min-width: 0;
+        position: relative;
+        right: auto;
+        top: auto;
+      }
+    }
+
     html,
     body {
       min-width: 320px;
@@ -7290,8 +7526,9 @@
               <div class="settings-section-title">Loadout</div>
               <div class="item-grid" id="loadoutGrid"></div>
               <div class="settings-section-title">Items</div>
-              <div class="trade-up-bar" id="tradeUpBar">
+              <div class="trade-up-bar" id="tradeUpBar" hidden>
                 <div><div class="item-name-small">Trade Up</div><div class="item-meta" id="tradeUpStatus">Select 5 items from one rarity tier.</div></div>
+                <div class="trade-up-slots" id="tradeUpSlots"></div>
                 <button type="button" class="omerta-btn" id="tradeUpBtn" disabled>Trade Up 0/5</button>
               </div>
               <div class="item-grid" id="inventoryGrid"></div>
@@ -7535,7 +7772,7 @@
         </div>
       </div>
 
-      <div class="chat-wrapper" id="chatWrapper">
+      <div class="chat-wrapper collapsed" id="chatWrapper">
         <div class="chat-header" id="chatHeader">
           <div class="chat-header-title">
             <span>💬</span> <span>COMMUNITY CHAT</span>
@@ -7543,7 +7780,8 @@
           <div class="collapse-icon">▼</div>
         </div>
         <div class="chat-iframe-container">
-          <iframe id="communityChatFrame" src="https://www3.cbox.ws/box/?boxid=3552850&boxtag=OR0AwM" width="100%" height="100%"
+          <iframe id="communityChatFrame" src="about:blank" data-src="https://www3.cbox.ws/box/?boxid=3552850&boxtag=OR0AwM"
+            title="Community chat" loading="lazy" width="100%" height="100%"
             allowtransparency="yes" allow="autoplay" frameborder="0" marginheight="0" marginwidth="0"
             scrolling="auto"></iframe>
         </div>
@@ -7892,6 +8130,8 @@
     };
     let serverInventoryCache = null;
     const tradeUpSelection = new Set();
+    let openInventoryMenuInstance = null;
+    const inventoryPreviewModes = new Map();
     let serverLoadoutCache = null;
     let serverAuctionCache = null;
     let auctionRefreshPromise = null;
@@ -8315,6 +8555,8 @@
         discord_not_configured: 'Discord OAuth is missing Railway variables.',
         google_not_configured: 'Google OAuth is missing Railway variables.',
         chaster_not_configured: 'Chaster OAuth is missing CHASTER_CLIENT_ID and CHASTER_CLIENT_SECRET on Railway.',
+        chaster_link_requires_account: 'Sign in to Illicit first, then link Chaster from the 18+ integration panel.',
+        adult_verification_required: 'Verify that you are 18+ in Settings before linking Chaster.',
         reddit_not_configured: 'Reddit OAuth is missing REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET on Railway.',
         xbox_not_configured: 'Xbox/Microsoft OAuth is missing XBOX_CLIENT_ID and XBOX_CLIENT_SECRET on Railway.',
         epic_not_configured: 'Epic OAuth is missing EPIC_CLIENT_ID and EPIC_CLIENT_SECRET on Railway.',
@@ -9724,6 +9966,50 @@
       }[item.type] || marketItemRole(item);
     }
 
+    function inventoryClassName(item) {
+      return {
+        ball: 'Bet Ball',
+        cue_ball: 'Bet Ball / Pool Cue Ball',
+        trail: 'Shared Trail',
+        cue: 'Pool Cue',
+        felt: 'Table Felt',
+        utility: 'Arcade Utility'
+      }[item.type] || 'Arcade Item';
+    }
+
+    function inventoryNameColor(item, entry = {}) {
+      if (entry.quality === 'vintage') return '#4C9DFF';
+      if (entry.quality === 'genuine') return '#53D769';
+      return (RARITY_INFO[item.rarity] || RARITY_INFO.Common).color;
+    }
+
+    function safePreviewColor(value, fallback = '#176B3A') {
+      const color = String(value || '').trim();
+      return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\))$/i.test(color) ? color : fallback;
+    }
+
+    function inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern) {
+      const mode = inventoryPreviewModes.get(entry.instanceId || `default-${item.id}`) || 'pool';
+      const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
+      let stage = `<div class="inventory-inspect-stage">${renderBallPreview(item, entry)}</div>`;
+      if (item.type === 'ball' || item.type === 'cue_ball') {
+        stage = `<div class="inventory-inspect-stage ball-stage">${renderBallPreview(item, entry)}</div>`;
+      } else if (item.type === 'cue') {
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor}"></div>`;
+      } else if (item.type === 'felt') {
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}"></div>`;
+      }
+      const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
+      return `<div class="inventory-hover-preview">
+        ${stage}
+        <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>
+        <div class="item-meta">${escapeHtml(inventoryClassName(item))} | ${escapeHtml(condition)}</div>
+        ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
+        ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
+        <div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>
+      </div>`;
+    }
+
     function shopDate(value, fallback = new Date()) {
       const date = value instanceof Date ? value : new Date(value || fallback);
       return Number.isNaN(date.getTime()) ? fallback : date;
@@ -9941,13 +10227,13 @@
       grid.innerHTML = `<div class="shop-rotations">
         ${shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
           status: 'Daily rotation',
-          detail: 'Every purchase mints a random float and paint seed, with a rare Genuine mint chance',
+          detail: 'Vendor purchases mint Factory New with a random paint index and seed; rare Genuine mints never wear',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextDailyRefreshAt
         })}
         ${shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
           status: 'Weekly rotation',
-          detail: 'Featured cosmetics mint with their own float, paint index, and seed',
+          detail: 'Featured vendor cosmetics mint Factory New with their own paint index and seed',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         })}
@@ -9980,6 +10266,8 @@
       });
       const button = document.getElementById('tradeUpBtn');
       const status = document.getElementById('tradeUpStatus');
+      const bar = document.getElementById('tradeUpBar');
+      const slots = document.getElementById('tradeUpSlots');
       const tiers = selected.map(entry => TRADE_UP_TIERS.get(getCatalogItem(entry.id).rarity));
       const sameTier = selected.length > 0 && tiers.every(tier => Number.isInteger(tier) && tier === tiers[0]);
       const special = selected.filter(entry => ['vintage', 'genuine'].includes(entry.quality));
@@ -9987,6 +10275,13 @@
         button.textContent = `Trade Up ${selected.length}/5`;
         button.disabled = selected.length !== 5 || !sameTier;
       }
+      if (bar) bar.hidden = selected.length === 0;
+      if (slots) slots.innerHTML = Array.from({ length: 5 }, (_, index) => {
+        const entry = selected[index];
+        if (!entry) return '<div class="trade-up-slot">Empty</div>';
+        const item = getCatalogItem(entry.id);
+        return `<div class="trade-up-slot filled" style="border-color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>`;
+      }).join('');
       if (status) status.textContent = selected.length === 0
         ? 'Select 5 items from one rarity tier.'
         : !sameTier
@@ -10070,7 +10365,6 @@
       const repairKitCount = ownedQuantity('repairKit');
       grid.innerHTML = inventory.map(entry => {
         const item = getCatalogItem(entry.id);
-        const lockedQty = lockedAuctionQuantity(item.id);
         const availableQty = availableInventoryQuantity(item.id);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
         const poolCompatibleBall = item.type === 'cue_ball';
@@ -10086,46 +10380,65 @@
         const repairable = entry.status === 'active' && entry.quality === 'standard' && wearClass === 'wear' && wearFloat >= 1;
         const broken = repairable;
         const condition = item.type === 'utility' ? 'Consumable' : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
-        const durability = Math.max(0, Math.round((1 - wearFloat) * 100));
         const pattern = paintPatternLabel(item, entry);
         const disabled = broken || (availableQty <= 0 && !item.locked) ? 'disabled' : '';
         const standardEquip = item.type === 'utility' || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
         const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}" ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
         const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
         const tradeEligible = entry.instanceId && entry.status === 'active' && !item.locked && item.type !== 'utility' && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableQty > 0;
-        const tradeChecked = tradeUpSelection.has(entry.instanceId) ? 'checked' : '';
+        const tradeSelected = tradeUpSelection.has(entry.instanceId);
+        const menuKey = entry.instanceId || `default-${item.id}`;
+        const menuOpen = openInventoryMenuInstance === menuKey;
+        const feltPreviewActions = item.type === 'felt'
+          ? `<button type="button" class="omerta-btn" data-preview-mode="pool" data-instance-id="${escapeHtml(menuKey)}">Preview Pool</button>
+             <button type="button" class="omerta-btn" data-preview-mode="roulette" data-instance-id="${escapeHtml(menuKey)}">Preview Roulette</button>
+             <button type="button" class="omerta-btn" data-preview-mode="pachinko" data-instance-id="${escapeHtml(menuKey)}">Preview Pachinko</button>`
+          : '';
         return `
-          <div class="item-card inventory-card ${broken ? 'is-broken' : ''}">
-            <div class="inventory-card-head">${renderBallPreview(item, entry)}<div><div class="item-name-small">${escapeHtml(item.name)}</div><div>${rarityBadge(item)} ${itemQualityBadge(entry)}</div></div></div>
-            <div class="item-meta">Condition: ${escapeHtml(condition)}${wearClass === 'wear' ? ` · Float ${wearFloat.toFixed(5)}` : ''}</div>
-            ${wearClass === 'wear' ? `<div class="condition-meter" title="${durability}% durability"><span style="width:${durability}%"></span></div>` : ''}
-            <div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}${entry.status !== 'active' ? ` · ${escapeHtml(entry.status)}` : ''}</div>
-            <details><summary>Paint and item details</summary>
-              <div class="item-meta">${escapeHtml(inventoryItemDescriptor(item))}</div>
-              ${wearClass === 'wear' && entry.acquisitionFloat !== null ? `<div class="item-meta">Acquired float ${Number(entry.acquisitionFloat).toFixed(5)}${entry.repairCount ? ` · ${entry.repairCount} repair${entry.repairCount === 1 ? '' : 's'}` : ''}</div>` : ''}
-              ${item.type !== 'utility' ? `<div class="item-meta">Paint ${entry.paintIndex || 0} · Seed ${String(entry.paintSeed || 0).padStart(4, '0')}${pattern ? ` · ${escapeHtml(pattern)}` : ''}</div>` : ''}
-              ${item.locked ? '<div class="item-meta">Default · Non-market · Non-trade</div>' : ''}
-            </details>
-            ${tradeEligible ? `<label class="item-meta"><input type="checkbox" data-trade-up-instance="${escapeHtml(entry.instanceId)}" ${tradeChecked}> Trade-up selection</label>` : ''}
-            <div class="inventory-actions">${standardEquip}${betEquip}${poolEquip}
+          <div class="item-card inventory-card ${broken ? 'is-broken' : ''} ${menuOpen ? 'menu-open' : ''}" data-instance-card="${escapeHtml(menuKey)}">
+            <button type="button" class="inventory-card-button" data-inventory-menu="${escapeHtml(menuKey)}" aria-expanded="${menuOpen}">
+              <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</span>
+              <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
+              <span class="inventory-condition">${escapeHtml(condition)}${entry.status !== 'active' ? ` | ${escapeHtml(entry.status)}` : ''}</span>
+            </button>
+            ${inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern)}
+            <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
+              ${standardEquip}${betEquip}${poolEquip}
+              ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Remove from Trade Up' : 'Add to Trade Up'}</button>` : ''}
+              ${!item.locked && item.type !== 'utility' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
+              ${feltPreviewActions}
               ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item)}</button>` : ''}
               ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use Kit (${repairKitCount})</button>` : ''}
             </div>
           </div>`;
       }).join('');
+      grid.querySelectorAll('[data-inventory-menu]').forEach(btn => btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-inventory-menu');
+        openInventoryMenuInstance = openInventoryMenuInstance === key ? null : key;
+        renderInventory();
+      }));
       grid.querySelectorAll('[data-equip-item]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-item'))));
       grid.querySelectorAll('[data-equip-bet-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-bet-ball'), 'ball')));
       grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball')));
-      grid.querySelectorAll('[data-trade-up-instance]').forEach(input => input.addEventListener('change', () => {
+      grid.querySelectorAll('[data-trade-up-instance]').forEach(input => input.addEventListener('click', () => {
         const id = input.getAttribute('data-trade-up-instance');
-        if (input.checked) {
+        if (!tradeUpSelection.has(id)) {
           if (tradeUpSelection.size >= 5) {
-            input.checked = false;
             return showToast('A trade-up uses exactly five items.', 'warning');
           }
           tradeUpSelection.add(id);
         } else tradeUpSelection.delete(id);
-        updateTradeUpBar();
+        renderInventory();
+      }));
+      grid.querySelectorAll('[data-view-market-item]').forEach(btn => btn.addEventListener('click', () => {
+        selectedMarketItem = btn.getAttribute('data-view-market-item') || selectedMarketItem;
+        localStorage.setItem('omerta_market_item', selectedMarketItem);
+        openInventoryMenuInstance = null;
+        switchTab('market');
+      }));
+      grid.querySelectorAll('[data-preview-mode]').forEach(btn => btn.addEventListener('click', () => {
+        inventoryPreviewModes.set(btn.getAttribute('data-instance-id'), btn.getAttribute('data-preview-mode'));
+        renderInventory();
       }));
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
@@ -10958,7 +11271,6 @@
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
-              ${canViewAdultContent() ? authProviderButton('chaster', 'id="chasterLoginModalBtn"', 'Chaster') : ''}
               ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
               ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
               ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
@@ -10983,7 +11295,6 @@
         });
         document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
         document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
-        document.getElementById('chasterLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('chaster'));
         document.getElementById('redditLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('reddit'));
         document.getElementById('xboxLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('xbox'));
         document.getElementById('epicLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('epic'));
@@ -11009,7 +11320,7 @@
     function authProviderUrl(provider, options = {}) {
       const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'xbox', 'epic'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
-      if (options.link && getSessionToken()) params.set('linkToken', getSessionToken());
+      if ((options.link || safeProvider === 'chaster') && getSessionToken()) params.set('linkToken', getSessionToken());
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
     }
 
@@ -11018,11 +11329,15 @@
     }
 
     function beginAuthProvider(provider, options = {}) {
+      if (provider === 'chaster' && (!currentUser || !getSessionToken())) {
+        showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
+        return;
+      }
       if (!authProviderEnabled(provider)) {
         showToast(authProviderDisabledReason(provider), 'warning');
         return;
       }
-      const url = authProviderUrl(provider, options);
+      const url = authProviderUrl(provider, provider === 'chaster' ? { ...options, link: true } : options);
       try {
         if (window.top !== window.self) {
           window.top.location.href = url;
@@ -11282,7 +11597,6 @@
                 <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">${providerFaviconImg('steam', 'Steam')}<span>Steam</span></button>
                 <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">${providerFaviconImg('discord', 'Discord')}<span>Discord</span></button>
                 <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">${providerFaviconImg('google', 'Google')}<span>Google</span></button>
-                ${canViewAdultContent() ? `<button onclick="beginAuthProvider('chaster')" class="steam-login-large auth-login-btn chaster" style="margin-top: 0;">${providerFaviconImg('chaster', 'Chaster')}<span>Chaster</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -11589,7 +11903,14 @@
         };
         const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
         const pattern = paintPatternLabel(item, state);
-        return `<div class="item-card inventory-card">${renderBallPreview(item, state)}<div class="item-name-small">${escapeHtml(item.name)}</div><div>${rarityBadge(item)} ${itemQualityBadge(state)}</div><div class="item-meta">${escapeHtml(condition)}${state.wearClass === 'wear' ? ` · ${state.wearFloat.toFixed(5)}` : ''}</div><div class="item-meta">${escapeHtml(acquisitionLabel(state))}</div><details><summary>Paint details</summary><div class="item-meta">Paint ${state.paintIndex} · Seed ${String(state.paintSeed).padStart(4, '0')}${pattern ? ` · ${escapeHtml(pattern)}` : ''}</div></details></div>`;
+        return `<div class="item-card inventory-card" tabindex="0">
+          <div class="inventory-card-button">
+            <span class="inventory-skin-name" style="color:${inventoryNameColor(item, state)}">${escapeHtml(item.name)}</span>
+            <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
+            <span class="inventory-condition">${escapeHtml(condition)}</span>
+          </div>
+          ${inventoryPreviewHtml(item, state, condition, state.wearClass, state.wearFloat, pattern)}
+        </div>`;
       }).join('')}</div>`;
     }
 
@@ -12413,23 +12734,25 @@
 
     const chatWrapper = document.getElementById('chatWrapper');
     const chatHeader = document.getElementById('chatHeader');
-    const chatPreferenceKey = 'omerta_chat_collapsed';
     if (chatWrapper && chatHeader) {
-      const savedChatPreference = localStorage.getItem(chatPreferenceKey);
-      const shouldCollapseChat = savedChatPreference === null
-        ? window.matchMedia('(max-width: 700px)').matches
-        : savedChatPreference === 'true';
-      chatWrapper.classList.toggle('collapsed', shouldCollapseChat);
+      chatWrapper.classList.add('collapsed');
       chatHeader.setAttribute('role', 'button');
       chatHeader.setAttribute('tabindex', '0');
       chatHeader.setAttribute('aria-controls', 'communityChatFrame');
-      chatHeader.setAttribute('aria-expanded', String(!shouldCollapseChat));
+      chatHeader.setAttribute('aria-expanded', 'false');
+
+      const loadCommunityChat = () => {
+        const frame = document.getElementById('communityChatFrame');
+        if (!frame || frame.dataset.loaded === 'true') return;
+        frame.src = frame.dataset.src;
+        frame.dataset.loaded = 'true';
+      };
 
       const toggleChat = () => {
         chatWrapper.classList.toggle('collapsed');
         const isCollapsed = chatWrapper.classList.contains('collapsed');
         chatHeader.setAttribute('aria-expanded', String(!isCollapsed));
-        localStorage.setItem(chatPreferenceKey, String(isCollapsed));
+        if (!isCollapsed) loadCommunityChat();
         if (typeof playSound === 'function') playSound('click');
       };
 
@@ -15904,10 +16227,10 @@
     }
 
     function lockedLaunchGameCopy(gameId) {
-      if (gameId === 'gmod') return 'Garrys Lock web mode. Lua addons should display backend state and emit consensual events, not own secrets.';
-      if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons stay visual while Railway owns scoring, audit logs, and Chaster/device state.';
-      if (gameId === 'cs2') return 'Chaster-Strike mode. Save your demo share code for post-match analysis; time changes apply after match completion.';
-      return 'Railway-backed locked launch session.';
+      if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
+      if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
+      if (gameId === 'cs2') return 'Chaster-Strike mode. Demo analysis and device automation are not active yet; the current patch tracks Chaster read-only.';
+      return 'Read-only Chaster tracking with an audited game bridge.';
     }
 
     function lockedLaunchPanelHtml(gameId, game) {
@@ -15917,7 +16240,7 @@
       }
       const cs2Fields = gameId === 'cs2'
         ? `<div><div class="setting-label">CS2 Demo Share Code</div><input id="lockedLaunchShareCode" class="setting-input" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></div>
-           <label class="item-meta" style="display:flex;gap:6px;align-items:center;"><input id="lockedLaunchPishockZeus" type="checkbox"> PiShock on Zeus events after match analysis</label>`
+           <label class="item-meta" style="display:flex;gap:6px;align-items:center;"><input id="lockedLaunchPishockZeus" type="checkbox"> Record Zeus bridge events for an attached PiShock profile (no device command)</label>`
         : '';
       return `
         <div class="locked-launch-panel" id="lockedLaunchPanel" data-locked-game="${escapeHtml(gameId)}">
@@ -15926,18 +16249,25 @@
             <div class="item-meta">${escapeHtml(lockedLaunchGameCopy(gameId))}</div>
           </div>
           <div class="locked-launch-grid">
-            <div><div class="setting-label">Chaster Lock ID</div><input id="lockedLaunchLockId" class="setting-input" placeholder="Optional lock id"></div>
-            <div><div class="setting-label">Session Minutes</div><input id="lockedLaunchDuration" class="setting-input" type="number" min="5" max="1440" step="5" value="30"></div>
+            <div>
+              <div class="setting-label">Chaster Lock</div>
+              <input id="lockedLaunchLockId" class="setting-input" list="lockedLaunchLockOptions" placeholder="Link Chaster, then choose a lock" autocomplete="off" data-no-autofill="true">
+              <datalist id="lockedLaunchLockOptions"></datalist>
+            </div>
+            <div><div class="setting-label">Local Reference Minutes</div><input id="lockedLaunchDuration" class="setting-input" type="number" min="5" max="1440" step="5" value="30" autocomplete="off" data-no-autofill="true"></div>
             ${cs2Fields}
           </div>
+          <label class="item-meta locked-launch-require"><input id="lockedLaunchChasterRequired" type="checkbox" checked> Require a verified active Chaster lock. Chaster remains authoritative if its timer is extended.</label>
           <div class="locked-launch-actions">
             <button type="button" class="omerta-btn" onclick="saveLockedLaunchConfig('${escapeHtml(gameId)}')">Save Config</button>
             <button type="button" class="omerta-btn" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Start Locked Launch</button>
-            <button type="button" class="omerta-btn" id="lockedLaunchEnd" onclick="endLockedLaunch()" disabled>End Session</button>
-            <button type="button" class="omerta-btn" onclick="beginAuthProvider('chaster', { link: true })">${hasLinkedProvider('chaster') ? 'Chaster Linked' : 'Link Chaster'}</button>
+            <button type="button" class="omerta-btn" id="lockedLaunchEnd" onclick="endLockedLaunch()" disabled>End Tracking</button>
+            <button type="button" class="omerta-btn" onclick="beginAuthProvider('chaster', { link: true })">Link / Relink Chaster</button>
+            <button type="button" class="omerta-btn" id="lockedLaunchRefreshLocks" onclick="loadChasterLocks()">Refresh Locks</button>
+            <button type="button" class="omerta-btn" id="lockedLaunchDisconnect" onclick="disconnectChaster()">Disconnect API</button>
           </div>
           <div class="item-meta" id="lockedLaunchTimer">No active session.</div>
-          <div class="item-meta" id="lockedLaunchStatus">Uses Steam account data where available. Addons/HUDs are display/event bridges only.</div>
+          <div class="item-meta" id="lockedLaunchStatus">Chaster access is read-only verification. Ending tracking never changes or unlocks the remote lock.</div>
           <code class="item-meta" id="lockedLaunchBridge" style="display:none;overflow-wrap:anywhere;"></code>
         </div>
       `;
@@ -15946,6 +16276,7 @@
     let lockedLaunchActiveSession = null;
     let lockedLaunchTimerInterval = null;
     let lockedLaunchPollTimer = null;
+    let lockedLaunchLocks = [];
 
     window.openGarrysLockSupportFile = function(relativePath) {
       const cleanPath = String(relativePath || '').replace(/^\/+/, '');
@@ -15969,12 +16300,24 @@
         if (endButton) endButton.disabled = true;
         return;
       }
-      const remaining = lockedLaunchActiveSession.endsAt
-        ? Math.max(0, Math.ceil((new Date(lockedLaunchActiveSession.endsAt).getTime() - Date.now()) / 1000))
-        : Number(lockedLaunchActiveSession.remainingSeconds) || 0;
-      timer.textContent = `Lock timer ${formatLockDuration(remaining)} · ${lockedLaunchActiveSession.remoteStatus || 'local timer'}`;
+      const chasterRequired = lockedLaunchActiveSession.chasterRequired !== false;
+      const timerEnd = chasterRequired
+        ? (lockedLaunchActiveSession.chasterEndsAt || lockedLaunchActiveSession.endsAt)
+        : (lockedLaunchActiveSession.requestedEndsAt || lockedLaunchActiveSession.endsAt);
+      const remaining = timerEnd
+        ? Math.max(0, Math.ceil((new Date(timerEnd).getTime() - Date.now()) / 1000))
+        : null;
+      const timerLabel = chasterRequired
+        ? (remaining === null
+          ? 'Chaster active - no public end time'
+          : remaining <= 0
+            ? 'Chaster timer elapsed - awaiting remote state'
+            : `Chaster ${formatLockDuration(remaining)}`)
+        : `Local reference ${formatLockDuration(remaining || 0)}`;
+      const syncLabel = lockedLaunchActiveSession.syncState || lockedLaunchActiveSession.remoteStatus || 'pending';
+      timer.textContent = `${timerLabel} | sync ${syncLabel}`;
       if (endButton) endButton.disabled = false;
-      if (remaining <= 0) lockedLaunchActiveSession.active = false;
+      if (!chasterRequired && remaining !== null && remaining <= 0) lockedLaunchActiveSession.active = false;
     }
 
     function startLockedLaunchClock() {
@@ -15995,6 +16338,10 @@
         if (!res.ok) throw new Error(data.error || 'Timer refresh failed');
         lockedLaunchActiveSession = data.session;
         renderLockedLaunchTimer();
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = data.session?.lastSyncError
+          ? `Chaster sync degraded: ${data.session.lastSyncError}. Remote lock state has not been changed.`
+          : `Chaster ${data.session?.remoteStatus || 'state pending'}; last verified ${data.session?.lastSyncAt ? new Date(data.session.lastSyncAt).toLocaleTimeString() : 'not yet'}.`;
         if (!data.session?.active) {
           clearInterval(lockedLaunchPollTimer);
           clearInterval(lockedLaunchTimerInterval);
@@ -16014,7 +16361,9 @@
         const config = (data.configs || []).find(entry => entry.gameId === gameId);
         const lockInput = document.getElementById('lockedLaunchLockId');
         if (lockInput && config) lockInput.value = config.chasterLockId || '';
-        lockedLaunchActiveSession = (data.sessions || []).find(entry => entry.gameId === gameId && entry.status === 'active' && (entry.remainingSeconds === null || entry.remainingSeconds > 0)) || null;
+        const requireInput = document.getElementById('lockedLaunchChasterRequired');
+        if (requireInput) requireInput.checked = config?.chasterRequired !== false;
+        lockedLaunchActiveSession = (data.sessions || []).find(entry => entry.gameId === gameId && entry.status === 'active') || null;
         if (lockedLaunchActiveSession) {
           lockedLaunchActiveSession.active = true;
           startLockedLaunchClock();
@@ -16023,17 +16372,71 @@
         }
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = data.linked?.chasterToken
-          ? 'Chaster API linked. Lock status will sync every 15 seconds.'
-          : 'Link Chaster to synchronize a real lock; local timers remain available.';
+          ? 'Chaster API linked for read-only lock verification. Remote state syncs every 15 seconds.'
+          : 'Link Chaster to select and verify a lock. Device controls are not enabled.';
+        if (data.linked?.chasterToken) loadChasterLocks();
       } catch (err) {
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = err.message || 'Locked Launch status unavailable.';
       }
     }
 
-    async function saveLockedLaunchConfig(gameId) {
-      if (!requireSignedIn('Locked Launch')) return;
-      if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
+    async function loadChasterLocks() {
+      if (!currentUser || !getSessionToken()) return;
+      const button = document.getElementById('lockedLaunchRefreshLocks');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/chaster/locks`, {
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load Chaster locks');
+        lockedLaunchLocks = Array.isArray(data.locks) ? data.locks : [];
+        const options = document.getElementById('lockedLaunchLockOptions');
+        if (options) options.innerHTML = lockedLaunchLocks.map(lock => {
+          const state = lock.active ? 'active' : (lock.status || 'inactive');
+          return `<option value="${escapeHtml(lock.id)}">${escapeHtml(`${lock.title} - ${state}`)}</option>`;
+        }).join('');
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = lockedLaunchLocks.length
+          ? `${Number(data.activeLockCount) || 0} active Chaster lock(s) found. Select one by title or ID.`
+          : 'Chaster linked, but no locks were returned for this account.';
+      } catch (err) {
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = err.message || 'Could not load Chaster locks.';
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function disconnectChaster() {
+      if (!currentUser || !getSessionToken()) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/chaster/disconnect`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not disconnect Chaster');
+        lockedLaunchLocks = [];
+        const options = document.getElementById('lockedLaunchLockOptions');
+        if (options) options.innerHTML = '';
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = data.endedSessionCount
+          ? `Chaster API access disconnected and ${data.endedSessionCount} local tracking session(s) ended. Remote locks were not changed.`
+          : 'Chaster API access disconnected. Public identity link was left unchanged.';
+        showToast('Chaster API access disconnected.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not disconnect Chaster.', 'warning');
+      }
+    }
+
+    async function saveLockedLaunchConfig(gameId, quiet = false) {
+      if (!requireSignedIn('Locked Launch')) return false;
+      if (!canViewAdultContent()) {
+        showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
+        return false;
+      }
       try {
         const res = await fetch(`${API_BASE}/api/locked-launch/config`, {
           method: 'POST',
@@ -16041,15 +16444,18 @@
           body: JSON.stringify({
             gameId,
             chasterLockId: document.getElementById('lockedLaunchLockId')?.value.trim() || '',
+            chasterRequired: document.getElementById('lockedLaunchChasterRequired')?.checked !== false,
             cs2ShareCode: document.getElementById('lockedLaunchShareCode')?.value.trim() || '',
             pishockZeusEnabled: document.getElementById('lockedLaunchPishockZeus')?.checked === true
           })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not save Locked Launch config');
-        showToast('Locked Launch config saved.', 'success');
+        if (!quiet) showToast('Locked Launch config saved.', 'success');
+        return true;
       } catch (err) {
         showToast(err.message || 'Could not save Locked Launch config.', 'warning');
+        return false;
       }
     }
 
@@ -16057,6 +16463,7 @@
       if (!requireSignedIn('Locked Launch')) return;
       if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
       try {
+        if (!await saveLockedLaunchConfig(gameId, true)) return;
         const res = await fetch(`${API_BASE}/api/locked-launch/session`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
@@ -16073,9 +16480,13 @@
           gameId,
           status: data.status,
           active: data.status === 'active',
+          chasterRequired: data.chasterRequired,
+          requestedEndsAt: data.requestedEndsAt,
+          chasterEndsAt: data.chasterEndsAt,
           endsAt: data.endsAt,
           remainingSeconds: data.remainingSeconds,
-          remoteStatus: data.chasterLock?.status || ''
+          remoteStatus: data.chasterLock?.status || '',
+          syncState: data.chasterLock ? 'synced' : 'local'
         };
         startLockedLaunchClock();
         const status = document.getElementById('lockedLaunchStatus');
@@ -16085,7 +16496,7 @@
           bridge.style.display = 'block';
           bridge.textContent = `Garry's Lock session ${data.sessionId} · bridge token ${data.bridgeToken}`;
         }
-        if (data.steamUrl) window.open(data.steamUrl, '_blank');
+        if (data.steamUrl) window.location.href = data.steamUrl;
       } catch (err) {
         showToast(err.message || 'Could not start Locked Launch.', 'warning');
       }
@@ -16104,7 +16515,9 @@
         clearInterval(lockedLaunchPollTimer);
         clearInterval(lockedLaunchTimerInterval);
         renderLockedLaunchTimer();
-        showToast('Locked Launch session ended.', 'success');
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status) status.textContent = data.message || 'Tracking ended. Remote lock unchanged.';
+        showToast('Tracking ended. Chaster was not changed.', 'success');
       } catch (err) {
         showToast(err.message || 'Could not end Locked Launch session.', 'warning');
       }

@@ -45,7 +45,7 @@ The original integration. The Lua game server calls `/api/private/add` and `/api
 Drop-in integration for DarkRP servers. The private API maps naturally onto DarkRP's job/salary system, prop purchases, and custom entities — servers use the balance endpoints as a cross-server wallet layer, letting players carry coins between DarkRP servers sharing the same API key.
 
 **Garry's Lock / Locked Launch**
-The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays the synchronized lock timer, and forwards server/player events for auditing.
+The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch tracking session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays read-only synchronized lock state, and forwards server/player events for auditing. Ending tracking never changes or unlocks the Chaster lock. PiShock is currently a profile/audit-event bridge and Lovense is profile-only; neither integration sends device commands.
 
 ### 🔜 Planned / Researching
 
@@ -85,7 +85,7 @@ Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Robl
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
-| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID with profile/locks/keyholder scopes |
+| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID with `profile` and `locks` scopes |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
 | `CHASTER_API_URL` | No | Chaster API origin; defaults to `https://api.chaster.app` |
@@ -197,10 +197,12 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/locked-launch/status` | Get saved game configs, linked services, and recent sessions |
+| GET | `/api/chaster/locks` | List and normalize the linked user's Chaster locks |
+| DELETE | `/api/chaster/disconnect` | Revoke stored Chaster API access and end local tracking without changing remote locks |
 | POST | `/api/locked-launch/config` | Save Chaster and game-specific settings |
-| POST | `/api/locked-launch/session` | Start a timed session and issue its bridge token |
-| GET | `/api/locked-launch/session/:id` | Refresh the local and Chaster timer state |
-| POST | `/api/locked-launch/session/:id/end` | End an active session |
+| POST | `/api/locked-launch/session` | Start read-only lock tracking and issue its bridge token |
+| GET | `/api/locked-launch/session/:id` | Refresh Chaster state, extensions, and sync health |
+| POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
 | GET | `/api/locked-launch/bridge/:id` | Authenticated Garry's Mod timer endpoint |
 | POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
 
@@ -357,7 +359,11 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-The core economy schema must already provide `players` and the game tables. Run the consolidated, repeatable `support/start-up.sql` once after that base schema and again after future deployments when needed. Key tables:
+For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, inventory, promo, Season 0, and milli-coin upgrade in one transaction.
+
+For an existing CrabCoin database that already has the core schema, run [`support/2026-06-19-continued-development.sql`](support/2026-06-19-continued-development.sql). This is the single combined migration for the current development patch; the older split migrations are intentionally retired. Both scripts are idempotent and safe to rerun after an interrupted deployment.
+
+Key tables:
 
 - `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, and password hash
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials

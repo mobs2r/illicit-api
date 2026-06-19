@@ -1,4 +1,4 @@
--- Continued development migration for 2026-06-18.
+-- Combined continued-development migration through 2026-06-19.
 -- These statements are also included in support/start-up.sql.
 
 BEGIN;
@@ -125,13 +125,43 @@ SET reward_coins = EXCLUDED.reward_coins,
 CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account
   ON promo_code_redemptions(steam_id, redeemed_at DESC);
 
+ALTER TABLE locked_launch_configs
+  ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true;
+
+UPDATE locked_launch_configs
+SET chaster_required = false
+WHERE chaster_lock_id IS NULL
+  AND updated_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
+
 ALTER TABLE locked_launch_sessions
   ADD COLUMN IF NOT EXISTS duration_seconds integer NOT NULL DEFAULT 1800,
+  ADD COLUMN IF NOT EXISTS requested_ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS chaster_ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS chaster_required boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS ends_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_sync_at timestamptz,
   ADD COLUMN IF NOT EXISTS remote_status text,
+  ADD COLUMN IF NOT EXISTS sync_state text NOT NULL DEFAULT 'local',
+  ADD COLUMN IF NOT EXISTS last_sync_error text,
+  ADD COLUMN IF NOT EXISTS sync_failures integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS bridge_token_hash text,
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+UPDATE locked_launch_sessions
+SET chaster_required = false
+WHERE chaster_lock_id IS NULL
+  AND created_at < TIMESTAMPTZ '2026-06-19 00:00:00-06';
+
+-- Preserve the old local target separately from Chaster's authoritative end.
+UPDATE locked_launch_sessions
+SET requested_ends_at = COALESCE(requested_ends_at, ends_at),
+    chaster_ends_at = CASE
+      WHEN chaster_lock_id IS NOT NULL THEN COALESCE(chaster_ends_at, ends_at)
+      ELSE chaster_ends_at
+    END,
+    sync_state = CASE WHEN chaster_lock_id IS NOT NULL THEN 'pending' ELSE 'local' END
+WHERE requested_ends_at IS NULL
+   OR (chaster_lock_id IS NOT NULL AND chaster_ends_at IS NULL);
 
 CREATE TABLE IF NOT EXISTS locked_launch_events (
   id bigserial PRIMARY KEY,
@@ -228,6 +258,18 @@ CREATE TABLE IF NOT EXISTS pachinko_daily_activity (
   winnings numeric(20,3) NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- The previous vendor implementation randomized initial wear. Only untouched
+-- vendor copies have matching current/acquisition floats, so used items remain unchanged.
+UPDATE user_inventory
+SET wear_float = 0,
+    acquisition_float = 0,
+    updated_at = now()
+WHERE source IN ('arcade_shop', 'shop_purchase')
+  AND item_quality = 'standard'
+  AND wear_class = 'wear'
+  AND repair_count = 0
+  AND wear_float = acquisition_float;
 
 DO $$
 DECLARE target record;

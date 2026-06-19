@@ -8,6 +8,8 @@ local session = CreateConVar("garrys_lock_session", "", FCVAR_PROTECTED, "Locked
 local token = CreateConVar("garrys_lock_token", "", FCVAR_PROTECTED, "One-session bridge token")
 local remaining = 0
 local active = false
+local hasEnd = false
+local syncState = "pending"
 
 local function endpoint(path)
   return string.TrimRight(api:GetString(), "/") .. "/api/locked-launch/bridge/" .. session:GetString() .. (path or "")
@@ -20,7 +22,9 @@ end
 local function broadcastTimer(target)
   net.Start("GarrysLock.Timer")
   net.WriteBool(active)
+  net.WriteBool(hasEnd)
   net.WriteUInt(math.max(0, math.floor(remaining)), 32)
+  net.WriteString(string.sub(syncState or "pending", 1, 32))
   if IsValid(target) then net.Send(target) else net.Broadcast() end
 end
 
@@ -51,8 +55,11 @@ local function pollTimer()
       end
       local response = util.JSONToTable(body or "") or {}
       local state = response.session or {}
-      remaining = tonumber(state.remainingSeconds) or 0
-      active = state.active == true and remaining > 0
+      local endValue = state.chasterEndsAt or state.endsAt
+      hasEnd = endValue ~= nil and endValue ~= ""
+      remaining = tonumber(state.chasterRemainingSeconds or state.remainingSeconds) or 0
+      active = state.active == true
+      syncState = tostring(state.syncState or state.remoteStatus or "pending")
       broadcastTimer()
     end,
     failed = function(message) ErrorNoHalt("[Garrys Lock] Timer failed: " .. tostring(message) .. "\n") end
@@ -61,8 +68,7 @@ end
 
 timer.Create("GarrysLock.Poll", 5, 0, pollTimer)
 timer.Create("GarrysLock.Countdown", 1, 0, function()
-  if active and remaining > 0 then remaining = remaining - 1 end
-  if remaining <= 0 then active = false end
+  if active and hasEnd and remaining > 0 then remaining = remaining - 1 end
 end)
 
 hook.Add("Initialize", "GarrysLock.Start", function()
