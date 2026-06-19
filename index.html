@@ -1273,7 +1273,7 @@
       height: 100%;
       background: rgba(0, 0, 0, 0.9);
       backdrop-filter: blur(8px);
-      z-index: 1000;
+      z-index: 30000;
       align-items: center;
       justify-content: center;
     }
@@ -2035,6 +2035,55 @@
       gap: 6px;
       color: #AAAAAA;
       font-size: 11px;
+    }
+
+    .auction-filter-grid {
+      display: grid;
+      grid-template-columns: minmax(150px, 1.5fr) repeat(3, minmax(110px, 1fr));
+      gap: 7px;
+    }
+
+    .auction-filter-grid > * {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    body.omerta-light-mode .adult-connection-row,
+    .directory-widget[data-theme="light"] .locked-launch-panel {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .adult-connection-title,
+    body.omerta-light-mode .adult-connection-display,
+    body.omerta-light-mode .adult-connection-row .item-meta,
+    .directory-widget[data-theme="light"] .locked-launch-panel .item-meta,
+    .directory-widget[data-theme="light"] .locked-launch-panel .setting-label {
+      color: #245C28;
+    }
+
+    body.omerta-light-mode .adult-connection-row .setting-input,
+    body.omerta-light-mode .settings-panel .setting-input,
+    body.omerta-light-mode .settings-panel .setting-select,
+    .directory-widget[data-theme="light"] .locked-launch-panel .setting-input,
+    .directory-widget[data-theme="light"] .auction-filter-grid .setting-input,
+    .directory-widget[data-theme="light"] .auction-filter-grid .filter-select {
+      background: #FFFFFF;
+      border-color: #81C784;
+      color: #183A1B;
+    }
+
+    body.omerta-light-mode .age-panel {
+      background: #FFFFFF;
+      border-color: #2E7D32;
+      color: #183A1B;
+    }
+
+    body.omerta-light-mode .settings-panel .setting-label,
+    body.omerta-light-mode .settings-panel .setting-description,
+    body.omerta-light-mode .settings-panel .item-meta {
+      color: #245C28;
     }
 
     .directory-widget[data-theme="light"] {
@@ -3164,6 +3213,7 @@
     .pool-table {
       --table-felt: #0B6E35;
       --table-mark: rgba(82, 146, 94, 0.26);
+      --felt-scratch: 0;
       --rail-wood-a: #7A3F19;
       --rail-wood-b: #3D1B0C;
       background:
@@ -3206,6 +3256,7 @@
       inset: 34px 42px;
       border-radius: 16px;
       background:
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,var(--felt-scratch)) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .12), transparent 20%),
         radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .13), transparent 32%),
         linear-gradient(135deg, rgba(255,255,255,.045), rgba(0,0,0,.08)),
@@ -4499,6 +4550,10 @@
         grid-template-columns: 1fr;
       }
 
+      .auction-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
       .market-hero {
         grid-template-columns: 52px minmax(0, 1fr);
       }
@@ -4780,6 +4835,16 @@
       background: #FFF;
     }
 
+    html:fullscreen .omerta-page-shell {
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    html:fullscreen .directory-widget {
+      height: min(700px, 100dvh);
+      max-height: 100dvh !important;
+    }
+
     .directory-widget {
       width: min(900px, 100%);
       min-width: 0;
@@ -5019,9 +5084,9 @@
     }
 
     .pachinko-stage {
-      width: min(100%, 520px);
+      width: min(100%, 410px);
       min-width: 0;
-      max-width: 520px;
+      max-width: 410px;
       min-height: 0;
       max-height: 300px;
       margin-inline: auto;
@@ -5033,7 +5098,7 @@
       display: block;
       width: 100%;
       min-width: 0;
-      max-width: 520px;
+      max-width: 410px;
       height: auto;
       aspect-ratio: 26 / 15;
       flex: 0 1 520px;
@@ -5108,6 +5173,27 @@
     .item-card.is-broken {
       border-color: #A50000;
       opacity: .82;
+    }
+
+    .quality-badge {
+      display: inline-block;
+      margin: 3px 3px 0 0;
+      padding: 2px 7px;
+      border: 1px solid currentColor;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .35px;
+    }
+
+    .quality-badge.genuine {
+      color: #D9A514;
+      background: rgba(217, 165, 20, .1);
+    }
+
+    .quality-badge.vintage {
+      color: #A78BFA;
+      background: rgba(167, 139, 250, .1);
     }
 
     #pachinkoPanel .pachinko-cosmetic-controls {
@@ -7163,6 +7249,20 @@
                     </div>
                   </div>
                 </div>
+                <div class="auction-panel auction-filter-panel">
+                  <div class="auction-panel-title">Browse float market</div>
+                  <div class="auction-filter-grid">
+                    <input id="auctionSearch" class="setting-input" type="search" placeholder="Search item or ID">
+                    <select id="auctionTypeFilter" class="filter-select"><option value="all">All types</option><option value="ball">Balls</option><option value="cue">Cues</option><option value="cue_ball">Cue balls</option><option value="felt">Felts</option><option value="trail">Trails</option></select>
+                    <select id="auctionRarityFilter" class="filter-select"><option value="all">All rarities</option></select>
+                    <select id="auctionQualityFilter" class="filter-select"><option value="all">All qualities</option><option value="standard">Standard</option><option value="genuine">Genuine</option><option value="vintage">Vintage</option></select>
+                    <select id="auctionConditionFilter" class="filter-select"><option value="all">All conditions</option><option>Unbreakable</option><option>Vintage</option><option>Factory New</option><option>Refurbished</option><option>Minimal Wear</option><option>Field Tested</option><option>Well Worn</option><option>Battle Scarred</option><option>Broken</option></select>
+                    <input id="auctionMinFloat" class="setting-input" type="number" min="0" max="1" step="0.00001" placeholder="Min float">
+                    <input id="auctionMaxFloat" class="setting-input" type="number" min="0" max="1" step="0.00001" placeholder="Max float">
+                    <select id="auctionSort" class="filter-select"><option value="recent">Newest</option><option value="price-low">Price: low</option><option value="price-high">Price: high</option><option value="float-low">Float: low</option><option value="float-high">Float: high</option></select>
+                    <button type="button" class="omerta-btn" id="auctionClearFilters">Clear</button>
+                  </div>
+                </div>
                 <div class="market-shell">
                   <div class="market-pages" id="auctionItemPages"></div>
                   <div class="market-detail">
@@ -7698,6 +7798,13 @@
     let serverInventoryCache = null;
     let serverLoadoutCache = null;
     let serverAuctionCache = null;
+    let auctionRefreshPromise = null;
+    let auctionLastSyncedAt = 0;
+    let auctionLastWarningAt = 0;
+    let inventoryRefreshPromise = null;
+    let inventoryLastSyncedAt = 0;
+    let inventoryLastAttemptAt = 0;
+    let inventoryLastWarningAt = 0;
     let marketCountdownTimer = null;
     let deferredOmertaInstallPrompt = null;
     let userSettings = {
@@ -7719,7 +7826,9 @@
       displayBirthday: true,
       cboxLinked: false,
       cboxUsername: '',
-      cboxUserId: ''
+      cboxUserId: '',
+      soundEnabled: true,
+      soundVolume: 15
     };
 
     function steamId64ToSteamId(steamId64) {
@@ -7843,6 +7952,7 @@
     }
 
     function openAccountSettings() {
+      loadUserSettings();
       updateSteamUI();
       document.getElementById('settingsModal')?.classList.add('active');
     }
@@ -7858,7 +7968,7 @@
     });
 
     async function fullscreenOmertaPage() {
-      const target = document.querySelector('.directory-widget') || document.documentElement;
+      const target = document.documentElement;
       try {
         if (document.fullscreenElement) {
           await document.exitFullscreen();
@@ -8225,7 +8335,7 @@
 
     async function saveSettingsToProfile() {
       const token = localStorage.getItem('crabcoin_token');
-      if (!token || !currentUser) return;
+      if (!token || !currentUser) return null;
 
       try {
         const res = await fetch(`${API_BASE}/api/settings`, {
@@ -8237,16 +8347,19 @@
           body: JSON.stringify({ settings: settingsForPersistence() })
         });
         const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Settings sync failed');
         if (data?.avatar && currentUser) currentUser.avatar = data.avatar;
+        return true;
       } catch (e) {
         console.warn('Failed to save profile settings:', e);
+        return false;
       }
     }
 
     function persistUserSettings(options = {}) {
       updateAdultControls();
       saveSettingsToLocal();
-      if (options.remote !== false) saveSettingsToProfile();
+      return options.remote === false ? Promise.resolve(null) : saveSettingsToProfile();
     }
 
     async function syncSettingsFromProfile() {
@@ -8265,6 +8378,7 @@
           saveSettingsToLocal();
           applyTheme(userSettings.theme);
           updateAdultControls();
+          loadUserSettings();
           if (userSettings.adultBirthdate) saveSettingsToProfile();
         }
       } catch (e) {
@@ -8546,6 +8660,20 @@
       if (discordInput) discordInput.value = userSettings.profileDiscord || '';
       if (websiteInput) websiteInput.value = userSettings.profileWebsite || '';
       if (birthdayInput) birthdayInput.checked = userSettings.displayBirthday !== false;
+      const soundInput = document.getElementById('soundToggleSetting');
+      const volumeInput = document.getElementById('volumeSliderSetting');
+      const volumeLabel = document.getElementById('volumeValueSetting');
+      audioEnabled = userSettings.soundEnabled !== false;
+      currentVolume = Math.max(0, Math.min(1, Number(userSettings.soundVolume ?? 15) / 100));
+      if (soundInput) soundInput.checked = audioEnabled;
+      if (volumeInput) volumeInput.value = String(Math.round(currentVolume * 100));
+      if (volumeLabel) volumeLabel.textContent = `${Math.round(currentVolume * 100)}%`;
+      const audioButton = document.getElementById('audioToggle');
+      if (audioButton) {
+        audioButton.textContent = audioEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+        audioButton.classList.toggle('muted', !audioEnabled);
+      }
+      if (masterGain) masterGain.gain.value = currentVolume;
       renderShowcaseSelect();
       applyTheme(userSettings.theme);
       updateAdultControls();
@@ -8563,7 +8691,7 @@
       }
     }
 
-    function saveUserSettings() {
+    async function saveUserSettings() {
       userSettings.avatarSource = document.getElementById('avatarSource').value;
       userSettings.gravatarEmail = document.getElementById('gravatarEmail').value;
       userSettings.hideFromLeaderboard = document.getElementById('hideFromLeaderboard').checked;
@@ -8575,9 +8703,11 @@
       userSettings.profileWebsite = document.getElementById('profileWebsiteInput')?.value.trim() || '';
       userSettings.profileShowcaseItem = document.getElementById('profileShowcaseInput')?.value || 'clash';
       userSettings.displayBirthday = document.getElementById('displayBirthday')?.checked !== false;
+      userSettings.soundEnabled = document.getElementById('soundToggleSetting')?.checked !== false;
+      userSettings.soundVolume = Math.max(0, Math.min(100, Number(document.getElementById('volumeSliderSetting')?.value) || 0));
       applyTheme(userSettings.theme);
-      persistUserSettings();
-      showToast('Settings saved.', 'success');
+      const synced = await persistUserSettings();
+      showToast(synced === false ? 'Settings saved locally. Account sync will retry later.' : 'Settings saved.', synced === false ? 'warning' : 'success');
 
       const gravatarRow = document.getElementById('gravatarEmailRow');
       if (userSettings.avatarSource === 'gravatar') {
@@ -8622,6 +8752,16 @@
       { id: 'rubyBall', name: 'Ruby Ball', type: 'ball', price: 180, color: '#B4002D', symbol: '', rarity: 'Epic', animated: true },
       { id: 'slimeBall', name: 'Slime Ball', type: 'ball', price: 160, color: '#62FF6E', symbol: '', rarity: 'Epic', animated: true },
       { id: 'plasmaBall', name: 'Plasma Ball', type: 'ball', price: 260, color: '#66CCFF', symbol: '', rarity: 'Legendary', animated: true },
+      { id: 'matteWhiteBall', name: 'Matte White Ball', type: 'ball', price: 45, color: '#E8E8E3', symbol: '', rarity: 'Common' },
+      { id: 'amberBall', name: 'Amber Ball', type: 'ball', price: 95, color: '#F59E0B', symbol: '', rarity: 'Uncommon' },
+      { id: 'sapphireBall', name: 'Sapphire Ball', type: 'ball', price: 150, color: '#2563EB', symbol: '', rarity: 'Rare' },
+      { id: 'nebulaBall', name: 'Nebula Ball', type: 'ball', price: 230, color: '#7C3AED', symbol: '', rarity: 'Epic', animated: true },
+      { id: 'solarBall', name: 'Solar Ball', type: 'ball', price: 360, color: '#F97316', symbol: '', rarity: 'Legendary', animated: true },
+      { id: 'eclipseBall', name: 'Eclipse Ball', type: 'ball', price: 460, color: '#1F1633', symbol: '', rarity: 'Mythical', animated: true },
+      { id: 'chromeBall', name: 'Chrome Ball', type: 'ball', price: 520, color: '#CBD5E1', symbol: '', rarity: 'Shiny', pearlescent: true },
+      { id: 'freakyEyeBall', name: 'Freaky Eye Ball', type: 'ball', price: 420, color: '#64FF64', symbol: '', rarity: 'Freaky', nightOnly: true, nightShopOnly: true, animated: true },
+      { id: 'xeniumCoreBall', name: 'Xenium Core Ball', type: 'ball', price: 580, color: '#FF9632', symbol: '', rarity: 'Xenium', nightOnly: true, nightShopOnly: true, animated: true },
+      { id: 'twilightPearlBall', name: 'Twilight Pearl Ball', type: 'ball', price: 720, color: '#D946EF', symbol: '', rarity: 'Twilight', nightOnly: true, nightShopOnly: true, pearlescent: true, animated: true },
       { id: 'pool1', name: 'Pool 1 Ball', type: 'ball', price: 35, color: '#F5C400', symbol: '1', pool: true, rarity: 'Common' },
       { id: 'pool2', name: 'Pool 2 Ball', type: 'ball', price: 35, color: '#1E67D8', symbol: '2', pool: true, rarity: 'Common' },
       { id: 'pool3', name: 'Pool 3 Ball', type: 'ball', price: 35, color: '#CF202E', symbol: '3', pool: true, rarity: 'Common' },
@@ -8662,7 +8802,46 @@
       { id: 'demiboyTrail', name: 'Demiboy Pride Trail', type: 'trail', price: 220, trail: 'demiboy', color: '#7FCDFF', symbol: '', rarity: 'Epic' },
       { id: 'demigirlTrail', name: 'Demigirl Pride Trail', type: 'trail', price: 220, trail: 'demigirl', color: '#FDADC8', symbol: '', rarity: 'Epic' },
       { id: 'polysexualTrail', name: 'Polysexual Pride Trail', type: 'trail', price: 220, trail: 'polysexual', color: '#F61CB9', symbol: '', rarity: 'Epic' },
-      { id: 'bigenderTrail', name: 'Bigender Pride Trail', type: 'trail', price: 220, trail: 'bigender', color: '#C479A2', symbol: '', rarity: 'Epic' }
+      { id: 'bigenderTrail', name: 'Bigender Pride Trail', type: 'trail', price: 220, trail: 'bigender', color: '#C479A2', symbol: '', rarity: 'Epic' },
+      { id: 'mapleCue', name: 'Maple Pool Cue', type: 'cue', price: 70, cue: 'maple', color: '#C9955B', rarity: 'Common' },
+      { id: 'practiceFelt', name: 'Practice Felt', type: 'felt', price: 85, felt: '#26734D', color: '#26734D', rarity: 'Common' },
+      { id: 'porcelainCueBall', name: 'Porcelain Cue Ball', type: 'cue_ball', price: 75, color: '#F4F0E6', rarity: 'Common' },
+      { id: 'chalkDustTrail', name: 'Chalk Dust Trail', type: 'trail', price: 65, trail: 'smoke', color: '#AFC7D6', rarity: 'Common' },
+      { id: 'brassCue', name: 'Brass Pool Cue', type: 'cue', price: 140, cue: 'brass', color: '#B58A32', rarity: 'Uncommon' },
+      { id: 'lagoonFelt', name: 'Lagoon Felt', type: 'felt', price: 150, felt: '#087F8C', color: '#087F8C', rarity: 'Uncommon' },
+      { id: 'mintCueBall', name: 'Mint Cue Ball', type: 'cue_ball', price: 135, color: '#A7F3D0', rarity: 'Uncommon' },
+      { id: 'cometTrail', name: 'Comet Trail', type: 'trail', price: 150, trail: 'stardust', color: '#F6C453', rarity: 'Uncommon' },
+      { id: 'galaxyCue', name: 'Galaxy Pool Cue', type: 'cue', price: 300, cue: 'galaxy', color: '#6246EA', rarity: 'Rare' },
+      { id: 'stormFelt', name: 'Storm Felt', type: 'felt', price: 260, felt: '#334155', color: '#334155', rarity: 'Rare' },
+      { id: 'moonCueBall', name: 'Moon Cue Ball', type: 'cue_ball', price: 240, color: '#CBD5E1', rarity: 'Rare' },
+      { id: 'ionTrail', name: 'Ion Trail', type: 'trail', price: 240, trail: 'beam', color: '#38BDF8', rarity: 'Rare' },
+      { id: 'auroraCue', name: 'Aurora Pool Cue', type: 'cue', price: 390, cue: 'aurora', color: '#34D399', rarity: 'Epic' },
+      { id: 'nebulaFelt', name: 'Nebula Felt', type: 'felt', price: 410, felt: '#3B185F', color: '#3B185F', rarity: 'Epic' },
+      { id: 'candyCueBall', name: 'Candy Cue Ball', type: 'cue_ball', price: 350, color: '#FB7185', rarity: 'Epic' },
+      { id: 'emberTrail', name: 'Ember Trail', type: 'trail', price: 340, trail: 'stardust', color: '#F97316', rarity: 'Epic' },
+      { id: 'sunburstCueBall', name: 'Sunburst Cue Ball', type: 'cue_ball', price: 470, color: '#FBBF24', rarity: 'Legendary' },
+      { id: 'dragonFelt', name: 'Dragon Felt', type: 'felt', price: 560, felt: '#7F1D1D', color: '#7F1D1D', rarity: 'Legendary' },
+      { id: 'dragonTrail', name: 'Dragon Trail', type: 'trail', price: 540, trail: 'glitch', color: '#EF4444', rarity: 'Legendary' },
+      { id: 'phantomCue', name: 'Phantom Pool Cue', type: 'cue', price: 660, cue: 'phantom', color: '#A78BFA', rarity: 'Mythical' },
+      { id: 'voidFelt', name: 'Void Felt', type: 'felt', price: 720, felt: '#12091A', color: '#12091A', rarity: 'Mythical' },
+      { id: 'runeCueBall', name: 'Rune Cue Ball', type: 'cue_ball', price: 620, color: '#8B5CF6', rarity: 'Mythical' },
+      { id: 'voidTrail', name: 'Void Trail', type: 'trail', price: 640, trail: 'glitch', color: '#581C87', rarity: 'Mythical' },
+      { id: 'prismaticCue', name: 'Prismatic Pool Cue', type: 'cue', price: 760, cue: 'prismatic', color: '#67E8F9', rarity: 'Shiny' },
+      { id: 'mirrorFelt', name: 'Mirror Felt', type: 'felt', price: 820, felt: '#94A3B8', color: '#94A3B8', rarity: 'Shiny' },
+      { id: 'crystalCueBall', name: 'Crystal Cue Ball', type: 'cue_ball', price: 740, color: '#CFFAFE', rarity: 'Shiny' },
+      { id: 'prismTrail', name: 'Prism Trail', type: 'trail', price: 760, trail: 'rainbow', color: '#E879F9', rarity: 'Shiny' },
+      { id: 'freakyCue', name: 'Freaky Pool Cue', type: 'cue', price: 460, cue: 'freaky', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+      { id: 'freakyFelt', name: 'Freaky Felt', type: 'felt', price: 500, felt: '#164E28', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+      { id: 'freakyCueBall', name: 'Freaky Cue Ball', type: 'cue_ball', price: 440, color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+      { id: 'freakyTrail', name: 'Freaky Trail', type: 'trail', price: 470, trail: 'glitch', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumCue', name: 'Xenium Pool Cue', type: 'cue', price: 620, cue: 'xenium', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumFelt', name: 'Xenium Felt', type: 'felt', price: 680, felt: '#7C2D12', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumCueBall', name: 'Xenium Cue Ball', type: 'cue_ball', price: 600, color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumTrail', name: 'Xenium Trail', type: 'trail', price: 640, trail: 'beam', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'twilightCue', name: 'Twilight Pool Cue', type: 'cue', price: 760, cue: 'twilight', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+      { id: 'twilightFelt', name: 'Twilight Felt', type: 'felt', price: 820, felt: '#2E1065', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+      { id: 'twilightCueBall', name: 'Twilight Cue Ball', type: 'cue_ball', price: 740, color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+      { id: 'twilightTrail', name: 'Twilight Trail', type: 'trail', price: 790, trail: 'stardust', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true }
     ];
 
     const SPINNER_RARES = [
@@ -8908,18 +9087,25 @@
 
     function getLocalInventory() {
       const defaults = [
-        { id: DEFAULT_LOADOUT.ball, qty: 1, wearFloat: 0 },
-        { id: DEFAULT_LOADOUT.cue, qty: 1, wearFloat: 0 },
-        { id: DEFAULT_LOADOUT.cueBall, qty: 1, wearFloat: 0 },
-        { id: DEFAULT_LOADOUT.felt, qty: 1, wearFloat: 0 }
+        { id: DEFAULT_LOADOUT.ball, qty: 1, wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.cue, qty: 1, wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.cueBall, qty: 1, wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.felt, qty: 1, wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 }
       ];
       if (currentUser && Array.isArray(serverInventoryCache)) {
         const rows = serverInventoryCache
           .filter(item => !defaults.some(defaultItem => defaultItem.id === (item.id || item.item_id)))
           .map(item => ({
             id: item.id || item.item_id,
+            instanceId: item.instanceId || item.instance_id || null,
             qty: item.qty || item.quantity || 1,
-            wearFloat: Math.max(0, Math.min(1, Number(item.wearFloat ?? item.wear_float) || 0))
+            wearFloat: Math.max(0, Math.min(1, Number(item.wearFloat ?? item.wear_float) || 0)),
+            acquisitionFloat: item.acquisitionFloat ?? item.acquisition_float ?? null,
+            wearClass: item.wearClass || item.wear_class || 'vintage',
+            repairCount: Math.max(0, Number(item.repairCount ?? item.repair_count) || 0),
+            quality: item.quality || item.item_quality || 'vintage',
+            paintIndex: Math.max(0, Number(item.paintIndex ?? item.paint_index) || 0),
+            paintSeed: Math.max(0, Math.min(999, Number(item.paintSeed ?? item.paint_seed) || 0))
           }));
         return [...defaults, ...rows];
       }
@@ -8935,7 +9121,18 @@
     }
 
     function saveLocalInventory(items) {
-      const normalized = items.map(item => ({ id: item.id, qty: item.qty || 1, wearFloat: Number(item.wearFloat) || 0 }));
+      const normalized = items.map(item => ({
+        id: item.id,
+        instanceId: item.instanceId || null,
+        qty: item.qty || 1,
+        wearFloat: Number(item.wearFloat) || 0,
+        acquisitionFloat: item.acquisitionFloat ?? null,
+        wearClass: item.wearClass || 'vintage',
+        repairCount: Number(item.repairCount) || 0,
+        quality: item.quality || 'vintage',
+        paintIndex: Number(item.paintIndex) || 0,
+        paintSeed: Number(item.paintSeed) || 0
+      }));
       [
         { id: DEFAULT_LOADOUT.ball, qty: 1, wearFloat: 0 },
         { id: DEFAULT_LOADOUT.cue, qty: 1, wearFloat: 0 },
@@ -8948,60 +9145,107 @@
       renderShowcaseSelect();
     }
 
-    async function refreshServerInventory() {
+    function inventoryCacheKey() {
+      const id = currentUser?.steamId || currentUser?.id || currentUser?.username;
+      return id ? `omerta_server_inventory_${id}` : '';
+    }
+
+    async function refreshServerInventory(options = {}) {
       if (!currentUser) return getLocalInventory();
       const token = getSessionToken();
       if (!token) return getLocalInventory();
-      try {
+      const force = options.force !== false;
+      if (!serverInventoryCache) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(inventoryCacheKey()) || 'null');
+          if (Array.isArray(cached?.inventory)) {
+            serverInventoryCache = cached.inventory;
+            serverLoadoutCache = cached.loadout || serverLoadoutCache;
+          }
+        } catch (err) {}
+      }
+      if (!force && Date.now() - inventoryLastAttemptAt < 15000) return getLocalInventory();
+      if (!force && serverInventoryCache && Date.now() - inventoryLastSyncedAt < 30000) return getLocalInventory();
+      if (inventoryRefreshPromise) return inventoryRefreshPromise;
+      inventoryLastAttemptAt = Date.now();
+      inventoryRefreshPromise = (async () => {
+        try {
         const res = await fetch(`${API_BASE}/api/inventory`, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error('Inventory unavailable');
         const data = await res.json();
         serverInventoryCache = (data.inventory || []).map(row => ({
           id: row.item_id || row.id,
+          instanceId: row.instance_id || row.instanceId || null,
           qty: row.quantity || row.qty || 1,
           status: row.status || 'active',
-          wearFloat: Math.max(0, Math.min(1, Number(row.wear_float ?? row.wearFloat) || 0))
+          wearFloat: Math.max(0, Math.min(1, Number(row.wear_float ?? row.wearFloat) || 0)),
+          acquisitionFloat: row.acquisition_float ?? row.acquisitionFloat ?? null,
+          wearClass: row.wear_class || row.wearClass || 'vintage',
+          repairCount: Math.max(0, Number(row.repair_count ?? row.repairCount) || 0),
+          quality: row.item_quality || row.quality || 'vintage',
+          paintIndex: Math.max(0, Number(row.paint_index ?? row.paintIndex) || 0),
+          paintSeed: Math.max(0, Math.min(999, Number(row.paint_seed ?? row.paintSeed) || 0))
         }));
         serverLoadoutCache = data.loadout || serverLoadoutCache;
+        inventoryLastSyncedAt = Date.now();
+        localStorage.setItem(inventoryCacheKey(), JSON.stringify({ inventory: serverInventoryCache, loadout: serverLoadoutCache }));
         renderInventory();
-        renderAuction();
         renderPachinkoPicker();
         renderPoolTable();
         return getLocalInventory();
       } catch (err) {
-        showToast('Server inventory is slow. Showing default account items.', 'warning');
+        if (Date.now() - inventoryLastWarningAt > 30000) {
+          inventoryLastWarningAt = Date.now();
+          showToast(serverInventoryCache ? 'Inventory sync is delayed. Keeping your last synced items.' : 'Inventory sync is delayed. Retrying in the background.', 'warning');
+        }
         return getLocalInventory();
-      }
+        } finally {
+          inventoryRefreshPromise = null;
+        }
+      })();
+      return inventoryRefreshPromise;
     }
 
     function ownsItem(id) {
       return getLocalInventory().some(item => item.id === id && item.qty > 0);
     }
 
-    function inventoryEntryFor(id) {
-      return getLocalInventory().find(item => item.id === id) || null;
+    function inventoryEntryFor(id, instanceId = null) {
+      const entries = getLocalInventory().filter(item => item.id === id);
+      if (instanceId) return entries.find(item => item.instanceId === instanceId) || null;
+      return entries.find(item => item.wearClass !== 'wear' || Number(item.wearFloat) < 1) || entries[0] || null;
     }
 
     function itemWearFloat(id) {
       return Math.max(0, Math.min(1, Number(inventoryEntryFor(id)?.wearFloat) || 0));
     }
 
-    function itemConditionLabel(wearFloat) {
+    function itemWearClass(id) {
+      const isDefault = [DEFAULT_LOADOUT.ball, DEFAULT_LOADOUT.cue, DEFAULT_LOADOUT.cueBall, DEFAULT_LOADOUT.felt].includes(id);
+      return inventoryEntryFor(id)?.wearClass || (isDefault ? 'default' : 'vintage');
+    }
+
+    function itemConditionLabel(wearFloat, wearClass = 'wear', repairCount = 0, quality = 'standard') {
+      if (quality === 'genuine') return 'Unbreakable';
+      if (wearClass === 'default') return 'Default';
+      if (wearClass === 'vintage') return 'Vintage';
+      if (wearClass === 'none') return 'No Wear';
       const wear = Math.max(0, Math.min(1, Number(wearFloat) || 0));
       if (wear >= 1) return 'Broken';
-      if (wear < 0.07) return 'Factory Fresh';
-      if (wear < 0.15) return 'Lightly Used';
-      if (wear < 0.38) return 'Field Worn';
-      if (wear < 0.55) return 'Well Worn';
+      if (wear < 0.07) return Number(repairCount) > 0 ? 'Refurbished' : 'Factory New';
+      if (wear < 0.15) return 'Minimal Wear';
+      if (wear < 0.38) return 'Field Tested';
+      if (wear < 0.45) return 'Well Worn';
       return 'Battle Scarred';
     }
 
-    function estimatedRepairCost(item, wearFloat) {
-      return Math.max(10, Math.ceil(Math.max(100, Number(item?.price) || 0) * Math.max(0, wearFloat) * 0.35));
+    function estimatedRepairCost(item) {
+      const costs = { Common: 25, Uncommon: 45, Rare: 75, Epic: 125, Legendary: 200, Mythical: 320, Shiny: 500, Freaky: 180, Xenium: 260, Twilight: 400 };
+      return costs[item?.rarity] || 50;
     }
 
     function ownedQuantity(id) {
-      return getLocalInventory().find(item => item.id === id)?.qty || 0;
+      return getLocalInventory().filter(item => item.id === id).reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
     }
 
     function addLocalInventoryItem(id, qty = 1) {
@@ -9012,7 +9256,25 @@
       saveLocalInventory(inventory);
     }
 
-    function ballSvg(item, size = 48) {
+    function paintPatternLabel(item, paintState = {}) {
+      const seed = Math.max(0, Math.min(999, Number(paintState.paintSeed ?? paintState.paint_seed) || 0));
+      const patterned = item.prismatic || ['chromeBall', 'nebulaBall', 'plasmaBall', 'eclipseBall', 'twilightPearlBall'].includes(item.id);
+      if (!patterned) return '';
+      const score = (seed * 73 + (Number(paintState.paintIndex ?? paintState.paint_index) || 0) * 17) % 1000;
+      if (score < 3) return item.id === 'prismatic8' ? 'Diamond Prism' : 'Gem Pattern';
+      if (score < 25) return item.id === 'prismatic8' ? 'Full Spectrum' : 'Tier 1 Pattern';
+      if (score < 100) return 'Tier 2 Pattern';
+      return 'Standard Pattern';
+    }
+
+    function itemQualityBadge(entry = {}) {
+      const quality = entry.quality || entry.item_quality || 'standard';
+      if (quality === 'genuine') return '<span class="quality-badge genuine">Genuine</span>';
+      if (quality === 'vintage') return '<span class="quality-badge vintage">Vintage</span>';
+      return '';
+    }
+
+    function ballSvg(item, size = 48, paintState = null) {
       const id = escapeHtml(item.id || 'ball');
       const symbol = escapeHtml(item.symbol || '');
       const color = item.color || '#FFD700';
@@ -9020,10 +9282,14 @@
       const poolNumber = parseInt(item.symbol, 10);
       const stripe = item.pool && poolNumber >= 9;
       const glowRarity = ['Shiny', 'Freaky', 'Xenium', 'Twilight'].includes(item.rarity);
+      const paintSeed = Math.max(0, Math.min(999, Number(paintState?.paintSeed ?? paintState?.paint_seed) || 0));
+      const paintHue = (paintSeed * 137.508) % 360;
+      const patternedFinish = ['chromeBall', 'nebulaBall', 'plasmaBall', 'eclipseBall', 'twilightPearlBall'].includes(item.id);
       const defs = [];
       const hasZapMark = (item.symbol || '') === '\u26A1';
       const zapMark = (fill = '#D6A900', opacity = '.92') => `<g transform="translate(24 24) scale(.62) translate(-24 -24)"><path d="M25 8 14 26h8l-3 14 15-21h-8l4-11Z" fill="${fill}" opacity="${opacity}"/></g>`;
-      if (item.prismatic) defs.push(`<linearGradient id="p-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff004c"/><stop offset=".25" stop-color="#ffdd00"/><stop offset=".5" stop-color="#33ff99"/><stop offset=".75" stop-color="#33aaff"/><stop offset="1" stop-color="#dd66ff"/></linearGradient>`);
+      if (item.prismatic) defs.push(`<linearGradient id="p-${id}" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(${paintSeed % 360} .5 .5)"><stop offset="0" stop-color="hsl(${paintHue} 95% 54%)"/><stop offset=".25" stop-color="hsl(${(paintHue + 72) % 360} 96% 58%)"/><stop offset=".5" stop-color="hsl(${(paintHue + 144) % 360} 95% 56%)"/><stop offset=".75" stop-color="hsl(${(paintHue + 216) % 360} 95% 58%)"/><stop offset="1" stop-color="hsl(${(paintHue + 288) % 360} 95% 60%)"/></linearGradient>`);
+      if (patternedFinish) defs.push(`<radialGradient id="k-${id}" cx="${18 + paintSeed % 64}%" cy="${16 + (paintSeed * 7) % 68}%" r="82%"><stop offset="0" stop-color="hsl(${paintHue} 88% 66%)"/><stop offset=".42" stop-color="${color}"/><stop offset=".72" stop-color="hsl(${(paintHue + 165) % 360} 82% 42%)"/><stop offset="1" stop-color="#090711"/></radialGradient>`);
       if (glowRarity) defs.push(`<filter id="g-${id}" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
       const defsBlock = defs.length ? `<defs>${defs.join('')}</defs>` : '';
       const glow = glowRarity ? `<circle cx="24" cy="24" r="18" fill="${color}" opacity=".38" filter="url(#g-${id})"><animate attributeName="r" values="17;22;17" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".18;.58;.18" dur="1.8s" repeatCount="indefinite"/></circle>` : '';
@@ -9066,16 +9332,19 @@
         const iris = item.irisColor || localStorage.getItem('omerta_iris_color') || '#4169E1';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="13" fill="${iris}"/><circle cx="24" cy="24" r="6" fill="#050505"/><circle cx="20" cy="20" r="3" fill="#fff" opacity=".9"/><circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".25"/></svg>`;
       }
-      const fill = item.prismatic ? `url(#p-${id})` : color;
+      const fill = item.prismatic ? `url(#p-${id})` : patternedFinish ? `url(#k-${id})` : color;
       const symbolBlock = item.pool || item.id === 'eightball' || item.id === 'prismatic8'
         ? `<circle cx="24" cy="24" r="11" fill="#fff"/><text x="24" y="29" text-anchor="middle" font-family="Arial" font-size="14" font-weight="900" fill="#111">${symbol}</text>`
         : (symbol ? (hasZapMark ? zapMark(textColor, '.94') : `<text x="24" y="30" text-anchor="middle" font-family="Arial" font-size="16" font-weight="900" fill="${textColor}">${symbol}</text>`) : '');
       return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${defsBlock}${glow}<circle cx="24" cy="24" r="22" fill="${fill}"${glowRarity ? ` filter="url(#g-${id})"` : ''}/><circle cx="16" cy="15" r="8" fill="#fff" opacity=".28"/>${stripe ? `<rect x="4" y="18" width="40" height="12" fill="#fff"/>` : ''}${symbolBlock}<circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".28"/></svg>`;
     }
 
-    function renderBallPreview(item) {
-      const encoded = encodeURIComponent(ballSvg(item));
-      return `<img class="ball-preview" alt="${escapeHtml(item.name)}" src="data:image/svg+xml,${encoded}">`;
+    function renderBallPreview(item, wearState = null) {
+      const encoded = encodeURIComponent(ballSvg(item, 48, wearState));
+      const wearClass = wearState?.wearClass || wearState?.wear_class || 'none';
+      const wear = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(wearState?.wearFloat ?? wearState?.wear_float) || 0)) : 0;
+      const filter = wear > 0 ? `filter:saturate(${Math.max(0.2, 1 - wear * 0.72)}) contrast(${Math.max(0.72, 1 - wear * 0.22)}) brightness(${Math.max(0.48, 1 - wear * 0.45)}) grayscale(${Math.min(0.8, wear * 0.7)});opacity:${Math.max(0.62, 1 - wear * 0.28)};` : '';
+      return `<img class="ball-preview ${wear >= 1 ? 'is-broken-preview' : ''}" style="${filter}" alt="${escapeHtml(item.name)}" src="data:image/svg+xml,${encoded}">`;
     }
 
     function rarityBadge(item) {
@@ -9549,7 +9818,7 @@
             <div class="shop-section-title">${escapeHtml(title)}</div>
             <div class="item-meta">${escapeHtml(options.detail || '')}</div>
           </div>
-          <div class="shop-section-status">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>
+          <div class="shop-section-status" data-shop-countdown="${escapeHtml(target.toISOString())}" data-shop-label="${escapeHtml(options.countdownLabel || 'Refreshes in')}" data-shop-status="${escapeHtml(options.status || 'Open')}">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>
         </div>
         <div class="shop-card-grid">${body}</div>
       </section>`;
@@ -9563,13 +9832,13 @@
       grid.innerHTML = `<div class="shop-rotations">
         ${shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
           status: 'Daily rotation',
-          detail: 'Refreshes every morning at 8 AM Regina time',
+          detail: 'Every purchase mints a random float and paint seed, with a rare Genuine mint chance',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextDailyRefreshAt
         })}
         ${shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
           status: `Week ${shopRotationData.week || weekNumber()} rotation`,
-          detail: 'Featured weekly cosmetics',
+          detail: 'Featured cosmetics mint with their own float, paint index, and seed',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         })}
@@ -9644,36 +9913,40 @@
         const availableQty = availableInventoryQuantity(item.id);
         const poolCompatibleBall = isPoolCueBallCompatible(item);
         const poolEquipped = poolCompatibleBall && equippedCueBall === item.id;
-        const wearFloat = item.locked || item.type === 'utility' ? 0 : Math.max(0, Math.min(1, Number(entry.wearFloat) || 0));
-        const repairable = !item.locked && item.type !== 'utility' && wearFloat > 0;
-        const broken = wearFloat >= 1;
-        const condition = item.type === 'utility' ? 'Consumable' : item.locked ? 'Permanent' : itemConditionLabel(wearFloat);
+        const wearClass = item.locked ? 'default' : item.type === 'utility' ? 'none' : entry.wearClass || 'vintage';
+        const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
+        const repairable = entry.quality === 'standard' && wearClass === 'wear' && wearFloat >= 1;
+        const broken = repairable;
+        const condition = item.type === 'utility' ? 'Consumable' : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
         const durability = Math.max(0, Math.round((1 - wearFloat) * 100));
+        const pattern = paintPatternLabel(item, entry);
         const equipButton = item.type === 'utility' ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${broken || (availableQty <= 0 && !item.locked) ? 'disabled' : ''}>${equipped ? 'Equipped' : broken ? 'Broken' : availableQty <= 0 && !item.locked ? 'Listed' : 'Equip'}</button>`;
         return `
           <div class="item-card ${broken ? 'is-broken' : ''}">
-            ${renderBallPreview(item)}
+            ${renderBallPreview(item, entry)}
             <div class="item-name-small">${escapeHtml(item.name)}</div>
             <div class="item-meta">${escapeHtml(inventoryItemDescriptor(item))}</div>
-            <div>${rarityBadge(item)}</div>
-            <div class="item-meta">Condition: ${escapeHtml(condition)}${item.type !== 'utility' ? ` · Float ${wearFloat.toFixed(5)}` : ''}</div>
-            ${item.type !== 'utility' ? `<div class="condition-meter" title="${durability}% durability"><span style="width:${durability}%"></span></div>` : ''}
+            <div>${rarityBadge(item)} ${itemQualityBadge(entry)}</div>
+            <div class="item-meta">Condition: ${escapeHtml(condition)}${wearClass === 'wear' ? ` · Float ${wearFloat.toFixed(5)}` : ''}</div>
+            ${wearClass === 'wear' && entry.acquisitionFloat !== null ? `<div class="item-meta">Acquired float: ${Number(entry.acquisitionFloat).toFixed(5)}${entry.repairCount ? ` · Repairs: ${entry.repairCount}` : ''}</div>` : ''}
+            ${item.type !== 'utility' ? `<div class="item-meta">Paint ${entry.paintIndex || 0} · Seed ${String(entry.paintSeed || 0).padStart(3, '0')}${pattern ? ` · ${escapeHtml(pattern)}` : ''}</div>` : ''}
+            ${wearClass === 'wear' ? `<div class="condition-meter" title="${durability}% durability"><span style="width:${durability}%"></span></div>` : ''}
             <div class="item-meta">Owned: ${entry.qty}${lockedQty ? ` · Listed: ${lockedQty} · Playable: ${availableQty}` : ''}${equipped ? ' · Equipped' : ''}${poolEquipped ? ' · Pool equipped' : ''}${poolCompatibleBall ? '<br>Also compatible with Pool cue ball' : ''}${item.locked ? '<br>Default · Non-market · Non-trade' : ''}</div>
             ${equipButton}
             ${poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${availableQty <= 0 && !item.locked ? 'disabled' : ''}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : ''}
-            ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}">Repair ${estimatedRepairCost(item, wearFloat)} Coins</button>` : ''}
-            ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}">Use Repair Kit (${repairKitCount})</button>` : ''}
+            ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item)} Coins</button>` : ''}
+            ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use Repair Kit (${repairKitCount})</button>` : ''}
           </div>`;
       }).join('');
       grid.querySelectorAll('[data-equip-item]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-item'))));
       grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball')));
-      grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false)));
-      grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true)));
+      grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
+      grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       renderPachinkoPicker();
       renderPoolTable();
     }
 
-    async function repairInventoryItem(itemId, useKit) {
+    async function repairInventoryItem(itemId, useKit, instanceId = null) {
       if (!requireSignedIn('Inventory repairs')) return;
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Repair equipment after it finishes.`, 'warning');
@@ -9681,7 +9954,7 @@
         const res = await fetch(`${API_BASE}/api/inventory/repair`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ itemId, useKit })
+          body: JSON.stringify({ itemId, useKit, instanceId: instanceId || null })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Repair failed');
@@ -9700,6 +9973,7 @@
         showToast('Not enough balance. Use Daily Spin or Clicker to earn coins.', 'warning');
         return;
       }
+      let purchasedInstance = null;
       try {
         if (currentUser) {
           const token = getSessionToken();
@@ -9710,6 +9984,7 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'Could not buy item');
+          purchasedInstance = data.instance || null;
           if (Number.isFinite(Number(data.new_balance))) {
             setPachinkoBalance(Number(data.new_balance));
             if (currentUser) currentUser.balance = Number(data.new_balance);
@@ -9720,7 +9995,8 @@
         showToast(err.message || 'Could not buy item.', 'warning');
         return;
       }
-      showToast(`${item.name} added to inventory.`, 'success');
+      const condition = purchasedInstance ? itemConditionLabel(purchasedInstance.wearFloat, purchasedInstance.wearClass, purchasedInstance.repairCount, purchasedInstance.quality) : '';
+      showToast(`${purchasedInstance?.quality === 'genuine' ? 'Genuine ' : ''}${item.name} added${condition ? ` · ${condition}` : ''}.`, 'success');
       confettiBurst();
       renderMarket();
       renderInventory();
@@ -9801,21 +10077,40 @@
       }));
     }
 
-    async function refreshServerAuction() {
+    async function refreshServerAuction(options = {}) {
       if (!currentUser) return getAuctionState();
-      try {
+      if (options.force !== true && serverAuctionCache && Date.now() - auctionLastSyncedAt < 15000) return serverAuctionCache;
+      if (auctionRefreshPromise) return auctionRefreshPromise;
+      auctionRefreshPromise = (async () => {
+        try {
         const res = await fetch(`${API_BASE}/api/auction`);
         if (!res.ok) throw new Error('Auction unavailable');
         const data = await res.json();
         serverAuctionCache = {
-          listings: (data.listings || []).map(row => ({ id: row.id, itemId: row.item_id, price: Number(row.price), seller: row.seller_steam_id, sellerKey: row.seller_steam_id, wearFloat: Math.max(0, Math.min(1, Number(row.wear_float) || 0)), createdAt: new Date(row.created_at).getTime() })),
+          listings: (data.listings || []).map(row => ({
+            id: row.id, itemId: row.item_id, inventoryInstanceId: row.inventory_instance_id || null,
+            price: Number(row.price), seller: row.seller_steam_id, sellerKey: row.seller_steam_id,
+            wearFloat: Math.max(0, Math.min(1, Number(row.wear_float) || 0)),
+            acquisitionFloat: row.acquisition_float ?? null, wearClass: row.wear_class || 'vintage',
+            repairCount: Math.max(0, Number(row.repair_count) || 0), quality: row.item_quality || 'vintage',
+            paintIndex: Math.max(0, Number(row.paint_index) || 0), paintSeed: Math.max(0, Number(row.paint_seed) || 0),
+            createdAt: new Date(row.created_at).getTime()
+          })),
           orders: (data.orders || []).map(row => ({ id: row.id, itemId: row.item_id, price: Number(row.price), buyer: row.buyer_steam_id, buyerKey: row.buyer_steam_id, escrowed: !!row.escrowed, createdAt: new Date(row.created_at).getTime() }))
         };
+        auctionLastSyncedAt = Date.now();
         return serverAuctionCache;
       } catch (err) {
-        showToast('Auction House is slow. Showing cached/local listings.', 'warning');
+        if (Date.now() - auctionLastWarningAt > 30000) {
+          auctionLastWarningAt = Date.now();
+          showToast('Auction House sync is delayed. Keeping cached listings.', 'warning');
+        }
         return serverAuctionCache || getAuctionState();
-      }
+        } finally {
+          auctionRefreshPromise = null;
+        }
+      })();
+      return auctionRefreshPromise;
     }
 
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
@@ -9880,7 +10175,7 @@
           if (!res.ok) throw new Error(data.error || 'Could not cancel listing');
           showToast('Listing cancelled.', 'success');
           await refreshServerInventory();
-          await renderAuction();
+          await renderAuction({ force: true });
           return;
         } catch (err) {
           showToast(err.message || 'Could not cancel listing.', 'warning');
@@ -9906,7 +10201,7 @@
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
           showToast('Buy order cancelled.', 'success');
-          await renderAuction();
+          await renderAuction({ force: true });
           return;
         } catch (err) {
           showToast(err.message || 'Could not cancel buy order.', 'warning');
@@ -9935,7 +10230,52 @@
       renderAuction();
     }
 
-    async function renderAuction() {
+    function auctionFilterState() {
+      const numberOrNull = id => {
+        const value = document.getElementById(id)?.value;
+        return value === '' || value === undefined ? null : Math.max(0, Math.min(1, Number(value)));
+      };
+      return {
+        search: (document.getElementById('auctionSearch')?.value || '').trim().toLowerCase(),
+        type: document.getElementById('auctionTypeFilter')?.value || 'all',
+        rarity: document.getElementById('auctionRarityFilter')?.value || 'all',
+        quality: document.getElementById('auctionQualityFilter')?.value || 'all',
+        condition: document.getElementById('auctionConditionFilter')?.value || 'all',
+        minFloat: numberOrNull('auctionMinFloat'),
+        maxFloat: numberOrNull('auctionMaxFloat'),
+        sort: document.getElementById('auctionSort')?.value || 'recent'
+      };
+    }
+
+    function filteredAuctionRecords(records, kind, filters) {
+      const filtered = records.filter(record => {
+        const item = getCatalogItem(record.itemId);
+        const recordCondition = kind === 'listing' ? itemConditionLabel(record.wearFloat, record.wearClass, record.repairCount, record.quality) : '';
+        const haystack = `${item.name} ${item.id} ${item.type} ${item.rarity} ${record.quality || ''} ${recordCondition} paint ${record.paintIndex ?? ''} seed ${record.paintSeed ?? ''}`.toLowerCase();
+        if (filters.search && !haystack.includes(filters.search)) return false;
+        if (filters.type !== 'all' && item.type !== filters.type) return false;
+        if (filters.rarity !== 'all' && item.rarity !== filters.rarity) return false;
+        if (kind === 'listing') {
+          if (filters.quality !== 'all' && (record.quality || 'standard') !== filters.quality) return false;
+          if (filters.condition !== 'all' && recordCondition !== filters.condition) return false;
+          if (record.wearClass === 'wear' && filters.minFloat !== null && record.wearFloat < filters.minFloat) return false;
+          if (record.wearClass === 'wear' && filters.maxFloat !== null && record.wearFloat > filters.maxFloat) return false;
+          if (record.wearClass !== 'wear' && (filters.minFloat !== null || filters.maxFloat !== null)) return false;
+        } else if (filters.quality !== 'all' || filters.condition !== 'all' || filters.minFloat !== null || filters.maxFloat !== null) {
+          return false;
+        }
+        return true;
+      });
+      return filtered.sort((a, b) => {
+        if (filters.sort === 'price-low') return a.price - b.price;
+        if (filters.sort === 'price-high') return b.price - a.price;
+        if (filters.sort === 'float-low') return (a.wearFloat ?? 2) - (b.wearFloat ?? 2);
+        if (filters.sort === 'float-high') return (b.wearFloat ?? -1) - (a.wearFloat ?? -1);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+    }
+
+    async function renderAuction(options = {}) {
       if (!currentUser) {
         ['auctionListings', 'buyOrders', 'allAuctionListings', 'allBuyOrders'].forEach(id => {
           const el = document.getElementById(id);
@@ -9943,24 +10283,40 @@
         });
         return;
       }
-      if (currentUser) await refreshServerAuction();
+      if (currentUser && !options.skipRefresh) await refreshServerAuction({ force: options.force === true });
       pruneUnderfundedBuyOrders({ silent: true });
       normalizeEquippedLoadout();
       const state = serverAuctionCache || getAuctionState();
-      const ownedBalls = getLocalInventory()
-        .filter(entry => availableInventoryQuantity(entry.id) > 0)
-        .map(entry => getCatalogItem(entry.id))
-        .filter(isAuctionableItem);
+      const rarityFilter = document.getElementById('auctionRarityFilter');
+      if (rarityFilter && rarityFilter.options.length === 1) {
+        Object.keys(RARITY_INFO).filter(rarity => rarity !== 'Null').forEach(rarity => rarityFilter.add(new Option(rarity, rarity)));
+      }
+      const filters = auctionFilterState();
+      const filteredListings = filteredAuctionRecords(state.listings, 'listing', filters);
+      const filteredOrders = filteredAuctionRecords(state.orders, 'order', filters);
+      const ownedEntries = getLocalInventory()
+        .filter(entry => availableInventoryQuantity(entry.id) > 0 && isAuctionableItem(getCatalogItem(entry.id)));
       const allBalls = ALL_ITEMS.filter(isAuctionableItem);
+      const visibleMarketItems = allBalls.filter(item => {
+        const haystack = `${item.name} ${item.id} ${item.type} ${item.rarity}`.toLowerCase();
+        return (!filters.search || haystack.includes(filters.search))
+          && (filters.type === 'all' || item.type === filters.type)
+          && (filters.rarity === 'all' || item.rarity === filters.rarity);
+      });
       const itemSelect = document.getElementById('auctionItemSelect');
       const orderSelect = document.getElementById('buyOrderItemSelect');
-      if (itemSelect) itemSelect.innerHTML = ownedBalls.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('');
+      if (itemSelect) itemSelect.innerHTML = ownedEntries.map(entry => {
+        const item = getCatalogItem(entry.id);
+        const condition = itemConditionLabel(entry.wearFloat, entry.wearClass, entry.repairCount, entry.quality);
+        const float = entry.wearClass === 'wear' ? ` · ${Number(entry.wearFloat || 0).toFixed(5)}` : '';
+        return `<option value="${escapeHtml(entry.instanceId || item.id)}">${escapeHtml(item.name)} · ${escapeHtml(condition)}${float} · Seed ${String(entry.paintSeed || 0).padStart(3, '0')}</option>`;
+      }).join('');
       if (orderSelect) orderSelect.innerHTML = ALL_ITEMS.filter(isAuctionableItem).map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('');
 
-      if (!allBalls.some(item => item.id === selectedAuctionItem)) selectedAuctionItem = allBalls[0]?.id || 'gball';
+      if (!visibleMarketItems.some(item => item.id === selectedAuctionItem)) selectedAuctionItem = visibleMarketItems[0]?.id || allBalls[0]?.id || 'gball';
       const pages = document.getElementById('auctionItemPages');
       if (pages) {
-        pages.innerHTML = allBalls.map(item => `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(displayRarity(item))}</span></button>`).join('');
+        pages.innerHTML = visibleMarketItems.map(item => `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(displayRarity(item))}</span></button>`).join('') || '<div class="auction-empty">No item pages match.</div>';
         pages.querySelectorAll('[data-auction-page]').forEach(btn => {
           btn.addEventListener('click', () => {
             selectedAuctionItem = btn.getAttribute('data-auction-page');
@@ -9975,8 +10331,8 @@
       if (title) title.innerHTML = `${escapeHtml(pageItem.name)} ${rarityBadge(pageItem)}`;
       const listings = document.getElementById('auctionListings');
       const orders = document.getElementById('buyOrders');
-      const pageListings = state.listings.filter(listing => listing.itemId === selectedAuctionItem);
-      const pageOrders = state.orders.filter(order => order.itemId === selectedAuctionItem);
+      const pageListings = filteredListings.filter(listing => listing.itemId === selectedAuctionItem);
+      const pageOrders = filteredOrders.filter(order => order.itemId === selectedAuctionItem);
       if (listings) {
         listings.innerHTML = pageListings.length ? pageListings.map(listing => {
           const item = getCatalogItem(listing.itemId);
@@ -10018,7 +10374,7 @@
         const own = isOwnAuctionRecord(record, kind === 'listing' ? 'seller' : 'buyer');
         const owner = kind === 'listing' ? record.seller : record.buyer;
         const conditionHtml = kind === 'listing'
-          ? `<div class="item-meta">${itemConditionLabel(record.wearFloat)} · Float ${Number(record.wearFloat || 0).toFixed(5)}</div>`
+          ? `<div class="item-meta">${itemConditionLabel(record.wearFloat, record.wearClass, record.repairCount, record.quality)}${record.wearClass === 'wear' ? ` · Float ${Number(record.wearFloat || 0).toFixed(5)}` : ''}</div><div class="item-meta">Paint ${record.paintIndex || 0} · Seed ${String(record.paintSeed || 0).padStart(3, '0')}${paintPatternLabel(item, record) ? ` · ${escapeHtml(paintPatternLabel(item, record))}` : ''}</div>`
           : '';
         let action = '';
         if (own) {
@@ -10030,20 +10386,20 @@
         } else {
           action = `<button type="button" class="omerta-btn" data-auction-open="${escapeHtml(item.id)}">View</button>`;
         }
-        return `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div>${conditionHtml}<div style="margin-top:4px;">${rarityBadge(item)}</div><div class="item-meta">${escapeHtml(owner || 'Player')}${own ? ' · Yours' : ''}${kind === 'order' && record.escrowed ? ' · escrowed' : ''}</div></div><div class="market-price">${kind === 'listing' ? 'Ask' : 'Bid'} ${record.price}</div>${action}</div>`;
+        return `<div class="market-listing"><div>${renderBallPreview(item, record)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div>${conditionHtml}<div style="margin-top:4px;">${rarityBadge(item)} ${itemQualityBadge(record)}</div><div class="item-meta">${escapeHtml(owner || 'Player')}${own ? ' · Yours' : ''}${kind === 'order' && record.escrowed ? ' · escrowed' : ''}</div></div><div class="market-price">${kind === 'listing' ? 'Ask' : 'Bid'} ${record.price}</div>${action}</div>`;
       };
       if (hero) {
         hero.innerHTML = `<div class="market-hero"><div>${renderBallPreview(pageItem)}</div><div><div style="color:#FFF;font-size:16px;font-weight:800;">${escapeHtml(pageItem.name)}</div><div style="margin:4px 0;">${rarityBadge(pageItem)}</div><div class="item-meta">${escapeHtml(pageItem.type || 'item')} market page · Owned: ${ownedQuantity(pageItem.id)}</div><div class="item-meta">Lowest ask: ${lowestAsk ? `Coins ${lowestAsk}` : 'None'} · Highest bid: ${highestBid ? `Coins ${highestBid}` : 'None'}</div></div></div>`;
       }
       if (listingCount) listingCount.textContent = String(pageListings.length);
       if (orderCount) orderCount.textContent = String(pageOrders.length);
-      if (allListingCount) allListingCount.textContent = String(state.listings.length);
-      if (allBuyOrderCount) allBuyOrderCount.textContent = String(state.orders.length);
-      if (auctionGlobalCount) auctionGlobalCount.textContent = `${state.listings.length + state.orders.length} active`;
+      if (allListingCount) allListingCount.textContent = String(filteredListings.length);
+      if (allBuyOrderCount) allBuyOrderCount.textContent = String(filteredOrders.length);
+      if (auctionGlobalCount) auctionGlobalCount.textContent = `${filteredListings.length + filteredOrders.length} matching`;
       if (listings) listings.innerHTML = pageListings.length ? pageListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings for this item yet.');
       if (orders) orders.innerHTML = pageOrders.length ? pageOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No buy orders for this item yet.');
-      if (allListings) allListings.innerHTML = state.listings.length ? state.listings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No active listings.');
-      if (allOrders) allOrders.innerHTML = state.orders.length ? state.orders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No active buy orders.');
+      if (allListings) allListings.innerHTML = filteredListings.length ? filteredListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings match these filters.');
+      if (allOrders) allOrders.innerHTML = filteredOrders.length ? filteredOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No buy orders match these filters.');
       const auctionView = document.getElementById('auctionView');
       auctionView?.querySelectorAll('[data-cancel-listing]').forEach(btn => btn.addEventListener('click', () => cancelAuctionListing(btn.getAttribute('data-cancel-listing'))));
       auctionView?.querySelectorAll('[data-cancel-order]').forEach(btn => btn.addEventListener('click', () => cancelBuyOrder(btn.getAttribute('data-cancel-order'))));
@@ -10054,6 +10410,21 @@
         localStorage.setItem('omerta_auction_item', selectedAuctionItem);
         renderAuction();
       }));
+      auctionView?.querySelectorAll('#auctionSearch, #auctionTypeFilter, #auctionRarityFilter, #auctionQualityFilter, #auctionConditionFilter, #auctionMinFloat, #auctionMaxFloat, #auctionSort').forEach(control => {
+        if (control.dataset.auctionBound) return;
+        control.dataset.auctionBound = '1';
+        control.addEventListener(control.tagName === 'INPUT' ? 'input' : 'change', () => renderAuction({ skipRefresh: true }));
+      });
+      const clearFilters = document.getElementById('auctionClearFilters');
+      if (clearFilters && !clearFilters.dataset.auctionBound) {
+        clearFilters.dataset.auctionBound = '1';
+        clearFilters.addEventListener('click', () => {
+          ['auctionSearch', 'auctionMinFloat', 'auctionMaxFloat'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+          ['auctionTypeFilter', 'auctionRarityFilter', 'auctionQualityFilter', 'auctionConditionFilter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'all'; });
+          const sort = document.getElementById('auctionSort'); if (sort) sort.value = 'recent';
+          renderAuction({ skipRefresh: true });
+        });
+      }
     }
 
     async function buyAuctionListing(id) {
@@ -10073,7 +10444,7 @@
         }
         showToast('Auction purchase complete.', 'success');
         await refreshServerInventory();
-        await renderAuction();
+        await renderAuction({ force: true });
       } catch (err) {
         showToast(err.message || 'Could not buy listing.', 'warning');
       }
@@ -10096,7 +10467,7 @@
         }
         showToast('Buy order filled.', 'success');
         await refreshServerInventory();
-        await renderAuction();
+        await renderAuction({ force: true });
       } catch (err) {
         showToast(err.message || 'Could not fill buy order.', 'warning');
       }
@@ -10104,7 +10475,9 @@
 
     async function listAuctionItem() {
       if (!requireSignedIn('the Auction House')) return;
-      const itemId = document.getElementById('auctionItemSelect')?.value;
+      const selectedInstance = document.getElementById('auctionItemSelect')?.value;
+      const selectedEntry = getLocalInventory().find(entry => entry.instanceId === selectedInstance) || getLocalInventory().find(entry => entry.id === selectedInstance);
+      const itemId = selectedEntry?.id;
       const price = parseInt(document.getElementById('auctionPriceInput')?.value || '0', 10);
       if (!itemId || price <= 0) return showToast('Enter an item and price.', 'warning');
       const item = getCatalogItem(itemId);
@@ -10117,7 +10490,7 @@
           const res = await fetch(`${API_BASE}/api/auction/list`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ itemId, price })
+            body: JSON.stringify({ itemId, inventoryInstanceId: selectedEntry?.instanceId || null, price })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'Could not create listing');
@@ -10127,7 +10500,7 @@
           }
           showToast(`Auction listing created. Fee: ${data.fee || 0} CrabCoin.`, 'success');
           await refreshServerInventory();
-          await renderAuction();
+          await renderAuction({ force: true });
           return;
         } catch (err) {
           showToast(err.message || 'Could not create listing.', 'warning');
@@ -10158,7 +10531,7 @@
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
           showToast('Buy order created.', 'success');
-          await renderAuction();
+          await renderAuction({ force: true });
           return;
         } catch (err) {
           showToast(err.message || 'Could not create buy order.', 'warning');
@@ -10788,6 +11161,15 @@
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
               <button type="button" class="link-cbox-btn" id="profileRefreshB1Btn" style="margin-top:10px;">Refresh :B1:</button>
             </div>
+            <div class="profile-info-card" style="margin-top:12px;">
+              <div class="profile-label">Promo Codes</div>
+              <div class="item-meta" style="margin:5px 0 8px;">Redeem once per account. Launch code: <strong>SKGAMEDEV</strong></div>
+              <div class="game-controls" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;">
+                <input id="profilePromoCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter promo code">
+                <button type="button" class="omerta-btn" id="profilePromoRedeem">Redeem</button>
+              </div>
+              <div class="item-meta" id="profilePromoStatus" style="margin-top:6px;">Codes can grant coins or unbreakable Genuine items.</div>
+            </div>
             ${selfProfileData ? '<div class="settings-section-title" style="margin-top:12px;">Game Stats</div>' + publicProfileStatsGrid(selfProfileData.player || currentUser, selfProfileData.stats || {}, selfProfileData.inventory || []) + '<div class="settings-section-title" style="margin-top:12px;">Owned Arcade Items</div>' + publicInventoryGrid(selfProfileData.inventory || []) : '<div class="item-card"><div class="item-name-small">Game stats unavailable.</div><div class="item-meta">Sign in with the live server to view real Arcade stats and owned items.</div></div>'}
             <div class="profile-info-row">
               <div class="profile-info-card">
@@ -10816,7 +11198,49 @@
         </div>
       `;
       document.getElementById('profileRefreshB1Btn')?.addEventListener('click', refreshMyB1Count);
+      document.getElementById('profilePromoRedeem')?.addEventListener('click', redeemProfilePromoCode);
+      document.getElementById('profilePromoCode')?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') redeemProfilePromoCode();
+      });
       loadLeaderboard();
+    }
+
+    async function redeemProfilePromoCode() {
+      if (!requireSignedIn('promo codes')) return;
+      const input = document.getElementById('profilePromoCode');
+      const status = document.getElementById('profilePromoStatus');
+      const button = document.getElementById('profilePromoRedeem');
+      const code = (input?.value || '').trim().toUpperCase();
+      if (!code) return showToast('Enter a promo code.', 'warning');
+      if (button) button.disabled = true;
+      if (status) status.textContent = 'Checking code...';
+      try {
+        const res = await fetch(`${API_BASE}/api/promos/redeem`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Promo redemption failed');
+        if (Number.isFinite(Number(data.new_balance))) {
+          setPachinkoBalance(Number(data.new_balance));
+          currentUser.balance = Number(data.new_balance);
+        }
+        if (data.reward?.itemId) await refreshServerInventory({ force: true });
+        const rewards = [
+          Number(data.reward?.coins) > 0 ? `${Number(data.reward.coins)} coins` : '',
+          data.reward?.itemId ? `${data.reward.quantity || 1} Genuine ${getCatalogItem(data.reward.itemId).name}` : ''
+        ].filter(Boolean).join(' and ');
+        showToast(`Promo redeemed: ${rewards}.`, 'success');
+        confettiBurst();
+        await updateProfileUI();
+        updateStatusBar();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Promo redemption failed.';
+        showToast(err.message || 'Promo redemption failed.', 'warning');
+      } finally {
+        if (button && document.body.contains(button)) button.disabled = false;
+      }
     }
 
     async function loadLeaderboard() {
@@ -10956,7 +11380,15 @@
       }
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${owned.map(entry => {
         const item = catalogItemOrRaw(entry.item_id || entry.id);
-        return `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Owned: ${Number(entry.quantity) || 1}</div><div>${rarityBadge(item)}</div></div>`;
+        const state = {
+          wearFloat: Number(entry.wear_float) || 0, acquisitionFloat: entry.acquisition_float ?? null,
+          wearClass: entry.wear_class || 'vintage', repairCount: Number(entry.repair_count) || 0,
+          quality: entry.item_quality || 'vintage', paintIndex: Number(entry.paint_index) || 0,
+          paintSeed: Number(entry.paint_seed) || 0
+        };
+        const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
+        const pattern = paintPatternLabel(item, state);
+        return `<div class="item-card">${renderBallPreview(item, state)}<div class="item-name-small">${escapeHtml(item.name)}</div><div>${rarityBadge(item)} ${itemQualityBadge(state)}</div><div class="item-meta">${escapeHtml(condition)}${state.wearClass === 'wear' ? ` · ${state.wearFloat.toFixed(5)}` : ''}</div><div class="item-meta">Paint ${state.paintIndex} · Seed ${String(state.paintSeed).padStart(3, '0')}${pattern ? ` · ${escapeHtml(pattern)}` : ''}</div></div>`;
       }).join('')}</div>`;
     }
 
@@ -10977,8 +11409,8 @@
     function tradeableInventoryItems() {
       return getLocalInventory()
         .filter(entry => availableInventoryQuantity(entry.id) > 0)
-        .map(entry => getCatalogItem(entry.id))
-        .filter(item => isAuctionableItem(item));
+        .map(entry => ({ entry, item: getCatalogItem(entry.id) }))
+        .filter(({ item }) => isAuctionableItem(item));
     }
 
     function openTradeModal(targetSteamId) {
@@ -10992,7 +11424,10 @@
       const owned = tradeableInventoryItems();
       if (!owned.length) return showToast('You need a tradeable Arcade item first.', 'warning');
       recipient.value = targetSteamId;
-      offerSelect.innerHTML = owned.map(item => `<option value="${item.id}">Offer: ${escapeHtml(item.name)}</option>`).join('');
+      offerSelect.innerHTML = owned.map(({ entry, item }) => {
+        const condition = itemConditionLabel(entry.wearFloat, entry.wearClass, entry.repairCount, entry.quality);
+        return `<option value="${escapeHtml(entry.instanceId || item.id)}">Offer: ${escapeHtml(item.name)} · ${escapeHtml(condition)} · Seed ${String(entry.paintSeed || 0).padStart(3, '0')}</option>`;
+      }).join('');
       const requestable = ALL_ITEMS.filter(isAuctionableItem);
       requestSelect.innerHTML = '<option value="">Request: nothing</option>' + requestable.map(item => `<option value="${item.id}">Request: ${escapeHtml(item.name)}</option>`).join('');
       modal.classList.add('active');
@@ -11001,7 +11436,9 @@
     async function submitTradeOffer() {
       if (!currentUser) return showToast('Sign in before sending trade offers.', 'warning');
       const recipient = document.getElementById('tradeRecipientSteamId')?.value.trim();
-      const offerItemId = document.getElementById('tradeOfferItemSelect')?.value;
+      const offerSelection = document.getElementById('tradeOfferItemSelect')?.value;
+      const offerEntry = getLocalInventory().find(entry => entry.instanceId === offerSelection) || getLocalInventory().find(entry => entry.id === offerSelection);
+      const offerItemId = offerEntry?.id;
       const requestItemId = document.getElementById('tradeRequestItemSelect')?.value;
       if (!recipient || !offerItemId) return showToast('Choose a recipient and an item.', 'warning');
       const token = getSessionToken();
@@ -11009,7 +11446,7 @@
         const res = await fetch(`${API_BASE}/api/trades/create`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ toUser: recipient, offerItemId, requestItemId: requestItemId || null })
+          body: JSON.stringify({ toUser: recipient, offerItemId, offerInstanceId: offerEntry?.instanceId || null, requestItemId: requestItemId || null })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not send trade');
@@ -11871,7 +12308,10 @@
       audioEnabled = !audioEnabled;
       const toggle = document.getElementById('audioToggle');
       toggle.textContent = audioEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
-      toggle.classList.toggle('muted');
+      toggle.classList.toggle('muted', !audioEnabled);
+      userSettings.soundEnabled = audioEnabled;
+      if (soundToggleSetting) soundToggleSetting.checked = audioEnabled;
+      persistUserSettings();
       if (audioEnabled) setTimeout(() => playSound('click'), 100);
     };
 
@@ -11879,14 +12319,14 @@
     const PACHINKO_SLOT_LEFT = 10;
     const PACHINKO_SLOT_RIGHT = 10;
     const PACHINKO_PIN_ROWS = 9;
-    const PACHINKO_PIN_SPACING = 46;
-    const PACHINKO_PIN_TOP = 42;
-    const PACHINKO_PIN_ROW_GAP = 24;
-    const PACHINKO_GRAVITY = 0.20;
-    const PACHINKO_DRAG_X = 0.997;
-    const PACHINKO_DRAG_Y = 0.999;
-    const PACHINKO_RESTITUTION = 0.42;
-    const PACHINKO_COLLISION_JITTER = 0.04;
+    const PACHINKO_PIN_SPACING = 38;
+    const PACHINKO_PIN_TOP = 34;
+    const PACHINKO_PIN_ROW_GAP = 25;
+    const PACHINKO_GRAVITY = 0.17;
+    const PACHINKO_DRAG_X = 0.996;
+    const PACHINKO_DRAG_Y = 0.9995;
+    const PACHINKO_RESTITUTION = 0.34;
+    const PACHINKO_COLLISION_JITTER = 0.03;
     const PACHINKO_RISK_PROFILES = {
       low: [5.6, -0.35, 2.1, 1.35, 0.9, 0.9, 1.35, 2.1, -0.35, 5.6],
       medium: [12, -1.2, 3.2, -0.4, 1.1, 1.1, -0.4, 3.2, -1.2, 12],
@@ -11979,6 +12419,12 @@
     function drawPachinkoBall(ctx, ball, item, alpha = 1) {
       ctx.save();
       ctx.globalAlpha = alpha;
+      const mine = !ball.owner || ball.owner === (currentUser?.steamId || currentUser?.id);
+      const ownedEntry = mine ? inventoryEntryFor(item.id) : null;
+      const wearClass = ball.wearClass || ownedEntry?.wearClass || 'none';
+      const wear = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(ball.wearFloat ?? ownedEntry?.wearFloat) || 0)) : 0;
+      const paintSeed = Math.max(0, Math.min(999, Number(ball.paintSeed ?? ownedEntry?.paintSeed) || 0));
+      if (wear > 0) ctx.filter = `saturate(${Math.max(0.2, 1 - wear * 0.72)}) brightness(${Math.max(0.48, 1 - wear * 0.45)}) grayscale(${Math.min(0.8, wear * 0.7)})`;
       ctx.translate(ball.x, ball.y);
       ctx.rotate(ball.rot || 0);
       const radius = ball.r;
@@ -12009,9 +12455,10 @@
         ctx.beginPath(); ctx.arc(-radius * 0.22, -radius * 0.22, radius * 0.14, 0, Math.PI * 2); ctx.fill();
       } else {
         const gradient = ctx.createRadialGradient(-radius / 3, -radius / 3, 0, 0, 0, radius);
-        gradient.addColorStop(0, item.id === 'eightball' ? '#222' : '#FFFFFF');
-        gradient.addColorStop(0.45, item.prismatic ? '#33ffaa' : item.color);
-        gradient.addColorStop(1, item.id === 'eightball' ? '#000000' : item.color);
+        const hue = (paintSeed * 137.508) % 360;
+        gradient.addColorStop(0, item.prismatic ? `hsl(${hue} 96% 68%)` : item.id === 'eightball' ? '#222' : '#FFFFFF');
+        gradient.addColorStop(0.45, item.prismatic ? `hsl(${(hue + 130) % 360} 94% 52%)` : item.color);
+        gradient.addColorStop(1, item.prismatic ? `hsl(${(hue + 260) % 360} 92% 42%)` : item.id === 'eightball' ? '#000000' : item.color);
         ctx.fillStyle = gradient;
         ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
       }
@@ -12193,9 +12640,13 @@
     }
 
     function getActiveArcadeSession() {
-      const staleBefore = Date.now() - 30000;
+      const staleBefore = Date.now() - 12000;
       pachinkoLiveClientIds.forEach((createdAt, id) => {
-        if (createdAt < staleBefore) pachinkoLiveClientIds.delete(id);
+        if (createdAt < staleBefore) {
+          pachinkoLiveClientIds.delete(id);
+          pachinkoPendingClientBets.delete(id);
+          pachinkoBalls = pachinkoBalls.filter(ball => ball.clientId !== id || !ball.pendingRemote);
+        }
       });
       if (crashState?.active) return { panelId: 'crashPanel', label: 'Crash round' };
       if (minesState?.active) return { panelId: 'minesPanel', label: 'Mines round' };
@@ -12353,6 +12804,11 @@
         ownerName: String(ball.ownerName || '').slice(0, 80),
         itemId: getCatalogItem(ball.itemId || 'clash').id,
         trailName: ball.trailName === 'none' ? 'none' : (getCatalogItem(ball.trailName).trail || ball.trailName || 'none'),
+        wearFloat: Math.max(0, Math.min(1, Number(ball.wearFloat) || 0)),
+        wearClass: ball.wearClass || 'none',
+        quality: ball.quality || 'standard',
+        paintIndex: Math.max(0, Number(ball.paintIndex) || 0),
+        paintSeed: Math.max(0, Math.min(999, Number(ball.paintSeed) || 0)),
         x,
         y,
         vx: Number(ball.vx) || 0,
@@ -12372,7 +12828,8 @@
     }
 
     function applyPachinkoSnapshot(data) {
-      const localBalls = pachinkoBalls.filter(ball => !ball.remote);
+      const snapshotClientIds = new Set((Array.isArray(data.balls) ? data.balls : []).map(ball => String(ball.clientId || '')).filter(Boolean));
+      const localBalls = pachinkoBalls.filter(ball => !ball.remote && !(ball.pendingRemote && snapshotClientIds.has(String(ball.clientId))));
       const remoteBalls = pachinkoBalls.filter(ball => ball.remote);
       const remoteById = new Map(remoteBalls.map(ball => [ball.remoteId, ball]));
       let snapshotBallCount = 0;
@@ -12392,6 +12849,11 @@
         existing.ownerName = incoming.ownerName;
         existing.itemId = incoming.itemId;
         existing.trailName = incoming.trailName;
+        existing.wearFloat = incoming.wearFloat;
+        existing.wearClass = incoming.wearClass;
+        existing.quality = incoming.quality;
+        existing.paintIndex = incoming.paintIndex;
+        existing.paintSeed = incoming.paintSeed;
         existing.r = incoming.r;
         existing.serverX = incoming.x;
         existing.serverY = incoming.y;
@@ -12456,7 +12918,11 @@
         return;
       }
       if (data.type === 'pachinko_error') {
-        const ids = Array.isArray(data.clientIds) ? data.clientIds : (data.clientId ? [data.clientId] : []);
+        const ids = Array.isArray(data.clientIds) && data.clientIds.length
+          ? data.clientIds
+          : data.clientId
+            ? [data.clientId]
+            : [...pachinkoPendingClientBets.keys()];
         const refund = ids.reduce((sum, id) => {
           pachinkoLiveClientIds.delete(String(id));
           const bet = pachinkoPendingClientBets.get(id) || 0;
@@ -12464,6 +12930,7 @@
           return sum + bet;
         }, 0);
         if (refund) setPachinkoBalance(getPachinkoBalance() + refund);
+        pachinkoBalls = pachinkoBalls.filter(ball => !ball.pendingRemote || !ids.includes(ball.clientId));
         showToast(data.error || 'Pachinko sync failed.', 'warning');
         pachinkoLocalFallbackUntil = Date.now() + 8000;
       }
@@ -12511,7 +12978,7 @@
       if (riskSelect) riskSelect.value = getPachinkoRisk();
       pachinkoPins = [];
       for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
-        const count = 1 + row;
+        const count = 3 + row;
         const startX = canvas.width / 2 - ((count - 1) * PACHINKO_PIN_SPACING) / 2;
         for (let col = 0; col < count; col++) {
           pachinkoPins.push({
@@ -12557,14 +13024,14 @@
       }
       selectedPachinkoBall = getEquippedBallId();
       const item = getCatalogItem(selectedPachinkoBall);
+      const itemEntry = inventoryEntryFor(selectedPachinkoBall);
       const risk = getPachinkoRisk();
       const clientIds = [];
       for (let i = 0; i < count; i++) {
         const clientId = makePachinkoClientId();
         clientIds.push(clientId);
         pachinkoLiveClientIds.set(clientId, Date.now());
-        if (options.serverMode) continue;
-        setTimeout(() => {
+        const spawn = () => {
           const spawnX = canvas.width / 2;
           const ball = {
             clientId,
@@ -12574,6 +13041,11 @@
             vy: 0.24,
             r: 10,
             itemId: item.id,
+            wearFloat: itemEntry?.wearFloat || 0,
+            wearClass: itemEntry?.wearClass || (item.locked ? 'default' : 'none'),
+            quality: itemEntry?.quality || (item.locked ? 'default' : 'standard'),
+            paintIndex: itemEntry?.paintIndex || 0,
+            paintSeed: itemEntry?.paintSeed || 0,
             bet: betAmount,
             risk,
             trail: [],
@@ -12581,15 +13053,17 @@
             rot: 0,
             randomState: hashPachinkoSeed(clientId),
             maxY: 16,
-            lastProgressAt: performance.now()
+            lastProgressAt: performance.now(),
+            pendingRemote: !!options.serverMode
           };
           pachinkoBalls.push(ball);
           addPachinkoEffect(spawnX, 18, 'drop');
           if (pachinkoBalls.length > 90) pachinkoBalls = pachinkoBalls.slice(-90);
           runPachinko();
-        }, i * 70);
+        };
+        if (options.serverMode) spawn();
+        else setTimeout(spawn, i * 70);
       }
-      if (options.serverMode) addPachinkoEffect(canvas.width / 2, 18, 'drop');
       pachinkoDrops += count;
       document.getElementById('pachinkoBallsDropped').textContent = pachinkoDrops;
       runPachinko();
@@ -12623,7 +13097,7 @@
         const clientIds = dropPachinko(1, bet, { serverMode });
         if (serverMode) {
           clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
-          sendPachinkoSocket({
+          const sent = sendPachinkoSocket({
             type: 'pachinko_drop',
             clientLocal: true,
             clientIds,
@@ -12634,6 +13108,7 @@
             trailName: getEquippedTrailId(),
             ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
           });
+          if (!sent) activatePendingPachinkoFallback(clientIds);
         }
         dropped += 1;
       };
@@ -12658,7 +13133,7 @@
       const clientIds = dropPachinko(1, bet, { serverMode });
       if (serverMode) {
         clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
-        sendPachinkoSocket({
+        const sent = sendPachinkoSocket({
           type: 'pachinko_drop',
           clientLocal: true,
           clientIds,
@@ -12669,7 +13144,21 @@
           trailName: getEquippedTrailId(),
           ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
         });
+        if (!sent) activatePendingPachinkoFallback(clientIds);
       }
+    }
+
+    function activatePendingPachinkoFallback(clientIds) {
+      const ids = new Set(clientIds.map(String));
+      pachinkoBalls.forEach(ball => {
+        if (!ids.has(String(ball.clientId)) || !ball.pendingRemote) return;
+        ball.pendingRemote = false;
+        ball.vy = 0.24;
+        ball.lastProgressAt = performance.now();
+      });
+      clientIds.forEach(id => pachinkoPendingClientBets.delete(id));
+      pachinkoLocalFallbackUntil = Date.now() + 8000;
+      runPachinko();
     }
 
     function stopPachinkoAutoDrop(notify = true) {
@@ -12812,7 +13301,13 @@
       visibleBalls.forEach(ball => {
         const item = getCatalogItem(ball.itemId);
         drawPachinkoTrail(ctx, ball, ball.trailName || pachinkoTrail);
-        drawPachinkoBall(ctx, ball, item, 1);
+        drawPachinkoBall(ctx, ball, item, ball.pendingRemote ? 0.62 + Math.sin(Date.now() / 120) * 0.18 : 1);
+        if (ball.pendingRemote) {
+          ctx.fillStyle = '#FFF3A0';
+          ctx.font = 'bold 8px Arial';
+          ctx.textAlign = 'center';
+          ctx.fillText('SYNC', ball.x, ball.y + ball.r + 11);
+        }
         if (ball.ownerName && ball.owner !== (currentUser?.steamId || currentUser?.id)) {
           ctx.fillStyle = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light' ? '#1B5E20' : '#FFAAAA';
           ctx.font = '9px Arial';
@@ -12978,7 +13473,7 @@
     }
 
     function resolvePachinkoPinCollision(ball, pin) {
-      const minDist = ball.r + pin.r + 0.8;
+      const minDist = ball.r + pin.r + 0.35;
       const dx = ball.x - pin.x;
       const dy = ball.y - pin.y;
       const distSq = dx * dx + dy * dy;
@@ -12987,8 +13482,8 @@
       const nx = dx / dist;
       const ny = dy / dist;
       const overlap = minDist - dist;
-      ball.x += nx * (overlap + 0.04);
-      ball.y += ny * (overlap + 0.04);
+      ball.x += nx * (overlap + 0.02);
+      ball.y += ny * (overlap + 0.02);
       const normalVelocity = ball.vx * nx + ball.vy * ny;
       if (normalVelocity < 0) {
         ball.vx -= (1 + PACHINKO_RESTITUTION) * normalVelocity * nx;
@@ -13064,8 +13559,8 @@
         ball.lastProgressAt = now;
       } else if (now - (ball.lastProgressAt || now) > 800 && ball.y < canvas.height - 80) {
         const direction = pachinkoRandom(ball) < 0.5 ? -1 : 1;
-        ball.vx += direction * 0.2;
-        ball.vy = Math.max(0.9, Math.abs(ball.vy) + 0.2);
+          ball.vx += direction * 0.16;
+          ball.vy = Math.max(0.8, Math.abs(ball.vy) + 0.16);
         ball.lastProgressAt = now;
       }
       recordPachinkoTrail(ball, activeTrail);
@@ -13094,6 +13589,10 @@
       if (!canvas) return;
       for (let idx = pachinkoBalls.length - 1; idx >= 0; idx--) {
         const ball = pachinkoBalls[idx];
+        if (ball.pendingRemote) {
+          if (Date.now() - (pachinkoLiveClientIds.get(ball.clientId) || 0) > 12000) pachinkoBalls.splice(idx, 1);
+          continue;
+        }
         if (ball.remote) {
           updateRemotePachinkoBall(ball);
           if (Date.now() - (ball.remoteSeenAt || 0) > 450 || ball.y > canvas.height + 50) pachinkoBalls.splice(idx, 1);
@@ -13198,6 +13697,21 @@
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = felt;
       ctx.fillRect(0, 0, w, h);
+      const feltId = getEquippedFeltId();
+      const feltWear = itemWearClass(feltId) === 'wear' ? itemWearFloat(feltId) : 0;
+      if (feltWear > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.18, feltWear * 0.18);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1;
+        for (let y = 34; y < h; y += 47) {
+          ctx.beginPath();
+          ctx.moveTo(18, y);
+          ctx.lineTo(w - 22, y + 17);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.save();
       ctx.strokeStyle = 'rgba(218,176,92,0.42)';
       ctx.lineWidth = 3;
@@ -13699,8 +14213,10 @@
       const shouldFade = allowFade && playerFeltId !== opponentFeltId && currentFeltId && currentFeltId !== activeFeltId;
       if (currentFeltId !== activeFeltId) table.style.transition = shouldFade ? '' : 'none';
       const activeColor = poolFeltColorById(activeFeltId);
+      const activeWear = activeFeltId === playerFeltId && itemWearClass(activeFeltId) === 'wear' ? itemWearFloat(activeFeltId) : 0;
       table.style.setProperty('--table-felt', activeColor);
       table.style.setProperty('--table-mark', tableZapMarkColor(activeColor));
+      table.style.setProperty('--felt-scratch', String(Math.max(0, activeWear - 0.15) * 0.18));
       table.style.backgroundColor = activeColor;
       table.dataset.poolFeltId = activeFeltId;
       table.dataset.felt = ['#111214', '#16253B'].includes((activeItem.felt || activeItem.color || '').toUpperCase()) ? 'dark' : 'light';
@@ -13738,13 +14254,14 @@
 
     function poolCueSkin() {
       const cue = getCatalogItem(getEquippedCueId());
-      return {
+      const preset = {
         default: 'linear-gradient(90deg, #1b0f08, #c8954b 20%, #f6e7b8 75%, #111 100%)',
         redwood: 'linear-gradient(90deg, #2b1208, #8b3f20 20%, #e6b06d 75%, #150806 100%)',
         carbon: 'linear-gradient(90deg, #050505, #222 35%, #777 55%, #050505 100%)',
         neon: 'linear-gradient(90deg, #061018, #123f59 25%, #66ccff 70%, #ff66cc 100%)',
         gold: 'linear-gradient(90deg, #3b2600, #b8860b 22%, #fff1a3 70%, #111 100%)'
       }[cue.cue || 'default'];
+      return preset || `linear-gradient(90deg, #160D08, ${cue.color || '#C8954B'} 24%, #F6E7B8 76%, #111 100%)`;
     }
 
     function classifyPoolBall(num) {
@@ -14013,6 +14530,10 @@
         el.style.top = pos.top;
         const item = poolBallItem(ball.num);
         el.innerHTML = `<img alt="${escapeHtml(item.name)}" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 32))}">`;
+        if (ball.id === 'cue' && itemWearClass(item.id) === 'wear') {
+          const wear = itemWearFloat(item.id);
+          el.style.filter = `saturate(${Math.max(0.2, 1 - wear * 0.72)}) brightness(${Math.max(0.48, 1 - wear * 0.45)}) grayscale(${Math.min(0.8, wear * 0.7)})`;
+        }
         if (ball.id === 'cue') el.addEventListener('pointerdown', startPoolAim);
         table.appendChild(el);
       });
@@ -14220,6 +14741,9 @@
         stick.style.top = `${cuePx.y + Math.sin(stickAngle) * gap}px`;
         stick.style.width = `${Math.max(128, Math.min(280, len / POOL_AIM_MAX_PULL * 240))}px`;
         stick.style.background = poolCueSkin();
+        const cueId = getEquippedCueId();
+        const cueWear = itemWearClass(cueId) === 'wear' ? itemWearFloat(cueId) : 0;
+        stick.style.filter = cueWear ? `saturate(${Math.max(0.2, 1 - cueWear * 0.72)}) brightness(${Math.max(0.48, 1 - cueWear * 0.45)}) grayscale(${Math.min(0.8, cueWear * 0.7)})` : '';
         stick.style.transform = `translateX(-100%) rotate(${stickAngle + Math.PI}rad)`;
       }
       setPoolStatus(`Power ${Math.round(len * 3.2)} · release to shoot`);
@@ -14838,7 +15362,11 @@
       document.getElementById('linkE621Btn')?.addEventListener('click', linkE621Profile);
       document.getElementById('unlinkE621Btn')?.addEventListener('click', unlinkE621Profile);
       document.getElementById('refreshMarketBtn')?.addEventListener('click', () => { renderMarket(); showToast('Market refreshed.', 'success'); });
-      document.getElementById('refreshInventoryBtn')?.addEventListener('click', () => { renderInventory(); showToast('Inventory refreshed.', 'success'); });
+      document.getElementById('refreshInventoryBtn')?.addEventListener('click', async () => {
+        await refreshServerInventory({ force: true });
+        renderInventory();
+        showToast('Inventory sync finished.', 'success');
+      });
       document.getElementById('auctionListBtn')?.addEventListener('click', listAuctionItem);
       document.getElementById('buyOrderBtn')?.addEventListener('click', createBuyOrder);
       if (!clickerPassiveTimer) {
@@ -14856,7 +15384,11 @@
       }
       if (!marketCountdownTimer) {
         marketCountdownTimer = setInterval(() => {
-          if (document.getElementById('marketView')?.style.display !== 'none') renderMarket();
+          document.querySelectorAll('[data-shop-countdown]').forEach(el => {
+            const status = el.getAttribute('data-shop-status') || 'Open';
+            const label = el.getAttribute('data-shop-label') || 'Refreshes in';
+            el.innerHTML = `${escapeHtml(status)}<br>${escapeHtml(label)}: ${formatMarketCountdown(shopDate(el.getAttribute('data-shop-countdown')))}`;
+          });
         }, 1000);
       }
       updateClickerUI();
@@ -14951,7 +15483,7 @@
       if (tabName === 'market') renderMarket();
       if (tabName === 'inventory') {
         renderInventory();
-        refreshServerInventory();
+        refreshServerInventory({ force: false });
       }
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
@@ -15537,6 +16069,7 @@
       const val = e.target.value;
       volumeValueSetting.textContent = val + '%';
       currentVolume = val / 100;
+      userSettings.soundVolume = Number(val);
       if (masterGain) masterGain.gain.value = Math.max(0, Math.min(1, currentVolume));
     });
 
@@ -15602,9 +16135,9 @@
       }
     });
 
-    safeOn(saveSettingsBtn, 'click', () => {
+    safeOn(saveSettingsBtn, 'click', async () => {
       playSound('click');
-      saveUserSettings();
+      await saveUserSettings();
       audioEnabled = soundToggleSetting.checked;
       const audioToggleBtn = document.getElementById('audioToggle');
       audioToggleBtn.textContent = audioEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
@@ -15614,6 +16147,7 @@
     });
 
     safeOn(soundToggleSetting, 'change', () => {
+      userSettings.soundEnabled = soundToggleSetting.checked;
       if (!soundToggleSetting.checked && audioEnabled) {
         audioEnabled = false;
         const audioToggleBtn = document.getElementById('audioToggle');

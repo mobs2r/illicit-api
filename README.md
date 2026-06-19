@@ -364,7 +364,8 @@ The core economy schema must already provide `players` and the game tables. Run 
 - `web_sessions` — 30-day session tokens issued after login
 - `transactions` — full audit log of every balance change
 - `items` — master item definitions with JSONB `properties` and `color_data`
-- `user_inventory` — per-player item ownership with `equipped` flag
+- `user_inventory` — per-copy Arcade ownership with instance UUID, acquisition/current float, repair count, quality, paint index, and paint seed
+- `promo_codes` / `promo_code_redemptions` — transactional coin or Genuine-item rewards with per-account and global redemption limits
 - `shop_items` — items listed for sale with pricing
 - `active_effects` — time- or use-limited item effects currently applied to a player
 - `daily_spins` — spin history and cooldown tracking

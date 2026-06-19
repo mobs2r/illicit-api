@@ -505,6 +505,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['buy_orders', 'buyer_steam_id'],
   ['buy_orders', 'seller_steam_id'],
   ['transactions', 'steam_id'],
+  ['promo_code_redemptions', 'steam_id'],
   ['pachinko_scores', 'steam_id'],
   ['player_emotes', 'steam_id'],
   ['active_effects', 'steam_id'],
@@ -838,7 +839,24 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'legacy',
         ADD COLUMN IF NOT EXISTS acquired_at timestamptz NOT NULL DEFAULT now(),
         ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
-        ADD COLUMN IF NOT EXISTS wear_float numeric(6,5) NOT NULL DEFAULT 0;
+        ADD COLUMN IF NOT EXISTS wear_float numeric(6,5) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS wear_class text NOT NULL DEFAULT 'vintage',
+        ADD COLUMN IF NOT EXISTS instance_id uuid NOT NULL DEFAULT gen_random_uuid(),
+        ADD COLUMN IF NOT EXISTS acquisition_float numeric(6,5),
+        ADD COLUMN IF NOT EXISTS repair_count integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS item_quality text NOT NULL DEFAULT 'vintage',
+        ADD COLUMN IF NOT EXISTS paint_index integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0;
+      UPDATE user_inventory
+      SET item_quality = CASE
+            WHEN wear_class = 'default' THEN 'default'
+            WHEN wear_class = 'vintage' THEN 'vintage'
+            WHEN item_quality NOT IN ('standard', 'genuine') THEN 'standard'
+            ELSE item_quality
+          END,
+          acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END,
+          paint_index = CASE WHEN paint_index = 0 THEN 1 + (abs(hashtext(item_id)::bigint) % 999) ELSE paint_index END,
+          paint_seed = CASE WHEN paint_seed = 0 THEN abs(hashtext(instance_id::text)::bigint) % 1000 ELSE paint_seed END;
       ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_steam_id_item_id_key;
       CREATE TABLE IF NOT EXISTS user_loadout (
         steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -863,6 +881,8 @@ async function ensureArcadeEconomyTables() {
         sold_at timestamptz,
         buyer_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL
       );
+      ALTER TABLE auction_listings
+        ADD COLUMN IF NOT EXISTS inventory_instance_id uuid;
       CREATE TABLE IF NOT EXISTS buy_orders (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         buyer_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -916,11 +936,53 @@ async function ensureArcadeEconomyTables() {
         updated_at timestamptz NOT NULL DEFAULT now(),
         CHECK (from_user <> to_user)
       );
+      CREATE TABLE IF NOT EXISTS promo_codes (
+        code text PRIMARY KEY,
+        active boolean NOT NULL DEFAULT true,
+        reward_coins numeric(18, 2) NOT NULL DEFAULT 0,
+        reward_item_id text,
+        reward_quantity integer NOT NULL DEFAULT 0,
+        reward_quality text NOT NULL DEFAULT 'genuine',
+        per_account_limit integer NOT NULL DEFAULT 1,
+        max_redemptions integer,
+        starts_at timestamptz,
+        ends_at timestamptz,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS promo_code_redemptions (
+        code text NOT NULL REFERENCES promo_codes(code) ON DELETE CASCADE,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        redemption_number integer NOT NULL DEFAULT 1,
+        reward_snapshot jsonb NOT NULL DEFAULT '{}'::jsonb,
+        redeemed_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (code, steam_id, redemption_number)
+      );
+      INSERT INTO promo_codes (code, reward_coins, per_account_limit, metadata)
+      VALUES ('SKGAMEDEV', 5000, 1, '{"description":"SK Game Dev launch reward"}'::jsonb)
+      ON CONFLICT (code) DO UPDATE
+      SET reward_coins = EXCLUDED.reward_coins,
+          per_account_limit = EXCLUDED.per_account_limit,
+          active = true,
+          updated_at = now();
       CREATE INDEX IF NOT EXISTS idx_auction_listings_item_id ON auction_listings(item_id, status, price);
       CREATE INDEX IF NOT EXISTS idx_buy_orders_item_id ON buy_orders(item_id, status, price DESC);
       CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status ON trade_offers(from_user, to_user, status, created_at DESC);
-      CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_steam_item_status ON user_inventory(steam_id, item_id, status);
+      DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
+      INSERT INTO user_inventory
+        (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
+         wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id)
+      SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.updated_at,
+             ui.wear_float, ui.wear_class, ui.acquisition_float, ui.repair_count,
+             ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid()
+      FROM user_inventory ui
+      CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
+      WHERE ui.quantity > 1;
+      UPDATE user_inventory SET quantity = 1 WHERE quantity > 1;
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_instance_id ON user_inventory(instance_id);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
+      CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account ON promo_code_redemptions(steam_id, redeemed_at DESC);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
@@ -1488,7 +1550,8 @@ function sanitizeUserSettings(value) {
     'adultMode',
     'adultBlocked',
     'displayBirthday',
-    'cboxLinked'
+    'cboxLinked',
+    'soundEnabled'
   ];
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
@@ -1516,6 +1579,9 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileShowcaseItem')) {
     settings.profileShowcaseItem = cleanItemId(raw.profileShowcaseItem) || 'clash';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'soundVolume')) {
+    settings.soundVolume = Math.max(0, Math.min(100, Math.round(Number(raw.soundVolume) || 0)));
   }
   return settings;
 }
@@ -2361,45 +2427,99 @@ function currentArcadeShopItems(now = new Date()) {
   };
 }
 
-async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, source) {
-  const cleanId = cleanItemId(itemId);
-  if (!cleanId) throw new Error('Invalid item');
-  const inv = await client.query(
-    `SELECT id, quantity, wear_float
-     FROM user_inventory
-     WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
-     FOR UPDATE`,
-    [steamId, cleanId, fromStatus]
-  );
-  if (inv.rows.length === 0) throw new Error('No available copy of that item');
-  await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
-  await client.query('DELETE FROM user_inventory WHERE id = $1 AND quantity <= 0', [inv.rows[0].id]);
-  await client.query(
-    `INSERT INTO user_inventory (steam_id, item_id, quantity, status, source, wear_float)
-     VALUES ($1, $2, 1, $3, $4, $5)
-     ON CONFLICT (steam_id, item_id, status)
-     DO UPDATE SET quantity = user_inventory.quantity + 1,
-                   source = EXCLUDED.source,
-                   wear_float = GREATEST(user_inventory.wear_float, EXCLUDED.wear_float),
-                   updated_at = NOW()`,
-    [steamId, cleanId, toStatus, source, Number(inv.rows[0].wear_float) || 0]
-  );
+const SHOP_GENUINE_MINT_CHANCE = 0.03;
+
+function inventoryPaintIndex(itemId) {
+  let hash = 2166136261;
+  for (const char of String(itemId || 'item')) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 1 + ((hash >>> 0) % 999);
 }
 
-async function consumeInventoryItem(client, steamId, itemId, status) {
+function randomInitialWear() {
+  return Number((0.001 + Math.pow(Math.random(), 1.85) * 0.72).toFixed(5));
+}
+
+function inventoryState(row = {}) {
+  return {
+    instanceId: row.instance_id || null,
+    wearFloat: Math.max(0, Math.min(1, Number(row.wear_float) || 0)),
+    acquisitionFloat: row.acquisition_float === null || row.acquisition_float === undefined
+      ? null
+      : Math.max(0, Math.min(1, Number(row.acquisition_float) || 0)),
+    wearClass: row.wear_class || 'vintage',
+    repairCount: Math.max(0, Number(row.repair_count) || 0),
+    quality: row.item_quality || 'vintage',
+    paintIndex: Math.max(0, Number(row.paint_index) || 0),
+    paintSeed: Math.max(0, Math.min(999, Number(row.paint_seed) || 0))
+  };
+}
+
+async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, source, instanceId = null) {
   const cleanId = cleanItemId(itemId);
   if (!cleanId) throw new Error('Invalid item');
+  const cleanInstanceId = instanceId ? cleanAuctionId(instanceId) : null;
+  if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
   const inv = await client.query(
-    `SELECT id, quantity, wear_float
+    `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
+            repair_count, item_quality, paint_index, paint_seed
      FROM user_inventory
      WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
+       AND ($4::uuid IS NULL OR instance_id = $4::uuid)
+     ORDER BY acquired_at ASC
+     LIMIT 1
      FOR UPDATE`,
-    [steamId, cleanId, status]
+    [steamId, cleanId, fromStatus, cleanInstanceId]
   );
   if (inv.rows.length === 0) throw new Error('No available copy of that item');
-  await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
-  await client.query('DELETE FROM user_inventory WHERE id = $1 AND quantity <= 0', [inv.rows[0].id]);
-  return Number(inv.rows[0].wear_float) || 0;
+  const row = inv.rows[0];
+  if (Number(row.quantity) > 1) {
+    await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [row.id]);
+    const moved = await client.query(
+      `INSERT INTO user_inventory
+       (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
+        repair_count, item_quality, paint_index, paint_seed)
+       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+      [steamId, cleanId, toStatus, source, row.wear_float, row.acquisition_float, row.wear_class,
+        row.repair_count, row.item_quality, row.paint_index, row.paint_seed]
+    );
+    return inventoryState(moved.rows[0]);
+  }
+  const moved = await client.query(
+    `UPDATE user_inventory SET status = $2, source = $3, updated_at = NOW()
+     WHERE id = $1
+     RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+    [row.id, toStatus, source]
+  );
+  return inventoryState(moved.rows[0]);
+}
+
+async function consumeInventoryItem(client, steamId, itemId, status, instanceId = null) {
+  const cleanId = cleanItemId(itemId);
+  if (!cleanId) throw new Error('Invalid item');
+  const cleanInstanceId = instanceId ? cleanAuctionId(instanceId) : null;
+  if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
+  const inv = await client.query(
+    `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
+            repair_count, item_quality, paint_index, paint_seed
+     FROM user_inventory
+     WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
+       AND ($4::uuid IS NULL OR instance_id = $4::uuid)
+     ORDER BY acquired_at ASC
+     LIMIT 1
+     FOR UPDATE`,
+    [steamId, cleanId, status, cleanInstanceId]
+  );
+  if (inv.rows.length === 0) throw new Error('No available copy of that item');
+  if (Number(inv.rows[0].quantity) > 1) {
+    await client.query('UPDATE user_inventory SET quantity = quantity - 1, updated_at = NOW() WHERE id = $1', [inv.rows[0].id]);
+  } else {
+    await client.query('DELETE FROM user_inventory WHERE id = $1', [inv.rows[0].id]);
+  }
+  return inventoryState(inv.rows[0]);
 }
 
 function getReginaParts(date = new Date()) {
@@ -2472,21 +2592,45 @@ async function ensurePlayer(client, steamId) {
   return { balance: 0 };
 }
 
-async function grantInventoryItem(client, steamId, itemId, quantity = 1, source = 'grant', wearFloat = null) {
+async function grantInventoryItem(client, steamId, itemId, quantity = 1, source = 'grant', options = {}) {
   const cleanId = cleanItemId(itemId);
   if (!cleanId || quantity <= 0) throw new Error('Invalid item');
   const item = getArcadeItem(cleanId);
-  const initialWear = Number.isFinite(Number(wearFloat))
-    ? Math.max(0, Math.min(1, Number(wearFloat)))
-    : !item || DEFAULT_ARCADE_ITEM_IDS.has(cleanId) || item.type === 'utility'
-      ? 0
-      : Number((0.01 + Math.random() * 0.05).toFixed(5));
-  await client.query(`
-    INSERT INTO user_inventory (steam_id, item_id, quantity, status, source, wear_float)
-    VALUES ($1, $2, $3, 'active', $4, $5)
-    ON CONFLICT (steam_id, item_id, status)
-    DO UPDATE SET quantity = user_inventory.quantity + EXCLUDED.quantity, updated_at = NOW()
-  `, [steamId, cleanId, quantity, source, initialWear]);
+  const requested = options && typeof options === 'object' ? options : {};
+  const defaultQuality = !item || DEFAULT_ARCADE_ITEM_IDS.has(cleanId) ? 'default' : 'standard';
+  const quality = ['standard', 'genuine', 'vintage', 'default'].includes(requested.quality) ? requested.quality : defaultQuality;
+  const wearClass = ['default', 'vintage', 'wear', 'none'].includes(requested.wearClass)
+    ? requested.wearClass
+    : quality === 'default' ? 'default'
+      : quality === 'vintage' ? 'vintage'
+        : quality === 'genuine' || item?.type === 'utility' ? 'none'
+          : 'wear';
+  const granted = [];
+  for (let index = 0; index < Math.max(1, Math.floor(quantity)); index += 1) {
+    const wearFloat = wearClass === 'wear'
+      ? Number.isFinite(Number(requested.wearFloat)) ? Math.max(0, Math.min(1, Number(requested.wearFloat))) : randomInitialWear()
+      : 0;
+    const acquisitionFloat = wearClass === 'wear'
+      ? Number.isFinite(Number(requested.acquisitionFloat)) ? Math.max(0, Math.min(1, Number(requested.acquisitionFloat))) : wearFloat
+      : null;
+    const paintIndex = Number.isInteger(Number(requested.paintIndex))
+      ? Math.max(1, Math.min(9999, Number(requested.paintIndex)))
+      : inventoryPaintIndex(cleanId);
+    const paintSeed = Number.isInteger(Number(requested.paintSeed))
+      ? Math.max(0, Math.min(999, Number(requested.paintSeed)))
+      : Math.floor(Math.random() * 1000);
+    const result = await client.query(
+      `INSERT INTO user_inventory
+       (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
+        repair_count, item_quality, paint_index, paint_seed)
+       VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed`,
+      [steamId, cleanId, source, wearFloat, acquisitionFloat, wearClass,
+        Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed]
+    );
+    granted.push(inventoryState(result.rows[0]));
+  }
+  return granted;
 }
 
 async function applyInventoryWear(client, steamId, itemIds, amount) {
@@ -2496,10 +2640,18 @@ async function applyInventoryWear(client, steamId, itemIds, amount) {
   const wear = Math.max(0, Math.min(0.1, Number(amount) || 0));
   if (!ids.length || wear <= 0) return [];
   const result = await client.query(
-    `UPDATE user_inventory
-     SET wear_float = LEAST(1, wear_float + $3), updated_at = NOW()
-     WHERE steam_id = $1 AND item_id = ANY($2::text[]) AND status = 'active' AND quantity > 0
-     RETURNING item_id, wear_float`,
+    `WITH targets AS (
+       SELECT DISTINCT ON (item_id) id
+       FROM user_inventory
+       WHERE steam_id = $1 AND item_id = ANY($2::text[]) AND status = 'active'
+         AND quantity > 0 AND wear_class = 'wear' AND item_quality = 'standard'
+       ORDER BY item_id, updated_at ASC
+     )
+     UPDATE user_inventory ui
+     SET wear_float = LEAST(1, ui.wear_float + $3), updated_at = NOW()
+     FROM targets
+     WHERE ui.id = targets.id
+     RETURNING ui.item_id, ui.instance_id, ui.wear_float`,
     [steamId, ids, wear]
   );
   return result.rows;
@@ -4279,7 +4431,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
 
     let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows] = await Promise.all([
       optionalRows('inventory', `
-        SELECT item_id, quantity, status, source, acquired_at, updated_at
+        SELECT instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
+               wear_class, repair_count, item_quality, paint_index, paint_seed, acquired_at, updated_at
         FROM user_inventory
         WHERE steam_id = $1 AND status = 'active' AND quantity > 0
         ORDER BY updated_at DESC
@@ -5049,10 +5202,11 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     const newBalance = balance - item.price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
-    await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop');
+    const quality = Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard';
+    const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', { quality });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance });
+    res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance, instance: granted });
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
@@ -5073,7 +5227,8 @@ app.get('/api/inventory', async (req, res) => {
   
   try {
     const result = await pool.query(`
-      SELECT id, item_id, quantity, status, source, wear_float, acquired_at, updated_at
+      SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
+             wear_class, repair_count, item_quality, paint_index, paint_seed, acquired_at, updated_at
       FROM user_inventory
       WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
       ORDER BY acquired_at DESC
@@ -5126,7 +5281,10 @@ app.post('/api/inventory/equip', async (req, res) => {
     }
     const defaultAllowed = itemId === defaultSlotItems[normalizedSlot];
     const ownsItem = defaultAllowed ? { rows: [{ item_id: itemId }] } : await client.query(
-      'SELECT item_id FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0 AND wear_float < 1 FOR UPDATE',
+      `SELECT item_id FROM user_inventory
+       WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
+         AND (wear_class <> 'wear' OR wear_float < 1)
+       FOR UPDATE`,
       [steamId, itemId, 'active']
     );
     if (ownsItem.rows.length === 0) {
@@ -5154,6 +5312,8 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
   const useKit = req.body.useKit === true;
+  const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
+  if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
   if (!item || item.type === 'utility' || DEFAULT_ARCADE_ITEM_IDS.has(itemId)) {
     return res.status(400).json({ error: 'That item does not need repairs' });
@@ -5164,14 +5324,18 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
     const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [req.steamId]);
     if (!lock.rows[0]?.locked) throw new Error('Inventory update already in progress');
     const inventory = await client.query(
-      `SELECT id, wear_float FROM user_inventory
+      `SELECT id, instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality FROM user_inventory
        WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
+         AND ($3::uuid IS NULL OR instance_id = $3::uuid)
+       ORDER BY acquired_at ASC
+       LIMIT 1
        FOR UPDATE`,
-      [req.steamId, itemId]
+      [req.steamId, itemId, instanceId]
     );
     if (!inventory.rows.length) throw new Error('Item not found in inventory');
     const wearFloat = Math.max(0, Math.min(1, Number(inventory.rows[0].wear_float) || 0));
-    if (wearFloat <= 0) throw new Error('Item is already fully repaired');
+    if (inventory.rows[0].wear_class !== 'wear' || inventory.rows[0].item_quality !== 'standard') throw new Error('Genuine, Vintage, and default items do not use repairs');
+    if (wearFloat < 1) throw new Error('Items can only be repaired after they are Broken');
     let cost = 0;
     let kitsRemaining = null;
     if (useKit) {
@@ -5183,7 +5347,11 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
       );
       kitsRemaining = Number(kits.rows[0]?.quantity) || 0;
     } else {
-      cost = Math.max(10, Math.ceil(Math.max(100, Number(item.price) || 0) * wearFloat * 0.35));
+      const repairCosts = {
+        Common: 25, Uncommon: 45, Rare: 75, Epic: 125, Legendary: 200,
+        Mythical: 320, Shiny: 500, Freaky: 180, Xenium: 260, Twilight: 400
+      };
+      cost = repairCosts[item.rarity] || 50;
       const player = await ensurePlayer(client, req.steamId);
       const balance = Number(player.balance) || 0;
       if (balance < cost) throw new Error('Insufficient balance for repair');
@@ -5193,14 +5361,20 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
         [req.steamId, -cost, `arcade_repair:${itemId}`]
       );
     }
-    await client.query('UPDATE user_inventory SET wear_float = 0, updated_at = NOW() WHERE id = $1', [inventory.rows[0].id]);
+    const refurbishedFloat = 0.06;
+    await client.query(
+      'UPDATE user_inventory SET wear_float = $2, repair_count = repair_count + 1, updated_at = NOW() WHERE id = $1',
+      [inventory.rows[0].id, refurbishedFloat]
+    );
     const balanceRow = await client.query('SELECT balance FROM players WHERE steam_id = $1', [req.steamId]);
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     res.json({
       success: true,
       itemId,
-      wearFloat: 0,
+      instanceId: inventory.rows[0].instance_id,
+      wearFloat: refurbishedFloat,
+      repairCount: (Number(inventory.rows[0].repair_count) || 0) + 1,
       cost,
       usedKit: useKit,
       kitsRemaining,
@@ -5214,16 +5388,114 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/promos/redemptions', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await pool.query(
+      `SELECT code, reward_snapshot, redeemed_at
+       FROM promo_code_redemptions
+       WHERE steam_id = $1
+       ORDER BY redeemed_at DESC
+       LIMIT 50`,
+      [req.steamId]
+    );
+    res.json({ redemptions: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load promo history' });
+  }
+});
+
+app.post('/api/promos/redeem', requireUser, async (req, res) => {
+  setNoStore(res);
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return res.status(400).json({ error: 'Invalid promo code' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [`promo:${req.steamId}:${code}`]);
+    if (!lock.rows[0]?.locked) throw new Error('Promo redemption is already in progress');
+    const promoResult = await client.query('SELECT * FROM promo_codes WHERE code = $1 FOR UPDATE', [code]);
+    if (!promoResult.rows.length) throw new Error('Promo code not found');
+    const promo = promoResult.rows[0];
+    const now = Date.now();
+    if (!promo.active) throw new Error('Promo code is inactive');
+    if (promo.starts_at && new Date(promo.starts_at).getTime() > now) throw new Error('Promo code is not active yet');
+    if (promo.ends_at && new Date(promo.ends_at).getTime() <= now) throw new Error('Promo code has expired');
+    const accountCountResult = await client.query(
+      'SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1 AND steam_id = $2',
+      [code, req.steamId]
+    );
+    const accountCount = Number(accountCountResult.rows[0]?.count) || 0;
+    if (accountCount >= Math.max(1, Number(promo.per_account_limit) || 1)) throw new Error('Promo code already redeemed on this account');
+    if (promo.max_redemptions !== null) {
+      const globalCountResult = await client.query('SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1', [code]);
+      if ((Number(globalCountResult.rows[0]?.count) || 0) >= Number(promo.max_redemptions)) throw new Error('Promo code redemption limit reached');
+    }
+    const rewardCoins = Math.max(0, Number(promo.reward_coins) || 0);
+    const rewardItemId = promo.reward_item_id ? cleanItemId(promo.reward_item_id) : null;
+    const rewardQuantity = rewardItemId ? Math.max(1, Math.min(100, Number(promo.reward_quantity) || 1)) : 0;
+    if (!rewardCoins && !rewardItemId) throw new Error('Promo code has no configured reward');
+    if (rewardItemId && !getArcadeItem(rewardItemId)) throw new Error('Promo item is not in the Arcade catalog');
+    const rewardSnapshot = {
+      coins: rewardCoins,
+      itemId: rewardItemId,
+      quantity: rewardQuantity,
+      quality: rewardItemId ? 'genuine' : null
+    };
+    await client.query(
+      `INSERT INTO promo_code_redemptions (code, steam_id, redemption_number, reward_snapshot)
+       VALUES ($1, $2, $3, $4::jsonb)`,
+      [code, req.steamId, accountCount + 1, JSON.stringify(rewardSnapshot)]
+    );
+    let newBalance = null;
+    if (rewardCoins > 0) {
+      const player = await ensurePlayer(client, req.steamId);
+      newBalance = (Number(player.balance) || 0) + rewardCoins;
+      await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+      await client.query(
+        'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+        [req.steamId, rewardCoins, `promo:${code}`]
+      );
+    }
+    let grantedItems = [];
+    if (rewardItemId) {
+      grantedItems = await grantInventoryItem(client, req.steamId, rewardItemId, rewardQuantity, `promo:${code}`, { quality: 'genuine' });
+    }
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, code, reward: rewardSnapshot, new_balance: newBalance, items: grantedItems });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    const busy = /already in progress/i.test(err.message);
+    const knownError = busy || /not found|inactive|expired|not active yet|already redeemed|limit reached|no configured reward|not in the Arcade catalog/i.test(err.message);
+    res.status(busy ? 409 : knownError ? 400 : 500).json({ error: knownError ? err.message : 'Promo redemption failed' });
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/auction', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const [listings, orders] = await Promise.all([
       pool.query(`
-        SELECT al.id, al.seller_steam_id, al.item_id, al.price, al.status, al.created_at,
-               COALESCE(ui.wear_float, 0) AS wear_float
+        SELECT al.id, al.seller_steam_id, al.item_id, al.inventory_instance_id, al.price, al.status, al.created_at,
+               COALESCE(ui.wear_float, 0) AS wear_float,
+               ui.acquisition_float, COALESCE(ui.wear_class, 'vintage') AS wear_class,
+               COALESCE(ui.repair_count, 0) AS repair_count,
+               COALESCE(ui.item_quality, 'vintage') AS item_quality,
+               COALESCE(ui.paint_index, 0) AS paint_index,
+               COALESCE(ui.paint_seed, 0) AS paint_seed
         FROM auction_listings al
-        LEFT JOIN user_inventory ui
-          ON ui.steam_id = al.seller_steam_id AND ui.item_id = al.item_id AND ui.status = 'listed'
+        LEFT JOIN LATERAL (
+          SELECT candidate.* FROM user_inventory candidate
+          WHERE candidate.steam_id = al.seller_steam_id
+            AND candidate.item_id = al.item_id
+            AND candidate.status = 'listed'
+            AND (al.inventory_instance_id IS NULL OR candidate.instance_id = al.inventory_instance_id)
+          ORDER BY candidate.updated_at DESC LIMIT 1
+        ) ui ON true
         WHERE al.status = 'active'
         ORDER BY al.created_at DESC LIMIT 200
       `),
@@ -5239,6 +5511,8 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
   const price = Math.floor(Number(req.body.price));
+  const inventoryInstanceId = req.body.inventoryInstanceId ? cleanAuctionId(req.body.inventoryInstanceId) : null;
+  if (req.body.inventoryInstanceId && !inventoryInstanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
   if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be listed' });
   const fee = Math.max(1, Math.ceil(price * 0.05));
@@ -5252,10 +5526,10 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
     if (balance < fee) throw new Error('Insufficient balance for listing fee');
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [fee, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -fee, 'auction_listing_fee']);
-    await moveInventoryItem(client, req.steamId, itemId, 'active', 'listed', 'auction_escrow');
+    const moved = await moveInventoryItem(client, req.steamId, itemId, 'active', 'listed', 'auction_escrow', inventoryInstanceId);
     const listing = await client.query(
-      `INSERT INTO auction_listings (seller_steam_id, item_id, price) VALUES ($1, $2, $3) RETURNING *`,
-      [req.steamId, itemId, price]
+      `INSERT INTO auction_listings (seller_steam_id, item_id, inventory_instance_id, price) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [req.steamId, itemId, moved.instanceId, price]
     );
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -5278,7 +5552,7 @@ app.post('/api/auction/cancel-listing', requireUser, async (req, res) => {
     const listing = await client.query(`SELECT * FROM auction_listings WHERE id = $1 AND seller_steam_id = $2 AND status = 'active' FOR UPDATE`, [listingId, req.steamId]);
     if (listing.rows.length === 0) throw new Error('Listing not found');
     await client.query(`UPDATE auction_listings SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [listingId]);
-    await moveInventoryItem(client, req.steamId, listing.rows[0].item_id, 'listed', 'active', 'auction_cancel');
+    await moveInventoryItem(client, req.steamId, listing.rows[0].item_id, 'listed', 'active', 'auction_cancel', listing.rows[0].inventory_instance_id);
     await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
@@ -5309,8 +5583,8 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -price, 'auction_buy']);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [row.seller_steam_id, price, 'auction_sale']);
     await client.query(`UPDATE auction_listings SET status = 'sold', buyer_steam_id = $2, sold_at = NOW(), updated_at = NOW() WHERE id = $1`, [listingId, req.steamId]);
-    const wearFloat = await consumeInventoryItem(client, row.seller_steam_id, row.item_id, 'listed');
-    await grantInventoryItem(client, req.steamId, row.item_id, 1, 'auction_buy', wearFloat);
+    const wear = await consumeInventoryItem(client, row.seller_steam_id, row.item_id, 'listed', row.inventory_instance_id);
+    await grantInventoryItem(client, req.steamId, row.item_id, 1, 'auction_buy', wear);
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     res.json({ success: true, item_id: row.item_id, new_balance: (parseFloat(buyer.balance) || 0) - price });
@@ -5400,8 +5674,8 @@ app.post('/api/auction/fill-order', requireUser, async (req, res) => {
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [row.buyer_steam_id, -price, 'buy_order_fill']);
     }
 
-    const wearFloat = await consumeInventoryItem(client, req.steamId, row.item_id, 'active');
-    await grantInventoryItem(client, row.buyer_steam_id, row.item_id, 1, 'buy_order_fill', wearFloat);
+    const wear = await consumeInventoryItem(client, req.steamId, row.item_id, 'active');
+    await grantInventoryItem(client, row.buyer_steam_id, row.item_id, 1, 'buy_order_fill', wear);
     const seller = await ensurePlayer(client, req.steamId);
     const newBalance = (parseFloat(seller.balance) || 0) + price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
@@ -5421,7 +5695,11 @@ app.post('/api/auction/fill-order', requireUser, async (req, res) => {
 function normalizeTradeItems(value) {
   if (!Array.isArray(value)) return [];
   return value
-    .map(entry => ({ itemId: cleanItemId(entry.itemId || entry.item_id || entry.id), qty: Math.max(1, Math.floor(Number(entry.qty || entry.quantity || 1))) }))
+    .map(entry => ({
+      itemId: cleanItemId(entry.itemId || entry.item_id || entry.id),
+      instanceId: entry.instanceId || entry.instance_id ? cleanAuctionId(entry.instanceId || entry.instance_id) : null,
+      qty: Math.max(1, Math.floor(Number(entry.qty || entry.quantity || 1)))
+    }))
     .filter(entry => entry.itemId && entry.qty > 0)
     .slice(0, 4);
 }
@@ -5446,7 +5724,7 @@ app.get('/api/trades', requireUser, async (req, res) => {
 app.post('/api/trades/create', requireUser, async (req, res) => {
   setNoStore(res);
   const toUser = String(req.body.toUser || req.body.to_user || '').trim();
-  const fromItems = normalizeTradeItems(req.body.fromItems || [{ itemId: req.body.offerItemId, qty: 1 }]);
+  const fromItems = normalizeTradeItems(req.body.fromItems || [{ itemId: req.body.offerItemId, instanceId: req.body.offerInstanceId, qty: 1 }]);
   const toItems = normalizeTradeItems(req.body.toItems || (req.body.requestItemId ? [{ itemId: req.body.requestItemId, qty: 1 }] : []));
   if (!isValidPlayerId(toUser) || toUser === req.steamId) return res.status(400).json({ error: 'Invalid trade recipient' });
   if (fromItems.length !== 1 || fromItems[0].qty !== 1) return res.status(400).json({ error: 'Choose one Arcade item to offer' });
@@ -5460,7 +5738,8 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 FOR UPDATE', [toUser]);
     if (recipient.rows.length === 0) throw new Error('Recipient not found');
-    await moveInventoryItem(client, req.steamId, fromItems[0].itemId, 'active', 'trade_locked', 'trade_offer');
+    const moved = await moveInventoryItem(client, req.steamId, fromItems[0].itemId, 'active', 'trade_locked', 'trade_offer', fromItems[0].instanceId);
+    fromItems[0].instanceId = moved.instanceId;
     const trade = await client.query(
       `INSERT INTO trade_offers (from_user, to_user, from_items_json, to_items_json)
        VALUES ($1, $2, $3::jsonb, $4::jsonb)
@@ -5497,16 +5776,16 @@ app.post('/api/trades/respond', requireUser, async (req, res) => {
 
     if (action === 'cancel') {
       if (trade.from_user !== req.steamId) throw new Error('Only the sender can cancel this trade');
-      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_cancel');
+      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_cancel', offered.instanceId);
       await client.query(`UPDATE trade_offers SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [tradeId]);
     } else if (action === 'decline') {
       if (trade.to_user !== req.steamId) throw new Error('Only the recipient can decline this trade');
-      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_decline');
+      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_decline', offered.instanceId);
       await client.query(`UPDATE trade_offers SET status = 'declined', updated_at = NOW() WHERE id = $1`, [tradeId]);
     } else {
       if (trade.to_user !== req.steamId) throw new Error('Only the recipient can accept this trade');
       if (requested) await moveInventoryItem(client, trade.to_user, requested.itemId, 'active', 'trade_locked', 'trade_accept');
-      const offeredWear = await consumeInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked');
+      const offeredWear = await consumeInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', offered.instanceId);
       await grantInventoryItem(client, trade.to_user, offered.itemId, 1, 'trade_receive', offeredWear);
       if (requested) {
         const requestedWear = await consumeInventoryItem(client, trade.to_user, requested.itemId, 'trade_locked');
@@ -5559,7 +5838,8 @@ app.post('/api/inventory/use', async (req, res) => {
       `SELECT i.*, ui.quantity 
        FROM user_inventory ui 
        JOIN items i ON ui.item_id = i.id::text 
-       WHERE ui.steam_id = $1 AND ui.item_id = $2`,
+       WHERE ui.steam_id = $1 AND ui.item_id = $2 AND ui.status = 'active' AND ui.quantity > 0
+       ORDER BY ui.acquired_at ASC LIMIT 1`,
       [steamId, itemId]
     );
     
@@ -5587,15 +5867,7 @@ app.post('/api/inventory/use', async (req, res) => {
       );
     }
     
-    await client.query(
-      'UPDATE user_inventory SET quantity = quantity - 1 WHERE steam_id = $1 AND item_id = $2',
-      [steamId, itemId]
-    );
-    
-    await client.query(
-      'DELETE FROM user_inventory WHERE steam_id = $1 AND item_id = $2 AND quantity <= 0',
-      [steamId, itemId]
-    );
+    await consumeInventoryItem(client, steamId, itemId, 'active');
     
     await client.query('COMMIT');
     res.json({ success: true, used: itemId });
@@ -5685,16 +5957,12 @@ app.post('/api/shop/buy', async (req, res) => {
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -price, 'shop_purchase']);
     
-    await client.query(
-      `INSERT INTO user_inventory (steam_id, item_id, quantity, status, source)
-       VALUES ($1, $2, 1, 'active', 'shop_purchase')
-       ON CONFLICT (steam_id, item_id, status) DO UPDATE SET quantity = user_inventory.quantity + 1`,
-      [steamId, itemId]
-    );
+    const quality = Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard';
+    const [granted] = await grantInventoryItem(client, steamId, itemId, 1, 'shop_purchase', { quality });
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, new_balance: newBalance, item_id: itemId });
+    res.json({ success: true, new_balance: newBalance, item_id: itemId, instance: granted });
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
@@ -6063,17 +6331,17 @@ const PACHINKO_HEIGHT = 300;
 const PACHINKO_BALL_RADIUS = 10;
 const PACHINKO_SLOT_COUNT = 10;
 const PACHINKO_PIN_ROWS = 9;
-const PACHINKO_PIN_SPACING = 46;
-const PACHINKO_PIN_TOP = 42;
-const PACHINKO_PIN_ROW_GAP = 24;
+const PACHINKO_PIN_SPACING = 38;
+const PACHINKO_PIN_TOP = 34;
+const PACHINKO_PIN_ROW_GAP = 25;
 const PACHINKO_SLOT_LEFT = 10;
 const PACHINKO_SLOT_RIGHT = 10;
 const PACHINKO_SLOT_VALUES = [560, 0, 210, 135, 90, 90, 135, 210, 0, 560];
-const PACHINKO_GRAVITY = 0.20;
-const PACHINKO_DRAG_X = 0.997;
-const PACHINKO_DRAG_Y = 0.999;
-const PACHINKO_RESTITUTION = 0.42;
-const PACHINKO_COLLISION_JITTER = 0.04;
+const PACHINKO_GRAVITY = 0.17;
+const PACHINKO_DRAG_X = 0.996;
+const PACHINKO_DRAG_Y = 0.9995;
+const PACHINKO_RESTITUTION = 0.34;
+const PACHINKO_COLLISION_JITTER = 0.03;
 const pachinkoClients = new Set();
 const pachinkoBalls = new Map();
 let pachinkoBallSeq = 1;
@@ -6107,7 +6375,8 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
   if (cached && cached.expiresAt > Date.now()) return cached.ok;
   const result = await pool.query(
     `SELECT quantity FROM user_inventory
-     WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0 AND wear_float < 1
+     WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
+       AND (wear_class <> 'wear' OR wear_float < 1)
      LIMIT 1`,
     [steamId, cleanId]
   );
@@ -6119,7 +6388,7 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
 function makePachinkoPins() {
   const pins = [];
   for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
-    const count = 1 + row;
+    const count = 3 + row;
     const startX = (PACHINKO_WIDTH - (count - 1) * PACHINKO_PIN_SPACING) / 2;
     for (let col = 0; col < count; col++) {
       pins.push({
@@ -6170,6 +6439,11 @@ function pachinkoSnapshot() {
       ownerName: ball.ownerName,
       itemId: ball.itemId,
       trailName: ball.trailName,
+      wearFloat: ball.wearFloat,
+      wearClass: ball.wearClass,
+      quality: ball.quality,
+      paintIndex: ball.paintIndex,
+      paintSeed: ball.paintSeed,
       x: Number(ball.x.toFixed(2)),
       y: Number(ball.y.toFixed(2)),
       vx: Number(ball.vx.toFixed(3)),
@@ -6379,6 +6653,16 @@ async function createPachinkoBall(ws, data) {
     sendError('Selected ball or trail is not owned or is listed.');
     return;
   }
+  const cosmeticResult = DEFAULT_ARCADE_ITEM_IDS.has(itemId) ? { rows: [] } : await pool.query(
+    `SELECT wear_float, wear_class, item_quality, paint_index, paint_seed
+     FROM user_inventory
+     WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
+       AND (wear_class <> 'wear' OR wear_float < 1)
+     ORDER BY updated_at ASC
+     LIMIT 1`,
+    [ws.steamId, itemId]
+  );
+  const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
   let newBalance;
   try {
     newBalance = await deductPachinkoBet(ws.steamId, bet * count);
@@ -6400,6 +6684,11 @@ async function createPachinkoBall(ws, data) {
       ownerName,
       itemId,
       trailName,
+      wearFloat: cosmetic.wearFloat,
+      wearClass: cosmetic.wearClass,
+      quality: cosmetic.quality,
+      paintIndex: cosmetic.paintIndex,
+      paintSeed: cosmetic.paintSeed,
       bet,
       x: spawnX,
       y: 16 - i * (PACHINKO_BALL_RADIUS * 2 + 4),
@@ -6432,7 +6721,7 @@ async function createPachinkoBall(ws, data) {
 }
 
 function resolvePachinkoServerPinCollision(ball, pin) {
-  const minDist = ball.r + pin.r + 0.8;
+  const minDist = ball.r + pin.r + 0.35;
   const dx = ball.x - pin.x;
   const dy = ball.y - pin.y;
   const distSq = dx * dx + dy * dy;
@@ -6441,8 +6730,8 @@ function resolvePachinkoServerPinCollision(ball, pin) {
   const nx = dx / dist;
   const ny = dy / dist;
   const overlap = minDist - dist;
-  ball.x += nx * (overlap + 0.04);
-  ball.y += ny * (overlap + 0.04);
+  ball.x += nx * (overlap + 0.02);
+  ball.y += ny * (overlap + 0.02);
   const normalVelocity = ball.vx * nx + ball.vy * ny;
   if (normalVelocity < 0) {
     ball.vx -= (1 + PACHINKO_RESTITUTION) * normalVelocity * nx;
@@ -6488,8 +6777,8 @@ function stepPachinkoServer() {
       ball.lastProgressAt = now;
     } else if (now - (ball.lastProgressAt || now) > 800 && ball.y < PACHINKO_HEIGHT - 80) {
       const direction = pachinkoRandom(ball) < 0.5 ? -1 : 1;
-      ball.vx += direction * 0.2;
-      ball.vy = Math.max(0.9, Math.abs(ball.vy) + 0.2);
+      ball.vx += direction * 0.16;
+      ball.vy = Math.max(0.8, Math.abs(ball.vy) + 0.16);
       ball.lastProgressAt = now;
     }
 
@@ -7030,12 +7319,7 @@ app.post('/api/private/add-inventory-item', requireApiKey, async (req, res) => {
   if (!steam_id || !item_id) return res.status(400).json({ error: 'Missing required fields' });
   
   try {
-    await pool.query(
-      `INSERT INTO user_inventory (steam_id, item_id, quantity, status, source)
-       VALUES ($1, $2, $3, 'active', 'admin_grant')
-       ON CONFLICT (steam_id, item_id, status) DO UPDATE SET quantity = user_inventory.quantity + $3`,
-      [steam_id, item_id, quantity || 1]
-    );
+    await grantInventoryItem(pool, steam_id, item_id, quantity || 1, 'admin_grant');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
