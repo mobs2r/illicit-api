@@ -1709,9 +1709,24 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 10px;
       border-bottom: 1px solid #330000;
       font-size: 13px;
+    }
+
+    .player-equipped-ball {
+      align-items: center;
+      display: inline-flex;
+      flex: 0 0 28px;
+      justify-content: center;
+      min-width: 28px;
+    }
+
+    .player-equipped-ball .ball-preview {
+      height: 26px;
+      margin: 0;
+      width: 26px;
     }
 
     .player-rank {
@@ -1723,7 +1738,47 @@
     .player-name {
       color: #FFF;
       flex: 1;
-      margin-left: 10px;
+      min-width: 0;
+    }
+
+    .player-name-line {
+      align-items: center;
+      display: flex;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .player-name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .player-stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+
+    .player-stat-chip {
+      align-items: center;
+      background: rgba(0, 0, 0, .32);
+      border: 1px solid #330000;
+      border-radius: 999px;
+      color: #FFD6D6;
+      display: inline-flex;
+      font-size: 10px;
+      gap: 3px;
+      line-height: 1;
+      padding: 3px 6px;
+      white-space: nowrap;
+    }
+
+    .player-stat-chip .ball-preview {
+      height: 14px;
+      margin: 0;
+      width: 14px;
     }
 
     .player-balance {
@@ -2208,6 +2263,12 @@
     .directory-widget[data-theme="light"] .leaderboard-item,
     .directory-widget[data-theme="light"] .player-item {
       border-color: #C8E6C9;
+    }
+
+    .directory-widget[data-theme="light"] .player-stat-chip {
+      background: #F7FFF7;
+      border-color: #A5D6A7;
+      color: #0B6E1F;
     }
 
     .directory-widget[data-theme="light"] .section-item:hover {
@@ -7756,8 +7817,6 @@
                   </div>
                 </div>
               </div>
-              <div class="settings-section-title">Season 0 Pachinko</div>
-              <div id="pachinkoLeaderboard" class="pachinko-live-feed"><div class="item-meta">Loading shared leaderboard...</div></div>
               <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
               <div id="publicProfilePanel"></div>
               <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
@@ -8785,7 +8844,9 @@
 
     function publicIdentityLinks(identities, fallbackAccountId) {
       const order = new Map((userSettings.linkedAccountOrder || []).map((key, index) => [key, index]));
-      const identityList = (Array.isArray(identities) ? [...identities] : []).sort((a, b) => {
+      const identityList = (Array.isArray(identities) ? [...identities] : [])
+        .filter(identity => !isAdultAuthProvider(identity.provider) || canViewAdultContent())
+        .sort((a, b) => {
         const aKey = `${a.provider}:${a.provider_user_id || a.providerUserId || ''}`;
         const bKey = `${b.provider}:${b.provider_user_id || b.providerUserId || ''}`;
         return (order.get(aKey) ?? 999) - (order.get(bKey) ?? 999);
@@ -12436,16 +12497,7 @@
           return { ...player, b1Count };
         }));
 
-        content.innerHTML = playersWithB1.map((player, idx) => {
-          const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0;
-          return `
-          <div class="leaderboard-item" data-leaderboard-index="${idx}" style="cursor:pointer;">
-            <span class="leaderboard-rank">#${idx + 1}</span>
-            <span class="leaderboard-name">${escapeHtml(player.username) || 'Anonymous'} ${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
-            <span class="leaderboard-balance">🪙 ${balance.toFixed(3)}</span>
-            <span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${player.b1Count}</span>
-          </div>
-        `}).join('');
+        content.innerHTML = playersWithB1.map((player, idx) => publicPlayerRowHtml(player, idx, { rowClass: 'leaderboard-item', dataAttr: 'data-leaderboard-index' })).join('');
         content.querySelectorAll('[data-leaderboard-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(playersWithB1[parseInt(row.getAttribute('data-leaderboard-index'), 10)]); }));
       } catch (e) {
         console.error('Leaderboard load failed:', e);
@@ -12466,6 +12518,52 @@
     function formatProfileCoins(value) {
       const num = Number(value) || 0;
       return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+    }
+
+    function formatCompactStat(value) {
+      const num = Number(value) || 0;
+      if (Math.abs(num) >= 1000) return num.toLocaleString(undefined, { maximumFractionDigits: 1 });
+      return num.toLocaleString(undefined, { maximumFractionDigits: 3 });
+    }
+
+    function leaderboardStatChip(iconHtml, label, value) {
+      return `<span class="player-stat-chip" title="${escapeHtml(label)}">${iconHtml}<span>${escapeHtml(value)}</span></span>`;
+    }
+
+    function leaderboardStatsHtml(player = {}) {
+      const equippedBall = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
+      const pachinkoProfit = Number(player.pachinko_profit) || 0;
+      const pachinkoDrops = Number(player.pachinko_drops) || 0;
+      const pool8Games = Number(player.pool_8_games) || 0;
+      const pool8Wins = Number(player.pool_8_wins) || 0;
+      const pool9Games = Number(player.pool_9_games) || 0;
+      const pool9Wins = Number(player.pool_9_wins) || 0;
+      const profitLabel = `${pachinkoProfit >= 0 ? '+' : ''}${formatCompactStat(pachinkoProfit)}`;
+      return `<span class="player-stat-row">
+        ${leaderboardStatChip(renderBallPreview(equippedBall), 'Pachinko profit / drops', `P ${profitLabel} / ${formatCompactStat(pachinkoDrops)}`)}
+        ${leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-ball wins / games', `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(pool8Games)}`)}
+        ${leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-ball wins / games', `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(pool9Games)}`)}
+      </span>`;
+    }
+
+    function publicPlayerRowHtml(player, idx, options = {}) {
+      const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0;
+      const b1Count = Number.isFinite(Number(player.b1Count))
+        ? Number(player.b1Count)
+        : (typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count, 10) || 0);
+      const rowClass = options.rowClass || 'player-item';
+      const dataAttr = options.dataAttr || 'data-player-index';
+      const ballItem = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
+      return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
+        <span class="player-rank">#${idx + 1}</span>
+        <span class="player-equipped-ball">${renderBallPreview(ballItem)}</span>
+        <span class="player-name">
+          <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
+          ${leaderboardStatsHtml(player)}
+        </span>
+        <span class="player-balance">&#129689; ${balance.toFixed(3)}</span>
+        <span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span>
+      </div>`;
     }
 
     async function fetchPublicProfileData(steamId) {
@@ -12493,6 +12591,10 @@
     function publicProfileStatsGrid(player, stats = {}, inventory = []) {
       const poolGames = Number(stats.pool_games) || 0;
       const poolWins = Number(stats.pool_wins) || 0;
+      const pool8Games = Number(stats.pool_8_games) || 0;
+      const pool8Wins = Number(stats.pool_8_wins) || 0;
+      const pool9Games = Number(stats.pool_9_games) || 0;
+      const pool9Wins = Number(stats.pool_9_wins) || 0;
       const winRate = poolGames ? Math.round((poolWins / poolGames) * 100) : 0;
       const joinedAt = player.joined_at || player.created_at || player.joinedAt;
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
@@ -12504,14 +12606,16 @@
         ['Pool ELO', formatProfileCoins(player.pool_elo || 1000)],
         ['Owned Items', formatProfileCoins(inventory.reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0))],
         ['Pool Wins', `${poolWins}/${poolGames} (${winRate}%)`],
+        ['8 Ball', `${pool8Wins}/${pool8Games}`],
+        ['9 Ball', `${pool9Wins}/${pool9Games}`],
         ['Lifetime Credits', `🪙 ${formatProfileCoins(stats.lifetime_credits)}`],
         ['Pachinko Profit', `🪙 ${formatProfileCoins(stats.pachinko_profit)}`],
         ['Pachinko Wagered', `🪙 ${formatProfileCoins(stats.pachinko_wagered)}`],
-        ['Season 0 Drops', formatProfileCoins(stats.season_pachinko_drops)],
-        ['Season 0 Pachinko Won', `🪙 ${formatProfileCoins(stats.season_pachinko_winnings)}`],
-        ['Season 0 Roulette', `${formatProfileCoins(stats.season_roulette_bets)} bets · 🪙 ${formatProfileCoins(stats.season_roulette_winnings)}`],
-        ['Season 0 Mines', `${formatProfileCoins(stats.season_mines_games)} games · 🪙 ${formatProfileCoins(stats.season_mines_winnings)}`],
-        ['Season 0 Crash', `${formatProfileCoins(stats.season_crash_games)} games · 🪙 ${formatProfileCoins(stats.season_crash_winnings)}`],
+        ['Pachinko Drops', formatProfileCoins(stats.pachinko_drops)],
+        ['Pachinko Won', `🪙 ${formatProfileCoins(stats.pachinko_winnings)}`],
+        ['Roulette', `${formatProfileCoins(stats.season_roulette_bets)} bets · 🪙 ${formatProfileCoins(stats.season_roulette_winnings)}`],
+        ['Mines', `${formatProfileCoins(stats.season_mines_games)} games · 🪙 ${formatProfileCoins(stats.season_mines_winnings)}`],
+        ['Crash', `${formatProfileCoins(stats.season_crash_games)} games · 🪙 ${formatProfileCoins(stats.season_crash_winnings)}`],
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
         ['Promos Redeemed', formatProfileCoins(stats.season_promo_redemptions)],
         ['Idler Clicks', formatProfileCoins(stats.idler_clicks)],
@@ -12738,26 +12842,10 @@
       scrollWidgetToElement(panel);
     }
 
-    async function loadPachinkoLeaderboard() {
-      const container = document.getElementById('pachinkoLeaderboard');
-      if (!container) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/public/pachinko-leaderboard?limit=10`);
-        const rows = await res.json().catch(() => []);
-        if (!res.ok) throw new Error(rows.error || 'Unavailable');
-        container.innerHTML = rows.length ? rows.map((row, index) =>
-          `<div class="pachinko-feed-row"><strong>#${index + 1}</strong><span class="pachinko-feed-name">${escapeHtml(row.username || 'Anonymous')} · ${Number(row.pachinko_drops || 0).toLocaleString()} drops</span><strong>${Number(row.profit || 0).toFixed(3)}</strong></div>`
-        ).join('') : '<div class="item-meta">Season 0 has no Pachinko results yet.</div>';
-      } catch (err) {
-        container.innerHTML = '<div class="item-meta">Pachinko leaderboard is temporarily unavailable.</div>';
-      }
-    }
-
     async function loadAllPlayers() {
       const container = document.getElementById('allPlayersList');
       if (!container) return;
       container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">Loading players...</div>';
-      loadPachinkoLeaderboard();
 
       try {
         const statsRes = await fetch(`${API_BASE}/api/public/global-stats`);
@@ -12814,7 +12902,7 @@
     function renderPlayerList(players){
       const container = document.getElementById('allPlayersList'); if (!container) return;
       if (!players || players.length === 0) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">No players found.</div>'; return; }
-      container.innerHTML = players.map((player, idx) => { const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0; const b1Count = typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count) || 0; return `<div class="player-item" data-player-index="${idx}" style="cursor:pointer;"><span class="player-rank">#${idx + 1}</span><span class="player-name">${escapeHtml(player.username) || 'Anonymous'} ${publicIdentityLinks(player.identities || [], player.steam_id)}</span><span class="player-balance">🪙 ${balance.toFixed(3)}</span><span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span></div>`; }).join('');
+      container.innerHTML = players.map((player, idx) => publicPlayerRowHtml(player, idx)).join('');
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(players[parseInt(row.getAttribute('data-player-index'), 10)]); }));
     }
 

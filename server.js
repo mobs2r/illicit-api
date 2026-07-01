@@ -2225,6 +2225,7 @@ async function fetchUserInventory(steamId, startAssetId = null, appId = '753', c
   const params = new URLSearchParams({ l: 'english', count: '2000' });
   if (startAssetId) params.set('start_assetid', startAssetId);
   const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/?${params.toString()}`;
+  let lastError = null;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -2242,11 +2243,17 @@ async function fetchUserInventory(steamId, startAssetId = null, appId = '753', c
       const payload = await response.json();
       if (payload?.success !== 1 && payload?.success !== true) throw new Error('Steam inventory response was unsuccessful');
       return payload;
+    } catch (err) {
+      lastError = err;
+      if (attempt < 3) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        continue;
+      }
     } finally {
       clearTimeout(timeout);
     }
   }
-  throw new Error('Steam inventory rate limit did not clear');
+  throw lastError || new Error('Steam inventory rate limit did not clear');
 }
 
 async function getAllEmotesFromInventory(steamId, retryCount = 0) {
@@ -2299,7 +2306,7 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
           await new Promise(r => setTimeout(r, RETRY_DELAY));
           return getAllEmotesFromInventory(steamId, retryCount + 1);
         }
-        break;
+        throw err;
       }
     }
   }
@@ -2348,12 +2355,39 @@ async function countB1Emote(steamId, retryCount = 0) {
           await new Promise(r => setTimeout(r, 1000));
           return countB1Emote(steamId, retryCount + 1);
         }
-        break;
+        throw err;
       }
     }
   }
   
   return totalCount;
+}
+
+function clearB1CacheFor(accountId, steamInventoryId = accountId) {
+  [accountId, steamInventoryId].filter(Boolean).forEach(id => publicCache.delete(`b1count:${id}`));
+}
+
+async function readStoredB1Count(accountId, client = pool) {
+  if (!dbConnected || !accountId) return 0;
+  const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [accountId]);
+  return Math.max(0, parseInt(result.rows[0]?.b1_count, 10) || 0);
+}
+
+async function persistB1CountForSteamInventory(accountId, steamInventoryId, count, client = pool) {
+  if (!dbConnected || !accountId || !isValidSteamId(steamInventoryId)) return;
+  await client.query(
+    `UPDATE players
+     SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = 'success'
+     WHERE steam_id = $2
+        OR steam_id IN (
+          SELECT account_id
+          FROM auth_identities
+          WHERE provider = 'steam' AND provider_user_id = $3
+        )`,
+    [Math.max(0, parseInt(count, 10) || 0), accountId, steamInventoryId]
+  );
+  clearB1CacheFor(accountId, steamInventoryId);
+  invalidatePublicEconomyCache();
 }
 
 async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
@@ -2363,12 +2397,7 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
     const emotesMap = await getAllEmotesFromInventory(steamInventoryId);
     const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamInventoryId);
     
-    await pool.query(
-      'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
-      [b1Count, accountId]
-    );
-    publicCache.delete(`b1count:${accountId}`);
-    invalidatePublicEconomyCache();
+    await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
     
     await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
     
@@ -2391,13 +2420,8 @@ async function refreshB1Count(accountId, steamInventoryId = accountId) {
   try {
     await pool.query('UPDATE players SET b1_sync_status = $1 WHERE steam_id = $2', ['pending', accountId]);
     const count = await countB1Emote(steamInventoryId);
-    await pool.query(
-      'UPDATE players SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = $3 WHERE steam_id = $2',
-      [count, accountId, 'success']
-    );
+    await persistB1CountForSteamInventory(accountId, steamInventoryId, count);
     broadcastToUser(accountId, { type: 'b1_update', steamId: accountId, b1_count: count, status: 'success' });
-    publicCache.delete(`b1count:${accountId}`);
-    invalidatePublicEconomyCache();
     return count;
   } catch (err) {
     await pool.query(
@@ -2405,7 +2429,7 @@ async function refreshB1Count(accountId, steamInventoryId = accountId) {
       ['error', accountId]
     ).catch(() => {});
     queueB1Retry(accountId, steamInventoryId);
-    return 0;
+    return readStoredB1Count(accountId);
   }
 }
 
@@ -2433,15 +2457,10 @@ async function refreshB1CountLegacy(steamId) {
   if (!dbConnected) return;
   try {
     const count = await countB1Emote(steamId);
-    await pool.query(
-      'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
-      [count, steamId]
-    );
-    publicCache.delete(`b1count:${steamId}`);
-    invalidatePublicEconomyCache();
+    await persistB1CountForSteamInventory(steamId, steamId, count);
     return count;
   } catch (err) {
-    return 0;
+    return readStoredB1Count(steamId);
   }
 }
 
@@ -2449,18 +2468,32 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
   if (!dbConnected) return;
   try {
     const stale = await pool.query(`
-      SELECT steam_id
-      FROM players
-      WHERE steam_id ~ '^[0-9]{17}$'
-        AND hide_from_leaderboard = false
-        AND (b1_last_synced IS NULL OR b1_last_synced < NOW() - INTERVAL '4 hours')
-      ORDER BY b1_last_synced NULLS FIRST
+      SELECT p.steam_id AS account_id,
+             COALESCE(
+               CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
+               linked.provider_user_id
+             ) AS steam_inventory_id
+      FROM players p
+      LEFT JOIN LATERAL (
+        SELECT provider_user_id
+        FROM auth_identities
+        WHERE account_id = p.steam_id AND provider = 'steam'
+        ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
+        LIMIT 1
+      ) linked ON true
+      WHERE p.hide_from_leaderboard = false
+        AND (p.b1_last_synced IS NULL OR p.b1_last_synced < NOW() - INTERVAL '4 hours')
+        AND COALESCE(
+          CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
+          linked.provider_user_id
+        ) ~ '^[0-9]{17}$'
+      ORDER BY p.b1_last_synced NULLS FIRST
       LIMIT $1
     `, [limit]);
 
     for (const row of stale.rows) {
       if (!rateLimit('steam-inventory-background', 60 * 1000, 18)) break;
-      await refreshB1Count(row.steam_id);
+      await refreshB1Count(row.account_id, row.steam_inventory_id);
       await new Promise(resolve => setTimeout(resolve, 1500));
     }
   } catch (err) {
@@ -4134,7 +4167,7 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
   try {
     const result = await refreshAllEmotes(req.steamId, steamInventoryId);
     const count = result?.b1Count ?? await refreshB1Count(req.steamId, steamInventoryId);
-    publicCache.delete(`b1count:${req.steamId}`);
+    clearB1CacheFor(req.steamId, steamInventoryId);
     res.json({ success: true, count: parseInt(count) || 0 });
   } catch (err) {
     res.status(500).json({ error: 'Failed to refresh B1 count' });
@@ -4908,11 +4941,31 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
-      SELECT steam_id, username, login_username, avatar, balance, b1_count,
-             (balance * (1 + COALESCE(b1_count, 0) * ${B1_BONUS_PER_EMOTE})) AS effective_balance
-      FROM players
-      WHERE hide_from_leaderboard = false
-      ORDER BY effective_balance DESC, balance DESC LIMIT $1 OFFSET $2
+      SELECT p.steam_id, p.username, p.login_username, p.avatar, p.balance, p.b1_count,
+             ul.ball_item_id AS equipped_ball_item_id,
+             COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
+             COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
+             COALESCE(s.pachinko_winnings, 0) AS pachinko_winnings,
+             (COALESCE(s.pachinko_winnings, 0) - COALESCE(s.pachinko_wagered, 0)) AS pachinko_profit,
+             COALESCE(pool_modes.pool_8_games, 0) AS pool_8_games,
+             COALESCE(pool_modes.pool_8_wins, 0) AS pool_8_wins,
+             COALESCE(pool_modes.pool_9_games, 0) AS pool_9_games,
+             COALESCE(pool_modes.pool_9_wins, 0) AS pool_9_wins,
+             (p.balance * (1 + COALESCE(p.b1_count, 0) * ${B1_BONUS_PER_EMOTE})) AS effective_balance
+      FROM players p
+      LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
+      LEFT JOIN season_arcade_stats s ON s.season_id = 'season-0' AND s.steam_id = p.steam_id
+      LEFT JOIN (
+        SELECT steam_id,
+               COUNT(*) FILTER (WHERE mode ILIKE '8%') AS pool_8_games,
+               COUNT(*) FILTER (WHERE mode ILIKE '8%' AND won = true) AS pool_8_wins,
+               COUNT(*) FILTER (WHERE mode ILIKE '9%') AS pool_9_games,
+               COUNT(*) FILTER (WHERE mode ILIKE '9%' AND won = true) AS pool_9_wins
+        FROM pool_matches
+        GROUP BY steam_id
+      ) pool_modes ON pool_modes.steam_id = p.steam_id
+      WHERE p.hide_from_leaderboard = false
+      ORDER BY effective_balance DESC, p.balance DESC LIMIT $1 OFFSET $2
     `, [limit, offset]);
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
     const formattedRows = result.rows.map(row => ({
@@ -4923,6 +4976,15 @@ app.get('/api/public/leaderboard', async (req, res) => {
       balance: parseFloat(row.balance) || 0,
       b1_count: parseInt(row.b1_count) || 0,
       b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
+      equipped_ball_item_id: row.equipped_ball_item_id || 'clash',
+      pachinko_drops: Number(row.pachinko_drops) || 0,
+      pachinko_wagered: Number(row.pachinko_wagered) || 0,
+      pachinko_winnings: Number(row.pachinko_winnings) || 0,
+      pachinko_profit: Number(row.pachinko_profit) || 0,
+      pool_8_games: Number(row.pool_8_games) || 0,
+      pool_8_wins: Number(row.pool_8_wins) || 0,
+      pool_9_games: Number(row.pool_9_games) || 0,
+      pool_9_wins: Number(row.pool_9_wins) || 0,
       identities: identitiesByAccount.get(row.steam_id) || []
     }));
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
@@ -5042,6 +5104,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           COALESCE((SELECT mastery FROM clicker_stats WHERE steam_id = $1), 0) AS idler_mastery,
           COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1), 0) AS pool_games,
           COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins,
+          COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1 AND mode ILIKE '8%'), 0) AS pool_8_games,
+          COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1 AND mode ILIKE '8%'), 0) AS pool_8_wins,
+          COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1 AND mode ILIKE '9%'), 0) AS pool_9_games,
+          COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1 AND mode ILIKE '9%'), 0) AS pool_9_wins,
           COALESCE((SELECT pachinko_drops FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_drops,
           COALESCE((SELECT pachinko_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_wagered,
           COALESCE((SELECT pachinko_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_pachinko_winnings,
@@ -5065,7 +5131,11 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         idler_prestige: 0,
         idler_mastery: 0,
         pool_games: 0,
-        pool_wins: 0
+        pool_wins: 0,
+        pool_8_games: 0,
+        pool_8_wins: 0,
+        pool_9_games: 0,
+        pool_9_wins: 0
       }]),
       optionalRows('identities', `
         SELECT provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
@@ -5097,11 +5167,22 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       statsRows = [{}];
     }
 
-    let identityPayloads = identityRows.map(publicIdentityPayload);
+    let identityPayloads = identityRows
+      .filter(row => includeAdultConnections || !ADULT_AUTH_PROVIDER_NAMES.has(row.provider))
+      .map(publicIdentityPayload);
     if (includeAdultConnections) {
       const adultByAccount = await loadPublicAdultConnectionsByAccountIds([steamId]);
       identityPayloads = identityPayloads.concat(adultByAccount.get(steamId) || []);
     }
+
+    const statsPayload = { ...(statsRows[0] || {}) };
+    const seasonPachinkoDrops = Number(statsPayload.season_pachinko_drops) || 0;
+    const seasonPachinkoWagered = Number(statsPayload.season_pachinko_wagered) || 0;
+    const seasonPachinkoWinnings = Number(statsPayload.season_pachinko_winnings) || 0;
+    statsPayload.pachinko_drops = seasonPachinkoDrops;
+    statsPayload.pachinko_wagered = seasonPachinkoWagered;
+    statsPayload.pachinko_winnings = seasonPachinkoWinnings;
+    statsPayload.pachinko_profit = Number((seasonPachinkoWinnings - seasonPachinkoWagered).toFixed(3));
 
     const payload = {
       player: {
@@ -5126,7 +5207,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         cue_ball_item_id: 'defaultCueBall',
         felt_item_id: 'greenFelt'
       },
-      stats: statsRows[0] || {},
+      stats: statsPayload,
       privacy
     };
     res.json(cacheKey ? setCachedValue(cacheKey, payload, 45 * 1000) : payload);
@@ -5178,14 +5259,23 @@ app.get('/api/public/global-stats', async (req, res) => {
 app.get('/api/public/b1count/:steamId', async (req, res) => {
   const steamId = req.params.steamId;
   if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid steamId' });
-  setPublicCache(res, 300);
+  setNoStore(res);
 
   const forceRefresh = req.query.refresh === 'true';
 
   try {
     if (!forceRefresh && dbConnected) {
       const cachedResult = await pool.query(
-        'SELECT b1_count, b1_last_synced FROM players WHERE steam_id = $1',
+        `SELECT b1_count, b1_last_synced
+         FROM players
+         WHERE steam_id = $1
+            OR steam_id IN (
+              SELECT account_id
+              FROM auth_identities
+              WHERE provider = 'steam' AND provider_user_id = $1
+            )
+         ORDER BY (steam_id = $1) DESC, b1_last_synced DESC NULLS LAST
+         LIMIT 1`,
         [steamId]
       );
       const now = new Date();
@@ -5204,19 +5294,25 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     const count = await countB1Emote(steamId);
 
     if (dbConnected) {
-      await pool.query(`
-        UPDATE players
-        SET b1_count = $1, b1_last_synced = NOW()
-        WHERE steam_id = $2
-      `, [count, steamId]);
-      publicCache.delete(`b1count:${steamId}`);
-      invalidatePublicEconomyCache();
+      await persistB1CountForSteamInventory(steamId, steamId, count);
     }
 
     res.json({ count: count, steamId: steamId, cached: false });
   } catch (err) {
     if (dbConnected) {
-      const cached = await pool.query('SELECT b1_count FROM players WHERE steam_id = $1', [steamId]);
+      const cached = await pool.query(
+        `SELECT b1_count
+         FROM players
+         WHERE steam_id = $1
+            OR steam_id IN (
+              SELECT account_id
+              FROM auth_identities
+              WHERE provider = 'steam' AND provider_user_id = $1
+            )
+         ORDER BY (steam_id = $1) DESC, b1_last_synced DESC NULLS LAST
+         LIMIT 1`,
+        [steamId]
+      );
       return res.json({ count: parseInt(cached.rows[0]?.b1_count) || 0, steamId: steamId, cached: true });
     }
     res.status(200).json({ count: 0, steamId: steamId, error: err.message });
@@ -5421,9 +5517,11 @@ app.post('/api/game/pachinko-score', async (req, res) => {
       'INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)',
       [steamId, boostedScore]
     );
+    await incrementSeasonStats(client, steamId, { pachinko_winnings: boostedScore });
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
     res.json({ success: true, new_balance: newBalance, score: boostedScore, b1_count: b1Bonus.count, b1_bonus_percent: b1Bonus.bonusPercent });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -7637,6 +7735,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
     return { newBalance, score: boostedScore, b1Bonus, repairKitAwarded: !!options.repairKitAwarded };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -7679,6 +7778,7 @@ async function deductPachinkoBet(steamId, amount, drops = 1) {
     };
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
     return newBalance;
   } catch (err) {
     await client.query('ROLLBACK');
