@@ -5285,34 +5285,76 @@ app.get('/api/public/leaderboard', async (req, res) => {
   const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
   try {
-    const result = await pool.query(`
-      SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
-             p.b1_count, p.b1_last_synced,
-             ul.ball_item_id AS equipped_ball_item_id,
-             COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
-             COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
+    let result;
+    try {
+      result = await pool.query(`
+        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
+               p.b1_count, p.b1_last_synced,
+               ul.ball_item_id AS equipped_ball_item_id,
+               COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
+               COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
              COALESCE(s.pachinko_winnings, 0) AS pachinko_winnings,
              (COALESCE(s.pachinko_winnings, 0) - COALESCE(s.pachinko_wagered, 0)) AS pachinko_profit,
+             COALESCE(s.roulette_winnings, 0) AS season_roulette_winnings,
+             COALESCE(s.mines_winnings, 0) AS season_mines_winnings,
+             COALESCE(s.crash_winnings, 0) AS season_crash_winnings,
              COALESCE(pool_modes.pool_8_games, 0) AS pool_8_games,
              COALESCE(pool_modes.pool_8_wins, 0) AS pool_8_wins,
              COALESCE(pool_modes.pool_9_games, 0) AS pool_9_games,
              COALESCE(pool_modes.pool_9_wins, 0) AS pool_9_wins,
+             ROUND(
+               (COALESCE(p.balance, 0) * 0.55)
+               + (COALESCE(p.b1_count, 0) * 18)
+               + (COALESCE(s.pachinko_drops, 0) * 2)
+               + ((COALESCE(s.pachinko_winnings, 0) - COALESCE(s.pachinko_wagered, 0)) * 0.35)
+               + (COALESCE(s.roulette_winnings, 0) * 0.25)
+               + (COALESCE(s.mines_winnings, 0) * 0.25)
+               + (COALESCE(s.crash_winnings, 0) * 0.25)
+               + (COALESCE(pool_modes.pool_8_wins, 0) * 75)
+               + (COALESCE(pool_modes.pool_9_wins, 0) * 90)
+               + (COALESCE(pool_modes.pool_8_games, 0) * 10)
+               + (COALESCE(pool_modes.pool_9_games, 0) * 12)
+               + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))
+             ) AS season_score,
              (p.balance * (1 + COALESCE(p.b1_count, 0) * ${B1_BONUS_PER_EMOTE})) AS effective_balance
-      FROM players p
-      LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
-      LEFT JOIN season_arcade_stats s ON s.season_id = 'season-0' AND s.steam_id = p.steam_id
-      LEFT JOIN (
-        SELECT steam_id,
-               COUNT(*) FILTER (WHERE mode ILIKE '8%') AS pool_8_games,
-               COUNT(*) FILTER (WHERE mode ILIKE '8%' AND won = true) AS pool_8_wins,
-               COUNT(*) FILTER (WHERE mode ILIKE '9%') AS pool_9_games,
-               COUNT(*) FILTER (WHERE mode ILIKE '9%' AND won = true) AS pool_9_wins
-        FROM pool_matches
-        GROUP BY steam_id
-      ) pool_modes ON pool_modes.steam_id = p.steam_id
-      WHERE p.hide_from_leaderboard = false
-      ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
-    `, [limit, offset]);
+        FROM players p
+        LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
+        LEFT JOIN season_arcade_stats s ON s.season_id = 'season-0' AND s.steam_id = p.steam_id
+        LEFT JOIN (
+          SELECT steam_id,
+                 COUNT(*) FILTER (WHERE mode ILIKE '8%') AS pool_8_games,
+                 COUNT(*) FILTER (WHERE mode ILIKE '8%' AND won = true) AS pool_8_wins,
+                 COUNT(*) FILTER (WHERE mode ILIKE '9%') AS pool_9_games,
+                 COUNT(*) FILTER (WHERE mode ILIKE '9%' AND won = true) AS pool_9_wins
+          FROM pool_matches
+          GROUP BY steam_id
+        ) pool_modes ON pool_modes.steam_id = p.steam_id
+        WHERE p.hide_from_leaderboard = false
+        ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
+      `, [limit, offset]);
+    } catch (err) {
+      console.warn('Public leaderboard stat joins skipped:', err.message);
+      result = await pool.query(`
+        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
+               p.b1_count, p.b1_last_synced,
+               'clash'::text AS equipped_ball_item_id,
+               0::numeric AS pachinko_drops,
+               0::numeric AS pachinko_wagered,
+               0::numeric AS pachinko_winnings,
+               0::numeric AS pachinko_profit,
+               0::numeric AS season_roulette_winnings,
+               0::numeric AS season_mines_winnings,
+               0::numeric AS season_crash_winnings,
+               0::numeric AS pool_8_games,
+               0::numeric AS pool_8_wins,
+               0::numeric AS pool_9_games,
+               0::numeric AS pool_9_wins,
+               ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
+        FROM players p
+        WHERE p.hide_from_leaderboard = false
+        ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
+      `, [limit, offset]);
+    }
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
     const formattedRows = result.rows.map(row => ({
       steam_id: row.steam_id,
@@ -5330,10 +5372,14 @@ app.get('/api/public/leaderboard', async (req, res) => {
       pachinko_wagered: Number(row.pachinko_wagered) || 0,
       pachinko_winnings: Number(row.pachinko_winnings) || 0,
       pachinko_profit: Number(row.pachinko_profit) || 0,
+      season_roulette_winnings: Number(row.season_roulette_winnings) || 0,
+      season_mines_winnings: Number(row.season_mines_winnings) || 0,
+      season_crash_winnings: Number(row.season_crash_winnings) || 0,
       pool_8_games: Number(row.pool_8_games) || 0,
       pool_8_wins: Number(row.pool_8_wins) || 0,
       pool_9_games: Number(row.pool_9_games) || 0,
       pool_9_wins: Number(row.pool_9_wins) || 0,
+      season_score: Number(row.season_score) || 0,
       identities: identitiesByAccount.get(row.steam_id) || []
     }));
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
@@ -7511,6 +7557,70 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/public/item/:itemId', async (req, res) => {
+  setPublicCache(res, 30);
+  if (!dbConnected) return res.json({ itemId: req.params.itemId, owners: [], traits: [], history: [], activeListings: [], activeOrders: [] });
+  const itemId = cleanItemId(req.params.itemId);
+  if (!itemId) return res.status(400).json({ error: 'Invalid item id' });
+  const optionalRows = async (label, sql, params = [itemId]) => {
+    try {
+      const result = await pool.query(sql, params);
+      return result.rows;
+    } catch (err) {
+      console.warn(`Public item ${label} skipped:`, err.message);
+      return [];
+    }
+  };
+  const [owners, traits, history, activeListings, activeOrders] = await Promise.all([
+    optionalRows('owners', `
+      SELECT ui.steam_id, COALESCE(p.vanity_slug, p.login_username, p.username, 'Public owner') AS username,
+             SUM(ui.quantity)::int AS quantity
+      FROM user_inventory ui
+      JOIN players p ON p.steam_id = ui.steam_id
+      LEFT JOIN user_settings us ON us.steam_id = ui.steam_id
+      WHERE ui.item_id = $1
+        AND ui.status IN ('active', 'listed')
+        AND ui.quantity > 0
+        AND COALESCE(us.settings->>'publicInventory', 'true') <> 'false'
+      GROUP BY ui.steam_id, p.vanity_slug, p.login_username, p.username
+      ORDER BY quantity DESC, username ASC
+      LIMIT 30
+    `),
+    optionalRows('traits', `
+      SELECT COALESCE(item_quality, 'standard') AS quality,
+             COALESCE(acquisition_season, 'Unknown') AS acquisition_season,
+             COUNT(*)::int AS count
+      FROM user_inventory
+      WHERE item_id = $1 AND quantity > 0
+      GROUP BY COALESCE(item_quality, 'standard'), COALESCE(acquisition_season, 'Unknown')
+      ORDER BY count DESC
+      LIMIT 30
+    `),
+    optionalRows('history', `
+      SELECT status, price, seller_steam_id, buyer_steam_id, created_at, updated_at
+      FROM auction_listings
+      WHERE item_id = $1 AND status <> 'active'
+      ORDER BY updated_at DESC NULLS LAST, created_at DESC
+      LIMIT 20
+    `),
+    optionalRows('active listings', `
+      SELECT id, seller_steam_id AS seller, price, created_at
+      FROM auction_listings
+      WHERE item_id = $1 AND status = 'active'
+      ORDER BY price ASC, created_at DESC
+      LIMIT 30
+    `),
+    optionalRows('active orders', `
+      SELECT id, buyer_steam_id AS buyer, price, created_at
+      FROM buy_orders
+      WHERE item_id = $1 AND status = 'active'
+      ORDER BY price DESC, created_at DESC
+      LIMIT 30
+    `)
+  ]);
+  res.json({ itemId, owners, traits, history, activeListings, activeOrders });
+});
+
 app.get('/api/inventory/effects', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   
@@ -9119,17 +9229,42 @@ function sendWidgetHtml(res) {
   return sendFrontendMissingPage(res);
 }
 
+function sendCustom404(res) {
+  res.status(404).type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 | illicit.page</title>
+  <style>
+    html, body { background:#000; color:#fff; height:100%; margin:0; }
+    body { align-items:center; display:flex; font-family:Arial, sans-serif; justify-content:center; text-align:center; }
+    img { display:block; max-height:min(70vh, 680px); max-width:min(92vw, 920px); object-fit:contain; }
+    a { color:#fff; display:inline-block; font-size:12px; margin-top:18px; opacity:.82; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/QiYnD3.png" alt="404">
+    <a href="/">Return to illicit.page</a>
+  </main>
+</body>
+</html>`);
+}
+
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('application/manifest+json').sendFile(manifestPath);
 });
 
-app.get(['/id/:username', '/uid/:uid', '/u/:username', '/profile/:username', '/profiles/:identifier'], (req, res) => {
-  return sendWidgetHtml(res);
-});
-
-app.get('/:slug([A-Za-z0-9][A-Za-z0-9_-]{1,31})', (req, res) => {
+app.get([
+  '/nav', '/navigation', '/arcade', '/games', '/stats', '/profiles',
+  '/shop', '/store', '/market', '/loadout', '/inventory',
+  '/wiki', '/auction', '/art', '/furry', '/donate', '/donations', '/faq', '/support', '/info',
+  '/wiki/:itemId', '/item/:itemId', '/shop/:itemId', '/market/:itemId', '/auction/:itemId',
+  '/id/:username', '/uid/:uid', '/u/:username', '/profile', '/profile/:username', '/profiles/:identifier'
+], (req, res) => {
   return sendWidgetHtml(res);
 });
 
@@ -9154,6 +9289,11 @@ app.get('/', (req, res) => {
 
 app.get('/index.html', (req, res) => {
   return sendWidgetHtml(res);
+});
+
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  return sendCustom404(res);
 });
 
 const b1LeaderboardRefreshInterval = setInterval(() => {
