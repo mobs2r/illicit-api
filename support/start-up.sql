@@ -7,11 +7,13 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
 
 -- Foundational tables for clean forks. Existing databases keep their data because
 -- every definition is additive and all repair/backfill statements below are repeatable.
 CREATE TABLE IF NOT EXISTS players (
   steam_id text PRIMARY KEY,
+  uid bigint NOT NULL DEFAULT nextval('player_uid_seq'),
   username text,
   avatar text,
   balance numeric(20,3) NOT NULL DEFAULT 0,
@@ -20,6 +22,7 @@ CREATE TABLE IF NOT EXISTS players (
   b1_sync_status text,
   pool_elo integer NOT NULL DEFAULT 1000,
   is_admin boolean NOT NULL DEFAULT false,
+  vanity_slug text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -114,6 +117,16 @@ CREATE TABLE IF NOT EXISTS player_emotes (
   count integer NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (steam_id, emote_name)
+);
+
+CREATE TABLE IF NOT EXISTS b1_inventory_cache (
+  steam_inventory_id text PRIMARY KEY,
+  account_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  b1_count integer NOT NULL DEFAULT 0,
+  emotes jsonb NOT NULL DEFAULT '{}'::jsonb,
+  synced_at timestamptz,
+  sync_status text NOT NULL DEFAULT 'pending',
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS app_config (
@@ -414,6 +427,7 @@ END
 $startup$;
 
 ALTER TABLE players
+  ADD COLUMN IF NOT EXISTS uid bigint,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS login_username text,
   ADD COLUMN IF NOT EXISTS login_username_normalized text,
@@ -422,6 +436,7 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS password_hash text,
   ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+  ADD COLUMN IF NOT EXISTS vanity_slug text,
   ADD COLUMN IF NOT EXISTS profile_bio text,
   ADD COLUMN IF NOT EXISTS profile_showcase_item text,
   ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
@@ -442,6 +457,29 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS pishock_profile_url text,
   ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
   ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+
+WITH numbered AS (
+  SELECT steam_id, ROW_NUMBER() OVER (ORDER BY created_at ASC NULLS LAST, steam_id ASC) AS next_uid
+  FROM players
+  WHERE uid IS NULL
+)
+UPDATE players p
+SET uid = numbered.next_uid
+FROM numbered
+WHERE p.steam_id = numbered.steam_id;
+
+SELECT setval('player_uid_seq', GREATEST(COALESCE((SELECT MAX(uid) FROM players), 0) + 1, 1), false);
+
+ALTER TABLE players
+  ALTER COLUMN uid SET DEFAULT nextval('player_uid_seq');
+
+ALTER TABLE b1_inventory_cache
+  ADD COLUMN IF NOT EXISTS account_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS b1_count integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS emotes jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS synced_at timestamptz,
+  ADD COLUMN IF NOT EXISTS sync_status text NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS auth_identities (
   provider text NOT NULL,
@@ -465,6 +503,27 @@ ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz NOT NULL DEFAULT now();
+
+INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
+SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
+       COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
+       p.steam_id AS account_id,
+       COALESCE(p.b1_count, 0) AS b1_count,
+       p.b1_last_synced AS synced_at,
+       COALESCE(p.b1_sync_status, CASE WHEN p.b1_last_synced IS NULL THEN 'pending' ELSE 'cached' END) AS sync_status,
+       now() AS updated_at
+FROM players p
+LEFT JOIN auth_identities ai
+  ON ai.account_id = p.steam_id
+ AND ai.provider = 'steam'
+WHERE COALESCE(ai.provider_user_id, p.steam_id) IS NOT NULL
+ORDER BY COALESCE(ai.provider_user_id, p.steam_id), p.b1_last_synced DESC NULLS LAST
+ON CONFLICT (steam_inventory_id) DO UPDATE
+SET account_id = COALESCE(EXCLUDED.account_id, b1_inventory_cache.account_id),
+    b1_count = GREATEST(EXCLUDED.b1_count, b1_inventory_cache.b1_count),
+    synced_at = COALESCE(EXCLUDED.synced_at, b1_inventory_cache.synced_at),
+    sync_status = COALESCE(EXCLUDED.sync_status, b1_inventory_cache.sync_status),
+    updated_at = now();
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_auth_identities_provider_user
   ON auth_identities(provider, provider_user_id);
@@ -729,6 +788,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized
 CREATE INDEX IF NOT EXISTS idx_players_email_normalized
   ON players(email_normalized)
   WHERE email_normalized IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_players_uid
+  ON players(uid)
+  WHERE uid IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug
+  ON players(vanity_slug)
+  WHERE vanity_slug IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_players_uid_public
+  ON players(uid)
+  WHERE hide_from_leaderboard = false;
+
+CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced
+  ON b1_inventory_cache(synced_at NULLS FIRST);
 
 CREATE INDEX IF NOT EXISTS idx_players_username_lower_public
   ON players(lower(username))

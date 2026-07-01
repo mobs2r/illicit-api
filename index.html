@@ -2535,7 +2535,8 @@
     }
 
     #furryView>div>.status-bar,
-    #furryView>div>div:last-child {
+    #furryView>div>div:last-child,
+    #mascot-directory-list>div:last-child {
       background: #0A0A0A !important;
       border-top: 1px solid #8B0000 !important;
       color: #FF0000 !important;
@@ -3809,7 +3810,7 @@
       border: 1px solid #331111;
       border-radius: 10px;
       padding: 8px;
-      font-family: Consolas, 'Courier New', monospace;
+      font-family: inherit;
     }
 
     .roulette-terminal-row {
@@ -5061,7 +5062,7 @@
       background:
         radial-gradient(circle at 28% 24%, rgba(255,255,255,.2), transparent 24%),
         repeating-linear-gradient(30deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
-        var(--thumb-felt, #151515);
+        var(--thumb-bg, #151515);
       border: 1px solid rgba(255,255,255,.1);
       border-radius: 10px;
       display: flex;
@@ -6024,7 +6025,7 @@
       <button type="button" class="tab" id="tabInventory" role="tab" aria-selected="false">📦<span>Inventory</span></button>
       <button type="button" class="tab" id="tabWiki" role="tab" aria-selected="false">📚<span>Item Wiki</span></button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-selected="false">🏷️<span>Auction House</span></button>
-      <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Mascot</span></button>
+      <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Art</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-selected="false">$<span>Donations</span></button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Support</span></button>
       <div class="hud-controls" aria-label="Widget controls">
@@ -6376,7 +6377,7 @@
         <!-- Furry Library View -->
         <div id="furryView" style="display: none; position: relative;">
           <div
-            style="background:#1C1E24;width:100%;max-width:600px;margin:0 auto;font-family:Tahoma, Verdana, Arial, sans-serif;border:1px solid #333;box-shadow:2px 2px 5px rgba(0,0,0,0.8);">
+            style="background:#1C1E24;width:100%;max-width:600px;margin:0 auto;font-family:'Questrial','Segoe UI',Tahoma,Verdana,Arial,sans-serif;border:1px solid #333;box-shadow:2px 2px 5px rgba(0,0,0,0.8);">
             <!-- Window Title Bar -->
             <div
               style="background:linear-gradient(to right, #4C5C6D, #2A3A4A);height:28px;border-bottom:1px solid #000;display:flex;align-items:center;justify-content:space-between;padding:0 8px;">
@@ -6695,7 +6696,7 @@
                 <div id="commissions-list"><!-- Commission items will be dynamically inserted here --></div>
 
                 <div
-                  style="background:#E0E0E0;border-top:1px solid #808080;height:20px;padding:0 8px;display:flex;align-items:center;font-size:10px;color:#000;">
+                style="background:#0A0A0A;border-top:1px solid #8B0000;height:20px;padding:0 8px;display:flex;align-items:center;font-size:10px;color:#FF0000;">
                   <div id="status-text">Hover over artwork to preview • Click to open gallery</div>
                   <div style="flex-grow:1;text-align:right;">Alyx, the Traitor Fox</div>
                 </div>
@@ -6704,7 +6705,7 @@
 
             <!-- Status Bar -->
             <div
-              style="background:#D4D0C8;height:20px;border-top:1px solid #808080;padding:0 8px;font-size:10px;color:#000;display:flex;align-items:center;">
+              style="background:#0A0A0A;height:20px;border-top:1px solid #8B0000;padding:0 8px;font-size:10px;color:#FF0000;display:flex;align-items:center;">
               <div style="flex-grow:1;" id="status-bar-text">Ready • Hover over artwork to preview</div>
               <div>Alyx Gallery</div>
             </div>
@@ -8383,6 +8384,15 @@
           <textarea id="profileBioInput" class="setting-input" rows="3" style="width:100%;box-sizing:border-box;resize:vertical;" maxlength="220" placeholder="Write a short profile bio..."></textarea>
           <div class="setting-row">
             <div>
+              <div class="setting-label">Vanity URL</div>
+              <div class="setting-description">Claim a clean profile link like /mobs2r.</div>
+            </div>
+            <div class="setting-control">
+              <input type="text" id="vanityUrlInput" class="setting-input" placeholder="mobs2r" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">Discord</div>
               <div class="setting-description">Optional profile link or handle.</div>
             </div>
@@ -8611,6 +8621,7 @@
       profileBio: '',
       profileDiscord: '',
       profileWebsite: '',
+      vanityUrl: '',
       profileShowcaseItem: 'clash',
       displayBirthday: true,
       cboxLinked: false,
@@ -9186,6 +9197,10 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Settings sync failed');
         if (data?.avatar && currentUser) currentUser.avatar = data.avatar;
+        if (currentUser && Object.prototype.hasOwnProperty.call(data, 'vanityUrl')) {
+          currentUser.vanityUrl = data.vanityUrl || '';
+          userSettings.vanityUrl = data.vanityUrl || '';
+        }
         return true;
       } catch (e) {
         console.warn('Failed to save profile settings:', e);
@@ -9492,10 +9507,12 @@
       const bioInput = document.getElementById('profileBioInput');
       const discordInput = document.getElementById('profileDiscordInput');
       const websiteInput = document.getElementById('profileWebsiteInput');
+      const vanityInput = document.getElementById('vanityUrlInput');
       const birthdayInput = document.getElementById('displayBirthday');
       if (bioInput) bioInput.value = userSettings.profileBio || '';
       if (discordInput) discordInput.value = userSettings.profileDiscord || '';
       if (websiteInput) websiteInput.value = userSettings.profileWebsite || '';
+      if (vanityInput) vanityInput.value = userSettings.vanityUrl || currentUser?.vanityUrl || '';
       if (birthdayInput) birthdayInput.checked = userSettings.displayBirthday !== false;
       const soundInput = document.getElementById('soundToggleSetting');
       const volumeInput = document.getElementById('volumeSliderSetting');
@@ -9538,6 +9555,7 @@
       userSettings.profileBio = document.getElementById('profileBioInput')?.value.trim() || '';
       userSettings.profileDiscord = document.getElementById('profileDiscordInput')?.value.trim() || '';
       userSettings.profileWebsite = document.getElementById('profileWebsiteInput')?.value.trim() || '';
+      userSettings.vanityUrl = document.getElementById('vanityUrlInput')?.value.trim().replace(/^\/+/, '') || '';
       userSettings.profileShowcaseItem = document.getElementById('profileShowcaseInput')?.value || 'clash';
       userSettings.displayBirthday = document.getElementById('displayBirthday')?.checked !== false;
       userSettings.soundEnabled = document.getElementById('soundToggleSetting')?.checked !== false;
@@ -10180,8 +10198,8 @@
       }
       const fill = item.prismatic ? `url(#p-${id})` : patternedFinish ? `url(#k-${id})` : color;
       const symbolBlock = item.pool || item.id === 'eightball' || item.id === 'prismatic8'
-        ? `<circle cx="24" cy="24" r="11" fill="#fff"/><text x="24" y="29" text-anchor="middle" font-family="Arial" font-size="14" font-weight="900" fill="#111">${symbol}</text>`
-        : (symbol ? (hasZapMark ? zapMark(textColor, '.94') : `<text x="24" y="30" text-anchor="middle" font-family="Arial" font-size="16" font-weight="900" fill="${textColor}">${symbol}</text>`) : '');
+        ? `<circle cx="24" cy="24" r="11" fill="#fff"/><text x="24" y="29" text-anchor="middle" font-family="Questrial, Arial" font-size="14" font-weight="900" fill="#111">${symbol}</text>`
+        : (symbol ? (hasZapMark ? zapMark(textColor, '.94') : `<text x="24" y="30" text-anchor="middle" font-family="Questrial, Arial" font-size="16" font-weight="900" fill="${textColor}">${symbol}</text>`) : '');
       return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${defsBlock}${glow}<circle cx="24" cy="24" r="22" fill="${fill}"${glowRarity ? ` filter="url(#g-${id})"` : ''}/><circle cx="16" cy="15" r="8" fill="#fff" opacity=".28"/>${stripe ? `<rect x="4" y="18" width="40" height="12" fill="#fff"/>` : ''}${symbolBlock}<circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".28"/></svg>`;
     }
 
@@ -10487,11 +10505,7 @@
     }
 
     function inventoryThumbnailHtml(item, entry = {}) {
-      const equippedFeltItem = getCatalogItem(getEquippedFeltId());
-      const feltColor = item.type === 'felt'
-        ? safePreviewColor(item.felt || item.color, '#176B3A')
-        : safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#151515');
-      return `<span class="inventory-thumb" style="--thumb-felt:${feltColor}">${renderBallPreview(item, entry)}</span>`;
+      return `<span class="inventory-thumb">${renderBallPreview(item, entry)}</span>`;
     }
 
     function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat) {
@@ -12152,9 +12166,12 @@
             balance: data.balance,
             avatar: data.avatar,
             isAdmin: data.isAdmin,
+            uid: data.uid || null,
             provider: data.provider,
             isSteam: data.isSteam,
             loginUsername: data.loginUsername || '',
+            profileUsername: data.vanityUrl || data.profileUsername || data.loginUsername || data.username || '',
+            vanityUrl: data.vanityUrl || '',
             email: data.email || '',
             hasPassword: !!data.hasPassword,
             b1Count: Math.max(0, Number(data.b1Count) || 0),
@@ -12295,7 +12312,7 @@
         openPublicProfile({
           ...currentUser,
           steam_id: currentUser.steamId || currentUser.id,
-          profile_username: currentUser.profileUsername || currentUser.username
+          profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username
         });
       });
       document.getElementById('statusSendBtn')?.addEventListener('click', openSendCoinsModal);
@@ -12614,17 +12631,7 @@
           return;
         }
 
-        const playersWithB1 = await Promise.all(leaderboard.slice(0, 10).map(async (player) => {
-          let b1Count = parseInt(player.b1_count, 10) || 0;
-          try {
-            const b1Res = isSteamAccountId(player.steam_id) ? await fetch(`${API_BASE}/api/public/b1count/${player.steam_id}`) : null;
-            if (b1Res?.ok) {
-              const b1Data = await b1Res.json();
-              b1Count = b1Data.count || 0;
-            }
-          } catch (e) {}
-          return { ...player, b1Count };
-        }));
+        const playersWithB1 = leaderboard.slice(0, 10).map(player => ({ ...player, b1Count: parseInt(player.b1_count, 10) || 0 }));
 
         content.innerHTML = playersWithB1.map((player, idx) => publicPlayerRowHtml(player, idx, { rowClass: 'leaderboard-item', dataAttr: 'data-leaderboard-index' })).join('');
         content.querySelectorAll('[data-leaderboard-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(playersWithB1[parseInt(row.getAttribute('data-leaderboard-index'), 10)]); }));
@@ -12683,8 +12690,9 @@
       const rowClass = options.rowClass || 'player-item';
       const dataAttr = options.dataAttr || 'data-player-index';
       const ballItem = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
+      const uid = Number(player.uid) || idx + 1;
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
-        <span class="player-rank">#${idx + 1}</span>
+        <span class="player-rank">UID ${uid}</span>
         <span class="player-equipped-ball">${renderBallPreview(ballItem)}</span>
         <span class="player-name">
           <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
@@ -12729,6 +12737,7 @@
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
       const bio = String(player.profile_bio || '').trim();
       const cards = [
+        ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         [':B1:', formatProfileCoins(player.b1_count)],
         ['Joined', joined],
@@ -12990,14 +12999,13 @@
 
         allPlayersData = allPlayersData.map(p => ({
           ...p,
+          uid: Number(p.uid) || null,
           balance: parseFloat(p.balance) || 0,
           b1_count: parseInt(p.b1_count) || 0
         }));
 
         allPlayersData.sort((a, b) => {
-          const effA = (a.balance || 0) * (1 + Math.max(a.b1_count || 0, 0) * 0.0001);
-          const effB = (b.balance || 0) * (1 + Math.max(b.b1_count || 0, 0) * 0.0001);
-          return effB - effA;
+          return (a.uid || 999999999) - (b.uid || 999999999);
         });
 
         renderPlayerList(allPlayersData);
@@ -16868,7 +16876,32 @@
       else renderPoolTable();
     }
 
-    function switchTab(tabName) {
+    const TAB_ROUTES = {
+      navigation: 'nav',
+      games: 'arcade',
+      profiles: 'stats',
+      market: 'shop',
+      inventory: 'loadout',
+      wiki: 'wiki',
+      auction: 'market',
+      furry: 'art',
+      donations: 'donate',
+      info: 'faq'
+    };
+
+    function updateCleanRouteForTab(tabName) {
+      const route = TAB_ROUTES[tabName];
+      if (!route || !window.history?.replaceState) return;
+      try {
+        const url = new URL(window.location.href);
+        const nextPath = `/${route}`;
+        if (url.pathname !== nextPath || url.search || url.hash) {
+          window.history.replaceState({}, document.title, nextPath);
+        }
+      } catch (e) {}
+    }
+
+    function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return;
       const restoreScroll = capturePageScroll();
       playSound('tab');
@@ -16924,7 +16957,7 @@
       let displayName = {
         navigation: 'Navigation',
         games: 'Games',
-        furry: 'Mascot',
+        furry: 'Art',
         profiles: 'Profiles',
         market: 'Market',
         inventory: 'Inventory',
@@ -16963,6 +16996,7 @@
       }
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
+      if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
       resetWidgetScroll();
       restoreScroll();
     }
@@ -17743,6 +17777,38 @@
     window.switchOmertaTab = switchTab;
     window.copyDonationWallet = copyDonationWallet;
 
+    const ROUTE_ALIASES = {
+      nav: 'navigation',
+      navigation: 'navigation',
+      arcade: 'games',
+      games: 'games',
+      stats: 'profiles',
+      profiles: 'profiles',
+      shop: 'market',
+      store: 'market',
+      market: 'auction',
+      loadout: 'inventory',
+      inventory: 'inventory',
+      wiki: 'wiki',
+      auction: 'auction',
+      art: 'furry',
+      donate: 'donations',
+      donations: 'donations',
+      faq: 'info',
+      support: 'info',
+      info: 'info'
+    };
+
+    function routeWordFromLocation() {
+      try {
+        const path = new URL(window.location.href).pathname.replace(/^\/+|\/+$/g, '');
+        const first = decodeURIComponent(path.split('/')[0] || '').trim().toLowerCase();
+        return first && !first.includes('.') ? first : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function requestedProfileUsername() {
       try {
         const url = new URL(window.location.href);
@@ -17750,43 +17816,26 @@
         if (queryProfile) return queryProfile.replace(/^@+/, '').trim();
         const match = url.pathname.match(/\/(?:id|u|profile)\/([^/?#]+)/i);
         if (match) return decodeURIComponent(match[1]).replace(/^@+/, '').trim();
+        const routeWord = routeWordFromLocation();
+        if (routeWord && !ROUTE_ALIASES[routeWord]) return routeWord.replace(/^@+/, '').trim();
       } catch (e) {}
       return '';
     }
 
     function requestedWidgetTab() {
-      const alias = {
-        nav: 'navigation',
-        navigation: 'navigation',
-        arcade: 'games',
-        games: 'games',
-        stats: 'profiles',
-        profiles: 'profiles',
-        shop: 'market',
-        market: 'market',
-        loadout: 'inventory',
-        inventory: 'inventory',
-        wiki: 'wiki',
-        auction: 'auction',
-        mascot: 'furry',
-        furry: 'furry',
-        donate: 'donations',
-        donations: 'donations',
-        faq: 'info',
-        support: 'info',
-        info: 'info'
-      };
+      const pathWord = routeWordFromLocation();
+      if (pathWord && ROUTE_ALIASES[pathWord]) return ROUTE_ALIASES[pathWord];
       try {
         const params = new URLSearchParams(window.location.search);
         const direct = params.get('tab') || params.get('view') || params.get('nav');
-        if (direct && alias[direct.toLowerCase()]) return alias[direct.toLowerCase()];
+        if (direct && ROUTE_ALIASES[direct.toLowerCase()]) return ROUTE_ALIASES[direct.toLowerCase()];
         for (const key of params.keys()) {
           const normalized = key.toLowerCase();
-          if (alias[normalized]) return alias[normalized];
+          if (ROUTE_ALIASES[normalized]) return ROUTE_ALIASES[normalized];
         }
       } catch (e) {}
       const hash = window.location.hash.replace('#', '').toLowerCase();
-      return alias[hash] || hash;
+      return ROUTE_ALIASES[hash] || hash;
     }
 
     function initializeOmertaWidget() {
@@ -17805,7 +17854,7 @@
       const requestedProfile = requestedProfileUsername();
       const requestedTab = requestedProfile || requestedWidgetTab();
       const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
-      safeStartupStep('initial tab', () => switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation'));
+      safeStartupStep('initial tab', () => switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
       safeStartupStep('Steam image fallback', applySteamImageFallback);
       safeStartupStep('user settings', loadUserSettings);

@@ -201,6 +201,12 @@ const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   ].filter(Boolean).join('|') || 'omerta-session-dev')
   .digest('hex');
 const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
+const RESERVED_ROUTE_SLUGS = new Set([
+  'api', 'auth', 'support', 'index', 'index.html', 'manifest', 'manifest.webmanifest',
+  'nav', 'navigation', 'arcade', 'games', 'stats', 'profiles', 'profile', 'id', 'u',
+  'shop', 'market', 'loadout', 'inventory', 'wiki', 'auction', 'art', 'donate',
+  'donations', 'faq', 'info', 'settings', 'admin', 'public'
+]);
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
@@ -557,7 +563,9 @@ async function widenAccountIdColumns() {
 async function prepareAuthSchema() {
   await widenAccountIdColumns();
   await pool.query(`
+    CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
     ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS uid bigint,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
       ADD COLUMN IF NOT EXISTS login_username_normalized text,
@@ -566,6 +574,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS password_hash text,
       ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
       ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+      ADD COLUMN IF NOT EXISTS vanity_slug text,
       ADD COLUMN IF NOT EXISTS chaster_username text,
       ADD COLUMN IF NOT EXISTS chaster_profile_url text,
       ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -583,6 +592,27 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS pishock_profile_url text,
       ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
       ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+    WITH numbered AS (
+      SELECT steam_id, ROW_NUMBER() OVER (ORDER BY created_at ASC NULLS LAST, steam_id ASC) AS next_uid
+      FROM players
+      WHERE uid IS NULL
+    )
+    UPDATE players p
+    SET uid = numbered.next_uid
+    FROM numbered
+    WHERE p.steam_id = numbered.steam_id;
+    SELECT setval('player_uid_seq', GREATEST(COALESCE((SELECT MAX(uid) FROM players), 0) + 1, 1), false);
+    ALTER TABLE players
+      ALTER COLUMN uid SET DEFAULT nextval('player_uid_seq');
+    CREATE TABLE IF NOT EXISTS b1_inventory_cache (
+      steam_inventory_id text PRIMARY KEY,
+      account_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+      b1_count integer NOT NULL DEFAULT 0,
+      emotes jsonb NOT NULL DEFAULT '{}'::jsonb,
+      synced_at timestamptz,
+      sync_status text NOT NULL DEFAULT 'pending',
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS auth_identities (
       provider text NOT NULL,
       provider_user_id text NOT NULL,
@@ -600,6 +630,26 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
+    SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
+           COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
+           p.steam_id AS account_id,
+           COALESCE(p.b1_count, 0) AS b1_count,
+           p.b1_last_synced AS synced_at,
+           COALESCE(p.b1_sync_status, CASE WHEN p.b1_last_synced IS NULL THEN 'pending' ELSE 'cached' END) AS sync_status,
+           now() AS updated_at
+    FROM players p
+    LEFT JOIN auth_identities ai
+      ON ai.account_id = p.steam_id
+     AND ai.provider = 'steam'
+    WHERE COALESCE(ai.provider_user_id, p.steam_id) IS NOT NULL
+    ORDER BY COALESCE(ai.provider_user_id, p.steam_id), p.b1_last_synced DESC NULLS LAST
+    ON CONFLICT (steam_inventory_id) DO UPDATE
+    SET account_id = COALESCE(EXCLUDED.account_id, b1_inventory_cache.account_id),
+        b1_count = GREATEST(EXCLUDED.b1_count, b1_inventory_cache.b1_count),
+        synced_at = COALESCE(EXCLUDED.synced_at, b1_inventory_cache.synced_at),
+        sync_status = COALESCE(EXCLUDED.sync_status, b1_inventory_cache.sync_status),
+        updated_at = now();
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       provider text NOT NULL,
       account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -689,6 +739,22 @@ async function prepareAuthSchema() {
     'player email lookup'
   );
   await runOptionalAuthSchemaQuery(
+    'CREATE UNIQUE INDEX IF NOT EXISTS ux_players_uid ON players(uid) WHERE uid IS NOT NULL',
+    'player uid uniqueness'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug ON players(vanity_slug) WHERE vanity_slug IS NOT NULL',
+    'player vanity uniqueness'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_players_uid_public ON players(uid) WHERE hide_from_leaderboard = false',
+    'player uid public ordering'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST)',
+    'b1 cache sync ordering'
+  );
+  await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id)',
     'identity account lookup'
   );
@@ -728,7 +794,9 @@ ensureAuthSchemaReady().catch(() => {});
 async function ensureArcadeEconomyTables() {
   try {
     await pool.query(`
+      CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
       ALTER TABLE players
+        ADD COLUMN IF NOT EXISTS uid bigint,
         ADD COLUMN IF NOT EXISTS b1_sync_status text,
         ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
         ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
@@ -739,6 +807,7 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS password_hash text,
         ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
         ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+        ADD COLUMN IF NOT EXISTS vanity_slug text,
         ADD COLUMN IF NOT EXISTS profile_bio text,
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
         ADD COLUMN IF NOT EXISTS chaster_username text,
@@ -758,6 +827,27 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS pishock_profile_url text,
         ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
         ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+      WITH numbered AS (
+        SELECT steam_id, ROW_NUMBER() OVER (ORDER BY created_at ASC NULLS LAST, steam_id ASC) AS next_uid
+        FROM players
+        WHERE uid IS NULL
+      )
+      UPDATE players p
+      SET uid = numbered.next_uid
+      FROM numbered
+      WHERE p.steam_id = numbered.steam_id;
+      SELECT setval('player_uid_seq', GREATEST(COALESCE((SELECT MAX(uid) FROM players), 0) + 1, 1), false);
+      ALTER TABLE players
+        ALTER COLUMN uid SET DEFAULT nextval('player_uid_seq');
+      CREATE TABLE IF NOT EXISTS b1_inventory_cache (
+        steam_inventory_id text PRIMARY KEY,
+        account_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        b1_count integer NOT NULL DEFAULT 0,
+        emotes jsonb NOT NULL DEFAULT '{}'::jsonb,
+        synced_at timestamptz,
+        sync_status text NOT NULL DEFAULT 'pending',
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE IF NOT EXISTS auth_identities (
         provider text NOT NULL,
         provider_user_id text NOT NULL,
@@ -775,6 +865,26 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS email_normalized text,
         ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+      INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
+      SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
+             COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
+             p.steam_id AS account_id,
+             COALESCE(p.b1_count, 0) AS b1_count,
+             p.b1_last_synced AS synced_at,
+             COALESCE(p.b1_sync_status, CASE WHEN p.b1_last_synced IS NULL THEN 'pending' ELSE 'cached' END) AS sync_status,
+             now() AS updated_at
+      FROM players p
+      LEFT JOIN auth_identities ai
+        ON ai.account_id = p.steam_id
+       AND ai.provider = 'steam'
+      WHERE COALESCE(ai.provider_user_id, p.steam_id) IS NOT NULL
+      ORDER BY COALESCE(ai.provider_user_id, p.steam_id), p.b1_last_synced DESC NULLS LAST
+      ON CONFLICT (steam_inventory_id) DO UPDATE
+      SET account_id = COALESCE(EXCLUDED.account_id, b1_inventory_cache.account_id),
+          b1_count = GREATEST(EXCLUDED.b1_count, b1_inventory_cache.b1_count),
+          synced_at = COALESCE(EXCLUDED.synced_at, b1_inventory_cache.synced_at),
+          sync_status = COALESCE(EXCLUDED.sync_status, b1_inventory_cache.sync_status),
+          updated_at = now();
       CREATE TABLE IF NOT EXISTS oauth_tokens (
         provider text NOT NULL,
         account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -850,6 +960,10 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_players_email_normalized ON players(email_normalized) WHERE email_normalized IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_players_uid ON players(uid) WHERE uid IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug ON players(vanity_slug) WHERE vanity_slug IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_players_uid_public ON players(uid) WHERE hide_from_leaderboard = false;
+      CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST);
       CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
       CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
@@ -1670,6 +1784,14 @@ function cleanPublicUsername(username) {
   return value;
 }
 
+function cleanVanitySlug(value, { allowEmpty = false } = {}) {
+  const raw = String(value || '').trim().replace(/^\/+|^@+/, '').toLowerCase();
+  if (!raw) return allowEmpty ? '' : null;
+  if (!/^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/.test(raw)) return null;
+  if (RESERVED_ROUTE_SLUGS.has(raw)) return null;
+  return raw;
+}
+
 function normalizeEmail(email) {
   const raw = String(email || '').trim().toLowerCase();
   if (!raw || raw.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) return null;
@@ -1763,6 +1885,15 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileWebsite')) {
     settings.profileWebsite = sanitizeProfileUrl(raw.profileWebsite);
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'vanityUrl')) {
+    const slug = cleanVanitySlug(raw.vanityUrl, { allowEmpty: true });
+    if (slug === null) {
+      const err = new Error('Vanity URL must be 3-32 letters, numbers, dashes, or underscores and cannot be a reserved page name');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.vanityUrl = slug;
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
@@ -1977,19 +2108,26 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
   }
   const loginCandidate = cleanLoginUsername(username);
   const loginNormalized = normalizeLoginUsername(loginCandidate || username);
+  const vanitySlug = cleanVanitySlug(username, { allowEmpty: true });
   const displayNormalized = username.toLowerCase();
   const result = await client.query(
-    `SELECT steam_id, username, login_username,
-            CASE WHEN login_username_normalized = $1 THEN 0 ELSE 1 END AS match_priority
+    `SELECT steam_id, username, login_username, vanity_slug,
+            CASE
+              WHEN vanity_slug = $3 THEN 0
+              WHEN login_username_normalized = $1 THEN 1
+              ELSE 2
+            END AS match_priority
      FROM players
      WHERE hide_from_leaderboard = false
        AND (
+         vanity_slug = $3
+         OR
          login_username_normalized = $1
          OR lower(username) = $2
        )
      ORDER BY match_priority ASC, last_login_at DESC NULLS LAST, created_at DESC NULLS LAST
      LIMIT 3`,
-    [loginNormalized, displayNormalized]
+    [loginNormalized, displayNormalized, vanitySlug || null]
   );
   if (result.rows.length === 0) {
     const err = new Error('Profile not found');
@@ -2369,12 +2507,45 @@ function clearB1CacheFor(accountId, steamInventoryId = accountId) {
 
 async function readStoredB1Count(accountId, client = pool) {
   if (!dbConnected || !accountId) return 0;
-  const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [accountId]);
-  return Math.max(0, parseInt(result.rows[0]?.b1_count, 10) || 0);
+  try {
+    const result = await client.query(
+      `SELECT b1_count, synced_at AS b1_last_synced
+       FROM b1_inventory_cache
+       WHERE account_id = $1 OR steam_inventory_id = $1
+       UNION ALL
+       SELECT b1_count, b1_last_synced
+       FROM players
+       WHERE steam_id = $1
+          OR steam_id IN (
+            SELECT account_id
+            FROM auth_identities
+            WHERE provider = 'steam' AND provider_user_id = $1
+          )
+       ORDER BY b1_last_synced DESC NULLS LAST
+       LIMIT 1`,
+      [accountId]
+    );
+    return Math.max(0, parseInt(result.rows[0]?.b1_count, 10) || 0);
+  } catch (err) {
+    const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [accountId]);
+    return Math.max(0, parseInt(result.rows[0]?.b1_count, 10) || 0);
+  }
 }
 
 async function persistB1CountForSteamInventory(accountId, steamInventoryId, count, client = pool) {
   if (!dbConnected || !accountId || !isValidSteamId(steamInventoryId)) return;
+  const safeCount = Math.max(0, parseInt(count, 10) || 0);
+  await client.query(
+    `INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
+     VALUES ($1, $2, $3, NOW(), 'success', NOW())
+     ON CONFLICT (steam_inventory_id) DO UPDATE
+       SET account_id = COALESCE(EXCLUDED.account_id, b1_inventory_cache.account_id),
+           b1_count = EXCLUDED.b1_count,
+           synced_at = EXCLUDED.synced_at,
+           sync_status = 'success',
+           updated_at = NOW()`,
+    [steamInventoryId, accountId, safeCount]
+  ).catch(() => {});
   await client.query(
     `UPDATE players
      SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = 'success'
@@ -2384,7 +2555,7 @@ async function persistB1CountForSteamInventory(accountId, steamInventoryId, coun
           FROM auth_identities
           WHERE provider = 'steam' AND provider_user_id = $3
         )`,
-    [Math.max(0, parseInt(count, 10) || 0), accountId, steamInventoryId]
+    [safeCount, accountId, steamInventoryId]
   );
   clearB1CacheFor(accountId, steamInventoryId);
   invalidatePublicEconomyCache();
@@ -2398,6 +2569,12 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
     const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamInventoryId);
     
     await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
+    await pool.query(
+      `UPDATE b1_inventory_cache
+       SET emotes = $2::jsonb, updated_at = NOW()
+       WHERE steam_inventory_id = $1`,
+      [steamInventoryId, JSON.stringify(Object.fromEntries(emotesMap))]
+    ).catch(() => {});
     
     await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
     
@@ -2503,8 +2680,7 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
 
 async function getB1BonusForSteamId(steamId, client = pool) {
   if (!dbConnected || !isValidPlayerId(steamId)) return { count: 0, multiplier: 1, bonusPercent: 0 };
-  const result = await client.query('SELECT COALESCE(b1_count, 0) AS b1_count FROM players WHERE steam_id = $1', [steamId]);
-  const count = parseInt(result.rows[0]?.b1_count, 10) || 0;
+  const count = await readStoredB1Count(steamId, client);
   const multiplier = b1MultiplierFromCount(count);
   return { count, multiplier, bonusPercent: b1BonusPercentFromMultiplier(multiplier) };
 }
@@ -3096,6 +3272,23 @@ async function getLinkedSteamId(accountId, client = pool) {
     [accountId]
   );
   return result.rows[0]?.provider_user_id || null;
+}
+
+async function getAccountIdForSteamInventory(steamInventoryId, client = pool) {
+  if (!isValidSteamId(steamInventoryId)) return steamInventoryId;
+  try {
+    const result = await client.query(
+      `SELECT account_id
+       FROM auth_identities
+       WHERE provider = 'steam' AND provider_user_id = $1
+       ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
+       LIMIT 1`,
+      [steamInventoryId]
+    );
+    return result.rows[0]?.account_id || steamInventoryId;
+  } catch (err) {
+    return steamInventoryId;
+  }
 }
 
 async function getAccountIdentities(accountId, client = pool, publicOnly = false) {
@@ -4101,8 +4294,8 @@ app.get('/api/me', async (req, res) => {
     if (!steamId) return res.status(401).json({ error: 'Invalid token' });
 
     const player = await pool.query(`
-      SELECT username, balance, avatar, is_admin, created_at,
-             login_username, email, password_hash, b1_count, b1_last_synced,
+      SELECT uid, username, balance, avatar, is_admin, created_at,
+             login_username, email, password_hash, b1_count, b1_last_synced, vanity_slug,
              e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
              lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
              pishock_username, pishock_profile_url, pishock_linked_at, pishock_display_on_profile
@@ -4118,9 +4311,11 @@ app.get('/api/me', async (req, res) => {
       balance: parseFloat(player.rows[0]?.balance) || 0,
       avatar: player.rows[0]?.avatar || null,
       isAdmin: player.rows[0]?.is_admin || false,
+      uid: Number(player.rows[0]?.uid) || null,
       joinedAt: player.rows[0]?.created_at || null,
       loginUsername: player.rows[0]?.login_username || null,
       profileUsername: player.rows[0]?.login_username || player.rows[0]?.username || null,
+      vanityUrl: player.rows[0]?.vanity_slug || '',
       email: player.rows[0]?.email || null,
       hasPassword: !!player.rows[0]?.password_hash,
       b1Count: Math.max(0, Number(player.rows[0]?.b1_count) || 0),
@@ -4941,7 +5136,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
-      SELECT p.steam_id, p.username, p.login_username, p.avatar, p.balance, p.b1_count,
+      SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
+             p.b1_count, p.b1_last_synced,
              ul.ball_item_id AS equipped_ball_item_id,
              COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
              COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
@@ -4965,16 +5161,19 @@ app.get('/api/public/leaderboard', async (req, res) => {
         GROUP BY steam_id
       ) pool_modes ON pool_modes.steam_id = p.steam_id
       WHERE p.hide_from_leaderboard = false
-      ORDER BY effective_balance DESC, p.balance DESC LIMIT $1 OFFSET $2
+      ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
     `, [limit, offset]);
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
     const formattedRows = result.rows.map(row => ({
       steam_id: row.steam_id,
+      uid: Number(row.uid) || null,
       username: row.username || 'Anonymous',
-      profile_username: row.login_username || row.username || 'Anonymous',
+      profile_username: row.vanity_slug || row.login_username || row.username || 'Anonymous',
+      vanity_url: row.vanity_slug || '',
       avatar: row.avatar || null,
       balance: parseFloat(row.balance) || 0,
       b1_count: parseInt(row.b1_count) || 0,
+      b1_last_synced: row.b1_last_synced || null,
       b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
       equipped_ball_item_id: row.equipped_ball_item_id || 'clash',
       pachinko_drops: Number(row.pachinko_drops) || 0,
@@ -5049,7 +5248,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     let playerResult;
     try {
       playerResult = await pool.query(`
-        SELECT steam_id, username, login_username, balance, avatar, b1_count, pool_elo, created_at,
+        SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, b1_count, b1_last_synced, pool_elo, created_at,
                profile_bio, profile_showcase_item
         FROM players
         WHERE steam_id = $1
@@ -5058,7 +5257,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     } catch (err) {
       console.warn(`Public profile core fields fallback for ${steamId}: ${err.message}`);
       playerResult = await pool.query(`
-        SELECT steam_id, username, balance, avatar, b1_count, created_at
+        SELECT steam_id, uid, username, balance, avatar, b1_count, b1_last_synced, created_at
         FROM players
         WHERE steam_id = $1
         LIMIT 1
@@ -5187,12 +5386,15 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     const payload = {
       player: {
         steam_id: player.steam_id,
+        uid: Number(player.uid) || null,
         username: player.username || 'Anonymous',
         login_username: player.login_username || null,
-        profile_username: player.login_username || player.username || 'Anonymous',
+        profile_username: player.vanity_slug || player.login_username || player.username || 'Anonymous',
+        vanity_url: player.vanity_slug || '',
         balance: parseFloat(player.balance) || 0,
         avatar: player.avatar || null,
         b1_count: parseInt(player.b1_count, 10) || 0,
+        b1_last_synced: player.b1_last_synced || null,
         pool_elo: parseInt(player.pool_elo, 10) || 1000,
         joined_at: player.created_at || null,
         profile_bio: player.profile_bio || '',
@@ -5266,7 +5468,11 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
   try {
     if (!forceRefresh && dbConnected) {
       const cachedResult = await pool.query(
-        `SELECT b1_count, b1_last_synced
+        `SELECT b1_count, synced_at AS b1_last_synced, true AS from_inventory_cache
+         FROM b1_inventory_cache
+         WHERE steam_inventory_id = $1
+         UNION ALL
+         SELECT b1_count, b1_last_synced, false AS from_inventory_cache
          FROM players
          WHERE steam_id = $1
             OR steam_id IN (
@@ -5274,7 +5480,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
               FROM auth_identities
               WHERE provider = 'steam' AND provider_user_id = $1
             )
-         ORDER BY (steam_id = $1) DESC, b1_last_synced DESC NULLS LAST
+         ORDER BY from_inventory_cache DESC, b1_last_synced DESC NULLS LAST
          LIMIT 1`,
         [steamId]
       );
@@ -5286,6 +5492,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
         return res.json({
           count: parseInt(cachedResult.rows[0].b1_count) || 0,
           steamId: steamId,
+          syncedAt: cachedResult.rows[0].b1_last_synced || null,
           cached: true
         });
       }
@@ -5294,14 +5501,19 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
     const count = await countB1Emote(steamId);
 
     if (dbConnected) {
-      await persistB1CountForSteamInventory(steamId, steamId, count);
+      const accountId = await getAccountIdForSteamInventory(steamId);
+      await persistB1CountForSteamInventory(accountId, steamId, count);
     }
 
     res.json({ count: count, steamId: steamId, cached: false });
   } catch (err) {
     if (dbConnected) {
       const cached = await pool.query(
-        `SELECT b1_count
+        `SELECT b1_count, synced_at AS b1_last_synced
+         FROM b1_inventory_cache
+         WHERE steam_inventory_id = $1 OR account_id = $1
+         UNION ALL
+         SELECT b1_count, b1_last_synced
          FROM players
          WHERE steam_id = $1
             OR steam_id IN (
@@ -5309,7 +5521,7 @@ app.get('/api/public/b1count/:steamId', async (req, res) => {
               FROM auth_identities
               WHERE provider = 'steam' AND provider_user_id = $1
             )
-         ORDER BY (steam_id = $1) DESC, b1_last_synced DESC NULLS LAST
+         ORDER BY b1_last_synced DESC NULLS LAST
          LIMIT 1`,
         [steamId]
       );
@@ -5325,12 +5537,14 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
   setPublicCache(res, 300);
 
   const forceRefresh = req.query.refresh === 'true';
+  let accountId = steamId;
 
   try {
+    if (dbConnected) accountId = await getAccountIdForSteamInventory(steamId);
     if (!forceRefresh && dbConnected) {
       const cachedResult = await pool.query(
         'SELECT b1_last_synced FROM players WHERE steam_id = $1',
-        [steamId]
+        [accountId]
       );
       const now = new Date();
       const cacheAge = cachedResult.rows[0]?.b1_last_synced
@@ -5340,7 +5554,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
       if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
         const emotesResult = await pool.query(
           'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
-          [steamId]
+          [accountId]
         );
         
         if (emotesResult.rows.length > 0) {
@@ -5362,22 +5576,17 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
     emotesArray.sort((a, b) => b.count - a.count);
 
     if (dbConnected) {
-      await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [steamId]);
+      await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
       
       for (const emote of emotesArray) {
         await pool.query(
           'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
-          [steamId, emote.emote_name, emote.count]
+          [accountId, emote.emote_name, emote.count]
         );
       }
       
       const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamId);
-      await pool.query(
-        'UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2',
-        [b1Count, steamId]
-      );
-      publicCache.delete(`b1count:${steamId}`);
-      invalidatePublicEconomyCache();
+      await persistB1CountForSteamInventory(accountId, steamId, b1Count);
     }
 
     res.json({
@@ -5389,7 +5598,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
     if (dbConnected) {
       const emotesResult = await pool.query(
         'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
-        [steamId]
+        [accountId]
       );
       if (emotesResult.rows.length > 0) {
         return res.json({
@@ -7225,7 +7434,12 @@ app.post('/api/settings', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const settings = sanitizeUserSettings(req.body.settings);
+  let settings;
+  try {
+    settings = sanitizeUserSettings(req.body.settings);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ error: err.message || 'Invalid settings' });
+  }
   if (!Object.keys(settings).length) return res.status(400).json({ error: 'Missing settings' });
   
   try {
@@ -7242,21 +7456,25 @@ app.post('/api/settings', async (req, res) => {
        SET hide_from_leaderboard = COALESCE($1, hide_from_leaderboard),
            profile_bio = COALESCE($2, profile_bio),
            profile_showcase_item = COALESCE($3, profile_showcase_item),
-           avatar = COALESCE($4, avatar)
-       WHERE steam_id = $5`,
+           avatar = COALESCE($4, avatar),
+           vanity_slug = CASE WHEN $5::boolean THEN NULLIF($6, '') ELSE vanity_slug END
+       WHERE steam_id = $7`,
       [
         Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard') ? settings.hideFromLeaderboard : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileBio') ? settings.profileBio : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileShowcaseItem') ? settings.profileShowcaseItem : null,
         resolvedAvatar,
+        Object.prototype.hasOwnProperty.call(settings, 'vanityUrl'),
+        settings.vanityUrl || '',
         steamId
       ]
     );
     clearPublicProfileCache(steamId);
     invalidatePublicEconomyCache();
-    res.json({ success: true, avatar: resolvedAvatar || null });
+    res.json({ success: true, avatar: resolvedAvatar || null, vanityUrl: settings.vanityUrl || '' });
   } catch (err) {
     console.error('/api/settings failed:', err.message);
+    if (err.code === '23505') return res.status(409).json({ error: 'That vanity URL is already claimed' });
     res.status(500).json({ error: 'Failed to save settings' });
   }
 });
@@ -8563,7 +8781,7 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
 app.post('/api/private/set-b1', requireApiKey, async (req, res) => {
   const { steam_id, count } = req.body;
   if (!steam_id || typeof count !== 'number') return res.status(400).json({ error: 'Invalid parameters' });
-  await pool.query('UPDATE players SET b1_count = $1, b1_last_synced = NOW() WHERE steam_id = $2', [count, steam_id]);
+  await persistB1CountForSteamInventory(steam_id, steam_id, count);
   res.json({ success: true });
 });
 
@@ -8588,12 +8806,27 @@ app.post('/api/private/b1-resync-all', requireApiKey, async (req, res) => {
   const limit = parseLimit(req.body.limit, 25, 250);
   try {
     const result = await pool.query(`
-      SELECT steam_id FROM players
-      WHERE steam_id ~ '^[0-9]{17}$'
-      ORDER BY b1_last_synced NULLS FIRST
+      SELECT p.steam_id AS account_id,
+             COALESCE(
+               CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
+               linked.provider_user_id
+             ) AS steam_inventory_id
+      FROM players p
+      LEFT JOIN LATERAL (
+        SELECT provider_user_id
+        FROM auth_identities
+        WHERE account_id = p.steam_id AND provider = 'steam'
+        ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
+        LIMIT 1
+      ) linked ON true
+      WHERE COALESCE(
+          CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
+          linked.provider_user_id
+        ) ~ '^[0-9]{17}$'
+      ORDER BY p.b1_last_synced NULLS FIRST
       LIMIT $1
     `, [limit]);
-    for (const row of result.rows) queueB1Retry(row.steam_id);
+    for (const row of result.rows) queueB1Retry(row.account_id, row.steam_inventory_id);
     res.json({ success: true, queued: result.rows.length });
   } catch (err) {
     res.status(500).json({ error: 'Failed to queue B1 resync' });
@@ -8689,6 +8922,10 @@ app.get('/manifest.webmanifest', (req, res) => {
 });
 
 app.get(['/id/:username', '/u/:username', '/profile/:username'], (req, res) => {
+  return sendWidgetHtml(res);
+});
+
+app.get('/:slug([A-Za-z0-9][A-Za-z0-9_-]{1,31})', (req, res) => {
   return sendWidgetHtml(res);
 });
 
