@@ -186,7 +186,7 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 |---|---|---|
 | GET | `/api/inventory` | Get the authenticated player's full inventory |
 | POST | `/api/inventory/equip` | Equip or unequip an inventory item |
-| POST | `/api/inventory/repair` | Repair a worn Arcade item with coins or an Item Repair Kit |
+| POST | `/api/inventory/repair` | Repair a worn Arcade item with coins or a Repair Kit |
 | POST | `/api/inventory/use` | Use a consumable item (applies effects, deducts uses) |
 | GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
 | GET | `/api/shop/items` | List all active shop items with prices |

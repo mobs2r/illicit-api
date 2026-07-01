@@ -198,8 +198,8 @@
       flex-shrink: 0;
       overflow-x: auto;
       scrollbar-width: none;
-      min-height: 45px;
-      align-items: stretch;
+      min-height: 38px;
+      align-items: center;
     }
 
     .tab-bar::-webkit-scrollbar {
@@ -207,9 +207,9 @@
     }
 
     .tab {
-      padding: 10px 15px;
+      padding: 7px 12px;
       color: #CCC;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 500;
       cursor: pointer;
       border-bottom: 2px solid transparent;
@@ -808,14 +808,26 @@
     .status-bar {
       background: #1A1A1A;
       border-top: 2px solid #8B0000;
-      height: 28px;
-      padding: 0 16px;
+      height: 24px;
+      padding: 0 10px;
       display: flex;
       align-items: center;
-      font-size: 11px;
+      font-size: 10px;
       color: #FF0000;
       flex-shrink: 0;
       justify-content: space-between;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .hud-controls {
+      align-items: center;
+      display: flex;
+      flex: 0 0 auto;
+      gap: 6px;
+      margin-left: auto;
+      padding-left: 10px;
+      white-space: nowrap;
     }
 
     .status-left {
@@ -827,10 +839,11 @@
     .status-right {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       min-width: 0;
       justify-content: flex-end;
       flex-wrap: nowrap;
+      overflow: hidden;
     }
 
     .status-action {
@@ -839,13 +852,39 @@
       color: #FF6666;
       cursor: pointer;
       font: inherit;
-      padding: 0 2px;
+      padding: 0 1px;
       white-space: nowrap;
     }
 
     .status-balance,
-    .status-user {
+    .status-user,
+    .status-b1 {
       white-space: nowrap;
+    }
+
+    .status-user-btn {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: #FFF;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+      max-width: 125px;
+      overflow: hidden;
+      padding: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-user-btn:hover {
+      color: #FFD700;
+      text-decoration: underline;
+    }
+
+    .coin-icon {
+      color: #FFD166;
+      font-weight: 700;
     }
 
     .status-action:hover {
@@ -3269,37 +3308,15 @@
     }
 
     .wiki-card {
+      border-color: #3A3A3A;
+      cursor: pointer;
+      overflow: visible;
+      padding: 0;
       text-align: left;
-      min-height: 108px;
-      padding: 9px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 5px;
     }
 
-    .wiki-card-top {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      align-items: center;
-      text-align: center;
-      margin-bottom: 6px;
-      width: 100%;
-    }
-
-    .wiki-card .item-name-small {
-      min-height: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-
-    .wiki-card .item-meta {
-      margin-top: 0;
-      text-align: center;
+    .wiki-card .inventory-card-button {
+      min-height: 136px;
     }
 
     .wiki-category .item-grid {
@@ -5011,9 +5028,11 @@
       border: 0;
       color: inherit;
       cursor: pointer;
-      display: block;
+      display: grid;
       font: inherit;
-      min-height: 86px;
+      gap: 2px;
+      justify-items: start;
+      min-height: 136px;
       padding: 9px;
       text-align: left;
       width: 100%;
@@ -5030,15 +5049,38 @@
       font-size: 12px;
       font-weight: 800;
       line-height: 1.15;
-      margin-bottom: 5px;
-      min-height: 27px;
+      margin-bottom: 2px;
+      min-height: 14px;
       overflow: hidden;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 1;
+    }
+
+    .inventory-thumb {
+      align-items: center;
+      background:
+        radial-gradient(circle at 28% 24%, rgba(255,255,255,.2), transparent 24%),
+        repeating-linear-gradient(30deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
+        var(--thumb-felt, #151515);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      display: flex;
+      height: 44px;
+      justify-content: center;
+      margin-bottom: 3px;
+      overflow: hidden;
+      width: 44px;
+    }
+
+    .inventory-thumb .ball-preview {
+      height: 38px;
+      margin: 0;
+      width: 38px;
     }
 
     .inventory-class-name,
-    .inventory-condition {
+    .inventory-condition,
+    .inventory-grid-line {
       color: #AAA;
       font-size: 10px;
       line-height: 1.3;
@@ -5047,6 +5089,10 @@
     .inventory-condition {
       color: #EEE;
       margin-top: 3px;
+    }
+
+    .inventory-date-line {
+      color: #888;
     }
 
     .inventory-action-menu {
@@ -5176,6 +5222,54 @@
       to { transform: rotate(360deg); }
     }
 
+    .inventory-inspect-stage.trail-stage {
+      background:
+        radial-gradient(circle at 72% 36%, rgba(255,255,255,.16), transparent 26%),
+        linear-gradient(135deg, var(--preview-felt, #176B3A), #050505);
+    }
+
+    .inventory-inspect-stage.trail-stage::before {
+      animation: inventory-trail-drift 2.2s ease-in-out infinite;
+      background:
+        radial-gradient(circle at 90% 50%, var(--trail-color-2, #FFF) 0 7px, transparent 8px),
+        linear-gradient(90deg, transparent 0%, var(--trail-color, #FFD700) 38%, var(--trail-color-2, #FFF) 100%);
+      border-radius: 999px;
+      box-shadow: 0 0 24px var(--trail-color, #FFD700);
+      content: '';
+      height: 16px;
+      opacity: .88;
+      position: absolute;
+      transform: rotate(-14deg);
+      width: 175px;
+    }
+
+    .inventory-inspect-stage.trail-stage::after {
+      animation: inventory-trail-drift 2.2s ease-in-out infinite reverse;
+      background: var(--trail-color-2, #FFF);
+      border-radius: 50%;
+      box-shadow: 0 0 22px var(--trail-color, #FFD700);
+      content: '';
+      height: 22px;
+      position: absolute;
+      width: 22px;
+    }
+
+    .inventory-inspect-stage.utility-stage .ball-preview {
+      animation: inventory-repair-pulse 2.4s ease-in-out infinite;
+      height: 82px;
+      width: 82px;
+    }
+
+    @keyframes inventory-trail-drift {
+      0%, 100% { transform: translateX(-26px) rotate(-14deg); opacity: .58; }
+      50% { transform: translateX(26px) rotate(-14deg); opacity: .96; }
+    }
+
+    @keyframes inventory-repair-pulse {
+      0%, 100% { transform: scale(.96); }
+      50% { transform: scale(1.04); }
+    }
+
     .inventory-inspect-stage.cue-stage::before,
     .inventory-inspect-stage.felt-stage::before {
       background: var(--preview-felt, #176B3A);
@@ -5248,8 +5342,10 @@
       box-shadow: 0 12px 28px rgba(30, 0, 0, .22);
     }
 
-    body.omerta-light-mode .inventory-class-name { color: #555; }
+    body.omerta-light-mode .inventory-class-name,
+    body.omerta-light-mode .inventory-grid-line { color: #555; }
     body.omerta-light-mode .inventory-condition { color: #111; }
+    body.omerta-light-mode .inventory-date-line { color: #66756A; }
 
     @media (hover: hover) and (pointer: fine) {
       .inventory-card:hover .inventory-hover-preview,
@@ -5396,10 +5492,6 @@
     .mines-tile { aspect-ratio: 1; min-height: 0; }
     .pachinko-stage { max-width: 520px; width: min(100%, 520px); }
     .pachinko-live-feed { margin-left: auto; margin-right: auto; max-width: 620px; }
-    .wiki-economy-guide { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); margin-bottom: 12px; }
-    .wiki-guide-card { background: #0A0A0A; border: 1px solid #333; border-radius: 9px; padding: 9px; }
-    body.omerta-light-mode .wiki-guide-card { background: #FFF; border-color: #8AC998; color: #174B25; }
-
     body.omerta-light-mode :is(.directory-widget,.tool-section,.profile-section,.modal-content,.send-panel,.age-panel) { background: #FFF; border-color: #2F8F46; }
     body.omerta-light-mode :is(.win-titlebar,.tool-header,.profile-header,.settings-header,.section-header) { background: linear-gradient(145deg, #2F8F46, #17652A); border-color: #17652A; color: #FFF; }
     body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.status-action,.danger-btn,.logout-btn-modal) { background: #FFF; border-color: #2F8F46; color: #17652A; }
@@ -5935,14 +6027,13 @@
       <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Mascot</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-selected="false">$<span>Donations</span></button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Support</span></button>
-    </div>
-
-    <div class="menu-bar">
-      <div class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</div>
-      <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
-      <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
-      <div class="adult-toggle" id="adultToggle" title="18+ mode">18+</div>
-      <div class="menu-status">⚡ Early Access</div>
+      <div class="hud-controls" aria-label="Widget controls">
+        <div class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</div>
+        <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
+        <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
+        <div class="adult-toggle" id="adultToggle" title="18+ mode">18+</div>
+        <div class="menu-status">⚡ Early Access</div>
+      </div>
     </div>
 
     <div class="content-area">
@@ -7839,7 +7930,7 @@
               <div class="settings-section-title" style="margin-top:10px;">Repair Shop</div>
               <div class="item-card">
                 <div class="item-name-small">Arcade Repair Bench</div>
-                <div class="item-meta">Repair worn or broken cosmetics with coins, or spend an Item Repair Kit earned from Daily Spin and Pachinko.</div>
+                <div class="item-meta">Repair worn or broken cosmetics with coins, or spend a Repair Kit earned from Daily Spin and Pachinko.</div>
                 <button type="button" class="omerta-btn" onclick="switchTab('inventory')">Inspect Items</button>
               </div>
             </div>
@@ -9591,7 +9682,7 @@
     ];
 
     const SPINNER_RARES = [
-      { id: 'repairKit', name: 'Item Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
       { id: 'eyeball', name: 'Iris Ball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true },
       { id: 'prismatic8', name: 'Prismatic 8 Ball', type: 'ball', price: 0, color: '#101010', symbol: '8', pool: true, rarity: 'Shiny', spinnerOnly: true, prismatic: true, animated: true },
@@ -10040,6 +10131,9 @@
       const defs = [];
       const hasZapMark = (item.symbol || '') === '\u26A1';
       const zapMark = (fill = '#D6A900', opacity = '.92') => `<g transform="translate(24 24) scale(.62) translate(-24 -24)"><path d="M25 8 14 26h8l-3 14 15-21h-8l4-11Z" fill="${fill}" opacity="${opacity}"/></g>`;
+      if (item.id === 'repairKit' || item.type === 'utility') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="repair-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#EFFFF7"/><stop offset=".42" stop-color="#6EE7B7"/><stop offset="1" stop-color="#12835D"/></linearGradient><linearGradient id="repair-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="repair-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#repair-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#repair-lid-${id})" stroke-width="4"/><path d="M24 26v9M19.5 30.5h9" stroke="#F8FFFB" stroke-width="4" stroke-linecap="round" filter="url(#repair-glow-${id})"/><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
+      }
       if (item.prismatic) defs.push(`<linearGradient id="p-${id}" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(${paintSeed % 360} .5 .5)"><stop offset="0" stop-color="hsl(${paintHue} 95% 54%)"/><stop offset=".25" stop-color="hsl(${(paintHue + 72) % 360} 96% 58%)"/><stop offset=".5" stop-color="hsl(${(paintHue + 144) % 360} 95% 56%)"/><stop offset=".75" stop-color="hsl(${(paintHue + 216) % 360} 95% 58%)"/><stop offset="1" stop-color="hsl(${(paintHue + 288) % 360} 95% 60%)"/></linearGradient>`);
       if (patternedFinish) defs.push(`<radialGradient id="k-${id}" cx="${18 + paintSeed % 64}%" cy="${16 + (paintSeed * 7) % 68}%" r="82%"><stop offset="0" stop-color="hsl(${paintHue} 88% 66%)"/><stop offset=".42" stop-color="${color}"/><stop offset=".72" stop-color="hsl(${(paintHue + 165) % 360} 82% 42%)"/><stop offset="1" stop-color="#090711"/></radialGradient>`);
       if (glowRarity) defs.push(`<filter id="g-${id}" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
@@ -10119,30 +10213,6 @@
       return 'Steam/Network';
     }
 
-    function itemWikiDescription(item) {
-      if (item.description) return item.description;
-      if (item.type === 'ball') {
-        if (item.defaultOnly) return 'Default non-marketable, non-tradable Bet Ball. Uses the shared betting ball slot.';
-        if (item.spinnerOnly) return item.nightOnly ? 'Night spin exclusive ball from the 8 PM-8 AM CST pool.' : 'Daily spin exclusive ball from the 8 AM-8 PM CST pool.';
-        return 'Bet Ball cosmetic. Uses the shared betting ball slot.';
-      }
-      if (item.type === 'trail') return item.spinnerOnly ? 'Spinner-exclusive trail cosmetic for Pachinko and pool cue movement.' : 'Trail cosmetic for Pachinko drops and pool cue movement.';
-      if (item.type === 'cue_ball') return 'Pool cue-ball cosmetic. Uses the Pool cue ball slot.';
-      if (item.type === 'felt') return 'Unified felt cosmetic shared by Pool and Roulette.';
-      if (item.type === 'cue') return 'Pool cue-stick cosmetic.';
-      if (item.type === 'utility') return 'Consumable Arcade maintenance item used to fully repair one worn cosmetic.';
-      return 'Schema item reserved for future backend sync.';
-    }
-
-    function itemWikiIcon(item) {
-      if (['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type)) return renderBallPreview(item);
-      if (item.type === 'ball_skin_concept') return renderBallPreview({ ...item, type: 'ball' });
-      if (item.type === 'trail_skin_concept') return renderBallPreview({ ...item, type: 'trail', trail: item.trail || 'beam' });
-      if (item.type === 'cue_skin_concept') return renderBallPreview({ ...item, type: 'cue' });
-      const color = item.color || RARITY_INFO[item.rarity]?.color || '#8B0000';
-      return `<div class="ball-preview" style="border-radius:8px;background:${color};color:#111;">${escapeHtml((item.name || '?').slice(0, 2).toUpperCase())}</div>`;
-    }
-
     function renderItemWiki() {
       const root = document.getElementById('wikiContent');
       if (!root) return;
@@ -10176,32 +10246,31 @@
       })).filter(group => group.items.length);
 
       document.getElementById('wikiCount').textContent = `${filtered.length} items`;
-      const economyGuide = `<div class="wiki-economy-guide">
-        <div class="wiki-guide-card"><div class="item-name-small">Season 0 Collection</div><div class="wiki-desc">The current cosmetic catalog. New seasons may rotate later; no additional skins are introduced here.</div></div>
-        <div class="wiki-guide-card"><div class="item-name-small">Condition</div><div class="wiki-desc">Vendor items mint Factory New, then wear through Minimal, Field Tested, Well Worn, Battle Scarred, and Broken. Repairs return standard items to Refurbished.</div></div>
-        <div class="wiki-guide-card"><div class="item-name-small">Permanent Quality</div><div class="wiki-desc">Vintage and Genuine never wear. Five matching permanent-quality inputs preserve that quality in a Trade Up Contract.</div></div>
-        <div class="wiki-guide-card"><div class="item-name-small">Paint Identity</div><div class="wiki-desc">Paint index and seed are persistent values from 0000-9999. Pattern-heavy finishes use them for rare visual placements; other skins retain them as provenance.</div></div>
-        <div class="wiki-guide-card"><div class="item-name-small">Player Economy</div><div class="wiki-desc">Auctions and direct transfers never receive :B1: bonuses. Arcade rewards and daily spins do; listings preserve the exact item instance, float, quality, and seed.</div></div>
-        <div class="wiki-guide-card"><div class="item-name-small">Trade Ups</div><div class="wiki-desc">Five items from one rarity tier burn permanently for one next-tier item. Matching condition is preserved; mixed floats calculate the result.</div></div>
-      </div>`;
-      root.innerHTML = economyGuide + grouped.map(group => `
+      root.innerHTML = grouped.map(group => `
         <div class="wiki-category">
           <div class="wiki-category-title">${escapeHtml(group.category)}</div>
           <div class="item-grid">
-            ${group.items.map(item => `
+            ${group.items.map(item => {
+              const state = {
+                instanceId: `wiki-${item.id}`,
+                quality: item.locked ? 'default' : 'standard',
+                wearClass: item.locked ? 'default' : 'wear',
+                wearFloat: 0,
+                acquisitionSeason: 'Season 0',
+                paintIndex: 0,
+                paintSeed: 0
+              };
+              const condition = item.locked ? 'Default' : 'Factory New';
+              const wearClass = item.locked ? 'default' : 'wear';
+              const pattern = paintPatternLabel(item, state);
+              return `
               <button type="button" class="item-card wiki-card inventory-card" data-wiki-item="${escapeHtml(item.id)}">
-                <div class="wiki-card-top">
-                  ${itemWikiIcon(item)}
-                  <div>
-                    <div class="item-name-small">${escapeHtml(item.name)}</div>
-                    <div class="inventory-tags">${rarityBadge(item)}</div>
-                  </div>
+                <div class="inventory-card-button">
+                  ${inventoryCardButtonHtml(item, state, condition, wearClass, 0)}
                 </div>
-                <div class="item-meta">${escapeHtml(itemCategory(item))}</div>
-                <div class="item-meta">${escapeHtml(inventoryItemDescriptor(item))}</div>
-                ${inventoryPreviewHtml(item, { instanceId: `wiki-${item.id}`, quality: item.locked ? 'default' : 'standard', wearClass: item.locked ? 'default' : 'wear', wearFloat: 0, acquisitionSeason: 'Season 0', paintIndex: 0, paintSeed: 0 }, item.locked ? 'Default' : 'Factory New', item.locked ? 'default' : 'wear', 0, paintPatternLabel(item, { paintIndex: 0, paintSeed: 0 }))}
+                ${inventoryPreviewHtml(item, state, condition, wearClass, 0, pattern)}
               </button>
-            `).join('')}
+            `}).join('')}
           </div>
         </div>
       `).join('') || '<div class="coming-soon" style="padding:20px;">No items found.</div>';
@@ -10380,12 +10449,59 @@
     function inventoryClassName(item) {
       return {
         ball: 'Bet Ball',
-        cue_ball: 'Bet Ball / Pool Cue Ball',
-        trail: 'Shared Trail',
+        cue_ball: 'Cue Ball',
+        trail: 'Trail',
         cue: 'Pool Cue',
         felt: 'Table Felt',
-        utility: 'Arcade Utility'
+        utility: 'Repair Kit'
       }[item.type] || 'Arcade Item';
+    }
+
+    function inventoryDisplayName(item = {}) {
+      let name = String(item.name || 'Item').trim();
+      if (item.type === 'ball') name = name.replace(/^Pool\s+/i, '');
+      ['Pool Cue Ball', 'Cue Ball', 'Pool Cue', 'Bet Ball', 'Table Felt', 'Ball', 'Trail', 'Felt'].forEach(suffix => {
+        const safeSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        name = name.replace(new RegExp(`\\s+${safeSuffix}$`, 'i'), '').trim();
+      });
+      return name || String(item.name || 'Item');
+    }
+
+    function inventoryGameLabel(item = {}) {
+      if (item.type === 'cue') return 'Pool';
+      if (item.type === 'cue_ball') return 'Pool / Arcade';
+      if (item.type === 'felt') return 'Pool / Roulette';
+      if (item.type === 'utility') return 'Arcade';
+      return 'Arcade';
+    }
+
+    function inventoryConditionPercent(wearClass, wearFloat) {
+      if (wearClass !== 'wear') return '';
+      const percent = Math.max(0, Math.min(100, Math.round((1 - Math.max(0, Math.min(1, Number(wearFloat) || 0))) * 100)));
+      return `${percent}%`;
+    }
+
+    function inventoryConditionLine(condition, wearClass, wearFloat) {
+      const percent = inventoryConditionPercent(wearClass, wearFloat);
+      return `${condition}${percent ? ` ${percent}` : ''}`;
+    }
+
+    function inventoryThumbnailHtml(item, entry = {}) {
+      const equippedFeltItem = getCatalogItem(getEquippedFeltId());
+      const feltColor = item.type === 'felt'
+        ? safePreviewColor(item.felt || item.color, '#176B3A')
+        : safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#151515');
+      return `<span class="inventory-thumb" style="--thumb-felt:${feltColor}">${renderBallPreview(item, entry)}</span>`;
+    }
+
+    function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat) {
+      const stateText = entry.status && entry.status !== 'active' ? ` ${entry.status}` : '';
+      return `${inventoryThumbnailHtml(item, entry)}
+        <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</span>
+        <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
+        <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
+        <span class="inventory-condition">${escapeHtml(inventoryConditionLine(condition, wearClass, wearFloat))}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>
+        <span class="inventory-grid-line inventory-date-line">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</span>`;
     }
 
     function inventoryNameColor(item, entry = {}) {
@@ -10404,20 +10520,26 @@
       const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
       const equippedFeltItem = getCatalogItem(getEquippedFeltId());
       const equippedFeltColor = safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#176B3A');
-      const cornerIcon = `<div class="inspection-item-icon">${renderBallPreview(item, entry)}</div>`;
       let stage = `<div class="inventory-inspect-stage">${renderBallPreview(item, entry)}</div>`;
       if (item.type === 'ball' || item.type === 'cue_ball') {
         stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor}">${renderBallPreview(item, entry)}</div>`;
+      } else if (item.type === 'trail') {
+        const bands = trailPalette(item.trail || 'smoke');
+        const trailColor = safePreviewColor(bands[0] || item.color, '#FFD700');
+        const trailColor2 = safePreviewColor(bands[1] || bands[0] || '#FFFFFF', '#FFFFFF');
+        stage = `<div class="inventory-inspect-stage trail-stage" style="--preview-felt:${equippedFeltColor};--trail-color:${trailColor};--trail-color-2:${trailColor2}"></div>`;
       } else if (item.type === 'cue') {
-        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}">${cornerIcon}</div>`;
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}"></div>`;
       } else if (item.type === 'felt') {
-        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}">${cornerIcon}</div>`;
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}"></div>`;
+      } else if (item.type === 'utility') {
+        stage = `<div class="inventory-inspect-stage utility-stage">${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       return `<div class="inventory-hover-preview">
         ${stage}
-        <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>
-        <div class="item-meta">${escapeHtml(inventoryClassName(item))} | ${escapeHtml(condition)}</div>
+        <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</div>
+        <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${escapeHtml(inventoryConditionLine(condition, wearClass, wearFloat))}</div>
         <div class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
         ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
@@ -10992,10 +11114,7 @@
         return `
           <div class="item-card inventory-card ${broken ? 'is-broken' : ''} ${menuOpen ? 'menu-open' : ''}" data-instance-card="${escapeHtml(menuKey)}">
             <button type="button" class="inventory-card-button" data-inventory-menu="${escapeHtml(menuKey)}" aria-expanded="${menuOpen}">
-              <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</span>
-              <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
-              <span class="inventory-condition">${escapeHtml(condition)}${entry.status !== 'active' ? ` | ${escapeHtml(entry.status)}` : ''}</span>
-              <span class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</span>
+              ${inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat)}
             </button>
             ${inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern)}
             <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
@@ -12163,12 +12282,22 @@
         return;
       }
       const balance = Number.isFinite(Number(currentUser.balance)) ? Number(currentUser.balance) : 0;
+      const b1Count = Number(currentUser.b1Count || currentUser.b1_count || 0);
       statusRight.innerHTML = `
-        <span class="status-user">Player ${escapeHtml(currentUser.username || 'Steam User')}</span>
-        <span class="status-balance">| Coins ${balance.toFixed(3)}</span>
+        <span class="status-user">Player <button type="button" class="status-user-btn" id="statusProfileBtn">${escapeHtml(currentUser.username || 'Steam User')}</button></span>
+        <span class="status-b1">:B1: ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
+        <span class="status-balance"><span class="coin-icon">🪙</span> ${balance.toFixed(3)}</span>
         <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
         <button type="button" class="status-action" id="statusSpinBtn">Daily Spin</button>
       `;
+      document.getElementById('statusProfileBtn')?.addEventListener('click', () => {
+        switchTab('profiles');
+        openPublicProfile({
+          ...currentUser,
+          steam_id: currentUser.steamId || currentUser.id,
+          profile_username: currentUser.profileUsername || currentUser.username
+        });
+      });
       document.getElementById('statusSendBtn')?.addEventListener('click', openSendCoinsModal);
       document.getElementById('statusSpinBtn')?.addEventListener('click', openSpinModal);
     }
@@ -12645,9 +12774,7 @@
         const pattern = paintPatternLabel(item, state);
         return `<div class="item-card inventory-card" tabindex="0">
           <div class="inventory-card-button">
-            <span class="inventory-skin-name" style="color:${inventoryNameColor(item, state)}">${escapeHtml(item.name)}</span>
-            <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
-            <span class="inventory-condition">${escapeHtml(condition)}</span>
+            ${inventoryCardButtonHtml(item, state, condition, state.wearClass, state.wearFloat)}
           </div>
           ${inventoryPreviewHtml(item, state, condition, state.wearClass, state.wearFloat, pattern)}
         </div>`;
@@ -14193,7 +14320,7 @@
             addPachinkoEffect(scoredBall.x, canvas.height - 43, 'score', `${scoreDelta >= 0 ? '+' : ''}${scoreDelta}`);
           }
           if (data.repair_kit_awarded) {
-            showToast('Pachinko dropped an Item Repair Kit.', 'success');
+            showToast('Pachinko dropped a Repair Kit.', 'success');
             refreshServerInventory();
           }
           renderInventory();
@@ -17627,6 +17754,41 @@
       return '';
     }
 
+    function requestedWidgetTab() {
+      const alias = {
+        nav: 'navigation',
+        navigation: 'navigation',
+        arcade: 'games',
+        games: 'games',
+        stats: 'profiles',
+        profiles: 'profiles',
+        shop: 'market',
+        market: 'market',
+        loadout: 'inventory',
+        inventory: 'inventory',
+        wiki: 'wiki',
+        auction: 'auction',
+        mascot: 'furry',
+        furry: 'furry',
+        donate: 'donations',
+        donations: 'donations',
+        faq: 'info',
+        support: 'info',
+        info: 'info'
+      };
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const direct = params.get('tab') || params.get('view') || params.get('nav');
+        if (direct && alias[direct.toLowerCase()]) return alias[direct.toLowerCase()];
+        for (const key of params.keys()) {
+          const normalized = key.toLowerCase();
+          if (alias[normalized]) return alias[normalized];
+        }
+      } catch (e) {}
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      return alias[hash] || hash;
+    }
+
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
@@ -17641,7 +17803,7 @@
 
       safeStartupStep('audio init', initAudio);
       const requestedProfile = requestedProfileUsername();
-      const requestedTab = requestedProfile || new URLSearchParams(window.location.search).get('tab') || window.location.hash.replace('#', '');
+      const requestedTab = requestedProfile || requestedWidgetTab();
       const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
       safeStartupStep('initial tab', () => switchTab(requestedProfile ? 'profiles' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation'));
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);

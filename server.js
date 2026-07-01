@@ -2682,7 +2682,7 @@ function currentArcadeShopItems(now = new Date()) {
     nightlyItems: nightly,
     weeklyItems: weekly,
     items: [...daily, ...nightly, ...weekly],
-    activeItemIds: [...featured, ...weekly].map(item => item.id),
+    activeItemIds: [...daily, ...nightly, ...weekly].map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
     nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
     nextNightlyRefreshAt: (rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
@@ -6258,7 +6258,11 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   const itemId = cleanItemId(req.body.itemId);
   const item = getArcadeItem(itemId);
   const shopSnapshot = currentArcadeShopItems();
-  const buyableShopItems = [...(shopSnapshot.featuredItems || []), ...(shopSnapshot.weeklyItems || [])];
+  const buyableShopItems = [
+    ...(shopSnapshot.dailyItems || []),
+    ...(shopSnapshot.nightlyItems || []),
+    ...(shopSnapshot.weeklyItems || [])
+  ];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
   const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item);
   if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || rarityBlocked) {
