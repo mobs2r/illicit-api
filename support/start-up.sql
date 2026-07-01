@@ -100,6 +100,12 @@ CREATE TABLE IF NOT EXISTS active_effects (
   expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+DELETE FROM active_effects a
+USING active_effects b
+WHERE a.steam_id = b.steam_id
+  AND a.effect_type = b.effect_type
+  AND a.id > b.id;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_active_effects_steam_type ON active_effects(steam_id, effect_type);
 
 CREATE TABLE IF NOT EXISTS friends (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -646,8 +652,9 @@ ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_paint_seed_c
 UPDATE user_inventory
 SET item_quality = CASE
       WHEN wear_class = 'default' THEN 'default'
+      WHEN item_quality IN ('haunted_standard', 'haunted_genuine', 'haunted_vintage') THEN item_quality
       WHEN wear_class = 'vintage' THEN 'vintage'
-      WHEN item_quality NOT IN ('standard', 'genuine') THEN 'standard'
+      WHEN item_quality NOT IN ('standard', 'genuine', 'vintage') THEN 'standard'
       ELSE item_quality
     END,
     acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END,
@@ -671,7 +678,7 @@ ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_acquisition_float_check
   CHECK (acquisition_float IS NULL OR (acquisition_float >= 0 AND acquisition_float <= 1));
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_quality_check;
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_quality_check
-  CHECK (item_quality IN ('standard', 'genuine', 'vintage', 'default'));
+  CHECK (item_quality IN ('standard', 'genuine', 'vintage', 'default', 'haunted_standard', 'haunted_genuine', 'haunted_vintage'));
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_repair_count_check;
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_repair_count_check CHECK (repair_count >= 0);
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_paint_index_check;

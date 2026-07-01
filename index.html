@@ -689,6 +689,46 @@
       flex-shrink: 0;
     }
 
+    .section-item[hidden] {
+      display: none;
+    }
+
+    .item-favicon.ak47-icon {
+      position: relative;
+      display: inline-block;
+      width: 22px;
+      height: 14px;
+      background: transparent;
+      border-radius: 0;
+      overflow: visible;
+    }
+
+    .item-favicon.ak47-icon::before {
+      content: "";
+      position: absolute;
+      left: 1px;
+      top: 5px;
+      width: 19px;
+      height: 4px;
+      background: linear-gradient(90deg, #1f1510, #d7a44a 28%, #2b1a10 62%, #0b0b0b 63%);
+      border-radius: 2px;
+      transform: skewX(-10deg);
+      box-shadow: 12px -3px 0 -2px #0b0b0b;
+    }
+
+    .item-favicon.ak47-icon::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 7px;
+      width: 13px;
+      height: 8px;
+      border-left: 4px solid #2b1a10;
+      border-bottom: 3px solid #2b1a10;
+      transform: skewX(-28deg);
+      box-shadow: 10px 0 0 -2px #0b0b0b;
+    }
+
     .item-name {
       color: #FF0000;
       font-weight: 600;
@@ -860,6 +900,17 @@
     .status-user,
     .status-b1 {
       white-space: nowrap;
+    }
+
+    .status-b1 {
+      align-items: center;
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .status-b1 .b1-emote {
+      height: 14px;
+      width: 14px;
     }
 
     .status-user-btn {
@@ -1952,6 +2003,7 @@
     }
 
     .spin-modal {
+      box-sizing: border-box;
       display: none;
       position: fixed;
       top: 0;
@@ -1963,6 +2015,7 @@
       z-index: 1002;
       align-items: center;
       justify-content: center;
+      padding: 18px;
     }
 
     .spin-modal.active {
@@ -1974,7 +2027,9 @@
       border: 2px solid #FFD700;
       border-radius: 24px;
       width: 380px;
-      max-width: 90%;
+      max-width: min(90vw, 420px);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
       padding: 20px;
       text-align: center;
     }
@@ -1988,9 +2043,9 @@
 
     .wheel-container {
       position: relative;
-      margin: 20px auto;
-      width: 300px;
-      height: 300px;
+      margin: 14px auto;
+      width: min(300px, calc(100vw - 96px));
+      height: min(300px, calc(100vw - 96px));
     }
 
     #wheelCanvas {
@@ -2049,7 +2104,8 @@
       margin-top: 10px;
     }
 
-    .spin-actions .spin-btn {
+    .spin-actions .spin-btn,
+    .spin-actions .spin-close {
       margin: 0;
     }
 
@@ -2077,6 +2133,15 @@
       border-radius: 20px;
       cursor: pointer;
       width: 100%;
+    }
+
+    @media (max-height: 760px) {
+      .spin-panel { border-radius: 18px; padding: 14px; }
+      .spin-header { font-size: 20px; margin-bottom: 10px; }
+      .wheel-container { width: min(240px, calc(100vw - 84px)); height: min(240px, calc(100vw - 84px)); }
+      .spin-result { font-size: 14px; margin: 8px 0; padding: 8px; }
+      .spin-timer { margin: 6px 0; }
+      .spin-btn { font-size: 15px; padding: 10px 16px; }
     }
 
     .b1-emote {
@@ -3286,6 +3351,12 @@
       font-size: 11px;
     }
 
+    .profile-stat-b1 {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .wiki-controls {
       display: flex;
       gap: 8px;
@@ -3502,6 +3573,10 @@
       filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
     }
 
+    .pool-cue-ball.invalid-placement {
+      filter: drop-shadow(0 0 10px rgba(255, 40, 40, .92));
+    }
+
     .pool-aim-line {
       position: absolute;
       left: 0;
@@ -3552,6 +3627,25 @@
       border: 0;
       background: #FFD76B;
       box-shadow: 0 0 10px rgba(255, 215, 0, .72);
+    }
+
+    .pool-illegal-marker {
+      align-items: center;
+      color: #FF2F4D;
+      display: none;
+      font-size: clamp(24px, 5vw, 38px);
+      font-weight: 900;
+      height: 32px;
+      justify-content: center;
+      left: 0;
+      line-height: 1;
+      pointer-events: none;
+      position: absolute;
+      text-shadow: 0 1px 2px #000, 0 0 10px rgba(255, 47, 77, .72);
+      top: 0;
+      transform: translate(-50%, -50%);
+      width: 32px;
+      z-index: 6;
     }
 
     .pool-empty-state {
@@ -5023,6 +5117,12 @@
       text-align: left;
     }
 
+    #loadoutGrid {
+      align-items: start;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    }
+
     .inventory-card-button {
       appearance: none;
       background: transparent;
@@ -5037,6 +5137,15 @@
       padding: 9px;
       text-align: left;
       width: 100%;
+    }
+
+    .loadout-card.inventory-card {
+      border-color: #16FF00;
+      box-shadow: 0 0 10px rgba(22, 255, 0, .2);
+    }
+
+    .loadout-card .inventory-card-button {
+      min-height: 126px;
     }
 
     .inventory-card-button:focus-visible {
@@ -5060,8 +5169,7 @@
     .inventory-thumb {
       align-items: center;
       background:
-        radial-gradient(circle at 28% 24%, rgba(255,255,255,.2), transparent 24%),
-        repeating-linear-gradient(30deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
+        linear-gradient(135deg, var(--thumb-wood-a, #7A3F19), var(--thumb-wood-b, #3D1B0C)),
         var(--thumb-bg, #151515);
       border: 1px solid rgba(255,255,255,.1);
       border-radius: 10px;
@@ -5071,6 +5179,27 @@
       margin-bottom: 3px;
       overflow: hidden;
       width: 44px;
+    }
+
+    .inventory-thumb::before {
+      background:
+        repeating-linear-gradient(112deg, transparent 0 12px, rgba(255,255,255,.06) 13px 14px, transparent 15px 26px),
+        radial-gradient(circle at 28% 24%, rgba(255,255,255,.18), transparent 25%),
+        var(--thumb-felt, #176B3A);
+      border-radius: 6px;
+      content: '';
+      inset: 6px;
+      position: absolute;
+    }
+
+    .inventory-thumb {
+      position: relative;
+    }
+
+    .inventory-thumb .ball-preview,
+    .inventory-thumb .inventory-thumb-mark {
+      position: relative;
+      z-index: 1;
     }
 
     .inventory-thumb .ball-preview {
@@ -5091,6 +5220,34 @@
       color: #EEE;
       margin-top: 3px;
     }
+
+    .inventory-card-traits {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      min-height: 16px;
+    }
+
+    .trait-badge,
+    .condition-token {
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 2px 5px;
+    }
+
+    .condition-token {
+      border: 0;
+      padding: 0;
+    }
+
+    .condition-token.vintage { color: #4C9DFF; }
+    .condition-token.genuine { color: #53D769; }
+    .condition-token.haunted { color: #4B0D69; }
 
     .inventory-date-line {
       color: #888;
@@ -5181,7 +5338,12 @@
 
     .inventory-inspect-stage {
       align-items: center;
-      background: radial-gradient(circle at center, #242424, #050505 72%);
+      --preview-wood-a: #7A3F19;
+      --preview-wood-b: #3D1B0C;
+      background:
+        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
+        radial-gradient(circle at 12% 20%, rgba(255, 214, 138, .22), transparent 18%),
+        linear-gradient(135deg, var(--preview-wood-a), #A55E25 20%, var(--preview-wood-b) 54%, #2B1108);
       border: 1px solid #333;
       border-radius: 8px;
       display: flex;
@@ -5192,11 +5354,25 @@
       position: relative;
     }
 
+    .inventory-inspect-stage::before {
+      background:
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .13), transparent 22%),
+        radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .14), transparent 32%),
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
+        var(--preview-felt, #176B3A);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 10px;
+      box-shadow: inset 0 0 14px rgba(0,0,0,.32);
+      content: '';
+      inset: 18px 26px;
+      position: absolute;
+    }
+
     .inventory-inspect-stage.ball-stage {
       background:
-        radial-gradient(circle at 28% 22%, rgba(255,255,255,.12), transparent 25%),
-        repeating-linear-gradient(32deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
-        var(--preview-felt, #176B3A);
+        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
+        linear-gradient(135deg, var(--preview-wood-a), var(--preview-wood-b));
     }
 
     .inventory-inspect-stage .inspection-item-icon {
@@ -5212,7 +5388,9 @@
     .inventory-inspect-stage .ball-preview {
       height: 84px;
       margin: 0;
+      position: relative;
       width: 84px;
+      z-index: 2;
     }
 
     .inventory-inspect-stage.ball-stage .ball-preview {
@@ -5225,8 +5403,8 @@
 
     .inventory-inspect-stage.trail-stage {
       background:
-        radial-gradient(circle at 72% 36%, rgba(255,255,255,.16), transparent 26%),
-        linear-gradient(135deg, var(--preview-felt, #176B3A), #050505);
+        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
+        linear-gradient(135deg, var(--preview-wood-a), var(--preview-wood-b));
     }
 
     .inventory-inspect-stage.trail-stage::before {
@@ -5242,6 +5420,7 @@
       position: absolute;
       transform: rotate(-14deg);
       width: 175px;
+      z-index: 2;
     }
 
     .inventory-inspect-stage.trail-stage::after {
@@ -5253,6 +5432,7 @@
       height: 22px;
       position: absolute;
       width: 22px;
+      z-index: 3;
     }
 
     .inventory-inspect-stage.utility-stage .ball-preview {
@@ -5271,17 +5451,6 @@
       50% { transform: scale(1.04); }
     }
 
-    .inventory-inspect-stage.cue-stage::before,
-    .inventory-inspect-stage.felt-stage::before {
-      background: var(--preview-felt, #176B3A);
-      border: 8px solid #3A1C0A;
-      border-radius: 18px;
-      content: '';
-      height: 76px;
-      position: absolute;
-      width: 190px;
-    }
-
     .inventory-inspect-stage.cue-stage::after {
       background: linear-gradient(90deg, #E8D2A8 0 8%, var(--cue-color, #9A5D2B) 8% 82%, #24160C 82%);
       border-radius: 4px;
@@ -5291,23 +5460,16 @@
       position: absolute;
       transform: rotate(-21deg);
       width: 210px;
+      z-index: 2;
     }
 
-    .inventory-inspect-stage.felt-stage.roulette::after {
-      border: 9px dotted #EEE;
-      border-radius: 50%;
-      content: '';
-      height: 48px;
+    .inventory-inspect-stage.felt-stage::after {
+      color: var(--table-mark, rgba(255, 215, 0, .38));
+      content: "\26A1";
+      font: 800 76px/1 Questrial, Arial, sans-serif;
       position: absolute;
-      width: 48px;
-    }
-
-    .inventory-inspect-stage.felt-stage.pachinko::after {
-      color: rgba(255, 255, 255, .75);
-      content: '.  .  .  .  .\A  .  .  .  .\A.  .  .  .  .';
-      font: 24px/22px monospace;
-      position: absolute;
-      white-space: pre;
+      text-shadow: 0 2px 8px rgba(0,0,0,.28);
+      z-index: 2;
     }
 
     .trade-up-bar[hidden] { display: none; }
@@ -5347,6 +5509,11 @@
     body.omerta-light-mode .inventory-grid-line { color: #555; }
     body.omerta-light-mode .inventory-condition { color: #111; }
     body.omerta-light-mode .inventory-date-line { color: #66756A; }
+    body.omerta-light-mode .inventory-thumb {
+      --thumb-bg: #F8FFF8;
+      border-color: rgba(47, 143, 70, .28);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.74);
+    }
 
     @media (hover: hover) and (pointer: fine) {
       .inventory-card:hover .inventory-hover-preview,
@@ -5938,13 +6105,25 @@
     }
 
     .quality-badge.genuine {
-      color: #D9A514;
-      background: rgba(217, 165, 20, .1);
+      color: #53D769;
+      background: rgba(83, 215, 105, .1);
     }
 
     .quality-badge.vintage {
-      color: #A78BFA;
-      background: rgba(167, 139, 250, .1);
+      color: #4C9DFF;
+      background: rgba(76, 157, 255, .1);
+    }
+
+    .quality-badge.haunted {
+      color: #4B0D69;
+      background: rgba(75, 13, 105, .13);
+    }
+
+    .quality-badge.repaired,
+    .quality-badge.coupon,
+    .quality-badge.utility {
+      color: #B8F7D4;
+      background: rgba(110, 231, 183, .1);
     }
 
     #pachinkoPanel .pachinko-cosmetic-controls {
@@ -6019,7 +6198,7 @@
       <button type="button" class="tab active" id="tabNavigation" role="tab" aria-selected="true">🔎<span>Navigation</span></button>
       <button type="button" class="tab" id="tabGames" role="tab" aria-selected="false">🎮<span>Games</span></button>
       <button type="button" class="tab" id="tabProfiles" role="tab" aria-selected="false">
-        <img class="b1-tab-icon" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png" onerror="this.style.display='none';"><span>Profiles</span>
+        <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none';"><span>Profiles</span>
       </button>
       <button type="button" class="tab" id="tabMarket" role="tab" aria-selected="false">🛒<span>Market</span></button>
       <button type="button" class="tab" id="tabInventory" role="tab" aria-selected="false">📦<span>Inventory</span></button>
@@ -6088,9 +6267,9 @@
               <a href="https://legacy.edan.gg/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://legacy.edan.gg/images/logo-normal.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">edan.gg</span>
+                    <span class="item-favicon ak47-icon" aria-label="Royalty-free AK rifle mark"></span><span class="item-name">edan.gg</span>
                   </div>
-                  <span class="item-status">Active</span>
+                  <span class="item-status inactive">Former</span>
                 </div>
                 <div class="item-hover-url">https://legacy.edan.gg/</div>
               </a>
@@ -6121,6 +6300,42 @@
                 </div>
                 <div class="item-hover-url">https://xplay.gg/ref/mobs2r/</div>
               </a>
+              <a href="https://overwolf.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://overwolf.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">OW</span><span class="item-name">overwolf.com</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://overwolf.com/</div>
+              </a>
+              <a href="https://excorp.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://excorp.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EX</span><span class="item-name">excorp.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://excorp.gg/</div>
+              </a>
+              <a href="https://cs.money/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://cs.money/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CS</span><span class="item-name">cs.money</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://cs.money/</div>
+              </a>
+              <a href="https://scope.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://scope.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SC</span><span class="item-name">scope.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://scope.gg/</div>
+              </a>
             </div>
           </div>
 
@@ -6130,11 +6345,29 @@
               <a href="https://cbox.ws/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📦</span><span class="item-name">cbox.ws</span>
+                    <img class="item-favicon" src="https://cbox.ws/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📦</span><span class="item-name">cbox.ws</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://cbox.ws/</div>
+              </a>
+              <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">IMG</span><span class="item-name">guns.lol</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://guns.lol/</div>
+              </a>
+              <a href="https://gravatar.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://gravatar.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">AV</span><span class="item-name">gravatar.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://gravatar.com/</div>
               </a>
               <a href="https://hover.com/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -6207,6 +6440,132 @@
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://steampowered.com/</div>
+              </a>
+              <a href="https://steamcommunity.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://steamcommunity.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ST</span><span class="item-name">steamcommunity.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://steamcommunity.com/</div>
+              </a>
+              <a href="https://discord.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://discord.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">DC</span><span class="item-name">discord.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://discord.com/</div>
+              </a>
+              <a href="https://www.google.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GO</span><span class="item-name">google.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.google.com/</div>
+              </a>
+              <a href="https://www.reddit.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RD</span><span class="item-name">reddit.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.reddit.com/</div>
+              </a>
+              <a href="https://www.xbox.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.xbox.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">XB</span><span class="item-name">xbox.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.xbox.com/</div>
+              </a>
+              <a href="https://www.epicgames.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.epicgames.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EP</span><span class="item-name">epicgames.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.epicgames.com/</div>
+              </a>
+              <a href="https://www.playstation.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.playstation.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PS</span><span class="item-name">playstation.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.playstation.com/</div>
+              </a>
+              <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://cdnjs.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">JS</span><span class="item-name">cdnjs.cloudflare.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
+              </a>
+              <a href="https://fonts.googleapis.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GF</span><span class="item-name">fonts.googleapis.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://fonts.googleapis.com/</div>
+              </a>
+              <a href="https://chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://chaster.app/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CH</span><span class="item-name">chaster.app</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://chaster.app/</div>
+              </a>
+              <a href="https://api.chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://chaster.app/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">api.chaster.app</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://api.chaster.app/</div>
+              </a>
+              <a href="https://e621.net/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://e621.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">E6</span><span class="item-name">e621.net</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://e621.net/</div>
+              </a>
+              <a href="https://www.lovense.com/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.lovense.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">LV</span><span class="item-name">lovense.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.lovense.com/</div>
+              </a>
+              <a href="https://pishock.com/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://pishock.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PI</span><span class="item-name">pishock.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://pishock.com/</div>
               </a>
             </div>
           </div>
@@ -7895,7 +8254,7 @@
         <!-- Profiles Tab -->
         <div id="profilesView" style="display: none;">
           <div class="profile-section">
-            <div class="profile-header"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> Players
+            <div class="profile-header"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> Players
             </div>
             <div class="profile-content">
               <div id="globalStatsInside"
@@ -7905,7 +8264,7 @@
                   <div><span style="color: #44FF00;">🪙<span id="globalCoinCountInside">0</span></span>
                   </div>
                   <div>
-                    <span style="color: #FFD700;"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> <span id="globalB1CountInside">0</span></span>
+                    <span style="color: #FFD700;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> <span id="globalB1CountInside">0</span></span>
                   </div>
                 </div>
               </div>
@@ -8008,8 +8367,8 @@
                     <input id="auctionSearch" class="setting-input" type="search" placeholder="Search item or ID">
                     <select id="auctionTypeFilter" class="filter-select"><option value="all">All types</option><option value="ball">Balls</option><option value="cue">Cues</option><option value="cue_ball">Cue balls</option><option value="felt">Felts</option><option value="trail">Trails</option></select>
                     <select id="auctionRarityFilter" class="filter-select"><option value="all">All rarities</option></select>
-                    <select id="auctionQualityFilter" class="filter-select"><option value="all">All qualities</option><option value="standard">Standard</option><option value="genuine">Genuine</option><option value="vintage">Vintage</option></select>
-                    <select id="auctionConditionFilter" class="filter-select"><option value="all">All conditions</option><option>Unbreakable</option><option>Vintage</option><option>Factory New</option><option>Refurbished</option><option>Minimal Wear</option><option>Field Tested</option><option>Well Worn</option><option>Battle Scarred</option><option>Broken</option></select>
+                    <select id="auctionQualityFilter" class="filter-select"><option value="all">All qualities</option><option value="standard">Standard</option><option value="genuine">Genuine</option><option value="vintage">Vintage</option><option value="haunted">Haunted</option></select>
+                    <select id="auctionConditionFilter" class="filter-select"><option value="all">All conditions</option><option>Factory New</option><option>Refurbished</option><option>Minimal Wear</option><option>Field Tested</option><option>Well Worn</option><option>Battle Scarred</option><option>Broken</option></select>
                     <input id="auctionMinFloat" class="setting-input" type="number" min="0" max="1" step="0.00001" placeholder="Min float">
                     <input id="auctionMaxFloat" class="setting-input" type="number" min="0" max="1" step="0.00001" placeholder="Max float">
                     <select id="auctionSort" class="filter-select"><option value="recent">Newest</option><option value="price-low">Price: low</option><option value="price-high">Price: high</option><option value="float-low">Float: low</option><option value="float-high">Float: high</option></select>
@@ -8255,9 +8614,9 @@
       <div class="spin-actions">
         <button id="spinButton" class="spin-btn">SPIN THE WHEEL!</button>
         <button id="nightSpinButton" class="spin-btn spin-btn-night">NIGHTLY SPIN</button>
+        <button id="testSpinButton" class="spin-close">Test Spin</button>
+        <button id="closeSpinModal" class="spin-close">Close</button>
       </div>
-      <button id="testSpinButton" class="spin-close" style="margin-bottom:8px;">Test Spin</button>
-      <button id="closeSpinModal" class="spin-close">Close</button>
     </div>
   </div>
 
@@ -8385,10 +8744,10 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Vanity URL</div>
-              <div class="setting-description">Claim a clean profile link like /mobs2r.</div>
+              <div class="setting-description">Creates vanity profile links. Must contain 3 characters, one letter, one number, &amp; be unique!</div>
             </div>
             <div class="setting-control">
-              <input type="text" id="vanityUrlInput" class="setting-input" placeholder="mobs2r" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <input type="text" id="vanityUrlInput" class="setting-input" placeholder="Vanity ID" autocomplete="off" autocapitalize="off" spellcheck="false">
             </div>
           </div>
           <div class="setting-row">
@@ -8426,7 +8785,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Hide From Leaderboards</div>
-              <div class="setting-description">Remove your balance and :B1: score from public ranking lists.</div>
+              <div class="setting-description">Remove your balance and B1 score from public ranking lists.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="hideFromLeaderboard" class="setting-checkbox">
@@ -9177,6 +9536,13 @@
       return canViewAdultContent() ? '?adult=true' : '';
     }
 
+    function updateDirectoryDependencies() {
+      const showAdult = canViewAdultContent();
+      document.querySelectorAll('[data-adult-dependency]').forEach(row => {
+        row.hidden = !showAdult;
+      });
+    }
+
     function saveSettingsToLocal() {
       localStorage.setItem('omerta_settings', JSON.stringify(settingsForPersistence()));
     }
@@ -9239,6 +9605,7 @@
     }
 
     function refreshAdultContentUI() {
+      updateDirectoryDependencies();
       if (typeof window.refreshFurryCensorship === 'function') {
         window.refreshFurryCensorship();
       }
@@ -9261,6 +9628,7 @@
         el.classList.toggle('blocked', !!userSettings.adultBlocked && !isAdult);
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
+      updateDirectoryDependencies();
       if (document.getElementById('settingsModal')?.classList.contains('active')) {
         updateSteamUI();
       } else {
@@ -9701,6 +10069,10 @@
 
     const SPINNER_RARES = [
       { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'coinBooster', name: 'Coin Booster', type: 'utility', price: 0, color: '#FFD166', symbol: 'x2', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'cueWax', name: 'Cue Wax', type: 'utility', price: 0, color: '#F6E7B8', symbol: 'CW', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'feltBrush', name: 'Felt Brush', type: 'utility', price: 0, color: '#7DD3A8', symbol: 'FB', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'safetyChalk', name: 'Safety Chalk', type: 'utility', price: 0, color: '#93C5FD', symbol: 'SC', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
       { id: 'eyeball', name: 'Iris Ball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true },
       { id: 'prismatic8', name: 'Prismatic 8 Ball', type: 'ball', price: 0, color: '#101010', symbol: '8', pool: true, rarity: 'Shiny', spinnerOnly: true, prismatic: true, animated: true },
@@ -9813,6 +10185,7 @@
       Freaky: { color: '#64FF64', chance: '2% Night' },
       Xenium: { color: '#FF9632', chance: '1.5% Night' },
       Twilight: { color: '#FF64FF', chance: '0.5% Night' },
+      Utility: { color: '#6EE7B7', chance: 'Consumable' },
       Null: { color: '#646464', chance: '0%' }
     };
 
@@ -9940,10 +10313,10 @@
 
     function getLocalInventory() {
       const defaults = [
-        { id: DEFAULT_LOADOUT.ball, qty: 1, status: 'active', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
-        { id: DEFAULT_LOADOUT.cue, qty: 1, status: 'active', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
-        { id: DEFAULT_LOADOUT.cueBall, qty: 1, status: 'active', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
-        { id: DEFAULT_LOADOUT.felt, qty: 1, status: 'active', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 }
+        { id: DEFAULT_LOADOUT.ball, qty: 1, status: 'active', source: 'default', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.cue, qty: 1, status: 'active', source: 'default', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.cueBall, qty: 1, status: 'active', source: 'default', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
+        { id: DEFAULT_LOADOUT.felt, qty: 1, status: 'active', source: 'default', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 }
       ];
       if (currentUser && Array.isArray(serverInventoryCache)) {
         const rows = serverInventoryCache
@@ -9953,6 +10326,7 @@
             instanceId: item.instanceId || item.instance_id || null,
             qty: item.qty || item.quantity || 1,
             status: item.status || 'active',
+            source: item.source || 'legacy',
             wearFloat: Math.max(0, Math.min(1, Number(item.wearFloat ?? item.wear_float) || 0)),
             acquisitionFloat: item.acquisitionFloat ?? item.acquisition_float ?? null,
             wearClass: item.wearClass || item.wear_class || 'vintage',
@@ -9982,6 +10356,7 @@
         instanceId: item.instanceId || null,
         qty: item.qty || 1,
         status: item.status || 'active',
+        source: item.source || 'legacy',
         wearFloat: Number(item.wearFloat) || 0,
         acquisitionFloat: item.acquisitionFloat ?? null,
         wearClass: item.wearClass || 'vintage',
@@ -10037,6 +10412,7 @@
           instanceId: row.instance_id || row.instanceId || null,
           qty: row.quantity || row.qty || 1,
           status: row.status || 'active',
+          source: row.source || 'legacy',
           wearFloat: Math.max(0, Math.min(1, Number(row.wear_float ?? row.wearFloat) || 0)),
           acquisitionFloat: row.acquisition_float ?? row.acquisitionFloat ?? null,
           wearClass: row.wear_class || row.wearClass || 'vintage',
@@ -10086,10 +10462,34 @@
       return inventoryEntryFor(id)?.wearClass || (isDefault ? 'default' : 'vintage');
     }
 
+    function qualityParts(quality = 'standard') {
+      const text = String(quality || 'standard').toLowerCase();
+      const haunted = text.includes('haunted');
+      let base = 'standard';
+      if (text.includes('default')) base = 'default';
+      else if (text.includes('vintage')) base = 'vintage';
+      else if (text.includes('genuine')) base = 'genuine';
+      return { base, haunted, permanent: base === 'vintage' || base === 'genuine' || base === 'default' };
+    }
+
+    function composeQuality(base = 'standard', haunted = false) {
+      const cleanBase = ['standard', 'genuine', 'vintage', 'default'].includes(base) ? base : 'standard';
+      if (cleanBase === 'default') return 'default';
+      return haunted ? `haunted_${cleanBase}` : cleanBase;
+    }
+
+    function isStandardWearQuality(quality = 'standard') {
+      return qualityParts(quality).base === 'standard';
+    }
+
+    function isPermanentQuality(quality = 'standard') {
+      return qualityParts(quality).permanent;
+    }
+
     function itemConditionLabel(wearFloat, wearClass = 'wear', repairCount = 0, quality = 'standard') {
-      if (quality === 'genuine') return 'Unbreakable';
+      const parts = qualityParts(quality);
       if (wearClass === 'default') return 'Default';
-      if (wearClass === 'vintage') return 'Vintage';
+      if (parts.base === 'vintage' || parts.base === 'genuine' || wearClass === 'vintage') return 'Factory New';
       if (wearClass === 'none') return 'No Wear';
       const wear = Math.max(0, Math.min(1, Number(wearFloat) || 0));
       if (wear >= 1) return 'Broken';
@@ -10128,11 +10528,17 @@
       return 'Standard Pattern';
     }
 
+    function traitBadge(label, className = '') {
+      return `<span class="quality-badge ${escapeHtml(className)}">${escapeHtml(label)}</span>`;
+    }
+
     function itemQualityBadge(entry = {}) {
-      const quality = entry.quality || entry.item_quality || 'standard';
-      if (quality === 'genuine') return '<span class="quality-badge genuine">Genuine</span>';
-      if (quality === 'vintage') return '<span class="quality-badge vintage">Vintage</span>';
-      return '';
+      const parts = qualityParts(entry.quality || entry.item_quality || 'standard');
+      const badges = [];
+      if (parts.haunted) badges.push(traitBadge('Haunted', 'haunted'));
+      if (parts.base === 'genuine') badges.push(traitBadge('Genuine', 'genuine'));
+      if (parts.base === 'vintage') badges.push(traitBadge('Vintage', 'vintage'));
+      return badges.join(' ');
     }
 
     function ballSvg(item, size = 48, paintState = null) {
@@ -10150,7 +10556,8 @@
       const hasZapMark = (item.symbol || '') === '\u26A1';
       const zapMark = (fill = '#D6A900', opacity = '.92') => `<g transform="translate(24 24) scale(.62) translate(-24 -24)"><path d="M25 8 14 26h8l-3 14 15-21h-8l4-11Z" fill="${fill}" opacity="${opacity}"/></g>`;
       if (item.id === 'repairKit' || item.type === 'utility') {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="repair-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#EFFFF7"/><stop offset=".42" stop-color="#6EE7B7"/><stop offset="1" stop-color="#12835D"/></linearGradient><linearGradient id="repair-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="repair-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#repair-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#repair-lid-${id})" stroke-width="4"/><path d="M24 26v9M19.5 30.5h9" stroke="#F8FFFB" stroke-width="4" stroke-linecap="round" filter="url(#repair-glow-${id})"/><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
+        const utilitySymbol = symbol || '+';
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="utility-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="#123A2D"/></linearGradient><linearGradient id="utility-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="utility-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#utility-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#utility-lid-${id})" stroke-width="4"/><text x="24" y="34" text-anchor="middle" font-family="Questrial, Arial" font-size="${utilitySymbol.length > 1 ? 10 : 19}" font-weight="900" fill="#F8FFFB" filter="url(#utility-glow-${id})">${utilitySymbol}</text><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
       }
       if (item.prismatic) defs.push(`<linearGradient id="p-${id}" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(${paintSeed % 360} .5 .5)"><stop offset="0" stop-color="hsl(${paintHue} 95% 54%)"/><stop offset=".25" stop-color="hsl(${(paintHue + 72) % 360} 96% 58%)"/><stop offset=".5" stop-color="hsl(${(paintHue + 144) % 360} 95% 56%)"/><stop offset=".75" stop-color="hsl(${(paintHue + 216) % 360} 95% 58%)"/><stop offset="1" stop-color="hsl(${(paintHue + 288) % 360} 95% 60%)"/></linearGradient>`);
       if (patternedFinish) defs.push(`<radialGradient id="k-${id}" cx="${18 + paintSeed % 64}%" cy="${16 + (paintSeed * 7) % 68}%" r="82%"><stop offset="0" stop-color="hsl(${paintHue} 88% 66%)"/><stop offset=".42" stop-color="${color}"/><stop offset=".72" stop-color="hsl(${(paintHue + 165) % 360} 82% 42%)"/><stop offset="1" stop-color="#090711"/></radialGradient>`);
@@ -10162,7 +10569,8 @@
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="cue-${id}" cx="32%" cy="28%" r="72%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".54" stop-color="${color}"/><stop offset="1" stop-color="#D8D2C4"/></radialGradient></defs><circle cx="24" cy="24" r="22" fill="url(#cue-${id})"/><circle cx="16" cy="15" r="7" fill="#fff" opacity=".42"/>${mark}<circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".18"/></svg>`;
       }
       if (item.type === 'felt') {
-        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="10" width="38" height="28" rx="4" fill="#2B1B13"/><rect x="9" y="14" width="30" height="20" rx="2" fill="${item.felt || color}"/><path d="M25 17 19 27h5l-2 7 8-11h-5l2-6Z" fill="#FFD700" opacity=".55"/><circle cx="10" cy="15" r="3" fill="#050505"/><circle cx="38" cy="15" r="3" fill="#050505"/><circle cx="10" cy="33" r="3" fill="#050505"/><circle cx="38" cy="33" r="3" fill="#050505"/></svg>`;
+        const wood = poolFeltWoodById(item.id);
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="felt-wood-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${wood.a}"/><stop offset=".55" stop-color="${wood.b}"/><stop offset="1" stop-color="#1A0D08"/></linearGradient></defs><rect x="5" y="10" width="38" height="28" rx="4" fill="url(#felt-wood-${id})"/><rect x="9" y="14" width="30" height="20" rx="2" fill="${item.felt || color}"/><path d="M25 17 19 27h5l-2 7 8-11h-5l2-6Z" fill="#FFD700" opacity=".58"/></svg>`;
       }
       if (item.type === 'cue') {
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="27" width="34" height="5" rx="2.5" transform="rotate(-30 23 29.5)" fill="${color}"/><rect x="10" y="26" width="8" height="7" rx="2" transform="rotate(-30 14 29.5)" fill="#F6E7B8"/><rect x="35" y="26" width="6" height="7" rx="2" transform="rotate(-30 38 29.5)" fill="#111"/><circle cx="12" cy="36" r="7" fill="${color}" opacity=".25"/></svg>`;
@@ -10349,8 +10757,38 @@
       return new Date(Date.UTC(year, month - 1, day, hour + 6));
     }
 
+    const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
+    const FULL_MOON_REFERENCE_UTC = Date.UTC(2000, 0, 21, 4, 40, 0);
+    const SYNODIC_MONTH_DAYS = 29.530588853;
+
+    function isNightShopItem(item) {
+      return !!item && (item.nightShopOnly === true || NIGHT_SHOP_RARITIES.has(item.rarity));
+    }
+
+    function isApproxFullMoonDate(parts) {
+      const localNoonUtc = reginaUtcDate(parts.year, parts.month, parts.day, 12).getTime();
+      const days = (localNoonUtc - FULL_MOON_REFERENCE_UTC) / 86400000;
+      const phase = ((days % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS;
+      const distance = Math.min(phase, SYNODIC_MONTH_DAYS - phase);
+      return distance <= 0.75;
+    }
+
+    function shopEventState(now = new Date()) {
+      const parts = reginaNowParts(now);
+      const halloweenWeek = parts.month === 10 && parts.day >= 25 && parts.day <= 31;
+      const halloweenDay = parts.month === 10 && parts.day === 31;
+      const fullMoon = isApproxFullMoonDate(parts);
+      return {
+        fullMoon,
+        halloweenWeek,
+        halloweenDay,
+        fullMoonEvent: fullMoon || halloweenWeek
+      };
+    }
+
     function shopRotation(now = new Date()) {
       const p = reginaNowParts(now);
+      const events = shopEventState(now);
       const dayStart = reginaUtcDate(p.year, p.month, p.day, 8);
       const nightStart = reginaUtcDate(p.year, p.month, p.day, 20);
       const minutes = p.hour * 60 + p.minute;
@@ -10374,7 +10812,13 @@
         nightlyStart,
         nightlyEnd,
         weeklyStart,
-        weeklyEnd: new Date(weeklyStart.getTime() + 7 * 86400000)
+        weeklyEnd: new Date(weeklyStart.getTime() + 7 * 86400000),
+        ...events,
+        showDaily: mode === 'daily' || events.fullMoonEvent,
+        showNightly: mode === 'nightly' || events.fullMoonEvent,
+        hauntedDaily: mode === 'daily' && events.halloweenDay,
+        hauntedNightly: events.fullMoonEvent,
+        hauntedWeekly: events.halloweenWeek
       };
     }
 
@@ -10400,20 +10844,29 @@
 
     function rotatingShopItems() {
       const rotation = shopRotation();
-      const shopPool = BALL_CATALOG.filter(item =>
+      const canSell = item =>
         isStoreVisibleItem(item)
         && !isCryptoDonationItem(item)
         && item.price > 0
         && item.marketable !== false
+        && item.tradable !== false;
+      const dailyPool = BALL_CATALOG.filter(item =>
+        canSell(item)
+        && !item.nightOnly
+        && !isNightShopItem(item)
         && !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity)
       );
+      const nightlySpecialPool = BALL_CATALOG.filter(item => canSell(item) && isNightShopItem(item));
+      const nightlyGeneralPool = dailyPool.filter(item => !nightlySpecialPool.some(special => special.id === item.id));
+      const nightlyPool = [...nightlySpecialPool, ...nightlyGeneralPool];
+      const weeklyPool = dailyPool.filter(item => !item.nightOnly && !isNightShopItem(item));
       const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
       const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
       const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-      const daily = seededShuffle(shopPool, dailySeed).slice(0, 5).map(shopMarketSnapshot);
-      const nightly = seededShuffle(shopPool.filter(item => !daily.some(active => active.id === item.id)), nightlySeed).slice(0, 4).map(shopMarketSnapshot);
+      const daily = seededShuffle(dailyPool, dailySeed).slice(0, 8).map(shopMarketSnapshot);
+      const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(active => active.id === item.id)), nightlySeed).slice(0, 10).map(shopMarketSnapshot);
       const reserved = new Set([...daily, ...nightly].map(item => item.id));
-      const weekly = seededShuffle(shopPool.filter(item => !reserved.has(item.id)), weeklySeed).slice(0, 4).map(shopMarketSnapshot);
+      const weekly = seededShuffle(weeklyPool.filter(item => !reserved.has(item.id)), weeklySeed).slice(0, 8).map(shopMarketSnapshot);
       const featured = rotation.mode === 'nightly' ? nightly : daily;
       return {
         ...rotation,
@@ -10427,7 +10880,7 @@
         items: [...daily, ...nightly, ...weekly],
         nextFeaturedRefreshAt: rotation.featuredEnd,
         nextDailyRefreshAt: rotation.displayDailyEnd,
-        nextNightlyRefreshAt: rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart,
+        nextNightlyRefreshAt: rotation.showNightly ? rotation.nightlyEnd : rotation.nightlyStart,
         nextWeeklyRefreshAt: rotation.weeklyEnd
       };
     }
@@ -10449,7 +10902,7 @@
         cue: 'Pool cue-stick cosmetic',
         cue_ball: 'Pool cue-ball cosmetic',
         felt: 'Unified Pool/Roulette felt',
-        utility: 'Arcade repair consumable'
+        utility: 'Arcade consumable'
       }[item.type] || 'Arcade cosmetic';
     }
 
@@ -10460,7 +10913,7 @@
         trail: 'Shared Pachinko/Pool trail',
         cue: 'Pool cue slot',
         felt: 'Pool/Roulette felt slot',
-        utility: 'Repairs one worn Arcade item'
+        utility: 'Consumable Arcade utility'
       }[item.type] || marketItemRole(item);
     }
 
@@ -10471,8 +10924,34 @@
         trail: 'Trail',
         cue: 'Pool Cue',
         felt: 'Table Felt',
-        utility: 'Repair Kit'
+        utility: 'Utility'
       }[item.type] || 'Arcade Item';
+    }
+
+    function sourceTraitLabel(source = '') {
+      const clean = String(source || '').toLowerCase();
+      if (clean.startsWith('promo:')) return ['Coupon', 'coupon'];
+      if (clean.includes('trade_up')) return ['Trade-Up', 'utility'];
+      if (clean.includes('arcade_shop') || clean.includes('shop_purchase')) return ['Market Minted', 'utility'];
+      if (clean.includes('night_spin')) return ['Night Drop', 'haunted'];
+      if (clean.includes('day_spin')) return ['Daily Drop', 'utility'];
+      if (clean.includes('pachinko')) return ['Arcade Drop', 'utility'];
+      return null;
+    }
+
+    function inventoryTraitBadges(item, entry = {}, options = {}) {
+      const badges = [];
+      if (item?.rarity && item.rarity !== 'Null') badges.push(rarityBadge(item));
+      const quality = itemQualityBadge(entry);
+      if (quality) badges.push(quality);
+      if (Number(entry.repairCount || entry.repair_count) > 0) badges.push(traitBadge('Repaired', 'repaired'));
+      const sourceTrait = sourceTraitLabel(entry.source);
+      if (sourceTrait) badges.push(traitBadge(sourceTrait[0], sourceTrait[1]));
+      if (item?.type === 'utility') badges.push(traitBadge('Consumable', 'utility'));
+      const pattern = paintPatternLabel(item, entry);
+      if (pattern && !options.compact) badges.push(traitBadge(pattern, 'utility'));
+      if (entry.acquisitionSeason && String(entry.acquisitionSeason).toLowerCase().includes('season 0')) badges.push(traitBadge('Season 0', 'utility'));
+      return badges.join(' ');
     }
 
     function inventoryDisplayName(item = {}) {
@@ -10493,34 +10972,58 @@
       return 'Arcade';
     }
 
-    function inventoryConditionPercent(wearClass, wearFloat) {
+    function inventoryConditionPercent(wearClass, wearFloat, entry = {}) {
+      const parts = qualityParts(entry.quality || entry.item_quality || 'standard');
+      if (parts.base === 'vintage') return '%V';
+      if (parts.base === 'genuine') return '%G';
       if (wearClass !== 'wear') return '';
       const percent = Math.max(0, Math.min(100, Math.round((1 - Math.max(0, Math.min(1, Number(wearFloat) || 0))) * 100)));
       return `${percent}%`;
     }
 
-    function inventoryConditionLine(condition, wearClass, wearFloat) {
-      const percent = inventoryConditionPercent(wearClass, wearFloat);
-      return `${condition}${percent ? ` ${percent}` : ''}`;
+    function conditionTokenClass(entry = {}) {
+      const parts = qualityParts(entry.quality || entry.item_quality || 'standard');
+      if (parts.base === 'vintage') return 'vintage';
+      if (parts.base === 'genuine') return 'genuine';
+      if (parts.haunted) return 'haunted';
+      return '';
+    }
+
+    function inventoryConditionLine(condition, wearClass, wearFloat, entry = {}) {
+      const percent = inventoryConditionPercent(wearClass, wearFloat, entry);
+      return `${condition}${percent ? ` (${percent})` : ''}`;
+    }
+
+    function inventoryConditionLineHtml(condition, wearClass, wearFloat, entry = {}) {
+      const percent = inventoryConditionPercent(wearClass, wearFloat, entry);
+      if (!percent) return escapeHtml(condition);
+      const className = conditionTokenClass(entry);
+      return `${escapeHtml(condition)} <span class="condition-token ${escapeHtml(className)}">(${escapeHtml(percent)})</span>`;
     }
 
     function inventoryThumbnailHtml(item, entry = {}) {
-      return `<span class="inventory-thumb">${renderBallPreview(item, entry)}</span>`;
+      const feltItem = item.type === 'felt' ? item : getEquippedFeltItem();
+      const felt = safePreviewColor(feltItem.felt || feltItem.color, '#176B3A');
+      const wood = item.type === 'felt' ? poolFeltWoodById(item.id) : poolFeltWoodById(getEquippedFeltId());
+      return `<span class="inventory-thumb" style="--thumb-felt:${felt};--thumb-wood-a:${wood.a};--thumb-wood-b:${wood.b}">${renderBallPreview(item, entry)}</span>`;
     }
 
     function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat) {
       const stateText = entry.status && entry.status !== 'active' ? ` ${entry.status}` : '';
       return `${inventoryThumbnailHtml(item, entry)}
         <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</span>
+        <span class="inventory-card-traits">${inventoryTraitBadges(item, entry, { compact: true })}</span>
         <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
         <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
-        <span class="inventory-condition">${escapeHtml(inventoryConditionLine(condition, wearClass, wearFloat))}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>
+        <span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>
         <span class="inventory-grid-line inventory-date-line">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</span>`;
     }
 
     function inventoryNameColor(item, entry = {}) {
-      if (entry.quality === 'vintage') return '#4C9DFF';
-      if (entry.quality === 'genuine') return '#53D769';
+      const parts = qualityParts(entry.quality || entry.item_quality || 'standard');
+      if (parts.base === 'vintage') return '#4C9DFF';
+      if (parts.base === 'genuine') return '#53D769';
+      if (parts.haunted) return '#7B2EA3';
       return (RARITY_INFO[item.rarity] || RARITY_INFO.Common).color;
     }
 
@@ -10534,27 +11037,29 @@
       const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
       const equippedFeltItem = getCatalogItem(getEquippedFeltId());
       const equippedFeltColor = safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#176B3A');
+      const previewWood = item.type === 'felt' ? poolFeltWoodById(item.id) : poolFeltWoodById(getEquippedFeltId());
+      const stageVars = `--preview-wood-a:${previewWood.a};--preview-wood-b:${previewWood.b}`;
       let stage = `<div class="inventory-inspect-stage">${renderBallPreview(item, entry)}</div>`;
       if (item.type === 'ball' || item.type === 'cue_ball') {
-        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor}">${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${renderBallPreview(item, entry)}</div>`;
       } else if (item.type === 'trail') {
         const bands = trailPalette(item.trail || 'smoke');
         const trailColor = safePreviewColor(bands[0] || item.color, '#FFD700');
         const trailColor2 = safePreviewColor(bands[1] || bands[0] || '#FFFFFF', '#FFFFFF');
-        stage = `<div class="inventory-inspect-stage trail-stage" style="--preview-felt:${equippedFeltColor};--trail-color:${trailColor};--trail-color-2:${trailColor2}"></div>`;
+        stage = `<div class="inventory-inspect-stage trail-stage" style="--preview-felt:${equippedFeltColor};--trail-color:${trailColor};--trail-color-2:${trailColor2};${stageVars}"></div>`;
       } else if (item.type === 'cue') {
-        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}"></div>`;
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor};${stageVars}"></div>`;
       } else if (item.type === 'felt') {
-        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor}"></div>`;
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)};${stageVars}"></div>`;
       } else if (item.type === 'utility') {
-        stage = `<div class="inventory-inspect-stage utility-stage">${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       return `<div class="inventory-hover-preview">
         ${stage}
         <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</div>
-        <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${escapeHtml(inventoryConditionLine(condition, wearClass, wearFloat))}</div>
-        <div class="inventory-tags">${rarityBadge(item)} ${itemQualityBadge(entry)}</div>
+        <div class="inventory-tags">${inventoryTraitBadges(item, entry)}</div>
+        <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
         ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
         <div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>
@@ -10657,6 +11162,14 @@
         weeklyItems,
         featuredItems: mode === 'nightly' ? nightlyItems : dailyItems,
         items: [...dailyItems, ...nightlyItems, ...weeklyItems],
+        showDaily: raw?.showDaily ?? fallback.showDaily,
+        showNightly: raw?.showNightly ?? fallback.showNightly,
+        fullMoonEvent: raw?.fullMoonEvent ?? fallback.fullMoonEvent,
+        halloweenWeek: raw?.halloweenWeek ?? fallback.halloweenWeek,
+        halloweenDay: raw?.halloweenDay ?? fallback.halloweenDay,
+        hauntedDaily: raw?.hauntedDaily ?? fallback.hauntedDaily,
+        hauntedNightly: raw?.hauntedNightly ?? fallback.hauntedNightly,
+        hauntedWeekly: raw?.hauntedWeekly ?? fallback.hauntedWeekly,
         nextDailyRefreshAt: raw?.nextDailyRefreshAt || fallback.nextDailyRefreshAt,
         nextNightlyRefreshAt: raw?.nextNightlyRefreshAt || fallback.nextNightlyRefreshAt,
         nextWeeklyRefreshAt: raw?.nextWeeklyRefreshAt || fallback.nextWeeklyRefreshAt
@@ -10833,25 +11346,60 @@
       </section>`;
     }
 
+    function shopCouponHtml() {
+      return `<section class="shop-section">
+        <div class="shop-section-head">
+          <div>
+            <div class="shop-section-title">Coupon Code</div>
+            <div class="item-meta">Redeem promos, coupons, and event codes from the shop.</div>
+          </div>
+          <div class="shop-section-status" id="marketCouponStatus">Ready</div>
+        </div>
+        <div class="shop-card-grid" style="grid-template-columns:minmax(0,1fr) auto;">
+          <input id="marketCouponCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter coupon code">
+          <button type="button" class="omerta-btn" id="marketCouponRedeem">Redeem</button>
+        </div>
+      </section>`;
+    }
+
     async function renderMarket() {
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
       grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Fetching Daily and Weekly rotations.</div></div>';
       const shopRotationData = await loadArcadeShopSnapshot();
-      grid.innerHTML = `<div class="shop-rotations">
-        ${shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
-          status: 'Daily rotation',
-          detail: 'Vendor purchases mint Factory New with a random paint index and seed; rare Genuine mints never wear',
+      const eventNote = shopRotationData.fullMoonEvent
+        ? (shopRotationData.halloweenWeek ? 'Halloween haunting active' : 'Full Moon haunting active')
+        : '';
+      const sections = [shopCouponHtml()];
+      if (shopRotationData.showDaily) sections.push(shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
+          status: shopRotationData.hauntedDaily ? 'Daily rotation - Haunted' : 'Daily rotation',
+          detail: shopRotationData.hauntedDaily
+            ? 'Halloween Day daily purchases mint with Haunted durability'
+            : 'Vendor purchases mint Factory New with a random paint index and seed; rare Genuine mints never wear',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextDailyRefreshAt
-        })}
-        ${shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
-          status: 'Weekly rotation',
-          detail: 'Featured vendor cosmetics mint Factory New with their own paint index and seed',
+        }));
+      if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly Items', shopRotationData.nightlyItems || [], {
+          status: shopRotationData.hauntedNightly ? 'Nightly rotation - Haunted' : 'Nightly rotation',
+          detail: shopRotationData.hauntedNightly
+            ? `${eventNote || 'Full Moon event'} - nightly purchases gain Haunted durability`
+            : 'Night-only cosmetics and bonus vendor picks',
+          countdownLabel: shopRotationData.mode === 'nightly' ? 'Refreshes in' : 'Night closes in',
+          refreshAt: shopRotationData.nextNightlyRefreshAt
+        }));
+      sections.push(shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
+          status: shopRotationData.hauntedWeekly ? 'Weekly rotation - Haunted' : 'Weekly rotation',
+          detail: shopRotationData.hauntedWeekly
+            ? 'Halloween week weekly purchases gain Haunted durability'
+            : 'Featured vendor cosmetics mint Factory New with their own paint index and seed',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
-        })}
-      </div>`;
+        }));
+      grid.innerHTML = `<div class="shop-rotations">${sections.join('')}</div>`;
+      document.getElementById('marketCouponRedeem')?.addEventListener('click', redeemMarketCouponCode);
+      document.getElementById('marketCouponCode')?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') redeemMarketCouponCode();
+      });
       grid.querySelectorAll('[data-market-item]').forEach(row => row.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
         const item = getCatalogItem(row.getAttribute('data-market-item'));
@@ -10884,7 +11432,7 @@
       const slots = document.getElementById('tradeUpSlots');
       const tiers = selected.map(entry => TRADE_UP_TIERS.get(getCatalogItem(entry.id).rarity));
       const sameTier = selected.length > 0 && tiers.every(tier => Number.isInteger(tier) && tier === tiers[0]);
-      const special = selected.filter(entry => ['vintage', 'genuine'].includes(entry.quality));
+      const special = selected.filter(entry => isPermanentQuality(entry.quality));
       if (button) {
         button.textContent = `Trade Up ${selected.length}/5`;
         button.disabled = selected.length !== 5 || !sameTier;
@@ -10937,9 +11485,9 @@
       const signature = document.getElementById('tradeUpSignature');
       const tiers = selected.map(entry => TRADE_UP_TIERS.get(getCatalogItem(entry.id).rarity));
       const sameTier = selected.length > 0 && tiers.every(tier => Number.isInteger(tier) && tier === tiers[0]);
-      const special = selected.filter(entry => ['vintage', 'genuine'].includes(entry.quality));
-      const allVintage = selected.length === 5 && selected.every(entry => entry.quality === 'vintage');
-      const allGenuine = selected.length === 5 && selected.every(entry => entry.quality === 'genuine');
+      const special = selected.filter(entry => isPermanentQuality(entry.quality));
+      const allVintage = selected.length === 5 && selected.every(entry => qualityParts(entry.quality).base === 'vintage');
+      const allGenuine = selected.length === 5 && selected.every(entry => qualityParts(entry.quality).base === 'genuine');
       if (button) {
         button.textContent = `Sign and Trade Up ${selected.length}/5`;
         const signatureMatches = String(signature?.value || '').trim().toLowerCase() === String(currentUser?.username || '').trim().toLowerCase();
@@ -11066,32 +11614,20 @@
         const cueItem = getCatalogItem(equippedCue);
         const cueBallItem = getCatalogItem(equippedCueBall);
         const feltItem = getCatalogItem(equippedFelt);
-        loadoutGrid.innerHTML = `
-          <div class="item-card loadout-card">
-            ${renderBallPreview(ballItem)}
-            <div class="item-name-small">Bet Ball</div>
-            <div class="item-meta">${escapeHtml(ballItem.name)}</div>
+        const loadoutState = { quality: 'default', wearClass: 'default', wearFloat: 0, paintIndex: 0, paintSeed: 0, repairCount: 0 };
+        const loadoutCard = (label, item) => `<div class="item-card inventory-card loadout-card" tabindex="0">
+          <div class="inventory-card-button">
+            ${item ? inventoryCardButtonHtml(item, loadoutState, 'Default', 'default', 0) : '<div class="inventory-thumb"><div class="ball-preview" style="background:#111;color:#777;">--</div></div><div class="inventory-skin-name">No Trail</div>'}
+            <div class="inventory-grid-line">${escapeHtml(label)}</div>
           </div>
-          <div class="item-card loadout-card">
-            ${renderBallPreview(cueBallItem)}
-            <div class="item-name-small">Pool Cue Ball</div>
-            <div class="item-meta">${escapeHtml(cueBallItem.name)}</div>
-          </div>
-          <div class="item-card loadout-card">
-            ${trailItem ? renderBallPreview(trailItem) : '<div class="ball-preview" style="background:#111;color:#777;">--</div>'}
-            <div class="item-name-small">Shared Trail</div>
-            <div class="item-meta">${trailItem ? escapeHtml(trailItem.name) : 'No Trail'}</div>
-          </div>
-          <div class="item-card loadout-card">
-            ${renderBallPreview(cueItem)}
-            <div class="item-name-small">Pool Cue</div>
-            <div class="item-meta">${escapeHtml(cueItem.name)}</div>
-          </div>
-          <div class="item-card loadout-card">
-            ${renderBallPreview(feltItem)}
-            <div class="item-name-small">Pool/Roulette Felt</div>
-            <div class="item-meta">${escapeHtml(feltItem.name)}</div>
-          </div>`;
+        </div>`;
+        loadoutGrid.innerHTML = [
+          loadoutCard('Bet Ball', ballItem),
+          loadoutCard('Pool Cue Ball', cueBallItem),
+          loadoutCard('Shared Trail', trailItem),
+          loadoutCard('Pool Cue', cueItem),
+          loadoutCard('Pool/Roulette Felt', feltItem)
+        ].join('');
       }
       const repairKitCount = ownedQuantity('repairKit');
       grid.innerHTML = inventory.map(entry => {
@@ -11108,7 +11644,7 @@
           : betEquipped || poolEquipped;
         const wearClass = item.locked ? 'default' : item.type === 'utility' ? 'none' : entry.wearClass || 'vintage';
         const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
-        const repairable = entry.status === 'active' && entry.quality === 'standard' && wearClass === 'wear' && wearFloat >= 1;
+        const repairable = entry.status === 'active' && isStandardWearQuality(entry.quality) && wearClass === 'wear' && wearFloat >= 1;
         const broken = repairable;
         const condition = item.type === 'utility' ? 'Consumable' : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
         const pattern = paintPatternLabel(item, entry);
@@ -11116,6 +11652,11 @@
         const standardEquip = item.type === 'utility' || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
         const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}" ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
         const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
+        const utilityUse = item.type === 'utility' && item.id !== 'repairKit'
+          ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}">Use</button>`
+          : item.id === 'repairKit'
+            ? '<div class="item-meta">Use repair kits from a broken item.</div>'
+            : '';
         const tradeEligible = entry.instanceId && entry.status === 'active' && !item.locked && item.type !== 'utility' && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableQty > 0;
         const tradeSelected = tradeUpSelection.has(entry.instanceId);
         const menuKey = entry.instanceId || `default-${item.id}`;
@@ -11132,7 +11673,7 @@
             </button>
             ${inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern)}
             <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
-              ${standardEquip}${betEquip}${poolEquip}
+              ${utilityUse}${standardEquip}${betEquip}${poolEquip}
               ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Trade Up' : 'Trade Up Contract'}</button>` : ''}
               ${!item.locked && item.type !== 'utility' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
               ${feltPreviewActions}
@@ -11170,10 +11711,30 @@
       }));
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
+      grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
       installInventoryInspector();
       updateTradeUpBar();
       renderPachinkoPicker();
       renderPoolTable();
+    }
+
+    async function useInventoryUtility(itemId) {
+      if (!requireSignedIn('Inventory utilities')) return;
+      const liveSession = getActiveArcadeSession();
+      if (liveSession) return showToast(`${liveSession.label} is live. Use utilities after it finishes.`, 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/inventory/use`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ itemId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Utility use failed');
+        await refreshServerInventory({ force: true });
+        showToast(data.message || `${getCatalogItem(itemId).name} used.`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not use utility.', 'warning');
+      }
     }
 
     async function repairInventoryItem(itemId, useKit, instanceId = null) {
@@ -11226,6 +11787,20 @@
         return;
       }
       const condition = purchasedInstance ? itemConditionLabel(purchasedInstance.wearFloat, purchasedInstance.wearClass, purchasedInstance.repairCount, purchasedInstance.quality) : '';
+      const toastQuality = qualityParts(purchasedInstance?.quality || 'standard');
+      const specialPurchaseQuality = toastQuality.haunted || toastQuality.base === 'vintage';
+      if (specialPurchaseQuality) {
+        const qualityLabel = [
+          toastQuality.haunted ? 'Haunted' : '',
+          toastQuality.base === 'genuine' ? 'Genuine' : toastQuality.base === 'vintage' ? 'Vintage' : ''
+        ].filter(Boolean).join(' ');
+        showToast(`${qualityLabel ? `${qualityLabel} ` : ''}${item.name} added${condition ? ` - ${condition}` : ''}.`, 'success');
+        confettiBurst();
+        renderMarket();
+        renderInventory();
+        renderAuction();
+        return;
+      }
       showToast(`${purchasedInstance?.quality === 'genuine' ? 'Genuine ' : ''}${item.name} added${condition ? ` · ${condition}` : ''}.`, 'success');
       confettiBurst();
       renderMarket();
@@ -11488,7 +12063,9 @@
         if (filters.type !== 'all' && item.type !== filters.type) return false;
         if (filters.rarity !== 'all' && item.rarity !== filters.rarity) return false;
         if (kind === 'listing') {
-          if (filters.quality !== 'all' && (record.quality || 'standard') !== filters.quality) return false;
+          const recordQuality = qualityParts(record.quality || 'standard');
+          if (filters.quality === 'haunted' && !recordQuality.haunted) return false;
+          if (filters.quality !== 'all' && filters.quality !== 'haunted' && recordQuality.base !== filters.quality) return false;
           if (filters.condition !== 'all' && recordCondition !== filters.condition) return false;
           if (record.wearClass === 'wear' && filters.minFloat !== null && record.wearFloat < filters.minFloat) return false;
           if (record.wearClass === 'wear' && filters.maxFloat !== null && record.wearFloat > filters.maxFloat) return false;
@@ -11954,7 +12531,7 @@
               <div class="steam-user-details">
                 <div class="steam-user-name">${escapeHtml(displayName)}</div>
                 <div class="steam-user-balance">🪙 ${balance} CrabCoin</div>
-                <div class="steam-user-balance" style="font-size:10px;">:B1: ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
+                <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
                 <div class="steam-user-balance" style="font-size: 10px; color: #888;">${escapeHtml(accountIdLabel)}: ${escapeHtml(currentSteamProfileId() || currentUser.steamId)}</div>
               </div>
               <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
@@ -12302,7 +12879,7 @@
       const b1Count = Number(currentUser.b1Count || currentUser.b1_count || 0);
       statusRight.innerHTML = `
         <span class="status-user">Player <button type="button" class="status-user-btn" id="statusProfileBtn">${escapeHtml(currentUser.username || 'Steam User')}</button></span>
-        <span class="status-b1">:B1: ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
+        <span class="status-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
         <span class="status-balance"><span class="coin-icon">🪙</span> ${balance.toFixed(3)}</span>
         <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
         <button type="button" class="status-action" id="statusSpinBtn">Daily Spin</button>
@@ -12401,9 +12978,9 @@
             <div class="balance-card">
               <div class="balance-label">🦀 CrabCoin Balance</div>
               <div class="balance-amount">${(currentUser.balance || 0).toFixed(3)}</div>
-              <div class="balance-label" style="margin-top: 8px;"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> B1 Count</div>
+              <div class="balance-label" style="margin-top: 8px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> B1 Count</div>
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
-              <button type="button" class="link-cbox-btn" id="profileRefreshB1Btn" style="margin-top:10px;">Refresh :B1:</button>
+              <button type="button" class="link-cbox-btn" id="profileRefreshB1Btn" style="margin-top:10px;">Refresh B1</button>
             </div>
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
@@ -12412,7 +12989,7 @@
                 <input id="profilePromoCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter promo code">
                 <button type="button" class="omerta-btn" id="profilePromoRedeem">Redeem</button>
               </div>
-              <div class="item-meta" id="profilePromoStatus" style="margin-top:6px;">Codes can grant coins or unbreakable Genuine items.</div>
+              <div class="item-meta" id="profilePromoStatus" style="margin-top:6px;">Codes can grant coins, coupon traits, or permanent-quality items.</div>
             </div>
             ${selfProfileData ? '<div class="settings-section-title" style="margin-top:12px;">Game Stats</div>' + publicProfileStatsGrid(selfProfileData.player || currentUser, selfProfileData.stats || {}, selfProfileData.inventory || []) + '<div class="settings-section-title" style="margin-top:12px;">Owned Arcade Items</div>' + publicInventoryGrid(selfProfileData.inventory || []) : '<div class="item-card"><div class="item-name-small">Game stats unavailable.</div><div class="item-meta">Sign in with the live server to view real Arcade stats and owned items.</div></div>'}
             <div class="profile-info-row">
@@ -12580,11 +13157,11 @@
       modal?.setAttribute('aria-hidden', 'true');
     }
 
-    async function redeemProfilePromoCode() {
+    async function redeemPromoCodeFrom(inputId, statusId, buttonId, options = {}) {
       if (!requireSignedIn('promo codes')) return;
-      const input = document.getElementById('profilePromoCode');
-      const status = document.getElementById('profilePromoStatus');
-      const button = document.getElementById('profilePromoRedeem');
+      const input = document.getElementById(inputId);
+      const status = document.getElementById(statusId);
+      const button = document.getElementById(buttonId);
       const code = (input?.value || '').trim().toUpperCase();
       if (!code) return showToast('Enter a promo code.', 'warning');
       if (button) button.disabled = true;
@@ -12602,13 +13179,19 @@
           currentUser.balance = Number(data.new_balance);
         }
         if (data.reward?.itemId) await refreshServerInventory({ force: true });
+        const rewardQualityParts = qualityParts(data.reward?.quality || 'genuine');
+        const qualityLabel = [
+          rewardQualityParts.haunted ? 'Haunted' : '',
+          rewardQualityParts.base === 'standard' ? '' : rewardQualityParts.base.charAt(0).toUpperCase() + rewardQualityParts.base.slice(1)
+        ].filter(Boolean).join(' ');
         const rewards = [
           Number(data.reward?.coins) > 0 ? `${Number(data.reward.coins)} coins` : '',
-          data.reward?.itemId ? `${data.reward.quantity || 1} Genuine ${getCatalogItem(data.reward.itemId).name}` : ''
+          data.reward?.itemId ? `${data.reward.quantity || 1} ${qualityLabel ? `${qualityLabel} ` : ''}${getCatalogItem(data.reward.itemId).name}` : ''
         ].filter(Boolean).join(' and ');
         showToast(`Promo redeemed: ${rewards}.`, 'success');
         confettiBurst();
-        await updateProfileUI();
+        if (options.refreshProfile !== false) await updateProfileUI();
+        if (options.refreshMarket) renderMarket();
         updateStatusBar();
       } catch (err) {
         if (status) status.textContent = err.message || 'Promo redemption failed.';
@@ -12616,6 +13199,14 @@
       } finally {
         if (button && document.body.contains(button)) button.disabled = false;
       }
+    }
+
+    async function redeemProfilePromoCode() {
+      return redeemPromoCodeFrom('profilePromoCode', 'profilePromoStatus', 'profilePromoRedeem', { refreshProfile: true });
+    }
+
+    async function redeemMarketCouponCode() {
+      return redeemPromoCodeFrom('marketCouponCode', 'marketCouponStatus', 'marketCouponRedeem', { refreshProfile: false, refreshMarket: true });
     }
 
     async function loadLeaderboard() {
@@ -12699,7 +13290,7 @@
           ${leaderboardStatsHtml(player)}
         </span>
         <span class="player-balance">&#129689; ${balance.toFixed(3)}</span>
-        <span class="player-b1"><img class="b1-emote" src="https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png"> ${b1Count}</span>
+        <span class="player-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> ${b1Count}</span>
       </div>`;
     }
 
@@ -12725,6 +13316,36 @@
       return data;
     }
 
+    async function fetchPublicProfileByUid(uid) {
+      if (!uid) throw new Error('Missing UID');
+      const token = getSessionToken();
+      const res = await fetch(`${API_BASE}/api/public/profile/uid/${encodeURIComponent(uid)}${publicAdultQuerySuffix()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Profile unavailable');
+      return data;
+    }
+
+    async function fetchPublicProfileByVanityId(id) {
+      if (!id) throw new Error('Missing vanity ID');
+      const token = getSessionToken();
+      const res = await fetch(`${API_BASE}/api/public/profile/id/${encodeURIComponent(id)}${publicAdultQuerySuffix()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Profile unavailable');
+      return data;
+    }
+
+    async function fetchPublicProfileByAnyIdentifier(identifier) {
+      const value = String(identifier || '').replace(/^@+/, '').trim();
+      if (!value) throw new Error('Missing profile id');
+      if (/^\d{17}$/.test(value)) return fetchPublicProfileData(value);
+      if (/^\d{1,10}$/.test(value)) return fetchPublicProfileByUid(value);
+      return fetchPublicProfileByVanityId(value).catch(() => fetchPublicProfileByUsername(value));
+    }
+
     function publicProfileStatsGrid(player, stats = {}, inventory = []) {
       const poolGames = Number(stats.pool_games) || 0;
       const poolWins = Number(stats.pool_wins) || 0;
@@ -12736,10 +13357,12 @@
       const joinedAt = player.joined_at || player.created_at || player.joinedAt;
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
       const bio = String(player.profile_bio || '').trim();
+      const b1Count = Number(player.b1_count ?? player.b1Count) || 0;
+      const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.01;
       const cards = [
         ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
-        [':B1:', formatProfileCoins(player.b1_count)],
+        ['__B1__', `${formatProfileCoins(b1Count)} (${formatProfileCoins(b1Bonus)}% bonus)`],
         ['Joined', joined],
         ['Pool ELO', formatProfileCoins(player.pool_elo || 1000)],
         ['Owned Items', formatProfileCoins(inventory.reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0))],
@@ -12760,8 +13383,20 @@
         ['Idler Rank', `P${Number(stats.idler_prestige) || 0} / M${Number(stats.idler_mastery) || 0}`],
         ['Arcade Winnings', `🪙 ${formatProfileCoins(stats.arcade_winnings)}`]
       ];
+      const alwaysProfileStats = new Set(['UID', 'Balance', '__B1__', 'Joined', 'Pool ELO', 'Owned Items', 'Bio']);
+      const hasUsefulProfileStat = ([label, value]) => {
+        if (alwaysProfileStats.has(label)) return true;
+        const text = String(value || '');
+        if (/^(0|0\.000|0\/0|0\/0 \(0%\)|P0 \/ M0)$/.test(text)) return false;
+        if (/^0 bets|^0 games/.test(text)) return false;
+        return /[1-9]/.test(text);
+      };
       if (bio) cards.splice(3, 0, ['Bio', bio]);
-      return `<div class="public-profile-grid">${cards.map(([label, value]) => `<div class="public-profile-stat"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(value)}</div>`).join('')}</div>`;
+      const visibleCards = cards.filter(hasUsefulProfileStat);
+      const statLabelHtml = label => label === '__B1__'
+        ? '<span class="profile-stat-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> B1</span>'
+        : escapeHtml(label);
+      return `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${escapeHtml(value)}</div>`).join('')}</div>`;
     }
 
     function publicInventoryGrid(inventory = []) {
@@ -12800,7 +13435,13 @@
       ].filter(([, id]) => id && id !== 'none');
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id]) => {
         const item = catalogItemOrRaw(id);
-        return `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(label)}</div><div class="item-meta">${escapeHtml(item.name)}</div></div>`;
+        const state = { quality: 'default', wearClass: 'default', wearFloat: 0, paintIndex: 0, paintSeed: 0, repairCount: 0 };
+        return `<div class="item-card inventory-card loadout-card" tabindex="0">
+          <div class="inventory-card-button">
+            ${inventoryCardButtonHtml(item, state, 'Default', 'default', 0)}
+            <div class="inventory-grid-line">${escapeHtml(label)}</div>
+          </div>
+        </div>`;
       }).join('')}</div>`;
     }
 
@@ -12929,7 +13570,7 @@
       try {
         profileData = player.steam_id
           ? await fetchPublicProfileData(player.steam_id)
-          : await fetchPublicProfileByUsername(player.profile_username || player.username);
+          : await fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username);
       } catch (err) {
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
         restoreScroll();
@@ -12969,7 +13610,7 @@
       panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Opening profile link.</div></div></div>';
       restoreScroll();
       try {
-        const profileData = await fetchPublicProfileByUsername(username);
+        const profileData = await fetchPublicProfileByAnyIdentifier(username);
         await openPublicProfile(profileData.player || { username });
       } catch (err) {
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
@@ -13776,6 +14417,8 @@
     let poolAim = null;
     let poolAnim = null;
     let poolScratchPlacement = false;
+    let poolCuePlacementInvalid = false;
+    let poolNeedsTableRebuild = false;
     let poolBotEnabled = false;
     let poolMode = 8;
     let poolTurn = 'player';
@@ -15603,6 +16246,32 @@
       return item.felt || item.color || '#0B6E35';
     }
 
+    function poolFeltWoodById(id) {
+      const item = poolFeltItemById(id);
+      const presets = {
+        greenFelt: ['#7A3F19', '#3D1B0C'],
+        emeraldFelt: ['#6E431E', '#2E1608'],
+        burgundyFelt: ['#6A2F18', '#351008'],
+        midnightFelt: ['#51412E', '#1B1510'],
+        onyxFelt: ['#44403A', '#151210'],
+        practiceFelt: ['#7E4D21', '#3D210D'],
+        lagoonFelt: ['#80531F', '#26331C'],
+        stormFelt: ['#5C5144', '#1E1D1C'],
+        nebulaFelt: ['#5B3927', '#1E1027'],
+        dragonFelt: ['#714015', '#2B0E08'],
+        voidFelt: ['#3D312B', '#130B13'],
+        mirrorFelt: ['#A08B68', '#4A4036'],
+        freakyFelt: ['#5C4A1B', '#173010'],
+        xeniumFelt: ['#7A3B14', '#3A1608'],
+        twilightFelt: ['#4B2C3B', '#1D102B']
+      };
+      const pair = presets[item.id] || [item.woodA, item.woodB];
+      return {
+        a: pair?.[0] || item.woodA || '#7A3F19',
+        b: pair?.[1] || item.woodB || '#3D1B0C'
+      };
+    }
+
     function colorToRgb(color) {
       const hex = String(color || '').trim();
       if (/^#[0-9a-f]{6}$/i.test(hex)) {
@@ -15658,6 +16327,9 @@
       const activeColor = poolFeltColorById(activeFeltId);
       const activeWear = activeFeltId === playerFeltId && itemWearClass(activeFeltId) === 'wear' ? itemWearFloat(activeFeltId) : 0;
       table.style.setProperty('--table-felt', activeColor);
+      const wood = poolFeltWoodById(activeFeltId);
+      table.style.setProperty('--rail-wood-a', wood.a);
+      table.style.setProperty('--rail-wood-b', wood.b);
       table.style.setProperty('--table-mark', tableZapMarkColor(activeColor));
       table.style.setProperty('--felt-scratch', String(Math.max(0, activeWear - 0.15) * 0.18));
       table.style.backgroundColor = activeColor;
@@ -15742,6 +16414,9 @@
       poolFirstHit = null;
       poolRequiredFirstHit = null;
       poolMatchOver = false;
+      poolScratchPlacement = false;
+      poolCuePlacementInvalid = false;
+      poolNeedsTableRebuild = false;
       poolBallsState = [{ id: 'cue', num: 'cue', x: 24, y: 50, vx: 0, vy: 0, trail: [] }];
       poolRackSlots(poolMode).forEach(({ num, x, y }) => {
         poolBallsState.push({ id: `ball${num}`, num: String(num), x, y, vx: 0, vy: 0, trail: [] });
@@ -15770,6 +16445,8 @@
       poolRequiredFirstHit = null;
       poolMatchOver = false;
       poolScratchPlacement = false;
+      poolCuePlacementInvalid = false;
+      poolNeedsTableRebuild = false;
       renderPoolTable();
       setPoolStatus(label);
     }
@@ -15937,7 +16614,7 @@
       if (!table) return;
       syncPoolFeltToTurn(false);
       renderPoolBallTray();
-      table.innerHTML = `<div class="pool-logo">\u26A1</div><canvas class="pool-trail-canvas" id="poolTrailCanvas"></canvas><div class="pool-aim-line" id="poolAimLine"></div><div class="pool-target-line" id="poolTargetLine"></div><div class="pool-guide-dot" id="poolGhostBall"></div><div class="pool-guide-dot pool-impact-dot" id="poolImpactDot"></div><div class="pool-cue-stick" id="poolCueStick"></div>`;
+      table.innerHTML = `<div class="pool-logo">\u26A1</div><canvas class="pool-trail-canvas" id="poolTrailCanvas"></canvas><div class="pool-aim-line" id="poolAimLine"></div><div class="pool-target-line" id="poolTargetLine"></div><div class="pool-guide-dot" id="poolGhostBall"></div><div class="pool-guide-dot pool-impact-dot" id="poolImpactDot"></div><div class="pool-illegal-marker" id="poolIllegalMarker">X</div><div class="pool-cue-stick" id="poolCueStick"></div>`;
       table.addEventListener('pointerdown', startPoolAim);
       if (poolScratchPlacement) table.addEventListener('pointerdown', startCuePlacement, { once: true });
       POOL_POCKETS.forEach(([x,y]) => {
@@ -15966,7 +16643,7 @@
       poolBallsState.forEach(ball => {
         if (poolRackAnimating && ball.id !== 'cue') return;
         const el = document.createElement('div');
-        el.className = `pool-ball ${ball.id === 'cue' ? 'pool-cue-ball' : ''}`;
+        el.className = `pool-ball ${ball.id === 'cue' ? 'pool-cue-ball' : ''}${ball.id === 'cue' && poolCuePlacementInvalid ? ' invalid-placement' : ''}`;
         el.dataset.poolBall = ball.id;
         const pos = poolToPercent(ball);
         el.style.left = pos.left;
@@ -15983,6 +16660,39 @@
       drawPoolTrailOverlay();
     }
 
+    function updatePoolTablePositions() {
+      const table = document.getElementById('poolTable');
+      if (!table || !poolBallsState.length || poolRackAnimating) {
+        renderPoolTable();
+        return;
+      }
+      const liveIds = new Set(poolBallsState.map(ball => ball.id));
+      table.querySelectorAll('[data-pool-ball]').forEach(el => {
+        if (!liveIds.has(el.dataset.poolBall)) el.remove();
+      });
+      for (const ball of poolBallsState) {
+        const el = [...table.querySelectorAll('[data-pool-ball]')].find(node => node.dataset.poolBall === String(ball.id));
+        if (!el) {
+          renderPoolTable();
+          return;
+        }
+        const pos = poolToPercent(ball);
+        el.style.left = pos.left;
+        el.style.top = pos.top;
+        if (ball.id === 'cue') el.classList.toggle('invalid-placement', poolCuePlacementInvalid);
+      }
+      drawPoolTrailOverlay();
+    }
+
+    function cuePlacementLegalAt(x, y) {
+      return poolBallsState.every(ball => {
+        if (ball.id === 'cue') return true;
+        const dx = ball.x - x;
+        const dy = (ball.y - y) / POOL_TABLE_ASPECT;
+        return Math.hypot(dx, dy) >= POOL_BALL_COLLISION_DIAMETER * 1.04;
+      });
+    }
+
     function startCuePlacement(e) {
       if (!poolScratchPlacement) return;
       const table = document.getElementById('poolTable');
@@ -15992,12 +16702,19 @@
       const move = (evt) => {
         cue.x = Math.max(7, Math.min(93, ((evt.clientX - rect.left) / rect.width) * 100));
         cue.y = Math.max(10, Math.min(90, ((evt.clientY - rect.top) / rect.height) * 100));
-        renderPoolTable();
+        poolCuePlacementInvalid = !cuePlacementLegalAt(cue.x, cue.y);
+        updatePoolTablePositions();
       };
       const done = (evt) => {
         move(evt);
-        poolScratchPlacement = false;
         table.removeEventListener('pointermove', move);
+        if (poolCuePlacementInvalid) {
+          setPoolStatus('Place the cue ball clear of other balls.');
+          renderPoolTable();
+          return;
+        }
+        poolScratchPlacement = false;
+        poolCuePlacementInvalid = false;
         setPoolStatus('Cue ball placed. Pull back to shoot.');
         renderPoolTable();
       };
@@ -16021,8 +16738,10 @@
       if (!table || !canvas) return;
       const rect = table.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.round(rect.width * dpr));
-      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      const width = Math.max(1, Math.round(rect.width * dpr));
+      const height = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
@@ -16135,11 +16854,23 @@
       dot.style.boxShadow = `0 0 14px ${poolGuideRgba(color, color.toUpperCase() === '#050505' ? .86 : .38)}`;
     }
 
+    function setPoolIllegalMarker(marker, point) {
+      if (!marker || !point) return;
+      marker.style.display = 'flex';
+      marker.style.left = `${point.x}%`;
+      marker.style.top = `${point.y}%`;
+    }
+
     function hidePoolGuides() {
-      ['poolAimLine', 'poolTargetLine', 'poolGhostBall', 'poolImpactDot', 'poolCueStick'].forEach(id => {
+      ['poolAimLine', 'poolTargetLine', 'poolGhostBall', 'poolImpactDot', 'poolCueStick', 'poolIllegalMarker'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
+    }
+
+    function poolTargetLegalForShooter(ball, shooter = poolTurn) {
+      if (!ball || ball.id === 'cue') return false;
+      return poolLegalTargetsFor(shooter).some(target => target.id === ball.id);
     }
 
     function movePoolAim(e) {
@@ -16148,6 +16879,7 @@
       const targetLine = document.getElementById('poolTargetLine');
       const ghost = document.getElementById('poolGhostBall');
       const impact = document.getElementById('poolImpactDot');
+      const illegalMarker = document.getElementById('poolIllegalMarker');
       const stick = document.getElementById('poolCueStick');
       const cue = poolAim.cue;
       const x = ((e.clientX - poolAim.rect.left) / poolAim.rect.width) * 100;
@@ -16163,16 +16895,24 @@
       }
       const angle = Math.atan2(dy, dx);
       const projection = poolAimProjection(cue, angle);
-      const guideColor = projection.target ? poolGuideColorForBall(projection.target) : '#FFFFFF';
+      const legalTarget = projection.target ? poolTargetLegalForShooter(projection.target) : true;
+      const guideColor = projection.target && legalTarget ? poolGuideColorForBall(projection.target) : '#FFFFFF';
       setPoolGuideLine(line, cue, projection.aimEnd, poolAim.rect, guideColor);
-      if (projection.target && projection.targetEnd) {
+      if (projection.target && projection.targetEnd && legalTarget) {
         setPoolGuideLine(targetLine, projection.target, projection.targetEnd, poolAim.rect, guideColor);
         setPoolGuideDot(ghost, projection.ghost, guideColor);
         setPoolGuideDot(impact, projection.impact, guideColor);
+        if (illegalMarker) illegalMarker.style.display = 'none';
+      } else if (projection.target && !legalTarget) {
+        if (targetLine) targetLine.style.display = 'none';
+        if (ghost) ghost.style.display = 'none';
+        if (impact) impact.style.display = 'none';
+        setPoolIllegalMarker(illegalMarker, projection.impact || projection.target);
       } else {
         if (targetLine) targetLine.style.display = 'none';
         if (ghost) ghost.style.display = 'none';
         if (impact) impact.style.display = 'none';
+        if (illegalMarker) illegalMarker.style.display = 'none';
       }
       if (stick) {
         const cuePx = poolPointToPixels(cue, poolAim.rect);
@@ -16221,6 +16961,23 @@
       runPoolPhysics();
     }
 
+    function recordPoolTrailPoint(ball) {
+      const trailName = getEquippedTrailName();
+      if (ball.id !== 'cue' || trailName === 'none') {
+        if (ball.trail?.length) ball.trail.length = 0;
+        return;
+      }
+      const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
+      if (speed <= 0.05) return;
+      if (!ball.trail) ball.trail = [];
+      const last = ball.trail[0];
+      const distance = last ? Math.hypot(ball.x - last.x, (ball.y - last.y) / POOL_TABLE_ASPECT) : Infinity;
+      if (distance < 0.72) return;
+      ball.trail.unshift({ x: ball.x, y: ball.y });
+      const maxTrail = (trailName === 'zap' || trailName === 'goldZap') ? 22 : 28;
+      if (ball.trail.length > maxTrail) ball.trail.length = maxTrail;
+    }
+
     function runPoolPhysics() {
       if (poolAnim) return;
       const step = () => {
@@ -16262,14 +17019,20 @@
           }
           if (Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT) > 0.028) moving = true;
           else { ball.vx = 0; ball.vy = 0; }
-          if (ball.id === 'cue' && getEquippedTrailName() !== 'none' && Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT) > 0.05) {
-            ball.trail.unshift({ x: ball.x, y: ball.y });
-            ball.trail = ball.trail.slice(0, 34);
-          }
+          recordPoolTrailPoint(ball);
         });
-        renderPoolTable();
+        if (poolNeedsTableRebuild) {
+          poolNeedsTableRebuild = false;
+          renderPoolTable();
+        } else {
+          updatePoolTablePositions();
+        }
         if (moving) poolAnim = requestAnimationFrame(step);
-        else { poolAnim = null; endPoolShot(); }
+        else {
+          poolAnim = null;
+          endPoolShot();
+          renderPoolTable();
+        }
       };
       step();
     }
@@ -16480,12 +17243,15 @@
       if (ball.id === 'cue') {
         resetCueBall();
         poolScratchPlacement = true;
+        poolCuePlacementInvalid = false;
+        poolNeedsTableRebuild = true;
         poolShotPocketed.push({ num: 'cue', group: 'scratch' });
         setPoolStatus('Scratch. Drag the cue ball to place it.');
         return;
       }
       const group = classifyPoolBall(ball.num);
       poolBallsState = poolBallsState.filter(item => item !== ball);
+      poolNeedsTableRebuild = true;
       poolShotPocketed.push({ num: ball.num, group });
       const shooter = poolTurn;
       if (poolMode === 9) {
@@ -16972,7 +17738,7 @@
       iconContainer.innerHTML = '';
       if (tabName === 'profiles') {
         const img = document.createElement('img');
-        img.src = 'https://orig00.deviantart.net/e380/f/2014/100/3/8/b1_in_hd_by_tomajko-d7dz8iy.png';
+        img.src = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
         img.style.width = '18px';
         img.style.height = '18px';
         img.style.objectFit = 'contain';
@@ -17814,7 +18580,7 @@
         const url = new URL(window.location.href);
         const queryProfile = url.searchParams.get('profile') || url.searchParams.get('id') || url.searchParams.get('user');
         if (queryProfile) return queryProfile.replace(/^@+/, '').trim();
-        const match = url.pathname.match(/\/(?:id|u|profile)\/([^/?#]+)/i);
+        const match = url.pathname.match(/\/(?:id|uid|u|profile|profiles)\/([^/?#]+)/i);
         if (match) return decodeURIComponent(match[1]).replace(/^@+/, '').trim();
         const routeWord = routeWordFromLocation();
         if (routeWord && !ROUTE_ALIASES[routeWord]) return routeWord.replace(/^@+/, '').trim();
@@ -17923,7 +18689,7 @@
       showBootError(err);
       console.error('OMERTA boot failed:', err);
     }
-      }
+  }
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bootOmertaWidgetScript, { once: true });

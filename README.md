@@ -361,7 +361,7 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, inventory, promo, Season 0, and milli-coin upgrade in one transaction.
 
-For an existing CrabCoin database that already has the core schema, run [`support/2026-06-19-continued-development.sql`](support/2026-06-19-continued-development.sql). This is the single combined migration for the current development patch; the older split migrations are intentionally retired. Both scripts are idempotent and safe to rerun after an interrupted deployment.
+For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
 
 Key tables:
 

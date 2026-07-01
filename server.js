@@ -969,6 +969,21 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
       CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_locked_launch_events_session_id ON locked_launch_events(session_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS active_effects (
+        id bigserial PRIMARY KEY,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        effect_type text NOT NULL,
+        multiplier numeric(12,5) NOT NULL DEFAULT 1,
+        remaining_uses integer,
+        expires_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      DELETE FROM active_effects a
+      USING active_effects b
+      WHERE a.steam_id = b.steam_id
+        AND a.effect_type = b.effect_type
+        AND a.id > b.id;
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_active_effects_steam_type ON active_effects(steam_id, effect_type);
       UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
       UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
       ALTER TABLE daily_spins
@@ -995,11 +1010,15 @@ async function ensureArcadeEconomyTables() {
       UPDATE user_inventory
       SET item_quality = CASE
             WHEN wear_class = 'default' THEN 'default'
+            WHEN item_quality IN ('haunted_standard', 'haunted_genuine', 'haunted_vintage') THEN item_quality
             WHEN wear_class = 'vintage' THEN 'vintage'
-            WHEN item_quality NOT IN ('standard', 'genuine') THEN 'standard'
+            WHEN item_quality NOT IN ('standard', 'genuine', 'vintage') THEN 'standard'
             ELSE item_quality
           END,
           acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END;
+      ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_quality_check;
+      ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_quality_check
+        CHECK (item_quality IN ('standard', 'genuine', 'vintage', 'default', 'haunted_standard', 'haunted_genuine', 'haunted_vintage'));
       ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_steam_id_item_id_key;
       CREATE TABLE IF NOT EXISTS user_loadout (
         steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1166,7 +1185,7 @@ async function ensureArcadeEconomyTables() {
       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, active = true;
       WITH frozen_catalog AS (
         SELECT jsonb_agg(item_id ORDER BY ord) AS reward_items
-        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
+        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit,coinBooster,cueWax,feltBrush,safetyChalk', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
       )
       INSERT INTO promo_codes
         (code, reward_items, reward_quality, per_account_limit, max_redemptions, metadata)
@@ -1710,7 +1729,11 @@ const ARCADE_CATALOG = [
   { id: 'xeniumBall', type: 'ball', price: 560, rarity: 'Xenium', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'twilightBall', type: 'ball', price: 720, rarity: 'Twilight', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true },
-  { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false }
+  { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'coinBooster', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'cueWax', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'feltBrush', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'safetyChalk', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const TRADE_UP_RARITY_TIERS = new Map([
@@ -1788,6 +1811,7 @@ function cleanVanitySlug(value, { allowEmpty = false } = {}) {
   const raw = String(value || '').trim().replace(/^\/+|^@+/, '').toLowerCase();
   if (!raw) return allowEmpty ? '' : null;
   if (!/^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/.test(raw)) return null;
+  if (!/[a-z]/.test(raw) || !/\d/.test(raw)) return null;
   if (RESERVED_ROUTE_SLUGS.has(raw)) return null;
   return raw;
 }
@@ -1889,7 +1913,7 @@ function sanitizeUserSettings(value) {
   if (Object.prototype.hasOwnProperty.call(raw, 'vanityUrl')) {
     const slug = cleanVanitySlug(raw.vanityUrl, { allowEmpty: true });
     if (slug === null) {
-      const err = new Error('Vanity URL must be 3-32 letters, numbers, dashes, or underscores and cannot be a reserved page name');
+      const err = new Error('Vanity URL must contain 3 characters, one letter, one number, be unique, and cannot be a reserved page name');
       err.statusCode = 400;
       throw err;
     }
@@ -2144,6 +2168,28 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
     throw err;
   }
   return best.steam_id;
+}
+
+async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
+  const uid = Math.max(1, Math.floor(Number(rawUid) || 0));
+  if (!uid) {
+    const err = new Error('Invalid UID');
+    err.statusCode = 400;
+    throw err;
+  }
+  const result = await client.query(
+    `SELECT steam_id
+     FROM players
+     WHERE uid = $1 AND hide_from_leaderboard = false
+     LIMIT 1`,
+    [uid]
+  );
+  if (result.rows.length === 0) {
+    const err = new Error('Profile not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  return result.rows[0].steam_id;
 }
 
 function setPublicCache(res, seconds = 60) {
@@ -2768,8 +2814,33 @@ function makeUtcFromRegina(year, month, day, hour = 0, minute = 0, second = 0) {
   return new Date(Date.UTC(year, month - 1, day, hour + 6, minute, second));
 }
 
+const FULL_MOON_REFERENCE_UTC = Date.UTC(2000, 0, 21, 4, 40, 0);
+const SYNODIC_MONTH_DAYS = 29.530588853;
+
+function isApproxFullMoonDate(parts) {
+  const localNoonUtc = makeUtcFromRegina(parts.year, parts.month, parts.day, 12).getTime();
+  const days = (localNoonUtc - FULL_MOON_REFERENCE_UTC) / 86400000;
+  const phase = ((days % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS;
+  const distance = Math.min(phase, SYNODIC_MONTH_DAYS - phase);
+  return distance <= 0.75;
+}
+
+function shopEventState(now = new Date()) {
+  const parts = zonedDateParts(now);
+  const halloweenWeek = parts.month === 10 && parts.day >= 25 && parts.day <= 31;
+  const halloweenDay = parts.month === 10 && parts.day === 31;
+  const fullMoon = isApproxFullMoonDate(parts);
+  return {
+    fullMoon,
+    halloweenWeek,
+    halloweenDay,
+    fullMoonEvent: fullMoon || halloweenWeek
+  };
+}
+
 function shopRotationWindow(now = new Date()) {
   const p = zonedDateParts(now);
+  const events = shopEventState(now);
   const dayStart = makeUtcFromRegina(p.year, p.month, p.day, 8);
   const nightStart = makeUtcFromRegina(p.year, p.month, p.day, 20);
   const minutes = p.hour * 60 + p.minute;
@@ -2799,7 +2870,13 @@ function shopRotationWindow(now = new Date()) {
     nightlyStart,
     nightlyEnd,
     weeklyStart,
-    weeklyEnd
+    weeklyEnd,
+    ...events,
+    showDaily: mode === 'daily' || events.fullMoonEvent,
+    showNightly: mode === 'nightly' || events.fullMoonEvent,
+    hauntedDaily: mode === 'daily' && events.halloweenDay,
+    hauntedNightly: events.fullMoonEvent,
+    hauntedWeekly: events.halloweenWeek
   };
 }
 
@@ -2857,17 +2934,71 @@ function currentArcadeShopItems(now = new Date()) {
     dailyItems: daily,
     nightlyItems: nightly,
     weeklyItems: weekly,
+    showDaily: rotation.showDaily,
+    showNightly: rotation.showNightly,
+    fullMoon: rotation.fullMoon,
+    fullMoonEvent: rotation.fullMoonEvent,
+    halloweenWeek: rotation.halloweenWeek,
+    halloweenDay: rotation.halloweenDay,
+    hauntedDaily: rotation.hauntedDaily,
+    hauntedNightly: rotation.hauntedNightly,
+    hauntedWeekly: rotation.hauntedWeekly,
     items: [...daily, ...nightly, ...weekly],
-    activeItemIds: [...daily, ...nightly, ...weekly].map(item => item.id),
+    activeItemIds: [
+      ...(rotation.showDaily ? daily : []),
+      ...(rotation.showNightly ? nightly : []),
+      ...weekly
+    ].map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
     nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
-    nextNightlyRefreshAt: (rotation.mode === 'nightly' ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
+    nextNightlyRefreshAt: (rotation.showNightly ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
     nextWeeklyRefreshAt: rotation.weeklyEnd.toISOString(),
     serverTime: now.toISOString()
   };
 }
 
+function shopPurchaseQualityForItem(shopSnapshot, itemId, baseQuality = 'standard') {
+  const inDaily = (shopSnapshot.dailyItems || []).some(item => item.id === itemId);
+  const inNightly = (shopSnapshot.nightlyItems || []).some(item => item.id === itemId);
+  const inWeekly = (shopSnapshot.weeklyItems || []).some(item => item.id === itemId);
+  const haunted = (inNightly && shopSnapshot.showNightly && shopSnapshot.hauntedNightly)
+    || (inWeekly && shopSnapshot.hauntedWeekly)
+    || (inDaily && shopSnapshot.showDaily && shopSnapshot.hauntedDaily);
+  return normalizeItemQuality(baseQuality, 'standard', { haunted });
+}
+
 const SHOP_GENUINE_MINT_CHANCE = 0.03;
+
+function qualityParts(quality = 'standard') {
+  const text = String(quality || 'standard').toLowerCase();
+  const haunted = text.includes('haunted');
+  let base = 'standard';
+  if (text.includes('default')) base = 'default';
+  else if (text.includes('vintage')) base = 'vintage';
+  else if (text.includes('genuine')) base = 'genuine';
+  return { base, haunted, permanent: base === 'vintage' || base === 'genuine' || base === 'default' };
+}
+
+function composeQuality(base = 'standard', haunted = false) {
+  const cleanBase = ['standard', 'genuine', 'vintage', 'default'].includes(base) ? base : 'standard';
+  if (cleanBase === 'default') return 'default';
+  return haunted ? `haunted_${cleanBase}` : cleanBase;
+}
+
+function normalizeItemQuality(value, fallback = 'standard', options = {}) {
+  const requested = qualityParts(value || fallback);
+  const fallbackParts = qualityParts(fallback);
+  const base = requested.base || fallbackParts.base || 'standard';
+  return composeQuality(base, requested.haunted || options.haunted === true);
+}
+
+function isStandardWearQuality(quality = 'standard') {
+  return qualityParts(quality).base === 'standard';
+}
+
+function isPermanentQuality(quality = 'standard') {
+  return qualityParts(quality).permanent;
+}
 
 function randomPaintIdentity() {
   return Math.floor(Math.random() * 10000);
@@ -3037,13 +3168,15 @@ function reginaSlotInfo(spinType, now = new Date()) {
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
   const rareNightBalls = ['xeniumBall', 'xeniumCoreBall', 'voidball', 'freakyBall', 'freakyEyeBall', 'twilightBall', 'twilightPearlBall'].filter(itemId => !isCryptoDonationItem(itemId));
+  const utilityDrops = ['repairKit', 'coinBooster', 'cueWax', 'feltBrush', 'safetyChalk'];
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
     return { type: 'item', itemId: pool[Math.floor(Math.random() * pool.length)], label: 'Guaranteed rare' };
   }
   if (roll < 0.10) {
-    return { type: 'item', itemId: 'repairKit', label: 'REPAIR KIT' };
+    const itemId = utilityDrops[Math.floor(Math.random() * utilityDrops.length)];
+    return { type: 'item', itemId, label: 'UTILITY' };
   }
   if (roll < (spinType === 'night' ? 0.22 : 0.18)) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -3067,12 +3200,13 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
   const item = getArcadeItem(cleanId);
   const requested = options && typeof options === 'object' ? options : {};
   const defaultQuality = !item || DEFAULT_ARCADE_ITEM_IDS.has(cleanId) ? 'default' : 'standard';
-  const quality = ['standard', 'genuine', 'vintage', 'default'].includes(requested.quality) ? requested.quality : defaultQuality;
+  const quality = normalizeItemQuality(requested.quality, defaultQuality, { haunted: requested.haunted === true });
+  const qualityBase = qualityParts(quality).base;
   const wearClass = ['default', 'vintage', 'wear', 'none'].includes(requested.wearClass)
     ? requested.wearClass
-    : quality === 'default' ? 'default'
-      : quality === 'vintage' ? 'vintage'
-        : quality === 'genuine' || item?.type === 'utility' ? 'none'
+    : qualityBase === 'default' ? 'default'
+      : qualityBase === 'vintage' ? 'vintage'
+        : qualityBase === 'genuine' || item?.type === 'utility' ? 'none'
           : 'wear';
   const granted = [];
   for (let index = 0; index < Math.max(1, Math.floor(quantity)); index += 1) {
@@ -3107,19 +3241,35 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
 async function applyInventoryWear(client, steamId, itemIds, amount) {
   const ids = [...new Set((Array.isArray(itemIds) ? itemIds : [itemIds])
     .map(cleanItemId)
-    .filter(itemId => itemId && !DEFAULT_ARCADE_ITEM_IDS.has(itemId) && itemId !== 'repairKit'))];
-  const wear = Math.max(0, Math.min(0.1, Number(amount) || 0));
+    .filter(itemId => itemId && !DEFAULT_ARCADE_ITEM_IDS.has(itemId) && getArcadeItem(itemId)?.type !== 'utility'))];
+  let wear = Math.max(0, Math.min(0.1, Number(amount) || 0));
   if (!ids.length || wear <= 0) return [];
+  const guard = await client.query(
+    `SELECT multiplier FROM active_effects
+     WHERE steam_id = $1 AND effect_type = 'wear_guard' AND expires_at > NOW() AND remaining_uses > 0
+     LIMIT 1`,
+    [steamId]
+  );
+  if (guard.rows.length) {
+    wear *= Math.max(0.1, Math.min(1, Number(guard.rows[0].multiplier) || 0.5));
+    await client.query(
+      `UPDATE active_effects
+       SET remaining_uses = GREATEST(0, remaining_uses - 1)
+       WHERE steam_id = $1 AND effect_type = 'wear_guard'`,
+      [steamId]
+    );
+  }
   const result = await client.query(
     `WITH targets AS (
        SELECT DISTINCT ON (item_id) id
        FROM user_inventory
        WHERE steam_id = $1 AND item_id = ANY($2::text[]) AND status = 'active'
-         AND quantity > 0 AND wear_class = 'wear' AND item_quality = 'standard'
+         AND quantity > 0 AND wear_class = 'wear' AND item_quality IN ('standard', 'haunted_standard')
        ORDER BY item_id, updated_at ASC
      )
      UPDATE user_inventory ui
-     SET wear_float = LEAST(1, ui.wear_float + $3), updated_at = NOW()
+     SET wear_float = LEAST(1, ui.wear_float + CASE WHEN ui.item_quality = 'haunted_standard' THEN $3 / 2 ELSE $3 END),
+         updated_at = NOW()
      FROM targets
      WHERE ui.id = targets.id
      RETURNING ui.item_id, ui.instance_id, ui.wear_float`,
@@ -5232,6 +5382,30 @@ app.get('/api/public/profile/username/:username', async (req, res) => {
   }
 });
 
+app.get('/api/public/profile/id/:id', async (req, res) => {
+  setPublicCache(res, 45);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const steamId = await resolvePublicPlayerIdByUsername(req.params.id);
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
+    return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
+  }
+});
+
+app.get('/api/public/profile/uid/:uid', async (req, res) => {
+  setPublicCache(res, 45);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const steamId = await resolvePublicPlayerIdByUid(req.params.uid);
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
+    return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
+  }
+});
+
 app.get('/api/public/profile/:steamId', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -5375,6 +5549,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     }
 
     const statsPayload = { ...(statsRows[0] || {}) };
+    const playerB1Count = parseInt(player.b1_count, 10) || 0;
     const seasonPachinkoDrops = Number(statsPayload.season_pachinko_drops) || 0;
     const seasonPachinkoWagered = Number(statsPayload.season_pachinko_wagered) || 0;
     const seasonPachinkoWinnings = Number(statsPayload.season_pachinko_winnings) || 0;
@@ -5393,7 +5568,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         vanity_url: player.vanity_slug || '',
         balance: parseFloat(player.balance) || 0,
         avatar: player.avatar || null,
-        b1_count: parseInt(player.b1_count, 10) || 0,
+        b1_count: playerB1Count,
+        b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(playerB1Count)),
         b1_last_synced: player.b1_last_synced || null,
         pool_elo: parseInt(player.pool_elo, 10) || 1000,
         joined_at: player.created_at || null,
@@ -5875,7 +6051,9 @@ async function processSpin(req, res, spinType) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, reward, `${spinType}_spin`]);
     } else {
-      await grantInventoryItem(client, steamId, prize.itemId, 1, `${spinType}_spin`);
+      const events = shopEventState(now);
+      const haunted = (spinType === 'night' && events.fullMoonEvent) || (spinType === 'day' && events.halloweenDay);
+      await grantInventoryItem(client, steamId, prize.itemId, 1, `${spinType}_spin`, { haunted });
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, 0, `${spinType}_spin_item:${prize.itemId}`]);
     }
     
@@ -6468,8 +6646,8 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   const item = getArcadeItem(itemId);
   const shopSnapshot = currentArcadeShopItems();
   const buyableShopItems = [
-    ...(shopSnapshot.dailyItems || []),
-    ...(shopSnapshot.nightlyItems || []),
+    ...(shopSnapshot.showDaily ? (shopSnapshot.dailyItems || []) : []),
+    ...(shopSnapshot.showNightly ? (shopSnapshot.nightlyItems || []) : []),
     ...(shopSnapshot.weeklyItems || [])
   ];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
@@ -6487,7 +6665,7 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     const newBalance = balance - item.price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
-    const quality = Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard';
+    const quality = shopPurchaseQualityForItem(shopSnapshot, item.id, Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard');
     const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
       quality,
       wearFloat: 0,
@@ -6623,7 +6801,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
     );
     if (!inventory.rows.length) throw new Error('Item not found in inventory');
     const wearFloat = Math.max(0, Math.min(1, Number(inventory.rows[0].wear_float) || 0));
-    if (inventory.rows[0].wear_class !== 'wear' || inventory.rows[0].item_quality !== 'standard') throw new Error('Genuine, Vintage, and default items do not use repairs');
+    if (inventory.rows[0].wear_class !== 'wear' || !isStandardWearQuality(inventory.rows[0].item_quality)) throw new Error('Genuine, Vintage, and default items do not use repairs');
     if (wearFloat < 1) throw new Error('Items can only be repaired after they are Broken');
     let cost = 0;
     let kitsRemaining = null;
@@ -6678,9 +6856,8 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
 });
 
 function tradeUpCondition(row) {
-  const quality = row.item_quality || 'standard';
-  if (quality === 'vintage') return 'Vintage';
-  if (quality === 'genuine') return 'Genuine';
+  const quality = qualityParts(row.item_quality || 'standard');
+  if (quality.base === 'vintage' || quality.base === 'genuine') return 'Factory New';
   const value = Math.max(0, Math.min(1, Number(row.wear_float) || 0));
   if (value >= 1) return 'Broken';
   if ((Number(row.repair_count) || 0) > 0 && value < 0.15) return 'Refurbished';
@@ -6749,19 +6926,20 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     const outputItem = candidates[Math.floor(Math.random() * candidates.length)];
     const conditions = inventory.rows.map(tradeUpCondition);
     const allSameCondition = conditions.every(condition => condition === conditions[0]);
-    const allVintage = inventory.rows.every(row => row.item_quality === 'vintage');
-    const allGenuine = inventory.rows.every(row => row.item_quality === 'genuine');
-    const outputQuality = allVintage ? 'vintage' : allGenuine ? 'genuine' : 'standard';
+    const allVintage = inventory.rows.every(row => qualityParts(row.item_quality).base === 'vintage');
+    const allGenuine = inventory.rows.every(row => qualityParts(row.item_quality).base === 'genuine');
+    const allHaunted = inventory.rows.every(row => qualityParts(row.item_quality).haunted);
+    const outputQuality = composeQuality(allVintage ? 'vintage' : allGenuine ? 'genuine' : 'standard', allHaunted);
     let outputFloat = 0;
     let repairCount = 0;
-    if (outputQuality === 'standard') {
+    if (qualityParts(outputQuality).base === 'standard') {
       if (allSameCondition && conditions[0] === 'Factory New') {
         outputFloat = 0;
       } else if (allSameCondition && !['Vintage', 'Genuine'].includes(conditions[0])) {
         outputFloat = randomFloatForCondition(conditions[0]);
         repairCount = conditions[0] === 'Refurbished' ? 1 : 0;
       } else {
-        const floats = inventory.rows.map(row => ['vintage', 'genuine'].includes(row.item_quality)
+        const floats = inventory.rows.map(row => isPermanentQuality(row.item_quality)
           ? Math.max(0, Math.min(1, Number(row.acquisition_float) || 0))
           : Math.max(0, Math.min(1, Number(row.wear_float) || 0)));
         const average = floats.reduce((sum, value) => sum + value, 0) / floats.length;
@@ -6843,14 +7021,14 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
     const rewardCoins = Math.max(0, Number(promo.reward_coins) || 0);
     const rewardItemId = promo.reward_item_id ? cleanItemId(promo.reward_item_id) : null;
     const rewardQuantity = rewardItemId ? Math.max(1, Math.min(100, Number(promo.reward_quantity) || 1)) : 0;
-    const rewardQuality = ['standard', 'genuine', 'vintage'].includes(promo.reward_quality) ? promo.reward_quality : 'genuine';
+    const rewardQuality = normalizeItemQuality(promo.reward_quality, 'genuine');
     const configuredBundle = Array.isArray(promo.reward_items) ? promo.reward_items : [];
     const rewardItems = configuredBundle.map((entry) => {
       const itemId = cleanItemId(typeof entry === 'string' ? entry : entry?.itemId || entry?.id);
       return itemId ? {
         itemId,
         quantity: Math.max(1, Math.min(10, Number(entry?.quantity) || 1)),
-        quality: ['standard', 'genuine', 'vintage'].includes(entry?.quality) ? entry.quality : rewardQuality
+        quality: normalizeItemQuality(entry?.quality, rewardQuality)
       } : null;
     }).filter(Boolean).slice(0, 150);
     if (!rewardCoins && !rewardItemId && !rewardItems.length) throw new Error('Promo code has no configured reward');
@@ -7246,44 +7424,21 @@ app.get('/api/transactions', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/inventory/use', async (req, res) => {
+app.post('/api/inventory/use', requireUser, async (req, res) => {
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token' });
-  
-  const steamId = await getUserFromToken(token);
-  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
-  
-  const { itemId } = req.body;
-  if (!itemId) return res.status(400).json({ error: 'Missing item ID' });
-  
+  const itemId = cleanItemId(req.body.itemId);
+  const item = getArcadeItem(itemId);
+  if (!item || item.type !== 'utility') return res.status(400).json({ error: 'Unknown utility item' });
+  if (itemId === 'repairKit') return res.status(400).json({ error: 'Use repair kits from a broken item repair action' });
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    
-    const item = await client.query(
-      `SELECT i.*, ui.quantity 
-       FROM user_inventory ui 
-       JOIN items i ON ui.item_id = i.id::text 
-       WHERE ui.steam_id = $1 AND ui.item_id = $2 AND ui.status = 'active' AND ui.quantity > 0
-       ORDER BY ui.acquired_at ASC LIMIT 1`,
-      [steamId, itemId]
-    );
-    
-    if (item.rows.length === 0) {
-      throw new Error('Item not found');
-    }
-    
-    if (item.rows[0].quantity < 1) {
-      throw new Error('No items left');
-    }
-    
-    const itemData = item.rows[0];
-    
-    if (itemData.type === 'consumable') {
-      const props = itemData.properties || {};
-      
+    await consumeInventoryItem(client, req.steamId, itemId, 'active');
+    let message = `${itemId} used.`;
+
+    if (itemId === 'coinBooster') {
       await client.query(
         `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
          VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')
@@ -7291,17 +7446,66 @@ app.post('/api/inventory/use', async (req, res) => {
            multiplier = EXCLUDED.multiplier,
            remaining_uses = active_effects.remaining_uses + EXCLUDED.remaining_uses,
            expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at)`,
-        [steamId, 'coin_boost', props.multiplier || 2.0, props.duration || 10]
+        [req.steamId, 'coin_boost', 1.5, 8]
       );
+      message = 'Coin Booster active for your next 8 coin payouts.';
+    } else if (itemId === 'safetyChalk') {
+      await client.query(
+        `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
+         VALUES ($1, $2, $3, $4, NOW() + INTERVAL '2 hours')
+         ON CONFLICT (steam_id, effect_type) DO UPDATE SET
+           multiplier = LEAST(active_effects.multiplier, EXCLUDED.multiplier),
+           remaining_uses = active_effects.remaining_uses + EXCLUDED.remaining_uses,
+           expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at)`,
+        [req.steamId, 'wear_guard', 0.5, 12]
+      );
+      message = 'Safety Chalk active for your next 12 durability hits.';
+    } else if (itemId === 'cueWax') {
+      await client.query(
+        `WITH equipped AS (
+           SELECT cue_item_id AS item_id FROM user_loadout WHERE steam_id = $1
+           UNION ALL
+           SELECT cue_ball_item_id AS item_id FROM user_loadout WHERE steam_id = $1
+         ), targets AS (
+           SELECT DISTINCT ui.id
+           FROM user_inventory ui
+           JOIN equipped e ON e.item_id = ui.item_id
+           WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.wear_class = 'wear'
+             AND ui.item_quality IN ('standard', 'haunted_standard')
+         )
+         UPDATE user_inventory ui
+         SET wear_float = GREATEST(0, wear_float - 0.08), updated_at = NOW()
+         FROM targets
+         WHERE ui.id = targets.id`,
+        [req.steamId]
+      );
+      message = 'Cue Wax restored durability on your equipped cue and cue ball.';
+    } else if (itemId === 'feltBrush') {
+      await client.query(
+        `WITH equipped AS (
+           SELECT felt_item_id AS item_id FROM user_loadout WHERE steam_id = $1
+         ), targets AS (
+           SELECT DISTINCT ui.id
+           FROM user_inventory ui
+           JOIN equipped e ON e.item_id = ui.item_id
+           WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.wear_class = 'wear'
+             AND ui.item_quality IN ('standard', 'haunted_standard')
+         )
+         UPDATE user_inventory ui
+         SET wear_float = GREATEST(0, wear_float - 0.12), updated_at = NOW()
+         FROM targets
+         WHERE ui.id = targets.id`,
+        [req.steamId]
+      );
+      message = 'Felt Brush restored durability on your equipped felt.';
     }
-    
-    await consumeInventoryItem(client, steamId, itemId, 'active');
-    
+
     await client.query('COMMIT');
-    res.json({ success: true, used: itemId });
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, used: itemId, message });
   } catch (err) {
     await client.query('ROLLBACK');
-    res.status(500).json({ error: err.message });
+    res.status(400).json({ error: err.message || 'Utility use failed' });
   } finally {
     client.release();
   }
@@ -8921,7 +9125,7 @@ app.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').sendFile(manifestPath);
 });
 
-app.get(['/id/:username', '/u/:username', '/profile/:username'], (req, res) => {
+app.get(['/id/:username', '/uid/:uid', '/u/:username', '/profile/:username', '/profiles/:identifier'], (req, res) => {
   return sendWidgetHtml(res);
 });
 
