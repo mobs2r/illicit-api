@@ -359,7 +359,7 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, inventory, promo, Season 0, and milli-coin upgrade in one transaction.
+For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, inventory, promo schema, Season 0, and milli-coin upgrade in one transaction.
 
 For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
 
@@ -371,7 +371,7 @@ Key tables:
 - `transactions` — full audit log of every balance change
 - `items` — master item definitions with JSONB `properties` and `color_data`
 - `user_inventory` — per-copy Arcade ownership with instance UUID, acquisition/current float, repair count, quality, paint index, and paint seed
-- `promo_codes` / `promo_code_redemptions` — transactional coin or Genuine-item rewards with per-account and global redemption limits
+- `promo_codes` / `promo_code_redemptions` — transactional coin or Genuine-item rewards with per-account and global redemption limits; add active promo strings privately in Supabase, not in source. For hidden coupons, store a non-secret label in `code` and the SHA-256 hash of the uppercased redeem string in `code_hash`.
 - `shop_items` — items listed for sale with pricing
 - `active_effects` — time- or use-limited item effects currently applied to a player
 - `daily_spins` — spin history and cooldown tracking

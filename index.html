@@ -877,6 +877,7 @@
       gap: 6px;
       margin-left: auto;
       padding-left: 10px;
+      position: relative;
       white-space: nowrap;
     }
 
@@ -1322,7 +1323,8 @@
 
     .theme-toggle,
     .audio-toggle,
-    .settings-toggle {
+    .settings-toggle,
+    .notifications-toggle {
       background: #1A1A1A;
       border: 1px solid #8B0000;
       color: #FF6666;
@@ -1339,10 +1341,83 @@
 
     .theme-toggle:hover,
     .audio-toggle:hover,
-    .settings-toggle:hover {
+    .settings-toggle:hover,
+    .notifications-toggle:hover,
+    .notifications-toggle.active {
       background: #330000;
       color: #FFF;
       transform: scale(1.1);
+    }
+
+    .notifications-menu {
+      background: #0A0A0A;
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .48), 0 0 18px rgba(255, 0, 0, .18);
+      color: #FFCCCC;
+      display: none;
+      max-height: min(72vh, 440px);
+      overflow-y: auto;
+      padding: 8px;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: min(330px, calc(100vw - 24px));
+      white-space: normal;
+      z-index: 26000;
+    }
+
+    .notifications-menu.active {
+      display: grid;
+      gap: 8px;
+    }
+
+    .notifications-section-title {
+      color: #FF8888;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .notification-row {
+      background: #111;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      display: grid;
+      gap: 6px;
+      padding: 8px;
+    }
+
+    .notification-row-head {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .notification-avatar {
+      background: #161616;
+      border: 1px solid #5A0000;
+      border-radius: 50%;
+      height: 28px;
+      object-fit: cover;
+      width: 28px;
+    }
+
+    .notification-name {
+      color: #FFE0E0;
+      font-size: 12px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .notification-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
     }
 
     .audio-toggle.muted {
@@ -2461,6 +2536,22 @@
       color: #0B6E1F;
     }
 
+    .directory-widget[data-theme="light"] .notifications-menu {
+      background: #FFFFFF;
+      border-color: #81C784;
+      color: #183A1B;
+    }
+
+    .directory-widget[data-theme="light"] .notification-row {
+      background: #F7FFF7;
+      border-color: #C8E6C9;
+    }
+
+    .directory-widget[data-theme="light"] .notification-name,
+    .directory-widget[data-theme="light"] .notifications-section-title {
+      color: #0B4F19;
+    }
+
     .directory-widget[data-theme="light"] .status-user,
     .directory-widget[data-theme="light"] .status-user-btn,
     .directory-widget[data-theme="light"] .leaderboard-sort-btn {
@@ -2590,6 +2681,7 @@
     .directory-widget[data-theme="light"] .theme-toggle,
     .directory-widget[data-theme="light"] .audio-toggle,
     .directory-widget[data-theme="light"] .settings-toggle,
+    .directory-widget[data-theme="light"] .notifications-toggle,
     .directory-widget[data-theme="light"] .back-to-games,
     .directory-widget[data-theme="light"] .donation-link,
     .directory-widget[data-theme="light"] .copy-wallet-btn,
@@ -3355,6 +3447,437 @@
       box-shadow: inset 0 -2px 0 #FF3333;
     }
 
+    #auctionView .auction-board {
+      gap: 12px;
+    }
+
+    #auctionView .auction-actions {
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    }
+
+    #auctionView .auction-form {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) minmax(110px, 150px) auto;
+      margin-top: 0;
+    }
+
+    #auctionView .auction-filter-grid {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    }
+
+    #auctionView .auction-filter-grid .omerta-btn {
+      min-width: 0;
+    }
+
+    #auctionView .market-shell {
+      align-items: start;
+      display: grid;
+      gap: 12px;
+      grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
+    }
+
+    #auctionView .market-detail {
+      min-width: 0;
+    }
+
+    #auctionView #auctionItemPages.market-pages {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      max-height: 420px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 8px;
+      scrollbar-width: thin;
+    }
+
+    #auctionView #auctionItemPages .market-page-btn {
+      border: 1px solid #260000;
+      border-radius: 8px;
+      display: grid;
+      gap: 4px;
+      justify-items: center;
+      min-height: 84px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    #auctionView #auctionItemPages .market-page-name {
+      max-width: 100%;
+    }
+
+    #auctionView .market-hero {
+      border-radius: 8px 8px 0 0;
+      grid-template-columns: 54px minmax(0, 1fr);
+    }
+
+    #auctionView .market-listing {
+      grid-template-columns: 42px minmax(0, 1fr) minmax(72px, auto) auto;
+      min-width: 0;
+    }
+
+    @media (max-width: 860px) {
+      #auctionView .market-shell {
+        grid-template-columns: 1fr;
+      }
+
+      #auctionView #auctionItemPages.market-pages {
+        max-height: 240px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      #auctionView .auction-form {
+        grid-template-columns: 1fr;
+      }
+
+      #auctionView .auction-split {
+        grid-template-columns: 1fr;
+      }
+
+      #auctionView .market-listing {
+        grid-template-columns: 38px minmax(0, 1fr) auto;
+      }
+
+      #auctionView .market-listing .omerta-btn {
+        grid-column: 2 / 4;
+        justify-self: start;
+      }
+    }
+
+    #auctionView .tool-section {
+      background: #151515;
+      border-radius: 14px;
+    }
+
+    #auctionView .tool-body {
+      padding: 12px;
+    }
+
+    #auctionView .market-header {
+      min-height: 39px;
+    }
+
+    .market-workspace {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .market-command-strip {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .market-command-panel,
+    .market-filter-panel,
+    .market-browser-panel,
+    .market-detail-panel,
+    .market-order-panel,
+    .market-activity-panel {
+      background: #090909;
+      border: 1px solid #3D1212;
+      border-radius: 8px;
+      min-width: 0;
+    }
+
+    .market-command-panel,
+    .market-filter-panel {
+      padding: 10px;
+    }
+
+    .market-panel-heading {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      min-width: 0;
+    }
+
+    .market-panel-heading.compact {
+      margin: 0;
+      padding: 10px 10px 6px;
+    }
+
+    #auctionView .auction-panel-title {
+      color: #FFF4F4;
+      font-size: 12px;
+      letter-spacing: .02em;
+      margin: 0;
+      text-transform: uppercase;
+    }
+
+    .market-field {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .market-field span {
+      color: #FFAAAA;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .market-field :is(.filter-select, .setting-input),
+    #auctionView .auction-filter-grid :is(.filter-select, .setting-input) {
+      background: #050505;
+      border-color: #4F1717;
+      border-radius: 8px;
+      min-height: 32px;
+    }
+
+    #auctionView .auction-form .omerta-btn {
+      align-self: end;
+      min-height: 32px;
+    }
+
+    .market-main-grid {
+      align-items: stretch;
+      grid-template-columns: minmax(220px, 285px) minmax(0, 1fr);
+    }
+
+    .market-browser-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    #auctionView #auctionItemPages.market-pages {
+      background: #050505;
+      border: 0;
+      border-top: 1px solid #2C0B0B;
+      grid-template-columns: 1fr;
+      max-height: 520px;
+      padding: 8px;
+    }
+
+    #auctionView #auctionItemPages .market-page-btn {
+      align-items: center;
+      background: #0D0D0D;
+      border-color: #2B1010;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      justify-items: stretch;
+      min-height: 54px;
+      padding: 7px;
+      text-align: left;
+    }
+
+    #auctionView #auctionItemPages .market-page-btn:hover,
+    #auctionView #auctionItemPages .market-page-btn.active {
+      background: #180C0D;
+      border-color: #C72A2A;
+      box-shadow: inset 3px 0 0 #FF3333;
+    }
+
+    #auctionView #auctionItemPages .market-page-btn .ball-preview {
+      height: 28px;
+      margin: 0;
+      width: 28px;
+    }
+
+    #auctionView #auctionItemPages .market-page-name {
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .market-page-info {
+      min-width: 0;
+    }
+
+    .market-page-statline {
+      color: #BFAF9D;
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 9px;
+      gap: 5px;
+      margin-top: 3px;
+    }
+
+    .market-page-statline span {
+      background: #150808;
+      border: 1px solid #351313;
+      border-radius: 999px;
+      padding: 2px 5px;
+      white-space: nowrap;
+    }
+
+    .market-count-pill {
+      background: #170808;
+      border: 1px solid #4A1717;
+      border-radius: 999px;
+      color: #FFD39A;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+
+    #auctionView .market-detail-panel {
+      display: grid;
+      gap: 10px;
+      padding: 0;
+    }
+
+    #auctionView .market-hero {
+      align-items: center;
+      background: linear-gradient(135deg, #161616, #090909 65%, #1A0808);
+      border-bottom: 1px solid #3D1212;
+      border-radius: 8px 8px 0 0;
+      gap: 10px;
+      grid-template-columns: 58px minmax(0, 1fr);
+      padding: 12px;
+    }
+
+    #auctionView .market-hero .ball-preview {
+      height: 46px;
+      margin: 0;
+      width: 46px;
+    }
+
+    .market-hero-title {
+      color: #FFF;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    .market-stat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .market-stat-pill {
+      background: #0B0B0B;
+      border: 1px solid #341313;
+      border-radius: 999px;
+      color: #FFCCB0;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 7px;
+      white-space: nowrap;
+    }
+
+    #auctionView .market-trade-columns {
+      padding: 10px;
+    }
+
+    #auctionView .market-order-panel {
+      background: #080808;
+      border-color: #2F1111;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    #auctionView .auction-section-head {
+      background: #100707;
+      border-bottom-color: #301010;
+      margin: 0;
+      padding: 9px 10px;
+    }
+
+    .market-list-body {
+      display: grid;
+      gap: 7px;
+      padding: 8px;
+    }
+
+    #auctionView .market-listing {
+      background: #0C0C0C;
+      border-color: #2C1111;
+      grid-template-columns: 38px minmax(0, 1fr) minmax(74px, auto) auto;
+      padding: 8px;
+    }
+
+    #auctionView .market-listing:hover {
+      background: #140A0A;
+      border-color: #A82424;
+    }
+
+    #auctionView .market-listing.is-own {
+      border-color: #596223;
+    }
+
+    #auctionView .market-listing .ball-preview {
+      height: 30px;
+      width: 30px;
+    }
+
+    #auctionView .market-price {
+      color: #FFD39A;
+      font-size: 11px;
+      text-align: right;
+    }
+
+    #auctionView .market-activity-panel {
+      overflow: hidden;
+    }
+
+    #auctionView .market-activity-grid {
+      padding: 10px;
+    }
+
+    body.omerta-light-mode #auctionView .tool-section,
+    body.omerta-light-mode #auctionView :is(.market-command-panel,.market-filter-panel,.market-browser-panel,.market-detail-panel,.market-order-panel,.market-activity-panel),
+    body.omerta-light-mode #auctionView #auctionItemPages.market-pages,
+    body.omerta-light-mode #auctionView #auctionItemPages .market-page-btn,
+    body.omerta-light-mode #auctionView .market-listing,
+    body.omerta-light-mode #auctionView .market-list-body {
+      background: #FFFFFF;
+      border-color: #A5D6A7;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode #auctionView :is(.auction-panel-title,.market-hero-title,.market-page-name) {
+      color: #174B25;
+    }
+
+    body.omerta-light-mode #auctionView :is(.market-count-pill,.market-stat-pill,.market-page-statline span) {
+      background: #EAF5E8;
+      border-color: #8AC998;
+      color: #17652A;
+    }
+
+    @media (max-width: 760px) {
+      .market-command-strip,
+      .market-main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #auctionView #auctionItemPages.market-pages {
+        max-height: 260px;
+      }
+    }
+
+    @media (max-width: 540px) {
+      #auctionView .market-listing {
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+      }
+
+      #auctionView .market-listing .omerta-btn {
+        grid-column: 2 / 4;
+        justify-self: start;
+      }
+
+      #auctionView .market-price {
+        text-align: left;
+      }
+    }
+
     #mascot-directory-filters,
     #mascot-directory-list {
       border-color: #8B0000 !important;
@@ -3423,11 +3946,28 @@
 
     .public-profile-head {
       display: grid;
-      grid-template-columns: 56px 1fr;
+      grid-template-columns: 56px minmax(0, 1fr) auto;
       gap: 10px;
       padding: 12px;
       background: linear-gradient(145deg, #1B2838, #330000);
       border-bottom: 1px solid #8B0000;
+    }
+
+    .public-profile-close {
+      align-self: start;
+      background: #0A0A0A;
+      border: 1px solid #8B0000;
+      border-radius: 50%;
+      color: #FF8888;
+      cursor: pointer;
+      height: 26px;
+      line-height: 1;
+      width: 26px;
+    }
+
+    .public-profile-close:hover {
+      background: #330000;
+      color: #FFF;
     }
 
     .public-profile-avatar {
@@ -3525,7 +4065,7 @@
       }
 
       .public-profile-head {
-        grid-template-columns: 44px 1fr;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
       }
 
       .public-profile-avatar {
@@ -4313,6 +4853,12 @@
       color: #1B1B1B;
     }
 
+    .directory-widget[data-theme="light"] .public-profile-close {
+      background: #FFFFFF;
+      border-color: #2E7D32;
+      color: #17652A;
+    }
+
     .directory-widget[data-theme="light"] .market-listing {
       background: linear-gradient(180deg, #FFFFFF, #F6FFF6);
     }
@@ -5076,7 +5622,7 @@
       flex-direction: column;
     }
 
-    .directory-widget :is(a, button, select, input[type="checkbox"], input[type="range"], [onclick], .tab, .theme-toggle, .settings-toggle, .audio-toggle, .chat-header) {
+    .directory-widget :is(a, button, select, input[type="checkbox"], input[type="range"], [onclick], .tab, .theme-toggle, .settings-toggle, .audio-toggle, .notifications-toggle, .chat-header) {
       cursor: pointer !important;
     }
 
@@ -5252,6 +5798,151 @@
       align-items: start;
       gap: 10px;
       grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    }
+
+    #inventoryView .tool-body {
+      display: grid;
+      gap: 14px;
+    }
+
+    .inventory-section {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .inventory-section > .settings-section-title {
+      margin: 0;
+    }
+
+    .inventory-section #loadoutGrid,
+    .inventory-section #inventoryGrid {
+      margin-top: 0;
+    }
+
+    .community-trades-panel {
+      background: linear-gradient(180deg, #100405, #070707);
+      border: 1px solid #5A0000;
+      border-radius: 10px;
+      display: grid;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .community-trades-toolbar {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .community-trades-toolbar .setting-input {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .community-trade-layout {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .community-trade-block {
+      background: #070707;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+      padding: 8px;
+    }
+
+    .community-trade-block-title {
+      color: #FFCCCC;
+      font-size: 12px;
+      font-weight: 800;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #330000;
+    }
+
+    .community-trade-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .community-trade-row {
+      align-items: center;
+      background: linear-gradient(180deg, #13090A, #080808);
+      border: 1px solid #4A0000;
+      border-radius: 8px;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
+      min-width: 0;
+      padding: 8px;
+    }
+
+    .community-trade-avatar {
+      background: #111;
+      border: 1px solid #5A0000;
+      border-radius: 50%;
+      height: 36px;
+      object-fit: cover;
+      width: 36px;
+    }
+
+    .community-trade-main {
+      min-width: 0;
+    }
+
+    .community-trade-name {
+      color: #FFF;
+      font-size: 12px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .community-trade-chips,
+    .community-trade-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .community-trade-chip {
+      background: #160000;
+      border: 1px solid #4A0000;
+      border-radius: 999px;
+      color: #FFAAAA;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 3px 6px;
+      text-transform: uppercase;
+    }
+
+    .community-trade-actions {
+      justify-content: flex-end;
+    }
+
+    .community-trade-remove {
+      align-items: center;
+      border-radius: 50%;
+      display: inline-flex;
+      height: 27px;
+      justify-content: center;
+      padding: 0;
+      width: 27px;
+    }
+
+    .community-trade-empty {
+      background: #090303;
+      border: 1px dashed #5A0000;
+      border-radius: 8px;
+      color: #FF8888;
+      font-size: 11px;
+      padding: 12px;
+      text-align: center;
     }
 
     .inventory-card-button {
@@ -5922,10 +6613,13 @@
     .pachinko-live-feed { margin-left: auto; margin-right: auto; max-width: 620px; }
     body.omerta-light-mode :is(.directory-widget,.tool-section,.profile-section,.modal-content,.send-panel,.age-panel) { background: #FFF; border-color: #2F8F46; }
     body.omerta-light-mode :is(.win-titlebar,.tool-header,.profile-header,.settings-header,.section-header) { background: linear-gradient(145deg, #2F8F46, #17652A); border-color: #17652A; color: #FFF; }
-    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.status-action,.danger-btn,.logout-btn-modal) { background: #FFF; border-color: #2F8F46; color: #17652A; }
-    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.status-action,.danger-btn,.logout-btn-modal):hover { background: #EAF5E8; color: #0E4A1C; }
+    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.notifications-toggle,.status-action,.danger-btn,.logout-btn-modal) { background: #FFF; border-color: #2F8F46; color: #17652A; }
+    body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.notifications-toggle,.status-action,.danger-btn,.logout-btn-modal):hover { background: #EAF5E8; color: #0E4A1C; }
     body.omerta-light-mode :is(.item-name-small,.setting-label,.pool-status,.game-stat) { color: #174B25; }
     body.omerta-light-mode :is(.item-meta,.setting-description,.wiki-desc) { color: #4D7657; }
+    body.omerta-light-mode :is(.community-trades-panel,.community-trade-block,.community-trade-row,.community-trade-empty) { background: #FFF; border-color: #7DBF8A; color: #174B25; }
+    body.omerta-light-mode :is(.community-trade-block-title,.community-trade-name) { color: #174B25; }
+    body.omerta-light-mode .community-trade-chip { background: #E7F4EA; border-color: #8AC998; color: #17652A; }
 
     @media (hover: none), (max-width: 700px) {
       .inventory-card:hover:not(.menu-open) .inventory-hover-preview {
@@ -5949,6 +6643,28 @@
         position: relative;
         right: auto;
         top: auto;
+      }
+
+      .community-trade-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .community-trade-row {
+        grid-template-columns: 32px minmax(0, 1fr);
+      }
+
+      .community-trade-avatar {
+        height: 32px;
+        width: 32px;
+      }
+
+      .community-trade-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+      }
+
+      .community-trades-toolbar {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -6073,7 +6789,7 @@
     }
 
     @media (hover: none), (pointer: coarse) {
-      .directory-widget :is(a, button, .tab, .theme-toggle, .settings-toggle, .audio-toggle, .adult-toggle) {
+      .directory-widget :is(a, button, .tab, .theme-toggle, .settings-toggle, .audio-toggle, .notifications-toggle, .adult-toggle) {
         -webkit-tap-highlight-color: transparent;
       }
 
@@ -6126,7 +6842,8 @@
 
       .theme-toggle,
       .audio-toggle,
-      .settings-toggle {
+      .settings-toggle,
+      .notifications-toggle {
         flex: 0 0 28px;
         width: 28px;
         height: 28px;
@@ -6460,14 +7177,16 @@
       <button type="button" class="tab" id="tabProfiles" role="tab" aria-selected="false">
         <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none';"><span>Profiles</span>
       </button>
-      <button type="button" class="tab" id="tabMarket" role="tab" aria-selected="false">🛒<span>Market</span></button>
+      <button type="button" class="tab" id="tabMarket" role="tab" aria-selected="false">🛒<span>Shop</span></button>
       <button type="button" class="tab" id="tabInventory" role="tab" aria-selected="false">📦<span>Inventory</span></button>
       <button type="button" class="tab" id="tabWiki" role="tab" aria-selected="false">📚<span>Item Wiki</span></button>
-      <button type="button" class="tab" id="tabAuction" role="tab" aria-selected="false">🏷️<span>Auction House</span></button>
+      <button type="button" class="tab" id="tabAuction" role="tab" aria-selected="false">🏷️<span>Market</span></button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Art</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-selected="false">$<span>Donations</span></button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Support</span></button>
       <div class="hud-controls" aria-label="Widget controls">
+        <div class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications">💌</div>
+        <div class="notifications-menu" id="notificationsMenu" aria-live="polite"></div>
         <div class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</div>
         <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
         <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
@@ -6605,7 +7324,7 @@
               <a href="https://cbox.ws/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://cbox.ws/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📦</span><span class="item-name">cbox.ws</span>
+                    <img class="item-favicon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">B1</span><span class="item-name">cbox.ws</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -6614,7 +7333,7 @@
               <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">IMG</span><span class="item-name">guns.lol</span>
+                    <img class="item-favicon" src="https://guns.lol/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -6758,7 +7477,7 @@
               <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://cdnjs.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">JS</span><span class="item-name">cdnjs.cloudflare.com</span>
+                    <img class="item-favicon" src="https://www.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CF</span><span class="item-name">cloudflare.com</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -8554,17 +9273,23 @@
               <span>📦 Inventory</span>
               <button type="button" class="omerta-btn" id="refreshInventoryBtn">Refresh</button>
             </div>
-            <div class="tool-body">
-              <div class="settings-section-title">Loadout</div>
-              <div class="item-grid" id="loadoutGrid"></div>
-              <div class="settings-section-title">Items</div>
-              <div class="trade-contract-launch" id="tradeUpBar">
-                <div><div class="item-name-small">Trade Up Contract</div><div class="item-meta" id="tradeUpStatus">Combine five eligible items from one rarity tier.</div></div>
-                <button type="button" class="omerta-btn" id="openTradeUpContractBtn">Open Contract</button>
-              </div>
-              <div class="settings-section-title" style="margin-top:12px;">Arcade Trades</div>
-              <div id="tradeOffersPanel" class="item-grid"></div>
-              <div class="item-grid" id="inventoryGrid"></div>
+            <div class="tool-body inventory-tool-body">
+              <section class="inventory-section" aria-labelledby="inventoryLoadoutTitle">
+                <div class="settings-section-title" id="inventoryLoadoutTitle">Loadout</div>
+                <div class="item-grid" id="loadoutGrid"></div>
+              </section>
+              <section class="inventory-section community-trades-section" aria-labelledby="communityTradesTitle">
+                <div class="settings-section-title" id="communityTradesTitle">Community Trades</div>
+                <div id="tradeOffersPanel" class="community-trades-panel"></div>
+              </section>
+              <section class="inventory-section inventory-items-section" aria-labelledby="inventoryItemsTitle">
+                <div class="settings-section-title" id="inventoryItemsTitle">Items</div>
+                <div class="trade-contract-launch" id="tradeUpBar">
+                  <div><div class="item-name-small">Trade Up Contract</div><div class="item-meta" id="tradeUpStatus">Combine five eligible items from one rarity tier.</div></div>
+                  <button type="button" class="omerta-btn" id="openTradeUpContractBtn">Open Contract</button>
+                </div>
+                <div class="item-grid" id="inventoryGrid"></div>
+              </section>
             </div>
           </div>
         </div>
@@ -8594,29 +9319,45 @@
 
         <div id="auctionView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header"><span>🏷️ Auction House</span><span>Pachinko balls</span></div>
+            <div class="tool-header market-header"><span>🏷️ Market</span><span id="auctionGlobalCount">0 matching</span></div>
             <div class="tool-body">
-              <div class="auction-board">
-                <div class="auction-actions">
-                  <div class="auction-panel">
-                    <div class="auction-panel-title">Sell an item</div>
-                    <div class="auction-form game-controls">
-                      <select id="auctionItemSelect" class="filter-select"></select>
-                      <input type="number" id="auctionPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Price">
+              <div class="market-workspace auction-board">
+                <div class="market-command-strip auction-actions">
+                  <section class="market-command-panel">
+                    <div class="market-panel-heading">
+                      <div>
+                        <div class="auction-panel-title">Sell Item</div>
+                        <div class="item-meta">Inventory Listing</div>
+                      </div>
+                    </div>
+                    <div class="auction-form">
+                      <label class="market-field"><span>Item</span><select id="auctionItemSelect" class="filter-select"></select></label>
+                      <label class="market-field market-price-field"><span>Ask</span><input type="number" id="auctionPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Price"></label>
                       <button type="button" class="omerta-btn" id="auctionListBtn">List</button>
                     </div>
-                  </div>
-                  <div class="auction-panel">
-                    <div class="auction-panel-title">Create a buy order</div>
-                    <div class="auction-form game-controls">
-                      <select id="buyOrderItemSelect" class="filter-select"></select>
-                      <input type="number" id="buyOrderPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Offer">
+                  </section>
+                  <section class="market-command-panel">
+                    <div class="market-panel-heading">
+                      <div>
+                        <div class="auction-panel-title">Buy Order</div>
+                        <div class="item-meta">Escrowed Bid</div>
+                      </div>
+                    </div>
+                    <div class="auction-form">
+                      <label class="market-field"><span>Item</span><select id="buyOrderItemSelect" class="filter-select"></select></label>
+                      <label class="market-field market-price-field"><span>Bid</span><input type="number" id="buyOrderPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Offer"></label>
                       <button type="button" class="omerta-btn" id="buyOrderBtn">Order</button>
                     </div>
-                  </div>
+                  </section>
                 </div>
-                <div class="auction-panel auction-filter-panel">
-                  <div class="auction-panel-title">Browse float market</div>
+
+                <section class="market-filter-panel auction-filter-panel">
+                  <div class="market-panel-heading">
+                    <div>
+                      <div class="auction-panel-title">Browse Market</div>
+                      <div class="item-meta">Catalog Filters</div>
+                    </div>
+                  </div>
                   <div class="auction-filter-grid">
                     <input id="auctionSearch" class="setting-input" type="search" placeholder="Search item or ID">
                     <select id="auctionTypeFilter" class="filter-select"><option value="all">All types</option><option value="ball">Balls</option><option value="cue">Cues</option><option value="cue_ball">Cue balls</option><option value="felt">Felts</option><option value="trail">Trails</option></select>
@@ -8628,43 +9369,47 @@
                     <select id="auctionSort" class="filter-select"><option value="recent">Newest</option><option value="price-low">Price: low</option><option value="price-high">Price: high</option><option value="float-low">Float: low</option><option value="float-high">Float: high</option></select>
                     <button type="button" class="omerta-btn" id="auctionClearFilters">Clear</button>
                   </div>
-                </div>
-                <div class="market-shell">
-                  <div class="market-pages" id="auctionItemPages"></div>
-                  <div class="market-detail">
+                </section>
+
+                <div class="market-shell market-main-grid">
+                  <aside class="market-browser-panel" aria-labelledby="marketItemsTitle">
+                    <div class="market-panel-heading compact">
+                      <div class="auction-panel-title" id="marketItemsTitle">Items</div>
+                      <span class="market-count-pill" id="auctionCatalogCount">0</span>
+                    </div>
+                    <div class="market-pages" id="auctionItemPages"></div>
+                  </aside>
+                  <section class="market-detail market-detail-panel">
                     <div id="auctionItemHero"></div>
-                    <div class="auction-split">
-                      <div class="auction-list">
-                        <div class="auction-section-head"><span>Listings</span><span id="auctionListingCount">0</span>
-                        </div>
-                        <div id="auctionListings"></div>
-                      </div>
-                      <div class="auction-list">
-                        <div class="auction-section-head"><span>Buy Orders</span><span id="auctionOrderCount">0</span>
-                        </div>
-                        <div id="buyOrders"></div>
-                      </div>
+                    <div class="auction-split market-trade-columns">
+                      <section class="auction-list market-order-panel">
+                        <div class="auction-section-head"><span>Listings</span><span id="auctionListingCount">0</span></div>
+                        <div class="market-list-body" id="auctionListings"></div>
+                      </section>
+                      <section class="auction-list market-order-panel">
+                        <div class="auction-section-head"><span>Buy Orders</span><span id="auctionOrderCount">0</span></div>
+                        <div class="market-list-body" id="buyOrders"></div>
+                      </section>
                     </div>
-                  </div>
+                  </section>
                 </div>
-                <div class="auction-global">
+
+                <section class="auction-global market-activity-panel">
                   <div class="auction-global-head">
-                    <span>All Market Activity</span>
-                    <span id="auctionGlobalCount">0 active</span>
+                    <span>Market Activity</span>
+                    <span id="auctionActivityCount">0 active</span>
                   </div>
-                  <div class="auction-split" style="padding:10px;">
-                    <div class="auction-list">
-                      <div class="auction-section-head"><span>All Listings</span><span id="allListingCount">0</span>
-                      </div>
-                      <div id="allAuctionListings"></div>
-                    </div>
-                    <div class="auction-list">
-                      <div class="auction-section-head"><span>All Buy Orders</span><span id="allBuyOrderCount">0</span>
-                      </div>
-                      <div id="allBuyOrders"></div>
-                    </div>
+                  <div class="auction-split market-activity-grid">
+                    <section class="auction-list market-order-panel">
+                      <div class="auction-section-head"><span>All Listings</span><span id="allListingCount">0</span></div>
+                      <div class="market-list-body" id="allAuctionListings"></div>
+                    </section>
+                    <section class="auction-list market-order-panel">
+                      <div class="auction-section-head"><span>All Buy Orders</span><span id="allBuyOrderCount">0</span></div>
+                      <div class="market-list-body" id="allBuyOrders"></div>
+                    </section>
                   </div>
-                </div>
+                </section>
               </div>
             </div>
           </div>
@@ -8756,17 +9501,6 @@
         </div>
 
         <div id="infoView" style="display: none;">
-          <div class="tool-section">
-            <div class="tool-header"><span>Garry's Lock Support</span><span>CrabCoin API bridge</span></div>
-            <div class="tool-body">
-              <div class="item-meta">Install these files under <code>garrysmod/addons/garrys_lock/lua/autorun/</code>. Chaster credentials remain encrypted on the API; the game server receives only a temporary session bridge token.</div>
-              <div class="game-controls" style="margin-top:8px;">
-                <button type="button" class="omerta-btn" onclick="openGarrysLockSupportFile('README.md')">Setup Guide</button>
-                <button type="button" class="omerta-btn" onclick="openGarrysLockSupportFile('lua/autorun/server/garrys_lock.lua')">Server Lua</button>
-                <button type="button" class="omerta-btn" onclick="openGarrysLockSupportFile('lua/autorun/client/garrys_lock_hud.lua')">Client HUD Lua</button>
-              </div>
-            </div>
-          </div>
           <div class="info-disclaimer-content">
             <div style="font-size: 32px; margin-bottom: 2px;">📜</div>
             <div class="disclaimer-text">
@@ -12148,11 +12882,11 @@
         openTradeUpContract(input.getAttribute('data-trade-up-instance'));
       }));
       grid.querySelectorAll('[data-view-market-item]').forEach(btn => btn.addEventListener('click', () => {
-        selectedMarketItem = btn.getAttribute('data-view-market-item') || selectedMarketItem;
-        localStorage.setItem('omerta_market_item', selectedMarketItem);
+        selectedAuctionItem = btn.getAttribute('data-view-market-item') || selectedAuctionItem;
+        localStorage.setItem('omerta_auction_item', selectedAuctionItem);
         openInventoryMenuInstance = null;
-        switchTab('market', { updateRoute: false });
-        replaceQueryRoute('shop', selectedMarketItem);
+        switchTab('auction', { updateRoute: false });
+        replaceQueryRoute('market', selectedAuctionItem);
       }));
       grid.querySelectorAll('[data-preview-mode]').forEach(btn => btn.addEventListener('click', () => {
         inventoryPreviewModes.set(btn.getAttribute('data-instance-id'), btn.getAttribute('data-preview-mode'));
@@ -12284,7 +13018,7 @@
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Change equipment after it finishes.`, 'warning');
       const item = getCatalogItem(id);
-      if (!item.locked && availableInventoryQuantity(id) <= 0) return showToast('That item is listed on the Auction House.', 'warning');
+      if (!item.locked && availableInventoryQuantity(id) <= 0) return showToast('That item is listed on the Market.', 'warning');
       const loadout = getLoadout();
       if (slotOverride === 'ball') loadout.ball = id;
       else if (slotOverride === 'cue_ball') loadout.cueBall = id;
@@ -12361,7 +13095,7 @@
       auctionRefreshPromise = (async () => {
         try {
         const res = await fetch(`${API_BASE}/api/auction`);
-        if (!res.ok) throw new Error('Auction unavailable');
+        if (!res.ok) throw new Error('Market unavailable');
         const data = await res.json();
         serverAuctionCache = {
           listings: (data.listings || []).map(row => ({
@@ -12380,7 +13114,7 @@
       } catch (err) {
         if (Date.now() - auctionLastWarningAt > 30000) {
           auctionLastWarningAt = Date.now();
-          showToast('Auction House sync is delayed. Keeping cached listings.', 'warning');
+          showToast('Market sync is delayed. Keeping cached listings.', 'warning');
         }
         return serverAuctionCache || getAuctionState();
         } finally {
@@ -12439,7 +13173,7 @@
     }
 
     async function cancelAuctionListing(id) {
-      if (!requireSignedIn('the Auction House')) return;
+      if (!requireSignedIn('the Market')) return;
       if (currentUser) {
         const token = getSessionToken();
         try {
@@ -12462,7 +13196,7 @@
     }
 
     async function cancelBuyOrder(id) {
-      if (!requireSignedIn('the Auction House')) return;
+      if (!requireSignedIn('the Market')) return;
       if (currentUser) {
         const token = getSessionToken();
         try {
@@ -12584,6 +13318,10 @@
           && (filters.type === 'all' || item.type === filters.type)
           && (filters.rarity === 'all' || item.rarity === filters.rarity);
       });
+      const listingCountsByItem = new Map();
+      const orderCountsByItem = new Map();
+      filteredListings.forEach(record => listingCountsByItem.set(record.itemId, (listingCountsByItem.get(record.itemId) || 0) + 1));
+      filteredOrders.forEach(record => orderCountsByItem.set(record.itemId, (orderCountsByItem.get(record.itemId) || 0) + 1));
       const itemSelect = document.getElementById('auctionItemSelect');
       const orderSelect = document.getElementById('buyOrderItemSelect');
       if (itemSelect) itemSelect.innerHTML = ownedEntries.map(entry => {
@@ -12597,7 +13335,17 @@
       if (!visibleMarketItems.some(item => item.id === selectedAuctionItem)) selectedAuctionItem = visibleMarketItems[0]?.id || allBalls[0]?.id || 'gball';
       const pages = document.getElementById('auctionItemPages');
       if (pages) {
-        pages.innerHTML = visibleMarketItems.map(item => `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">${renderBallPreview(item)}<span class="market-page-name">${escapeHtml(item.name)}</span><span class="item-meta">${escapeHtml(displayRarity(item))}</span></button>`).join('') || '<div class="auction-empty">No item pages match.</div>';
+        pages.innerHTML = visibleMarketItems.map(item => {
+          const listingCount = listingCountsByItem.get(item.id) || 0;
+          const orderCount = orderCountsByItem.get(item.id) || 0;
+          return `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">
+            ${renderBallPreview(item)}
+            <span class="market-page-info">
+              <span class="market-page-name">${escapeHtml(item.name)}</span>
+              <span class="market-page-statline"><span>${escapeHtml(displayRarity(item))}</span><span>${listingCount} ask</span><span>${orderCount} bid</span></span>
+            </span>
+          </button>`;
+        }).join('') || '<div class="auction-empty">No items match.</div>';
         pages.querySelectorAll('[data-auction-page]').forEach(btn => {
           btn.addEventListener('click', () => {
             selectedAuctionItem = btn.getAttribute('data-auction-page');
@@ -12615,22 +13363,6 @@
       const orders = document.getElementById('buyOrders');
       const pageListings = filteredListings.filter(listing => listing.itemId === selectedAuctionItem);
       const pageOrders = filteredOrders.filter(order => order.itemId === selectedAuctionItem);
-      if (listings) {
-        listings.innerHTML = pageListings.length ? pageListings.map(listing => {
-          const item = getCatalogItem(listing.itemId);
-          const own = isOwnAuctionRecord(listing, 'seller');
-          return `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Ask: 🪙 ${listing.price}<br>${escapeHtml(listing.seller || 'Player')}${own ? '<br>Your listing' : ''}</div>${own ? `<button type="button" class="omerta-btn" data-cancel-listing="${escapeHtml(listing.id)}">Cancel Listing</button>` : ''}</div>`;
-        }).join('') : '<div class="item-card"><div class="item-name-small">No listings yet.</div><div class="item-meta">List a pachinko ball above.</div></div>';
-      }
-      if (orders) {
-        orders.innerHTML = pageOrders.length ? pageOrders.map(order => {
-          const item = getCatalogItem(order.itemId);
-          const own = isOwnAuctionRecord(order, 'buyer');
-          return `<div class="item-card">${renderBallPreview(item)}<div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Bid: 🪙 ${order.price}<br>${escapeHtml(order.buyer || 'Player')}${own ? '<br>Your buy order' : ''}</div>${own ? `<button type="button" class="omerta-btn" data-cancel-order="${escapeHtml(order.id)}">Cancel Order</button>` : ''}</div>`;
-        }).join('') : '<div class="item-card"><div class="item-name-small">No buy orders yet.</div><div class="item-meta">Create one above.</div></div>';
-      }
-      listings?.querySelectorAll('[data-cancel-listing]').forEach(btn => btn.addEventListener('click', () => cancelAuctionListing(btn.getAttribute('data-cancel-listing'))));
-      orders?.querySelectorAll('[data-cancel-order]').forEach(btn => btn.addEventListener('click', () => cancelBuyOrder(btn.getAttribute('data-cancel-order'))));
       const hero = document.getElementById('auctionItemHero');
       const listingCount = document.getElementById('auctionListingCount');
       const orderCount = document.getElementById('auctionOrderCount');
@@ -12639,18 +13371,11 @@
       const allListingCount = document.getElementById('allListingCount');
       const allBuyOrderCount = document.getElementById('allBuyOrderCount');
       const auctionGlobalCount = document.getElementById('auctionGlobalCount');
+      const auctionActivityCount = document.getElementById('auctionActivityCount');
+      const auctionCatalogCount = document.getElementById('auctionCatalogCount');
       const lowestAsk = pageListings.length ? Math.min(...pageListings.map(listing => Number(listing.price) || 0).filter(Boolean)) : 0;
       const highestBid = pageOrders.length ? Math.max(...pageOrders.map(order => Number(order.price) || 0).filter(Boolean)) : 0;
       const emptyAuction = text => `<div class="auction-empty">${escapeHtml(text)}</div>`;
-      const renderAuctionRow = (record, kind) => {
-        const item = getCatalogItem(record.itemId);
-        const own = isOwnAuctionRecord(record, kind === 'listing' ? 'seller' : 'buyer');
-        const owner = kind === 'listing' ? record.seller : record.buyer;
-        const action = own
-          ? `<button type="button" class="omerta-btn" data-${kind === 'listing' ? 'cancel-listing' : 'cancel-order'}="${escapeHtml(record.id)}">Cancel</button>`
-          : `<button type="button" class="omerta-btn" data-auction-open="${escapeHtml(item.id)}">View</button>`;
-        return `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div style="margin-top:4px;">${rarityBadge(item)}</div><div class="item-meta">${escapeHtml(owner || 'Player')}${own ? ' · Yours' : ''}</div></div><div class="market-price">${kind === 'listing' ? 'Ask' : 'Bid'} ${record.price}</div>${action}</div>`;
-      };
       const renderAuctionActionRow = (record, kind) => {
         const item = getCatalogItem(record.itemId);
         const own = isOwnAuctionRecord(record, kind === 'listing' ? 'seller' : 'buyer');
@@ -12668,16 +13393,18 @@
         } else {
           action = `<button type="button" class="omerta-btn" data-auction-open="${escapeHtml(item.id)}">View</button>`;
         }
-        return `<div class="market-listing"><div>${renderBallPreview(item, record)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div>${conditionHtml}<div style="margin-top:4px;">${rarityBadge(item)} ${itemQualityBadge(record)}</div><div class="item-meta">${escapeHtml(owner || 'Player')}${own ? ' · Yours' : ''}${kind === 'order' && record.escrowed ? ' · escrowed' : ''}</div></div><div class="market-price">${kind === 'listing' ? 'Ask' : 'Bid'} ${record.price}</div>${action}</div>`;
+        return `<div class="market-listing ${own ? 'is-own' : ''}"><div>${renderBallPreview(item, record)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div>${conditionHtml}<div style="margin-top:4px;">${rarityBadge(item)} ${itemQualityBadge(record)}</div><div class="item-meta">${escapeHtml(owner || 'Player')}${own ? ' | Yours' : ''}${kind === 'order' && record.escrowed ? ' | escrowed' : ''}</div></div><div class="market-price">${kind === 'listing' ? 'Ask' : 'Bid'} ${record.price}</div>${action}</div>`;
       };
       if (hero) {
-        hero.innerHTML = `<div class="market-hero"><div>${renderBallPreview(pageItem)}</div><div><div style="color:#FFF;font-size:16px;font-weight:800;">${escapeHtml(pageItem.name)}</div><div style="margin:4px 0;">${rarityBadge(pageItem)}</div><div class="item-meta">${escapeHtml(pageItem.type || 'item')} market page · Owned: ${ownedQuantity(pageItem.id)}</div><div class="item-meta">Lowest ask: ${lowestAsk ? `Coins ${lowestAsk}` : 'None'} · Highest bid: ${highestBid ? `Coins ${highestBid}` : 'None'}</div></div></div>`;
+        hero.innerHTML = `<div class="market-hero"><div>${renderBallPreview(pageItem)}</div><div><div class="market-hero-title">${escapeHtml(pageItem.name)}</div><div style="margin-top:5px;">${rarityBadge(pageItem)}</div><div class="market-stat-strip"><span class="market-stat-pill">Owned ${ownedQuantity(pageItem.id)}</span><span class="market-stat-pill">Lowest Ask ${lowestAsk ? lowestAsk : 'None'}</span><span class="market-stat-pill">Highest Bid ${highestBid ? highestBid : 'None'}</span></div></div></div>`;
       }
       if (listingCount) listingCount.textContent = String(pageListings.length);
       if (orderCount) orderCount.textContent = String(pageOrders.length);
       if (allListingCount) allListingCount.textContent = String(filteredListings.length);
       if (allBuyOrderCount) allBuyOrderCount.textContent = String(filteredOrders.length);
       if (auctionGlobalCount) auctionGlobalCount.textContent = `${filteredListings.length + filteredOrders.length} matching`;
+      if (auctionActivityCount) auctionActivityCount.textContent = `${filteredListings.length + filteredOrders.length} active`;
+      if (auctionCatalogCount) auctionCatalogCount.textContent = String(visibleMarketItems.length);
       if (listings) listings.innerHTML = pageListings.length ? pageListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings for this item yet.');
       if (orders) orders.innerHTML = pageOrders.length ? pageOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No buy orders for this item yet.');
       if (allListings) allListings.innerHTML = filteredListings.length ? filteredListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings match these filters.');
@@ -12711,7 +13438,7 @@
     }
 
     async function buyAuctionListing(id) {
-      if (!currentUser) return showToast('Sign in before buying from the Auction House.', 'warning');
+      if (!currentUser) return showToast('Sign in before buying from the Market.', 'warning');
       const token = getSessionToken();
       try {
         const res = await fetch(`${API_BASE}/api/auction/buy`, {
@@ -12725,7 +13452,7 @@
           setPachinkoBalance(Number(data.new_balance));
           if (currentUser) currentUser.balance = Number(data.new_balance);
         }
-        showToast('Auction purchase complete.', 'success');
+        showToast('Market purchase complete.', 'success');
         await refreshServerInventory();
         await renderAuction({ force: true });
       } catch (err) {
@@ -12757,7 +13484,7 @@
     }
 
     async function listAuctionItem() {
-      if (!requireSignedIn('the Auction House')) return;
+      if (!requireSignedIn('the Market')) return;
       const selectedInstance = document.getElementById('auctionItemSelect')?.value;
       const selectedEntry = getLocalInventory().find(entry => entry.instanceId === selectedInstance) || getLocalInventory().find(entry => entry.id === selectedInstance);
       const itemId = selectedEntry?.id;
@@ -12781,7 +13508,7 @@
             setPachinkoBalance(Number(data.new_balance));
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
-          showToast(`Auction listing created. Fee: ${data.fee || 0} CrabCoin.`, 'success');
+          showToast(`Market listing created. Fee: ${data.fee || 0} CrabCoin.`, 'success');
           await refreshServerInventory();
           await renderAuction({ force: true });
           return;
@@ -12793,7 +13520,7 @@
     }
 
     async function createBuyOrder() {
-      if (!requireSignedIn('the Auction House')) return;
+      if (!requireSignedIn('the Market')) return;
       const itemId = document.getElementById('buyOrderItemSelect')?.value;
       const price = Number(Number(document.getElementById('buyOrderPriceInput')?.value || '0').toFixed(3));
       if (!itemId || price <= 0) return showToast('Enter an item and offer.', 'warning');
@@ -13484,7 +14211,7 @@
             </div>
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
-              <div class="item-meta" style="margin:5px 0 8px;">Redeem once per account. Launch code: <strong>SKGAMEDEV</strong></div>
+              <div class="item-meta" style="margin:5px 0 8px;">Redeem private promo, coupon, and event codes.</div>
               <div class="game-controls" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;">
                 <input id="profilePromoCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter promo code">
                 <button type="button" class="omerta-btn" id="profilePromoRedeem">Redeem</button>
@@ -13800,11 +14527,11 @@
       const pool9Wins = Number(player.pool_9_wins) || 0;
       const chasterTotal = Number(player.chaster_sessions) || 0;
       const chasterActive = Number(player.chaster_active_sessions) || 0;
-      const profitLabel = `${betsProfit >= 0 ? '+' : ''}${formatCompactStat(betsProfit)}`;
+      const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
-      if (player.show_bets !== false) chips.push(leaderboardStatChip(renderBallPreview(equippedBall), 'Profit / Bet', `${profitLabel} / ${formatCompactStat(betsWagered)}`));
-      if (player.show_8ball !== false) chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), 'Win / Loss', `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
-      if (player.show_9ball !== false) chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), 'Win / Loss', `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
+      chips.push(leaderboardStatChip(renderBallPreview(equippedBall), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
+      chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-Ball Win / Loss', player.show_8ball === false ? '✱/✱' : `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
+      chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball Win / Loss', player.show_9ball === false ? '✱/✱' : `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
       if (canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster Active / Total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
       return chips.length ? `<span class="player-stat-row">${chips.join('')}</span>` : '';
     }
@@ -13898,7 +14625,7 @@
       const profileWebsite = String(player.profile_website || '').trim();
       const profileGuns = String(player.profile_guns || '').trim();
       const b1Count = Number(player.b1_count ?? player.b1Count) || 0;
-      const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.01;
+      const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.1;
       const betsWagered = Number(stats.bets_wagered ?? stats.pachinko_wagered) || 0;
       const betsProfit = Number(stats.bets_profit ?? stats.pachinko_profit) || 0;
       const profileLinks = [
@@ -14045,37 +14772,153 @@
       return parsed.map(entry => getCatalogItem(entry.itemId || entry.item_id || entry.id).name).join(', ');
     }
 
+    function communityTradeDate(value) {
+      const date = value ? new Date(value) : null;
+      return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString() : '';
+    }
+
+    function communityTradeCandidateRow(candidate = {}) {
+      const steamId = candidate.steam_id || '';
+      const name = candidate.username || steamId || 'Unknown player';
+      const avatar = candidate.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
+      const chips = [
+        candidate.is_followed ? 'Following' : '',
+        candidate.is_friend ? 'Friend' : '',
+        candidate.is_recent ? 'Recent' : '',
+        candidate.steam_linked ? 'Steam' : ''
+      ].filter(Boolean);
+      const meta = [
+        candidate.followed_at ? `Followed ${communityTradeDate(candidate.followed_at)}` : '',
+        candidate.friends_since ? `Friends ${communityTradeDate(candidate.friends_since)}` : '',
+        candidate.last_traded_at ? `Traded ${communityTradeDate(candidate.last_traded_at)}` : '',
+        steamId
+      ].filter(Boolean).join(' | ');
+      return `<div class="community-trade-row">
+        <img class="community-trade-avatar" src="${escapeHtml(avatar)}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'" alt="">
+        <div class="community-trade-main">
+          <div class="community-trade-name">${escapeHtml(name)}</div>
+          <div class="item-meta">${escapeHtml(meta)}</div>
+          ${chips.length ? `<div class="community-trade-chips">${chips.map(chip => `<span class="community-trade-chip">${escapeHtml(chip)}</span>`).join('')}</div>` : ''}
+        </div>
+        <div class="community-trade-actions">
+          <button type="button" class="omerta-btn" data-community-trade="${escapeHtml(steamId)}">Trade</button>
+          ${candidate.is_followed ? '' : `<button type="button" class="omerta-btn" data-community-follow="${escapeHtml(steamId)}">Follow</button>`}
+          <button type="button" class="omerta-btn community-trade-remove" data-community-hide="${escapeHtml(steamId)}" title="Hide from Community Trades" aria-label="Hide ${escapeHtml(name)} from Community Trades">x</button>
+        </div>
+      </div>`;
+    }
+
+    function communityTradeOfferRow(trade = {}) {
+      const incoming = trade.to_user === currentUser?.steamId;
+      const status = trade.status || 'pending';
+      const partner = incoming ? trade.from_user : trade.to_user;
+      const actions = status !== 'pending' ? ''
+        : incoming
+          ? `<button type="button" class="omerta-btn" data-trade-accept="${escapeHtml(trade.id)}">Accept</button><button type="button" class="omerta-btn" data-trade-decline="${escapeHtml(trade.id)}">Decline</button>`
+          : `<button type="button" class="omerta-btn" data-trade-cancel="${escapeHtml(trade.id)}">Cancel</button>`;
+      return `<div class="community-trade-row">
+        <div class="community-trade-avatar" style="display:flex;align-items:center;justify-content:center;color:#FF8888;font-weight:800;">T</div>
+        <div class="community-trade-main">
+          <div class="community-trade-name">${incoming ? 'Incoming' : 'Outgoing'} Trade</div>
+          <div class="item-meta">Player: ${escapeHtml(partner || 'Unknown')}<br>Offer: ${escapeHtml(tradeItemsLabel(trade.from_items_json))}<br>Request: ${escapeHtml(tradeItemsLabel(trade.to_items_json))}<br>Status: ${escapeHtml(status)}</div>
+        </div>
+        ${actions ? `<div class="community-trade-actions">${actions}</div>` : '<div></div>'}
+      </div>`;
+    }
+
+    async function addCommunityTradeFollow(targetSteamId = '') {
+      if (!requireSignedIn('Community Trades')) return;
+      const input = document.getElementById('communityTradeFollowInput');
+      const steamId = String(targetSteamId || input?.value || '').trim();
+      if (!steamId || steamId === currentUser?.steamId) return showToast('Choose another player first.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/follows/add`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ targetSteamId: steamId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not follow player');
+        if (!targetSteamId && input) input.value = '';
+        showToast('Added to Community Trades.', 'success');
+        await loadTradeOffers();
+        await refreshNotificationsMenu({ silent: true });
+      } catch (err) {
+        showToast(err.message || 'Could not follow player.', 'warning');
+      }
+    }
+
+    async function hideCommunityTradeCandidate(targetSteamId) {
+      if (!requireSignedIn('Community Trades')) return;
+      if (!targetSteamId) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/trade-candidates/hide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ targetSteamId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not hide player');
+        showToast('Removed from Community Trades.', 'success');
+        await loadTradeOffers();
+      } catch (err) {
+        showToast(err.message || 'Could not hide player.', 'warning');
+      }
+    }
+
     async function loadTradeOffers() {
       const panel = document.getElementById('tradeOffersPanel');
       if (!panel) return;
       if (!currentUser) {
-        panel.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in for Arcade trades.</div></div>';
+        panel.innerHTML = '<div class="community-trade-empty">Sign in for Community Trades.</div>';
         return;
       }
       const token = getSessionToken();
       try {
-        const res = await fetch(`${API_BASE}/api/trades`, { headers: { Authorization: `Bearer ${token}` } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Trades unavailable');
-        const trades = data.trades || [];
-        if (!trades.length) {
-          panel.innerHTML = '<div class="item-card"><div class="item-name-small">No trade offers yet.</div><div class="item-meta">Open a player profile to start one.</div></div>';
-          return;
-        }
-        panel.innerHTML = trades.slice(0, 6).map(trade => {
-          const incoming = trade.to_user === currentUser.steamId;
-          const status = trade.status || 'pending';
-          const actions = status !== 'pending' ? ''
-            : incoming
-              ? `<button type="button" class="omerta-btn" data-trade-accept="${escapeHtml(trade.id)}">Accept</button><button type="button" class="omerta-btn" data-trade-decline="${escapeHtml(trade.id)}">Decline</button>`
-              : `<button type="button" class="omerta-btn" data-trade-cancel="${escapeHtml(trade.id)}">Cancel</button>`;
-          return `<div class="item-card"><div class="item-name-small">${incoming ? 'Incoming' : 'Outgoing'} Trade</div><div class="item-meta">From: ${escapeHtml(trade.from_user)}<br>To: ${escapeHtml(trade.to_user)}<br>Offer: ${escapeHtml(tradeItemsLabel(trade.from_items_json))}<br>Request: ${escapeHtml(tradeItemsLabel(trade.to_items_json))}<br>Status: ${escapeHtml(status)}</div>${actions}</div>`;
-        }).join('');
+        panel.innerHTML = '<div class="community-trade-empty">Loading Community Trades...</div>';
+        const [tradesRes, candidatesRes] = await Promise.all([
+          fetch(`${API_BASE}/api/trades`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${API_BASE}/api/trade-candidates`, { headers: { Authorization: `Bearer ${token}` } })
+        ]);
+        const tradesData = await tradesRes.json().catch(() => ({}));
+        const candidatesData = await candidatesRes.json().catch(() => ({}));
+        if (!tradesRes.ok) throw new Error(tradesData.error || 'Trades unavailable');
+        if (!candidatesRes.ok) throw new Error(candidatesData.error || 'Trade candidates unavailable');
+        const trades = tradesData.trades || [];
+        const candidates = candidatesData.candidates || [];
+        const candidateHtml = candidates.length
+          ? `<div class="community-trade-list">${candidates.slice(0, 12).map(communityTradeCandidateRow).join('')}</div>`
+          : '<div class="community-trade-empty">No candidates yet.</div>';
+        const tradesHtml = trades.length
+          ? `<div class="community-trade-list">${trades.slice(0, 8).map(communityTradeOfferRow).join('')}</div>`
+          : '<div class="community-trade-empty">No trade offers yet.</div>';
+        panel.innerHTML = `
+          <div class="community-trades-toolbar">
+            <input type="text" id="communityTradeFollowInput" class="setting-input" placeholder="Steam ID">
+            <button type="button" class="omerta-btn" data-community-follow-submit>Follow</button>
+          </div>
+          <div class="community-trade-layout">
+            <div class="community-trade-block">
+              <div class="community-trade-block-title">Trade Candidates</div>
+              ${candidateHtml}
+            </div>
+            <div class="community-trade-block">
+              <div class="community-trade-block-title">Trade Offers</div>
+              ${tradesHtml}
+            </div>
+          </div>`;
+        panel.querySelector('[data-community-follow-submit]')?.addEventListener('click', () => addCommunityTradeFollow());
+        panel.querySelector('#communityTradeFollowInput')?.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') addCommunityTradeFollow();
+        });
+        panel.querySelectorAll('[data-community-trade]').forEach(btn => btn.addEventListener('click', () => createTradeOffer(btn.getAttribute('data-community-trade'))));
+        panel.querySelectorAll('[data-community-follow]').forEach(btn => btn.addEventListener('click', () => addCommunityTradeFollow(btn.getAttribute('data-community-follow'))));
+        panel.querySelectorAll('[data-community-hide]').forEach(btn => btn.addEventListener('click', () => hideCommunityTradeCandidate(btn.getAttribute('data-community-hide'))));
         panel.querySelectorAll('[data-trade-accept]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-trade-accept'), 'accept')));
         panel.querySelectorAll('[data-trade-decline]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-trade-decline'), 'decline')));
         panel.querySelectorAll('[data-trade-cancel]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-trade-cancel'), 'cancel')));
       } catch (err) {
-        panel.innerHTML = `<div class="item-card"><div class="item-name-small">Trades unavailable.</div><div class="item-meta">${escapeHtml(err.message || 'Try again shortly.')}</div></div>`;
+        panel.innerHTML = `<div class="community-trade-empty">Trades unavailable.<br>${escapeHtml(err.message || 'Try again shortly.')}</div>`;
       }
     }
 
@@ -14092,18 +14935,176 @@
         showToast(action === 'accept' ? 'Trade accepted.' : action === 'decline' ? 'Trade declined.' : 'Trade cancelled.', 'success');
         await refreshServerInventory();
         await loadTradeOffers();
+        await refreshNotificationsMenu({ silent: true });
       } catch (err) {
         showToast(err.message || 'Could not update trade.', 'warning');
       }
     }
 
+    function notificationDate(value) {
+      const date = value ? new Date(value) : null;
+      return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString() : 'Unknown date';
+    }
+
+    function notificationPersonRow(person = {}, options = {}) {
+      const steamId = person.steam_id || person.friend_steam_id || '';
+      const name = person.username || steamId || 'Unknown player';
+      const avatar = person.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
+      const meta = options.meta || '';
+      const steamNote = person.steam_linked ? 'Steam linked' : 'Steam link unknown';
+      const actions = options.actions || '';
+      return `<div class="notification-row">
+        <div class="notification-row-head">
+          <img class="notification-avatar" src="${escapeHtml(avatar)}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'" alt="">
+          <div style="min-width:0;">
+            <div class="notification-name">${escapeHtml(name)}</div>
+            <div class="item-meta">${escapeHtml([meta, steamNote].filter(Boolean).join(' · '))}</div>
+          </div>
+        </div>
+        ${actions ? `<div class="notification-actions">${actions}</div>` : ''}
+      </div>`;
+    }
+
+    function notificationTradeRow(trade = {}) {
+      const incoming = trade.to_user === currentUser?.steamId;
+      const pending = (trade.status || 'pending') === 'pending';
+      const actions = !pending ? '' : incoming
+        ? `<button type="button" class="omerta-btn" data-notification-trade-accept="${escapeHtml(trade.id)}">Accept</button><button type="button" class="omerta-btn" data-notification-trade-decline="${escapeHtml(trade.id)}">Decline</button>`
+        : `<button type="button" class="omerta-btn" data-notification-trade-cancel="${escapeHtml(trade.id)}">Cancel</button>`;
+      return `<div class="notification-row">
+        <div class="notification-name">${incoming ? 'Incoming' : 'Outgoing'} Trade</div>
+        <div class="item-meta">Offer: ${escapeHtml(tradeItemsLabel(trade.from_items_json))}<br>Request: ${escapeHtml(tradeItemsLabel(trade.to_items_json))}<br>${escapeHtml(notificationDate(trade.created_at))}</div>
+        ${actions ? `<div class="notification-actions">${actions}</div>` : ''}
+      </div>`;
+    }
+
+    function viewNotificationProfile(steamId) {
+      if (!steamId) return;
+      toggleNotificationsMenu(false);
+      switchTab('profiles');
+      openPublicProfile({ steam_id: steamId });
+    }
+
+    function tradeWithNotificationFriend(steamId) {
+      toggleNotificationsMenu(false);
+      createTradeOffer(steamId);
+    }
+
+    async function refreshNotificationsMenu(options = {}) {
+      const menu = document.getElementById('notificationsMenu');
+      if (!menu || !menu.classList.contains('active')) return;
+      if (!currentUser) {
+        menu.innerHTML = '<div class="notification-row"><div class="notification-name">Sign in required</div><div class="item-meta">Friends, requests, and trades appear here after sign-in.</div></div>';
+        return;
+      }
+      if (!options.silent) menu.innerHTML = '<div class="notification-row"><div class="notification-name">Loading...</div><div class="item-meta">Checking friends and trades.</div></div>';
+      const token = getSessionToken();
+      try {
+        const [friendsRes, tradesRes] = await Promise.all([
+          fetch(`${API_BASE}/api/friends`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${API_BASE}/api/trades`, { headers: { Authorization: `Bearer ${token}` } })
+        ]);
+        const friendsData = await friendsRes.json().catch(() => ({}));
+        const tradesData = await tradesRes.json().catch(() => ({}));
+        if (!friendsRes.ok) throw new Error(friendsData.error || 'Friends unavailable');
+        if (!tradesRes.ok) throw new Error(tradesData.error || 'Trades unavailable');
+        const friendsPayload = Array.isArray(friendsData) ? { friends: friendsData, pendingIncoming: [], pendingOutgoing: [] } : friendsData;
+        const friends = friendsPayload.friends || [];
+        const incoming = friendsPayload.pendingIncoming || [];
+        const outgoing = friendsPayload.pendingOutgoing || [];
+        const trades = (tradesData.trades || []).filter(trade => (trade.status || 'pending') === 'pending');
+        const sections = [];
+        sections.push('<div class="notifications-section-title">Pending Requests</div>');
+        sections.push(incoming.length
+          ? incoming.map(person => notificationPersonRow(person, {
+            meta: `Requested ${notificationDate(person.requested_at)}`,
+            actions: `<button type="button" class="omerta-btn" data-notification-accept="${escapeHtml(person.steam_id || '')}">Accept</button><button type="button" class="omerta-btn" data-notification-view="${escapeHtml(person.steam_id || '')}">View</button>`
+          })).join('')
+          : '<div class="notification-row"><div class="item-meta">No incoming requests.</div></div>');
+        if (outgoing.length) {
+          sections.push('<div class="notifications-section-title">Sent Requests</div>');
+          sections.push(outgoing.map(person => notificationPersonRow(person, { meta: `Sent ${notificationDate(person.requested_at)}` })).join(''));
+        }
+        sections.push('<div class="notifications-section-title">Friends</div>');
+        sections.push(friends.length
+          ? friends.map(person => notificationPersonRow(person, {
+            meta: `Added ${notificationDate(person.friends_since || person.requested_at)}`,
+            actions: `<button type="button" class="omerta-btn" data-notification-view="${escapeHtml(person.steam_id || '')}">View</button><button type="button" class="omerta-btn" data-notification-trade="${escapeHtml(person.steam_id || '')}">Trade</button>`
+          })).join('')
+          : '<div class="notification-row"><div class="item-meta">No friends yet.</div></div>');
+        sections.push('<div class="notifications-section-title">Trades</div>');
+        sections.push(trades.length ? trades.slice(0, 6).map(notificationTradeRow).join('') : '<div class="notification-row"><div class="item-meta">No pending trades.</div></div>');
+        menu.innerHTML = sections.join('');
+        menu.querySelectorAll('[data-notification-accept]').forEach(btn => btn.addEventListener('click', () => acceptFriendRequest(btn.getAttribute('data-notification-accept'))));
+        menu.querySelectorAll('[data-notification-view]').forEach(btn => btn.addEventListener('click', () => viewNotificationProfile(btn.getAttribute('data-notification-view'))));
+        menu.querySelectorAll('[data-notification-trade]').forEach(btn => btn.addEventListener('click', () => tradeWithNotificationFriend(btn.getAttribute('data-notification-trade'))));
+        menu.querySelectorAll('[data-notification-trade-accept]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-notification-trade-accept'), 'accept')));
+        menu.querySelectorAll('[data-notification-trade-decline]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-notification-trade-decline'), 'decline')));
+        menu.querySelectorAll('[data-notification-trade-cancel]').forEach(btn => btn.addEventListener('click', () => respondToTrade(btn.getAttribute('data-notification-trade-cancel'), 'cancel')));
+      } catch (err) {
+        menu.innerHTML = `<div class="notification-row"><div class="notification-name">Notifications unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Try again shortly.')}</div></div>`;
+      }
+    }
+
+    async function acceptFriendRequest(friendSteamId) {
+      if (!friendSteamId) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/friends/accept`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ friendSteamId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not accept request');
+        showToast('Friend request accepted.', 'success');
+        await refreshNotificationsMenu({ silent: true });
+        await loadTradeOffers();
+      } catch (err) {
+        showToast(err.message || 'Could not accept request.', 'warning');
+      }
+    }
+
+    function toggleNotificationsMenu(forceOpen = null) {
+      const toggle = document.getElementById('notificationsToggle');
+      const menu = document.getElementById('notificationsMenu');
+      if (!toggle || !menu) return;
+      const open = forceOpen === null ? !menu.classList.contains('active') : !!forceOpen;
+      menu.classList.toggle('active', open);
+      toggle.classList.toggle('active', open);
+      if (open) refreshNotificationsMenu();
+    }
+
+    function startInventoryTrade(targetSteamId) {
+      if (!targetSteamId) return;
+      switchTab('inventory');
+      setTimeout(() => openTradeModal(targetSteamId), 0);
+    }
+
     function createTradeOffer(targetSteamId) {
-      openTradeModal(targetSteamId);
+      startInventoryTrade(targetSteamId);
     }
 
     async function followPublicProfile(targetSteamId) {
       if (!requireSignedIn('following players')) return;
       if (!targetSteamId || targetSteamId === currentUser?.steamId) return showToast('You cannot follow yourself.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/follows/add`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ targetSteamId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not follow player');
+        showToast('Added to Community Trades.', 'success');
+        await loadTradeOffers();
+      } catch (err) {
+        showToast(err.message || 'Could not follow player.', 'warning');
+      }
+    }
+
+    async function requestFriendFromProfile(targetSteamId) {
+      if (!requireSignedIn('sending friend requests')) return;
+      if (!targetSteamId || targetSteamId === currentUser?.steamId) return showToast('You cannot friend yourself.', 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/friends/add`, {
           method: 'POST',
@@ -14111,10 +15112,19 @@
           body: JSON.stringify({ friendSteamId: targetSteamId })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not follow player');
-        showToast('Follow request sent.', 'success');
+        if (!res.ok) throw new Error(data.error || 'Could not send friend request');
+        showToast('Friend request sent.', 'success');
+        await refreshNotificationsMenu({ silent: true });
       } catch (err) {
-        showToast(err.message || 'Could not follow player.', 'warning');
+        showToast(err.message || 'Could not send friend request.', 'warning');
+      }
+    }
+
+    function closePublicProfile(options = {}) {
+      const panel = document.getElementById('publicProfilePanel');
+      if (panel) panel.innerHTML = '';
+      if (options.updateRoute !== false && document.getElementById('tabProfiles')?.classList.contains('active')) {
+        updateCleanRouteForTab('profiles');
       }
     }
 
@@ -14145,15 +15155,17 @@
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
       const privacy = profileData.privacy || {};
       const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
-      const hiddenInventoryHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Inventory hidden.</div><div class="item-meta">This player keeps item inventory private.</div></div>';
+      const privateInventory = privacy.publicInventory === false && !isSelf;
       const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : publicProfileStatsGrid(profilePlayer, profileStats, inventory, privacy);
-      const loadoutHtml = privacy.publicInventory === false && !isSelf ? hiddenInventoryHtml : publicLoadoutGrid(profileData.loadout || {}, profilePlayer);
-      const inventoryHtml = privacy.publicInventory === false && !isSelf ? hiddenInventoryHtml : publicInventoryGrid(inventory);
+      const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}`;
+      const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'circle' ? 'circle' : 'square';
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade Request</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div></div>${statsHtml}<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${loadoutHtml}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${inventoryHtml}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
-      if (isSelf) panel.querySelectorAll('[data-friend-player]').forEach(btn => btn.remove());
+      if (isSelf) panel.querySelectorAll('[data-friend-player], [data-add-friend-player]').forEach(btn => btn.remove());
+      panel.querySelector('[data-close-public-profile]')?.addEventListener('click', () => closePublicProfile());
       panel.querySelector('[data-friend-player]')?.addEventListener('click', (e) => followPublicProfile(e.currentTarget.getAttribute('data-friend-player')));
+      panel.querySelector('[data-add-friend-player]')?.addEventListener('click', (e) => requestFriendFromProfile(e.currentTarget.getAttribute('data-add-friend-player')));
       panel.querySelector('[data-trade-player]')?.addEventListener('click', (e) => createTradeOffer(e.currentTarget.getAttribute('data-trade-player')));
       panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => {
         if (!requireSignedIn('sending coins')) return;
@@ -14986,7 +15998,7 @@
     let pachinkoStaticSignature = '';
     let pachinkoEffects = [];
     let pachinkoAutoTimer = null;
-    let pachinkoSessionBalance = 0;
+    let pachinkoSessionBalance = NaN;
     let pachinkoSocket = null;
     let pachinkoSocketReady = false;
     let pachinkoRemoteMode = false;
@@ -15167,6 +16179,11 @@
       if (!currentUser) return 0;
       const key = getPachinkoBalanceKey();
       if (Number.isFinite(Number(pachinkoSessionBalance))) return Number(pachinkoSessionBalance) || 0;
+      if (Number.isFinite(Number(currentUser.balance))) {
+        pachinkoSessionBalance = Number(currentUser.balance) || 0;
+        if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
+        return pachinkoSessionBalance;
+      }
       const saved = localStorage.getItem(key);
       if (saved !== null && Number.isFinite(Number(saved))) {
         pachinkoSessionBalance = Number(saved);
@@ -15295,7 +16312,8 @@
 
     function getActiveArcadeSession() {
       const staleBefore = Date.now() - 12000;
-      pachinkoLiveClientIds.forEach((createdAt, id) => {
+      pachinkoLiveClientIds.forEach((meta, id) => {
+        const createdAt = typeof meta === 'object' ? Number(meta.createdAt) || 0 : Number(meta) || 0;
         if (createdAt < staleBefore) {
           pachinkoLiveClientIds.delete(id);
           pachinkoPendingClientBets.delete(id);
@@ -15701,7 +16719,7 @@
       for (let i = 0; i < count; i++) {
         const clientId = makePachinkoClientId();
         clientIds.push(clientId);
-        pachinkoLiveClientIds.set(clientId, Date.now());
+        pachinkoLiveClientIds.set(clientId, { createdAt: Date.now(), serverMode: !!options.serverMode });
         const spawn = () => {
           const lane = hashPachinkoSeed(clientId) % 3;
           const spawnX = canvas.width / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
@@ -15726,7 +16744,8 @@
             randomState: hashPachinkoSeed(clientId),
             maxY: 16,
             lastProgressAt: performance.now(),
-            pendingRemote: !!options.serverMode
+            pendingRemote: !!options.serverMode,
+            serverMode: !!options.serverMode
           };
           pachinkoBalls.push(ball);
           addPachinkoEffect(spawnX, 18, 'drop');
@@ -15751,8 +16770,8 @@
       const totalCost = Number((bet * total).toFixed(3));
       const balance = getPachinkoBalance();
       if (balance < totalCost) return showToast('Not enough balance for that bundle.', 'warning');
-      setPachinkoBalance(balance - totalCost);
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
+      if (!serverMode) setPachinkoBalance(balance - totalCost);
       const clientIds = dropPachinko(total, bet, { serverMode });
       if (serverMode) {
         clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
@@ -15782,8 +16801,8 @@
         showToast('Not enough balance for that bet.', 'warning');
         return;
       }
-      setPachinkoBalance(balance - bet);
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
+      if (!serverMode) setPachinkoBalance(balance - bet);
       const clientIds = dropPachinko(1, bet, { serverMode });
       if (serverMode) {
         clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
@@ -15803,13 +16822,17 @@
 
     function activatePendingPachinkoFallback(clientIds) {
       const ids = new Set(clientIds.map(String));
+      let fallbackCost = 0;
       pachinkoBalls.forEach(ball => {
         if (!ids.has(String(ball.clientId)) || !ball.pendingRemote) return;
         ball.pendingRemote = false;
+        ball.serverMode = false;
         ball.vy = 0.18;
         ball.lastProgressAt = performance.now();
+        fallbackCost += Number(ball.bet) || 0;
       });
       clientIds.forEach(id => pachinkoPendingClientBets.delete(id));
+      if (fallbackCost > 0) setPachinkoBalance(Math.max(0, getPachinkoBalance() - Number(fallbackCost.toFixed(3))));
       pachinkoLocalFallbackUntil = Date.now() + 8000;
       runPachinko();
     }
@@ -16314,7 +17337,9 @@
       for (let idx = pachinkoBalls.length - 1; idx >= 0; idx--) {
         const ball = pachinkoBalls[idx];
         if (ball.pendingRemote) {
-          if (Date.now() - (pachinkoLiveClientIds.get(ball.clientId) || 0) > 12000) pachinkoBalls.splice(idx, 1);
+          const liveMeta = pachinkoLiveClientIds.get(ball.clientId);
+          const createdAt = typeof liveMeta === 'object' ? Number(liveMeta.createdAt) || 0 : Number(liveMeta) || 0;
+          if (Date.now() - createdAt > 12000) pachinkoBalls.splice(idx, 1);
           continue;
         }
         if (ball.remote) {
@@ -16334,7 +17359,7 @@
             pachinkoMultiplierLabel(pachinkoMultiplier(slot, ball.risk || getPachinkoRisk()))
           );
           pachinkoScore += payout;
-          if (payout) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
+          if (payout && !ball.serverMode) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
           ball.scored = true;
           pachinkoLiveClientIds.delete(ball.clientId);
           document.getElementById('pachinkoScore').textContent = pachinkoScore;
@@ -18420,6 +19445,7 @@
         openAccountSettings();
         tabName = 'navigation';
       }
+      if (tabName !== 'profiles') closePublicProfile({ updateRoute: false });
       document.querySelectorAll('.tab').forEach(tab => {
         tab.classList.remove('active');
         tab.setAttribute('aria-selected', 'false');
@@ -18469,10 +19495,10 @@
         games: 'Games',
         furry: 'Art',
         profiles: 'Profiles',
-        market: 'Market',
+        market: 'Arcade Shop',
         inventory: 'Inventory',
         wiki: 'Item Wiki',
-        auction: 'Auction House',
+        auction: 'Market',
         donations: 'Donations',
         info: 'Support',
         profile: 'Profile'
@@ -19110,6 +20136,8 @@
 
     const settingsModal = document.getElementById('settingsModal');
     const themeToggle = document.getElementById('themeToggle');
+    const notificationsToggle = document.getElementById('notificationsToggle');
+    const notificationsMenu = document.getElementById('notificationsMenu');
     const adultToggle = document.getElementById('adultToggle');
     const settingsToggle = document.getElementById('settingsToggle');
     const closeSettings = document.getElementById('closeSettings');
@@ -19142,6 +20170,13 @@
       playSound('click');
       if (lightModeSetting) lightModeSetting.checked = userSettings.theme === 'light';
     });
+
+    safeOn(notificationsToggle, 'click', (event) => {
+      event.stopPropagation();
+      toggleNotificationsMenu();
+    });
+    safeOn(notificationsMenu, 'click', (event) => event.stopPropagation());
+    safeOn(document, 'click', () => toggleNotificationsMenu(false));
 
     safeOn(lightModeSetting, 'change', () => {
       applyTheme(lightModeSetting.checked ? 'light' : 'dark');
@@ -19507,12 +20542,12 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .section-item, .game-tile-btn, .back-to-games, .theme-toggle, .audio-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .cbox-verify-btn, .danger-btn, .settings-save').forEach(el => {
+      document.querySelectorAll('.tab, .section-item, .game-tile-btn, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .cbox-verify-btn, .danger-btn, .settings-save').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);
         el.addEventListener('mouseleave', handleMouseLeave);
-        if (!el.classList.contains('chat-header') && !el.classList.contains('settings-toggle') && !el.classList.contains('theme-toggle')) {
+        if (!el.classList.contains('chat-header') && !el.classList.contains('settings-toggle') && !el.classList.contains('theme-toggle') && !el.classList.contains('notifications-toggle')) {
           el.addEventListener('click', (e) => {
             if (!el.classList.contains('audio-toggle')) playSound('click');
           });

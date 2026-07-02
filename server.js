@@ -1209,8 +1209,25 @@ async function ensureArcadeEconomyTables() {
         updated_at timestamptz NOT NULL DEFAULT now(),
         CHECK (from_user <> to_user)
       );
+      CREATE TABLE IF NOT EXISTS trade_follows (
+        follower_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        followed_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (follower_steam_id, followed_steam_id),
+        CHECK (follower_steam_id <> followed_steam_id)
+      );
+      CREATE TABLE IF NOT EXISTS trade_candidate_hides (
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        hidden_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (steam_id, hidden_steam_id),
+        CHECK (steam_id <> hidden_steam_id)
+      );
       CREATE TABLE IF NOT EXISTS promo_codes (
         code text PRIMARY KEY,
+        code_hash text,
         active boolean NOT NULL DEFAULT true,
         reward_coins numeric(18, 2) NOT NULL DEFAULT 0,
         reward_item_id text,
@@ -1226,7 +1243,11 @@ async function ensureArcadeEconomyTables() {
         updated_at timestamptz NOT NULL DEFAULT now()
       );
       ALTER TABLE promo_codes
+        ADD COLUMN IF NOT EXISTS code_hash text,
         ADD COLUMN IF NOT EXISTS reward_items jsonb NOT NULL DEFAULT '[]'::jsonb;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_promo_codes_code_hash
+        ON promo_codes(code_hash)
+        WHERE code_hash IS NOT NULL;
       CREATE TABLE IF NOT EXISTS promo_code_redemptions (
         code text NOT NULL REFERENCES promo_codes(code) ON DELETE CASCADE,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1235,13 +1256,8 @@ async function ensureArcadeEconomyTables() {
         redeemed_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (code, steam_id, redemption_number)
       );
-      INSERT INTO promo_codes (code, reward_coins, per_account_limit, metadata)
-      VALUES ('SKGAMEDEV', 5000, 1, '{"description":"SK Game Dev launch reward"}'::jsonb)
-      ON CONFLICT (code) DO UPDATE
-      SET reward_coins = EXCLUDED.reward_coins,
-          per_account_limit = EXCLUDED.per_account_limit,
-          active = true,
-          updated_at = now();
+      -- Promo codes are intentionally not seeded here. Add real codes privately
+      -- in Supabase so source access does not reveal active coupons.
       CREATE TABLE IF NOT EXISTS arcade_seasons (
         id text PRIMARY KEY,
         name text NOT NULL,
@@ -1253,25 +1269,6 @@ async function ensureArcadeEconomyTables() {
       INSERT INTO arcade_seasons (id, name, starts_at, active)
       VALUES ('season-0', 'Season 0', TIMESTAMPTZ '2026-06-18 00:00:00-06', true)
       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, active = true;
-      WITH frozen_catalog AS (
-        SELECT jsonb_agg(item_id ORDER BY ord) AS reward_items
-        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit,coinBooster,cueWax,feltBrush,safetyChalk,displayNameChange,vanityUrlChange', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
-      )
-      INSERT INTO promo_codes
-        (code, reward_items, reward_quality, per_account_limit, max_redemptions, metadata)
-      SELECT 'V0-' || upper(substr(md5('crabcoin-season0-vintage-' || series.n), 1, 16)),
-             frozen_catalog.reward_items, 'vintage', 1, 111,
-             jsonb_build_object('campaign', 'Season 0 Catalog Vault', 'catalog_size', jsonb_array_length(frozen_catalog.reward_items), 'code_number', series.n)
-      FROM generate_series(1, 111) AS series(n)
-      CROSS JOIN frozen_catalog
-      ON CONFLICT (code) DO UPDATE SET
-        reward_items = EXCLUDED.reward_items,
-        reward_quality = 'vintage',
-        per_account_limit = 1,
-        max_redemptions = 111,
-        active = true,
-        metadata = EXCLUDED.metadata,
-        updated_at = now();
       CREATE TABLE IF NOT EXISTS season_arcade_stats (
         season_id text NOT NULL REFERENCES arcade_seasons(id) ON DELETE CASCADE,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1848,7 +1845,7 @@ for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
 
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '171857344';
-const B1_BONUS_PER_EMOTE = 0.0001;
+const B1_BONUS_PER_EMOTE = 0.001;
 const STEAM_ID_RE = /^\d{17}$/;
 const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|chaster:[a-zA-Z0-9_.:-]{3,160}|reddit:[a-zA-Z0-9_.:-]{3,160}|xbox:[a-zA-Z0-9_.:-]{3,160}|epic:[a-zA-Z0-9_.:-]{3,160}|roblox:[a-zA-Z0-9_.:-]{3,160}|facebook:[a-zA-Z0-9_.:-]{3,160}|gog:[a-zA-Z0-9_.:-]{3,160}|x:[a-zA-Z0-9_.:-]{3,160}|github:[a-zA-Z0-9_.:-]{3,160}|bsky:[a-zA-Z0-9_.:-]{3,160}|wallet:[a-zA-Z0-9_.:-]{3,160}|local:[a-f0-9-]{36})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
@@ -2233,6 +2230,10 @@ function hashPassword(password) {
   const params = { n: 16384, r: 8, p: 1, keylen: 64 };
   const hash = crypto.scryptSync(raw, salt, params.keylen, { N: params.n, r: params.r, p: params.p }).toString('hex');
   return `scrypt$${params.n}$${params.r}$${params.p}$${salt}$${hash}`;
+}
+
+function hashPromoCode(code) {
+  return crypto.createHash('sha256').update(String(code || '').trim().toUpperCase()).digest('hex');
 }
 
 function verifyPassword(password, storedHash) {
@@ -5624,6 +5625,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE((us.settings->>'show8Ball')::boolean, true) AS show_8ball,
              COALESCE((us.settings->>'show9Ball')::boolean, true) AS show_9ball,
              COALESCE((us.settings->>'showBets')::boolean, true) AS show_bets,
+             (COALESCE((us.settings->>'publicInventory')::boolean, true)
+               AND COALESCE((us.settings->>'showBackpack')::boolean, true)) AS public_inventory,
              ROUND(
                (COALESCE(p.balance, 0) * 0.55)
                + (COALESCE(p.b1_count, 0) * 18)
@@ -5691,6 +5694,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
                true AS show_8ball,
                true AS show_9ball,
                true AS show_bets,
+               true AS public_inventory,
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
         FROM players p
         WHERE p.hide_from_leaderboard = false
@@ -5702,6 +5706,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
       const show8Ball = row.show_8ball !== false && String(row.show_8ball) !== 'false';
       const show9Ball = row.show_9ball !== false && String(row.show_9ball) !== 'false';
       const showBets = row.show_bets !== false && String(row.show_bets) !== 'false';
+      const publicInventory = row.public_inventory !== false && String(row.public_inventory) !== 'false';
       return {
         steam_id: row.steam_id,
         uid: Number(row.uid) || null,
@@ -5713,7 +5718,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         b1_count: parseInt(row.b1_count) || 0,
         b1_last_synced: row.b1_last_synced || null,
         b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
-        equipped_ball_item_id: row.equipped_ball_item_id || 'clash',
+        equipped_ball_item_id: publicInventory ? (row.equipped_ball_item_id || 'clash') : 'clash',
         pachinko_drops: showBets ? Number(row.pachinko_drops) || 0 : 0,
         pachinko_wagered: showBets ? Number(row.pachinko_wagered) || 0 : 0,
         pachinko_winnings: showBets ? Number(row.pachinko_winnings) || 0 : 0,
@@ -5736,6 +5741,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         show_8ball: show8Ball,
         show_9ball: show9Ball,
         show_bets: showBets,
+        public_inventory: publicInventory,
         season_score: Number(row.season_score) || 0,
         identities: identitiesByAccount.get(row.steam_id) || []
       };
@@ -7450,26 +7456,36 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
   setNoStore(res);
   const code = String(req.body.code || '').trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return res.status(400).json({ error: 'Invalid promo code' });
+  const codeHash = hashPromoCode(code);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [`promo:${req.steamId}:${code}`]);
+    const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [`promo:${req.steamId}:${codeHash}`]);
     if (!lock.rows[0]?.locked) throw new Error('Promo redemption is already in progress');
-    const promoResult = await client.query('SELECT * FROM promo_codes WHERE code = $1 FOR UPDATE', [code]);
+    const promoResult = await client.query(
+      `SELECT *
+       FROM promo_codes
+       WHERE code_hash = $1 OR (code_hash IS NULL AND code = $2)
+       ORDER BY CASE WHEN code_hash = $1 THEN 0 ELSE 1 END
+       LIMIT 1
+       FOR UPDATE`,
+      [codeHash, code]
+    );
     if (!promoResult.rows.length) throw new Error('Promo code not found');
     const promo = promoResult.rows[0];
+    const promoCodeKey = String(promo.code || code).trim() || codeHash;
     const now = Date.now();
     if (!promo.active) throw new Error('Promo code is inactive');
     if (promo.starts_at && new Date(promo.starts_at).getTime() > now) throw new Error('Promo code is not active yet');
     if (promo.ends_at && new Date(promo.ends_at).getTime() <= now) throw new Error('Promo code has expired');
     const accountCountResult = await client.query(
       'SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1 AND steam_id = $2',
-      [code, req.steamId]
+      [promoCodeKey, req.steamId]
     );
     const accountCount = Number(accountCountResult.rows[0]?.count) || 0;
     if (accountCount >= Math.max(1, Number(promo.per_account_limit) || 1)) throw new Error('Promo code already redeemed on this account');
     if (promo.max_redemptions !== null) {
-      const globalCountResult = await client.query('SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1', [code]);
+      const globalCountResult = await client.query('SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1', [promoCodeKey]);
       if ((Number(globalCountResult.rows[0]?.count) || 0) >= Number(promo.max_redemptions)) throw new Error('Promo code redemption limit reached');
     }
     const rewardCoins = Math.max(0, Number(promo.reward_coins) || 0);
@@ -7500,7 +7516,7 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
     await client.query(
       `INSERT INTO promo_code_redemptions (code, steam_id, redemption_number, reward_snapshot)
        VALUES ($1, $2, $3, $4::jsonb)`,
-      [code, req.steamId, accountCount + 1, JSON.stringify(rewardSnapshot)]
+      [promoCodeKey, req.steamId, accountCount + 1, JSON.stringify(rewardSnapshot)]
     );
     let newBalance = null;
     if (rewardCoins > 0) {
@@ -7509,22 +7525,22 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
       await client.query(
         'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
-        [req.steamId, rewardCoins, `promo:${code}`]
+        [req.steamId, rewardCoins, `promo:${promoCodeKey}`]
       );
     }
     let grantedItems = [];
     if (rewardItemId) {
-      grantedItems = await grantInventoryItem(client, req.steamId, rewardItemId, rewardQuantity, `promo:${code}`, { quality: rewardQuality });
+      grantedItems = await grantInventoryItem(client, req.steamId, rewardItemId, rewardQuantity, `promo:${promoCodeKey}`, { quality: rewardQuality });
     }
     for (const reward of rewardItems) {
-      const granted = await grantInventoryItem(client, req.steamId, reward.itemId, reward.quantity, `promo:${code}`, { quality: reward.quality });
+      const granted = await grantInventoryItem(client, req.steamId, reward.itemId, reward.quantity, `promo:${promoCodeKey}`, { quality: reward.quality });
       grantedItems.push(...granted.map(instance => ({ ...instance, itemId: reward.itemId })));
     }
     await incrementSeasonStats(client, req.steamId, { promo_redemptions: 1 });
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(req.steamId);
-    res.json({ success: true, code, reward: rewardSnapshot, new_balance: newBalance, items: grantedItems });
+    res.json({ success: true, code: promoCodeKey, reward: rewardSnapshot, new_balance: newBalance, items: grantedItems });
   } catch (err) {
     await client.query('ROLLBACK');
     const busy = /already in progress/i.test(err.message);
@@ -7859,6 +7875,140 @@ app.post('/api/trades/respond', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'Failed to update trade' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/trade-candidates', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const result = await pool.query(`
+      WITH candidates AS (
+        SELECT followed_steam_id AS steam_id, 'followed'::text AS source, created_at AS source_at
+        FROM trade_follows
+        WHERE follower_steam_id = $1
+        UNION ALL
+        SELECT f.friend_steam_id AS steam_id, 'friend'::text AS source, f.updated_at AS source_at
+        FROM friends f
+        WHERE f.steam_id = $1 AND f.status = 'accepted'
+        UNION ALL
+        SELECT f.steam_id AS steam_id, 'friend'::text AS source, f.updated_at AS source_at
+        FROM friends f
+        WHERE f.friend_steam_id = $1 AND f.status = 'accepted'
+        UNION ALL
+        SELECT CASE WHEN t.from_user = $1 THEN t.to_user ELSE t.from_user END AS steam_id,
+               'recent'::text AS source,
+               MAX(t.updated_at) AS source_at
+        FROM trade_offers t
+        WHERE (t.from_user = $1 OR t.to_user = $1)
+          AND t.status IN ('pending', 'accepted', 'declined', 'cancelled')
+        GROUP BY CASE WHEN t.from_user = $1 THEN t.to_user ELSE t.from_user END
+      )
+      SELECT c.steam_id, c.source, c.source_at, p.username, p.avatar, p.b1_count,
+             (EXISTS (
+                SELECT 1 FROM auth_identities ai
+                WHERE ai.account_id = c.steam_id AND ai.provider = 'steam'
+              ) OR c.steam_id ~ '^7656119[0-9]{10}$') AS steam_linked
+      FROM candidates c
+      JOIN players p ON p.steam_id = c.steam_id
+      LEFT JOIN trade_candidate_hides h
+        ON h.steam_id = $1 AND h.hidden_steam_id = c.steam_id
+      WHERE c.steam_id <> $1 AND h.hidden_steam_id IS NULL
+      ORDER BY c.source_at DESC NULLS LAST
+      LIMIT 120
+    `, [req.steamId]);
+    const candidates = new Map();
+    for (const row of result.rows) {
+      const current = candidates.get(row.steam_id) || {
+        steam_id: row.steam_id,
+        username: row.username || 'Anonymous',
+        avatar: row.avatar || null,
+        b1_count: Number(row.b1_count) || 0,
+        steam_linked: !!row.steam_linked,
+        is_followed: false,
+        is_friend: false,
+        is_recent: false,
+        followed_at: null,
+        friends_since: null,
+        last_traded_at: null
+      };
+      if (row.source === 'followed') {
+        current.is_followed = true;
+        current.followed_at = current.followed_at || row.source_at;
+      } else if (row.source === 'friend') {
+        current.is_friend = true;
+        current.friends_since = current.friends_since || row.source_at;
+      } else if (row.source === 'recent') {
+        current.is_recent = true;
+        current.last_traded_at = current.last_traded_at || row.source_at;
+      }
+      candidates.set(row.steam_id, current);
+    }
+    const sorted = [...candidates.values()].sort((a, b) => {
+      const rank = value => (value.is_followed ? 0 : value.is_friend ? 1 : 2);
+      const rankDiff = rank(a) - rank(b);
+      if (rankDiff) return rankDiff;
+      const dateA = new Date(a.followed_at || a.friends_since || a.last_traded_at || 0).getTime();
+      const dateB = new Date(b.followed_at || b.friends_since || b.last_traded_at || 0).getTime();
+      return dateB - dateA;
+    });
+    res.json({ candidates: sorted });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch trade candidates' });
+  }
+});
+
+app.post('/api/follows/add', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const targetSteamId = String(req.body.targetSteamId || req.body.steamId || req.body.friendSteamId || '').trim();
+  if (!isValidPlayerId(targetSteamId) || targetSteamId === req.steamId) return res.status(400).json({ error: 'Invalid follow target' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const target = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [targetSteamId]);
+    if (!target.rows.length) throw new Error('Player not found');
+    await client.query('DELETE FROM trade_candidate_hides WHERE steam_id = $1 AND hidden_steam_id = $2', [req.steamId, targetSteamId]);
+    await client.query(
+      `INSERT INTO trade_follows (follower_steam_id, followed_steam_id)
+       VALUES ($1, $2)
+       ON CONFLICT (follower_steam_id, followed_steam_id)
+       DO UPDATE SET updated_at = NOW()`,
+      [req.steamId, targetSteamId]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(err.message === 'Player not found' ? 404 : 500).json({ error: err.message || 'Could not follow player' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/trade-candidates/hide', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const targetSteamId = String(req.body.targetSteamId || req.body.steamId || '').trim();
+  if (!isValidPlayerId(targetSteamId) || targetSteamId === req.steamId) return res.status(400).json({ error: 'Invalid candidate' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM trade_follows WHERE follower_steam_id = $1 AND followed_steam_id = $2', [req.steamId, targetSteamId]);
+    await client.query(
+      `INSERT INTO trade_candidate_hides (steam_id, hidden_steam_id)
+       VALUES ($1, $2)
+       ON CONFLICT (steam_id, hidden_steam_id)
+       DO UPDATE SET updated_at = NOW()`,
+      [req.steamId, targetSteamId]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Could not hide trade candidate' });
   } finally {
     client.release();
   }
@@ -8213,28 +8363,60 @@ app.post('/api/settings', async (req, res) => {
   }
 });
 
-app.get('/api/friends', async (req, res) => {
+app.get('/api/friends', requireUser, async (req, res) => {
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token' });
-  
-  const steamId = await getUserFromToken(token);
-  if (!steamId) return res.status(401).json({ error: 'Invalid token' });
-  
+
   try {
-    const result = await pool.query(`
-      SELECT f.friend_steam_id, p.username, p.avatar, p.balance, p.b1_count
-      FROM friends f
-      JOIN players p ON f.friend_steam_id = p.steam_id
-      WHERE f.steam_id = $1 AND f.status = 'accepted'
-      UNION
-      SELECT f.steam_id, p.username, p.avatar, p.balance, p.b1_count
-      FROM friends f
-      JOIN players p ON f.steam_id = p.steam_id
-      WHERE f.friend_steam_id = $1 AND f.status = 'accepted'
-    `, [steamId]);
-    res.json(result.rows);
+    const [friends, pendingIncoming, pendingOutgoing] = await Promise.all([
+      pool.query(`
+        WITH accepted AS (
+          SELECT f.friend_steam_id AS friend_id, f.created_at AS requested_at, f.updated_at AS friends_since
+          FROM friends f
+          WHERE f.steam_id = $1 AND f.status = 'accepted'
+          UNION
+          SELECT f.steam_id AS friend_id, f.created_at AS requested_at, f.updated_at AS friends_since
+          FROM friends f
+          WHERE f.friend_steam_id = $1 AND f.status = 'accepted'
+        )
+        SELECT a.friend_id AS steam_id, p.username, p.avatar, p.balance, p.b1_count,
+               a.requested_at, a.friends_since,
+               (EXISTS (
+                  SELECT 1 FROM auth_identities ai
+                  WHERE ai.account_id = a.friend_id AND ai.provider = 'steam'
+                ) OR a.friend_id ~ '^7656119[0-9]{10}$') AS steam_linked
+        FROM accepted a
+        JOIN players p ON p.steam_id = a.friend_id
+        ORDER BY a.friends_since DESC NULLS LAST, p.username ASC
+      `, [req.steamId]),
+      pool.query(`
+        SELECT f.steam_id, p.username, p.avatar, f.created_at AS requested_at,
+               (EXISTS (
+                  SELECT 1 FROM auth_identities ai
+                  WHERE ai.account_id = f.steam_id AND ai.provider = 'steam'
+                ) OR f.steam_id ~ '^7656119[0-9]{10}$') AS steam_linked
+        FROM friends f
+        JOIN players p ON p.steam_id = f.steam_id
+        WHERE f.friend_steam_id = $1 AND f.status = 'pending'
+        ORDER BY f.created_at DESC
+      `, [req.steamId]),
+      pool.query(`
+        SELECT f.friend_steam_id AS steam_id, p.username, p.avatar, f.created_at AS requested_at,
+               (EXISTS (
+                  SELECT 1 FROM auth_identities ai
+                  WHERE ai.account_id = f.friend_steam_id AND ai.provider = 'steam'
+                ) OR f.friend_steam_id ~ '^7656119[0-9]{10}$') AS steam_linked
+        FROM friends f
+        JOIN players p ON p.steam_id = f.friend_steam_id
+        WHERE f.steam_id = $1 AND f.status = 'pending'
+        ORDER BY f.created_at DESC
+      `, [req.steamId])
+    ]);
+    res.json({
+      friends: friends.rows,
+      pendingIncoming: pendingIncoming.rows,
+      pendingOutgoing: pendingOutgoing.rows
+    });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch friends' });
   }
@@ -8279,7 +8461,7 @@ app.post('/api/friends/accept', async (req, res) => {
   
   try {
     await pool.query(
-      `UPDATE friends SET status = 'accepted'
+      `UPDATE friends SET status = 'accepted', updated_at = NOW()
        WHERE steam_id = $1 AND friend_steam_id = $2 AND status = 'pending'`,
       [friendSteamId, steamId]
     );

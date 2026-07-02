@@ -117,6 +117,24 @@ CREATE TABLE IF NOT EXISTS friends (
   CHECK (steam_id <> friend_steam_id)
 );
 
+CREATE TABLE IF NOT EXISTS trade_follows (
+  follower_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  followed_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower_steam_id, followed_steam_id),
+  CHECK (follower_steam_id <> followed_steam_id)
+);
+
+CREATE TABLE IF NOT EXISTS trade_candidate_hides (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  hidden_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (steam_id, hidden_steam_id),
+  CHECK (steam_id <> hidden_steam_id)
+);
+
 CREATE TABLE IF NOT EXISTS player_emotes (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   emote_name text NOT NULL,
@@ -704,6 +722,7 @@ ALTER TABLE auction_listings
 
 CREATE TABLE IF NOT EXISTS promo_codes (
   code text PRIMARY KEY,
+  code_hash text,
   active boolean NOT NULL DEFAULT true,
   reward_coins numeric(18, 2) NOT NULL DEFAULT 0,
   reward_item_id text,
@@ -718,6 +737,13 @@ CREATE TABLE IF NOT EXISTS promo_codes (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE promo_codes
+  ADD COLUMN IF NOT EXISTS code_hash text;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_promo_codes_code_hash
+  ON promo_codes(code_hash)
+  WHERE code_hash IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS promo_code_redemptions (
   code text NOT NULL REFERENCES promo_codes(code) ON DELETE CASCADE,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -727,13 +753,8 @@ CREATE TABLE IF NOT EXISTS promo_code_redemptions (
   PRIMARY KEY (code, steam_id, redemption_number)
 );
 
-INSERT INTO promo_codes (code, reward_coins, per_account_limit, metadata)
-VALUES ('SKGAMEDEV', 5000, 1, '{"description":"SK Game Dev launch reward"}'::jsonb)
-ON CONFLICT (code) DO UPDATE
-SET reward_coins = EXCLUDED.reward_coins,
-    per_account_limit = EXCLUDED.per_account_limit,
-    active = true,
-    updated_at = now();
+-- Promo codes are intentionally not seeded here. Add real codes privately in
+-- Supabase so source access does not reveal active coupons.
 
 CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account
   ON promo_code_redemptions(steam_id, redeemed_at DESC);
@@ -950,17 +971,6 @@ SET paint_index = abs(hashtext(instance_id::text || ':paint')::bigint) % 10000,
 WHERE item_quality = 'vintage';
 
 ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_items jsonb NOT NULL DEFAULT '[]'::jsonb;
-WITH frozen_catalog AS (
-  SELECT jsonb_agg(item_id ORDER BY ord) AS reward_items
-  FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit,coinBooster,cueWax,feltBrush,safetyChalk,displayNameChange,vanityUrlChange', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
-)
-INSERT INTO promo_codes (code, reward_items, reward_quality, per_account_limit, max_redemptions, metadata)
-SELECT 'V0-' || upper(substr(md5('crabcoin-season0-vintage-' || series.n), 1, 16)),
-       frozen_catalog.reward_items, 'vintage', 1, 111,
-       jsonb_build_object('campaign', 'Season 0 Catalog Vault', 'catalog_size', jsonb_array_length(frozen_catalog.reward_items), 'code_number', series.n)
-FROM generate_series(1, 111) AS series(n) CROSS JOIN frozen_catalog
-ON CONFLICT (code) DO UPDATE SET reward_items = EXCLUDED.reward_items, reward_quality = 'vintage',
-  per_account_limit = 1, max_redemptions = 111, active = true, metadata = EXCLUDED.metadata, updated_at = now();
 
 CREATE TABLE IF NOT EXISTS arcade_seasons (
   id text PRIMARY KEY, name text NOT NULL, starts_at timestamptz NOT NULL,
