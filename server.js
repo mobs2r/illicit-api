@@ -158,6 +158,53 @@ const {
   EPIC_CALLBACK,
   EPIC_REDIRECT_URI,
   EPIC_CALLBACK_URL: EPIC_CALLBACK_URL_ENV,
+  ROBLOX_CLIENT_ID: ROBLOX_CLIENT_ID_ENV,
+  ROBLOX_CLIENT_SECRET: ROBLOX_CLIENT_SECRET_ENV,
+  ROBLOX_OAUTH_CLIENT_ID,
+  ROBLOX_OAUTH_CLIENT_SECRET,
+  ROBLOX_CALLBACK,
+  ROBLOX_REDIRECT_URI,
+  ROBLOX_CALLBACK_URL: ROBLOX_CALLBACK_URL_ENV,
+  FACEBOOK_CLIENT_ID: FACEBOOK_CLIENT_ID_ENV,
+  FACEBOOK_CLIENT_SECRET: FACEBOOK_CLIENT_SECRET_ENV,
+  FACEBOOK_OAUTH_CLIENT_ID,
+  FACEBOOK_OAUTH_CLIENT_SECRET,
+  FACEBOOK_CALLBACK,
+  FACEBOOK_REDIRECT_URI,
+  FACEBOOK_CALLBACK_URL: FACEBOOK_CALLBACK_URL_ENV,
+  GOG_CLIENT_ID: GOG_CLIENT_ID_ENV,
+  GOG_CLIENT_SECRET: GOG_CLIENT_SECRET_ENV,
+  GOG_OAUTH_CLIENT_ID,
+  GOG_OAUTH_CLIENT_SECRET,
+  GOG_CALLBACK,
+  GOG_REDIRECT_URI,
+  GOG_CALLBACK_URL: GOG_CALLBACK_URL_ENV,
+  GOG_AUTHORIZATION_URL,
+  GOG_TOKEN_URL,
+  GOG_USERINFO_URL,
+  X_CLIENT_ID: X_CLIENT_ID_ENV,
+  X_CLIENT_SECRET: X_CLIENT_SECRET_ENV,
+  X_OAUTH_CLIENT_ID,
+  X_OAUTH_CLIENT_SECRET,
+  X_CALLBACK,
+  X_REDIRECT_URI,
+  X_CALLBACK_URL: X_CALLBACK_URL_ENV,
+  GITHUB_CLIENT_ID: GITHUB_CLIENT_ID_ENV,
+  GITHUB_CLIENT_SECRET: GITHUB_CLIENT_SECRET_ENV,
+  GITHUB_OAUTH_CLIENT_ID,
+  GITHUB_OAUTH_CLIENT_SECRET,
+  GITHUB_CALLBACK,
+  GITHUB_REDIRECT_URI,
+  GITHUB_CALLBACK_URL: GITHUB_CALLBACK_URL_ENV,
+  BSKY_CLIENT_ID,
+  BSKY_CLIENT_SECRET,
+  BSKY_CALLBACK,
+  BSKY_REDIRECT_URI,
+  BSKY_CALLBACK_URL: BSKY_CALLBACK_URL_ENV,
+  PRIVY_APP_ID,
+  PRIVY_APP_SECRET,
+  PRIVY_CLIENT_ID,
+  PRIVY_CLIENT_SECRET,
   API_BASE_URL,
   PUBLIC_API_URL,
   RAILWAY_PUBLIC_DOMAIN,
@@ -182,6 +229,20 @@ const XBOX_CLIENT_ID = XBOX_CLIENT_ID_ENV || MICROSOFT_CLIENT_ID || '';
 const XBOX_CLIENT_SECRET = XBOX_CLIENT_SECRET_ENV || MICROSOFT_CLIENT_SECRET || '';
 const EPIC_CLIENT_ID = EPIC_CLIENT_ID_ENV || EPIC_OAUTH_CLIENT_ID || '';
 const EPIC_CLIENT_SECRET = EPIC_CLIENT_SECRET_ENV || EPIC_OAUTH_CLIENT_SECRET || '';
+const ROBLOX_CLIENT_ID = ROBLOX_CLIENT_ID_ENV || ROBLOX_OAUTH_CLIENT_ID || '';
+const ROBLOX_CLIENT_SECRET = ROBLOX_CLIENT_SECRET_ENV || ROBLOX_OAUTH_CLIENT_SECRET || '';
+const FACEBOOK_CLIENT_ID = FACEBOOK_CLIENT_ID_ENV || FACEBOOK_OAUTH_CLIENT_ID || '';
+const FACEBOOK_CLIENT_SECRET = FACEBOOK_CLIENT_SECRET_ENV || FACEBOOK_OAUTH_CLIENT_SECRET || '';
+const GOG_CLIENT_ID = GOG_CLIENT_ID_ENV || GOG_OAUTH_CLIENT_ID || '';
+const GOG_CLIENT_SECRET = GOG_CLIENT_SECRET_ENV || GOG_OAUTH_CLIENT_SECRET || '';
+const X_CLIENT_ID = X_CLIENT_ID_ENV || X_OAUTH_CLIENT_ID || '';
+const X_CLIENT_SECRET = X_CLIENT_SECRET_ENV || X_OAUTH_CLIENT_SECRET || '';
+const GITHUB_CLIENT_ID = GITHUB_CLIENT_ID_ENV || GITHUB_OAUTH_CLIENT_ID || '';
+const GITHUB_CLIENT_SECRET = GITHUB_CLIENT_SECRET_ENV || GITHUB_OAUTH_CLIENT_SECRET || '';
+const BSKY_OAUTH_CLIENT_ID = BSKY_CLIENT_ID || '';
+const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
+const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
+const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/callback`;
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
@@ -192,6 +253,15 @@ const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').
 const REDDIT_CALLBACK_URL = REDDIT_CALLBACK_URL_ENV || REDDIT_CALLBACK || REDDIT_REDIRECT_URI || `${API_ORIGIN}/auth/reddit/callback`;
 const XBOX_CALLBACK_URL = XBOX_CALLBACK_URL_ENV || XBOX_CALLBACK || XBOX_REDIRECT_URI || `${API_ORIGIN}/auth/xbox/callback`;
 const EPIC_CALLBACK_URL = EPIC_CALLBACK_URL_ENV || EPIC_CALLBACK || EPIC_REDIRECT_URI || `${API_ORIGIN}/auth/epic/callback`;
+const ROBLOX_CALLBACK_URL = ROBLOX_CALLBACK_URL_ENV || ROBLOX_CALLBACK || ROBLOX_REDIRECT_URI || `${API_ORIGIN}/auth/roblox/callback`;
+const FACEBOOK_CALLBACK_URL = FACEBOOK_CALLBACK_URL_ENV || FACEBOOK_CALLBACK || FACEBOOK_REDIRECT_URI || `${API_ORIGIN}/auth/facebook/callback`;
+const GOG_CALLBACK_URL = GOG_CALLBACK_URL_ENV || GOG_CALLBACK || GOG_REDIRECT_URI || `${API_ORIGIN}/auth/gog/callback`;
+const GOG_AUTHORIZATION_ENDPOINT = String(GOG_AUTHORIZATION_URL || '').trim();
+const GOG_TOKEN_ENDPOINT = String(GOG_TOKEN_URL || '').trim();
+const GOG_USERINFO_ENDPOINT = String(GOG_USERINFO_URL || '').trim();
+const X_CALLBACK_URL = X_CALLBACK_URL_ENV || X_CALLBACK || X_REDIRECT_URI || `${API_ORIGIN}/auth/x/callback`;
+const GITHUB_CALLBACK_URL = GITHUB_CALLBACK_URL_ENV || GITHUB_CALLBACK || GITHUB_REDIRECT_URI || `${API_ORIGIN}/auth/github/callback`;
+const BSKY_CALLBACK_URL = BSKY_CALLBACK_URL_ENV || BSKY_CALLBACK || BSKY_REDIRECT_URI || `${API_ORIGIN}/auth/bsky/callback`;
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -1185,7 +1255,7 @@ async function ensureArcadeEconomyTables() {
       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, active = true;
       WITH frozen_catalog AS (
         SELECT jsonb_agg(item_id ORDER BY ord) AS reward_items
-        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit,coinBooster,cueWax,feltBrush,safetyChalk', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
+        FROM unnest(string_to_array('gball,nineball,bitcoin,ethereum,solana,pearlBall,rubyBall,slimeBall,plasmaBall,matteWhiteBall,amberBall,sapphireBall,nebulaBall,solarBall,eclipseBall,chromeBall,freakyEyeBall,xeniumCoreBall,twilightPearlBall,pool1,pool2,pool3,pool4,pool5,pool6,pool7,redwoodCue,carbonCue,neonCue,goldCue,ivoryCueBall,chalkCueBall,midnightCueBall,emeraldFelt,burgundyFelt,midnightFelt,onyxFelt,zapTrail,smokeTrail,rainbowTrail,transTrail,nonbinaryTrail,lesbianTrail,biTrail,panTrail,aceTrail,aroTrail,genderfluidTrail,agenderTrail,intersexTrail,femboyTrail,beamTrail,stardustTrail,bubbleTrail,glitchTrail,demiboyTrail,demigirlTrail,polysexualTrail,bigenderTrail,mapleCue,practiceFelt,porcelainCueBall,chalkDustTrail,brassCue,lagoonFelt,mintCueBall,cometTrail,galaxyCue,stormFelt,moonCueBall,ionTrail,auroraCue,nebulaFelt,candyCueBall,emberTrail,sunburstCueBall,dragonFelt,dragonTrail,phantomCue,voidFelt,runeCueBall,voidTrail,prismaticCue,mirrorFelt,crystalCueBall,prismTrail,freakyCue,freakyFelt,freakyCueBall,freakyTrail,xeniumCue,xeniumFelt,xeniumCueBall,xeniumTrail,twilightCue,twilightFelt,twilightCueBall,twilightTrail,eightball,eyeball,prismatic8,voidball,freakyBall,xeniumBall,twilightBall,goldZapTrail,repairKit,coinBooster,cueWax,feltBrush,safetyChalk,displayNameChange,vanityUrlChange', ',')) WITH ORDINALITY AS snapshot(item_id, ord)
       )
       INSERT INTO promo_codes
         (code, reward_items, reward_quality, per_account_limit, max_redemptions, metadata)
@@ -1309,7 +1379,10 @@ passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((obj, done) => done(null, obj));
 
 const authProviders = new Set(['local']);
-const AUTH_PROVIDER_NAMES = new Set(['steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'local']);
+const AUTH_PROVIDER_NAMES = new Set([
+  'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
+  'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet', 'local'
+]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
@@ -1413,6 +1486,89 @@ function authConfigSnapshot() {
       { name: 'EPIC_OAUTH_CLIENT_SECRET', value: EPIC_OAUTH_CLIENT_SECRET }
     ]
   );
+  const robloxMissing = oauthMissing(
+    'ROBLOX_CLIENT_ID or ROBLOX_OAUTH_CLIENT_ID',
+    'ROBLOX_CLIENT_SECRET or ROBLOX_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'ROBLOX_CLIENT_ID', value: ROBLOX_CLIENT_ID_ENV },
+      { name: 'ROBLOX_OAUTH_CLIENT_ID', value: ROBLOX_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'ROBLOX_CLIENT_SECRET', value: ROBLOX_CLIENT_SECRET_ENV },
+      { name: 'ROBLOX_OAUTH_CLIENT_SECRET', value: ROBLOX_OAUTH_CLIENT_SECRET }
+    ]
+  );
+  const facebookMissing = oauthMissing(
+    'FACEBOOK_CLIENT_ID or FACEBOOK_OAUTH_CLIENT_ID',
+    'FACEBOOK_CLIENT_SECRET or FACEBOOK_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'FACEBOOK_CLIENT_ID', value: FACEBOOK_CLIENT_ID_ENV },
+      { name: 'FACEBOOK_OAUTH_CLIENT_ID', value: FACEBOOK_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'FACEBOOK_CLIENT_SECRET', value: FACEBOOK_CLIENT_SECRET_ENV },
+      { name: 'FACEBOOK_OAUTH_CLIENT_SECRET', value: FACEBOOK_OAUTH_CLIENT_SECRET }
+    ]
+  );
+  const gogMissing = [
+    ...oauthMissing(
+      'GOG_CLIENT_ID or GOG_OAUTH_CLIENT_ID',
+      'GOG_CLIENT_SECRET or GOG_OAUTH_CLIENT_SECRET',
+      [
+        { name: 'GOG_CLIENT_ID', value: GOG_CLIENT_ID_ENV },
+        { name: 'GOG_OAUTH_CLIENT_ID', value: GOG_OAUTH_CLIENT_ID }
+      ],
+      [
+        { name: 'GOG_CLIENT_SECRET', value: GOG_CLIENT_SECRET_ENV },
+        { name: 'GOG_OAUTH_CLIENT_SECRET', value: GOG_OAUTH_CLIENT_SECRET }
+      ]
+    ),
+    ...missingAuthEnv([
+      { name: 'GOG_AUTHORIZATION_URL', value: GOG_AUTHORIZATION_ENDPOINT },
+      { name: 'GOG_TOKEN_URL', value: GOG_TOKEN_ENDPOINT },
+      { name: 'GOG_USERINFO_URL', value: GOG_USERINFO_ENDPOINT }
+    ])
+  ];
+  const xMissing = oauthMissing(
+    'X_CLIENT_ID or X_OAUTH_CLIENT_ID',
+    'X_CLIENT_SECRET or X_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'X_CLIENT_ID', value: X_CLIENT_ID_ENV },
+      { name: 'X_OAUTH_CLIENT_ID', value: X_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'X_CLIENT_SECRET', value: X_CLIENT_SECRET_ENV },
+      { name: 'X_OAUTH_CLIENT_SECRET', value: X_OAUTH_CLIENT_SECRET }
+    ]
+  );
+  const githubMissing = oauthMissing(
+    'GITHUB_CLIENT_ID or GITHUB_OAUTH_CLIENT_ID',
+    'GITHUB_CLIENT_SECRET or GITHUB_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'GITHUB_CLIENT_ID', value: GITHUB_CLIENT_ID_ENV },
+      { name: 'GITHUB_OAUTH_CLIENT_ID', value: GITHUB_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'GITHUB_CLIENT_SECRET', value: GITHUB_CLIENT_SECRET_ENV },
+      { name: 'GITHUB_OAUTH_CLIENT_SECRET', value: GITHUB_OAUTH_CLIENT_SECRET }
+    ]
+  );
+  const bskyMissing = oauthMissing(
+    'BSKY_CLIENT_ID',
+    'BSKY_CLIENT_SECRET',
+    [{ name: 'BSKY_CLIENT_ID', value: BSKY_OAUTH_CLIENT_ID }],
+    [{ name: 'BSKY_CLIENT_SECRET', value: BSKY_OAUTH_CLIENT_SECRET }]
+  );
+  const walletMissing = [
+    ...missingAnyAuthEnv('PRIVY_APP_ID or PRIVY_CLIENT_ID', [
+      { name: 'PRIVY_APP_ID', value: PRIVY_APP_ID },
+      { name: 'PRIVY_CLIENT_ID', value: PRIVY_CLIENT_ID }
+    ]),
+    ...missingAnyAuthEnv('PRIVY_APP_SECRET or PRIVY_CLIENT_SECRET', [
+      { name: 'PRIVY_APP_SECRET', value: PRIVY_APP_SECRET },
+      { name: 'PRIVY_CLIENT_SECRET', value: PRIVY_CLIENT_SECRET }
+    ])
+  ];
   const steamMissing = missingAnyAuthEnv('STEAM_API_KEY or STEAM_WEB_API_KEY', [
     { name: 'STEAM_API_KEY', value: STEAM_API_KEY_ENV },
     { name: 'STEAM_WEB_API_KEY', value: STEAM_WEB_API_KEY },
@@ -1465,6 +1621,45 @@ function authConfigSnapshot() {
         scope: 'basic_profile',
         missing: epicMissing
       },
+      roblox: {
+        enabled: robloxMissing.length === 0,
+        callbackUrl: ROBLOX_CALLBACK_URL,
+        scope: 'openid profile',
+        missing: robloxMissing
+      },
+      facebook: {
+        enabled: facebookMissing.length === 0,
+        callbackUrl: FACEBOOK_CALLBACK_URL,
+        scope: 'public_profile email',
+        missing: facebookMissing
+      },
+      gog: {
+        enabled: gogMissing.length === 0,
+        callbackUrl: GOG_CALLBACK_URL,
+        missing: gogMissing
+      },
+      x: {
+        enabled: xMissing.length === 0,
+        callbackUrl: X_CALLBACK_URL,
+        scope: 'users.read tweet.read offline.access',
+        missing: xMissing
+      },
+      github: {
+        enabled: githubMissing.length === 0,
+        callbackUrl: GITHUB_CALLBACK_URL,
+        scope: 'read:user user:email',
+        missing: githubMissing
+      },
+      bsky: {
+        enabled: false,
+        callbackUrl: BSKY_CALLBACK_URL,
+        missing: bskyMissing.length ? bskyMissing : ['Bluesky OAuth is not enabled in this build yet.']
+      },
+      wallet: {
+        enabled: false,
+        provider: 'privy',
+        missing: walletMissing.length ? walletMissing : ['Privy wallet sign-in needs the browser SDK flow wired before server auth can accept it.']
+      },
       psn: {
         enabled: false,
         manualOnly: true,
@@ -1486,7 +1681,7 @@ function cleanAccountId(provider, providerUserId) {
 function providerFromAccountId(accountId) {
   if (isValidSteamId(accountId)) return 'steam';
   const provider = String(accountId || '').split(':')[0];
-  return ['google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'local'].includes(provider) ? provider : 'steam';
+  return AUTH_PROVIDER_NAMES.has(provider) ? provider : 'steam';
 }
 
 function getDiscordAvatar(profile) {
@@ -1597,6 +1792,53 @@ const DIRECT_OAUTH_PROVIDERS = {
     tokenUrl: 'https://api.epicgames.dev/epic/oauth/v2/token',
     userInfoUrl: 'https://api.epicgames.dev/epic/oauth/v2/userInfo',
     scope: 'basic_profile'
+  },
+  roblox: {
+    clientId: ROBLOX_CLIENT_ID,
+    clientSecret: ROBLOX_CLIENT_SECRET,
+    callbackUrl: ROBLOX_CALLBACK_URL,
+    authorizationUrl: 'https://apis.roblox.com/oauth/v1/authorize',
+    tokenUrl: 'https://apis.roblox.com/oauth/v1/token',
+    userInfoUrl: 'https://apis.roblox.com/oauth/v1/userinfo',
+    scope: 'openid profile'
+  },
+  facebook: {
+    clientId: FACEBOOK_CLIENT_ID,
+    clientSecret: FACEBOOK_CLIENT_SECRET,
+    callbackUrl: FACEBOOK_CALLBACK_URL,
+    authorizationUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
+    tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
+    userInfoUrl: 'https://graph.facebook.com/me?fields=id,name,picture,email',
+    scope: 'public_profile email'
+  },
+  gog: {
+    clientId: GOG_CLIENT_ID,
+    clientSecret: GOG_CLIENT_SECRET,
+    callbackUrl: GOG_CALLBACK_URL,
+    authorizationUrl: GOG_AUTHORIZATION_ENDPOINT,
+    tokenUrl: GOG_TOKEN_ENDPOINT,
+    userInfoUrl: GOG_USERINFO_ENDPOINT,
+    scope: 'profile'
+  },
+  x: {
+    clientId: X_CLIENT_ID,
+    clientSecret: X_CLIENT_SECRET,
+    callbackUrl: X_CALLBACK_URL,
+    authorizationUrl: 'https://twitter.com/i/oauth2/authorize',
+    tokenUrl: 'https://api.twitter.com/2/oauth2/token',
+    userInfoUrl: 'https://api.twitter.com/2/users/me',
+    scope: 'users.read tweet.read offline.access',
+    pkce: true,
+    basicAuth: true
+  },
+  github: {
+    clientId: GITHUB_CLIENT_ID,
+    clientSecret: GITHUB_CLIENT_SECRET,
+    callbackUrl: GITHUB_CALLBACK_URL,
+    authorizationUrl: 'https://github.com/login/oauth/authorize',
+    tokenUrl: 'https://github.com/login/oauth/access_token',
+    userInfoUrl: 'https://api.github.com/user',
+    scope: 'read:user user:email'
   }
 };
 
@@ -1608,7 +1850,7 @@ const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '171857344';
 const B1_BONUS_PER_EMOTE = 0.0001;
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|chaster:[a-zA-Z0-9_.:-]{3,160}|reddit:[a-zA-Z0-9_.:-]{3,160}|xbox:[a-zA-Z0-9_.:-]{3,160}|epic:[a-zA-Z0-9_.:-]{3,160}|local:[a-f0-9-]{36})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|chaster:[a-zA-Z0-9_.:-]{3,160}|reddit:[a-zA-Z0-9_.:-]{3,160}|xbox:[a-zA-Z0-9_.:-]{3,160}|epic:[a-zA-Z0-9_.:-]{3,160}|roblox:[a-zA-Z0-9_.:-]{3,160}|facebook:[a-zA-Z0-9_.:-]{3,160}|gog:[a-zA-Z0-9_.:-]{3,160}|x:[a-zA-Z0-9_.:-]{3,160}|github:[a-zA-Z0-9_.:-]{3,160}|bsky:[a-zA-Z0-9_.:-]{3,160}|wallet:[a-zA-Z0-9_.:-]{3,160}|local:[a-f0-9-]{36})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -1733,7 +1975,9 @@ const ARCADE_CATALOG = [
   { id: 'coinBooster', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
   { id: 'cueWax', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
   { id: 'feltBrush', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-  { id: 'safetyChalk', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false }
+  { id: 'safetyChalk', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+  { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const TRADE_UP_RARITY_TIERS = new Map([
@@ -1845,6 +2089,18 @@ function sanitizeProfileUrl(value) {
   }
 }
 
+function sanitizeGunsLolUrl(value) {
+  const url = sanitizeProfileUrl(value);
+  if (!url) return '';
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return host === 'guns.lol' || host === 'www.guns.lol' ? parsed.toString() : '';
+  } catch (err) {
+    return '';
+  }
+}
+
 async function allowsAdultPublicConnections(req) {
   if (!wantsAdultPublicConnections(req)) return false;
   const token = getBearerToken(req);
@@ -1891,6 +2147,10 @@ function sanitizeUserSettings(value) {
     'publicProfile',
     'publicInventory',
     'publicActivity',
+    'show8Ball',
+    'show9Ball',
+    'showBets',
+    'showBackpack',
     'displayBirthday',
     'cboxLinked',
     'soundEnabled'
@@ -1898,7 +2158,7 @@ function sanitizeUserSettings(value) {
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
   });
-  const shortTextKeys = ['gravatarEmail', 'profileDiscord', 'cboxUsername', 'cboxUserId'];
+  const shortTextKeys = ['gravatarEmail', 'cboxUsername', 'cboxUserId'];
   shortTextKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) {
       settings[key] = String(raw[key] || '').replace(/[<>]/g, '').trim().slice(0, 120);
@@ -1910,14 +2170,8 @@ function sanitizeUserSettings(value) {
   if (Object.prototype.hasOwnProperty.call(raw, 'profileWebsite')) {
     settings.profileWebsite = sanitizeProfileUrl(raw.profileWebsite);
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'vanityUrl')) {
-    const slug = cleanVanitySlug(raw.vanityUrl, { allowEmpty: true });
-    if (slug === null) {
-      const err = new Error('Vanity URL must contain 3 characters, one letter, one number, be unique, and cannot be a reserved page name');
-      err.statusCode = 400;
-      throw err;
-    }
-    settings.vanityUrl = slug;
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileGuns')) {
+    settings.profileGuns = sanitizeGunsLolUrl(raw.profileGuns);
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
@@ -1928,6 +2182,9 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'avatarSource')) {
     settings.avatarSource = ['steam', 'discord', 'google', 'gravatar', 'custom'].includes(raw.avatarSource) ? raw.avatarSource : 'steam';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'avatarShape')) {
+    settings.avatarShape = raw.avatarShape === 'square' ? 'square' : 'circle';
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
     settings.theme = raw.theme === 'light' ? 'light' : 'dark';
@@ -1999,6 +2256,7 @@ function verifyPassword(password, storedHash) {
 function publicIdentityUrl(identity) {
   const provider = String(identity?.provider || '');
   const id = String(identity?.provider_user_id || '');
+  const username = String(identity?.username || '').trim();
   const explicitUrl = sanitizeProfileUrl(identity?.profile_url || identity?.profileUrl || '');
   if (explicitUrl) return explicitUrl;
   if (provider === 'steam' && isValidSteamId(id)) return `https://steamcommunity.com/profiles/${id}`;
@@ -2008,6 +2266,13 @@ function publicIdentityUrl(identity) {
   if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
   if (provider === 'xbox') return 'https://www.xbox.com/play';
   if (provider === 'epic') return 'https://www.epicgames.com/account/personal';
+  if (provider === 'psn') return 'https://www.playstation.com/';
+  if (provider === 'roblox' && id) return `https://www.roblox.com/users/${encodeURIComponent(id)}/profile`;
+  if (provider === 'facebook' && id) return `https://www.facebook.com/${encodeURIComponent(id)}`;
+  if (provider === 'gog') return 'https://www.gog.com/account';
+  if (provider === 'x' && id) return username ? `https://x.com/${encodeURIComponent(username.replace(/^@+/, ''))}` : `https://x.com/i/user/${encodeURIComponent(id)}`;
+  if (provider === 'github') return username ? `https://github.com/${encodeURIComponent(username)}` : 'https://github.com/settings/profile';
+  if (provider === 'bsky') return username ? `https://bsky.app/profile/${encodeURIComponent(username.replace(/^@+/, ''))}` : 'https://bsky.app/';
   if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
   if (provider === 'lovense') return 'https://www.lovense.com/';
   if (provider === 'pishock') return 'https://pishock.com/';
@@ -3914,7 +4179,7 @@ async function completeSteamOpenId(req, res) {
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalized];
-  if (!normalized || !config || !config.clientId || !config.clientSecret) return null;
+  if (!normalized || !config || !config.clientId || !config.clientSecret || !config.authorizationUrl || !config.tokenUrl || !config.userInfoUrl) return null;
   return { provider: normalized, ...config };
 }
 
@@ -4028,24 +4293,37 @@ function providerDisplayName(provider) {
     chaster: 'Chaster',
     reddit: 'Reddit',
     xbox: 'Xbox',
-    epic: 'Epic'
+    epic: 'Epic',
+    psn: 'PlayStation',
+    roblox: 'Roblox',
+    facebook: 'Facebook',
+    gog: 'GOG',
+    x: 'X',
+    github: 'GitHub',
+    bsky: 'Bluesky',
+    wallet: 'Wallet'
   }[provider] || 'OAuth';
 }
 
 function normalizeDirectOAuthProfile(provider, profile) {
-  const id = profile.sub || profile.id || profile.account_id || profile.accountId || profile.name || profile.preferred_username;
+  const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
+  const payload = { ...(profile || {}), ...nested };
+  const id = payload.sub || payload.id || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
   if (!id) throw new Error('OAuth provider did not return a user id');
-  const username = profile.preferred_username
-    || profile.username
-    || profile.name
-    || profile.displayName
-    || profile.display_name
-    || profile.email?.split('@')[0]
+  const username = payload.preferred_username
+    || payload.username
+    || payload.login
+    || payload.name
+    || payload.displayName
+    || payload.display_name
+    || payload.email?.split('@')[0]
     || `${providerDisplayName(provider)} User`;
-  const avatar = profile.picture
-    || profile.avatar
-    || profile.icon_img
-    || profile.avatar_url
+  const avatar = payload.picture?.data?.url
+    || payload.picture
+    || payload.avatar
+    || payload.icon_img
+    || payload.avatar_url
+    || payload.profile_image_url
     || null;
   return {
     provider,
@@ -4053,7 +4331,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     accountId: cleanAccountId(provider, id),
     username,
     avatar,
-    email: profile.email || null
+    email: payload.email || null
   };
 }
 
@@ -4292,11 +4570,6 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
     updates.email = email;
     updates.emailNormalized = normalizeEmail(email);
   }
-  if (Object.prototype.hasOwnProperty.call(req.body, 'displayName')) {
-    const displayName = String(req.body.displayName || '').trim().replace(/[<>]/g, '').slice(0, 80);
-    if (displayName.length < 2) return res.status(400).json({ error: 'Display name is too short' });
-    updates.displayName = displayName;
-  }
   if (Object.prototype.hasOwnProperty.call(req.body, 'password') && String(req.body.password || '').length > 0) {
     try {
       updates.passwordHash = hashPassword(req.body.password);
@@ -4320,7 +4593,6 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
     push('email', updates.email);
     push('email_normalized', updates.emailNormalized);
   }
-  if (updates.displayName) push('username', updates.displayName);
   if (updates.passwordHash) {
     push('password_hash', updates.passwordHash);
     assignments.push('password_updated_at = NOW()');
@@ -4346,7 +4618,7 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
       }
     }
     await pool.query(`UPDATE players SET ${assignments.join(', ')} WHERE steam_id = $${values.length}`, values);
-    if ((updates.loginUsername || updates.email || updates.displayName || updates.passwordHash)) {
+    if ((updates.loginUsername || updates.email || updates.passwordHash)) {
       await pool.query(
         `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, email, email_normalized, display_on_profile, linked_at, last_login_at)
          VALUES ('local', $1, $2, $3, $4, $5, true, NOW(), NOW())
@@ -4359,20 +4631,20 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
         [
           isValidPlayerId(req.steamId) && req.steamId.startsWith('local:') ? req.steamId.slice('local:'.length) : req.steamId,
           req.steamId,
-          updates.loginUsername || updates.displayName || null,
+          updates.loginUsername || null,
           updates.email || null,
           updates.emailNormalized || null
         ]
       );
     }
-    if (updates.loginUsername || updates.email || updates.displayName) {
+    if (updates.loginUsername || updates.email) {
       await pool.query(
         `UPDATE auth_identities
          SET username = COALESCE($1, username),
              email = COALESCE($2, email),
              email_normalized = COALESCE($3, email_normalized)
          WHERE account_id = $4 AND provider = 'local'`,
-        [updates.loginUsername || updates.displayName || null, updates.email || null, updates.emailNormalized || null, req.steamId]
+        [updates.loginUsername || null, updates.email || null, updates.emailNormalized || null, req.steamId]
       );
     }
     clearPublicProfileCache(req.steamId);
@@ -4430,6 +4702,16 @@ app.get('/auth/xbox', (req, res) => beginDirectOAuth(req, res, 'xbox'));
 app.get('/auth/xbox/callback', (req, res) => completeDirectOAuth(req, res, 'xbox'));
 app.get('/auth/epic', (req, res) => beginDirectOAuth(req, res, 'epic'));
 app.get('/auth/epic/callback', (req, res) => completeDirectOAuth(req, res, 'epic'));
+app.get('/auth/roblox', (req, res) => beginDirectOAuth(req, res, 'roblox'));
+app.get('/auth/roblox/callback', (req, res) => completeDirectOAuth(req, res, 'roblox'));
+app.get('/auth/facebook', (req, res) => beginDirectOAuth(req, res, 'facebook'));
+app.get('/auth/facebook/callback', (req, res) => completeDirectOAuth(req, res, 'facebook'));
+app.get('/auth/gog', (req, res) => beginDirectOAuth(req, res, 'gog'));
+app.get('/auth/gog/callback', (req, res) => completeDirectOAuth(req, res, 'gog'));
+app.get('/auth/x', (req, res) => beginDirectOAuth(req, res, 'x'));
+app.get('/auth/x/callback', (req, res) => completeDirectOAuth(req, res, 'x'));
+app.get('/auth/github', (req, res) => beginDirectOAuth(req, res, 'github'));
+app.get('/auth/github/callback', (req, res) => completeDirectOAuth(req, res, 'github'));
 
 app.get('/api/me', async (req, res) => {
   setNoStore(res);
@@ -5268,6 +5550,34 @@ app.post('/api/logout', async (req, res) => {
   res.json({ success: true });
 });
 
+app.get('/api/sessions', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+    const currentToken = getBearerToken(req) || '';
+    const result = await pool.query(
+      `SELECT token, created_at, last_seen_at, expires_at
+       FROM web_sessions
+       WHERE steam_id = $1
+       ORDER BY COALESCE(last_seen_at, created_at) DESC
+       LIMIT 20`,
+      [req.steamId]
+    );
+    res.json({
+      sessions: result.rows.map(row => ({
+        id: crypto.createHash('sha256').update(String(row.token || '')).digest('hex').slice(0, 12),
+        current: Boolean(currentToken && row.token === currentToken),
+        createdAt: row.created_at || null,
+        lastSeenAt: row.last_seen_at || null,
+        expiresAt: row.expires_at || null
+      }))
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load sessions' });
+  }
+});
+
 app.post('/api/logout-all', requireUser, async (req, res) => {
   setNoStore(res);
   if (dbConnected) await pool.query('DELETE FROM web_sessions WHERE steam_id = $1', [req.steamId]);
@@ -5292,16 +5602,28 @@ app.get('/api/public/leaderboard', async (req, res) => {
                p.b1_count, p.b1_last_synced,
                ul.ball_item_id AS equipped_ball_item_id,
                COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
-               COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
+             COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
              COALESCE(s.pachinko_winnings, 0) AS pachinko_winnings,
              (COALESCE(s.pachinko_winnings, 0) - COALESCE(s.pachinko_wagered, 0)) AS pachinko_profit,
+             COALESCE(s.roulette_wagered, 0) AS season_roulette_wagered,
              COALESCE(s.roulette_winnings, 0) AS season_roulette_winnings,
+             COALESCE(s.mines_wagered, 0) AS season_mines_wagered,
              COALESCE(s.mines_winnings, 0) AS season_mines_winnings,
+             COALESCE(s.crash_wagered, 0) AS season_crash_wagered,
              COALESCE(s.crash_winnings, 0) AS season_crash_winnings,
+             (COALESCE(s.pachinko_wagered, 0) + COALESCE(s.roulette_wagered, 0) + COALESCE(s.mines_wagered, 0) + COALESCE(s.crash_wagered, 0)) AS bets_wagered,
+             (COALESCE(s.pachinko_winnings, 0) + COALESCE(s.roulette_winnings, 0) + COALESCE(s.mines_winnings, 0) + COALESCE(s.crash_winnings, 0)
+               - COALESCE(s.pachinko_wagered, 0) - COALESCE(s.roulette_wagered, 0) - COALESCE(s.mines_wagered, 0) - COALESCE(s.crash_wagered, 0)) AS bets_profit,
              COALESCE(pool_modes.pool_8_games, 0) AS pool_8_games,
              COALESCE(pool_modes.pool_8_wins, 0) AS pool_8_wins,
              COALESCE(pool_modes.pool_9_games, 0) AS pool_9_games,
              COALESCE(pool_modes.pool_9_wins, 0) AS pool_9_wins,
+             COALESCE(chaster_stats.chaster_sessions, 0) AS chaster_sessions,
+             COALESCE(chaster_stats.chaster_active_sessions, 0) AS chaster_active_sessions,
+             COALESCE(chaster_stats.chaster_sync_failures, 0) AS chaster_sync_failures,
+             COALESCE((us.settings->>'show8Ball')::boolean, true) AS show_8ball,
+             COALESCE((us.settings->>'show9Ball')::boolean, true) AS show_9ball,
+             COALESCE((us.settings->>'showBets')::boolean, true) AS show_bets,
              ROUND(
                (COALESCE(p.balance, 0) * 0.55)
                + (COALESCE(p.b1_count, 0) * 18)
@@ -5320,6 +5642,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         FROM players p
         LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
         LEFT JOIN season_arcade_stats s ON s.season_id = 'season-0' AND s.steam_id = p.steam_id
+        LEFT JOIN user_settings us ON us.steam_id = p.steam_id
         LEFT JOIN (
           SELECT steam_id,
                  COUNT(*) FILTER (WHERE mode ILIKE '8%') AS pool_8_games,
@@ -5329,6 +5652,14 @@ app.get('/api/public/leaderboard', async (req, res) => {
           FROM pool_matches
           GROUP BY steam_id
         ) pool_modes ON pool_modes.steam_id = p.steam_id
+        LEFT JOIN (
+          SELECT account_id,
+                 COUNT(*) FILTER (WHERE chaster_lock_id IS NOT NULL) AS chaster_sessions,
+                 COUNT(*) FILTER (WHERE chaster_lock_id IS NOT NULL AND status IN ('created', 'active')) AS chaster_active_sessions,
+                 COALESCE(SUM(sync_failures), 0) AS chaster_sync_failures
+          FROM locked_launch_sessions
+          GROUP BY account_id
+        ) chaster_stats ON chaster_stats.account_id = p.steam_id
         WHERE p.hide_from_leaderboard = false
         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
       `, [limit, offset]);
@@ -5342,13 +5673,24 @@ app.get('/api/public/leaderboard', async (req, res) => {
                0::numeric AS pachinko_wagered,
                0::numeric AS pachinko_winnings,
                0::numeric AS pachinko_profit,
+               0::numeric AS season_roulette_wagered,
                0::numeric AS season_roulette_winnings,
+               0::numeric AS season_mines_wagered,
                0::numeric AS season_mines_winnings,
+               0::numeric AS season_crash_wagered,
                0::numeric AS season_crash_winnings,
+               0::numeric AS bets_wagered,
+               0::numeric AS bets_profit,
                0::numeric AS pool_8_games,
                0::numeric AS pool_8_wins,
                0::numeric AS pool_9_games,
                0::numeric AS pool_9_wins,
+               0::numeric AS chaster_sessions,
+               0::numeric AS chaster_active_sessions,
+               0::numeric AS chaster_sync_failures,
+               true AS show_8ball,
+               true AS show_9ball,
+               true AS show_bets,
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
         FROM players p
         WHERE p.hide_from_leaderboard = false
@@ -5356,32 +5698,48 @@ app.get('/api/public/leaderboard', async (req, res) => {
       `, [limit, offset]);
     }
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
-    const formattedRows = result.rows.map(row => ({
-      steam_id: row.steam_id,
-      uid: Number(row.uid) || null,
-      username: row.username || 'Anonymous',
-      profile_username: row.vanity_slug || row.login_username || row.username || 'Anonymous',
-      vanity_url: row.vanity_slug || '',
-      avatar: row.avatar || null,
-      balance: parseFloat(row.balance) || 0,
-      b1_count: parseInt(row.b1_count) || 0,
-      b1_last_synced: row.b1_last_synced || null,
-      b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
-      equipped_ball_item_id: row.equipped_ball_item_id || 'clash',
-      pachinko_drops: Number(row.pachinko_drops) || 0,
-      pachinko_wagered: Number(row.pachinko_wagered) || 0,
-      pachinko_winnings: Number(row.pachinko_winnings) || 0,
-      pachinko_profit: Number(row.pachinko_profit) || 0,
-      season_roulette_winnings: Number(row.season_roulette_winnings) || 0,
-      season_mines_winnings: Number(row.season_mines_winnings) || 0,
-      season_crash_winnings: Number(row.season_crash_winnings) || 0,
-      pool_8_games: Number(row.pool_8_games) || 0,
-      pool_8_wins: Number(row.pool_8_wins) || 0,
-      pool_9_games: Number(row.pool_9_games) || 0,
-      pool_9_wins: Number(row.pool_9_wins) || 0,
-      season_score: Number(row.season_score) || 0,
-      identities: identitiesByAccount.get(row.steam_id) || []
-    }));
+    const formattedRows = result.rows.map(row => {
+      const show8Ball = row.show_8ball !== false && String(row.show_8ball) !== 'false';
+      const show9Ball = row.show_9ball !== false && String(row.show_9ball) !== 'false';
+      const showBets = row.show_bets !== false && String(row.show_bets) !== 'false';
+      return {
+        steam_id: row.steam_id,
+        uid: Number(row.uid) || null,
+        username: row.username || 'Anonymous',
+        profile_username: row.vanity_slug || row.login_username || row.username || 'Anonymous',
+        vanity_url: row.vanity_slug || '',
+        avatar: row.avatar || null,
+        balance: parseFloat(row.balance) || 0,
+        b1_count: parseInt(row.b1_count) || 0,
+        b1_last_synced: row.b1_last_synced || null,
+        b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
+        equipped_ball_item_id: row.equipped_ball_item_id || 'clash',
+        pachinko_drops: showBets ? Number(row.pachinko_drops) || 0 : 0,
+        pachinko_wagered: showBets ? Number(row.pachinko_wagered) || 0 : 0,
+        pachinko_winnings: showBets ? Number(row.pachinko_winnings) || 0 : 0,
+        pachinko_profit: showBets ? Number(row.pachinko_profit) || 0 : 0,
+        season_roulette_wagered: showBets ? Number(row.season_roulette_wagered) || 0 : 0,
+        season_roulette_winnings: showBets ? Number(row.season_roulette_winnings) || 0 : 0,
+        season_mines_wagered: showBets ? Number(row.season_mines_wagered) || 0 : 0,
+        season_mines_winnings: showBets ? Number(row.season_mines_winnings) || 0 : 0,
+        season_crash_wagered: showBets ? Number(row.season_crash_wagered) || 0 : 0,
+        season_crash_winnings: showBets ? Number(row.season_crash_winnings) || 0 : 0,
+        bets_wagered: showBets ? Number(row.bets_wagered) || 0 : 0,
+        bets_profit: showBets ? Number(row.bets_profit) || 0 : 0,
+        pool_8_games: show8Ball ? Number(row.pool_8_games) || 0 : 0,
+        pool_8_wins: show8Ball ? Number(row.pool_8_wins) || 0 : 0,
+        pool_9_games: show9Ball ? Number(row.pool_9_games) || 0 : 0,
+        pool_9_wins: show9Ball ? Number(row.pool_9_wins) || 0 : 0,
+        chaster_sessions: includeAdultConnections ? Number(row.chaster_sessions) || 0 : 0,
+        chaster_active_sessions: includeAdultConnections ? Number(row.chaster_active_sessions) || 0 : 0,
+        chaster_sync_failures: includeAdultConnections ? Number(row.chaster_sync_failures) || 0 : 0,
+        show_8ball: show8Ball,
+        show_9ball: show9Ball,
+        show_bets: showBets,
+        season_score: Number(row.season_score) || 0,
+        identities: identitiesByAccount.get(row.steam_id) || []
+      };
+    });
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -5534,8 +5892,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           COALESCE((SELECT roulette_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_roulette_wagered,
           COALESCE((SELECT roulette_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_roulette_winnings,
           COALESCE((SELECT mines_games FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_mines_games,
+          COALESCE((SELECT mines_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_mines_wagered,
           COALESCE((SELECT mines_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_mines_winnings,
           COALESCE((SELECT crash_games FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_crash_games,
+          COALESCE((SELECT crash_wagered FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_crash_wagered,
           COALESCE((SELECT crash_winnings FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_crash_winnings,
           COALESCE((SELECT trade_ups FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_trade_ups,
           COALESCE((SELECT promo_redemptions FROM season_arcade_stats WHERE season_id = 'season-0' AND steam_id = $1), 0) AS season_promo_redemptions
@@ -5572,8 +5932,12 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     const profileSettings = privacyRows[0]?.settings && typeof privacyRows[0].settings === 'object' ? privacyRows[0].settings : {};
     const privacy = {
       publicProfile: profileSettings.publicProfile !== false,
-      publicInventory: profileSettings.publicInventory !== false,
-      publicActivity: profileSettings.publicActivity !== false
+      publicInventory: profileSettings.publicInventory !== false && profileSettings.showBackpack !== false,
+      publicActivity: profileSettings.publicActivity !== false,
+      show8Ball: profileSettings.show8Ball !== false,
+      show9Ball: profileSettings.show9Ball !== false,
+      showBets: profileSettings.showBets !== false,
+      showBackpack: profileSettings.showBackpack !== false
     };
     if (!privacy.publicProfile && !isSelfRequest) {
       return res.status(403).json({ error: 'This profile is private' });
@@ -5599,10 +5963,38 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     const seasonPachinkoDrops = Number(statsPayload.season_pachinko_drops) || 0;
     const seasonPachinkoWagered = Number(statsPayload.season_pachinko_wagered) || 0;
     const seasonPachinkoWinnings = Number(statsPayload.season_pachinko_winnings) || 0;
+    const betsWagered = seasonPachinkoWagered
+      + (Number(statsPayload.season_roulette_wagered) || 0)
+      + (Number(statsPayload.season_mines_wagered) || 0)
+      + (Number(statsPayload.season_crash_wagered) || 0);
+    const betsWinnings = seasonPachinkoWinnings
+      + (Number(statsPayload.season_roulette_winnings) || 0)
+      + (Number(statsPayload.season_mines_winnings) || 0)
+      + (Number(statsPayload.season_crash_winnings) || 0);
     statsPayload.pachinko_drops = seasonPachinkoDrops;
     statsPayload.pachinko_wagered = seasonPachinkoWagered;
     statsPayload.pachinko_winnings = seasonPachinkoWinnings;
     statsPayload.pachinko_profit = Number((seasonPachinkoWinnings - seasonPachinkoWagered).toFixed(3));
+    statsPayload.bets_wagered = Number(betsWagered.toFixed(3));
+    statsPayload.bets_profit = Number((betsWinnings - betsWagered).toFixed(3));
+    if (!isSelfRequest && !privacy.show8Ball) {
+      statsPayload.pool_8_games = 0;
+      statsPayload.pool_8_wins = 0;
+    }
+    if (!isSelfRequest && !privacy.show9Ball) {
+      statsPayload.pool_9_games = 0;
+      statsPayload.pool_9_wins = 0;
+    }
+    if (!isSelfRequest && !privacy.showBets) {
+      [
+        'pachinko_drops', 'pachinko_wagered', 'pachinko_winnings', 'pachinko_profit',
+        'season_pachinko_drops', 'season_pachinko_wagered', 'season_pachinko_winnings',
+        'season_roulette_bets', 'season_roulette_wagered', 'season_roulette_winnings',
+        'season_mines_games', 'season_mines_wagered', 'season_mines_winnings',
+        'season_crash_games', 'season_crash_wagered', 'season_crash_winnings',
+        'bets_wagered', 'bets_profit'
+      ].forEach(key => { statsPayload[key] = 0; });
+    }
 
     const payload = {
       player: {
@@ -5620,7 +6012,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         pool_elo: parseInt(player.pool_elo, 10) || 1000,
         joined_at: player.created_at || null,
         profile_bio: player.profile_bio || '',
-        profile_showcase_item: player.profile_showcase_item || null
+        profile_showcase_item: player.profile_showcase_item || null,
+        profile_website: sanitizeProfileUrl(profileSettings.profileWebsite),
+        profile_guns: sanitizeGunsLolUrl(profileSettings.profileGuns),
+        avatar_shape: profileSettings.avatarShape === 'square' ? 'square' : 'circle'
       },
       identities: identityPayloads,
       inventory: inventoryRows,
@@ -5663,17 +6058,29 @@ app.get('/api/public/weekly-leaderboard', async (req, res) => {
 
 app.get('/api/public/global-stats', async (req, res) => {
   setPublicCache(res, 60);
-  if (!dbConnected) return res.json({ total_coins: 0, total_b1: 0 });
+  if (!dbConnected) return res.json({ total_coins: 0, total_b1: 0, total_items_minted: 0, total_donations: 0, total_users: 0 });
   const cached = getCachedValue('global-stats');
   if (cached) return res.json(cached);
   try {
     const result = await pool.query(`
-      SELECT COALESCE(SUM(balance), 0) as total_coins, COALESCE(SUM(b1_count), 0) as total_b1
-      FROM players WHERE hide_from_leaderboard = false
+      SELECT
+        COALESCE((SELECT SUM(balance) FROM players WHERE hide_from_leaderboard = false), 0) AS total_coins,
+        COALESCE((SELECT SUM(b1_count) FROM players WHERE hide_from_leaderboard = false), 0) AS total_b1,
+        COALESCE((SELECT SUM(quantity) FROM user_inventory), 0) AS total_items_minted,
+        COALESCE((
+          SELECT SUM(ABS(amount))
+          FROM transactions
+          WHERE amount <> 0
+            AND (reason ILIKE '%donation%' OR reason ILIKE '%donate%' OR reason ILIKE '%tip%')
+        ), 0) AS total_donations,
+        COALESCE((SELECT COUNT(*) FROM players), 0) AS total_users
     `);
     res.json(setCachedValue('global-stats', {
       total_coins: parseFloat(result.rows[0].total_coins) || 0,
-      total_b1: parseInt(result.rows[0].total_b1) || 0
+      total_b1: parseInt(result.rows[0].total_b1) || 0,
+      total_items_minted: parseInt(result.rows[0].total_items_minted, 10) || 0,
+      total_donations: parseFloat(result.rows[0].total_donations) || 0,
+      total_users: parseInt(result.rows[0].total_users, 10) || 0
     }, 60 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -6698,7 +7105,8 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   ];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
   const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item);
-  if (!item || !inCurrentShop || isCryptoDonationItem(item.id) || item.price <= 0 || item.marketable === false || item.tradable === false || rarityBlocked) {
+  const profileUtility = item?.type === 'utility' && item.profileUtility === true;
+  if (!item || isCryptoDonationItem(item.id) || item.price <= 0 || (!profileUtility && (!inCurrentShop || item.marketable === false || item.tradable === false || rarityBlocked))) {
     return res.status(400).json({ error: 'Item is not purchasable' });
   }
 
@@ -7483,8 +7891,21 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
     await client.query('BEGIN');
     await consumeInventoryItem(client, req.steamId, itemId, 'active');
     let message = `${itemId} used.`;
+    const payload = { success: true, used: itemId };
 
-    if (itemId === 'coinBooster') {
+    if (itemId === 'displayNameChange') {
+      const displayName = cleanPublicUsername(req.body.value);
+      if (!displayName) throw new Error('Display name must be 2-80 letters, numbers, spaces, dots, dashes, or underscores');
+      await client.query('UPDATE players SET username = $1 WHERE steam_id = $2', [displayName, req.steamId]);
+      message = 'Display name changed.';
+      payload.username = displayName;
+    } else if (itemId === 'vanityUrlChange') {
+      const vanitySlug = cleanVanitySlug(req.body.value, { allowEmpty: false });
+      if (!vanitySlug) throw new Error('Vanity URL must contain 3 characters, one letter, one number, and cannot be a reserved page name');
+      await client.query('UPDATE players SET vanity_slug = $1 WHERE steam_id = $2', [vanitySlug, req.steamId]);
+      message = 'Vanity URL changed.';
+      payload.vanityUrl = vanitySlug;
+    } else if (itemId === 'coinBooster') {
       await client.query(
         `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
          VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')
@@ -7548,9 +7969,11 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
 
     await client.query('COMMIT');
     clearPublicProfileCache(req.steamId);
-    res.json({ success: true, used: itemId, message });
+    if (itemId === 'displayNameChange' || itemId === 'vanityUrlChange') invalidatePublicEconomyCache();
+    res.json({ ...payload, message });
   } catch (err) {
     await client.query('ROLLBACK');
+    if (err.code === '23505') return res.status(409).json({ error: 'That vanity URL is already claimed' });
     res.status(400).json({ error: err.message || 'Utility use failed' });
   } finally {
     client.release();
@@ -7582,6 +8005,7 @@ app.get('/api/public/item/:itemId', async (req, res) => {
         AND ui.status IN ('active', 'listed')
         AND ui.quantity > 0
         AND COALESCE(us.settings->>'publicInventory', 'true') <> 'false'
+        AND COALESCE(us.settings->>'showBackpack', 'true') <> 'false'
       GROUP BY ui.steam_id, p.vanity_slug, p.login_username, p.username
       ORDER BY quantity DESC, username ASC
       LIMIT 30
@@ -7770,25 +8194,21 @@ app.post('/api/settings', async (req, res) => {
        SET hide_from_leaderboard = COALESCE($1, hide_from_leaderboard),
            profile_bio = COALESCE($2, profile_bio),
            profile_showcase_item = COALESCE($3, profile_showcase_item),
-           avatar = COALESCE($4, avatar),
-           vanity_slug = CASE WHEN $5::boolean THEN NULLIF($6, '') ELSE vanity_slug END
-       WHERE steam_id = $7`,
+           avatar = COALESCE($4, avatar)
+       WHERE steam_id = $5`,
       [
         Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard') ? settings.hideFromLeaderboard : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileBio') ? settings.profileBio : null,
         Object.prototype.hasOwnProperty.call(settings, 'profileShowcaseItem') ? settings.profileShowcaseItem : null,
         resolvedAvatar,
-        Object.prototype.hasOwnProperty.call(settings, 'vanityUrl'),
-        settings.vanityUrl || '',
         steamId
       ]
     );
     clearPublicProfileCache(steamId);
     invalidatePublicEconomyCache();
-    res.json({ success: true, avatar: resolvedAvatar || null, vanityUrl: settings.vanityUrl || '' });
+    res.json({ success: true, avatar: resolvedAvatar || null });
   } catch (err) {
     console.error('/api/settings failed:', err.message);
-    if (err.code === '23505') return res.status(409).json({ error: 'That vanity URL is already claimed' });
     res.status(500).json({ error: 'Failed to save settings' });
   }
 });
@@ -9246,7 +9666,7 @@ function sendCustom404(res) {
 <body>
   <main>
     <img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/QiYnD3.png" alt="404">
-    <a href="/">Return to illicit.page</a>
+    <a href="/?nav">Return to illicit.page</a>
   </main>
 </body>
 </html>`);
