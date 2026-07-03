@@ -5602,6 +5602,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
                p.b1_count, p.b1_last_synced,
                ul.ball_item_id AS equipped_ball_item_id,
+               COALESCE(inventory_counts.item_count, 0) AS item_count,
                COALESCE(s.pachinko_drops, 0) AS pachinko_drops,
              COALESCE(s.pachinko_wagered, 0) AS pachinko_wagered,
              COALESCE(s.pachinko_winnings, 0) AS pachinko_winnings,
@@ -5647,6 +5648,12 @@ app.get('/api/public/leaderboard', async (req, res) => {
         LEFT JOIN season_arcade_stats s ON s.season_id = 'season-0' AND s.steam_id = p.steam_id
         LEFT JOIN user_settings us ON us.steam_id = p.steam_id
         LEFT JOIN (
+          SELECT steam_id, COALESCE(SUM(quantity), 0)::int AS item_count
+          FROM user_inventory
+          WHERE status = 'active' AND quantity > 0
+          GROUP BY steam_id
+        ) inventory_counts ON inventory_counts.steam_id = p.steam_id
+        LEFT JOIN (
           SELECT steam_id,
                  COUNT(*) FILTER (WHERE mode ILIKE '8%') AS pool_8_games,
                  COUNT(*) FILTER (WHERE mode ILIKE '8%' AND won = true) AS pool_8_wins,
@@ -5672,6 +5679,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
                p.b1_count, p.b1_last_synced,
                'clash'::text AS equipped_ball_item_id,
+               0::int AS item_count,
                0::numeric AS pachinko_drops,
                0::numeric AS pachinko_wagered,
                0::numeric AS pachinko_winnings,
@@ -5718,6 +5726,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         b1_count: parseInt(row.b1_count) || 0,
         b1_last_synced: row.b1_last_synced || null,
         b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
+        item_count: publicInventory ? Number(row.item_count) || 0 : null,
         equipped_ball_item_id: publicInventory ? (row.equipped_ball_item_id || 'clash') : 'clash',
         pachinko_drops: showBets ? Number(row.pachinko_drops) || 0 : 0,
         pachinko_wagered: showBets ? Number(row.pachinko_wagered) || 0 : 0,

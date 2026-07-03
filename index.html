@@ -1983,7 +1983,7 @@
     .player-item,
     .leaderboard-item {
       display: grid;
-      grid-template-columns: minmax(44px, auto) 28px minmax(140px, 1fr) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
+      grid-template-columns: minmax(44px, auto) 28px minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
       align-items: center;
       gap: 8px;
       padding: 10px;
@@ -2028,7 +2028,7 @@
       font-size: 10px;
       font-weight: 800;
       gap: 8px;
-      grid-template-columns: minmax(44px, auto) 28px minmax(140px, 1fr) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
+      grid-template-columns: minmax(44px, auto) 28px minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
       letter-spacing: 0;
       margin: 2px 0 0;
       padding: 0 10px 6px;
@@ -2109,6 +2109,15 @@
       white-space: nowrap;
     }
 
+    .player-items {
+      align-items: center;
+      color: #88DDFF;
+      display: inline-flex;
+      gap: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
     .player-b1 {
       color: #FFD700;
       font-weight: 600;
@@ -2126,7 +2135,7 @@
       .player-item,
       .leaderboard-item,
       .leaderboard-headings {
-        grid-template-columns: minmax(38px, auto) 26px minmax(100px, 1fr) minmax(50px, auto) minmax(58px, auto) minmax(46px, auto);
+        grid-template-columns: minmax(38px, auto) 24px minmax(82px, 1fr) minmax(40px, auto) minmax(48px, auto) minmax(54px, auto) minmax(40px, auto);
         gap: 6px;
       }
 
@@ -2135,6 +2144,7 @@
       }
 
       .player-balance,
+      .player-items,
       .player-b1 {
         font-size: 11px;
       }
@@ -4929,6 +4939,10 @@
     .directory-widget[data-theme="light"] .leaderboard-rank,
     .directory-widget[data-theme="light"] .player-rank {
       color: #8A5A00;
+    }
+
+    .directory-widget[data-theme="light"] .player-items {
+      color: #1565C0;
     }
 
     .directory-widget[data-theme="light"] .tool-header {
@@ -9335,12 +9349,13 @@
               </div>
               <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
               <div class="leaderboard-headings" id="leaderboardSortBar">
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID"><span class="leaderboard-icon">&#127380;</span></button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
                 <span></span>
                 <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
-                <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0"><span class="leaderboard-icon">&#127937;</span><span>0</span></button>
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins"><span class="leaderboard-icon">&#129689;</span></button>
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span></button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
+                <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins">Coins</button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
               </div>
               <div id="publicProfilePanel"></div>
               <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
@@ -14633,11 +14648,19 @@
       return chips.length ? `<span class="player-stat-row">${chips.join('')}</span>` : '';
     }
 
+    function leaderboardItemCount(player = {}) {
+      if (player.public_inventory === false) return null;
+      const count = Number(player.item_count ?? player.itemCount);
+      return Number.isFinite(count) ? Math.max(0, count) : 0;
+    }
+
     function publicPlayerRowHtml(player, idx, options = {}) {
       const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0;
       const b1Count = Number.isFinite(Number(player.b1Count))
         ? Number(player.b1Count)
         : (typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count, 10) || 0);
+      const itemCount = leaderboardItemCount(player);
+      const itemCountLabel = itemCount === null ? '✱' : formatCompactStat(itemCount);
       const seasonScore = Number(player.season_score) || seasonLeaderboardScore(player);
       const rowClass = options.rowClass || 'player-item';
       const dataAttr = options.dataAttr || 'data-player-index';
@@ -14650,6 +14673,7 @@
           <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
           ${leaderboardStatsHtml(player)}
         </span>
+        <span class="player-items" title="${itemCount === null ? 'Inventory private' : 'Owned items'}"><span class="leaderboard-icon">&#128230;</span> ${itemCountLabel}</span>
         <span class="player-balance" title="Season 0 score"><span class="leaderboard-icon">&#127937;</span> ${formatCompactStat(seasonScore)}</span>
         <span class="player-balance"><span class="leaderboard-icon">&#129689;</span> ${balance.toFixed(3)}</span>
         <span class="player-b1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span> ${b1Count}</span>
@@ -15322,6 +15346,7 @@
           uid: Number(p.uid) || null,
           balance: parseFloat(p.balance) || 0,
           b1_count: parseInt(p.b1_count) || 0,
+          item_count: p.public_inventory === false ? null : (parseInt(p.item_count, 10) || 0),
           season_score: Number(p.season_score) || seasonLeaderboardScore(p)
         }));
 
@@ -15355,6 +15380,7 @@
       const valueFor = (player) => {
         if (leaderboardSortMode === 'b1') return Number(player.b1_count ?? player.b1Count) || 0;
         if (leaderboardSortMode === 'coins') return Number(player.balance) || 0;
+        if (leaderboardSortMode === 'items') return leaderboardItemCount(player) ?? -1;
         if (leaderboardSortMode === 'uid') return -1 * (Number(player.uid) || 999999999);
         if (leaderboardSortMode === 'stats') return seasonStatScore(player);
         return Number(player.season_score) || seasonLeaderboardScore(player);
@@ -15368,6 +15394,7 @@
 
     function leaderboardStatsRouteValue(mode = leaderboardSortMode) {
       if (mode === 'coins') return 'coins:season0';
+      if (mode === 'items') return 'items';
       if (mode === 'season') return 'season0';
       if (mode === 'stats') return 'activity:season0';
       if (mode === 'uid') return 'uid';
@@ -20612,6 +20639,7 @@
         const first = decodeURIComponent(String(raw || '')).split(':')[0].replace(/[^a-z0-9_-]/gi, '').toLowerCase();
         if (first === 'b1') return 'b1';
         if (first === 'coin' || first === 'coins' || first === 'balance') return 'coins';
+        if (first === 'item' || first === 'items' || first === 'inventory' || first === 'backpack') return 'items';
         if (first === 'uid' || first === 'id') return 'uid';
         if (first === 'activity' || first === 'stat' || first === 'stats') return 'stats';
         if (first === 'season' || first === 'season0' || first === 's0') return 'season';
