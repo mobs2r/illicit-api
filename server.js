@@ -8867,9 +8867,13 @@ async function awardPachinkoScore(steamId, score, options = {}) {
       wagered: Number(daily.rows[0]?.wagered) || 0,
       winnings: Number(daily.rows[0]?.winnings) || 0
     };
-    await applyInventoryWear(client, steamId, options.itemIds || [], 0.0025);
-    if (options.repairKitAwarded) {
-      await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
+    try {
+      await applyInventoryWear(client, steamId, options.itemIds || [], 0.0025);
+      if (options.repairKitAwarded) {
+        await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
+      }
+    } catch (sideEffectErr) {
+      console.warn('Pachinko score side effect skipped:', sideEffectErr.message);
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -9242,7 +9246,7 @@ async function settlePachinkoAwards(awards) {
       feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score || award.score));
       feedEntry.settled += 1;
     }
-    broadcastPachinko({
+    const payload = {
       type: 'pachinko_score',
       ballId: award.id,
       clientId: award.clientId,
@@ -9250,11 +9254,14 @@ async function settlePachinkoAwards(awards) {
       score: result?.score || award.score,
       base_score: award.score,
       slot: award.slot,
-      new_balance: result?.newBalance ?? null,
       b1_count: result?.b1Bonus?.count || 0,
       b1_bonus_percent: result?.b1Bonus?.bonusPercent || 0,
       repair_kit_awarded: result?.repairKitAwarded === true
-    });
+    };
+    if (result?.newBalance !== null && result?.newBalance !== undefined && Number.isFinite(Number(result.newBalance))) {
+      payload.new_balance = result.newBalance;
+    }
+    broadcastPachinko(payload);
     if (feedEntry) broadcastPachinko({ type: 'pachinko_feed', feed: pachinkoFeed.slice(0, 18), daily: pachinkoDailyState });
   }));
 }

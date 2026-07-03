@@ -1930,9 +1930,60 @@
       box-sizing: border-box;
     }
 
-    .player-item {
+    .global-economy-card {
+      background: #0A0A0A;
+      border: 1px solid #44FF00;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .global-economy-title {
+      color: #FF8888;
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .global-economy-stats {
+      align-items: center;
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    .global-economy-stat {
+      align-items: center;
+      display: inline-flex;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .leaderboard-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 16px;
+      font-size: 14px;
+      height: 16px;
+      line-height: 16px;
+      width: 16px;
+    }
+
+    .leaderboard-icon img,
+    .leaderboard-icon.b1-icon img {
+      display: block;
+      height: 16px;
+      object-fit: contain;
+      width: 16px;
+    }
+
+    .player-item,
+    .leaderboard-item {
+      display: grid;
+      grid-template-columns: minmax(44px, auto) 28px minmax(140px, 1fr) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
       align-items: center;
       gap: 8px;
       padding: 10px;
@@ -1955,7 +2006,10 @@
     }
 
     .player-rank {
+      align-items: center;
       color: #FF8888;
+      display: inline-flex;
+      gap: 3px;
       font-weight: 600;
       min-width: 32px;
     }
@@ -1966,30 +2020,44 @@
       min-width: 0;
     }
 
-    .leaderboard-sortbar {
+    .leaderboard-headings {
       align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 0 0 10px;
+      border-bottom: 1px solid #330000;
+      color: #FFAAAA;
+      display: grid;
+      font-size: 10px;
+      font-weight: 800;
+      gap: 8px;
+      grid-template-columns: minmax(44px, auto) 28px minmax(140px, 1fr) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
+      letter-spacing: 0;
+      margin: 2px 0 0;
+      padding: 0 10px 6px;
+      text-transform: uppercase;
     }
 
-    .leaderboard-sort-btn {
-      background: #0A0A0A;
-      border: 1px solid #8B0000;
-      border-radius: 999px;
+    .leaderboard-heading-btn {
+      align-items: center;
+      background: transparent;
+      border: 0;
       color: #FFAAAA;
       cursor: pointer;
+      display: inline-flex;
       font: inherit;
       font-size: 10px;
       font-weight: 800;
-      padding: 5px 9px;
+      gap: 4px;
+      justify-content: flex-start;
+      padding: 0;
+      text-align: left;
     }
 
-    .leaderboard-sort-btn.active {
-      background: #330000;
-      border-color: #FF3333;
+    .leaderboard-heading-btn.active {
       color: #FFF;
+      text-shadow: 0 0 6px rgba(255, 0, 0, .85);
+    }
+
+    .leaderboard-heading-player {
+      color: #FFAAAA;
     }
 
     .player-name-line {
@@ -2033,18 +2101,43 @@
     }
 
     .player-balance {
+      align-items: center;
       color: #44FF00;
+      display: inline-flex;
+      gap: 4px;
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .player-b1 {
       color: #FFD700;
       font-weight: 600;
-      margin-left: 8px;
       white-space: nowrap;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+
+    @media (max-width: 700px) {
+      .profile-content {
+        padding: 14px;
+      }
+
+      .player-item,
+      .leaderboard-item,
+      .leaderboard-headings {
+        grid-template-columns: minmax(38px, auto) 26px minmax(100px, 1fr) minmax(50px, auto) minmax(58px, auto) minmax(46px, auto);
+        gap: 6px;
+      }
+
+      .leaderboard-heading-player {
+        display: none;
+      }
+
+      .player-balance,
+      .player-b1 {
+        font-size: 11px;
+      }
     }
 
     .retry-button {
@@ -2316,8 +2409,8 @@
     .player-b1 img,
     .leaderboard-b1 img,
     .b1-stat img {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       vertical-align: middle;
     }
 
@@ -2567,6 +2660,18 @@
       background: #DFF5DF;
       border-color: #23823B;
       color: #063B13;
+    }
+
+    .directory-widget[data-theme="light"] .global-economy-title,
+    .directory-widget[data-theme="light"] .leaderboard-headings,
+    .directory-widget[data-theme="light"] .leaderboard-heading-btn,
+    .directory-widget[data-theme="light"] .leaderboard-heading-player {
+      color: #386C3B;
+    }
+
+    .directory-widget[data-theme="light"] .leaderboard-heading-btn.active {
+      color: #063B13;
+      text-shadow: none;
     }
 
     .directory-widget[data-theme="light"] .section-item:hover {
@@ -7333,7 +7438,7 @@
               <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://guns.lol/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=guns.lol&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -7537,7 +7642,6 @@
           <div class="tool-section">
             <div class="tool-header">
               <span>🎮 Arcade</span>
-              <span id="arcadeStatus">Pachinko · Roulette · Clicker · Pool · Mines · Crash</span>
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
@@ -7550,7 +7654,7 @@
               </div>
               <div id="pachinkoPanel" class="game-panel active">
                 <div class="game-canvas-wrap pachinko-stage">
-                  <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Shared Pachinko board with three aligned top drop lanes"></canvas>
+                  <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board"></canvas>
                 </div>
                 <div class="game-controls pachinko-controls">
                   <div class="game-stat">Today: <span id="pachinkoBallsDropped">0</span> drops</div>
@@ -9219,27 +9323,24 @@
             <div class="profile-header"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> Players
             </div>
             <div class="profile-content">
-              <div id="globalStatsInside"
-                style="background: #0A0A0A; border: 1px solid #44FF00; border-radius: 16px; padding: 12px; margin-bottom: 16px; text-align: center;">
-                <div style="color: #FF8888; font-size: 10px; margin-bottom: 4px;">🌐 Global Economy</div>
-                <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
-                  <div><span style="color: #44FF00;">🪙<span id="globalCoinCountInside">0</span></span>
-                  </div>
-                  <div>
-                    <span style="color: #FFD700;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> <span id="globalB1CountInside">0</span></span>
-                  </div>
-                  <div><span style="color: #88DDFF;">Minted <span id="globalMintedInside">0</span></span></div>
-                  <div><span style="color: #FFB366;">Tips <span id="globalDonationInside">0.000</span></span></div>
-                  <div><span style="color: #FFAAAA;">UID <span id="globalUidInside">0</span></span></div>
+              <div id="globalStatsInside" class="global-economy-card">
+                <div class="global-economy-title">&#127760; Global Economy</div>
+                <div class="global-economy-stats">
+                  <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon">&#129689;</span><span id="globalCoinCountInside">0</span></div>
+                  <div class="global-economy-stat" style="color: #FFD700;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
+                  <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
+                  <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
+                  <div class="global-economy-stat" style="color: #FFAAAA;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
                 </div>
               </div>
               <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
-              <div class="leaderboard-sortbar" id="leaderboardSortBar">
-                <button type="button" class="leaderboard-sort-btn active" data-leaderboard-sort="season">Season 0</button>
-                <button type="button" class="leaderboard-sort-btn" data-leaderboard-sort="b1">B1</button>
-                <button type="button" class="leaderboard-sort-btn" data-leaderboard-sort="coins">Coins</button>
-                <button type="button" class="leaderboard-sort-btn" data-leaderboard-sort="uid">UID</button>
-                <button type="button" class="leaderboard-sort-btn" data-leaderboard-sort="stats">Stats</button>
+              <div class="leaderboard-headings" id="leaderboardSortBar">
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID"><span class="leaderboard-icon">&#127380;</span></button>
+                <span></span>
+                <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
+                <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0"><span class="leaderboard-icon">&#127937;</span><span>0</span></button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins"><span class="leaderboard-icon">&#129689;</span></button>
+                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span></button>
               </div>
               <div id="publicProfilePanel"></div>
               <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
@@ -9879,8 +9980,6 @@
             showBootError(error);
             return;
           }
-          var arcadeStatus = document.getElementById('arcadeStatus');
-          if (arcadeStatus) arcadeStatus.textContent = 'Arcade recovered from a module error';
           if (typeof showToast === 'function') showToast(message, 'warning');
         }
 
@@ -9932,8 +10031,6 @@
         return fn();
       } catch (err) {
         console.error(`Arcade ${label} failed:`, err);
-        const arcadeStatus = document.getElementById('arcadeStatus');
-        if (arcadeStatus) arcadeStatus.textContent = `${label} paused after an error`;
         return null;
       }
     }
@@ -13996,7 +14093,7 @@
       }
       if (signedInUser) {
         currentUser = signedInUser;
-        setPachinkoBalance(Number(signedInUser.balance) || 0);
+        setPachinkoBalance(signedInUser.balance);
         try {
           await syncSettingsFromProfile();
           await refreshServerInventory();
@@ -14547,15 +14644,15 @@
       const ballItem = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
       const uid = Number(player.uid) || idx + 1;
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
-        <span class="player-rank">UID ${uid}</span>
+        <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
         <span class="player-equipped-ball">${renderBallPreview(ballItem)}</span>
         <span class="player-name">
           <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
           ${leaderboardStatsHtml(player)}
         </span>
-        <span class="player-balance" title="Season 0 score">S0 ${formatCompactStat(seasonScore)}</span>
-        <span class="player-balance">&#129689; ${balance.toFixed(3)}</span>
-        <span class="player-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> ${b1Count}</span>
+        <span class="player-balance" title="Season 0 score"><span class="leaderboard-icon">&#127937;</span> ${formatCompactStat(seasonScore)}</span>
+        <span class="player-balance"><span class="leaderboard-icon">&#129689;</span> ${balance.toFixed(3)}</span>
+        <span class="player-b1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span> ${b1Count}</span>
       </div>`;
     }
 
@@ -15269,6 +15366,14 @@
       });
     }
 
+    function leaderboardStatsRouteValue(mode = leaderboardSortMode) {
+      if (mode === 'coins') return 'coins:season0';
+      if (mode === 'season') return 'season0';
+      if (mode === 'stats') return 'activity:season0';
+      if (mode === 'uid') return 'uid';
+      return mode || 'season0';
+    }
+
     function setupLeaderboardSortControls() {
       const bar = document.getElementById('leaderboardSortBar');
       if (!bar || bar.dataset.ready === 'true') return;
@@ -15276,7 +15381,8 @@
       bar.querySelectorAll('[data-leaderboard-sort]').forEach(btn => {
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-leaderboard-sort') || 'season';
-          leaderboardSortMode = leaderboardSortMode === mode && mode !== 'season' ? 'season' : mode;
+          leaderboardSortMode = mode;
+          replaceQueryRoute('stats', leaderboardStatsRouteValue(mode));
           renderPlayerList(allPlayersData);
         });
       });
@@ -15999,6 +16105,7 @@
     let pachinkoEffects = [];
     let pachinkoAutoTimer = null;
     let pachinkoSessionBalance = NaN;
+    let pachinkoBalanceRefreshTimer = null;
     let pachinkoSocket = null;
     let pachinkoSocketReady = false;
     let pachinkoRemoteMode = false;
@@ -16158,6 +16265,21 @@
       return `omerta_pachinko_balance_${userId}`;
     }
 
+    function parseCoinBalanceValue(value) {
+      if (value === null || value === undefined || value === '') return null;
+      const balance = Number(value);
+      return Number.isFinite(balance) ? Math.max(0, balance) : null;
+    }
+
+    function schedulePachinkoAccountBalanceRefresh() {
+      if (!currentUser || !getSessionToken()) return;
+      clearTimeout(pachinkoBalanceRefreshTimer);
+      pachinkoBalanceRefreshTimer = setTimeout(() => {
+        pachinkoBalanceRefreshTimer = null;
+        checkLoginStatus?.();
+      }, 450);
+    }
+
     function refreshVisibleBalance() {
       if (!currentUser) {
         pachinkoSessionBalance = 0;
@@ -16178,20 +16300,21 @@
     function getPachinkoBalance() {
       if (!currentUser) return 0;
       const key = getPachinkoBalanceKey();
-      if (Number.isFinite(Number(pachinkoSessionBalance))) return Number(pachinkoSessionBalance) || 0;
-      if (Number.isFinite(Number(currentUser.balance))) {
-        pachinkoSessionBalance = Number(currentUser.balance) || 0;
+      const sessionBalance = parseCoinBalanceValue(pachinkoSessionBalance);
+      if (sessionBalance !== null) return sessionBalance;
+      const userBalance = parseCoinBalanceValue(currentUser.balance);
+      if (userBalance !== null) {
+        pachinkoSessionBalance = userBalance;
         if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
         return pachinkoSessionBalance;
       }
       const saved = localStorage.getItem(key);
-      if (saved !== null && Number.isFinite(Number(saved))) {
-        pachinkoSessionBalance = Number(saved);
+      const savedBalance = parseCoinBalanceValue(saved);
+      if (savedBalance !== null) {
+        pachinkoSessionBalance = savedBalance;
         return pachinkoSessionBalance;
       }
-      if (!Number.isFinite(pachinkoSessionBalance)) {
-        pachinkoSessionBalance = 0;
-      }
+      pachinkoSessionBalance = 0;
       if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
       return pachinkoSessionBalance;
     }
@@ -16276,9 +16399,15 @@
         const el = document.getElementById('pachinkoBalance');
         if (el) el.textContent = '0';
         updateStatusBar();
-        return;
+        return false;
       }
-      pachinkoSessionBalance = Number(value) || 0;
+      const nextBalance = parseCoinBalanceValue(value);
+      if (nextBalance === null) {
+        const el = document.getElementById('pachinkoBalance');
+        if (el) el.textContent = getPachinkoBalance().toFixed(3);
+        return false;
+      }
+      pachinkoSessionBalance = nextBalance;
       const key = getPachinkoBalanceKey();
       if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
       if (currentUser) currentUser.balance = pachinkoSessionBalance;
@@ -16291,6 +16420,7 @@
         renderAuction();
       }
       schedulePublicEconomyRefresh();
+      return true;
     }
 
     function updatePachinkoBalanceUI() {
@@ -16576,10 +16706,10 @@
         if (data.clientLocal) {
           const ids = Array.isArray(data.clientIds) ? data.clientIds : [];
           ids.forEach(id => pachinkoPendingClientBets.delete(id));
-          if (Number.isFinite(Number(data.new_balance))) setPachinkoBalance(Number(data.new_balance));
+          setPachinkoBalance(data.new_balance);
           return;
         }
-        if (Number.isFinite(Number(data.new_balance))) setPachinkoBalance(Number(data.new_balance));
+        setPachinkoBalance(data.new_balance);
         return;
       }
       if (data.type === 'pachinko_feed') {
@@ -16591,8 +16721,12 @@
         if (data.steamId === (currentUser?.steamId || currentUser?.id)) {
           const scoreDelta = Number(data.score) || 0;
           pachinkoScore += scoreDelta;
-          if (Number.isFinite(Number(data.new_balance))) setPachinkoBalance(Number(data.new_balance));
-          else if (scoreDelta) setPachinkoBalance(Math.max(0, getPachinkoBalance() + scoreDelta));
+          const serverBalance = parseCoinBalanceValue(data.new_balance);
+          if (serverBalance !== null && !(serverBalance === 0 && scoreDelta > 0)) setPachinkoBalance(serverBalance);
+          else if (scoreDelta) {
+            setPachinkoBalance(Math.max(0, getPachinkoBalance() + scoreDelta));
+            schedulePachinkoAccountBalanceRefresh();
+          }
           const scoreEl = document.getElementById('pachinkoScore');
           if (scoreEl) scoreEl.textContent = pachinkoScore;
           const scoredBall = pachinkoBalls.find(ball => ball.remoteId === data.ballId || (data.clientId && ball.clientId === data.clientId));
@@ -16896,7 +17030,6 @@
       ctx.fillStyle = palette.label;
       ctx.font = 'bold 9px Arial';
       ctx.textAlign = 'center';
-      ctx.fillText('SHARED TABLE · 3 DROP LANES', board.width / 2, 18);
       pachinkoPins.forEach(pin => {
         const g = ctx.createRadialGradient(pin.x - 2, pin.y - 2, 0, pin.x, pin.y, pin.r);
         g.addColorStop(0, palette.pin[0]);
@@ -20461,6 +20594,31 @@
       }
     }
 
+    function leaderboardSortFromRoute() {
+      try {
+        const url = new URL(window.location.href);
+        let raw = url.searchParams.get('stats') || url.searchParams.get('leaderboard') || '';
+        if (!raw && url.searchParams.has('stats')) raw = 'season0';
+        if (!raw) {
+          for (const [key, value] of url.searchParams.entries()) {
+            const combined = `${key || ''}${value ? `=${value}` : ''}`;
+            const match = combined.match(/stats=([^&#]+)/i);
+            if (match) {
+              raw = match[1];
+              break;
+            }
+          }
+        }
+        const first = decodeURIComponent(String(raw || '')).split(':')[0].replace(/[^a-z0-9_-]/gi, '').toLowerCase();
+        if (first === 'b1') return 'b1';
+        if (first === 'coin' || first === 'coins' || first === 'balance') return 'coins';
+        if (first === 'uid' || first === 'id') return 'uid';
+        if (first === 'activity' || first === 'stat' || first === 'stats') return 'stats';
+        if (first === 'season' || first === 'season0' || first === 's0') return 'season';
+      } catch (e) {}
+      return '';
+    }
+
     function requestedWidgetTab() {
       const pathWord = routeWordFromLocation();
       if (pathWord && ROUTE_ALIASES[pathWord]) return ROUTE_ALIASES[pathWord];
@@ -20494,9 +20652,11 @@
       const requestedItem = requestedItemRoute();
       const requestedGame = requestedArcadeGameRoute();
       const requestedArcadePanel = requestedArcadePanelRoute();
-      const requestedTab = requestedProfile || requestedGame || requestedWidgetTab();
+      const requestedLeaderboardSort = leaderboardSortFromRoute();
+      if (requestedLeaderboardSort) leaderboardSortMode = requestedLeaderboardSort;
+      const requestedTab = requestedProfile || requestedGame || requestedLeaderboardSort || requestedWidgetTab();
       const allowedInitialTabs = ['navigation', 'games', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
-      safeStartupStep('initial tab', () => switchTab(requestedProfile ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
+      safeStartupStep('initial tab', () => switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
       if (requestedGame) setTimeout(() => showGameDetail(requestedGame), 650);
       if (!requestedGame && requestedArcadePanel) setTimeout(() => activateArcadePanel(requestedArcadePanel, { updateRoute: false }), 650);
