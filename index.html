@@ -3184,6 +3184,61 @@
       margin-top: 10px;
     }
 
+    .pachinko-social-toggle {
+      align-items: center;
+      color: #FFC9C9;
+      cursor: pointer;
+      display: inline-flex;
+      font-size: 10px;
+      font-weight: 800;
+      gap: 8px;
+      justify-content: flex-end;
+      min-height: 28px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .pachinko-social-toggle input {
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      position: absolute;
+      width: 1px;
+    }
+
+    .pachinko-switch {
+      background: #220809;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      display: inline-block;
+      height: 18px;
+      position: relative;
+      transition: background .16s ease, border-color .16s ease;
+      width: 34px;
+    }
+
+    .pachinko-switch::after {
+      background: #FF8C8C;
+      border-radius: 50%;
+      content: "";
+      height: 12px;
+      left: 3px;
+      position: absolute;
+      top: 2px;
+      transition: transform .16s ease, background .16s ease;
+      width: 12px;
+    }
+
+    .pachinko-social-toggle input:checked + .pachinko-switch {
+      background: #14361A;
+      border-color: #44FF00;
+    }
+
+    .pachinko-social-toggle input:checked + .pachinko-switch::after {
+      background: #44FF00;
+      transform: translateX(16px);
+    }
+
     .game-stat {
       background: #0A0A0A;
       border: 1px solid #330000;
@@ -4193,26 +4248,27 @@
       --table-felt: #0B6E35;
       --table-mark: rgba(82, 146, 94, 0.26);
       --felt-scratch: 0;
-      --rail-wood-a: #7A3F19;
-      --rail-wood-b: #3D1B0C;
+      --rail-wood-a: #6E3218;
+      --rail-wood-b: #281009;
       background:
-        linear-gradient(90deg, rgba(255, 229, 160, .18) 0 1px, transparent 1px 38px),
-        radial-gradient(circle at 12% 20%, rgba(255, 214, 138, .24), transparent 12%),
-        linear-gradient(135deg, var(--rail-wood-a), #A55E25 18%, var(--rail-wood-b) 45%, #8B4A1D 72%, #2B1108);
+        linear-gradient(90deg, rgba(255, 229, 160, .13) 0 1px, transparent 1px 38px),
+        radial-gradient(circle at 12% 20%, rgba(255, 214, 138, .18), transparent 12%),
+        linear-gradient(135deg, var(--rail-wood-a), #965023 18%, var(--rail-wood-b) 46%, #7B3A1C 74%, #170906);
       border: 0;
       border-radius: 26px;
       position: relative;
-      width: min(calc(100% + 72px), 780px);
+      width: min(100%, 860px);
       aspect-ratio: 2 / 1;
       box-shadow:
-        inset 0 0 0 7px #1C0D07,
-        inset 0 0 0 13px rgba(241, 189, 102, .62),
-        inset 0 0 0 30px rgba(35, 15, 7, .72),
-        0 16px 26px rgba(0, 0, 0, 0.34);
-      left: 50%;
-      margin: 0;
-      transform: translateX(-50%);
+        inset 0 0 0 7px #160805,
+        inset 0 0 0 13px rgba(241, 189, 102, .5),
+        inset 0 0 0 31px rgba(28, 11, 6, .82),
+        0 16px 30px rgba(0, 0, 0, 0.4);
+      left: auto;
+      margin: 8px auto 0;
+      transform: none;
       overflow: hidden;
+      touch-action: none;
       transition: background-color 720ms ease;
     }
 
@@ -4238,11 +4294,12 @@
         repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,var(--felt-scratch)) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .12), transparent 20%),
         radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .13), transparent 32%),
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,.06), transparent 35%),
         linear-gradient(135deg, rgba(255,255,255,.045), rgba(0,0,0,.08)),
         var(--table-felt);
       box-shadow:
         inset 0 0 0 6px rgba(8, 54, 24, .54),
-        inset 0 0 18px rgba(0, 0, 0, .38);
+        inset 0 0 26px rgba(0, 0, 0, .46);
       z-index: 0;
       pointer-events: none;
     }
@@ -4596,17 +4653,17 @@
 
     .pool-pocket {
       position: absolute;
-      width: clamp(26px, 5.7vw, 34px);
-      height: clamp(26px, 5.7vw, 34px);
-      background: #050505;
+      width: clamp(28px, 4.8vw, 40px);
+      height: clamp(28px, 4.8vw, 40px);
+      background: radial-gradient(circle at 44% 36%, #1D150F 0 14%, #050505 42% 70%, #000 72%);
       border-radius: 50%;
       z-index: 4;
       transform: translate(-50%, -50%);
-      border: 5px solid #2b1b13;
+      border: 5px solid #24130C;
       box-shadow:
         inset 0 0 12px rgba(0, 0, 0, 0.95),
-        0 0 0 4px rgba(97, 52, 24, 0.9),
-        0 0 0 6px rgba(218, 176, 92, 0.42),
+        0 0 0 4px rgba(76, 37, 18, 0.92),
+        0 0 0 6px rgba(218, 176, 92, 0.34),
         0 3px 5px rgba(0, 0, 0, 0.4);
     }
 
@@ -4724,16 +4781,28 @@
 
     .crash-stage {
       position: relative;
-      height: 220px;
+      height: 260px;
       overflow: hidden;
-      border: 1px solid #331111;
-      border-radius: 10px;
+      border: 1px solid #24384A;
+      border-radius: 12px;
       background:
-        linear-gradient(180deg, rgba(255, 215, 0, .08), rgba(0, 0, 0, .16)),
-        repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 24px),
-        repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 44px),
-        #050505;
+        linear-gradient(180deg, rgba(75, 113, 143, .12), rgba(0, 0, 0, .18)),
+        repeating-linear-gradient(0deg, rgba(180, 220, 255, .12) 0 1px, transparent 1px 29px),
+        repeating-linear-gradient(90deg, rgba(180, 220, 255, .08) 0 1px, transparent 1px 64px),
+        #07131D;
       margin-top: 10px;
+    }
+
+    .crash-stage::after {
+      background: linear-gradient(90deg, transparent, rgba(255, 185, 58, .56), transparent);
+      bottom: 32px;
+      content: "";
+      height: 2px;
+      left: 62px;
+      opacity: .62;
+      position: absolute;
+      right: 22px;
+      z-index: 0;
     }
 
     .crash-trail-canvas {
@@ -4747,21 +4816,22 @@
 
     .crash-line {
       position: absolute;
-      left: 16px;
-      bottom: 22px;
+      left: 72px;
+      bottom: 38px;
       width: 30%;
-      height: 3px;
+      height: 4px;
       border-radius: 999px;
-      background: linear-gradient(90deg, #44FF00, #FFD700, #FF4444);
-      box-shadow: 0 0 16px rgba(68, 255, 0, .44);
+      background: linear-gradient(90deg, #FFFFFF, #FFD15A, #FF993A);
+      box-shadow: 0 0 18px rgba(255, 153, 58, .46);
       transform-origin: left center;
-      transform: rotate(-18deg);
+      transform: rotate(-24deg);
+      z-index: 2;
     }
 
     .crash-rocket {
       position: absolute;
-      left: 28%;
-      bottom: 52px;
+      left: 18%;
+      bottom: 64px;
       width: 44px;
       height: 44px;
       display: grid;
@@ -4772,6 +4842,34 @@
       font-size: 25px;
       box-shadow: 0 0 18px rgba(57, 255, 20, .45);
       transition: left .08s linear, bottom .08s linear;
+      z-index: 3;
+    }
+
+    .crash-axis-labels {
+      bottom: 35px;
+      color: #BFD3E2;
+      display: flex;
+      flex-direction: column;
+      font-size: 11px;
+      font-weight: 800;
+      gap: 28px;
+      left: 16px;
+      opacity: .78;
+      position: absolute;
+      top: 28px;
+      z-index: 1;
+    }
+
+    .crash-stage-multiplier {
+      color: #FFFFFF;
+      font-size: clamp(34px, 8vw, 58px);
+      font-weight: 900;
+      left: 50%;
+      line-height: 1;
+      position: absolute;
+      text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 22px rgba(255,255,255,.2);
+      top: 45%;
+      transform: translate(-50%, -50%);
       z-index: 2;
     }
 
@@ -7064,13 +7162,25 @@
       max-width: 100%;
     }
 
+    .pachinko-layout {
+      align-items: stretch;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(320px, 520px) minmax(180px, 1fr);
+      justify-content: center;
+      margin: 0 auto;
+      max-width: 860px;
+      min-width: 0;
+      width: 100%;
+    }
+
     .pachinko-stage {
       width: min(100%, 520px);
       min-width: 0;
       max-width: 520px;
       min-height: 0;
       max-height: 300px;
-      margin-inline: auto;
+      margin-inline: 0;
       border-radius: 16px;
       box-shadow: none;
     }
@@ -7083,6 +7193,14 @@
       height: auto;
       aspect-ratio: 26 / 15;
       flex: 0 1 520px;
+    }
+
+    .pachinko-side {
+      display: grid;
+      gap: 6px;
+      grid-template-rows: minmax(0, 1fr) auto;
+      min-height: 0;
+      min-width: 0;
     }
 
     #pachinkoPanel .pachinko-controls {
@@ -7098,11 +7216,18 @@
       border-radius: 8px;
       display: grid;
       gap: 3px;
-      margin: 6px auto 0;
-      max-height: 104px;
-      max-width: 460px;
+      margin: 0;
+      max-height: 300px;
+      max-width: none;
+      min-height: 0;
       overflow: auto;
       padding: 5px;
+    }
+
+    .pachinko-live-feed.is-private {
+      color: var(--text-muted);
+      place-items: center;
+      text-align: center;
     }
 
     .pachinko-feed-row {
@@ -7137,19 +7262,48 @@
     }
 
     #pachinkoPanel .pachinko-controls > .omerta-btn {
-      grid-column: span 3;
+      grid-column: span 2;
       width: 100%;
       min-width: 0;
+    }
+
+    #pachinkoPanel .pachinko-controls > .pachinko-control-toggle {
+      background: #0A0A0A;
+      border: 1px solid #330000;
+      border-radius: 20px;
+      grid-column: span 2;
+      justify-content: center;
+      min-width: 0;
+      padding: 5px 8px;
     }
 
     #pachinkoLoadoutSummary {
       display: flex;
       gap: 6px;
       width: 100%;
-      padding: 5px 0 2px;
+      padding: 0;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       flex-wrap: wrap;
+    }
+
+    @media (max-width: 760px) {
+      .pachinko-layout {
+        grid-template-columns: 1fr;
+        max-width: 520px;
+      }
+
+      .pachinko-stage {
+        margin-inline: auto;
+      }
+
+      .pachinko-live-feed {
+        max-height: 112px;
+      }
+
+      #pachinkoLoadoutSummary {
+        justify-content: center;
+      }
     }
 
     .arcade-loadout-chip {
@@ -7659,29 +7813,37 @@
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
-                <button type="button" class="mini-tab active" data-mini-tab="pachinkoPanel">Pachinko</button>
+                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">8/9 Ball</button>
+                <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
-                <button type="button" class="mini-tab" data-mini-tab="clickerPanel">Clicker</button>
-                <button type="button" class="mini-tab" data-mini-tab="poolPanel">8/9 Ball</button>
-                <button type="button" class="mini-tab" data-mini-tab="minesPanel">Mines</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
+                <button type="button" class="mini-tab" data-mini-tab="clickerPanel">Clicker</button>
               </div>
-              <div id="pachinkoPanel" class="game-panel active">
-                <div class="game-canvas-wrap pachinko-stage">
-                  <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board"></canvas>
+              <div id="pachinkoPanel" class="game-panel">
+                <div class="pachinko-layout">
+                  <div class="game-canvas-wrap pachinko-stage">
+                    <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board"></canvas>
+                  </div>
+                  <div class="pachinko-side">
+                    <div class="pachinko-live-feed" id="pachinkoLiveFeed"><div class="item-meta">Shared table feed is connecting...</div></div>
+                    <div id="pachinkoLoadoutSummary"></div>
+                  </div>
                 </div>
                 <div class="game-controls pachinko-controls">
-                  <div class="game-stat">Today: <span id="pachinkoBallsDropped">0</span> drops</div>
+                  <div class="game-stat">Drops: <span id="pachinkoBallsDropped">0</span></div>
                   <div class="game-stat">Paid: <span id="pachinkoScore">0</span></div>
                   <div class="game-stat">Bank: <span id="pachinkoBalance">0</span></div>
                   <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.001" step="0.001" value="10" placeholder="Bet">
                   <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
                   <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
-                  <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Drop Bundle</button>
+                  <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
                   <button type="button" class="omerta-btn" id="pachinkoStopAuto">Stop</button>
+                  <label class="pachinko-social-toggle pachinko-control-toggle" for="pachinkoSocialBalls">
+                    <span>Social</span>
+                    <input type="checkbox" id="pachinkoSocialBalls" checked>
+                    <span class="pachinko-switch" aria-hidden="true"></span>
+                  </label>
                 </div>
-                <div class="pachinko-live-feed" id="pachinkoLiveFeed"><div class="item-meta">Shared table feed is connecting...</div></div>
-                <div id="pachinkoLoadoutSummary"></div>
               </div>
               <div id="roulettePanel" class="game-panel">
                 <div class="game-controls">
@@ -7701,7 +7863,7 @@
                 <div class="pool-status" id="rouletteStatus">Live table opens a 20 second betting window after every
                   spin.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
-                <div class="roulette-felt-mark" id="rouletteFeltMark">&#9889; OMERTA LIVE TABLE</div>
+                <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
               <div id="clickerPanel" class="game-panel">
                 <div class="game-controls">
@@ -7731,7 +7893,7 @@
                 </div>
                 <div class="item-grid" id="clickerUpgradeGrid"></div>
               </div>
-              <div id="poolPanel" class="game-panel">
+              <div id="poolPanel" class="game-panel active">
                 <div class="game-controls">
                   <button type="button" class="omerta-btn" id="poolEightMode">8 Ball</button>
                   <button type="button" class="omerta-btn" id="poolNineMode">9 Ball</button>
@@ -7754,39 +7916,23 @@
                   <div class="pool-logo">&#9889;</div>
                 </div>
               </div>
-              <div id="minesPanel" class="game-panel">
-                <div class="game-controls">
-                  <div class="game-stat">Bank: <span id="minesBalance">0</span></div>
-                  <div class="game-stat">Safe: <span id="minesSafeCount">0</span></div>
-                  <div class="game-stat">Multiplier: <span id="minesMultiplier">1.00x</span></div>
-                  <input type="number" id="minesBetAmount" class="setting-input" min="0.001" step="0.001" value="25" placeholder="Bet">
-                  <select id="minesCountSelect" class="filter-select">
-                    <option value="3">3 Mines</option>
-                    <option value="5" selected>5 Mines</option>
-                    <option value="8">8 Mines</option>
-                    <option value="12">12 Mines</option>
-                  </select>
-                  <button type="button" class="omerta-btn" id="minesStart">Start</button>
-                  <button type="button" class="omerta-btn" id="minesCashout">Cash Out</button>
-                </div>
-                <div class="pool-status" id="minesStatus">Pick safe tiles, cash out before you hit a mine.</div>
-                <div class="mines-grid" id="minesGrid"></div>
-              </div>
               <div id="crashPanel" class="game-panel">
                 <div class="game-controls">
                   <div class="game-stat">Bank: <span id="crashBalance">0</span></div>
                   <div class="game-stat">Multiplier: <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last: <span id="crashLast">--</span></div>
                   <input type="number" id="crashBetAmount" class="setting-input" min="0.001" step="0.001" value="25" placeholder="Bet">
-                  <button type="button" class="omerta-btn" id="crashStart">Start Round</button>
+                  <button type="button" class="omerta-btn" id="crashPlaceBet">Place Bet</button>
                   <button type="button" class="omerta-btn" id="crashCashout">Cash Out</button>
                 </div>
                 <div class="crash-stage">
                   <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
+                  <div class="crash-axis-labels" aria-hidden="true"><span>3.0x</span><span>2.0x</span><span>1.5x</span><span>1.0x</span></div>
+                  <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
                   <div class="crash-line" id="crashLine"></div>
                   <div class="crash-rocket" id="crashRocket">&#129408;</div>
                 </div>
-                <div class="pool-status" id="crashStatus">Start, then cash out before the multiplier crashes.</div>
+                <div class="pool-status" id="crashStatus">Crash runs automatically. Place a bet before launch, then cash out before it crashes.</div>
               </div>
             </div>
           </div>
@@ -9918,7 +10064,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Bets</div>
-              <div class="setting-description">Show Pachinko, Roulette, Mines, and Crash profit/bet data.</div>
+              <div class="setting-description">Show Pachinko, Roulette, Crash, and Pool profit/bet data.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="showBets" class="setting-checkbox" checked>
@@ -11219,10 +11365,6 @@
 
     const SPINNER_RARES = [
       { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-      { id: 'coinBooster', name: 'Coin Booster', type: 'utility', price: 0, color: '#FFD166', symbol: 'x2', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-      { id: 'cueWax', name: 'Cue Wax', type: 'utility', price: 0, color: '#F6E7B8', symbol: 'CW', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-      { id: 'feltBrush', name: 'Felt Brush', type: 'utility', price: 0, color: '#7DD3A8', symbol: 'FB', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-      { id: 'safetyChalk', name: 'Safety Chalk', type: 'utility', price: 0, color: '#93C5FD', symbol: 'SC', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
@@ -11233,6 +11375,13 @@
       { id: 'xeniumBall', name: 'Xenium Ball', type: 'ball', price: 0, color: '#FF9632', symbol: '', rarity: 'Xenium', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#FFD700', symbol: '', rarity: 'Legendary', spinnerOnly: true }
+    ];
+
+    const LEGACY_UTILITY_ITEMS = [
+      { id: 'coinBooster', name: 'Coin Booster', type: 'utility', price: 0, color: '#FFD166', symbol: 'x2', rarity: 'Utility', retired: true, marketable: false, tradable: false },
+      { id: 'cueWax', name: 'Cue Wax', type: 'utility', price: 0, color: '#F6E7B8', symbol: 'CW', rarity: 'Utility', retired: true, marketable: false, tradable: false },
+      { id: 'feltBrush', name: 'Felt Brush', type: 'utility', price: 0, color: '#7DD3A8', symbol: 'FB', rarity: 'Utility', retired: true, marketable: false, tradable: false },
+      { id: 'safetyChalk', name: 'Safety Chalk', type: 'utility', price: 0, color: '#93C5FD', symbol: 'SC', rarity: 'Utility', retired: true, marketable: false, tradable: false }
     ];
     const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
 
@@ -11314,7 +11463,7 @@
       ...['Skull', 'Clown', 'Pumpkin', 'Samurai', 'Tiki', 'Boar', 'Bunny', 'Bunny Gold', 'Sheep', 'Sheep Bloody', 'Sheep Gold', 'Doll', 'Kabuki Porcelain', 'Evil Plastic', 'Chicken', 'Zombie Fortune', '3D Glasses Anaglyphic', 'Battlemask'].map(name => makeConceptItem('csgo_mask_halloween', `${name} Mask`, 'mask', 'Seasonal', '#FF7A18', 'CS:GO Halloween Masks'))
     ];
 
-    const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
+    const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...LEGACY_UTILITY_ITEMS, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
     const DEFAULT_LOADOUT = { ball: 'clash', trail: 'none', cue: 'defaultCue', cueBall: 'defaultCueBall', felt: 'greenFelt' };
     const RARITY_INFO = {
       Consumer: { color: '#B0C3D9', chance: 'Baseline' },
@@ -11674,7 +11823,7 @@
       const patterned = item.prismatic || ['chromeBall', 'nebulaBall', 'plasmaBall', 'eclipseBall', 'twilightPearlBall'].includes(item.id);
       if (!patterned) return '';
       const score = (seed * 73 + (Number(paintState.paintIndex ?? paintState.paint_index) || 0) * 17) % 1000;
-      if (score < 3) return item.id === 'prismatic8' ? 'Diamond Prism' : 'Gem Pattern';
+      if (score < 3) return item.id === 'prismatic8' ? '' : 'Gem Pattern';
       if (score < 25) return item.id === 'prismatic8' ? 'Full Spectrum' : 'Tier 1 Pattern';
       if (score < 100) return 'Tier 2 Pattern';
       return 'Standard Pattern';
@@ -11861,9 +12010,9 @@
               return `
               <button type="button" class="item-card wiki-card inventory-card" data-wiki-item="${escapeHtml(item.id)}">
                 <div class="inventory-card-button">
-                  ${inventoryCardButtonHtml(item, state, condition, wearClass, 0)}
+                  ${inventoryCardButtonHtml(item, state, condition, wearClass, 0, { hideAcquisitionLabel: true })}
                 </div>
-                ${inventoryPreviewHtml(item, state, condition, wearClass, 0, pattern)}
+                ${inventoryPreviewHtml(item, state, condition, wearClass, 0, pattern, { hideAcquisitionLabel: true })}
               </button>
             `}).join('')}
           </div>
@@ -12265,15 +12414,18 @@
       return `<span class="inventory-thumb" style="--thumb-felt:${felt};--thumb-wood-a:${wood.a};--thumb-wood-b:${wood.b}">${renderBallPreview(item, entry)}</span>`;
     }
 
-    function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat) {
+    function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat, options = {}) {
       const stateText = entry.status && entry.status !== 'active' ? ` ${entry.status}` : '';
+      const acquisitionHtml = options.hideAcquisitionLabel
+        ? ''
+        : `<span class="inventory-grid-line inventory-date-line">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</span>`;
       return `${inventoryThumbnailHtml(item, entry)}
         <span class="inventory-skin-name" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</span>
         <span class="inventory-card-traits">${inventoryTraitBadges(item, entry, { compact: true })}</span>
         <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
         <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
         <span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>
-        <span class="inventory-grid-line inventory-date-line">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</span>`;
+        ${acquisitionHtml}`;
     }
 
     function inventoryNameColor(item, entry = {}) {
@@ -12319,7 +12471,7 @@
       return `<div class="trail-preview-live ribbon">${colors.map((color, index) => `<span style="--c:${color};--y:${30 + index * Math.max(4, 34 / colors.length)}px"></span>`).join('')}</div>`;
     }
 
-    function inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern) {
+    function inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern, options = {}) {
       const mode = inventoryPreviewModes.get(entry.instanceId || `default-${item.id}`) || 'pool';
       const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
       const equippedFeltItem = getCatalogItem(getEquippedFeltId());
@@ -12346,7 +12498,7 @@
         <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
         ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
-        <div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>
+        ${options.hideAcquisitionLabel ? '' : `<div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>`}
       </div>`;
     }
 
@@ -12709,9 +12861,9 @@
 
     function acquisitionLabel(entry = {}) {
       const season = entry.acquisitionSeason || entry.acquisition_season || 'Pre-Alpha Artifact';
-      if (season === 'Pre-Alpha Artifact') return season;
       const acquired = entry.acquiredAt || entry.acquired_at;
-      const date = acquired && !Number.isNaN(new Date(acquired).getTime()) ? new Date(acquired).toLocaleDateString() : 'Date unavailable';
+      const date = acquired && !Number.isNaN(new Date(acquired).getTime()) ? new Date(acquired).toLocaleDateString() : '';
+      if (!date) return 'Pre-Alpha Artifacts';
       return `${season} · ${date}`;
     }
 
@@ -12946,7 +13098,7 @@
         const standardEquip = item.type === 'utility' || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
         const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}" ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
         const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
-        const utilityUse = item.type === 'utility' && item.id !== 'repairKit'
+        const utilityUse = item.type === 'utility' && item.profileUtility === true
           ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}">Use</button>`
           : item.id === 'repairKit'
             ? '<div class="item-meta">Use repair kits from a broken item.</div>'
@@ -13017,6 +13169,8 @@
       if (!requireSignedIn('Inventory utilities')) return;
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Use utilities after it finishes.`, 'warning');
+      const item = getCatalogItem(itemId);
+      if (item.type !== 'utility' || item.profileUtility !== true) return showToast('Repair Kits are the only repair utility.', 'warning');
       const body = { itemId };
       if (itemId === 'displayNameChange') {
         const value = prompt('New display name');
@@ -13031,6 +13185,7 @@
         if (cleaned.length < 3) return showToast('Vanity URL is too short.', 'warning');
         body.value = cleaned;
       }
+      if (!confirm(`${item.name} will be consumed. Continue?`)) return;
       try {
         const res = await fetch(`${API_BASE}/api/inventory/use`, {
           method: 'POST',
@@ -13058,6 +13213,23 @@
       if (!requireSignedIn('Inventory repairs')) return;
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Repair equipment after it finishes.`, 'warning');
+      const item = getCatalogItem(itemId);
+      const target = getLocalInventory().find(entry =>
+        entry.id === itemId
+        && entry.status === 'active'
+        && (!instanceId || String(entry.instanceId || '') === String(instanceId))
+      );
+      if (!target) return showToast('That item is not available to repair.', 'warning');
+      const wearClass = item.locked ? 'default' : (target.wearClass || 'vintage');
+      const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(target.wearFloat) || 0)) : 0;
+      if (!isStandardWearQuality(target.quality) || wearClass !== 'wear') {
+        return showToast('Genuine, Vintage, default, and no-wear items are unbreakable and cannot consume Repair Kits.', 'warning');
+      }
+      if (wearFloat < 1) return showToast('Items can only be repaired after they are Broken.', 'warning');
+      const message = useKit
+        ? `Use 1 Repair Kit to repair ${item.name}? This consumes the kit.`
+        : `Repair ${item.name} for ${estimatedRepairCost(item)} coins?`;
+      if (!confirm(message)) return;
       try {
         const res = await fetch(`${API_BASE}/api/inventory/repair`, {
           method: 'POST',
@@ -16114,6 +16286,14 @@
       high: [32, -5, -2.2, 4.2, -0.75, -0.75, 4.2, -2.2, -5, 32],
       extreme: [120, -28, -12, -4, -1, -1, -4, -12, -28, 120]
     };
+    const PACHINKO_BOARD_CYCLE_MS = 45000;
+    const PACHINKO_BOARD_MOVE_MS = 8500;
+    const PACHINKO_BOARD_MODES = [
+      { values: [7.8, -1.25, 2.6, 1.25, 0.7, 0.7, 1.25, 2.6, -1.25, 7.8], reverseSlots: [4] },
+      { values: [9.2, -2.5, 3.3, -0.8, 1.05, 1.05, -0.8, 3.3, -2.5, 9.2], reverseSlots: [1, 8] },
+      { values: [5.6, -4, 2.1, 1.4, -1.2, -1.2, 1.4, 2.1, -4, 5.6], reverseSlots: [3, 6] },
+      { values: [15, -6.5, -1.8, 3.6, 0.95, 0.95, 3.6, -1.8, -6.5, 15], reverseSlots: [2, 7] }
+    ];
     const PACHINKO_RISK_LABELS = { low: 'Low', medium: 'Medium', high: 'High', extreme: 'Extreme' };
     const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
     const ROULETTE_WHEEL_ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
@@ -16141,6 +16321,7 @@
     let pachinkoClientSeq = 1;
     const pachinkoPendingClientBets = new Map();
     const pachinkoLiveClientIds = new Map();
+    let pachinkoSocialBalls = localStorage.getItem('omerta_pachinko_social_balls') !== 'false';
     let rouletteState = { nextSpinAt: 0, result: null, bets: [] };
     let rouletteLocalBetActive = false;
     let rouletteLocalBetExpiresAt = 0;
@@ -16153,7 +16334,6 @@
     let clickerPending = 0;
     let clickerPassiveTimer = null;
     let lastClickerSyncAt = 0;
-    let minesState = null;
     let crashState = null;
     let crashAnim = null;
     let poolBallsState = [];
@@ -16477,8 +16657,7 @@
           pachinkoBalls = pachinkoBalls.filter(ball => ball.clientId !== id || !ball.pendingRemote);
         }
       });
-      if (crashState?.active) return { panelId: 'crashPanel', label: 'Crash round' };
-      if (minesState?.active) return { panelId: 'minesPanel', label: 'Mines round' };
+      if (crashState?.phase === 'running' && crashState?.mine?.status === 'active') return { panelId: 'crashPanel', label: 'Crash bet' };
       if (poolSessionActive && !poolMatchOver) return { panelId: 'poolPanel', label: 'Pool match' };
       if (rouletteLocalBetActive && rouletteLocalBetExpiresAt <= Date.now()) rouletteLocalBetActive = false;
       if (rouletteLocalBetActive) return { panelId: 'roulettePanel', label: 'Roulette bet' };
@@ -16501,19 +16680,54 @@
       return 'low';
     }
 
-    function pachinkoSlotMetrics(width) {
-      const left = PACHINKO_SLOT_LEFT;
-      const right = PACHINKO_SLOT_RIGHT;
+    function pachinkoBoardState(now = Date.now()) {
+      const cycle = Math.max(0, Math.floor(now / PACHINKO_BOARD_CYCLE_MS));
+      const seed = hashPachinkoSeed(`pachinko-board:${cycle}`);
+      const elapsed = now - cycle * PACHINKO_BOARD_CYCLE_MS;
+      const index = seed % PACHINKO_BOARD_MODES.length;
+      const mode = PACHINKO_BOARD_MODES[index] || PACHINKO_BOARD_MODES[0];
+      const moveWindow = Math.max(1, PACHINKO_BOARD_CYCLE_MS - PACHINKO_BOARD_MOVE_MS - 6000);
+      const moveStart = 3000 + ((seed >>> 8) % moveWindow);
+      const moving = ((seed >>> 20) % 100) < 34 && elapsed >= moveStart && elapsed <= moveStart + PACHINKO_BOARD_MOVE_MS;
+      const moveTime = moving ? elapsed - moveStart : 0;
+      const offset = moving
+        ? Math.max(-8, Math.min(8, Math.sin(moveTime / 500) * 6.5 + Math.sin(moveTime / 940 + index) * 1.5))
+        : 0;
       return {
-        left,
-        right,
-        width: (width - left - right) / PACHINKO_SLOT_COUNT
+        id: `cycle-${cycle}-${index}`,
+        index,
+        values: mode.values,
+        reverseSlots: mode.reverseSlots || [],
+        moving,
+        offset,
+        cycleEndsAt: (Math.floor(now / PACHINKO_BOARD_CYCLE_MS) + 1) * PACHINKO_BOARD_CYCLE_MS
       };
     }
 
-    function pachinkoSlotFromX(x, width) {
-      const metrics = pachinkoSlotMetrics(width);
+    function pachinkoSlotMetrics(width, now = Date.now()) {
+      const scale = width / 520;
+      const board = pachinkoBoardState(now);
+      const left = PACHINKO_SLOT_LEFT + board.offset * scale;
+      const right = PACHINKO_SLOT_RIGHT - board.offset * scale;
+      return {
+        left,
+        right,
+        width: (width - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT
+      };
+    }
+
+    function pachinkoSlotFromX(x, width, now = Date.now()) {
+      const metrics = pachinkoSlotMetrics(width, now);
       return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - metrics.left) / metrics.width)));
+    }
+
+    function pachinkoSlotInfo(slot, now = Date.now()) {
+      const board = pachinkoBoardState(now);
+      return {
+        board,
+        multiplier: Number(board.values[slot]) || 0,
+        reverse: board.reverseSlots.includes(slot)
+      };
     }
 
     function hashPachinkoSeed(value) {
@@ -16536,8 +16750,7 @@
     }
 
     function pachinkoMultiplier(slot, risk = getPachinkoRisk()) {
-      const profile = PACHINKO_RISK_PROFILES[sanitizePachinkoRisk(risk)] || PACHINKO_RISK_PROFILES.low;
-      return Number(profile[slot]) || 0;
+      return pachinkoSlotInfo(slot).multiplier;
     }
 
     function pachinkoPayout(slot, bet, risk) {
@@ -16614,6 +16827,11 @@
       });
     }
 
+    function isMinePachinkoOwner(owner) {
+      const mine = currentUser?.steamId || currentUser?.id;
+      return !!mine && String(owner || '') === String(mine);
+    }
+
     function normalizeRemotePachinkoBall(ball) {
       const id = String(ball?.id || '');
       if (!id) return null;
@@ -16661,6 +16879,11 @@
       }
       const container = document.getElementById('pachinkoLiveFeed');
       if (!container) return;
+      container.classList.toggle('is-private', !pachinkoSocialBalls);
+      if (!pachinkoSocialBalls) {
+        container.innerHTML = '<div class="item-meta">Private table view. Your balls are hidden from the shared lobby.</div>';
+        return;
+      }
       if (!Array.isArray(feed) || !feed.length) {
         container.innerHTML = '<div class="item-meta">No shared drops yet today.</div>';
         return;
@@ -16674,12 +16897,14 @@
     }
 
     function applyPachinkoSnapshot(data) {
-      const snapshotClientIds = new Set((Array.isArray(data.balls) ? data.balls : []).map(ball => String(ball.clientId || '')).filter(Boolean));
+      const incomingBalls = (Array.isArray(data.balls) ? data.balls : [])
+        .filter(ball => pachinkoSocialBalls || isMinePachinkoOwner(ball.owner));
+      const snapshotClientIds = new Set(incomingBalls.map(ball => String(ball.clientId || '')).filter(Boolean));
       const localBalls = pachinkoBalls.filter(ball => !ball.remote && !(ball.pendingRemote && snapshotClientIds.has(String(ball.clientId))));
       const remoteBalls = pachinkoBalls.filter(ball => ball.remote);
       const remoteById = new Map(remoteBalls.map(ball => [ball.remoteId, ball]));
       let snapshotBallCount = 0;
-      (Array.isArray(data.balls) ? data.balls : []).forEach(rawBall => {
+      incomingBalls.forEach(rawBall => {
         const incoming = normalizeRemotePachinkoBall(rawBall);
         if (!incoming) return;
         snapshotBallCount += 1;
@@ -16724,7 +16949,11 @@
     }
 
     function handlePachinkoSocketMessage(data) {
-      if (data.type === 'auth_success') return;
+      if (data.type === 'auth_success') {
+        sendPachinkoSocket({ type: 'pachinko_join' });
+        sendPachinkoSocket({ type: 'roulette_join' });
+        return;
+      }
       if (data.type === 'pachinko_snapshot') {
         applyPachinkoSnapshot(data);
         return;
@@ -16759,7 +16988,7 @@
           const scoredBall = pachinkoBalls.find(ball => ball.remoteId === data.ballId || (data.clientId && ball.clientId === data.clientId));
           const canvas = document.getElementById('omertaPachinkoCanvas');
           if (scoredBall && canvas) {
-            addPachinkoEffect(scoredBall.x, canvas.height - 43, 'score', `${scoreDelta >= 0 ? '+' : ''}${scoreDelta}`);
+            addPachinkoEffect(scoredBall.x, canvas.height - 43, 'score', String(scoreDelta));
           }
           if (data.repair_kit_awarded) {
             showToast('Pachinko dropped a Repair Kit.', 'success');
@@ -16840,10 +17069,29 @@
       }
       pachinkoStaticCanvas = null;
       pachinkoStaticSignature = '';
+      setupPachinkoSocialControls();
       renderPachinkoPicker();
       drawPachinko();
       updatePachinkoBalanceUI();
       runPachinko();
+    }
+
+    function setupPachinkoSocialControls() {
+      const toggle = document.getElementById('pachinkoSocialBalls');
+      if (!toggle || toggle.dataset.bound) return;
+      toggle.dataset.bound = 'true';
+      toggle.checked = pachinkoSocialBalls;
+      toggle.addEventListener('change', () => {
+        pachinkoSocialBalls = toggle.checked;
+        localStorage.setItem('omerta_pachinko_social_balls', pachinkoSocialBalls ? 'true' : 'false');
+        if (!pachinkoSocialBalls) {
+          const mine = currentUser?.steamId || currentUser?.id;
+          pachinkoBalls = pachinkoBalls.filter(ball => !ball.remote || String(ball.owner || '') === String(mine || ''));
+        }
+        renderPachinkoFeed([], null);
+        sendPachinkoSocket({ type: 'pachinko_join' });
+        drawPachinko();
+      });
     }
 
     function renderPachinkoPicker() {
@@ -16901,6 +17149,7 @@
             risk,
             trail: [],
             trailName: pachinkoTrail,
+            social: pachinkoSocialBalls,
             rot: 0,
             randomState: hashPachinkoSeed(clientId),
             maxY: 16,
@@ -16944,11 +17193,12 @@
           count: total,
           itemId: selectedPachinkoBall,
           trailName: getEquippedTrailId(),
+          social: pachinkoSocialBalls,
           ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
         });
         if (!sent) activatePendingPachinkoFallback(clientIds);
       }
-      showToast(`${total}-ball bundle entered the shared table.`, 'success');
+      showToast(`${total}-ball bundle entered the ${pachinkoSocialBalls ? 'shared' : 'private'} table.`, 'success');
     }
 
     function dropSinglePachinkoBall() {
@@ -16975,6 +17225,7 @@
           count: 1,
           itemId: selectedPachinkoBall,
           trailName: getEquippedTrailId(),
+          social: pachinkoSocialBalls,
           ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
         });
         if (!sent) activatePendingPachinkoFallback(clientIds);
@@ -17007,16 +17258,18 @@
     }
 
     function getPachinkoStaticBoard(canvas) {
-      const risk = getPachinkoRisk();
+      const now = Date.now();
+      const boardState = pachinkoBoardState(now);
       const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
-      const profile = PACHINKO_RISK_PROFILES[risk] || PACHINKO_RISK_PROFILES.low;
-      const signature = `${canvas.width}x${canvas.height}:${pachinkoPins.length}:${risk}:${lightTheme ? 'light' : 'dark'}`;
+      const profile = boardState.values;
+      const motionBucket = boardState.moving ? Math.floor(now / 40) : 'still';
+      const signature = `${canvas.width}x${canvas.height}:${pachinkoPins.length}:${boardState.id}:${motionBucket}:${lightTheme ? 'light' : 'dark'}`;
       if (pachinkoStaticCanvas && pachinkoStaticSignature === signature) return pachinkoStaticCanvas;
       const board = document.createElement('canvas');
       board.width = canvas.width;
       board.height = canvas.height;
       const ctx = board.getContext('2d');
-      const metrics = pachinkoSlotMetrics(board.width);
+      const metrics = pachinkoSlotMetrics(board.width, now);
       const slotTop = board.height - 44;
       const slotHeight = 36;
       const palette = lightTheme ? {
@@ -17073,24 +17326,27 @@
         const y = slotTop;
         const w = metrics.width - 2;
         const isNegative = value < 0;
-        const strength = Math.min(1, Math.abs(value) / (risk === 'extreme' ? 24 : 6));
-        const positiveEdge = i === 0 || i === PACHINKO_SLOT_COUNT - 1;
-        const fill = isNegative
+        const isReverse = boardState.reverseSlots.includes(i);
+        const strength = Math.min(1, Math.abs(value) / 8);
+        const positiveEdge = i === 0 || i === PACHINKO_SLOT_COUNT - 1 || value >= 7;
+        const fill = isReverse
+          ? (lightTheme ? '#FFF7D6' : '#3A2608')
+          : isNegative
           ? (palette.negFill || `rgba(${95 + Math.round(50 * strength)}, 8, ${18 + Math.round(18 * strength)}, 0.94)`)
           : positiveEdge ? palette.posEdge : palette.posMid;
-        const stroke = positiveEdge ? palette.posStroke : (isNegative ? palette.negStroke : palette.posStroke);
+        const stroke = isReverse ? '#FFD15A' : positiveEdge ? palette.posStroke : (isNegative ? palette.negStroke : palette.posStroke);
         ctx.fillStyle = fill;
         ctx.fillRect(x, y, w, slotHeight);
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = positiveEdge || isNegative ? 1.5 : 1;
+        ctx.lineWidth = positiveEdge || isNegative || isReverse ? 1.5 : 1;
         ctx.strokeRect(x, y, w, slotHeight);
-        ctx.fillStyle = isNegative ? palette.negText : palette.posText;
+        ctx.fillStyle = isReverse ? (lightTheme ? '#5C3A00' : '#FFE9A8') : isNegative ? palette.negText : palette.posText;
         ctx.font = 'bold 10px Arial';
-        ctx.fillText(pachinkoMultiplierLabel(value), x + w / 2, y + 21);
-        if (isNegative) {
-          ctx.fillStyle = palette.lossText;
+        ctx.fillText(isReverse ? 'REVERSE' : pachinkoMultiplierLabel(value), x + w / 2, y + 18);
+        if (isNegative || isReverse) {
+          ctx.fillStyle = isReverse ? (lightTheme ? '#7B4F00' : '#FFD15A') : palette.lossText;
           ctx.font = 'bold 8px Arial';
-          ctx.fillText('LOSS', x + w / 2, y + 32);
+          ctx.fillText(isReverse ? 'NO PAY' : 'LOSS', x + w / 2, y + 31);
         }
       }
       pachinkoStaticCanvas = board;
@@ -17133,7 +17389,7 @@
       const ctx = canvas.getContext('2d');
       ctx.drawImage(getPachinkoStaticBoard(canvas), 0, 0);
       drawPachinkoEnergy(ctx, canvas);
-      const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < canvas.height + 50);
+      const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < canvas.height + 50 && (pachinkoSocialBalls || !ball.remote || isMinePachinkoOwner(ball.owner)));
       visibleBalls.forEach(ball => {
         const item = getCatalogItem(ball.itemId);
         drawPachinkoTrail(ctx, ball, ball.trailName || pachinkoTrail);
@@ -17144,7 +17400,7 @@
           ctx.textAlign = 'center';
           ctx.fillText('SYNC', ball.x, ball.y + ball.r + 11);
         }
-        if (ball.ownerName && ball.owner !== (currentUser?.steamId || currentUser?.id)) {
+        if (pachinkoSocialBalls && ball.ownerName && ball.owner !== (currentUser?.steamId || currentUser?.id)) {
           ctx.fillStyle = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light' ? '#1B5E20' : '#FFAAAA';
           ctx.font = '9px Arial';
           ctx.textAlign = 'center';
@@ -17510,13 +17766,28 @@
         const activeTrail = ball.trailName || pachinkoTrail;
         stepPachinkoBall(ball, canvas, activeTrail);
         if (ball.y > canvas.height - 48 && !ball.scored) {
-          const slot = pachinkoSlotFromX(ball.x, canvas.width);
-          const payout = pachinkoPayout(slot, ball.bet || 0, ball.risk || getPachinkoRisk());
+          const now = Date.now();
+          const slot = pachinkoSlotFromX(ball.x, canvas.width, now);
+          const slotInfo = pachinkoSlotInfo(slot, now);
+          if (slotInfo.reverse && !ball.reversed) {
+            const lane = hashPachinkoSeed(`${ball.clientId || now}:reverse`) % 3;
+            ball.x = canvas.width / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+            ball.y = 12;
+            ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
+            ball.vy = 0.2;
+            ball.rot = 0;
+            ball.reversed = true;
+            ball.maxY = 16;
+            ball.lastProgressAt = performance.now();
+            addPachinkoEffect(ball.x, 18, 'score', 'REVERSE');
+            continue;
+          }
+          const payout = Number(((Number(ball.bet) || 0) * slotInfo.multiplier).toFixed(3));
           addPachinkoEffect(
             ball.x,
             canvas.height - 43,
             'score',
-            pachinkoMultiplierLabel(pachinkoMultiplier(slot, ball.risk || getPachinkoRisk()))
+            pachinkoMultiplierLabel(slotInfo.multiplier)
           );
           pachinkoScore += payout;
           if (payout && !ball.serverMode) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
@@ -17631,12 +17902,6 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
       ctx.lineWidth = 1;
       ctx.strokeRect(22, 22, w - 44, h - 44);
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = '#FFD700';
-      ctx.font = 'bold 82px Arial';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('\u26A1', w - 74, 74);
       ctx.restore();
 
       const cx = 190;
@@ -19178,136 +19443,44 @@
       if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
     }
 
-    function updateMinesUI() {
-      const balance = document.getElementById('minesBalance');
-      if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
-      const safe = document.getElementById('minesSafeCount');
-      if (safe) safe.textContent = minesState?.revealed?.size || 0;
-      const multiplier = document.getElementById('minesMultiplier');
-      if (multiplier) multiplier.textContent = `${minesCurrentMultiplier().toFixed(2)}x`;
-      const grid = document.getElementById('minesGrid');
-      if (!grid) return;
-      const tiles = Array.from({ length: 25 }, (_, index) => index);
-      grid.innerHTML = tiles.map(index => {
-        const revealed = minesState?.revealed?.has(index);
-        const mine = minesState?.mines?.has(index);
-        const className = revealed ? (mine ? 'mine' : 'safe') : '';
-        const label = revealed ? (mine ? 'X' : '$') : '?';
-        return `<button type="button" class="mines-tile ${className}" data-mines-tile="${index}" ${!minesState?.active || revealed ? 'disabled' : ''}>${label}</button>`;
-      }).join('');
-      grid.querySelectorAll('[data-mines-tile]').forEach(btn => btn.addEventListener('click', () => revealMinesTile(Number(btn.getAttribute('data-mines-tile')))));
-    }
-
-    function minesCurrentMultiplier() {
-      if (!minesState) return 1;
-      return Math.max(1, Number(minesState.multiplier) || 1);
-    }
-
-    async function startMinesGame() {
-      if (!requireSignedIn('Mines')) return;
-      const bet = Math.max(0.001, Number(Number(document.getElementById('minesBetAmount')?.value || 0.001).toFixed(3)));
-      const mineCount = Math.max(1, Math.min(24, Math.floor(Number(document.getElementById('minesCountSelect')?.value) || 5)));
-      if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Mines bet.', 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/mines/start`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet, mineCount })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not start Mines');
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        minesState = { active: true, sessionId: data.session.id, bet, mineCount, mines: new Set(), revealed: new Set(), multiplier: Number(data.multiplier) || 1 };
-      } catch (err) {
-        showToast(err.message || 'Could not start Mines.', 'warning');
-        return;
-      }
-      const status = document.getElementById('minesStatus');
-      if (status) status.textContent = `Mines armed. Reveal safe tiles or cash out.`;
-      updateMinesUI();
-    }
-
-    async function revealMinesTile(index) {
-      if (!minesState?.active || minesState.revealed.has(index)) return;
-      let data;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/mines/reveal`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: minesState.sessionId, index })
-        });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not reveal tile');
-      } catch (err) {
-        showToast(err.message || 'Could not reveal Mines tile.', 'warning');
-        return;
-      }
-      minesState.revealed = new Set((data.revealed || []).map(Number));
-      minesState.multiplier = Number(data.multiplier) || minesState.multiplier;
-      if (data.hit) {
-        minesState.mines = new Set((data.minePositions || []).map(Number));
-        minesState.active = false;
-        const status = document.getElementById('minesStatus');
-        if (status) status.textContent = `Mine hit. Lost ${minesState.bet} coins.`;
-        updateMinesUI();
-        showToast('Mines round lost.', 'warning');
-        return;
-      }
-      playSound('gballBounce');
-      const status = document.getElementById('minesStatus');
-      if (status) status.textContent = `Safe tile. Cash out for ${Number((minesState.bet * minesCurrentMultiplier()).toFixed(3))} coins or keep going.`;
-      if (minesState.revealed.size >= 25 - minesState.mineCount) await cashoutMines();
-      else updateMinesUI();
-    }
-
-    async function cashoutMines() {
-      if (!requireSignedIn('Mines')) return;
-      if (!minesState?.active || !minesState.revealed.size) return showToast('Reveal at least one safe tile first.', 'warning');
-      const payout = Number((minesState.bet * minesCurrentMultiplier()).toFixed(3));
-      let data;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/mines/cashout`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: minesState.sessionId })
-        });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not cash out Mines');
-        minesState.active = false;
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-      } catch (err) {
-        showToast(err.message || 'Could not cash out Mines.', 'warning');
-        return;
-      }
-      const status = document.getElementById('minesStatus');
-      if (status) status.textContent = `Cashed out ${Number(data.payout || payout).toFixed(3)} coins.`;
-      updateMinesUI();
-      showToast(`Mines paid ${Number(data.payout || payout).toFixed(3)} coins.`, 'success');
-      confettiBurst();
-    }
-
-    function crashPoint() {
-      const r = Math.max(0.001, Math.random());
-      return Math.max(1.08, Math.min(25, Math.floor((0.99 / r) * 100) / 100));
-    }
-
     function updateCrashUI() {
       const balance = document.getElementById('crashBalance');
       if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
+      const currentMultiplier = Number(crashState?.multiplier) || 1;
       const multiplier = document.getElementById('crashMultiplier');
-      if (multiplier) multiplier.textContent = `${(crashState?.multiplier || 1).toFixed(2)}x`;
+      if (multiplier) multiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
+      const stageMultiplier = document.getElementById('crashStageMultiplier');
+      if (stageMultiplier) stageMultiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
       const line = document.getElementById('crashLine');
       const rocket = document.getElementById('crashRocket');
       const stage = document.querySelector('.crash-stage');
-      const progress = Math.min(1, ((crashState?.multiplier || 1) - 1) / 6);
-      if (line) line.style.width = `${Math.max(30, 30 + progress * 60)}%`;
+      const phase = crashState?.phase || 'betting';
+      const mine = crashState?.mine || null;
+      const placeBet = document.getElementById('crashPlaceBet');
+      const cashout = document.getElementById('crashCashout');
+      if (placeBet) {
+        placeBet.disabled = phase !== 'betting' || mine?.status === 'active';
+        placeBet.textContent = mine?.status === 'active' ? 'Bet Placed' : 'Place Bet';
+      }
+      if (cashout) cashout.disabled = phase !== 'running' || mine?.status !== 'active';
+      const progress = Math.min(1, Math.log(Math.max(1, currentMultiplier)) / Math.log(7));
+      if (line) {
+        line.style.width = `${Math.max(18, 22 + progress * 68)}%`;
+        line.style.transform = `rotate(${-22 + progress * 8}deg)`;
+      }
       if (rocket) {
         const ballId = getEquippedBallId();
         if (rocket.getAttribute('data-ball-id') !== ballId) {
           rocket.setAttribute('data-ball-id', ballId);
           rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
         }
-        rocket.style.left = `${24 + progress * 62}%`;
-        rocket.style.bottom = `${42 + progress * 136}px`;
-        if (stage && crashState?.active) {
+        rocket.style.left = `${14 + progress * 75}%`;
+        rocket.style.bottom = `${44 + Math.pow(progress, 0.76) * 168}px`;
+        if (stage && phase === 'running') {
           const rect = stage.getBoundingClientRect();
           const point = {
-            x: (0.24 + progress * 0.62) * rect.width + 22,
-            y: rect.height - (42 + progress * 136) - 22
+            x: (0.14 + progress * 0.75) * rect.width + 22,
+            y: rect.height - (44 + Math.pow(progress, 0.76) * 168) - 22
           };
           crashState.trail = crashState.trail || [];
           const last = crashState.trail[0];
@@ -19315,7 +19488,34 @@
           crashState.trail = crashState.trail.slice(0, 34);
         }
       }
+      updateCrashStatusText();
       drawCrashTrail();
+    }
+
+    function updateCrashStatusText() {
+      const status = document.getElementById('crashStatus');
+      if (!status) return;
+      if (!currentUser) {
+        status.textContent = 'Sign in to place Crash bets. The table keeps running automatically.';
+        return;
+      }
+      const phase = crashState?.phase || 'betting';
+      const mine = crashState?.mine || null;
+      if (phase === 'betting') {
+        const ms = Math.max(0, Number(crashState?.bettingEndsAt || 0) - Date.now());
+        status.textContent = mine?.status === 'active'
+          ? `Bet placed. Launch in ${Math.ceil(ms / 1000)}s.`
+          : `Betting open. Launch in ${Math.ceil(ms / 1000)}s.`;
+      } else if (phase === 'running') {
+        status.textContent = mine?.status === 'active'
+          ? 'Round live. Cash out before it crashes.'
+          : 'Round live. Spectating until the next betting window.';
+      } else {
+        const crashedAt = Number(crashState?.crashPoint || crashState?.multiplier || 1);
+        status.textContent = mine?.status === 'cashed_out'
+          ? `Crashed at ${crashedAt.toFixed(2)}x. You cashed out at ${Number(mine.cashoutMultiplier || 1).toFixed(2)}x.`
+          : `Crashed at ${crashedAt.toFixed(2)}x. Next round shortly.`;
+      }
     }
 
     function drawCrashTrail() {
@@ -19333,88 +19533,110 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
+      const trail = crashState?.trail || [];
+      if (trail.length) {
+        const points = [...trail].reverse();
+        const start = { x: 72, y: rect.height - 38 };
+        const end = points[points.length - 1] || start;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        points.forEach(point => ctx.lineTo(point.x, point.y));
+        ctx.lineTo(end.x, rect.height - 38);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 157, 58, .28)';
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(255, 209, 90, .45)';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        points.forEach(point => ctx.lineTo(point.x, point.y));
+        ctx.stroke();
+        ctx.restore();
+      }
       const trailName = getEquippedTrailName();
       if (!crashState?.trail?.length || trailName === 'none') return;
       drawPachinkoTrail(ctx, { r: 12, trail: crashState.trail }, trailName);
     }
 
-    async function startCrashGame() {
+    function applyCrashLiveState(data) {
+      const previousRound = crashState?.roundId;
+      const trail = previousRound && previousRound === data.roundId ? (crashState?.trail || []) : [];
+      crashState = { ...data, trail };
+      const last = document.getElementById('crashLast');
+      const lastCrash = Number(data.lastCrashPoint || (data.phase === 'crashed' ? data.crashPoint : 0));
+      if (last && lastCrash) last.textContent = `${lastCrash.toFixed(2)}x`;
+      updateCrashUI();
+    }
+
+    async function placeCrashBet() {
       if (!requireSignedIn('Crash')) return;
-      if (crashState?.active) return showToast('Crash round already running.', 'warning');
+      if (crashState && crashState.phase !== 'betting') return showToast('Crash betting is closed for this round.', 'warning');
+      if (crashState?.mine?.status === 'active') return showToast('You already bet this Crash round.', 'warning');
       const bet = Math.max(0.001, Number(Number(document.getElementById('crashBetAmount')?.value || 0.001).toFixed(3)));
       if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Crash bet.', 'warning');
       try {
-        const res = await fetch(`${API_BASE}/api/game/crash/start`, {
+        const res = await fetch(`${API_BASE}/api/game/crash/bet`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not start Crash');
+        if (!res.ok) throw new Error(data.error || 'Could not place Crash bet');
         if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        crashState = { active: true, cashed: false, sessionId: data.session.id, bet, multiplier: 1, trail: [] };
+        applyCrashLiveState(data);
       } catch (err) {
-        showToast(err.message || 'Could not start Crash.', 'warning');
+        showToast(err.message || 'Could not place Crash bet.', 'warning');
         return;
       }
-      const status = document.getElementById('crashStatus');
-      if (status) status.textContent = 'Multiplier climbing. Cash out before it crashes.';
+      showToast('Crash bet placed.', 'success');
       runCrashLoop();
     }
 
     function runCrashLoop() {
-      if (crashAnim) { cancelAnimationFrame(crashAnim); clearTimeout(crashAnim); }
+      if (crashAnim) clearTimeout(crashAnim);
       const step = async () => {
-        if (!crashState?.active) { crashAnim = null; return; }
         try {
-          const res = await fetch(`${API_BASE}/api/game/crash/${encodeURIComponent(crashState.sessionId)}`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || 'Crash status unavailable');
-          crashState.multiplier = Number(data.multiplier) || crashState.multiplier;
-          if (data.status === 'crashed') {
-            const crashedAt = Number(data.crashPoint || data.multiplier) || 1;
-            crashState.active = false;
-            const last = document.getElementById('crashLast');
-            if (last) last.textContent = `${crashedAt.toFixed(2)}x`;
-            const status = document.getElementById('crashStatus');
-            if (status) status.textContent = `Crashed at ${crashedAt.toFixed(2)}x.`;
+          if (currentUser && getSessionToken()) {
+            const res = await fetch(`${API_BASE}/api/game/crash/live`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Crash table unavailable');
+            const wasActive = crashState?.mine?.status === 'active';
+            applyCrashLiveState(data);
+            if (wasActive && data.mine?.status === 'crashed') showToast('Crash round lost.', 'warning');
+          } else {
+            crashState = crashState || { phase: 'betting', multiplier: 1, trail: [] };
             updateCrashUI();
-            showToast('Crash round lost.', 'warning');
-            crashAnim = null;
-            return;
           }
-          updateCrashUI();
         } catch (err) {
           const status = document.getElementById('crashStatus');
-          if (status) status.textContent = 'Checking authoritative round state...';
+          if (status) status.textContent = 'Checking Crash table state...';
         }
-        crashAnim = setTimeout(step, 140);
+        crashAnim = setTimeout(step, crashState?.phase === 'running' ? 140 : 650);
       };
       step();
     }
 
     async function cashoutCrash() {
       if (!requireSignedIn('Crash')) return;
-      if (!crashState?.active || crashState.cashed) return showToast('No active Crash cashout.', 'warning');
-      crashState.cashed = true;
+      if (crashState?.phase !== 'running' || crashState?.mine?.status !== 'active') return showToast('No active Crash cashout.', 'warning');
       let data;
       try {
         const res = await fetch(`${API_BASE}/api/game/crash/cashout`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ sessionId: crashState.sessionId })
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({})
         });
         data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not cash out Crash');
-        crashState.active = false;
-        crashState.multiplier = Number(data.multiplier) || crashState.multiplier;
+        applyCrashLiveState(data);
         if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
       } catch (err) {
-        crashState.cashed = false;
+        runCrashLoop();
         showToast(err.message || 'Could not cash out Crash.', 'warning');
         return;
       }
-      document.getElementById('crashLast').textContent = `${crashState.multiplier.toFixed(2)}x`;
-      const status = document.getElementById('crashStatus');
-      if (status) status.textContent = `Cashed out ${Number(data.payout).toFixed(3)} coins at ${crashState.multiplier.toFixed(2)}x.`;
-      updateCrashUI();
-      showToast(`Crash paid ${Number(data.payout).toFixed(3)} coins.`, 'success');
+      showToast(`Crash paid ${Number(data.payout || 0).toFixed(3)} coins.`, 'success');
       confettiBurst();
     }
 
@@ -19424,7 +19646,6 @@
         roulettePanel: 'roulette',
         clickerPanel: 'clicker',
         poolPanel: 'pool',
-        minesPanel: 'mines',
         crashPanel: 'crash'
       }[panelId] || '';
     }
@@ -19438,17 +19659,18 @@
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
-        mines: 'minesPanel',
+        mines: 'poolPanel',
         crash: 'crashPanel'
       }[normalized] || '';
     }
 
     function activateArcadePanel(targetPanelId, options = {}) {
       return safeArcadeStep('tab switch', () => {
+        if (!document.getElementById(targetPanelId)) targetPanelId = 'poolPanel';
         if (blockArcadeNavigation(targetPanelId)) return false;
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minesPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -19461,8 +19683,10 @@
         }
         if (targetPanelId === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
         if (targetPanelId === 'poolPanel') renderPoolTable();
-        if (targetPanelId === 'minesPanel') updateMinesUI();
-        if (targetPanelId === 'crashPanel') updateCrashUI();
+        if (targetPanelId === 'crashPanel') {
+          updateCrashUI();
+          runCrashLoop();
+        }
         return true;
       });
     }
@@ -19490,9 +19714,7 @@
       document.getElementById('clickerClaim')?.addEventListener('click', claimClicker);
       document.getElementById('clickerPrestige')?.addEventListener('click', prestigeClicker);
       document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
-      document.getElementById('minesStart')?.addEventListener('click', startMinesGame);
-      document.getElementById('minesCashout')?.addEventListener('click', cashoutMines);
-      document.getElementById('crashStart')?.addEventListener('click', startCrashGame);
+      document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
       document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Practice, Bot, or Wager.'); });
       document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Practice, Bot, or Wager.'); });
@@ -19550,7 +19772,6 @@
       }
       updateClickerUI();
       syncClickerState();
-      updateMinesUI();
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Practice, Bot Match, or Wager Lobby to start Pool.');
       else renderPoolTable();

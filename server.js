@@ -1969,10 +1969,6 @@ const ARCADE_CATALOG = [
   { id: 'twilightBall', type: 'ball', price: 720, rarity: 'Twilight', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true },
   { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-  { id: 'coinBooster', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-  { id: 'cueWax', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-  { id: 'feltBrush', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
-  { id: 'safetyChalk', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false }
 ];
@@ -3434,7 +3430,7 @@ function reginaSlotInfo(spinType, now = new Date()) {
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
   const rareNightBalls = ['xeniumBall', 'xeniumCoreBall', 'voidball', 'freakyBall', 'freakyEyeBall', 'twilightBall', 'twilightPearlBall'].filter(itemId => !isCryptoDonationItem(itemId));
-  const utilityDrops = ['repairKit', 'coinBooster', 'cueWax', 'feltBrush', 'safetyChalk'];
+  const utilityDrops = ['repairKit'];
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -6939,41 +6935,145 @@ app.post('/api/game/mines/cashout', requireUser, async (req, res) => {
   }
 });
 
+const LIVE_CRASH_BETTING_MS = 7000;
+const LIVE_CRASH_REVEAL_MS = 3500;
+
+function randomCrashPoint() {
+  const roll = crypto.randomInt(1, 1000000) / 1000000;
+  return Number(Math.max(1.08, Math.min(25, Math.floor((0.99 / roll) * 100) / 100)).toFixed(2));
+}
+
+function createLiveCrashRound(now = Date.now(), lastCrashPoint = null) {
+  return {
+    roundId: `cr-${now.toString(36)}-${crypto.randomInt(1000, 9999)}`,
+    phase: 'betting',
+    bettingEndsAt: now + LIVE_CRASH_BETTING_MS,
+    startedAt: null,
+    crashedAt: null,
+    crashPoint: randomCrashPoint(),
+    lastCrashPoint,
+    bets: new Map()
+  };
+}
+
+let liveCrashState = createLiveCrashRound();
+
 function currentCrashMultiplier(startedAt) {
   const elapsedMs = Math.max(0, Date.now() - new Date(startedAt).getTime());
   return Number(Math.max(1, Math.exp(elapsedMs / 6000)).toFixed(3));
 }
 
-app.post('/api/game/crash/start', requireUser, async (req, res) => {
+function refreshLiveCrashState(now = Date.now()) {
+  if (liveCrashState.phase === 'betting' && now >= liveCrashState.bettingEndsAt) {
+    liveCrashState.phase = 'running';
+    liveCrashState.startedAt = now;
+  }
+  if (liveCrashState.phase === 'running') {
+    const multiplier = currentCrashMultiplier(liveCrashState.startedAt);
+    if (multiplier >= Number(liveCrashState.crashPoint)) {
+      liveCrashState.phase = 'crashed';
+      liveCrashState.crashedAt = now;
+      liveCrashState.bets.forEach(bet => {
+        if (bet.status === 'active') bet.status = 'crashed';
+      });
+    }
+  }
+  if (liveCrashState.phase === 'crashed' && now - (liveCrashState.crashedAt || now) >= LIVE_CRASH_REVEAL_MS) {
+    liveCrashState = createLiveCrashRound(now, Number(liveCrashState.crashPoint));
+  }
+  return liveCrashState;
+}
+
+function liveCrashSnapshot(steamId = null) {
+  const state = refreshLiveCrashState();
+  const multiplier = state.phase === 'running'
+    ? Math.min(Number(state.crashPoint), currentCrashMultiplier(state.startedAt))
+    : state.phase === 'crashed'
+      ? Number(state.crashPoint)
+      : 1;
+  const mine = steamId ? state.bets.get(String(steamId)) : null;
+  return {
+    success: true,
+    roundId: state.roundId,
+    phase: state.phase,
+    multiplier,
+    crashPoint: state.phase === 'crashed' ? Number(state.crashPoint) : null,
+    lastCrashPoint: state.lastCrashPoint,
+    bettingEndsAt: state.bettingEndsAt,
+    startedAt: state.startedAt,
+    nextRoundAt: state.phase === 'crashed' ? (state.crashedAt || Date.now()) + LIVE_CRASH_REVEAL_MS : null,
+    players: Array.from(state.bets.values()).map(bet => ({
+      player: bet.ownerName,
+      amount: bet.amount,
+      status: bet.status,
+      cashoutMultiplier: bet.cashoutMultiplier || null,
+      payout: bet.payout || 0
+    })),
+    mine: mine ? {
+      amount: mine.amount,
+      status: mine.status,
+      cashoutMultiplier: mine.cashoutMultiplier || null,
+      payout: mine.payout || 0
+    } : null
+  };
+}
+
+app.get('/api/game/crash/live', requireUser, (req, res) => {
+  setNoStore(res);
+  res.json(liveCrashSnapshot(req.steamId));
+});
+
+app.post('/api/game/crash/bet', requireUser, async (req, res) => {
   setNoStore(res);
   const bet = normalizeCoinAmount(req.body.bet, 0.001);
-  if (!bet || !rateLimit(`crash-start:${req.steamId}`, 1000, 3)) return res.status(400).json({ error: 'Invalid Crash round' });
-  const client = await pool.connect();
+  if (!bet || !rateLimit(`crash-bet:${req.steamId}`, 1000, 3)) return res.status(400).json({ error: 'Invalid Crash bet' });
+  const state = refreshLiveCrashState();
+  if (state.phase !== 'betting') return res.status(400).json({ error: 'Betting is closed for this Crash round' });
+  if (state.bets.has(req.steamId)) return res.status(400).json({ error: 'You already bet this Crash round' });
   try {
-    await client.query('BEGIN');
-    await client.query("UPDATE arcade_crash_sessions SET status = 'crashed', ended_at = now() WHERE steam_id = $1 AND status = 'active' AND started_at < now() - interval '5 minutes'", [req.steamId]);
-    const active = await client.query("SELECT id FROM arcade_crash_sessions WHERE steam_id = $1 AND status = 'active' FOR UPDATE", [req.steamId]);
-    if (active.rows.length) throw new Error('Finish the active Crash round first');
-    const player = await ensurePlayer(client, req.steamId);
-    if ((Number(player.balance) || 0) < bet) throw new Error('Insufficient balance');
-    const roll = (crypto.randomInt(1, 1000000) / 1000000);
-    const crashPoint = Number(Math.max(1.08, Math.min(25, Math.floor((0.99 / roll) * 100) / 100)).toFixed(2));
-    const session = await client.query(
-      `INSERT INTO arcade_crash_sessions (steam_id, bet, crash_point)
-       VALUES ($1, $2, $3) RETURNING id, bet, status, started_at`,
-      [req.steamId, bet, crashPoint]
-    );
-    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [bet, req.steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -bet, 'crash_bet']);
-    await incrementSeasonStats(client, req.steamId, { crash_wagered: bet, crash_games: 1 });
-    await client.query('COMMIT');
-    const newBalance = (Number(player.balance) || 0) - bet;
-    invalidatePublicEconomyCache();
-    res.json({ success: true, session: session.rows[0], multiplier: 1, new_balance: newBalance });
+    const newBalance = await debitPlayerBalance(req.steamId, bet, 'crash_bet');
+    await incrementSeasonStats(pool, req.steamId, { crash_wagered: bet, crash_games: 1 });
+    state.bets.set(req.steamId, {
+      steamId: req.steamId,
+      ownerName: String(req.user?.username || req.steamId).slice(0, 80),
+      amount: bet,
+      status: 'active',
+      payout: 0,
+      cashoutMultiplier: null
+    });
+    res.json({ ...liveCrashSnapshot(req.steamId), new_balance: newBalance });
   } catch (err) {
-    await client.query('ROLLBACK');
-    res.status(400).json({ error: err.message || 'Could not start Crash' });
-  } finally { client.release(); }
+    res.status(err.message === 'Insufficient balance' ? 400 : 500).json({ error: err.message || 'Could not place Crash bet' });
+  }
+});
+
+async function cashoutLiveCrash(req, res) {
+  const state = refreshLiveCrashState();
+  const bet = state.bets.get(req.steamId);
+  if (!bet || bet.status !== 'active') return res.status(400).json({ error: 'No active Crash bet to cash out' });
+  if (state.phase !== 'running') return res.status(400).json({ error: state.phase === 'betting' ? 'Crash has not launched yet' : 'The round already crashed' });
+  const multiplier = currentCrashMultiplier(state.startedAt);
+  if (multiplier >= Number(state.crashPoint)) {
+    refreshLiveCrashState();
+    return res.status(409).json({ error: 'The round already crashed', crashed: true, crashPoint: Number(state.crashPoint), state: liveCrashSnapshot(req.steamId) });
+  }
+  const basePayout = Number((Number(bet.amount) * multiplier).toFixed(3));
+  try {
+    const paid = await creditPlayerBalance(req.steamId, basePayout, 'crash_win');
+    if (!paid) throw new Error('Payout failed');
+    await incrementSeasonStats(pool, req.steamId, { crash_winnings: paid.amount });
+    bet.status = 'cashed_out';
+    bet.cashoutMultiplier = multiplier;
+    bet.payout = paid.amount;
+    res.json({ ...liveCrashSnapshot(req.steamId), multiplier, payout: paid.amount, new_balance: paid.newBalance, b1_count: paid.b1Bonus?.count || 0, b1_bonus_percent: paid.b1Bonus?.bonusPercent || 0 });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not cash out Crash' });
+  }
+}
+
+app.post('/api/game/crash/start', requireUser, (req, res) => {
+  setNoStore(res);
+  res.status(410).json({ error: 'Crash runs automatically. Place a bet on the live round.' });
 });
 
 app.get('/api/game/crash/:id', requireUser, async (req, res) => {
@@ -7004,6 +7104,7 @@ app.get('/api/game/crash/:id', requireUser, async (req, res) => {
 app.post('/api/game/crash/cashout', requireUser, async (req, res) => {
   setNoStore(res);
   const sessionId = cleanAuctionId(req.body.sessionId);
+  if (!req.body.sessionId) return cashoutLiveCrash(req, res);
   if (!sessionId) return res.status(400).json({ error: 'Invalid Crash round' });
   const client = await pool.connect();
   try {
@@ -8044,6 +8145,7 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
   const item = getArcadeItem(itemId);
   if (!item || item.type !== 'utility') return res.status(400).json({ error: 'Unknown utility item' });
   if (itemId === 'repairKit') return res.status(400).json({ error: 'Use repair kits from a broken item repair action' });
+  if (item.profileUtility !== true) return res.status(400).json({ error: 'Repair Kits are the only repair utility' });
 
   const client = await pool.connect();
   try {
@@ -8064,66 +8166,6 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await client.query('UPDATE players SET vanity_slug = $1 WHERE steam_id = $2', [vanitySlug, req.steamId]);
       message = 'Vanity URL changed.';
       payload.vanityUrl = vanitySlug;
-    } else if (itemId === 'coinBooster') {
-      await client.query(
-        `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
-         VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')
-         ON CONFLICT (steam_id, effect_type) DO UPDATE SET
-           multiplier = EXCLUDED.multiplier,
-           remaining_uses = active_effects.remaining_uses + EXCLUDED.remaining_uses,
-           expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at)`,
-        [req.steamId, 'coin_boost', 1.5, 8]
-      );
-      message = 'Coin Booster active for your next 8 coin payouts.';
-    } else if (itemId === 'safetyChalk') {
-      await client.query(
-        `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
-         VALUES ($1, $2, $3, $4, NOW() + INTERVAL '2 hours')
-         ON CONFLICT (steam_id, effect_type) DO UPDATE SET
-           multiplier = LEAST(active_effects.multiplier, EXCLUDED.multiplier),
-           remaining_uses = active_effects.remaining_uses + EXCLUDED.remaining_uses,
-           expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at)`,
-        [req.steamId, 'wear_guard', 0.5, 12]
-      );
-      message = 'Safety Chalk active for your next 12 durability hits.';
-    } else if (itemId === 'cueWax') {
-      await client.query(
-        `WITH equipped AS (
-           SELECT cue_item_id AS item_id FROM user_loadout WHERE steam_id = $1
-           UNION ALL
-           SELECT cue_ball_item_id AS item_id FROM user_loadout WHERE steam_id = $1
-         ), targets AS (
-           SELECT DISTINCT ui.id
-           FROM user_inventory ui
-           JOIN equipped e ON e.item_id = ui.item_id
-           WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.wear_class = 'wear'
-             AND ui.item_quality IN ('standard', 'haunted_standard')
-         )
-         UPDATE user_inventory ui
-         SET wear_float = GREATEST(0, wear_float - 0.08), updated_at = NOW()
-         FROM targets
-         WHERE ui.id = targets.id`,
-        [req.steamId]
-      );
-      message = 'Cue Wax restored durability on your equipped cue and cue ball.';
-    } else if (itemId === 'feltBrush') {
-      await client.query(
-        `WITH equipped AS (
-           SELECT felt_item_id AS item_id FROM user_loadout WHERE steam_id = $1
-         ), targets AS (
-           SELECT DISTINCT ui.id
-           FROM user_inventory ui
-           JOIN equipped e ON e.item_id = ui.item_id
-           WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.wear_class = 'wear'
-             AND ui.item_quality IN ('standard', 'haunted_standard')
-         )
-         UPDATE user_inventory ui
-         SET wear_float = GREATEST(0, wear_float - 0.12), updated_at = NOW()
-         FROM targets
-         WHERE ui.id = targets.id`,
-        [req.steamId]
-      );
-      message = 'Felt Brush restored durability on your equipped felt.';
     }
 
     await client.query('COMMIT');
@@ -8702,7 +8744,14 @@ const PACHINKO_PIN_TOP = 34;
 const PACHINKO_PIN_ROW_GAP = 25;
 const PACHINKO_SLOT_LEFT = 10;
 const PACHINKO_SLOT_RIGHT = 10;
-const PACHINKO_SLOT_VALUES = [560, 0, 210, 135, 90, 90, 135, 210, 0, 560];
+const PACHINKO_BOARD_CYCLE_MS = 45000;
+const PACHINKO_BOARD_MOVE_MS = 8500;
+const PACHINKO_BOARD_MODES = [
+  { values: [780, -125, 260, 125, 70, 70, 125, 260, -125, 780], reverseSlots: [4] },
+  { values: [920, -250, 330, -80, 105, 105, -80, 330, -250, 920], reverseSlots: [1, 8] },
+  { values: [560, -400, 210, 140, -120, -120, 140, 210, -400, 560], reverseSlots: [3, 6] },
+  { values: [1500, -650, -180, 360, 95, 95, 360, -180, -650, 1500], reverseSlots: [2, 7] }
+];
 const PACHINKO_GRAVITY = 0.145;
 const PACHINKO_DRAG_X = 0.996;
 const PACHINKO_DRAG_Y = 0.9995;
@@ -8803,17 +8852,61 @@ function pachinkoRandom(ball) {
   return ball.randomState / 4294967296;
 }
 
-function pachinkoSlotFromX(x) {
-  const slotWidth = (PACHINKO_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;
-  return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - PACHINKO_SLOT_LEFT) / slotWidth)));
+function pachinkoBoardState(now = Date.now()) {
+  const cycle = Math.max(0, Math.floor(now / PACHINKO_BOARD_CYCLE_MS));
+  const seed = hashPachinkoSeed(`pachinko-board:${cycle}`);
+  const elapsed = now - cycle * PACHINKO_BOARD_CYCLE_MS;
+  const index = seed % PACHINKO_BOARD_MODES.length;
+  const mode = PACHINKO_BOARD_MODES[index] || PACHINKO_BOARD_MODES[0];
+  const moveWindow = Math.max(1, PACHINKO_BOARD_CYCLE_MS - PACHINKO_BOARD_MOVE_MS - 6000);
+  const moveStart = 3000 + ((seed >>> 8) % moveWindow);
+  const moving = ((seed >>> 20) % 100) < 34 && elapsed >= moveStart && elapsed <= moveStart + PACHINKO_BOARD_MOVE_MS;
+  const moveTime = moving ? elapsed - moveStart : 0;
+  const offset = moving
+    ? Math.max(-8, Math.min(8, Math.sin(moveTime / 500) * 6.5 + Math.sin(moveTime / 940 + index) * 1.5))
+    : 0;
+  return {
+    id: `cycle-${cycle}-${index}`,
+    index,
+    values: mode.values,
+    reverseSlots: new Set(mode.reverseSlots || []),
+    moving,
+    offset,
+    cycleEndsAt: (Math.floor(now / PACHINKO_BOARD_CYCLE_MS) + 1) * PACHINKO_BOARD_CYCLE_MS
+  };
 }
 
-function pachinkoSnapshot() {
+function pachinkoSlotMetrics(now = Date.now()) {
+  const slotWidth = (PACHINKO_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;
+  const board = pachinkoBoardState(now);
+  return {
+    left: PACHINKO_SLOT_LEFT + board.offset,
+    width: slotWidth
+  };
+}
+
+function pachinkoSlotFromX(x, now = Date.now()) {
+  const metrics = pachinkoSlotMetrics(now);
+  return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - metrics.left) / metrics.width)));
+}
+
+function pachinkoSnapshot(viewerSteamId = null) {
   const now = Date.now();
+  const viewer = String(viewerSteamId || '');
+  const board = pachinkoBoardState(now);
+  const visibleBalls = Array.from(pachinkoBalls.values()).filter(ball => ball.social !== false || ball.owner === viewer);
   return {
     type: 'pachinko_snapshot',
     serverTime: now,
-    balls: Array.from(pachinkoBalls.values()).map(ball => ({
+    board: {
+      id: board.id,
+      values: board.values,
+      reverseSlots: [...board.reverseSlots],
+      moving: board.moving,
+      offset: Number(board.offset.toFixed(2)),
+      cycleEndsAt: board.cycleEndsAt
+    },
+    balls: visibleBalls.map(ball => ({
       id: ball.id,
       clientId: ball.clientId,
       owner: ball.owner,
@@ -8834,8 +8927,12 @@ function pachinkoSnapshot() {
     })),
     viewers: pachinkoClients.size,
     daily: pachinkoDailyState,
-    feed: pachinkoFeed.slice(0, 18)
+    feed: pachinkoFeed.filter(entry => entry.social !== false).slice(0, 18)
   };
+}
+
+function sendPachinkoClient(client, message) {
+  if (client.readyState === WebSocket.OPEN) client.send(typeof message === 'string' ? message : JSON.stringify(message));
 }
 
 function broadcastPachinko(message) {
@@ -8845,22 +8942,37 @@ function broadcastPachinko(message) {
   });
 }
 
+function broadcastPachinkoSnapshot() {
+  pachinkoClients.forEach(client => sendPachinkoClient(client, pachinkoSnapshot(client.steamId)));
+}
+
+function sendPachinkoToSteamId(steamId, message) {
+  const target = String(steamId || '');
+  pachinkoClients.forEach(client => {
+    if (String(client.steamId || '') === target) sendPachinkoClient(client, message);
+  });
+}
+
 async function awardPachinkoScore(steamId, score, options = {}) {
   if (!dbConnected || !steamId) return null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const rawScore = normalizeCoinAmount(score, -1000000, 1000000);
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
-    const boostedScore = score > 0 ? applyB1BonusAmount(score, b1Bonus) : 0;
+    const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    const newBalance = currentBalance + boostedScore;
-    if (boostedScore > 0) {
+    const balanceDelta = boostedScore < 0 ? Math.max(-currentBalance, boostedScore) : boostedScore;
+    const newBalance = normalizeCoinAmount(currentBalance + balanceDelta, 0, 1000000);
+    if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, boostedScore, 'pachinko_win']);
-      await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, boostedScore]);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
+      if (balanceDelta > 0) {
+        await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, balanceDelta]);
+      }
     }
-    await incrementSeasonStats(client, steamId, { pachinko_winnings: boostedScore });
+    await incrementSeasonStats(client, steamId, { pachinko_winnings: balanceDelta });
     const daily = await client.query(
       `INSERT INTO pachinko_daily_activity (activity_date, winnings)
        VALUES (CURRENT_DATE, $1)
@@ -8868,7 +8980,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
          winnings = pachinko_daily_activity.winnings + EXCLUDED.winnings,
          updated_at = now()
        RETURNING activity_date, drops, wagered, winnings`,
-      [boostedScore]
+      [Math.max(0, balanceDelta)]
     );
     pachinkoDailyState = {
       date: daily.rows[0]?.activity_date,
@@ -8887,7 +8999,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(steamId);
-    return { newBalance, score: boostedScore, b1Bonus, repairKitAwarded: !!options.repairKitAwarded };
+    return { newBalance, score: balanceDelta, b1Bonus, repairKitAwarded: !!options.repairKitAwarded };
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Pachinko score award failed:', err.message);
@@ -9068,6 +9180,7 @@ async function createPachinkoBall(ws, data) {
   const count = Math.max(1, Math.min(25, Math.floor(Number(data.count) || 1)));
   const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
   const trailName = cleanItemId(data.trailName || 'none') || 'none';
+  const social = data.social !== false;
   const [ownsBall, ownsTrail] = await Promise.all([
     validateOwnedCosmetic(ws.steamId, itemId, 'ball'),
     validateOwnedCosmetic(ws.steamId, trailName, 'trail')
@@ -9096,22 +9209,25 @@ async function createPachinkoBall(ws, data) {
 
   const ownerName = String(data.ownerName || ws.steamId).slice(0, 80);
   const batchId = `pf-${Date.now().toString(36)}-${pachinkoBallSeq}`;
-  pachinkoFeed.unshift({
-    id: batchId,
-    owner: ws.steamId,
-    ownerName,
-    itemId,
-    quality: cosmetic.quality,
-    paintIndex: cosmetic.paintIndex,
-    paintSeed: cosmetic.paintSeed,
-    count,
-    bet,
-    totalBet: normalizeCoinAmount(bet * count),
-    winnings: 0,
-    settled: 0,
-    createdAt: Date.now()
-  });
-  if (pachinkoFeed.length > 30) pachinkoFeed.length = 30;
+  if (social) {
+    pachinkoFeed.unshift({
+      id: batchId,
+      owner: ws.steamId,
+      ownerName,
+      itemId,
+      quality: cosmetic.quality,
+      paintIndex: cosmetic.paintIndex,
+      paintSeed: cosmetic.paintSeed,
+      count,
+      bet,
+      totalBet: normalizeCoinAmount(bet * count),
+      winnings: 0,
+      settled: 0,
+      social,
+      createdAt: Date.now()
+    });
+    if (pachinkoFeed.length > 30) pachinkoFeed.length = 30;
+  }
 
   for (let i = 0; i < count; i++) {
     const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
@@ -9132,6 +9248,7 @@ async function createPachinkoBall(ws, data) {
       paintSeed: cosmetic.paintSeed,
       batchId,
       bet,
+      social,
       x: spawnX,
       y: 12 - i * 2.5,
       vx: 0,
@@ -9158,8 +9275,10 @@ async function createPachinkoBall(ws, data) {
     clientIds,
     new_balance: newBalance
   }));
-  broadcastPachinko({ type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName, batchId, bet, daily: pachinkoDailyState });
-  broadcastPachinko(pachinkoSnapshot());
+  const dropPayload = { type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName, batchId, bet, social, daily: pachinkoDailyState };
+  if (social) broadcastPachinko(dropPayload);
+  else sendPachinkoClient(ws, dropPayload);
+  broadcastPachinkoSnapshot();
 }
 
 function resolvePachinkoServerPinCollision(ball, pin) {
@@ -9225,8 +9344,22 @@ function stepPachinkoServer() {
     }
 
     if (!ball.scored && ball.y > PACHINKO_HEIGHT - 48) {
-      const slot = pachinkoSlotFromX(ball.x);
-      const slotPoints = normalizeCoinAmount(PACHINKO_SLOT_VALUES[slot] * Math.max(0.001, ball.bet || 0.001) / 100);
+      const board = pachinkoBoardState(now);
+      const slot = pachinkoSlotFromX(ball.x, now);
+      if (board.reverseSlots.has(slot) && !ball.reversed) {
+        const lane = hashPachinkoSeed(`${ball.clientId || id}:reverse`) % 3;
+        ball.x = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+        ball.y = 12;
+        ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
+        ball.vy = 0.2;
+        ball.rot = 0;
+        ball.reversed = true;
+        ball.maxY = 16;
+        ball.lastProgressAt = now;
+        return;
+      }
+      const slotPercent = Number(board.values[slot]) || 0;
+      const slotPoints = normalizeCoinAmount(slotPercent * Math.max(0.001, ball.bet || 0.001) / 100, -1000000, 1000000);
       ball.scored = true;
       awards.push({
         id,
@@ -9234,9 +9367,12 @@ function stepPachinkoServer() {
         steamId: ball.owner,
         batchId: ball.batchId,
         score: slotPoints,
+        multiplier: slotPercent / 100,
+        boardId: board.id,
         slot,
+        social: ball.social !== false,
         itemIds: [ball.itemId, ball.trailName],
-        repairKitAwarded: pachinkoRandom(ball) < 0.035
+        repairKitAwarded: slotPoints > 0 && pachinkoRandom(ball) < 0.035
       });
     }
 
@@ -9252,7 +9388,7 @@ async function settlePachinkoAwards(awards) {
     const result = await awardPachinkoScore(award.steamId, award.score, award);
     const feedEntry = pachinkoFeed.find(entry => entry.id === award.batchId);
     if (feedEntry) {
-      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score || award.score));
+      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score ?? award.score));
       feedEntry.settled += 1;
     }
     const payload = {
@@ -9260,8 +9396,10 @@ async function settlePachinkoAwards(awards) {
       ballId: award.id,
       clientId: award.clientId,
       steamId: award.steamId,
-      score: result?.score || award.score,
+      score: result?.score ?? award.score,
       base_score: award.score,
+      multiplier: award.multiplier,
+      board_id: award.boardId,
       slot: award.slot,
       b1_count: result?.b1Bonus?.count || 0,
       b1_bonus_percent: result?.b1Bonus?.bonusPercent || 0,
@@ -9270,8 +9408,9 @@ async function settlePachinkoAwards(awards) {
     if (result?.newBalance !== null && result?.newBalance !== undefined && Number.isFinite(Number(result.newBalance))) {
       payload.new_balance = result.newBalance;
     }
-    broadcastPachinko(payload);
-    if (feedEntry) broadcastPachinko({ type: 'pachinko_feed', feed: pachinkoFeed.slice(0, 18), daily: pachinkoDailyState });
+    if (award.social === false) sendPachinkoToSteamId(award.steamId, payload);
+    else broadcastPachinko(payload);
+    if (feedEntry) broadcastPachinko({ type: 'pachinko_feed', feed: pachinkoFeed.filter(entry => entry.social !== false).slice(0, 18), daily: pachinkoDailyState });
   }));
 }
 
@@ -9294,7 +9433,7 @@ setInterval(() => {
 }, 8).unref?.();
 
 setInterval(() => {
-  if (pachinkoClients.size > 0 && pachinkoBalls.size > 0) broadcastPachinko(pachinkoSnapshot());
+  if (pachinkoClients.size > 0 && pachinkoBalls.size > 0) broadcastPachinkoSnapshot();
 }, PACHINKO_SNAPSHOT_MS).unref?.();
 
 setInterval(async () => {
@@ -9375,7 +9514,7 @@ wss.on('connection', (ws) => {
       else if (data.type === 'pachinko_join') {
         pachinkoClients.add(ws);
         ws.pachinkoJoined = true;
-        ws.send(JSON.stringify(pachinkoSnapshot()));
+        ws.send(JSON.stringify(pachinkoSnapshot(ws.steamId)));
       }
 
       else if (data.type === 'pachinko_leave') {
