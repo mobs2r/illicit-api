@@ -413,6 +413,17 @@ pool.connect((err, client, release) => {
   }
 });
 
+const ECONOMY_MIN_AMOUNT = 0.1;
+const GAME_MAX_BET = 5000;
+const LOTTERY_TICKET_PRICE = 10;
+const LOTTERY_TICKET_POOL_SHARE = 0.85;
+const LOTTERY_BASE_JACKPOT = 500;
+const LOTTERY_DRAW_TICKET_CAP = 1000;
+const INACTIVITY_TAX_GRACE_DAYS = 30;
+const INACTIVITY_TAX_DAYS = 7;
+const INACTIVITY_TAX_RATE = 0.05;
+const INACTIVITY_TAX_B1_REDUCTION = 0.0001;
+
 async function ensureSessionTable() {
   try {
     await pool.query(`
@@ -590,6 +601,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['user_daily_quests', 'steam_id'],
   ['user_achievements', 'steam_id'],
   ['lottery_tickets', 'steam_id'],
+  ['lottery_contributions', 'steam_id'],
   ['weekly_leaderboard', 'steam_id'],
   ['tournament_participants', 'steam_id'],
   ['locked_launch_configs', 'account_id'],
@@ -644,6 +656,9 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS password_hash text,
       ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
       ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+      ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
+      ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS inactivity_tax_days integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS vanity_slug text,
       ADD COLUMN IF NOT EXISTS chaster_username text,
       ADD COLUMN IF NOT EXISTS chaster_profile_url text,
@@ -877,6 +892,9 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS password_hash text,
         ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
         ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+        ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
+        ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS inactivity_tax_days integer NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS vanity_slug text,
         ADD COLUMN IF NOT EXISTS profile_bio text,
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
@@ -1302,6 +1320,62 @@ async function ensureArcadeEconomyTables() {
         winnings numeric(20,3) NOT NULL DEFAULT 0,
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      CREATE TABLE IF NOT EXISTS lottery_draws (
+        id bigserial PRIMARY KEY,
+        name text NOT NULL DEFAULT 'Lottery',
+        ticket_price numeric(20,3) NOT NULL DEFAULT ${LOTTERY_TICKET_PRICE},
+        jackpot numeric(20,3) NOT NULL DEFAULT ${LOTTERY_BASE_JACKPOT},
+        tickets_sold integer NOT NULL DEFAULT 0,
+        status text NOT NULL DEFAULT 'active',
+        draw_date timestamptz,
+        winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS lottery_tickets (
+        id bigserial PRIMARY KEY,
+        draw_id text NOT NULL,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
+        purchased_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS lottery_contributions (
+        id bigserial PRIMARY KEY,
+        draw_id text,
+        steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        amount numeric(20,3) NOT NULL CHECK (amount > 0),
+        source text NOT NULL,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE lottery_tickets
+        ADD COLUMN IF NOT EXISTS draw_id text,
+        ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE CASCADE,
+        ADD COLUMN IF NOT EXISTS numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
+        ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now();
+      ALTER TABLE lottery_contributions
+        ADD COLUMN IF NOT EXISTS draw_id text,
+        ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS amount numeric(20,3) NOT NULL DEFAULT 0.100,
+        ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'economy_sink',
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+      ALTER TABLE lottery_draws
+        ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT 'Lottery',
+        ADD COLUMN IF NOT EXISTS ticket_price numeric(20,3) NOT NULL DEFAULT ${LOTTERY_TICKET_PRICE},
+        ADD COLUMN IF NOT EXISTS jackpot numeric(20,3) NOT NULL DEFAULT ${LOTTERY_BASE_JACKPOT},
+        ADD COLUMN IF NOT EXISTS tickets_sold integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+        ADD COLUMN IF NOT EXISTS draw_date timestamptz,
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL;
+      INSERT INTO lottery_draws (name, ticket_price, jackpot, draw_date, status)
+      SELECT 'Community Lottery', ${LOTTERY_TICKET_PRICE}, ${LOTTERY_BASE_JACKPOT}, NOW() + INTERVAL '7 days', 'active'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM lottery_draws WHERE status = 'active'
+      );
+      CREATE INDEX IF NOT EXISTS idx_lottery_draws_active ON lottery_draws (status, draw_date);
+      CREATE INDEX IF NOT EXISTS idx_lottery_tickets_draw ON lottery_tickets (draw_id, purchased_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_lottery_contributions_draw ON lottery_contributions (draw_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_auction_listings_item_id ON auction_listings(item_id, status, price);
       CREATE INDEX IF NOT EXISTS idx_buy_orders_item_id ON buy_orders(item_id, status, price DESC);
       CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status ON trade_offers(from_user, to_user, status, created_at DESC);
@@ -1970,14 +2044,26 @@ const ARCADE_CATALOG = [
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true },
   { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
-  { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false }
+  { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+  { id: 'lotteryTicket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
+  { id: 'dailyScratcher', type: 'scratcher', price: 25, rarity: 'Common', dailyShopOnly: true },
+  { id: 'nightlyScratcher', type: 'scratcher', price: 35, rarity: 'Uncommon', nightShopOnly: true },
+  { id: 'canadaDayScratcher', type: 'scratcher', price: 50, rarity: 'Rare', eventShopOnly: 'canada_day' },
+  { id: 'independenceDayScratcher', type: 'scratcher', price: 50, rarity: 'Rare', eventShopOnly: 'independence_day' },
+  { id: 'stPatricksScratcher', type: 'scratcher', price: 45, rarity: 'Rare', eventShopOnly: 'st_patricks' },
+  { id: 'easterScratcher', type: 'scratcher', price: 45, rarity: 'Rare', eventShopOnly: 'easter' },
+  { id: 'christmasScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'christmas' },
+  { id: 'newYearsScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'new_years' },
+  { id: 'birthdayScratcher', type: 'scratcher', price: 60, rarity: 'Rare', eventShopOnly: 'birthday' },
+  { id: 'valentinesScratcher', type: 'scratcher', price: 45, rarity: 'Rare', eventShopOnly: 'valentines' },
+  { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const TRADE_UP_RARITY_TIERS = new Map([
   ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
   ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
 ]);
-const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
+const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher']);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
 const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
@@ -3087,17 +3173,60 @@ function isApproxFullMoonDate(parts) {
   return distance <= 0.75;
 }
 
+function easterMonthDay(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return { month, day };
+}
+
 function shopEventState(now = new Date()) {
   const parts = zonedDateParts(now);
   const halloweenWeek = parts.month === 10 && parts.day >= 25 && parts.day <= 31;
   const halloweenDay = parts.month === 10 && parts.day === 31;
+  const easter = easterMonthDay(parts.year);
   const fullMoon = isApproxFullMoonDate(parts);
   return {
     fullMoon,
     halloweenWeek,
     halloweenDay,
+    canadaDay: parts.month === 7 && parts.day === 1,
+    independenceDay: parts.month === 7 && parts.day === 4,
+    stPatricks: parts.month === 3 && parts.day === 17,
+    easterDay: parts.month === easter.month && parts.day === easter.day,
+    christmasDay: parts.month === 12 && parts.day >= 24 && parts.day <= 26,
+    newYears: (parts.month === 12 && parts.day === 31) || (parts.month === 1 && parts.day === 1),
+    birthday: parts.month === 6 && parts.day === 18,
+    valentines: parts.month === 2 && parts.day === 14,
     fullMoonEvent: fullMoon || halloweenWeek
   };
+}
+
+function isShopEventItemActive(item, events = shopEventState()) {
+  const key = item?.eventShopOnly;
+  if (!key) return true;
+  return {
+    canada_day: events.canadaDay,
+    independence_day: events.independenceDay,
+    st_patricks: events.stPatricks,
+    easter: events.easterDay,
+    christmas: events.christmasDay,
+    new_years: events.newYears,
+    birthday: events.birthday,
+    valentines: events.valentines,
+    halloween: events.halloweenWeek || events.halloweenDay
+  }[key] === true;
 }
 
 function shopRotationWindow(now = new Date()) {
@@ -3165,31 +3294,44 @@ function seededShuffle(items, seed) {
   return result;
 }
 
+function pickShopItems(pool, seed, limit, pinnedPool = []) {
+  const poolIds = new Set(pool.map(item => item.id));
+  const pinned = pinnedPool.filter(item => poolIds.has(item.id));
+  const pinnedIds = new Set(pinned.map(item => item.id));
+  return [
+    ...pinned,
+    ...seededShuffle(pool.filter(item => !pinnedIds.has(item.id)), seed)
+  ].slice(0, limit).map(withMarketSnapshot);
+}
+
 function currentArcadeShopItems(now = new Date()) {
   const rotation = shopRotationWindow(now);
   const canSell = item =>
     Number(item.price) > 0
     && !isCryptoDonationItem(item.id)
-    && item.marketable !== false
-    && item.tradable !== false;
+    && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
+    && isShopEventItemActive(item, rotation);
   const dailyPool = ARCADE_CATALOG.filter(item =>
     canSell(item)
+    && item.nightShopOnly !== true
     && !item.nightOnly
     && !isNightShopItem(item)
-    && !STORE_BLOCKED_RARITIES.has(item.rarity)
+    && (item.type === 'scratcher' || !STORE_BLOCKED_RARITIES.has(item.rarity))
   );
   const nightlySpecialPool = ARCADE_CATALOG.filter(item => canSell(item) && isNightShopItem(item));
-  const nightlyGeneralPool = dailyPool.filter(item => !nightlySpecialPool.some(special => special.id === item.id));
+  const nightlyGeneralPool = dailyPool.filter(item => item.dailyShopOnly !== true && !nightlySpecialPool.some(special => special.id === item.id));
   const nightlyPool = [...nightlySpecialPool, ...nightlyGeneralPool];
   const weeklyPool = dailyPool.filter(item => !item.nightOnly && !isNightShopItem(item));
+  const alwaysShopPool = ARCADE_CATALOG.filter(item => canSell(item) && item.alwaysShop === true);
   const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
   const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
   const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-  const daily = seededShuffle(dailyPool, dailySeed).slice(0, 8).map(withMarketSnapshot);
-  const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(dailyItem => dailyItem.id === item.id)), nightlySeed).slice(0, 10).map(withMarketSnapshot);
+  const daily = pickShopItems(dailyPool, dailySeed, 8, alwaysShopPool);
+  const dailyIds = new Set(daily.map(item => item.id));
+  const nightly = pickShopItems(nightlyPool.filter(item => !dailyIds.has(item.id) || item.alwaysShop === true), nightlySeed, 10, alwaysShopPool);
   const featured = rotation.mode === 'nightly' ? nightly : daily;
   const featuredIds = new Set([...daily, ...nightly].map(item => item.id));
-  const weekly = seededShuffle(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed).slice(0, 8).map(withMarketSnapshot);
+  const weekly = pickShopItems(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed, 8);
   return {
     mode: rotation.mode,
     featuredItems: featured,
@@ -3274,6 +3416,229 @@ function normalizeCoinAmount(value, minimum = 0, maximum = 1000000) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return minimum;
   return Number(Math.max(minimum, Math.min(maximum, amount)).toFixed(3));
+}
+
+function requireMinimumAmount(amount, label = 'Amount') {
+  if (!Number.isFinite(Number(amount)) || Number(amount) < ECONOMY_MIN_AMOUNT) {
+    throw new Error(`${label} must be at least ${ECONOMY_MIN_AMOUNT.toFixed(3)}`);
+  }
+}
+
+function requestedCoinAmount(value, { minimum = ECONOMY_MIN_AMOUNT, maximum = 1000000, label = 'Amount' } = {}) {
+  const raw = Number(value);
+  if (!Number.isFinite(raw) || raw < minimum) throw new Error(`${label} must be at least ${minimum.toFixed(3)}`);
+  if (raw > maximum) throw new Error(`${label} cannot exceed ${maximum.toLocaleString()} coins`);
+  return normalizeCoinAmount(raw, minimum, maximum);
+}
+
+function requireMaxGameBet(amount) {
+  requireMinimumAmount(amount, 'Bet');
+  if (Number(amount) > GAME_MAX_BET) throw new Error(`Bet cannot exceed ${GAME_MAX_BET.toLocaleString()} coins`);
+}
+
+function ensureBalanceReserve(balance, amount, label = 'Insufficient balance') {
+  const current = Number(balance) || 0;
+  const debit = Number(amount) || 0;
+  if (current < debit) throw new Error(label);
+  if (current - debit < ECONOMY_MIN_AMOUNT) throw new Error(`Balance cannot go below ${ECONOMY_MIN_AMOUNT.toFixed(3)} coins`);
+}
+
+function randomLotteryNumbers() {
+  const numbers = new Set();
+  while (numbers.size < 5) numbers.add(1 + Math.floor(Math.random() * 50));
+  return [...numbers].sort((a, b) => a - b);
+}
+
+async function settleExpiredLotteryDraws(db) {
+  const expired = await db.query(
+    `SELECT *
+     FROM lottery_draws
+     WHERE status = 'active'
+       AND draw_date IS NOT NULL
+       AND draw_date <= NOW()
+     ORDER BY draw_date ASC, id ASC
+     FOR UPDATE`
+  );
+  for (const draw of expired.rows) {
+    const winner = await db.query(
+      `SELECT steam_id
+       FROM lottery_tickets
+       WHERE draw_id = $1
+       ORDER BY random()
+       LIMIT 1`,
+      [draw.id]
+    );
+    const winnerSteamId = winner.rows[0]?.steam_id || null;
+    const jackpot = normalizeCoinAmount(draw.jackpot, 0);
+    if (winnerSteamId && jackpot >= ECONOMY_MIN_AMOUNT) {
+      await db.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [jackpot, winnerSteamId]);
+      await db.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [winnerSteamId, jackpot, 'lottery_win']);
+      await db.query(
+        `UPDATE lottery_draws
+         SET status = 'drawn', winner_steam_id = $2
+         WHERE id = $1`,
+        [draw.id, winnerSteamId]
+      );
+    } else {
+      await db.query("UPDATE lottery_draws SET status = 'expired' WHERE id = $1", [draw.id]);
+    }
+    invalidatePublicEconomyCache();
+  }
+}
+
+async function getOrCreateCurrentLotteryDraw(db) {
+  await settleExpiredLotteryDraws(db);
+  const active = await db.query(
+    `SELECT * FROM lottery_draws
+     WHERE status = 'active' AND (draw_date IS NULL OR draw_date > NOW())
+     ORDER BY draw_date ASC NULLS LAST, id ASC
+     LIMIT 1
+     FOR UPDATE`
+  );
+  if (active.rows.length) {
+    const row = active.rows[0];
+    if (!row.draw_date) {
+      const updated = await db.query(
+        `UPDATE lottery_draws SET draw_date = NOW() + INTERVAL '7 days' WHERE id = $1 RETURNING *`,
+        [row.id]
+      );
+      return updated.rows[0] || row;
+    }
+    return row;
+  }
+  const created = await db.query(
+    `INSERT INTO lottery_draws (name, ticket_price, jackpot, draw_date, status)
+     VALUES ('Community Lottery', $1, $2, NOW() + INTERVAL '7 days', 'active')
+     RETURNING *`,
+    [LOTTERY_TICKET_PRICE, LOTTERY_BASE_JACKPOT]
+  );
+  return created.rows[0];
+}
+
+async function addLotteryContribution(db, amount, source, steamId = null, metadata = {}) {
+  const rawAmount = Number(amount);
+  if (!Number.isFinite(rawAmount) || rawAmount < ECONOMY_MIN_AMOUNT) return null;
+  const cleanAmount = normalizeCoinAmount(rawAmount, 0);
+  if (!Number.isFinite(cleanAmount) || cleanAmount < ECONOMY_MIN_AMOUNT) return null;
+  const draw = await getOrCreateCurrentLotteryDraw(db);
+  await db.query(
+    `UPDATE lottery_draws SET jackpot = jackpot + $1 WHERE id = $2`,
+    [cleanAmount, draw.id]
+  );
+  await db.query(
+    `INSERT INTO lottery_contributions (draw_id, steam_id, amount, source, metadata)
+     VALUES ($1, $2, $3, $4, $5::jsonb)`,
+    [draw.id, steamId || null, cleanAmount, String(source || 'economy_sink').slice(0, 80), JSON.stringify(metadata || {})]
+  );
+  invalidatePublicEconomyCache();
+  return { drawId: draw.id, amount: cleanAmount };
+}
+
+async function issueLotteryTicket(db, steamId, source = 'lottery_ticket') {
+  const draw = await getOrCreateCurrentLotteryDraw(db);
+  if ((Number(draw.tickets_sold) || 0) >= LOTTERY_DRAW_TICKET_CAP) {
+    throw new Error('Lottery draw is sold out');
+  }
+  const numbers = randomLotteryNumbers();
+  await db.query(
+    `INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3::jsonb)`,
+    [draw.id, steamId, JSON.stringify(numbers)]
+  );
+  await db.query('UPDATE lottery_draws SET tickets_sold = tickets_sold + 1 WHERE id = $1', [draw.id]);
+  return { draw, numbers, source };
+}
+
+async function applyInactivityTaxForUser(db, steamId) {
+  if (!steamId) return null;
+  const result = await db.query(
+    `SELECT balance, b1_count, last_login_at
+     FROM players
+     WHERE steam_id = $1
+     FOR UPDATE`,
+    [steamId]
+  );
+  const row = result.rows[0];
+  if (!row?.last_login_at) return null;
+  const lastLoginAt = new Date(row.last_login_at).getTime();
+  if (!Number.isFinite(lastLoginAt)) return null;
+  const inactiveDays = Math.floor((Date.now() - lastLoginAt) / 86400000);
+  const taxableDays = Math.min(INACTIVITY_TAX_DAYS, Math.max(0, inactiveDays - INACTIVITY_TAX_GRACE_DAYS));
+  let balance = Number(row.balance) || 0;
+  const b1Count = Math.max(0, Number(row.b1_count) || 0);
+  const rate = Math.max(0, INACTIVITY_TAX_RATE - b1Count * INACTIVITY_TAX_B1_REDUCTION);
+  if (taxableDays <= 0 || rate <= 0 || balance <= ECONOMY_MIN_AMOUNT) return null;
+  let totalTax = 0;
+  for (let day = 0; day < taxableDays; day += 1) {
+    const dailyTax = Math.min(balance - ECONOMY_MIN_AMOUNT, balance * rate);
+    const roundedTax = normalizeCoinAmount(dailyTax, 0);
+    if (roundedTax <= 0) break;
+    balance = normalizeCoinAmount(balance - roundedTax, ECONOMY_MIN_AMOUNT);
+    totalTax = normalizeCoinAmount(totalTax + roundedTax, 0);
+  }
+  if (totalTax < ECONOMY_MIN_AMOUNT) return null;
+  await db.query(
+    `UPDATE players
+     SET balance = $2,
+         inactivity_tax_last_at = NOW(),
+         inactivity_tax_total = COALESCE(inactivity_tax_total, 0) + $3,
+         inactivity_tax_days = COALESCE(inactivity_tax_days, 0) + $4
+     WHERE steam_id = $1`,
+    [steamId, balance, totalTax, taxableDays]
+  );
+  await db.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -totalTax, 'inactivity_tax']);
+  await addLotteryContribution(db, totalTax, 'inactivity_tax', steamId, {
+    inactiveDays,
+    taxedDays: taxableDays,
+    b1Count,
+    rate
+  });
+  return { amount: totalTax, newBalance: balance, inactiveDays, taxedDays: taxableDays, rate };
+}
+
+const SCRATCHER_SYMBOLS = [
+  '\u{1F980}', '\u26A1', '\u{1F3B1}', '\u{1FA99}', '\u{1F48E}', '\u{1F525}',
+  '\u{1F319}', '\u{1F340}', '\u{1F48C}', '\u{1F47B}', '\u{1F384}', '\u{1F386}'
+];
+
+function scratcherThemeMultiplier(item = {}) {
+  if (item.rarity === 'Epic') return 1.75;
+  if (item.rarity === 'Rare') return 1.35;
+  if (item.id === 'nightlyScratcher') return 1.18;
+  return 1;
+}
+
+function scratcherPrizeItemPool() {
+  return ARCADE_CATALOG.filter(item =>
+    item.price > 0
+    && ['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type)
+    && item.marketable !== false
+    && item.tradable !== false
+    && !isCryptoDonationItem(item.id)
+    && !STORE_BLOCKED_RARITIES.has(item.rarity)
+  );
+}
+
+function buildScratcherResult(item = {}) {
+  const price = Math.max(ECONOMY_MIN_AMOUNT, Number(item.price) || 25);
+  const multiplier = scratcherThemeMultiplier(item);
+  const winRoll = Math.random();
+  const won = winRoll < Math.min(0.42, 0.28 + multiplier * 0.035);
+  const symbols = seededShuffle(SCRATCHER_SYMBOLS, Math.floor(Math.random() * 0xFFFFFFFF)).slice(0, 9);
+  if (!won) return { won: false, symbols, prize: { type: 'none' } };
+
+  const matchSymbol = symbols[0] || SCRATCHER_SYMBOLS[0];
+  symbols[2] = matchSymbol;
+  symbols[4] = matchSymbol;
+  symbols[7] = matchSymbol;
+  if (Math.random() < 0.22) {
+    const pool = scratcherPrizeItemPool();
+    const prizeItem = pool[Math.floor(Math.random() * pool.length)];
+    if (prizeItem) return { won: true, symbols, prize: { type: 'item', itemId: prizeItem.id, quantity: 1 } };
+  }
+  const low = price * (1.2 + Math.random() * 1.8);
+  const high = price * (3.5 + Math.random() * 4.5) * multiplier;
+  const coins = normalizeCoinAmount(Math.random() < 0.75 ? low : high, ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
+  return { won: true, symbols, prize: { type: 'coins', amount: coins } };
 }
 
 const SEASON_STAT_FIELDS = new Set([
@@ -3466,9 +3831,9 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
   const qualityBase = qualityParts(quality).base;
   const wearClass = ['default', 'vintage', 'wear', 'none'].includes(requested.wearClass)
     ? requested.wearClass
-    : qualityBase === 'default' ? 'default'
+      : qualityBase === 'default' ? 'default'
       : qualityBase === 'vintage' ? 'vintage'
-        : qualityBase === 'genuine' || item?.type === 'utility' ? 'none'
+        : qualityBase === 'genuine' || ['utility', 'lottery_ticket', 'scratcher'].includes(item?.type) ? 'none'
           : 'wear';
   const granted = [];
   for (let index = 0; index < Math.max(1, Math.floor(quantity)); index += 1) {
@@ -4020,6 +4385,7 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
   try {
+    await applyInactivityTaxForUser(client, accountId);
     await withSavepoint(client, 'sp_oauth_player_profile', () => client.query(
       `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
        VALUES ($1, $2, $3, $4, $5, NOW())
@@ -4443,7 +4809,19 @@ app.get('/api/auth/session-token', async (req, res) => {
   if (!token || !dbConnected) return res.status(401).json({ error: 'No session token' });
   const accountId = await getUserFromToken(token);
   if (!accountId) return res.status(401).json({ error: 'Invalid session token' });
-  res.json({ success: true, token });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tax = await applyInactivityTaxForUser(client, accountId);
+    await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [accountId]);
+    await client.query('COMMIT');
+    res.json({ success: true, token, inactivityTax: tax });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(500).json(authErrorResponse(err));
+  } finally {
+    client.release();
+  }
 });
 
 app.post('/api/auth/register', async (req, res) => {
@@ -4524,8 +4902,10 @@ app.post('/api/auth/local', async (req, res) => {
 
   const loginNormalized = normalizeLoginUsername(login);
   const emailNormalized = normalizeEmail(login);
+  const client = await pool.connect();
   try {
-    const result = await pool.query(
+    await client.query('BEGIN');
+    const result = await client.query(
       `SELECT steam_id, password_hash
        FROM players
        WHERE login_username_normalized = $1
@@ -4536,14 +4916,20 @@ app.post('/api/auth/local', async (req, res) => {
     );
     const row = result.rows[0];
     if (!row?.password_hash || !verifyPassword(password, row.password_hash)) {
+      await client.query('ROLLBACK');
       return res.status(401).json({ error: 'Invalid login or password' });
     }
-    await pool.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
-    const token = await issueSessionToken(row.steam_id);
+    await applyInactivityTaxForUser(client, row.steam_id);
+    await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
+    const token = await issueSessionToken(row.steam_id, client);
+    await client.query('COMMIT');
     setAuthSessionCookie(res, token);
     res.json({ success: true, token });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     res.status(500).json(authErrorResponse(err));
+  } finally {
+    client.release();
   }
 });
 
@@ -6069,7 +6455,7 @@ app.get('/api/public/weekly-leaderboard', async (req, res) => {
 
 app.get('/api/public/global-stats', async (req, res) => {
   setPublicCache(res, 60);
-  if (!dbConnected) return res.json({ total_coins: 0, total_b1: 0, total_items_minted: 0, total_donations: 0, total_users: 0 });
+  if (!dbConnected) return res.json({ total_coins: 0, total_b1: 0, total_items_minted: 0, total_donations: 0, total_lottery: 0, total_users: 0 });
   const cached = getCachedValue('global-stats');
   if (cached) return res.json(cached);
   try {
@@ -6084,6 +6470,13 @@ app.get('/api/public/global-stats', async (req, res) => {
           WHERE amount <> 0
             AND (reason ILIKE '%donation%' OR reason ILIKE '%donate%' OR reason ILIKE '%tip%')
         ), 0) AS total_donations,
+        COALESCE((
+          SELECT jackpot
+          FROM lottery_draws
+          WHERE status = 'active' AND (draw_date IS NULL OR draw_date > NOW())
+          ORDER BY draw_date ASC NULLS LAST, id ASC
+          LIMIT 1
+        ), 0) AS total_lottery,
         COALESCE((SELECT COUNT(*) FROM players), 0) AS total_users
     `);
     res.json(setCachedValue('global-stats', {
@@ -6091,6 +6484,7 @@ app.get('/api/public/global-stats', async (req, res) => {
       total_b1: parseInt(result.rows[0].total_b1) || 0,
       total_items_minted: parseInt(result.rows[0].total_items_minted, 10) || 0,
       total_donations: parseFloat(result.rows[0].total_donations) || 0,
+      total_lottery: parseFloat(result.rows[0].total_lottery) || 0,
       total_users: parseInt(result.rows[0].total_users, 10) || 0
     }, 60 * 1000));
   } catch (err) {
@@ -6290,19 +6684,27 @@ app.post('/api/game/deduct-coins', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const amount = normalizeCoinAmount(req.body.amount, 0.001);
   const reason = String(req.body.reason || 'game_bet').slice(0, 80);
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: 'Invalid amount' });
+  const gameBet = ['pachinko_bet', 'roulette_bet', 'crash_bet', 'mines_bet', 'pool_wager_entry', 'game_bet'].includes(reason);
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body.amount, { maximum: gameBet ? GAME_MAX_BET : 1000000, label: gameBet ? 'Bet' : 'Amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid amount' });
+  }
   
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    if (currentBalance < amount) throw new Error('Insufficient balance');
+    ensureBalanceReserve(currentBalance, amount);
     const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
+    if (['pachinko_bet', 'roulette_bet', 'crash_bet'].includes(reason)) {
+      await addLotteryContribution(client, amount, reason, steamId);
+    }
     if (reason === 'mines_bet' || reason === 'crash_bet') {
       await applyEquippedWear(client, steamId, ['felt'], 0.0015);
       await incrementSeasonStats(client, steamId, reason === 'mines_bet'
@@ -6314,7 +6716,7 @@ app.post('/api/game/deduct-coins', async (req, res) => {
     res.json({ success: true, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     res.status(500).json({ error: 'Failed to deduct coins' });
   } finally {
     client.release();
@@ -6391,10 +6793,13 @@ app.post('/api/game/send', async (req, res) => {
   if (!senderSteamId) return res.status(401).json({ error: 'Invalid token' });
   
   const recipientInput = String(req.body.username || req.body.recipientUsername || req.body.recipientSteamId || '').trim();
-  const amount = normalizeCoinAmount(req.body.amount, 0.001);
-  if (!recipientInput || !Number.isFinite(Number(req.body.amount)) || amount < 0.001 || amount > 1000000) {
-    return res.status(400).json({ error: 'Invalid username or amount' });
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body.amount, { label: 'Send amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid username or amount' });
   }
+  if (!recipientInput) return res.status(400).json({ error: 'Invalid username or amount' });
   
   const client = await pool.connect();
   try {
@@ -6413,8 +6818,8 @@ app.post('/api/game/send', async (req, res) => {
       sender.rows.push({ balance: 0 });
     }
     
+    ensureBalanceReserve(sender.rows[0].balance, amount);
     const senderNewBalance = parseFloat(sender.rows[0].balance) - amount;
-    if (senderNewBalance < 0) throw new Error('Insufficient balance');
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [senderNewBalance, senderSteamId]);
     
     const recipient = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [recipientSteamId]);
@@ -6430,7 +6835,7 @@ app.post('/api/game/send', async (req, res) => {
     res.json({ success: true, new_balance: senderNewBalance });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     if (err.message === 'Recipient not found') return res.status(404).json({ error: 'Recipient must have signed in at least once' });
     if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
     res.status(500).json({ error: 'Failed to send coins' });
@@ -6667,7 +7072,7 @@ app.post('/api/game/clicker-upgrade', requireUser, async (req, res) => {
     const level = upgrades[id] || 0;
     const discount = Math.max(0.72, 1 - (Number(state.mastery) || 0) * 0.015);
     const cost = Number((definition.cost * Math.pow(1.43, level) * discount).toFixed(3));
-    if ((Number(player.balance) || 0) < cost) throw new Error('Insufficient balance');
+    ensureBalanceReserve(player.balance, cost);
     upgrades[id] = level + 1;
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [cost, req.steamId]);
     const updated = await client.query(
@@ -6682,7 +7087,7 @@ app.post('/api/game/clicker-upgrade', requireUser, async (req, res) => {
     res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0]) });
   } catch (err) {
     await client.query('ROLLBACK');
-    res.status(err.message === 'Insufficient balance' ? 400 : 500).json({ error: err.message || 'Could not buy Idler utility' });
+    res.status(/Insufficient balance|Balance cannot/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not buy Idler utility' });
   } finally {
     client.release();
   }
@@ -6724,7 +7129,7 @@ app.post('/api/game/clicker-mastery', requireUser, async (req, res) => {
     const player = await ensurePlayer(client, req.steamId);
     const mastery = Math.max(0, Number(state.mastery) || 0);
     const cost = Number((1200 * Math.pow(mastery + 1, 2.08)).toFixed(3));
-    if ((Number(player.balance) || 0) < cost) throw new Error('Insufficient balance');
+    ensureBalanceReserve(player.balance, cost);
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [cost, req.steamId]);
     const updated = await client.query(
       `UPDATE clicker_stats SET mastery = mastery + 1, updated_at = now() WHERE steam_id = $1
@@ -6840,7 +7245,12 @@ function minesPayoutMultiplier(mineCount, revealedCount) {
 
 app.post('/api/game/mines/start', requireUser, async (req, res) => {
   setNoStore(res);
-  const bet = normalizeCoinAmount(req.body.bet, 0.001);
+  let bet;
+  try {
+    bet = requestedCoinAmount(req.body.bet, { maximum: GAME_MAX_BET, label: 'Bet' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid Mines round' });
+  }
   const mineCount = Math.max(1, Math.min(24, Math.floor(Number(req.body.mineCount) || 5)));
   if (!bet || !rateLimit(`mines-start:${req.steamId}`, 1000, 3)) return res.status(400).json({ error: 'Invalid Mines round' });
   const client = await pool.connect();
@@ -6850,7 +7260,7 @@ app.post('/api/game/mines/start', requireUser, async (req, res) => {
     const active = await client.query("SELECT id FROM arcade_mines_sessions WHERE steam_id = $1 AND status = 'active' FOR UPDATE", [req.steamId]);
     if (active.rows.length) throw new Error('Finish the active Mines round first');
     const player = await ensurePlayer(client, req.steamId);
-    if ((Number(player.balance) || 0) < bet) throw new Error('Insufficient balance');
+    ensureBalanceReserve(player.balance, bet);
     const mines = new Set();
     while (mines.size < mineCount) mines.add(crypto.randomInt(0, 25));
     const session = await client.query(
@@ -7025,7 +7435,12 @@ app.get('/api/game/crash/live', requireUser, (req, res) => {
 
 app.post('/api/game/crash/bet', requireUser, async (req, res) => {
   setNoStore(res);
-  const bet = normalizeCoinAmount(req.body.bet, 0.001);
+  let bet;
+  try {
+    bet = requestedCoinAmount(req.body.bet, { maximum: GAME_MAX_BET, label: 'Bet' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid Crash bet' });
+  }
   if (!bet || !rateLimit(`crash-bet:${req.steamId}`, 1000, 3)) return res.status(400).json({ error: 'Invalid Crash bet' });
   const state = refreshLiveCrashState();
   if (state.phase !== 'betting') return res.status(400).json({ error: 'Betting is closed for this Crash round' });
@@ -7043,7 +7458,7 @@ app.post('/api/game/crash/bet', requireUser, async (req, res) => {
     });
     res.json({ ...liveCrashSnapshot(req.steamId), new_balance: newBalance });
   } catch (err) {
-    res.status(err.message === 'Insufficient balance' ? 400 : 500).json({ error: err.message || 'Could not place Crash bet' });
+    res.status(/Insufficient balance|Balance cannot/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not place Crash bet' });
   }
 });
 
@@ -7220,9 +7635,13 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     ...(shopSnapshot.weeklyItems || [])
   ];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
-  const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item);
+  const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item) && item?.type !== 'scratcher';
   const profileUtility = item?.type === 'utility' && item.profileUtility === true;
-  if (!item || isCryptoDonationItem(item.id) || item.price <= 0 || (!profileUtility && (!inCurrentShop || item.marketable === false || item.tradable === false || rarityBlocked))) {
+  const lotteryTicket = item?.type === 'lottery_ticket';
+  if (!item || isCryptoDonationItem(item.id) || item.price <= 0 || (!profileUtility && !lotteryTicket && (!inCurrentShop || item.marketable === false || item.tradable === false || rarityBlocked))) {
+    return res.status(400).json({ error: 'Item is not purchasable' });
+  }
+  if (lotteryTicket && !inCurrentShop) {
     return res.status(400).json({ error: 'Item is not purchasable' });
   }
 
@@ -7231,10 +7650,28 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const player = await ensurePlayer(client, req.steamId);
     const balance = parseFloat(player.balance) || 0;
-    if (balance < item.price) throw new Error('Insufficient balance');
+    ensureBalanceReserve(balance, item.price);
     const newBalance = balance - item.price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
+    if (lotteryTicket) {
+      const ticket = await issueLotteryTicket(client, req.steamId, 'shop_ticket');
+      const contribution = await addLotteryContribution(client, normalizeCoinAmount(item.price * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', req.steamId, { itemId: item.id });
+      await client.query('COMMIT');
+      invalidatePublicEconomyCache();
+      return res.json({
+        success: true,
+        item_id: item.id,
+        price: item.price,
+        new_balance: newBalance,
+        lottery: {
+          draw_id: ticket.draw.id,
+          numbers: ticket.numbers,
+          contribution: contribution?.amount || 0,
+          jackpot: normalizeCoinAmount(Number(ticket.draw.jackpot || 0) + Number(contribution?.amount || 0))
+        }
+      });
+    }
     const quality = shopPurchaseQualityForItem(shopSnapshot, item.id, Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard');
     const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
       quality,
@@ -7246,7 +7683,7 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
     res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance, instance: granted });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     res.status(500).json({ error: 'Purchase failed' });
   } finally {
     client.release();
@@ -7352,7 +7789,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
   const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
   if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
-  if (!item || item.type === 'utility' || DEFAULT_ARCADE_ITEM_IDS.has(itemId)) {
+  if (!item || ['utility', 'scratcher', 'lottery_ticket'].includes(item.type) || DEFAULT_ARCADE_ITEM_IDS.has(itemId)) {
     return res.status(400).json({ error: 'That item does not need repairs' });
   }
   const client = await pool.connect();
@@ -7391,7 +7828,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
       cost = repairCosts[item.rarity] || 50;
       const player = await ensurePlayer(client, req.steamId);
       const balance = Number(player.balance) || 0;
-      if (balance < cost) throw new Error('Insufficient balance for repair');
+      ensureBalanceReserve(balance, cost, 'Insufficient balance for repair');
       await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [cost, req.steamId]);
       await client.query(
         'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
@@ -7478,7 +7915,7 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     );
     if (inventory.rows.length !== 5) throw new Error('One or more selected items are no longer available');
     const items = inventory.rows.map(row => getArcadeItem(row.item_id));
-    if (items.some((item, index) => !item || item.type === 'utility' || !isTradeableArcadeItem(inventory.rows[index].item_id))) {
+    if (items.some((item, index) => !item || ['utility', 'scratcher', 'lottery_ticket'].includes(item.type) || !isTradeableArcadeItem(inventory.rows[index].item_id))) {
       throw new Error('Defaults, utilities, and non-tradeable items cannot be traded up');
     }
     const tiers = items.map(item => TRADE_UP_RARITY_TIERS.get(item.rarity));
@@ -7489,7 +7926,7 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     if (!Number.isInteger(nextTier)) throw new Error('Twilight items are already the highest trade-up tier');
     const candidates = ARCADE_CATALOG.filter(item =>
       TRADE_UP_RARITY_TIERS.get(item.rarity) === nextTier
-      && item.type !== 'utility'
+      && !['utility', 'scratcher', 'lottery_ticket'].includes(item.type)
       && isTradeableArcadeItem(item.id)
     );
     if (!candidates.length) throw new Error('No catalog item exists in the next rarity tier');
@@ -7696,12 +8133,17 @@ app.get('/api/auction', async (req, res) => {
 app.post('/api/auction/list', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
-  const price = normalizeCoinAmount(req.body.price, 0.001);
+  let price;
+  try {
+    price = requestedCoinAmount(req.body.price, { label: 'Listing price' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid item or price' });
+  }
   const inventoryInstanceId = req.body.inventoryInstanceId ? cleanAuctionId(req.body.inventoryInstanceId) : null;
   if (req.body.inventoryInstanceId && !inventoryInstanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
   if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be listed' });
-  const fee = normalizeCoinAmount(price * 0.05, 0.001);
+  const fee = normalizeCoinAmount(price * 0.05, ECONOMY_MIN_AMOUNT);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -7709,7 +8151,7 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
     if (!lock.rows[0]?.locked) throw new Error('Busy');
     const player = await ensurePlayer(client, req.steamId);
     const balance = parseFloat(player.balance) || 0;
-    if (balance < fee) throw new Error('Insufficient balance for listing fee');
+    ensureBalanceReserve(balance, fee, 'Insufficient balance for listing fee');
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [fee, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -fee, 'auction_listing_fee']);
     const moved = await moveInventoryItem(client, req.steamId, itemId, 'active', 'listed', 'auction_escrow', inventoryInstanceId);
@@ -7763,7 +8205,7 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
     if (!isAuctionableArcadeItem(row.item_id)) throw new Error('That Arcade item cannot be traded');
     const buyer = await ensurePlayer(client, req.steamId);
     const price = parseFloat(row.price);
-    if ((parseFloat(buyer.balance) || 0) < price) throw new Error('Insufficient balance');
+    ensureBalanceReserve(buyer.balance, price);
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [price, req.steamId]);
     await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [price, row.seller_steam_id]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -price, 'auction_buy']);
@@ -7785,7 +8227,12 @@ app.post('/api/auction/buy', requireUser, async (req, res) => {
 app.post('/api/auction/buy-order', requireUser, async (req, res) => {
   setNoStore(res);
   const itemId = cleanItemId(req.body.itemId);
-  const price = normalizeCoinAmount(req.body.price, 0.001);
+  let price;
+  try {
+    price = requestedCoinAmount(req.body.price, { label: 'Buy order' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid item or price' });
+  }
   if (!itemId || !Number.isFinite(price) || price <= 0 || price > 1000000) return res.status(400).json({ error: 'Invalid item or price' });
   if (!isAuctionableArcadeItem(itemId)) return res.status(400).json({ error: 'That Arcade item cannot be ordered' });
   const client = await pool.connect();
@@ -7793,7 +8240,7 @@ app.post('/api/auction/buy-order', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const player = await ensurePlayer(client, req.steamId);
     const balance = parseFloat(player.balance) || 0;
-    if (balance < price) throw new Error('Buy order must be backed by wallet balance');
+    ensureBalanceReserve(balance, price, 'Buy order must be backed by wallet balance');
     const newBalance = balance - price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -price, 'buy_order_escrow']);
@@ -7855,7 +8302,7 @@ app.post('/api/auction/fill-order', requireUser, async (req, res) => {
     if (!row.escrowed) {
       const buyer = await ensurePlayer(client, row.buyer_steam_id);
       const buyerBalance = parseFloat(buyer.balance) || 0;
-      if (buyerBalance < price) throw new Error('Buyer no longer has enough balance');
+      ensureBalanceReserve(buyerBalance, price, 'Buyer no longer has enough balance');
       await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [price, row.buyer_steam_id]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [row.buyer_steam_id, -price, 'buy_order_fill']);
     }
@@ -8142,8 +8589,48 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const itemId = cleanItemId(req.body.itemId);
+  const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
+  if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
-  if (!item || item.type !== 'utility') return res.status(400).json({ error: 'Unknown utility item' });
+  if (!item || !['utility', 'scratcher'].includes(item.type)) return res.status(400).json({ error: 'Unknown utility item' });
+  if (item.type === 'scratcher') {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await consumeInventoryItem(client, req.steamId, itemId, 'active', instanceId);
+      const result = buildScratcherResult(item);
+      let newBalance = null;
+      let grantedItems = [];
+      if (result.prize.type === 'coins') {
+        const player = await ensurePlayer(client, req.steamId);
+        newBalance = normalizeCoinAmount((Number(player.balance) || 0) + Number(result.prize.amount || 0), 0);
+        await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
+        await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, result.prize.amount, `scratcher:${itemId}`]);
+      } else if (result.prize.type === 'item') {
+        grantedItems = await grantInventoryItem(client, req.steamId, result.prize.itemId, result.prize.quantity || 1, `scratcher:${itemId}`, { quality: 'standard', wearFloat: 0, acquisitionFloat: 0 });
+      }
+      await client.query('COMMIT');
+      invalidatePublicEconomyCache();
+      clearPublicProfileCache(req.steamId);
+      return res.json({
+        success: true,
+        used: itemId,
+        scratcher: true,
+        symbols: result.symbols,
+        won: result.won,
+        prize: result.prize,
+        items: grantedItems,
+        new_balance: newBalance,
+        message: result.won ? 'Scratcher winner.' : 'No prize this time.'
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: err.message || 'Scratcher failed' });
+    } finally {
+      client.release();
+    }
+  }
+  if (item.type !== 'utility') return res.status(400).json({ error: 'Unknown utility item' });
   if (itemId === 'repairKit') return res.status(400).json({ error: 'Use repair kits from a broken item repair action' });
   if (item.profileUtility !== true) return res.status(400).json({ error: 'Repair Kits are the only repair utility' });
 
@@ -8318,7 +8805,7 @@ app.post('/api/shop/buy', async (req, res) => {
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    if (currentBalance < price) throw new Error('Insufficient balance');
+    ensureBalanceReserve(currentBalance, price);
     
     const newBalance = currentBalance - price;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
@@ -8336,7 +8823,7 @@ app.post('/api/shop/buy', async (req, res) => {
     res.json({ success: true, new_balance: newBalance, item_id: itemId, instance: granted });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     if (err.message === 'Item not found') return res.status(404).json({ error: 'Item not found' });
     res.status(500).json({ error: 'Purchase failed' });
   } finally {
@@ -8660,25 +9147,32 @@ app.get('/api/achievements', async (req, res) => {
 
 app.get('/api/lottery/current', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const client = await pool.connect();
   try {
-    const result = await pool.query(`
-      SELECT * FROM lottery_draws 
-      WHERE draw_date > NOW() 
-      ORDER BY draw_date ASC 
-      LIMIT 1
-    `);
-    if (result.rows.length === 0) {
-      return res.json({ draw: null, tickets_remaining: 1000, ticket_price: 50, jackpot: 50000 });
-    }
-    const draw = result.rows[0];
-    const ticketsSold = await pool.query(
+    await client.query('BEGIN');
+    const draw = await getOrCreateCurrentLotteryDraw(client);
+    const ticketsSold = await client.query(
       'SELECT COUNT(*) as count FROM lottery_tickets WHERE draw_id = $1',
       [draw.id]
     );
-    const remaining = Math.max(0, 1000 - parseInt(ticketsSold.rows[0].count));
-    res.json({ draw, tickets_remaining: remaining, ticket_price: draw.ticket_price, jackpot: draw.jackpot });
+    const contributions = await client.query(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM lottery_contributions WHERE draw_id = $1',
+      [draw.id]
+    );
+    await client.query('COMMIT');
+    const remaining = Math.max(0, LOTTERY_DRAW_TICKET_CAP - parseInt(ticketsSold.rows[0].count, 10));
+    res.json({
+      draw,
+      tickets_remaining: remaining,
+      ticket_price: Number(draw.ticket_price) || LOTTERY_TICKET_PRICE,
+      jackpot: Number(draw.jackpot) || 0,
+      contributions: Number(contributions.rows[0]?.total) || 0
+    });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     res.status(500).json({ error: 'Failed to fetch lottery' });
+  } finally {
+    client.release();
   }
 });
 
@@ -8691,8 +9185,9 @@ app.post('/api/lottery/buy', async (req, res) => {
   const steamId = await getUserFromToken(token);
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   
-  const { draw_id, numbers } = req.body;
-  if (!draw_id || !numbers || !Array.isArray(numbers) || numbers.length !== 5) {
+  const { draw_id } = req.body;
+  const requestedNumbers = Array.isArray(req.body.numbers) ? req.body.numbers : randomLotteryNumbers();
+  if (!draw_id || !Array.isArray(requestedNumbers) || requestedNumbers.length !== 5) {
     return res.status(400).json({ error: 'Invalid ticket' });
   }
   
@@ -8703,28 +9198,31 @@ app.post('/api/lottery/buy', async (req, res) => {
     const draw = await client.query('SELECT * FROM lottery_draws WHERE id = $1 FOR UPDATE', [draw_id]);
     if (draw.rows.length === 0) throw new Error('Draw not found');
     if (new Date(draw.rows[0].draw_date) < new Date()) throw new Error('Draw has ended');
+    if ((Number(draw.rows[0].tickets_sold) || 0) >= LOTTERY_DRAW_TICKET_CAP) throw new Error('Lottery draw is sold out');
     
-    const ticketPrice = draw.rows[0].ticket_price;
+    const ticketPrice = Number(draw.rows[0].ticket_price) || LOTTERY_TICKET_PRICE;
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const balance = parseFloat(player.rows[0]?.balance) || 0;
-    if (balance < ticketPrice) throw new Error('Insufficient balance');
+    ensureBalanceReserve(balance, ticketPrice);
     
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [ticketPrice, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -ticketPrice, 'lottery_ticket']);
+    await addLotteryContribution(client, normalizeCoinAmount(ticketPrice * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', steamId);
     
     await client.query(
-      'INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3)',
-      [draw_id, steamId, JSON.stringify(numbers)]
+      'INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3::jsonb)',
+      [draw_id, steamId, JSON.stringify(requestedNumbers)]
     );
     
     await client.query('UPDATE lottery_draws SET tickets_sold = tickets_sold + 1 WHERE id = $1', [draw_id]);
     
     await client.query('COMMIT');
-    res.json({ success: true });
+    const newBalance = normalizeCoinAmount(balance - ticketPrice, 0);
+    res.json({ success: true, numbers: requestedNumbers, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: err.message });
+    if (/Insufficient balance|Balance cannot|sold out|ended|not found/i.test(err.message)) return res.status(400).json({ error: err.message });
     res.status(500).json({ error: 'Failed to buy ticket' });
   } finally {
     client.release();
@@ -8963,11 +9461,14 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    const balanceDelta = boostedScore < 0 ? Math.max(-currentBalance, boostedScore) : boostedScore;
-    const newBalance = normalizeCoinAmount(currentBalance + balanceDelta, 0, 1000000);
+    const maxLoss = Math.max(0, currentBalance - ECONOMY_MIN_AMOUNT);
+    const balanceDelta = boostedScore < 0 ? Math.max(-maxLoss, boostedScore) : boostedScore;
+    const rawNewBalance = currentBalance + balanceDelta;
+    const newBalance = normalizeCoinAmount(balanceDelta < 0 ? Math.max(ECONOMY_MIN_AMOUNT, rawNewBalance) : rawNewBalance, 0, 1000000);
     if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
+      if (balanceDelta < 0) await addLotteryContribution(client, Math.abs(balanceDelta), 'pachinko_loss', steamId, { slot: options.slot, multiplier: options.multiplier });
       if (balanceDelta > 0) {
         await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, balanceDelta]);
       }
@@ -9011,6 +9512,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
 
 async function deductPachinkoBet(steamId, amount, drops = 1) {
   if (!dbConnected) throw new Error('Database not connected');
+  const totalAmount = requestedCoinAmount(amount, { maximum: GAME_MAX_BET, label: 'Bet' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -9018,11 +9520,12 @@ async function deductPachinkoBet(steamId, amount, drops = 1) {
     if (!lock.rows[0]?.locked) throw new Error('Balance update already in progress');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    if (currentBalance < amount) throw new Error('Insufficient balance');
-    const newBalance = currentBalance - amount;
+    ensureBalanceReserve(currentBalance, totalAmount);
+    const newBalance = currentBalance - totalAmount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, 'pachinko_bet']);
-    await incrementSeasonStats(client, steamId, { pachinko_drops: drops, pachinko_wagered: amount });
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -totalAmount, 'pachinko_bet']);
+    await addLotteryContribution(client, totalAmount, 'pachinko_bet', steamId, { drops });
+    await incrementSeasonStats(client, steamId, { pachinko_drops: drops, pachinko_wagered: totalAmount });
     const daily = await client.query(
       `INSERT INTO pachinko_daily_activity (activity_date, drops, wagered)
        VALUES (CURRENT_DATE, $1, $2)
@@ -9031,7 +9534,7 @@ async function deductPachinkoBet(steamId, amount, drops = 1) {
          wagered = pachinko_daily_activity.wagered + EXCLUDED.wagered,
          updated_at = now()
        RETURNING activity_date, drops, wagered, winnings`,
-      [drops, amount]
+      [drops, totalAmount]
     );
     pachinkoDailyState = {
       date: daily.rows[0]?.activity_date,
@@ -9060,10 +9563,13 @@ async function debitPlayerBalance(steamId, amount, reason) {
     if (!lock.rows[0]?.locked) throw new Error('Balance update already in progress');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    if (currentBalance < amount) throw new Error('Insufficient balance');
+    ensureBalanceReserve(currentBalance, amount);
     const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
+    if (['pachinko_bet', 'roulette_bet', 'crash_bet'].includes(String(reason || ''))) {
+      await addLotteryContribution(client, amount, reason, steamId);
+    }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     return newBalance;
@@ -9143,7 +9649,18 @@ async function placeRouletteBet(ws, data) {
   if (!validKinds.includes(kind) || (kind === 'number' && (!Number.isInteger(value) || value < 0 || value > 36))) {
     return ws.send(JSON.stringify({ type: 'roulette_error', error: 'Invalid roulette bet.' }));
   }
-  const amount = normalizeCoinAmount(data.amount, 0.001);
+  let amount;
+  try {
+    amount = requestedCoinAmount(data.amount, { maximum: GAME_MAX_BET, label: 'Bet' });
+  } catch (err) {
+    return ws.send(JSON.stringify({ type: 'roulette_error', error: err.message || 'Invalid roulette bet.' }));
+  }
+  const spinTotal = rouletteState.bets
+    .filter(bet => bet.steamId === ws.steamId)
+    .reduce((sum, bet) => sum + (Number(bet.amount) || 0), 0);
+  if (spinTotal + amount > GAME_MAX_BET) {
+    return ws.send(JSON.stringify({ type: 'roulette_error', error: `Roulette spin total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.` }));
+  }
   const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
   const ownsBall = await validateOwnedCosmetic(ws.steamId, itemId, 'ball');
   if (!ownsBall) return ws.send(JSON.stringify({ type: 'roulette_error', error: 'You do not own that equipped ball.' }));
@@ -9152,7 +9669,7 @@ async function placeRouletteBet(ws, data) {
     newBalance = await debitPlayerBalance(ws.steamId, amount, 'roulette_bet');
     await incrementSeasonStats(pool, ws.steamId, { roulette_bets: 1, roulette_wagered: amount });
   } catch (err) {
-    return ws.send(JSON.stringify({ type: 'roulette_error', error: err.message === 'Insufficient balance' ? 'Insufficient balance' : 'Could not place roulette bet.' }));
+    return ws.send(JSON.stringify({ type: 'roulette_error', error: /Insufficient balance|Balance cannot/.test(err.message) ? err.message : 'Could not place roulette bet.' }));
   }
   rouletteState.bets.push({
     steamId: ws.steamId,
@@ -9176,8 +9693,19 @@ async function createPachinkoBall(ws, data) {
     sendError('Sign in before dropping synced balls.');
     return;
   }
-  const bet = normalizeCoinAmount(data.bet, 0.001);
+  let bet;
+  try {
+    bet = requestedCoinAmount(data.bet, { maximum: GAME_MAX_BET, label: 'Bet' });
+  } catch (err) {
+    sendError(err.message || 'Invalid bet');
+    return;
+  }
   const count = Math.max(1, Math.min(25, Math.floor(Number(data.count) || 1)));
+  const totalBet = normalizeCoinAmount(bet * count);
+  if (totalBet > GAME_MAX_BET) {
+    sendError(`Bundle bet cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`);
+    return;
+  }
   const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
   const trailName = cleanItemId(data.trailName || 'none') || 'none';
   const social = data.social !== false;
@@ -9201,9 +9729,9 @@ async function createPachinkoBall(ws, data) {
   const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
   let newBalance;
   try {
-    newBalance = await deductPachinkoBet(ws.steamId, normalizeCoinAmount(bet * count), count);
+    newBalance = await deductPachinkoBet(ws.steamId, totalBet, count);
   } catch (err) {
-    sendError(err.message === 'Insufficient balance' ? 'Insufficient balance' : 'Could not place bet');
+    sendError(/Insufficient balance|Balance cannot|Bet /.test(err.message) ? err.message : 'Could not place bet');
     return;
   }
 
@@ -9220,7 +9748,7 @@ async function createPachinkoBall(ws, data) {
       paintSeed: cosmetic.paintSeed,
       count,
       bet,
-      totalBet: normalizeCoinAmount(bet * count),
+      totalBet,
       winnings: 0,
       settled: 0,
       social,
@@ -9565,7 +10093,9 @@ wss.on('connection', (ws) => {
             const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [ws.steamId]);
             const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
             
-            if (currentBalance < 100) {
+            try {
+              ensureBalanceReserve(currentBalance, 100);
+            } catch (err) {
               ws.send(JSON.stringify({ type: 'tournament_error', error: 'Insufficient balance' }));
               return;
             }
@@ -9834,15 +10364,15 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
       await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steam_id]);
       player.rows.push({ balance: 0 });
     }
+    ensureBalanceReserve(player.rows[0].balance, amount);
     const newBalance = parseFloat(player.rows[0].balance) - amount;
-    if (newBalance < 0) throw new Error('Insufficient balance');
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, -amount, reason || 'admin_deduct']);
     await client.query('COMMIT');
     res.json({ success: true, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (err.message === 'Insufficient balance') return res.status(400).json({ error: 'Insufficient balance' });
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     res.status(500).json({ error: 'Failed to deduct balance' });
   } finally {
     client.release();

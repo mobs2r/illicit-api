@@ -4780,16 +4780,17 @@
     }
 
     .crash-stage {
+      --crash-felt: #07131D;
       position: relative;
       height: 260px;
       overflow: hidden;
       border: 1px solid #24384A;
       border-radius: 12px;
       background:
-        linear-gradient(180deg, rgba(75, 113, 143, .12), rgba(0, 0, 0, .18)),
-        repeating-linear-gradient(0deg, rgba(180, 220, 255, .12) 0 1px, transparent 1px 29px),
-        repeating-linear-gradient(90deg, rgba(180, 220, 255, .08) 0 1px, transparent 1px 64px),
-        #07131D;
+        linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .18)),
+        repeating-linear-gradient(0deg, rgba(210, 235, 255, .13) 0 1px, transparent 1px 29px),
+        repeating-linear-gradient(90deg, rgba(210, 235, 255, .09) 0 1px, transparent 1px 64px),
+        var(--crash-felt);
       margin-top: 10px;
     }
 
@@ -4815,17 +4816,7 @@
     }
 
     .crash-line {
-      position: absolute;
-      left: 72px;
-      bottom: 38px;
-      width: 30%;
-      height: 4px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #FFFFFF, #FFD15A, #FF993A);
-      box-shadow: 0 0 18px rgba(255, 153, 58, .46);
-      transform-origin: left center;
-      transform: rotate(-24deg);
-      z-index: 2;
+      display: none;
     }
 
     .crash-rocket {
@@ -4846,18 +4837,25 @@
     }
 
     .crash-axis-labels {
-      bottom: 35px;
       color: #BFD3E2;
-      display: flex;
-      flex-direction: column;
       font-size: 11px;
       font-weight: 800;
-      gap: 28px;
+      inset: 0 auto 0 16px;
       left: 16px;
       opacity: .78;
+      overflow: hidden;
+      pointer-events: none;
       position: absolute;
-      top: 28px;
+      width: 46px;
       z-index: 1;
+    }
+
+    .crash-axis-labels span {
+      left: 0;
+      position: absolute;
+      transform: translateY(-50%);
+      transition: top .12s linear, opacity .12s linear;
+      white-space: nowrap;
     }
 
     .crash-stage-multiplier {
@@ -5016,9 +5014,13 @@
     .directory-widget[data-theme="light"] .clicker-meter,
     .directory-widget[data-theme="light"] .roulette-bet-terminal,
     .directory-widget[data-theme="light"] .pool-ball-tray,
-    .directory-widget[data-theme="light"] .adult-integration-card,
-    .directory-widget[data-theme="light"] .crash-stage {
+    .directory-widget[data-theme="light"] .adult-integration-card {
       background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .crash-stage {
       border-color: #A5D6A7;
       color: #1B5E20;
     }
@@ -6366,6 +6368,46 @@
       width: 100%;
     }
 
+    .scratcher-modal {
+      align-items: center;
+      background: rgba(0, 0, 0, .72);
+      display: flex;
+      inset: 0;
+      justify-content: center;
+      padding: 18px;
+      position: fixed;
+      z-index: 10050;
+    }
+
+    .scratcher-card {
+      background: #101010;
+      border: 1px solid #D00000;
+      border-radius: 8px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .82);
+      color: #FFF;
+      max-width: 320px;
+      padding: 14px;
+      width: min(100%, 320px);
+    }
+
+    .scratcher-grid {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 12px 0;
+    }
+
+    .scratcher-cell {
+      align-items: center;
+      aspect-ratio: 1;
+      background: linear-gradient(135deg, #2A0808, #090909);
+      border: 1px solid #660000;
+      border-radius: 6px;
+      display: flex;
+      font-size: 24px;
+      justify-content: center;
+    }
+
     .inventory-hover-preview {
       background: #080808;
       border: 1px solid #D00000;
@@ -7204,10 +7246,11 @@
     }
 
     #pachinkoPanel .pachinko-controls {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
+      display: flex;
+      flex-wrap: wrap;
       gap: 6px;
-      align-items: stretch;
+      align-items: center;
+      justify-content: center;
       margin-top: 8px;
     }
 
@@ -7254,26 +7297,45 @@
     #pachinkoPanel .pachinko-controls > .game-stat,
     #pachinkoPanel .pachinko-controls > .setting-input,
     #pachinkoPanel .pachinko-controls > .filter-select {
-      grid-column: span 2;
-      width: 100%;
-      min-width: 0;
+      box-sizing: border-box;
+      flex: 1 1 124px;
+      min-height: 30px;
+      min-width: 124px;
       justify-content: center;
+      max-width: 170px;
       text-align: center;
     }
 
+    #pachinkoPanel .pachinko-controls > .setting-input {
+      appearance: textfield;
+      -moz-appearance: textfield;
+      padding-inline: 12px;
+    }
+
+    #pachinkoPanel .pachinko-controls > .setting-input::-webkit-outer-spin-button,
+    #pachinkoPanel .pachinko-controls > .setting-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
     #pachinkoPanel .pachinko-controls > .omerta-btn {
-      grid-column: span 2;
-      width: 100%;
-      min-width: 0;
+      box-sizing: border-box;
+      flex: 1 1 124px;
+      min-height: 38px;
+      min-width: 124px;
+      max-width: 170px;
     }
 
     #pachinkoPanel .pachinko-controls > .pachinko-control-toggle {
       background: #0A0A0A;
       border: 1px solid #330000;
       border-radius: 20px;
-      grid-column: span 2;
+      box-sizing: border-box;
+      flex: 1 1 132px;
       justify-content: center;
-      min-width: 0;
+      min-height: 38px;
+      min-width: 132px;
+      max-width: 170px;
       padding: 5px 8px;
     }
 
@@ -7396,25 +7458,19 @@
       }
 
       #pachinkoPanel .pachinko-controls {
-        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        justify-content: flex-start;
       }
 
       #pachinkoPanel .pachinko-controls > .game-stat,
-      #pachinkoPanel .pachinko-controls > .filter-select {
-        grid-column: span 2;
+      #pachinkoPanel .pachinko-controls > .filter-select,
+      #pachinkoPanel .pachinko-controls > .setting-input,
+      #pachinkoPanel .pachinko-controls > .omerta-btn,
+      #pachinkoPanel .pachinko-controls > .pachinko-control-toggle {
+        flex: 1 1 calc(50% - 6px);
+        max-width: none;
+        min-width: 126px;
         min-height: 36px;
         font-size: 11px;
-      }
-
-      #pachinkoPanel .pachinko-controls > .setting-input {
-        grid-column: span 3;
-        min-height: 36px;
-      }
-
-      #pachinkoPanel .pachinko-controls > .omerta-btn {
-        grid-column: span 2;
-        min-height: 40px;
-        font-size: 12px;
       }
 
       #pachinkoPanel .pachinko-cosmetic-controls {
@@ -7833,7 +7889,7 @@
                   <div class="game-stat">Drops: <span id="pachinkoBallsDropped">0</span></div>
                   <div class="game-stat">Paid: <span id="pachinkoScore">0</span></div>
                   <div class="game-stat">Bank: <span id="pachinkoBalance">0</span></div>
-                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.001" step="0.001" value="10" placeholder="Bet">
+                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="Bet">
                   <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
                   <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
                   <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
@@ -7856,8 +7912,8 @@
                 </div>
                 <div class="game-controls">
                   <label class="game-stat" for="rouletteBetSlider">Bet</label>
-                  <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.001" max="1000" step="0.001" value="25">
-                  <input type="number" id="rouletteBetAmount" class="setting-input" min="0.001" step="0.001" value="25" placeholder="Bet">
+                  <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
+                  <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="Bet">
                   <div class="game-stat" id="rouletteSelectedBet">Pick a number or bet zone</div>
                 </div>
                 <div class="pool-status" id="rouletteStatus">Live table opens a 20 second betting window after every
@@ -7904,7 +7960,7 @@
                     <option value="hard">Bot: Hard</option>
                   </select>
                   <button type="button" class="omerta-btn" id="poolBotMode">Bot Match</button>
-                  <input type="number" id="poolWagerAmount" class="setting-input" min="0.001" step="0.001" value="50" placeholder="Wager">
+                  <input type="number" id="poolWagerAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="50" placeholder="Wager">
                   <button type="button" class="omerta-btn" id="poolCreateLobby">Wager Lobby</button>
                   <button type="button" class="omerta-btn" id="poolBrowseLobbies">Browse Lobbies</button>
                   <button type="button" class="omerta-btn" id="poolQuitMatch">Quit Match</button>
@@ -7921,13 +7977,13 @@
                   <div class="game-stat">Bank: <span id="crashBalance">0</span></div>
                   <div class="game-stat">Multiplier: <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last: <span id="crashLast">--</span></div>
-                  <input type="number" id="crashBetAmount" class="setting-input" min="0.001" step="0.001" value="25" placeholder="Bet">
+                  <input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="Bet">
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Place Bet</button>
                   <button type="button" class="omerta-btn" id="crashCashout">Cash Out</button>
                 </div>
                 <div class="crash-stage">
                   <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
-                  <div class="crash-axis-labels" aria-hidden="true"><span>3.0x</span><span>2.0x</span><span>1.5x</span><span>1.0x</span></div>
+                  <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
                   <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
                   <div class="crash-line" id="crashLine"></div>
                   <div class="crash-rocket" id="crashRocket">&#129408;</div>
@@ -9490,6 +9546,7 @@
                   <div class="global-economy-stat" style="color: #FFD700;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
                   <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
                   <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
+                  <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
                   <div class="global-economy-stat" style="color: #FFAAAA;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
                 </div>
               </div>
@@ -9594,7 +9651,7 @@
                     </div>
                     <div class="auction-form">
                       <label class="market-field"><span>Item</span><select id="auctionItemSelect" class="filter-select"></select></label>
-                      <label class="market-field market-price-field"><span>Ask</span><input type="number" id="auctionPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Price"></label>
+                      <label class="market-field market-price-field"><span>Ask</span><input type="number" id="auctionPriceInput" class="setting-input" min="0.1" step="0.1" placeholder="Price"></label>
                       <button type="button" class="omerta-btn" id="auctionListBtn">List</button>
                     </div>
                   </section>
@@ -9607,7 +9664,7 @@
                     </div>
                     <div class="auction-form">
                       <label class="market-field"><span>Item</span><select id="buyOrderItemSelect" class="filter-select"></select></label>
-                      <label class="market-field market-price-field"><span>Bid</span><input type="number" id="buyOrderPriceInput" class="setting-input" min="0.001" step="0.001" placeholder="Offer"></label>
+                      <label class="market-field market-price-field"><span>Bid</span><input type="number" id="buyOrderPriceInput" class="setting-input" min="0.1" step="0.1" placeholder="Offer"></label>
                       <button type="button" class="omerta-btn" id="buyOrderBtn">Order</button>
                     </div>
                   </section>
@@ -9837,7 +9894,7 @@
     <div class="send-panel">
       <div class="send-header">Send Coins</div>
       <input type="text" id="recipientSteamId" class="send-input" placeholder="Recipient username" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <input type="number" id="sendAmountInput" class="send-input" placeholder="Amount" min="0.001" step="0.001">
+      <input type="number" id="sendAmountInput" class="send-input" placeholder="Amount" min="0.1" step="0.1">
       <button id="sendCoinsModalBtn" class="send-btn">Send</button>
       <button id="closeSendModal" class="send-close">Cancel</button>
     </div>
@@ -11258,6 +11315,20 @@
       return String(value || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     }
 
+    const ECONOMY_MIN_AMOUNT = 0.1;
+    const GAME_MAX_BET = 5000;
+    const LOTTERY_TICKET_PRICE = 10;
+
+    function parseCoinInput(value, { minimum = ECONOMY_MIN_AMOUNT, maximum = 1000000 } = {}) {
+      const amount = Number(Number(value).toFixed(3));
+      if (!Number.isFinite(amount) || amount < minimum || amount > maximum) return null;
+      return amount;
+    }
+
+    function hasSpendableBalance(amount) {
+      return getPachinkoBalance() - Number(amount || 0) >= ECONOMY_MIN_AMOUNT;
+    }
+
     const BALL_CATALOG = [
       { id: 'clash', name: 'Clash Ball', type: 'ball', price: 0, color: '#FFD700', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
       { id: 'defaultCueBall', name: 'Classic Cue Ball', type: 'cue_ball', price: 0, color: '#F7F4EA', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
@@ -11367,6 +11438,18 @@
       { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+      { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
+      { id: 'dailyScratcher', name: 'Daily Scratcher', type: 'scratcher', price: 25, color: '#F59E0B', symbol: '\u{1F39F}', rarity: 'Common', dailyShopOnly: true },
+      { id: 'nightlyScratcher', name: 'Nightly Scratcher', type: 'scratcher', price: 35, color: '#7C3AED', symbol: '\u{1F319}', rarity: 'Uncommon', nightShopOnly: true },
+      { id: 'canadaDayScratcher', name: 'Canada Day Scratcher', type: 'scratcher', price: 50, color: '#EF4444', symbol: '\u{1F341}', rarity: 'Rare', eventShopOnly: 'canada_day' },
+      { id: 'independenceDayScratcher', name: 'Independence Day Scratcher', type: 'scratcher', price: 50, color: '#2563EB', symbol: '\u{1F386}', rarity: 'Rare', eventShopOnly: 'independence_day' },
+      { id: 'stPatricksScratcher', name: "St. Patrick's Scratcher", type: 'scratcher', price: 45, color: '#16A34A', symbol: '\u{1F340}', rarity: 'Rare', eventShopOnly: 'st_patricks' },
+      { id: 'easterScratcher', name: 'Easter Scratcher', type: 'scratcher', price: 45, color: '#F9A8D4', symbol: '\u{1F95A}', rarity: 'Rare', eventShopOnly: 'easter' },
+      { id: 'christmasScratcher', name: 'Christmas Scratcher', type: 'scratcher', price: 75, color: '#DC2626', symbol: '\u{1F384}', rarity: 'Epic', eventShopOnly: 'christmas' },
+      { id: 'newYearsScratcher', name: 'New Years Scratcher', type: 'scratcher', price: 75, color: '#FACC15', symbol: '\u{1F386}', rarity: 'Epic', eventShopOnly: 'new_years' },
+      { id: 'birthdayScratcher', name: 'Birthday Scratcher', type: 'scratcher', price: 60, color: '#FB7185', symbol: '\u{1F382}', rarity: 'Rare', eventShopOnly: 'birthday' },
+      { id: 'valentinesScratcher', name: "Valentine's Scratcher", type: 'scratcher', price: 45, color: '#F43F5E', symbol: '\u{1F48C}', rarity: 'Rare', eventShopOnly: 'valentines' },
+      { id: 'halloweenScratcher', name: 'Halloween Scratcher', type: 'scratcher', price: 75, color: '#F97316', symbol: '\u{1F383}', rarity: 'Epic', eventShopOnly: 'halloween' },
       { id: 'eightball', name: '8 Ball', type: 'ball', price: 0, color: '#050505', symbol: '8', pool: true, rarity: 'Legendary', spinnerOnly: true },
       { id: 'eyeball', name: 'Iris Ball', type: 'ball', price: 0, color: '#FFFFFF', symbol: '', rarity: 'Mythical', spinnerOnly: true },
       { id: 'prismatic8', name: 'Prismatic 8 Ball', type: 'ball', price: 0, color: '#101010', symbol: '8', pool: true, rarity: 'Shiny', spinnerOnly: true, prismatic: true, animated: true },
@@ -11856,6 +11939,10 @@
       const defs = [];
       const hasZapMark = (item.symbol || '') === '\u26A1';
       const zapMark = (fill = '#D6A900', opacity = '.92') => `<g transform="translate(24 24) scale(.62) translate(-24 -24)"><path d="M25 8 14 26h8l-3 14 15-21h-8l4-11Z" fill="${fill}" opacity="${opacity}"/></g>`;
+      if (item.type === 'lottery_ticket' || item.type === 'scratcher') {
+        const ticketSymbol = symbol || '\u{1F39F}';
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ticket-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF7AD"/><stop offset=".52" stop-color="${color}"/><stop offset="1" stop-color="#7A1D1D"/></linearGradient><filter id="ticket-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M8 14a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4v-5a5 5 0 0 0 0-10Z" fill="url(#ticket-${id})" stroke="#2A0505" stroke-width="2"/><path d="M16 13v22" stroke="#2A0505" stroke-opacity=".42" stroke-dasharray="2 3"/><text x="28" y="30" text-anchor="middle" font-family="Questrial, Arial" font-size="16" font-weight="900" fill="#FFF" filter="url(#ticket-glow-${id})">${ticketSymbol}</text></svg>`;
+      }
       if (item.id === 'repairKit' || item.type === 'utility') {
         const utilitySymbol = symbol || '+';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="utility-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="#123A2D"/></linearGradient><linearGradient id="utility-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="utility-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#utility-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#utility-lid-${id})" stroke-width="4"/><text x="24" y="34" text-anchor="middle" font-family="Questrial, Arial" font-size="${utilitySymbol.length > 1 ? 10 : 19}" font-weight="900" fill="#F8FFFB" filter="url(#utility-glow-${id})">${utilitySymbol}</text><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
@@ -11953,7 +12040,7 @@
       if (item.category) return item.category;
       if (item.type === 'legacy_csgo') return 'Legacy CS:GO';
       if (item.type === 'gmod_item' || item.type === 'gmod_rarity') return 'Crab Quest (GMod)';
-      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility'].includes(item.type)) return 'Arcade';
+      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility', 'lottery_ticket', 'scratcher'].includes(item.type)) return 'Arcade';
       return 'Steam/Network';
     }
 
@@ -12180,17 +12267,60 @@
       return distance <= 0.75;
     }
 
+    function easterMonthDay(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31);
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return { month, day };
+    }
+
     function shopEventState(now = new Date()) {
       const parts = reginaNowParts(now);
       const halloweenWeek = parts.month === 10 && parts.day >= 25 && parts.day <= 31;
       const halloweenDay = parts.month === 10 && parts.day === 31;
+      const easter = easterMonthDay(parts.year);
       const fullMoon = isApproxFullMoonDate(parts);
       return {
         fullMoon,
         halloweenWeek,
         halloweenDay,
+        canadaDay: parts.month === 7 && parts.day === 1,
+        independenceDay: parts.month === 7 && parts.day === 4,
+        stPatricks: parts.month === 3 && parts.day === 17,
+        easterDay: parts.month === easter.month && parts.day === easter.day,
+        christmasDay: parts.month === 12 && parts.day >= 24 && parts.day <= 26,
+        newYears: (parts.month === 12 && parts.day === 31) || (parts.month === 1 && parts.day === 1),
+        birthday: parts.month === 6 && parts.day === 18,
+        valentines: parts.month === 2 && parts.day === 14,
         fullMoonEvent: fullMoon || halloweenWeek
       };
+    }
+
+    function isShopEventItemActive(item, events = shopEventState()) {
+      const key = item?.eventShopOnly;
+      if (!key) return true;
+      return {
+        canada_day: events.canadaDay,
+        independence_day: events.independenceDay,
+        st_patricks: events.stPatricks,
+        easter: events.easterDay,
+        christmas: events.christmasDay,
+        new_years: events.newYears,
+        birthday: events.birthday,
+        valentines: events.valentines,
+        halloween: events.halloweenWeek || events.halloweenDay
+      }[key] === true;
     }
 
     function shopRotation(now = new Date()) {
@@ -12238,6 +12368,16 @@
       };
     }
 
+    function pickShopItems(pool, seed, limit, pinnedPool = []) {
+      const poolIds = new Set(pool.map(item => item.id));
+      const pinned = pinnedPool.filter(item => poolIds.has(item.id));
+      const pinnedIds = new Set(pinned.map(item => item.id));
+      return [
+        ...pinned,
+        ...seededShuffle(pool.filter(item => !pinnedIds.has(item.id)), seed)
+      ].slice(0, limit).map(shopMarketSnapshot);
+    }
+
     function formatMarketCountdown(target) {
       const ms = Math.max(0, target.getTime() - Date.now());
       const totalSeconds = Math.floor(ms / 1000);
@@ -12253,25 +12393,29 @@
         isStoreVisibleItem(item)
         && !isCryptoDonationItem(item)
         && item.price > 0
-        && item.marketable !== false
-        && item.tradable !== false;
-      const dailyPool = BALL_CATALOG.filter(item =>
+        && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
+        && isShopEventItemActive(item, rotation);
+      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'lottery_ticket', 'scratcher'].includes(item.type));
+      const dailyPool = shopPool.filter(item =>
         canSell(item)
+        && item.nightShopOnly !== true
         && !item.nightOnly
         && !isNightShopItem(item)
-        && !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity)
+        && (item.type === 'scratcher' || !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity))
       );
-      const nightlySpecialPool = BALL_CATALOG.filter(item => canSell(item) && isNightShopItem(item));
-      const nightlyGeneralPool = dailyPool.filter(item => !nightlySpecialPool.some(special => special.id === item.id));
+      const nightlySpecialPool = shopPool.filter(item => canSell(item) && isNightShopItem(item));
+      const nightlyGeneralPool = dailyPool.filter(item => item.dailyShopOnly !== true && !nightlySpecialPool.some(special => special.id === item.id));
       const nightlyPool = [...nightlySpecialPool, ...nightlyGeneralPool];
       const weeklyPool = dailyPool.filter(item => !item.nightOnly && !isNightShopItem(item));
+      const alwaysShopPool = shopPool.filter(item => canSell(item) && item.alwaysShop === true);
       const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
       const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
       const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
-      const daily = seededShuffle(dailyPool, dailySeed).slice(0, 8).map(shopMarketSnapshot);
-      const nightly = seededShuffle(nightlyPool.filter(item => !daily.some(active => active.id === item.id)), nightlySeed).slice(0, 10).map(shopMarketSnapshot);
+      const daily = pickShopItems(dailyPool, dailySeed, 8, alwaysShopPool);
+      const dailyIds = new Set(daily.map(item => item.id));
+      const nightly = pickShopItems(nightlyPool.filter(item => !dailyIds.has(item.id) || item.alwaysShop === true), nightlySeed, 10, alwaysShopPool);
       const reserved = new Set([...daily, ...nightly].map(item => item.id));
-      const weekly = seededShuffle(weeklyPool.filter(item => !reserved.has(item.id)), weeklySeed).slice(0, 8).map(shopMarketSnapshot);
+      const weekly = pickShopItems(weeklyPool.filter(item => !reserved.has(item.id)), weeklySeed, 8);
       const featured = rotation.mode === 'nightly' ? nightly : daily;
       return {
         ...rotation,
@@ -13079,31 +13223,37 @@
       grid.innerHTML = inventory.map(entry => {
         const item = getCatalogItem(entry.id);
         const availableQty = availableInventoryQuantity(item.id);
+        const consumableType = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
         const poolCompatibleBall = item.type === 'cue_ball';
         const betEquipped = betCompatible && equippedBall === item.id;
         const poolEquipped = poolCompatibleBall && equippedCueBall === item.id;
-        const equipped = item.type === 'utility' ? false
+        const equipped = consumableType ? false
           : item.type === 'trail' ? equippedTrail === item.id
           : item.type === 'cue' ? equippedCue === item.id
           : item.type === 'felt' ? equippedFelt === item.id
           : betEquipped || poolEquipped;
-        const wearClass = item.locked ? 'default' : item.type === 'utility' ? 'none' : entry.wearClass || 'vintage';
+        const wearClass = item.locked ? 'default' : consumableType ? 'none' : entry.wearClass || 'vintage';
         const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
         const repairable = entry.status === 'active' && isStandardWearQuality(entry.quality) && wearClass === 'wear' && wearFloat >= 1;
         const broken = repairable;
-        const condition = item.type === 'utility' ? 'Consumable' : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
+        const condition = item.type === 'scratcher' ? 'Unopened'
+          : item.type === 'lottery_ticket' ? 'Ticket'
+          : item.type === 'utility' ? 'Consumable'
+          : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
         const pattern = paintPatternLabel(item, entry);
         const disabled = broken || (availableQty <= 0 && !item.locked) ? 'disabled' : '';
-        const standardEquip = item.type === 'utility' || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
+        const standardEquip = consumableType || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
         const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}" ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
         const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
         const utilityUse = item.type === 'utility' && item.profileUtility === true
           ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}">Use</button>`
+          : item.type === 'scratcher'
+            ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Open</button>`
           : item.id === 'repairKit'
             ? '<div class="item-meta">Use repair kits from a broken item.</div>'
             : '';
-        const tradeEligible = entry.instanceId && entry.status === 'active' && !item.locked && item.type !== 'utility' && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableQty > 0;
+        const tradeEligible = entry.instanceId && entry.status === 'active' && !item.locked && !consumableType && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableQty > 0;
         const tradeSelected = tradeUpSelection.has(entry.instanceId);
         const menuKey = entry.instanceId || `default-${item.id}`;
         const menuOpen = openInventoryMenuInstance === menuKey;
@@ -13121,7 +13271,7 @@
             <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
               ${utilityUse}${standardEquip}${betEquip}${poolEquip}
               ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Trade Up' : 'Trade Up Contract'}</button>` : ''}
-              ${!item.locked && item.type !== 'utility' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
+              ${!item.locked && item.type !== 'utility' && item.type !== 'lottery_ticket' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
               ${feltPreviewActions}
               ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item)}</button>` : ''}
               ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use Kit (${repairKitCount})</button>` : ''}
@@ -13159,10 +13309,64 @@
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
+      grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
       installInventoryInspector();
       updateTradeUpBar();
       renderPachinkoPicker();
       renderPoolTable();
+    }
+
+    function showScratcherReveal(item, data = {}) {
+      document.querySelector('.scratcher-modal')?.remove();
+      const prize = data.prize || {};
+      const prizeText = prize.type === 'coins'
+        ? `Won ${Number(prize.amount || 0).toFixed(3)} coins`
+        : prize.type === 'item'
+          ? `Won ${getCatalogItem(prize.itemId).name}`
+          : 'No prize this time';
+      const modal = document.createElement('div');
+      modal.className = 'scratcher-modal';
+      modal.innerHTML = `<div class="scratcher-card">
+        <div class="shop-section-title">${escapeHtml(item.name)}</div>
+        <div class="item-meta">${escapeHtml(prizeText)}</div>
+        <div class="scratcher-grid">${(data.symbols || []).slice(0, 9).map(symbol => `<div class="scratcher-cell">${escapeHtml(symbol)}</div>`).join('')}</div>
+        <button type="button" class="omerta-btn" data-close-scratcher>Close</button>
+      </div>`;
+      modal.addEventListener('click', event => {
+        if (event.target === modal || event.target.closest('[data-close-scratcher]')) modal.remove();
+      });
+      document.body.appendChild(modal);
+    }
+
+    async function openInventoryScratcher(itemId, instanceId = null) {
+      if (!requireSignedIn('Scratchers')) return;
+      const liveSession = getActiveArcadeSession();
+      if (liveSession) return showToast(`${liveSession.label} is live. Open scratchers after it finishes.`, 'warning');
+      const item = getCatalogItem(itemId);
+      if (item.type !== 'scratcher') return showToast('That item is not a scratcher.', 'warning');
+      if (!confirm(`${item.name} will be consumed when opened. Continue?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/inventory/use`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ itemId, instanceId: instanceId || null })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Scratcher failed');
+        if (Number.isFinite(Number(data.new_balance))) {
+          setPachinkoBalance(Number(data.new_balance));
+          if (currentUser) currentUser.balance = Number(data.new_balance);
+        }
+        await refreshServerInventory({ force: true });
+        renderAuction();
+        showScratcherReveal(item, data);
+        const prize = data.prize || {};
+        if (prize.type === 'coins') showToast(`${item.name}: won ${Number(prize.amount || 0).toFixed(3)} coins.`, 'success');
+        else if (prize.type === 'item') showToast(`${item.name}: won ${getCatalogItem(prize.itemId).name}.`, 'success');
+        else showToast(`${item.name}: no prize this time.`, 'warning');
+      } catch (err) {
+        showToast(err.message || 'Could not open scratcher.', 'warning');
+      }
     }
 
     async function useInventoryUtility(itemId) {
@@ -13249,8 +13453,8 @@
     async function buyMarketItem(id) {
       if (!requireSignedIn('the Market')) return;
       const item = getCatalogItem(id);
-      if (getPachinkoBalance() < item.price) {
-        showToast('Not enough balance. Use Daily Spin or Clicker to earn coins.', 'warning');
+      if (getPachinkoBalance() < item.price || !hasSpendableBalance(item.price)) {
+        showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after buying.`, 'warning');
         return;
       }
       let purchasedInstance = null;
@@ -13268,6 +13472,12 @@
           if (Number.isFinite(Number(data.new_balance))) {
             setPachinkoBalance(Number(data.new_balance));
             if (currentUser) currentUser.balance = Number(data.new_balance);
+          }
+          if (data.lottery) {
+            showToast(`Lottery ticket bought: ${(data.lottery.numbers || []).join(', ')}.`, 'success');
+            updateStatusBar();
+            renderMarket();
+            return;
           }
           await refreshServerInventory();
         }
@@ -13411,7 +13621,7 @@
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
 
     function isAuctionableItem(item) {
-      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type);
+      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher'].includes(item.type);
     }
 
     function auctionRecordId(prefix) {
@@ -13772,8 +13982,8 @@
       const selectedInstance = document.getElementById('auctionItemSelect')?.value;
       const selectedEntry = getLocalInventory().find(entry => entry.instanceId === selectedInstance) || getLocalInventory().find(entry => entry.id === selectedInstance);
       const itemId = selectedEntry?.id;
-      const price = Number(Number(document.getElementById('auctionPriceInput')?.value || '0').toFixed(3));
-      if (!itemId || price <= 0) return showToast('Enter an item and price.', 'warning');
+      const price = parseCoinInput(document.getElementById('auctionPriceInput')?.value);
+      if (!itemId || price === null) return showToast(`Enter an item and a price of at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
       const item = getCatalogItem(itemId);
       if (!isAuctionableItem(item)) return showToast('That item cannot be listed.', 'warning');
       if (availableInventoryQuantity(itemId) <= 0) return showToast('No unlocked copy available. Cancel an existing listing first.', 'warning');
@@ -13806,9 +14016,9 @@
     async function createBuyOrder() {
       if (!requireSignedIn('the Market')) return;
       const itemId = document.getElementById('buyOrderItemSelect')?.value;
-      const price = Number(Number(document.getElementById('buyOrderPriceInput')?.value || '0').toFixed(3));
-      if (!itemId || price <= 0) return showToast('Enter an item and offer.', 'warning');
-      if (price > getPachinkoBalance()) return showToast('Buy order must be backed by your wallet balance.', 'warning');
+      const price = parseCoinInput(document.getElementById('buyOrderPriceInput')?.value);
+      if (!itemId || price === null) return showToast(`Enter an item and an offer of at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
+      if (price > getPachinkoBalance() || !hasSpendableBalance(price)) return showToast(`Buy order must be backed while keeping ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins in your wallet.`, 'warning');
       selectedAuctionItem = itemId;
       if (currentUser) {
         const token = getSessionToken();
@@ -15499,11 +15709,13 @@
           const b1El = document.getElementById('globalB1CountInside');
           const mintedEl = document.getElementById('globalMintedInside');
           const donationEl = document.getElementById('globalDonationInside');
+          const lotteryEl = document.getElementById('globalLotteryInside');
           const uidEl = document.getElementById('globalUidInside');
           if (coinEl) coinEl.innerText = (Number(stats.total_coins) || 0).toFixed(3);
           if (b1El) b1El.innerText = stats.total_b1 || 0;
           if (mintedEl) mintedEl.innerText = stats.total_items_minted || 0;
           if (donationEl) donationEl.innerText = (Number(stats.total_donations) || 0).toFixed(3);
+          if (lotteryEl) lotteryEl.innerText = (Number(stats.total_lottery) || 0).toFixed(3);
           if (uidEl) uidEl.innerText = stats.total_users || 0;
         }
 
@@ -15642,9 +15854,13 @@
 
     safeOn(sendCoinsBtn, 'click', async () => {
       const recipient = document.getElementById('recipientSteamId').value.trim();
-      const amount = parseFloat(document.getElementById('sendAmountInput').value);
-      if (!recipient || isNaN(amount) || amount <= 0) {
-        showToast('Enter a valid recipient and amount.', 'warning');
+      const amount = parseCoinInput(document.getElementById('sendAmountInput').value);
+      if (!recipient || amount === null) {
+        showToast(`Enter a recipient and at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
+        return;
+      }
+      if (!hasSpendableBalance(amount)) {
+        showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after sending.`, 'warning');
         return;
       }
       const selfUsernames = [currentUser?.profileUsername, currentUser?.loginUsername, currentUser?.username]
@@ -17174,12 +17390,14 @@
       initPachinko();
       stopPachinkoAutoDrop(false);
       const total = Math.max(1, Math.min(25, parseInt(document.getElementById('pachinkoAutoCount')?.value || '1', 10)));
-      const bet = Math.max(0.001, Number(Number(document.getElementById('pachinkoBetAmount')?.value || '0.001').toFixed(3)));
+      const bet = parseCoinInput(document.getElementById('pachinkoBetAmount')?.value, { maximum: GAME_MAX_BET });
+      if (bet === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       selectedPachinkoBall = getEquippedBallId();
       pachinkoTrail = getEquippedTrailName();
       const totalCost = Number((bet * total).toFixed(3));
+      if (totalCost > GAME_MAX_BET) return showToast(`Bundle total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       const balance = getPachinkoBalance();
-      if (balance < totalCost) return showToast('Not enough balance for that bundle.', 'warning');
+      if (balance < totalCost || !hasSpendableBalance(totalCost)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
       if (!serverMode) setPachinkoBalance(balance - totalCost);
       const clientIds = dropPachinko(total, bet, { serverMode });
@@ -17204,12 +17422,13 @@
     function dropSinglePachinkoBall() {
       if (!requireSignedIn('Pachinko')) return;
       initPachinko();
-      const bet = Math.max(0.001, Number(Number(document.getElementById('pachinkoBetAmount')?.value || '0.001').toFixed(3)));
+      const bet = parseCoinInput(document.getElementById('pachinkoBetAmount')?.value, { maximum: GAME_MAX_BET });
+      if (bet === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       selectedPachinkoBall = getEquippedBallId();
       pachinkoTrail = getEquippedTrailName();
       const balance = getPachinkoBalance();
-      if (balance < bet) {
-        showToast('Not enough balance for that bet.', 'warning');
+      if (balance < bet || !hasSpendableBalance(bet)) {
+        showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
         return;
       }
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
@@ -17341,13 +17560,8 @@
         ctx.lineWidth = positiveEdge || isNegative || isReverse ? 1.5 : 1;
         ctx.strokeRect(x, y, w, slotHeight);
         ctx.fillStyle = isReverse ? (lightTheme ? '#5C3A00' : '#FFE9A8') : isNegative ? palette.negText : palette.posText;
-        ctx.font = 'bold 10px Arial';
-        ctx.fillText(isReverse ? 'REVERSE' : pachinkoMultiplierLabel(value), x + w / 2, y + 18);
-        if (isNegative || isReverse) {
-          ctx.fillStyle = isReverse ? (lightTheme ? '#7B4F00' : '#FFD15A') : palette.lossText;
-          ctx.font = 'bold 8px Arial';
-          ctx.fillText(isReverse ? 'NO PAY' : 'LOSS', x + w / 2, y + 31);
-        }
+        ctx.font = isReverse ? 'bold 18px Arial' : 'bold 10px Arial';
+        ctx.fillText(isReverse ? '\u21BA' : pachinkoMultiplierLabel(value), x + w / 2, y + (isReverse ? 24 : 22));
       }
       pachinkoStaticCanvas = board;
       pachinkoStaticSignature = signature;
@@ -18077,7 +18291,11 @@
     function placeRouletteBet(kind, value) {
       if (!requireSignedIn('Roulette')) return;
       connectPachinkoSync();
-      const amount = Math.max(0.001, Number(Number(document.getElementById('rouletteBetAmount')?.value || '0.001').toFixed(3)));
+      const amount = parseCoinInput(document.getElementById('rouletteBetAmount')?.value, { maximum: GAME_MAX_BET });
+      if (amount === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
+      if (!hasSpendableBalance(amount)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
+      const currentSpinTotal = rouletteSelectedBets.reduce((sum, bet) => sum + (Number(bet.amount) || 0), 0);
+      if (currentSpinTotal + amount > GAME_MAX_BET) return showToast(`Roulette spin total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       const cleanValue = kind === 'number' ? Math.max(0, Math.min(36, parseInt(value, 10))) : undefined;
       rouletteSelectedBets.push({ kind, value: cleanValue, amount });
       const selected = document.getElementById('rouletteSelectedBet');
@@ -18585,8 +18803,9 @@
 
     async function startPoolWagerLobby() {
       if (!requireSignedIn('Pool')) return;
-      const wager = Math.max(0.001, Number(Number(document.getElementById('poolWagerAmount')?.value || 0.001).toFixed(3)));
-      if (getPachinkoBalance() < wager) return showToast(`Wager lobby costs ${wager} coins.`, 'warning');
+      const wager = parseCoinInput(document.getElementById('poolWagerAmount')?.value, { maximum: GAME_MAX_BET });
+      if (wager === null) return showToast(`Wager must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
+      if (getPachinkoBalance() < wager || !hasSpendableBalance(wager)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after creating a wager lobby.`, 'warning');
       try {
         await persistCoinSpend(wager, 'pool_wager_entry');
       } catch (err) {
@@ -19443,6 +19662,74 @@
       if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
     }
 
+    function getCrashAxisStep(value) {
+      const safeValue = Math.max(1, Number(value) || 1);
+      if (safeValue <= 5) return 0.5;
+      if (safeValue <= 12) return 1;
+      if (safeValue <= 30) return 2;
+      if (safeValue <= 80) return 5;
+      if (safeValue <= 200) return 10;
+      return Math.max(10, Math.ceil(safeValue / 100) * 10);
+    }
+
+    function getCrashAxisWindow(multiplier) {
+      const safeMultiplier = Math.max(1, Number(multiplier) || 1);
+      if (safeMultiplier <= 2.85) return { min: 1, max: 3, step: 0.5 };
+      const step = getCrashAxisStep(safeMultiplier);
+      const max = Math.max(3, Math.ceil((safeMultiplier + step * 1.5) / step) * step);
+      const min = Math.max(1, max - step * 6);
+      return { min, max, step };
+    }
+
+    function getCrashMultiplierProgress(multiplier, axisWindow = getCrashAxisWindow(multiplier)) {
+      const safeMultiplier = Math.max(1, Number(multiplier) || 1);
+      const min = Math.max(1, Number(axisWindow.min) || 1);
+      const max = Math.max(min + 0.001, Number(axisWindow.max) || 3);
+      const progress = (Math.log(safeMultiplier) - Math.log(min)) / (Math.log(max) - Math.log(min));
+      return Math.max(0, Math.min(1, progress));
+    }
+
+    function formatCrashAxisLabel(value) {
+      const rounded = Math.abs(value - Math.round(value)) < 0.001 ? Math.round(value) : value;
+      return `${Number(rounded).toFixed(Number.isInteger(rounded) ? 0 : 1)}x`;
+    }
+
+    function updateCrashAxisLabels(multiplier) {
+      const labels = document.getElementById('crashAxisLabels');
+      const stage = document.querySelector('.crash-stage');
+      if (!labels || !stage) return;
+      const rect = stage.getBoundingClientRect();
+      const height = rect.height || 260;
+      const axisWindow = getCrashAxisWindow(multiplier);
+      const first = Math.ceil(axisWindow.min / axisWindow.step) * axisWindow.step;
+      const values = [];
+      for (let value = first; value <= axisWindow.max + axisWindow.step / 2; value += axisWindow.step) {
+        const normalized = Math.round(value * 1000) / 1000;
+        if (normalized >= axisWindow.min - 0.001) values.push(normalized);
+      }
+      labels.innerHTML = values
+        .map(value => {
+          const progress = getCrashMultiplierProgress(value, axisWindow);
+          const y = height - (44 + Math.pow(progress, 0.76) * 168) - 22;
+          return `<span style="top:${Math.max(16, Math.min(height - 26, y)).toFixed(1)}px">${formatCrashAxisLabel(value)}</span>`;
+        })
+        .reverse()
+        .join('');
+    }
+
+    function getCrashChartGeometry(rect, multiplier) {
+      const axisWindow = getCrashAxisWindow(multiplier);
+      const progress = getCrashMultiplierProgress(multiplier, axisWindow);
+      const leftPercent = 14 + progress * 75;
+      const bottom = 44 + Math.pow(progress, 0.76) * 168;
+      const start = rect ? { x: 72, y: rect.height - 38 } : null;
+      const center = rect ? {
+        x: (leftPercent / 100) * rect.width + 22,
+        y: rect.height - bottom - 22
+      } : null;
+      return { progress, leftPercent, bottom, start, center };
+    }
+
     function updateCrashUI() {
       const balance = document.getElementById('crashBalance');
       if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
@@ -19451,9 +19738,10 @@
       if (multiplier) multiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
       const stageMultiplier = document.getElementById('crashStageMultiplier');
       if (stageMultiplier) stageMultiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
-      const line = document.getElementById('crashLine');
       const rocket = document.getElementById('crashRocket');
       const stage = document.querySelector('.crash-stage');
+      if (stage) stage.style.setProperty('--crash-felt', getEquippedFeltColor());
+      updateCrashAxisLabels(currentMultiplier);
       const phase = crashState?.phase || 'betting';
       const mine = crashState?.mine || null;
       const placeBet = document.getElementById('crashPlaceBet');
@@ -19463,30 +19751,15 @@
         placeBet.textContent = mine?.status === 'active' ? 'Bet Placed' : 'Place Bet';
       }
       if (cashout) cashout.disabled = phase !== 'running' || mine?.status !== 'active';
-      const progress = Math.min(1, Math.log(Math.max(1, currentMultiplier)) / Math.log(7));
-      if (line) {
-        line.style.width = `${Math.max(18, 22 + progress * 68)}%`;
-        line.style.transform = `rotate(${-22 + progress * 8}deg)`;
-      }
       if (rocket) {
         const ballId = getEquippedBallId();
         if (rocket.getAttribute('data-ball-id') !== ballId) {
           rocket.setAttribute('data-ball-id', ballId);
           rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
         }
-        rocket.style.left = `${14 + progress * 75}%`;
-        rocket.style.bottom = `${44 + Math.pow(progress, 0.76) * 168}px`;
-        if (stage && phase === 'running') {
-          const rect = stage.getBoundingClientRect();
-          const point = {
-            x: (0.14 + progress * 0.75) * rect.width + 22,
-            y: rect.height - (44 + Math.pow(progress, 0.76) * 168) - 22
-          };
-          crashState.trail = crashState.trail || [];
-          const last = crashState.trail[0];
-          if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 4) crashState.trail.unshift(point);
-          crashState.trail = crashState.trail.slice(0, 34);
-        }
+        const geometry = getCrashChartGeometry(stage?.getBoundingClientRect(), currentMultiplier);
+        rocket.style.left = `${geometry.leftPercent}%`;
+        rocket.style.bottom = `${geometry.bottom}px`;
       }
       updateCrashStatusText();
       drawCrashTrail();
@@ -19533,40 +19806,35 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
-      const trail = crashState?.trail || [];
-      if (trail.length) {
-        const points = [...trail].reverse();
-        const start = { x: 72, y: rect.height - 38 };
-        const end = points[points.length - 1] || start;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(start.x, start.y);
-        points.forEach(point => ctx.lineTo(point.x, point.y));
-        ctx.lineTo(end.x, rect.height - 38);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(255, 157, 58, .28)';
-        ctx.fill();
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.shadowColor = 'rgba(255, 209, 90, .45)';
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.moveTo(start.x, start.y);
-        points.forEach(point => ctx.lineTo(point.x, point.y));
-        ctx.stroke();
-        ctx.restore();
-      }
-      const trailName = getEquippedTrailName();
-      if (!crashState?.trail?.length || trailName === 'none') return;
-      drawPachinkoTrail(ctx, { r: 12, trail: crashState.trail }, trailName);
+      const geometry = getCrashChartGeometry(rect, Number(crashState?.multiplier) || 1);
+      if (!geometry.start || !geometry.center) return;
+      const dx = geometry.center.x - geometry.start.x;
+      const dy = geometry.center.y - geometry.start.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const ballRadius = 21;
+      const end = {
+        x: geometry.center.x - (dx / length) * ballRadius,
+        y: geometry.center.y - (dy / length) * ballRadius
+      };
+      const gradient = ctx.createLinearGradient(geometry.start.x, geometry.start.y, end.x, end.y);
+      gradient.addColorStop(0, '#FFFFFF');
+      gradient.addColorStop(0.68, '#FFD15A');
+      gradient.addColorStop(1, '#FF993A');
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = 'rgba(255, 209, 90, .4)';
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = gradient;
+      ctx.beginPath();
+      ctx.moveTo(geometry.start.x, geometry.start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+      ctx.restore();
     }
 
     function applyCrashLiveState(data) {
-      const previousRound = crashState?.roundId;
-      const trail = previousRound && previousRound === data.roundId ? (crashState?.trail || []) : [];
-      crashState = { ...data, trail };
+      crashState = { ...data };
       const last = document.getElementById('crashLast');
       const lastCrash = Number(data.lastCrashPoint || (data.phase === 'crashed' ? data.crashPoint : 0));
       if (last && lastCrash) last.textContent = `${lastCrash.toFixed(2)}x`;
@@ -19577,8 +19845,9 @@
       if (!requireSignedIn('Crash')) return;
       if (crashState && crashState.phase !== 'betting') return showToast('Crash betting is closed for this round.', 'warning');
       if (crashState?.mine?.status === 'active') return showToast('You already bet this Crash round.', 'warning');
-      const bet = Math.max(0.001, Number(Number(document.getElementById('crashBetAmount')?.value || 0.001).toFixed(3)));
-      if (getPachinkoBalance() < bet) return showToast('Not enough coins for that Crash bet.', 'warning');
+      const bet = parseCoinInput(document.getElementById('crashBetAmount')?.value, { maximum: GAME_MAX_BET });
+      if (bet === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
+      if (getPachinkoBalance() < bet || !hasSpendableBalance(bet)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/game/crash/bet`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet })
@@ -19607,7 +19876,7 @@
             applyCrashLiveState(data);
             if (wasActive && data.mine?.status === 'crashed') showToast('Crash round lost.', 'warning');
           } else {
-            crashState = crashState || { phase: 'betting', multiplier: 1, trail: [] };
+            crashState = crashState || { phase: 'betting', multiplier: 1 };
             updateCrashUI();
           }
         } catch (err) {
@@ -19708,7 +19977,7 @@
       });
       document.getElementById('rouletteBetAmount')?.addEventListener('input', (e) => {
         const slider = document.getElementById('rouletteBetSlider');
-        if (slider) slider.value = String(Math.max(Number(slider.min) || 1, Math.min(Number(slider.max) || 1000, Number(e.target.value) || 1)));
+        if (slider) slider.value = String(Math.max(Number(slider.min) || ECONOMY_MIN_AMOUNT, Math.min(Number(slider.max) || GAME_MAX_BET, Number(e.target.value) || ECONOMY_MIN_AMOUNT)));
       });
       document.getElementById('clickerButton')?.addEventListener('click', clickCrab);
       document.getElementById('clickerClaim')?.addEventListener('click', claimClicker);

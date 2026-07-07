@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS players (
   pool_elo integer NOT NULL DEFAULT 1000,
   is_admin boolean NOT NULL DEFAULT false,
   vanity_slug text,
+  inactivity_tax_last_at timestamptz,
+  inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
+  inactivity_tax_days integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -345,8 +348,8 @@ CREATE TABLE IF NOT EXISTS user_achievements (
 CREATE TABLE IF NOT EXISTS lottery_draws (
   id bigserial PRIMARY KEY,
   name text NOT NULL DEFAULT 'Lottery',
-  ticket_price numeric(20,3) NOT NULL DEFAULT 1,
-  jackpot numeric(20,3) NOT NULL DEFAULT 0,
+  ticket_price numeric(20,3) NOT NULL DEFAULT 10,
+  jackpot numeric(20,3) NOT NULL DEFAULT 500,
   tickets_sold integer NOT NULL DEFAULT 0,
   status text NOT NULL DEFAULT 'active',
   draw_date timestamptz,
@@ -356,11 +359,45 @@ CREATE TABLE IF NOT EXISTS lottery_draws (
 
 CREATE TABLE IF NOT EXISTS lottery_tickets (
   id bigserial PRIMARY KEY,
-  draw_id bigint NOT NULL REFERENCES lottery_draws(id) ON DELETE CASCADE,
+  draw_id text NOT NULL,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
   purchased_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS lottery_contributions (
+  id bigserial PRIMARY KEY,
+  draw_id text,
+  steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  amount numeric(20,3) NOT NULL CHECK (amount > 0),
+  source text NOT NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE lottery_tickets
+  ADD COLUMN IF NOT EXISTS draw_id text,
+  ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now();
+
+ALTER TABLE lottery_contributions
+  ADD COLUMN IF NOT EXISTS draw_id text,
+  ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS amount numeric(20,3) NOT NULL DEFAULT 0.100,
+  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'economy_sink',
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
+ALTER TABLE lottery_draws
+  ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT 'Lottery',
+  ADD COLUMN IF NOT EXISTS ticket_price numeric(20,3) NOT NULL DEFAULT 10,
+  ADD COLUMN IF NOT EXISTS jackpot numeric(20,3) NOT NULL DEFAULT 500,
+  ADD COLUMN IF NOT EXISTS tickets_sold integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS draw_date timestamptz,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS tournaments (
   id bigserial PRIMARY KEY,
@@ -423,6 +460,7 @@ BEGIN
       ('user_daily_quests', 'steam_id'),
       ('user_achievements', 'steam_id'),
       ('lottery_tickets', 'steam_id'),
+      ('lottery_contributions', 'steam_id'),
       ('weekly_leaderboard', 'steam_id'),
       ('tournament_participants', 'steam_id'),
       ('locked_launch_configs', 'account_id'),
@@ -460,6 +498,9 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS password_hash text,
   ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
+  ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
+  ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS inactivity_tax_days integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS vanity_slug text,
   ADD COLUMN IF NOT EXISTS profile_bio text,
   ADD COLUMN IF NOT EXISTS profile_showcase_item text,
@@ -886,6 +927,21 @@ CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id
 
 CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id
   ON pool_matches(steam_id, created_at DESC);
+
+INSERT INTO lottery_draws (name, ticket_price, jackpot, draw_date, status)
+SELECT 'Community Lottery', 10, 500, NOW() + INTERVAL '7 days', 'active'
+WHERE NOT EXISTS (
+  SELECT 1 FROM lottery_draws WHERE status = 'active'
+);
+
+CREATE INDEX IF NOT EXISTS idx_lottery_draws_active
+  ON lottery_draws(status, draw_date);
+
+CREATE INDEX IF NOT EXISTS idx_lottery_tickets_draw
+  ON lottery_tickets(draw_id, purchased_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_lottery_contributions_draw
+  ON lottery_contributions(draw_id, created_at DESC);
 
 UPDATE players
 SET email_normalized = lower(email)
