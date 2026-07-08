@@ -87,7 +87,7 @@
     .directory-widget {
       background: #0A0A0A;
       width: 100%;
-      max-width: 900px;
+      max-width: 1240px;
       margin: 0 auto;
       border-radius: 25px 25px 15px 15px;
       box-shadow: 0 12px 34px rgba(255, 0, 0, 0.28), 0 0 0 1px rgba(255, 0, 0, 0.22) inset;
@@ -96,7 +96,7 @@
       display: flex;
       flex-direction: column;
       height: 90vh;
-      max-height: 700px;
+      max-height: 860px;
       position: relative;
     }
 
@@ -4257,12 +4257,12 @@
       border: 0;
       border-radius: 26px;
       position: relative;
-      width: min(100%, 860px);
+      width: min(100%, var(--arcade-stage-width));
       aspect-ratio: 2 / 1;
       box-shadow:
         inset 0 0 0 7px #160805,
-        inset 0 0 0 13px rgba(241, 189, 102, .5),
-        inset 0 0 0 31px rgba(28, 11, 6, .82),
+        inset 0 0 0 11px rgba(241, 189, 102, .5),
+        inset 0 0 0 25px rgba(28, 11, 6, .82),
         0 16px 30px rgba(0, 0, 0, 0.4);
       left: auto;
       margin: 8px auto 0;
@@ -4275,7 +4275,7 @@
     .pool-table::before {
       content: "";
       position: absolute;
-      inset: 43px 54px;
+      inset: 36px 45px;
       border: 1px solid rgba(255, 246, 203, 0.55);
       border-radius: 12px;
       pointer-events: none;
@@ -4288,8 +4288,8 @@
     .pool-table::after {
       content: "";
       position: absolute;
-      inset: 34px 42px;
-      border-radius: 16px;
+      inset: 28px 34px;
+      border-radius: 18px;
       background:
         repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,var(--felt-scratch)) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .12), transparent 20%),
@@ -4326,11 +4326,11 @@
       border: 1px solid rgba(218, 176, 92, 0.62);
       border-radius: 12px;
       overflow: hidden;
-      margin-top: 10px;
-      width: min(calc(100% + 56px), 900px);
+      margin: 10px auto 0;
+      width: min(100%, var(--arcade-stage-width));
       position: relative;
-      left: 50%;
-      transform: translateX(-50%);
+      left: auto;
+      transform: none;
       box-shadow:
         inset 0 0 0 5px #18110C,
         inset 0 0 0 8px rgba(218, 176, 92, 0.32),
@@ -4595,7 +4595,97 @@
       grid-template-columns: minmax(180px, 1fr) minmax(160px, .8fr);
       gap: 10px;
       align-items: stretch;
-      margin-top: 10px;
+      margin: 10px auto 0;
+      max-width: var(--arcade-stage-width);
+      min-height: 340px;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .clicker-stat-row {
+      justify-content: center;
+    }
+
+    .clicker-harbor-card {
+      background: linear-gradient(135deg, rgba(14, 116, 144, .24), rgba(127, 29, 29, .16)), #070707;
+      border: 1px solid #8B0000;
+      border-radius: 10px;
+      display: grid;
+      gap: 7px;
+      padding: 10px;
+    }
+
+    .clicker-harbor-card .item-name-small {
+      color: #FEE2E2;
+    }
+
+    .clicker-utility-strip {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      margin: 10px auto 0;
+      max-width: var(--arcade-stage-width);
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .clicker-utility-chip,
+    .clicker-upgrade-card {
+      background: #080808;
+      border: 1px solid #331111;
+      border-radius: 8px;
+      min-width: 0;
+      padding: 8px;
+    }
+
+    .clicker-upgrade-card {
+      display: grid;
+      gap: 7px;
+    }
+
+    .clicker-upgrade-card .item-name-small {
+      align-items: center;
+      display: flex;
+      gap: 6px;
+    }
+
+    .clicker-utility-chip .item-name-small {
+      align-items: center;
+      display: flex;
+      gap: 7px;
+    }
+
+    .clicker-utility-chip .ball-preview {
+      flex: 0 0 28px;
+      height: 28px;
+      margin: 0;
+      width: 28px;
+    }
+
+    .clicker-upgrade-icon {
+      align-items: center;
+      background: #2A0A0A;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFD700;
+      display: inline-flex;
+      flex: 0 0 26px;
+      font-size: 10px;
+      height: 26px;
+      justify-content: center;
+      width: 26px;
+    }
+
+    body.omerta-light-mode .clicker-harbor-card,
+    body.omerta-light-mode .clicker-utility-chip,
+    body.omerta-light-mode .clicker-upgrade-card {
+      background: #FFF;
+      border-color: #7DBF8A;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .clicker-upgrade-icon {
+      background: #E7F4EA;
+      border-color: #2F8F46;
+      color: #17652A;
     }
 
     .clicker-dashboard {
@@ -4653,18 +4743,19 @@
 
     .pool-pocket {
       position: absolute;
-      width: clamp(28px, 4.8vw, 40px);
-      height: clamp(28px, 4.8vw, 40px);
-      background: radial-gradient(circle at 44% 36%, #1D150F 0 14%, #050505 42% 70%, #000 72%);
+      width: clamp(34px, 5.4vw, 48px);
+      height: clamp(34px, 5.4vw, 48px);
+      background: radial-gradient(circle at 42% 32%, #2B2117 0 9%, #0A0705 32% 58%, #000 62% 100%);
       border-radius: 50%;
       z-index: 4;
       transform: translate(-50%, -50%);
-      border: 5px solid #24130C;
+      border: 6px solid #201008;
       box-shadow:
-        inset 0 0 12px rgba(0, 0, 0, 0.95),
-        0 0 0 4px rgba(76, 37, 18, 0.92),
-        0 0 0 6px rgba(218, 176, 92, 0.34),
-        0 3px 5px rgba(0, 0, 0, 0.4);
+        inset 0 7px 15px rgba(0, 0, 0, 0.98),
+        inset 0 -2px 4px rgba(255, 224, 142, .12),
+        0 0 0 3px rgba(76, 37, 18, 0.95),
+        0 0 0 5px rgba(218, 176, 92, 0.28),
+        0 4px 7px rgba(0, 0, 0, 0.46);
     }
 
     .pool-ball-tray {
@@ -4713,6 +4804,56 @@
       filter: grayscale(1) brightness(.34);
       opacity: .52;
       transform: scale(.88);
+    }
+
+    .minigolf-stage {
+      background:
+        radial-gradient(circle at 18% 16%, rgba(255, 246, 198, .11), transparent 26%),
+        linear-gradient(135deg, rgba(255, 255, 255, .035), rgba(0, 0, 0, .13)),
+        #070707;
+      border: 1px solid #8B0000;
+      border-radius: 14px;
+      margin: 10px auto 0;
+      max-width: var(--arcade-stage-width);
+      overflow: hidden;
+      position: relative;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .minigolf-stage canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+
+    .minigolf-tools {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px auto 0;
+      max-width: var(--arcade-stage-width);
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .minigolf-tool {
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      background: #090909;
+      color: #FFCCCC;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 800;
+      min-height: 28px;
+      padding: 5px 10px;
+      text-transform: uppercase;
+    }
+
+    .minigolf-tool.active {
+      background: #8B0000;
+      color: #FFFFFF;
+      box-shadow: 0 0 12px rgba(255, 0, 0, .22);
     }
 
     .roulette-bet-terminal {
@@ -4782,7 +4923,10 @@
     .crash-stage {
       --crash-felt: #07131D;
       position: relative;
-      height: 260px;
+      height: min(var(--arcade-stage-height), 52vh);
+      min-height: 340px;
+      max-width: var(--arcade-stage-width);
+      width: min(100%, var(--arcade-stage-width));
       overflow: hidden;
       border: 1px solid #24384A;
       border-radius: 12px;
@@ -4791,7 +4935,7 @@
         repeating-linear-gradient(0deg, rgba(210, 235, 255, .13) 0 1px, transparent 1px 29px),
         repeating-linear-gradient(90deg, rgba(210, 235, 255, .09) 0 1px, transparent 1px 64px),
         var(--crash-felt);
-      margin-top: 10px;
+      margin: 10px auto 0;
     }
 
     .crash-stage::after {
@@ -5829,13 +5973,13 @@
     }
 
     .directory-widget {
-      width: min(900px, calc(100vw - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
+      width: min(1240px, calc(100vw - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
       min-width: 0;
-      max-width: 900px;
-      height: min(988px, calc(100vh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
-      height: min(988px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
-      min-height: min(988px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
-      max-height: min(988px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad)))) !important;
+      max-width: 1240px;
+      height: min(860px, calc(100vh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
+      height: min(860px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
+      min-height: min(860px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad))));
+      max-height: min(860px, calc(100dvh - (var(--omerta-shell-pad) + var(--omerta-shell-pad)))) !important;
       flex: 0 1 auto;
       display: flex;
       flex-direction: column;
@@ -6857,18 +7001,18 @@
       .trade-contract-signature { grid-template-columns: 1fr; }
     }
 
-    .pool-table { left: auto; margin: 8px auto; max-width: 700px; transform: none; width: min(100%, 700px); }
+    .pool-table { left: auto; margin: 8px auto; max-width: var(--arcade-stage-width); transform: none; width: min(100%, var(--arcade-stage-width)); }
     .pool-table::after {
       background: repeating-linear-gradient(118deg, transparent 0 8px, rgba(255,255,255,.018) 8px 9px, transparent 9px 17px), radial-gradient(circle at 30% 18%, rgba(255,255,255,.1), transparent 28%), linear-gradient(17deg, rgba(0,0,0,.08), transparent 45%), var(--table-felt);
       box-shadow: inset 0 0 20px rgba(0,0,0,.72), 0 0 0 5px rgba(82,42,20,.95), 0 0 0 7px rgba(218,176,92,.4);
     }
     .pool-pocket { background: radial-gradient(circle at 44% 38%, #17100A 0 16%, #020202 40% 68%, #000 70%); box-shadow: inset 0 6px 8px #000, 0 0 0 4px rgba(45,22,9,.92), 0 2px 3px rgba(255,210,120,.32); }
-    .roulette-table { margin: 7px auto; max-width: 700px; width: 100%; }
+    .roulette-table { margin: 7px auto; max-width: var(--arcade-stage-width); width: 100%; }
     .roulette-table canvas { aspect-ratio: 15 / 7; display: block; height: auto; width: 100%; }
     .roulette-felt-mark { color: color-mix(in srgb, var(--roulette-felt, #0B6E35) 40%, white); font-size: 10px; font-weight: 800; letter-spacing: .12em; margin: 5px auto 0; opacity: .72; text-align: center; }
     .mines-grid { gap: 6px; margin: 8px auto; max-width: 520px; width: 100%; }
     .mines-tile { aspect-ratio: 1; min-height: 0; }
-    .pachinko-stage { max-width: 520px; width: min(100%, 520px); }
+    .pachinko-stage { max-width: var(--arcade-stage-width); width: min(100%, var(--arcade-stage-width)); }
     .pachinko-live-feed { margin-left: auto; margin-right: auto; max-width: 620px; }
     body.omerta-light-mode :is(.directory-widget,.tool-section,.profile-section,.modal-content,.send-panel,.age-panel) { background: #FFF; border-color: #2F8F46; }
     body.omerta-light-mode :is(.win-titlebar,.tool-header,.profile-header,.settings-header,.section-header) { background: linear-gradient(145deg, #2F8F46, #17652A); border-color: #17652A; color: #FFF; }
@@ -6961,17 +7105,19 @@
     }
 
     html:fullscreen .directory-widget {
-      height: min(700px, 100dvh);
+      height: min(860px, 100dvh);
       max-height: 100dvh !important;
     }
 
     .directory-widget {
-      width: min(900px, 100%);
+      --arcade-stage-width: 820px;
+      --arcade-stage-height: 460px;
+      width: min(1240px, 100%);
       min-width: 0;
-      max-width: 900px;
-      height: min(700px, 100%);
+      max-width: 1240px;
+      height: min(860px, 100%);
       min-height: 0;
-      max-height: 700px !important;
+      max-height: 860px !important;
       border-radius: 25px 25px 15px 15px;
     }
 
@@ -7059,6 +7205,8 @@
 
     @media (max-width: 700px) {
       .directory-widget {
+        --arcade-stage-width: 100%;
+        --arcade-stage-height: 300px;
         width: 100%;
         height: 100%;
         max-width: none;
@@ -7150,7 +7298,9 @@
       }
 
       .pool-table,
-      .roulette-table {
+      .roulette-table,
+      .minigolf-stage,
+      .minigolf-tools {
         left: auto;
         width: 100%;
         max-width: 100%;
@@ -7159,6 +7309,17 @@
 
       .clicker-stage {
         grid-template-columns: 1fr;
+        min-height: 0;
+        width: 100%;
+      }
+
+      .clicker-utility-strip {
+        width: 100%;
+      }
+
+      .crash-stage {
+        height: min(var(--arcade-stage-height), 44vh);
+        min-height: 260px;
       }
 
       .mines-grid {
@@ -7208,20 +7369,20 @@
       align-items: stretch;
       display: grid;
       gap: 8px;
-      grid-template-columns: minmax(320px, 520px) minmax(180px, 1fr);
+      grid-template-columns: minmax(520px, var(--arcade-stage-width)) minmax(220px, 1fr);
       justify-content: center;
       margin: 0 auto;
-      max-width: 860px;
+      max-width: 1120px;
       min-width: 0;
       width: 100%;
     }
 
     .pachinko-stage {
-      width: min(100%, 520px);
+      width: min(100%, var(--arcade-stage-width));
       min-width: 0;
-      max-width: 520px;
+      max-width: var(--arcade-stage-width);
       min-height: 0;
-      max-height: 300px;
+      max-height: none;
       margin-inline: 0;
       border-radius: 16px;
       box-shadow: none;
@@ -7231,10 +7392,10 @@
       display: block;
       width: 100%;
       min-width: 0;
-      max-width: 520px;
+      max-width: 100%;
       height: auto;
       aspect-ratio: 26 / 15;
-      flex: 0 1 520px;
+      flex: 0 1 var(--arcade-stage-width);
     }
 
     .pachinko-side {
@@ -7260,7 +7421,7 @@
       display: grid;
       gap: 3px;
       margin: 0;
-      max-height: 300px;
+      max-height: var(--arcade-stage-height);
       max-width: none;
       min-height: 0;
       overflow: auto;
@@ -7298,11 +7459,11 @@
     #pachinkoPanel .pachinko-controls > .setting-input,
     #pachinkoPanel .pachinko-controls > .filter-select {
       box-sizing: border-box;
-      flex: 1 1 124px;
+      flex: 1 1 112px;
       min-height: 30px;
-      min-width: 124px;
+      min-width: 108px;
       justify-content: center;
-      max-width: 170px;
+      max-width: 158px;
       text-align: center;
     }
 
@@ -7320,10 +7481,10 @@
 
     #pachinkoPanel .pachinko-controls > .omerta-btn {
       box-sizing: border-box;
-      flex: 1 1 124px;
+      flex: 1 1 112px;
       min-height: 38px;
-      min-width: 124px;
-      max-width: 170px;
+      min-width: 108px;
+      max-width: 158px;
     }
 
     #pachinkoPanel .pachinko-controls > .pachinko-control-toggle {
@@ -7331,11 +7492,11 @@
       border: 1px solid #330000;
       border-radius: 20px;
       box-sizing: border-box;
-      flex: 1 1 132px;
+      flex: 1 1 116px;
       justify-content: center;
       min-height: 38px;
-      min-width: 132px;
-      max-width: 170px;
+      min-width: 112px;
+      max-width: 158px;
       padding: 5px 8px;
     }
 
@@ -7870,6 +8031,7 @@
             <div class="tool-body">
               <div class="mini-tabs">
                 <button type="button" class="mini-tab active" data-mini-tab="poolPanel">8/9 Ball</button>
+                <button type="button" class="mini-tab" data-mini-tab="minigolfPanel">Minigolf</button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
@@ -7888,17 +8050,16 @@
                 <div class="game-controls pachinko-controls">
                   <div class="game-stat">Drops: <span id="pachinkoBallsDropped">0</span></div>
                   <div class="game-stat">Paid: <span id="pachinkoScore">0</span></div>
-                  <div class="game-stat">Bank: <span id="pachinkoBalance">0</span></div>
-                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="Bet">
-                  <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
-                  <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
-                  <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
-                  <button type="button" class="omerta-btn" id="pachinkoStopAuto">Stop</button>
+                  <span id="pachinkoBalance" hidden>0</span>
                   <label class="pachinko-social-toggle pachinko-control-toggle" for="pachinkoSocialBalls">
                     <span>Social</span>
                     <input type="checkbox" id="pachinkoSocialBalls" checked>
                     <span class="pachinko-switch" aria-hidden="true"></span>
                   </label>
+                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="Bet">
+                  <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
+                  <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
+                  <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
                 </div>
               </div>
               <div id="roulettePanel" class="game-panel">
@@ -7922,12 +8083,13 @@
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
               <div id="clickerPanel" class="game-panel">
-                <div class="game-controls">
+                <div class="game-controls clicker-stat-row">
                   <div class="game-stat">Clicks: <span id="clickerClicks">0</span></div>
                   <div class="game-stat">Pending: <span id="clickerPending">0</span></div>
                   <div class="game-stat">CPS: <span id="clickerCps">0</span></div>
                   <div class="game-stat">Prestige: <span id="clickerPrestigeLevel">0</span></div>
                   <div class="game-stat">Mastery: <span id="clickerMasteryLevel">0</span></div>
+                  <button type="button" class="omerta-btn" id="clickerHarbor">Harbor Check-In</button>
                   <button type="button" class="omerta-btn" id="clickerClaim">Claim</button>
                 </div>
                 <div class="clicker-stage">
@@ -7941,12 +8103,24 @@
                       <span>Click Power</span>
                       <strong id="clickerPower">1</strong>
                     </div>
+                    <div class="clicker-harbor-card">
+                      <div class="item-name-small">Harbor</div>
+                      <div class="clicker-meter">
+                        <span>Check-In</span>
+                        <strong id="clickerHarborStatus">Ready</strong>
+                      </div>
+                    </div>
+                    <div class="clicker-meter">
+                      <span>Active Boost</span>
+                      <strong id="clickerEffects">None</strong>
+                    </div>
                   </div>
                 </div>
                 <div class="game-controls">
                   <button type="button" class="omerta-btn" id="clickerPrestige">Prestige</button>
                   <button type="button" class="omerta-btn" id="clickerMastery">Buy Mastery</button>
                 </div>
+                <div class="clicker-utility-strip" id="clickerUtilityShelf"></div>
                 <div class="item-grid" id="clickerUpgradeGrid"></div>
               </div>
               <div id="poolPanel" class="game-panel active">
@@ -7971,6 +8145,21 @@
                 <div id="poolTable" class="pool-table">
                   <div class="pool-logo">&#9889;</div>
                 </div>
+              </div>
+              <div id="minigolfPanel" class="game-panel">
+                <div class="game-controls">
+                  <select id="minigolfCourseSelect" class="filter-select"></select>
+                  <button type="button" class="omerta-btn" id="minigolfRestart">Restart</button>
+                  <button type="button" class="omerta-btn" id="minigolfEditToggle">Edit</button>
+                  <button type="button" class="omerta-btn" id="minigolfSaveCourse">Save Custom</button>
+                  <div class="game-stat">Strokes: <span id="minigolfStrokes">0</span></div>
+                  <div class="game-stat">Par: <span id="minigolfPar">3</span></div>
+                </div>
+                <div class="minigolf-stage">
+                  <canvas id="minigolfCanvas" width="900" height="520" aria-label="Tile-based minigolf course"></canvas>
+                </div>
+                <div class="minigolf-tools" id="minigolfTools"></div>
+                <div class="pool-status" id="minigolfStatus">Pick a course, drag from the ball, and release to putt.</div>
               </div>
               <div id="crashPanel" class="game-panel">
                 <div class="game-controls">
@@ -11438,6 +11627,11 @@
       { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
       { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+      { id: 'crabBaitTin', name: 'Crab Bait Tin', type: 'idler_utility', price: 85, color: '#0EA5A4', symbol: 'CB', rarity: 'Common' },
+      { id: 'tideLedger', name: 'Tide Ledger', type: 'idler_utility', price: 140, color: '#38BDF8', symbol: 'TL', rarity: 'Uncommon' },
+      { id: 'moltingShell', name: 'Molting Shell', type: 'idler_utility', price: 120, color: '#F97316', symbol: 'MS', rarity: 'Uncommon' },
+      { id: 'pearlClawCharm', name: 'Pearl Claw Charm', type: 'idler_utility', price: 260, color: '#F8F0DD', symbol: 'PC', rarity: 'Rare' },
+      { id: 'kingCrabContract', name: 'King Crab Contract', type: 'idler_utility', price: 420, color: '#FFD700', symbol: 'KC', rarity: 'Epic' },
       { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
       { id: 'dailyScratcher', name: 'Daily Scratcher', type: 'scratcher', price: 25, color: '#F59E0B', symbol: '\u{1F39F}', rarity: 'Common', dailyShopOnly: true },
       { id: 'nightlyScratcher', name: 'Nightly Scratcher', type: 'scratcher', price: 35, color: '#7C3AED', symbol: '\u{1F319}', rarity: 'Uncommon', nightShopOnly: true },
@@ -11600,8 +11794,10 @@
       return isLiveCatalogItem(item) && item.storeHidden !== true;
     }
 
+    const POOL_CONFUSING_BALL_SKINS = new Set(['pool1', 'pool2', 'pool3', 'pool4', 'pool5', 'pool6', 'pool7', 'nineball', 'eightball', 'prismatic8']);
+
     function isPoolCueBallCompatible(item) {
-      return !!item && item.type === 'cue_ball';
+      return !!item && (item.type === 'cue_ball' || (item.type === 'ball' && !POOL_CONFUSING_BALL_SKINS.has(item.id)));
     }
 
     function isWikiVisibleItem(item) {
@@ -11943,7 +12139,7 @@
         const ticketSymbol = symbol || '\u{1F39F}';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ticket-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF7AD"/><stop offset=".52" stop-color="${color}"/><stop offset="1" stop-color="#7A1D1D"/></linearGradient><filter id="ticket-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M8 14a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4v-5a5 5 0 0 0 0-10Z" fill="url(#ticket-${id})" stroke="#2A0505" stroke-width="2"/><path d="M16 13v22" stroke="#2A0505" stroke-opacity=".42" stroke-dasharray="2 3"/><text x="28" y="30" text-anchor="middle" font-family="Questrial, Arial" font-size="16" font-weight="900" fill="#FFF" filter="url(#ticket-glow-${id})">${ticketSymbol}</text></svg>`;
       }
-      if (item.id === 'repairKit' || item.type === 'utility') {
+      if (item.id === 'repairKit' || item.type === 'utility' || item.type === 'idler_utility') {
         const utilitySymbol = symbol || '+';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="utility-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="#123A2D"/></linearGradient><linearGradient id="utility-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="utility-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#utility-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#utility-lid-${id})" stroke-width="4"/><text x="24" y="34" text-anchor="middle" font-family="Questrial, Arial" font-size="${utilitySymbol.length > 1 ? 10 : 19}" font-weight="900" fill="#F8FFFB" filter="url(#utility-glow-${id})">${utilitySymbol}</text><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
       }
@@ -12040,7 +12236,7 @@
       if (item.category) return item.category;
       if (item.type === 'legacy_csgo') return 'Legacy CS:GO';
       if (item.type === 'gmod_item' || item.type === 'gmod_rarity') return 'Crab Quest (GMod)';
-      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility', 'lottery_ticket', 'scratcher'].includes(item.type)) return 'Arcade';
+      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type)) return 'Arcade';
       return 'Steam/Network';
     }
 
@@ -12395,7 +12591,7 @@
         && item.price > 0
         && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
         && isShopEventItemActive(item, rotation);
-      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'lottery_ticket', 'scratcher'].includes(item.type));
+      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type));
       const dailyPool = shopPool.filter(item =>
         canSell(item)
         && item.nightShopOnly !== true
@@ -12451,7 +12647,8 @@
         cue: 'Pool cue-stick cosmetic',
         cue_ball: 'Pool cue-ball cosmetic',
         felt: 'Unified Pool/Roulette felt',
-        utility: 'Arcade consumable'
+        utility: 'Arcade consumable',
+        idler_utility: 'Idler utility'
       }[item.type] || 'Arcade cosmetic';
     }
 
@@ -12462,7 +12659,8 @@
         trail: 'Shared Pachinko/Pool trail',
         cue: 'Pool cue slot',
         felt: 'Pool/Roulette felt slot',
-        utility: 'Consumable Arcade utility'
+        utility: 'Consumable Arcade utility',
+        idler_utility: 'Idler utility'
       }[item.type] || marketItemRole(item);
     }
 
@@ -12473,7 +12671,8 @@
         trail: 'Trail',
         cue: 'Pool Cue',
         felt: 'Table Felt',
-        utility: 'Utility'
+        utility: 'Utility',
+        idler_utility: 'Idler Utility'
       }[item.type] || 'Arcade Item';
     }
 
@@ -12496,7 +12695,7 @@
       if (Number(entry.repairCount || entry.repair_count) > 0) badges.push(traitBadge('Repaired', 'repaired'));
       const sourceTrait = sourceTraitLabel(entry.source);
       if (sourceTrait) badges.push(traitBadge(sourceTrait[0], sourceTrait[1]));
-      if (item?.type === 'utility') badges.push(traitBadge('Consumable', 'utility'));
+      if (item?.type === 'utility' || item?.type === 'idler_utility') badges.push(traitBadge('Consumable', 'utility'));
       const pattern = paintPatternLabel(item, entry);
       if (pattern && !options.compact) badges.push(traitBadge(pattern, 'utility'));
       if (entry.acquisitionSeason && String(entry.acquisitionSeason).toLowerCase().includes('season 0')) badges.push(traitBadge('Season 0', 'utility'));
@@ -12519,6 +12718,7 @@
       if (item.type === 'cue_ball') return 'Pool / Arcade';
       if (item.type === 'felt') return 'Pool / Roulette';
       if (item.type === 'utility') return 'Arcade';
+      if (item.type === 'idler_utility') return 'Idler';
       return 'Arcade';
     }
 
@@ -12631,7 +12831,7 @@
         stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor};${stageVars}"></div>`;
       } else if (item.type === 'felt') {
         stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)};${stageVars}"></div>`;
-      } else if (item.type === 'utility') {
+      } else if (item.type === 'utility' || item.type === 'idler_utility') {
         stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
@@ -12641,7 +12841,7 @@
         <div class="inventory-tags">${inventoryTraitBadges(item, entry)}</div>
         <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Float ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
-        ${item.type !== 'utility' ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
+        ${!['utility', 'idler_utility'].includes(item.type) ? `<div class="item-meta">Paint ${Number(entry.paintIndex) || 0} | Seed ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
         ${options.hideAcquisitionLabel ? '' : `<div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>`}
       </div>`;
     }
@@ -13046,7 +13246,7 @@
     function tradeUpEligibleInventory() {
       const inventory = getLocalInventory().filter(entry => {
         const item = getCatalogItem(entry.id);
-        return entry.instanceId && entry.status === 'active' && !item.locked && item.type !== 'utility'
+        return entry.instanceId && entry.status === 'active' && !item.locked && !['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type)
           && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableInventoryQuantity(item.id) > 0;
       });
       const selected = inventory.filter(entry => tradeUpSelection.has(entry.instanceId));
@@ -13223,9 +13423,9 @@
       grid.innerHTML = inventory.map(entry => {
         const item = getCatalogItem(entry.id);
         const availableQty = availableInventoryQuantity(item.id);
-        const consumableType = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
+        const consumableType = ['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
-        const poolCompatibleBall = item.type === 'cue_ball';
+        const poolCompatibleBall = isPoolCueBallCompatible(item);
         const betEquipped = betCompatible && equippedBall === item.id;
         const poolEquipped = poolCompatibleBall && equippedCueBall === item.id;
         const equipped = consumableType ? false
@@ -13239,7 +13439,7 @@
         const broken = repairable;
         const condition = item.type === 'scratcher' ? 'Unopened'
           : item.type === 'lottery_ticket' ? 'Ticket'
-          : item.type === 'utility' ? 'Consumable'
+          : (item.type === 'utility' || item.type === 'idler_utility') ? 'Consumable'
           : itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality);
         const pattern = paintPatternLabel(item, entry);
         const disabled = broken || (availableQty <= 0 && !item.locked) ? 'disabled' : '';
@@ -13250,6 +13450,8 @@
           ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}">Use</button>`
           : item.type === 'scratcher'
             ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Open</button>`
+          : item.type === 'idler_utility'
+            ? `<button type="button" class="omerta-btn" data-use-idler-utility="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use</button>`
           : item.id === 'repairKit'
             ? '<div class="item-meta">Use repair kits from a broken item.</div>'
             : '';
@@ -13309,6 +13511,7 @@
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
+      grid.querySelectorAll('[data-use-idler-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-use-idler-utility'), btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
       installInventoryInspector();
       updateTradeUpBar();
@@ -13410,6 +13613,32 @@
         showToast(data.message || `${getCatalogItem(itemId).name} used.`, 'success');
       } catch (err) {
         showToast(err.message || 'Could not use utility.', 'warning');
+      }
+    }
+
+    async function useInventoryIdlerUtility(itemId, instanceId = null) {
+      if (!requireSignedIn('Idler utilities')) return;
+      const liveSession = getActiveArcadeSession();
+      if (liveSession) return showToast(`${liveSession.label} is live. Use Idler utilities after it finishes.`, 'warning');
+      const item = getCatalogItem(itemId);
+      if (item.type !== 'idler_utility') return showToast('That item is not an Idler utility.', 'warning');
+      if (!confirm(`${item.name} will be consumed. Continue?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/inventory/use`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ itemId, instanceId: instanceId || null })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Idler utility failed');
+        if (data.state) applyClickerServerState(data.state);
+        await refreshServerInventory({ force: true });
+        renderInventory();
+        renderMarket();
+        renderAuction();
+        showToast(data.message || `${item.name} used.`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not use Idler utility.', 'warning');
       }
     }
 
@@ -13621,7 +13850,7 @@
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
 
     function isAuctionableItem(item) {
-      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher'].includes(item.type);
+      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility'].includes(item.type);
     }
 
     function auctionRecordId(prefix) {
@@ -14324,12 +14553,17 @@
       }
     }
 
+    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
+
+    function stripAuthCallbackParams(url) {
+      AUTH_CALLBACK_CLEAN_PARAMS.forEach(param => url.searchParams.delete(param));
+      return url;
+    }
+
     function steamAuthReturnTo() {
       try {
         const url = new URL(window.location.href);
-        url.searchParams.delete('token');
-        url.searchParams.delete('error');
-        url.searchParams.delete('detail');
+        stripAuthCallbackParams(url);
         return url.toString();
       } catch (e) {
         return 'https://illicit.page/';
@@ -14382,10 +14616,31 @@
 
     function cleanSteamCallbackUrl() {
       const clean = new URL(window.location.href);
-      clean.searchParams.delete('token');
-      clean.searchParams.delete('error');
-      clean.searchParams.delete('detail');
+      stripAuthCallbackParams(clean);
       return `${clean.pathname}${clean.search}${clean.hash}`;
+    }
+
+    function isGoogleOAuthLanding(params) {
+      const code = params.get('code');
+      if (!code) return false;
+      const issuer = String(params.get('iss') || '').toLowerCase();
+      const scope = String(params.get('scope') || '').toLowerCase();
+      return issuer.includes('accounts.google.com') || scope.includes('openid') || scope.includes('userinfo.email') || scope.includes('userinfo.profile');
+    }
+
+    function forwardGoogleOAuthLanding(params) {
+      if (!isGoogleOAuthLanding(params)) return false;
+      const code = params.get('code') || '';
+      const forwardKey = `google:${code.slice(0, 96)}`;
+      try {
+        if (sessionStorage.getItem('omerta_google_oauth_forwarded') === forwardKey) return false;
+        sessionStorage.setItem('omerta_google_oauth_forwarded', forwardKey);
+      } catch (e) {}
+      const apiRoot = String(API_BASE || window.location.origin).replace(/\/+$/, '');
+      const callbackUrl = new URL(`${apiRoot}/auth/google/callback`);
+      params.forEach((value, key) => callbackUrl.searchParams.append(key, value));
+      window.location.replace(callbackUrl.toString());
+      return true;
     }
 
     function authCallbackParams() {
@@ -14399,7 +14654,7 @@
       for (const href of hrefs) {
         try {
           const params = new URL(href).searchParams;
-          if (params.get('token') || params.get('error')) return params;
+          if (params.get('token') || params.get('error') || isGoogleOAuthLanding(params)) return params;
         } catch (e) {}
       }
       return new URLSearchParams(window.location.search);
@@ -14409,6 +14664,7 @@
       const params = authCallbackParams();
       const token = params.get('token');
       const error = params.get('error');
+      if (!token && !error && forwardGoogleOAuthLanding(params)) return;
       if (token) {
         localStorage.setItem('crabcoin_token', token);
         sessionStorage.setItem('omerta_just_signed_in', '1');
@@ -16550,11 +16806,14 @@
     let clickerPending = 0;
     let clickerPassiveTimer = null;
     let lastClickerSyncAt = 0;
+    let clickerActiveEffects = [];
+    let clickerHarborNextAt = null;
     let crashState = null;
     let crashAnim = null;
     let poolBallsState = [];
     let poolAim = null;
     let poolAnim = null;
+    let poolTrailFadeAnim = null;
     let poolScratchPlacement = false;
     let poolCuePlacementInvalid = false;
     let poolNeedsTableRebuild = false;
@@ -16576,6 +16835,15 @@
     let poolMatchReward = 0;
     let poolMatchStake = 0;
     let lastPoolBounceSoundAt = 0;
+    let minigolfCourseId = localStorage.getItem('omerta_minigolf_course') || 'starter-1';
+    let minigolfCourse = null;
+    let minigolfBall = null;
+    let minigolfAim = null;
+    let minigolfAnim = null;
+    let minigolfEditMode = false;
+    let minigolfSelectedTile = 'rail';
+    let minigolfWon = false;
+    let minigolfStrokes = 0;
 
     function drawZapMark(ctx, radius, color = '#D6A900', alpha = 0.94) {
       const scale = (radius / 22) * 0.62;
@@ -17560,8 +17828,8 @@
         ctx.lineWidth = positiveEdge || isNegative || isReverse ? 1.5 : 1;
         ctx.strokeRect(x, y, w, slotHeight);
         ctx.fillStyle = isReverse ? (lightTheme ? '#5C3A00' : '#FFE9A8') : isNegative ? palette.negText : palette.posText;
-        ctx.font = isReverse ? 'bold 18px Arial' : 'bold 10px Arial';
-        ctx.fillText(isReverse ? '\u21BA' : pachinkoMultiplierLabel(value), x + w / 2, y + (isReverse ? 24 : 22));
+        ctx.font = isReverse ? 'bold 14px Arial' : 'bold 10px Arial';
+        ctx.fillText(isReverse ? '\u21BA' : pachinkoMultiplierLabel(value), x + w / 2, y + (isReverse ? 21 : 22));
       }
       pachinkoStaticCanvas = board;
       pachinkoStaticSignature = signature;
@@ -17654,8 +17922,15 @@
       }[trail] || ['#FFD700', '#FFFFFF'];
     }
 
+    function trailPointAlpha(point, fallback = 1) {
+      const raw = Number.isFinite(Number(point?.alpha)) ? Number(point.alpha)
+        : Number.isFinite(Number(point?.life)) ? Number(point.life)
+        : fallback;
+      return Math.max(0, Math.min(1, raw));
+    }
+
     function drawPachinkoTrail(ctx, ball, trailName = pachinkoTrail) {
-      if (trailName === 'none' || !ball.trail.length) return;
+      if (trailName === 'none' || !ball.trail?.length) return;
       const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
       const colors = trailName === 'zap' && lightTheme ? ['#39FF14', '#DFFF6A', '#00E676'] : trailPalette(trailName);
       if (trailName === 'zap' || trailName === 'goldZap') {
@@ -17725,8 +18000,9 @@
         ctx.restore();
         return;
       }
-      ball.trail.forEach((pos, idx) => {
-        const alpha = Math.max(0.28, 1 - idx / ball.trail.length);
+        ball.trail.forEach((pos, idx) => {
+          const alpha = Math.max(0.02, (1 - idx / ball.trail.length) * trailPointAlpha(pos));
+          if (alpha <= 0.025) return;
         ctx.save();
         ctx.globalAlpha = Math.min(1, alpha * (nonPride.includes(trailName) ? 1.08 : 0.98));
         ctx.fillStyle = colors[idx % colors.length];
@@ -17819,26 +18095,27 @@
     }
 
     function drawRibbonTrail(ctx, trail, colors) {
-      if (!trail || trail.length < 2) return;
+      const activeTrail = (trail || []).filter(point => trailPointAlpha(point) > 0.025);
+      if (activeTrail.length < 2) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const bandWidth = Math.max(1.9, 13 / colors.length);
       const center = (colors.length - 1) / 2;
+      const trailAlpha = Math.max(...activeTrail.map(point => trailPointAlpha(point)));
       colors.forEach((color, band) => {
         ctx.beginPath();
-        trail.forEach((pt, idx) => {
-          const prev = trail[Math.max(0, idx - 1)];
-          const next = trail[Math.min(trail.length - 1, idx + 1)];
+        activeTrail.forEach((pt, idx) => {
+          const prev = activeTrail[Math.max(0, idx - 1)];
+          const next = activeTrail[Math.min(activeTrail.length - 1, idx + 1)];
           const angle = Math.atan2(next.y - prev.y, next.x - prev.x) + Math.PI / 2;
-          const fade = Math.max(0.34, 1 - idx / trail.length);
           const offset = (band - center) * bandWidth;
           const x = pt.x + Math.cos(angle) * offset;
           const y = pt.y + Math.sin(angle) * offset + Math.sin(Date.now() / 180 + idx * 0.7) * 0.9;
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
-          ctx.globalAlpha = Math.min(1, fade * 0.98);
         });
+        ctx.globalAlpha = Math.min(1, trailAlpha * 0.98);
         ctx.strokeStyle = color;
         ctx.lineWidth = bandWidth + 0.9;
         ctx.shadowColor = color;
@@ -18371,6 +18648,7 @@
       if (!state || typeof state !== 'object') return;
       clickerClicks = Math.max(0, Number(state.clicks) || 0);
       clickerPending = Math.max(0, Number(state.pending) || 0);
+      clickerActiveEffects = Array.isArray(state.effects) ? state.effects : [];
       saveClickerUpgradeState(state.upgrades && typeof state.upgrades === 'object' ? state.upgrades : {});
       saveClickerMetaState({
         prestige: Math.max(0, Number(state.prestige) || 0),
@@ -18399,6 +18677,12 @@
       return 1 + meta.prestige * 0.28 + meta.mastery * 0.12;
     }
 
+    function clickerSpeedMultiplier() {
+      return clickerActiveEffects
+        .filter(effect => effect?.type === 'clicker_speed' && (!effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now()))
+        .reduce((max, effect) => Math.max(max, Number(effect.multiplier) || 1), 1);
+    }
+
     function clickerClickPower() {
       const meta = clickerMetaState();
       return Math.max(1, Math.floor((1 + meta.mastery * 0.65) * clickerMultiplier()));
@@ -18416,22 +18700,27 @@
 
     function clickerUpgradeDefs() {
       return [
-        { id: 'hermit', name: 'Utility I: Tap Relay', cost: 50, cps: 0.2, icon: 'I' },
-        { id: 'shrimp', name: 'Utility II: Input Queue', cost: 180, cps: 0.8, icon: 'II' },
-        { id: 'snackCart', name: 'Utility III: Auto Bank', cost: 520, cps: 2.3, icon: 'III' },
-        { id: 'crabFishery', name: 'Utility IV: Power Bus', cost: 650, cps: 3, icon: 'IV' },
-        { id: 'arcadeCab', name: 'Utility V: Cabinet Link', cost: 1250, cps: 5.7, icon: 'V' },
-        { id: 'lobsterUnion', name: 'Utility VI: Batch Relay', cost: 2200, cps: 9, icon: 'VI' },
-        { id: 'neonPier', name: 'Utility VII: Neon Grid', cost: 5200, cps: 19, icon: 'VII' },
-        { id: 'kingCrabFleet', name: 'Utility VIII: Fleet Bus', cost: 9000, cps: 32, icon: 'VIII' },
-        { id: 'vaultFloor', name: 'Utility IX: Vault Floor', cost: 22000, cps: 88, icon: 'IX' },
-        { id: 'prestigeEngine', name: 'Utility X: Prestige Engine', cost: 65000, cps: 210, icon: 'X' }
+        { id: 'hermit', name: 'Hermit Tapper', cost: 50, cps: 0.2, icon: 'HT' },
+        { id: 'shrimp', name: 'Shrimp Sorter', cost: 180, cps: 0.8, icon: 'SS' },
+        { id: 'snackCart', name: 'Dock Snack Cart', cost: 520, cps: 2.3, icon: 'SC' },
+        { id: 'crabFishery', name: 'Crab Fishery', cost: 650, cps: 3, icon: 'CF' },
+        { id: 'arcadeCab', name: 'Pier Cabinet', cost: 1250, cps: 5.7, icon: 'PC' },
+        { id: 'lobsterUnion', name: 'Lobster Union', cost: 2200, cps: 9, icon: 'LU' },
+        { id: 'neonPier', name: 'Neon Pier', cost: 5200, cps: 19, icon: 'NP' },
+        { id: 'kingCrabFleet', name: 'King Crab Fleet', cost: 9000, cps: 32, icon: 'KF' },
+        { id: 'vaultFloor', name: 'Vault Floor', cost: 22000, cps: 88, icon: 'VF' },
+        { id: 'prestigeEngine', name: 'Prestige Engine', cost: 65000, cps: 210, icon: 'PE' },
+        { id: 'tidalNursery', name: 'Tidal Nursery', cost: 145000, cps: 420, icon: 'TN' },
+        { id: 'pearlDiver', name: 'Pearl Diver Crew', cost: 320000, cps: 980, icon: 'PD' },
+        { id: 'reefAccountant', name: 'Reef Accountant', cost: 820000, cps: 2400, icon: 'RA' },
+        { id: 'stormHarbor', name: 'Storm Harbor', cost: 1800000, cps: 5200, icon: 'SH' },
+        { id: 'abyssalMint', name: 'Abyssal Mint', cost: 4500000, cps: 12500, icon: 'AM' }
       ];
     }
 
     function clickerCps() {
       const state = clickerUpgradeState();
-      return clickerUpgradeDefs().reduce((sum, upgrade) => sum + (state[upgrade.id] || 0) * upgrade.cps, 0) * clickerMultiplier();
+      return clickerUpgradeDefs().reduce((sum, upgrade) => sum + (state[upgrade.id] || 0) * upgrade.cps, 0) * clickerMultiplier() * clickerSpeedMultiplier();
     }
 
     function renderClickerUpgrades() {
@@ -18442,6 +18731,11 @@
         const level = state[upgrade.id] || 0;
         const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
         const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
+        return `<div class="clicker-upgrade-card">
+          <div class="item-name-small"><span class="clicker-upgrade-icon">${escapeHtml(upgrade.icon)}</span>${escapeHtml(upgrade.name)}</div>
+          <div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div>
+          <button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button>
+        </div>`;
         return `<div class="item-card"><div class="item-name-small">${escapeHtml(upgrade.name)}</div><div class="item-meta">Level ${level} · +${upgrade.cps}/sec each<br>${cost} Coins</div><button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button></div>`;
       }).join('');
       grid.querySelectorAll('[data-clicker-upgrade]').forEach(btn => btn.addEventListener('click', () => buyClickerUpgrade(btn.getAttribute('data-clicker-upgrade'))));
@@ -18471,6 +18765,46 @@
       showToast(`${upgrade.name} upgraded.`, 'success');
     }
 
+    function formatIdlerCountdown(target) {
+      const time = target ? new Date(target).getTime() : 0;
+      const ms = Math.max(0, time - Date.now());
+      if (!ms) return 'Ready';
+      const hours = Math.floor(ms / 3600000);
+      const minutes = Math.floor((ms % 3600000) / 60000);
+      return hours > 0 ? `${hours}h ${String(minutes).padStart(2, '0')}m` : `${minutes}m`;
+    }
+
+    function clickerEffectLabel(effect = {}) {
+      const multiplier = Number(effect.multiplier) || 1;
+      const until = effect.expiresAt ? formatIdlerCountdown(effect.expiresAt) : '';
+      if (effect.type === 'clicker_speed') return `${multiplier.toFixed(2)}x CPS${until ? ` | ${until}` : ''}`;
+      if (effect.type === 'coin_boost') {
+        const uses = effect.remainingUses === null || effect.remainingUses === undefined ? '' : ` | ${effect.remainingUses} use${Number(effect.remainingUses) === 1 ? '' : 's'}`;
+        return `${multiplier.toFixed(2)}x claim${uses}${until ? ` | ${until}` : ''}`;
+      }
+      return '';
+    }
+
+    function renderClickerUtilityShelf() {
+      const shelf = document.getElementById('clickerUtilityShelf');
+      if (!shelf) return;
+      const utilities = SPINNER_RARES.filter(item => item.type === 'idler_utility');
+      shelf.innerHTML = utilities.map(item => {
+        const owned = ownedQuantity(item.id);
+        return `<div class="clicker-utility-chip">
+          <div class="item-name-small">${renderBallPreview(item)} ${escapeHtml(item.name)}</div>
+          <div class="item-meta">Owned ${owned} | ${escapeHtml(displayRarity(item))}</div>
+          ${owned > 0 ? `<button type="button" class="omerta-btn" data-clicker-use-idler="${escapeHtml(item.id)}">Use</button>` : `<button type="button" class="omerta-btn" data-clicker-shop-idler="${escapeHtml(item.id)}">Find</button>`}
+        </div>`;
+      }).join('');
+      shelf.querySelectorAll('[data-clicker-use-idler]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-clicker-use-idler'))));
+      shelf.querySelectorAll('[data-clicker-shop-idler]').forEach(btn => btn.addEventListener('click', () => {
+        selectedMarketItem = btn.getAttribute('data-clicker-shop-idler') || selectedMarketItem;
+        switchTab('market', { updateRoute: false });
+        replaceQueryRoute('shop', selectedMarketItem);
+      }));
+    }
+
     function updateClickerUI() {
       const clicks = document.getElementById('clickerClicks');
       const pending = document.getElementById('clickerPending');
@@ -18481,6 +18815,8 @@
       const power = document.getElementById('clickerPower');
       const prestigeBtn = document.getElementById('clickerPrestige');
       const masteryBtn = document.getElementById('clickerMastery');
+      const effects = document.getElementById('clickerEffects');
+      const harbor = document.getElementById('clickerHarborStatus');
       const meta = clickerMetaState();
       if (clicks) clicks.textContent = clickerClicks;
       if (pending) pending.textContent = Math.floor(clickerPending);
@@ -18491,6 +18827,13 @@
       if (power) power.textContent = `${clickerClickPower()} per click`;
       if (prestigeBtn) prestigeBtn.textContent = `Prestige (${clickerPrestigeThreshold()})`;
       if (masteryBtn) masteryBtn.textContent = `Buy Mastery (${clickerMasteryCost()})`;
+      if (effects) {
+        clickerActiveEffects = clickerActiveEffects.filter(effect => !effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now());
+        const labels = clickerActiveEffects.map(clickerEffectLabel).filter(Boolean);
+        effects.textContent = labels.length ? labels.join(' / ') : 'None';
+      }
+      if (harbor) harbor.textContent = clickerHarborNextAt && new Date(clickerHarborNextAt).getTime() > Date.now() ? formatIdlerCountdown(clickerHarborNextAt) : 'Ready';
+      renderClickerUtilityShelf();
       renderClickerUpgrades();
     }
 
@@ -18533,6 +18876,38 @@
       updateClickerUI();
       showToast(`Claimed ${Number(result.earned || claimed).toFixed(3)} Idler coins.`, 'success');
       confettiBurst();
+    }
+
+    async function checkInClickerHarbor() {
+      if (!requireSignedIn('Idler Harbor')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/game/clicker-harbor`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (data.nextAt) {
+            clickerHarborNextAt = data.nextAt;
+            updateClickerUI();
+          }
+          throw new Error(data.error || 'Harbor check-in failed');
+        }
+        clickerHarborNextAt = data.nextAt || null;
+        if (data.state) applyClickerServerState(data.state);
+        if (data.itemReward?.itemId) {
+          await refreshServerInventory({ force: true });
+          renderInventory();
+          renderMarket();
+          renderAuction();
+        }
+        const reward = Number(data.reward?.coins || 0);
+        const itemText = data.itemReward?.itemId ? ` and ${getCatalogItem(data.itemReward.itemId).name}` : '';
+        showToast(`Harbor paid ${reward.toFixed(3)} pending coins${itemText}.`, 'success');
+        confettiBurst();
+      } catch (err) {
+        showToast(err.message || 'Could not check in at Harbor.', 'warning');
+      }
     }
 
     async function prestigeClicker() {
@@ -18871,17 +19246,18 @@
     }
 
     const POOL_TABLE_ASPECT = 2;
-    const POOL_BALL_COLLISION_DIAMETER = 4.1;
+    const POOL_BALL_COLLISION_DIAMETER = 4.0;
     const POOL_RACK_ROW_DX = POOL_BALL_COLLISION_DIAMETER * 0.9;
     const POOL_RACK_COL_DY = POOL_BALL_COLLISION_DIAMETER * POOL_TABLE_ASPECT * 1.04;
     const POOL_AIM_MAX_PULL = 38;
-    const POOL_BOUNDS = { minX: 6.4, maxX: 93.6, minY: 13.2, maxY: 86.8 };
-    const POOL_POCKETS = [[4.8,10.8],[50,9.3],[95.2,10.8],[4.8,89.2],[50,90.7],[95.2,89.2]];
-    const POOL_POCKET_MOUTH_RADIUS = 5.8;
-    const POOL_POCKET_SINK_RADIUS = 2.25;
-    const POOL_FRICTION = 0.968;
-    const POOL_RESTITUTION = 0.88;
-    const POOL_ROLLING_RESISTANCE = 0.018;
+    const POOL_BOUNDS = { minX: 5.4, maxX: 94.6, minY: 11.8, maxY: 88.2 };
+    const POOL_POCKETS = [[4.1,9.4],[50,8.1],[95.9,9.4],[4.1,90.6],[50,91.9],[95.9,90.6]];
+    const POOL_POCKET_MOUTH_RADIUS = 6.9;
+    const POOL_POCKET_SINK_RADIUS = 2.9;
+    const POOL_FRICTION = 0.962;
+    const POOL_RESTITUTION = 0.84;
+    const POOL_BALL_RESTITUTION = 0.93;
+    const POOL_ROLLING_RESISTANCE = 0.026;
 
     function poolMoving() { return poolBallsState.some(ball => Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT) > 0.035); }
 
@@ -18924,7 +19300,7 @@
             const rvy = (b.vy - a.vy) / POOL_TABLE_ASPECT;
             const velAlongNormal = rvx * nx + rvy * ny;
             if (velAlongNormal < 0) {
-              const impulse = -(1 + POOL_RESTITUTION) * velAlongNormal / 2;
+              const impulse = -(1 + POOL_BALL_RESTITUTION) * velAlongNormal / 2;
               a.vx -= impulse * nx;
               b.vx += impulse * nx;
               a.vy -= impulse * ny * POOL_TABLE_ASPECT;
@@ -19064,6 +19440,25 @@
       animatePoolRack(`${poolRackName()} sliding balls into place.`);
     }
 
+    function decayPoolTrail(ball, amount = 0.08) {
+      if (!ball?.trail?.length) return false;
+      ball.trail.forEach(point => { point.alpha = trailPointAlpha(point) - amount; });
+      ball.trail = ball.trail.filter(point => trailPointAlpha(point) > 0.025);
+      return ball.trail.length > 0;
+    }
+
+    function fadePoolTrailsToClear(amount = 0.16) {
+      if (poolTrailFadeAnim) cancelAnimationFrame(poolTrailFadeAnim);
+      const step = () => {
+        let any = false;
+        poolBallsState.forEach(ball => { any = decayPoolTrail(ball, amount) || any; });
+        drawPoolTrailOverlay();
+        if (any && !poolMoving()) poolTrailFadeAnim = requestAnimationFrame(step);
+        else poolTrailFadeAnim = null;
+      };
+      step();
+    }
+
     function drawPoolTrailOverlay() {
       const table = document.getElementById('poolTable');
       const canvas = document.getElementById('poolTrailCanvas');
@@ -19081,7 +19476,9 @@
       if (trailName === 'none') return;
       const cue = poolBallsState.find(ball => ball.id === 'cue');
       if (!cue || !cue.trail) return;
-      const pxTrail = cue.trail.map(pt => ({ x: pt.x / 100 * rect.width, y: pt.y / 100 * rect.height }));
+      const pxTrail = cue.trail
+        .filter(pt => trailPointAlpha(pt) > 0.025)
+        .map(pt => ({ x: pt.x / 100 * rect.width, y: pt.y / 100 * rect.height, alpha: trailPointAlpha(pt) }));
       drawPachinkoTrail(ctx, { x: cue.x / 100 * rect.width, y: cue.y / 100 * rect.height, r: 10, trail: pxTrail }, trailName);
     }
 
@@ -19091,6 +19488,7 @@
       if (poolScratchPlacement) return;
       if (poolMoving()) return;
       if (poolTurn === 'bot' && poolBotEnabled) return;
+      fadePoolTrailsToClear(0.24);
       const table = document.getElementById('poolTable');
       const cue = poolBallsState.find(ball => ball.id === 'cue');
       if (!table || !cue) return;
@@ -19283,13 +19681,17 @@
       }
       const ux = dx / rawLen;
       const uy = dy / rawLen;
-      const power = Math.min(6.1, Math.max(0.75, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.17));
-      cue.vx = Math.max(-6.1, Math.min(6.1, ux * power));
-      cue.vy = Math.max(-6.1, Math.min(6.1, uy * power * POOL_TABLE_ASPECT));
+      const power = Math.min(6.6, Math.max(0.85, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.19));
+      cue.vx = Math.max(-6.6, Math.min(6.6, ux * power));
+      cue.vy = Math.max(-6.6, Math.min(6.6, uy * power * POOL_TABLE_ASPECT));
       poolAim = null;
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = poolRequiredFirstHitFor(poolTurn);
+      if (poolTrailFadeAnim) {
+        cancelAnimationFrame(poolTrailFadeAnim);
+        poolTrailFadeAnim = null;
+      }
       runPoolPhysics();
     }
 
@@ -19300,13 +19702,14 @@
         return;
       }
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
-      if (speed <= 0.05) return;
+      decayPoolTrail(ball, speed > 0.85 ? 0.032 : speed > 0.24 ? 0.06 : 0.115);
+      if (speed <= 0.12) return;
       if (!ball.trail) ball.trail = [];
       const last = ball.trail[0];
       const distance = last ? Math.hypot(ball.x - last.x, (ball.y - last.y) / POOL_TABLE_ASPECT) : Infinity;
-      if (distance < 0.72) return;
-      ball.trail.unshift({ x: ball.x, y: ball.y });
-      const maxTrail = (trailName === 'zap' || trailName === 'goldZap') ? 22 : 28;
+      if (distance < Math.max(0.45, 1.1 - Math.min(speed, 2.2) * 0.22)) return;
+      ball.trail.unshift({ x: ball.x, y: ball.y, alpha: Math.min(1, 0.32 + speed / 2.8) });
+      const maxTrail = (trailName === 'zap' || trailName === 'goldZap') ? 16 : 20;
       if (ball.trail.length > maxTrail) ball.trail.length = maxTrail;
     }
 
@@ -19338,14 +19741,14 @@
         }
         resolvePoolBallCollisions(4);
         poolBallsState.forEach(ball => {
-          ball.vx = Math.max(-6.1, Math.min(6.1, ball.vx || 0));
-          ball.vy = Math.max(-6.1, Math.min(6.1, ball.vy || 0));
+          ball.vx = Math.max(-6.6, Math.min(6.6, ball.vx || 0));
+          ball.vy = Math.max(-6.6, Math.min(6.6, ball.vy || 0));
           ball.vx *= POOL_FRICTION;
           ball.vy *= POOL_FRICTION;
           const visualVy = ball.vy / POOL_TABLE_ASPECT;
           const speed = Math.hypot(ball.vx, visualVy);
           if (speed > 0) {
-            const drag = Math.min(speed, POOL_ROLLING_RESISTANCE * (speed > 2.3 ? 0.72 : 1.22));
+            const drag = Math.min(speed, POOL_ROLLING_RESISTANCE * (speed > 2.3 ? 0.8 : 1.34));
             ball.vx -= (ball.vx / speed) * drag;
             ball.vy -= (visualVy / speed) * drag * POOL_TABLE_ASPECT;
           }
@@ -19364,6 +19767,7 @@
           poolAnim = null;
           endPoolShot();
           renderPoolTable();
+          fadePoolTrailsToClear(0.13);
         }
       };
       step();
@@ -19504,11 +19908,11 @@
       const pocket = nearestPoolPocket(ball);
       if (!pocket || pocket.dist > POOL_POCKET_MOUTH_RADIUS) return;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
-      const pull = Math.max(0.006, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.018);
+      const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032);
       ball.vx += (pocket.dx / Math.max(0.001, pocket.dist)) * pull;
       ball.vy += (pocket.dy / Math.max(0.001, pocket.dist)) * pull * POOL_TABLE_ASPECT;
-      ball.vx *= speed > 3.15 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.94;
-      ball.vy *= speed > 3.15 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.94;
+      ball.vx *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
+      ball.vy *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
     }
 
     function pocketForBall(ball) {
@@ -19516,7 +19920,7 @@
       if (!pocket) return null;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
       if (pocket.dist <= POOL_POCKET_SINK_RADIUS) return pocket;
-      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 1.05 && speed < 1.05) return pocket;
+      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 1.35 && speed < 1.18) return pocket;
       return null;
     }
 
@@ -19660,6 +20064,591 @@
       poolFirstHit = null;
       poolRequiredFirstHit = null;
       if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
+    }
+
+    const MINIGOLF_COLS = 18;
+    const MINIGOLF_ROWS = 10;
+    const MINIGOLF_WIDTH = 900;
+    const MINIGOLF_HEIGHT = 520;
+    const MINIGOLF_TILE_TO_CHAR = { felt: '.', rail: 'R', sand: 'S', ice: 'I', water: 'W', hole: 'H', start: 'T' };
+    const MINIGOLF_TOOLS = [
+      ['felt', 'Felt'],
+      ['rail', 'Rail'],
+      ['sand', 'Sand'],
+      ['ice', 'Ice'],
+      ['water', 'Water'],
+      ['hole', 'Hole'],
+      ['start', 'Start']
+    ];
+    const MINIGOLF_STARTER_COURSES = [
+      {
+        id: 'starter-1',
+        name: 'Starter Bend',
+        par: 3,
+        map: [
+          'RRRRRRRRRRRRRRRRRR',
+          'RT.....R......H..R',
+          'R.RRR..R..RRRR...R',
+          'R...R..R......R..R',
+          'R...R..RRRR...R..R',
+          'R...R........R...R',
+          'R...RRRRR....R...R',
+          'R.....S......R...R',
+          'R........I.......R',
+          'RRRRRRRRRRRRRRRRRR'
+        ]
+      },
+      {
+        id: 'starter-2',
+        name: 'Sand Cut',
+        par: 4,
+        map: [
+          'RRRRRRRRRRRRRRRRRR',
+          'RT....S......R...R',
+          'R.RRRRR.RRR..R..HR',
+          'R.....R...I..R...R',
+          'RRR.R.RRRRR..R.RRR',
+          'R...R.....R..R...R',
+          'R.WWW.RRR.R......R',
+          'R.....R...R.RRRR.R',
+          'R.........S......R',
+          'RRRRRRRRRRRRRRRRRR'
+        ]
+      },
+      {
+        id: 'starter-3',
+        name: 'Ice Lane',
+        par: 4,
+        map: [
+          'RRRRRRRRRRRRRRRRRR',
+          'RT..I.....R......R',
+          'R.RRRRRR..R.RRRR.R',
+          'R.....IR..R....H.R',
+          'RRRRR..R..RRRR...R',
+          'R......R......R..R',
+          'R..WWWWW.RRR..R..R',
+          'R........S....R..R',
+          'R....RRRRR.......R',
+          'RRRRRRRRRRRRRRRRRR'
+        ]
+      },
+      {
+        id: 'starter-4',
+        name: 'Water Reset',
+        par: 5,
+        map: [
+          'RRRRRRRRRRRRRRRRRR',
+          'RT.......R.......R',
+          'R.RRRRR..R..RRR..R',
+          'R.....R..R..R.H..R',
+          'R.WWW.R.....R.RRRR',
+          'R.WWW.RRRRR.R....R',
+          'R.....S.....R....R',
+          'RRRRR.RRRRRRR.RR.R',
+          'R........I.......R',
+          'RRRRRRRRRRRRRRRRRR'
+        ]
+      },
+      {
+        id: 'starter-5',
+        name: 'Corner Rail',
+        par: 5,
+        map: [
+          'RRRRRRRRRRRRRRRRRR',
+          'RT....R.....S....R',
+          'RRRR..R.RRRRR.RR.R',
+          'R.....R.....R....R',
+          'R.RRRRR.WWW.R.RRRR',
+          'R.R.........R....R',
+          'R.R.RRRRRRRRRR.R.R',
+          'R...R....I.....RHR',
+          'R..............R.R',
+          'RRRRRRRRRRRRRRRRRR'
+        ]
+      }
+    ];
+
+    function normalizeMinigolfMap(map) {
+      const source = Array.isArray(map) ? map : [];
+      return Array.from({ length: MINIGOLF_ROWS }, (_, row) => {
+        const raw = String(source[row] || '').replace(/[^RSHITW.]/g, '.').slice(0, MINIGOLF_COLS);
+        return raw.padEnd(MINIGOLF_COLS, row === 0 || row === MINIGOLF_ROWS - 1 ? 'R' : '.').split('').map((ch, col) => {
+          if (row === 0 || row === MINIGOLF_ROWS - 1 || col === 0 || col === MINIGOLF_COLS - 1) return 'R';
+          return ch;
+        }).join('');
+      });
+    }
+
+    function blankMinigolfCourse() {
+      const map = Array.from({ length: MINIGOLF_ROWS }, (_, row) => {
+        if (row === 0 || row === MINIGOLF_ROWS - 1) return 'R'.repeat(MINIGOLF_COLS);
+        return `R${'.'.repeat(MINIGOLF_COLS - 2)}R`;
+      });
+      map[1] = replaceAt(map[1], 1, 'T');
+      map[MINIGOLF_ROWS - 2] = replaceAt(map[MINIGOLF_ROWS - 2], MINIGOLF_COLS - 2, 'H');
+      return { id: 'custom', name: 'Custom Course', par: 4, map };
+    }
+
+    function replaceAt(text, index, char) {
+      return `${text.slice(0, index)}${char}${text.slice(index + 1)}`;
+    }
+
+    function storedMinigolfCustomCourse() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('omerta_minigolf_custom_course') || 'null');
+        if (saved?.map) return { id: 'custom', name: 'Custom Course', par: Math.max(2, Math.min(9, Number(saved.par) || 4)), map: normalizeMinigolfMap(saved.map) };
+      } catch (e) {}
+      return blankMinigolfCourse();
+    }
+
+    function minigolfCourses() {
+      return [...MINIGOLF_STARTER_COURSES, storedMinigolfCustomCourse()];
+    }
+
+    function cloneMinigolfCourse(course) {
+      return {
+        id: course.id,
+        name: course.name,
+        par: course.par,
+        map: normalizeMinigolfMap(course.map)
+      };
+    }
+
+    function minigolfTileSize() {
+      return { w: MINIGOLF_WIDTH / MINIGOLF_COLS, h: MINIGOLF_HEIGHT / MINIGOLF_ROWS };
+    }
+
+    function minigolfFindTile(ch) {
+      const map = minigolfCourse?.map || [];
+      for (let row = 0; row < map.length; row++) {
+        const col = map[row].indexOf(ch);
+        if (col >= 0) return { col, row };
+      }
+      return null;
+    }
+
+    function minigolfTileCenter(tile) {
+      const size = minigolfTileSize();
+      return { x: (tile.col + 0.5) * size.w, y: (tile.row + 0.5) * size.h };
+    }
+
+    function minigolfStartPoint() {
+      return minigolfTileCenter(minigolfFindTile('T') || { col: 1, row: 1 });
+    }
+
+    function minigolfHolePoint() {
+      return minigolfTileCenter(minigolfFindTile('H') || { col: MINIGOLF_COLS - 2, row: MINIGOLF_ROWS - 2 });
+    }
+
+    function minigolfTileAtPixel(x, y) {
+      const size = minigolfTileSize();
+      const col = Math.max(0, Math.min(MINIGOLF_COLS - 1, Math.floor(x / size.w)));
+      const row = Math.max(0, Math.min(MINIGOLF_ROWS - 1, Math.floor(y / size.h)));
+      return { row, col, ch: minigolfCourse?.map?.[row]?.[col] || 'R' };
+    }
+
+    function minigolfStatus(text) {
+      const status = document.getElementById('minigolfStatus');
+      if (status) status.textContent = text;
+    }
+
+    function updateMinigolfStats() {
+      const strokes = document.getElementById('minigolfStrokes');
+      const par = document.getElementById('minigolfPar');
+      if (strokes) strokes.textContent = String(minigolfStrokes);
+      if (par) par.textContent = String(minigolfCourse?.par || 3);
+    }
+
+    function loadMinigolfCourse(id = minigolfCourseId) {
+      const courses = minigolfCourses();
+      minigolfCourse = cloneMinigolfCourse(courses.find(course => course.id === id) || courses[0]);
+      minigolfCourseId = minigolfCourse.id;
+      localStorage.setItem('omerta_minigolf_course', minigolfCourseId);
+      minigolfStrokes = 0;
+      minigolfWon = false;
+      const start = minigolfStartPoint();
+      minigolfBall = { x: start.x, y: start.y, vx: 0, vy: 0, r: 12, trail: [], rot: 0 };
+      const select = document.getElementById('minigolfCourseSelect');
+      if (select) select.value = minigolfCourseId;
+      updateMinigolfStats();
+      minigolfStatus(`${minigolfCourse.name}. Pull back from the ball to putt.`);
+      drawMinigolf();
+    }
+
+    function initMinigolfControls() {
+      const select = document.getElementById('minigolfCourseSelect');
+      if (select && select.dataset.ready !== 'true') {
+        select.innerHTML = minigolfCourses().map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.name)}</option>`).join('');
+        select.addEventListener('change', () => loadMinigolfCourse(select.value));
+        select.dataset.ready = 'true';
+      }
+      if (select) select.value = minigolfCourseId;
+      const tools = document.getElementById('minigolfTools');
+      if (tools && tools.dataset.ready !== 'true') {
+        tools.innerHTML = MINIGOLF_TOOLS.map(([id, label]) => `<button type="button" class="minigolf-tool ${id === minigolfSelectedTile ? 'active' : ''}" data-minigolf-tile="${id}">${escapeHtml(label)}</button>`).join('');
+        tools.querySelectorAll('[data-minigolf-tile]').forEach(btn => btn.addEventListener('click', () => {
+          minigolfSelectedTile = btn.getAttribute('data-minigolf-tile') || 'rail';
+          tools.querySelectorAll('.minigolf-tool').forEach(tool => tool.classList.toggle('active', tool === btn));
+        }));
+        tools.dataset.ready = 'true';
+      }
+      const restart = document.getElementById('minigolfRestart');
+      if (restart && restart.dataset.ready !== 'true') {
+        restart.addEventListener('click', () => loadMinigolfCourse(minigolfCourseId));
+        restart.dataset.ready = 'true';
+      }
+      const edit = document.getElementById('minigolfEditToggle');
+      if (edit && edit.dataset.ready !== 'true') {
+        edit.addEventListener('click', toggleMinigolfEdit);
+        edit.dataset.ready = 'true';
+      }
+      const save = document.getElementById('minigolfSaveCourse');
+      if (save && save.dataset.ready !== 'true') {
+        save.addEventListener('click', saveMinigolfCustomCourse);
+        save.dataset.ready = 'true';
+      }
+      const canvas = document.getElementById('minigolfCanvas');
+      if (canvas && canvas.dataset.ready !== 'true') {
+        canvas.addEventListener('pointerdown', startMinigolfPointer);
+        canvas.dataset.ready = 'true';
+      }
+      if (!minigolfCourse) loadMinigolfCourse(minigolfCourseId);
+      else drawMinigolf();
+    }
+
+    function toggleMinigolfEdit() {
+      minigolfEditMode = !minigolfEditMode;
+      const btn = document.getElementById('minigolfEditToggle');
+      if (btn) btn.classList.toggle('active', minigolfEditMode);
+      minigolfStatus(minigolfEditMode ? 'Edit mode. Pick a tile, then click the course.' : 'Play mode. Pull back from the ball to putt.');
+      initMinigolfControls();
+      drawMinigolf();
+    }
+
+    function saveMinigolfCustomCourse() {
+      if (!minigolfCourse) return;
+      localStorage.setItem('omerta_minigolf_custom_course', JSON.stringify({ par: minigolfCourse.par || 4, map: minigolfCourse.map }));
+      const select = document.getElementById('minigolfCourseSelect');
+      if (select) {
+        select.innerHTML = minigolfCourses().map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.name)}</option>`).join('');
+        select.value = 'custom';
+      }
+      minigolfCourseId = 'custom';
+      showToast('Custom minigolf course saved.', 'success');
+    }
+
+    function minigolfCanvasPoint(event) {
+      const canvas = document.getElementById('minigolfCanvas');
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(MINIGOLF_WIDTH, (event.clientX - rect.left) / rect.width * MINIGOLF_WIDTH)),
+        y: Math.max(0, Math.min(MINIGOLF_HEIGHT, (event.clientY - rect.top) / rect.height * MINIGOLF_HEIGHT))
+      };
+    }
+
+    function setMinigolfTileAt(point) {
+      if (!point || !minigolfCourse) return;
+      if (minigolfCourse.id !== 'custom') {
+        minigolfCourse = { ...cloneMinigolfCourse(minigolfCourse), id: 'custom', name: 'Custom Course' };
+        minigolfCourseId = 'custom';
+      }
+      const { row, col } = minigolfTileAtPixel(point.x, point.y);
+      if (row === 0 || row === MINIGOLF_ROWS - 1 || col === 0 || col === MINIGOLF_COLS - 1) return;
+      const ch = MINIGOLF_TILE_TO_CHAR[minigolfSelectedTile] || '.';
+      if (ch === 'T' || ch === 'H') {
+        minigolfCourse.map = minigolfCourse.map.map(line => line.replace(new RegExp(ch, 'g'), '.'));
+      }
+      minigolfCourse.map[row] = replaceAt(minigolfCourse.map[row], col, ch);
+      const start = minigolfStartPoint();
+      if (ch === 'T' || !minigolfBall) minigolfBall = { x: start.x, y: start.y, vx: 0, vy: 0, r: 12, trail: [], rot: 0 };
+      drawMinigolf();
+    }
+
+    function minigolfRailAt(col, row) {
+      return (minigolfCourse?.map?.[row]?.[col] || 'R') === 'R';
+    }
+
+    function minigolfCircleBlocked(x, y, r) {
+      const probes = [
+        [x - r, y - r], [x, y - r], [x + r, y - r],
+        [x - r, y], [x + r, y],
+        [x - r, y + r], [x, y + r], [x + r, y + r]
+      ];
+      return probes.some(([px, py]) => minigolfTileAtPixel(px, py).ch === 'R');
+    }
+
+    function drawMinigolfHole(ctx, x, y, radius) {
+      const gradient = ctx.createRadialGradient(x - radius * 0.25, y - radius * 0.34, 1, x, y, radius);
+      gradient.addColorStop(0, '#2B2117');
+      gradient.addColorStop(0.34, '#070504');
+      gradient.addColorStop(0.68, '#000000');
+      gradient.addColorStop(1, '#000000');
+      ctx.save();
+      ctx.fillStyle = gradient;
+      ctx.strokeStyle = 'rgba(218,176,92,.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMinigolf() {
+      const canvas = document.getElementById('minigolfCanvas');
+      if (!canvas || !minigolfCourse) return;
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(MINIGOLF_WIDTH * dpr)) canvas.width = Math.round(MINIGOLF_WIDTH * dpr);
+      if (canvas.height !== Math.round(MINIGOLF_HEIGHT * dpr)) canvas.height = Math.round(MINIGOLF_HEIGHT * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, MINIGOLF_WIDTH, MINIGOLF_HEIGHT);
+      const size = minigolfTileSize();
+      const felt = getEquippedFeltColor();
+      const wood = poolFeltWoodById(getEquippedFeltId());
+      for (let row = 0; row < MINIGOLF_ROWS; row++) {
+        for (let col = 0; col < MINIGOLF_COLS; col++) {
+          const ch = minigolfCourse.map[row][col];
+          const x = col * size.w;
+          const y = row * size.h;
+          if (ch === 'R') {
+            const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
+            grad.addColorStop(0, wood.a);
+            grad.addColorStop(1, wood.b);
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, size.w, size.h);
+            ctx.strokeStyle = 'rgba(255,226,155,.22)';
+            ctx.strokeRect(x + 1, y + 1, size.w - 2, size.h - 2);
+          } else {
+            ctx.fillStyle = felt;
+            ctx.fillRect(x, y, size.w, size.h);
+            if (ch === 'S') {
+              ctx.fillStyle = 'rgba(226, 184, 105, .72)';
+              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
+              ctx.fillStyle = 'rgba(82, 46, 16, .18)';
+              for (let dot = 0; dot < 10; dot++) ctx.fillRect(x + ((dot * 17) % size.w), y + ((dot * 23) % size.h), 2, 2);
+            } else if (ch === 'I') {
+              ctx.fillStyle = 'rgba(190, 240, 255, .52)';
+              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
+              ctx.strokeStyle = 'rgba(255,255,255,.58)';
+              ctx.beginPath();
+              ctx.moveTo(x + 8, y + size.h - 9);
+              ctx.lineTo(x + size.w - 8, y + 9);
+              ctx.stroke();
+            } else if (ch === 'W') {
+              ctx.fillStyle = 'rgba(14, 116, 144, .82)';
+              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
+              ctx.strokeStyle = 'rgba(125, 211, 252, .75)';
+              ctx.beginPath();
+              ctx.moveTo(x + 7, y + size.h * 0.55);
+              ctx.quadraticCurveTo(x + size.w * 0.35, y + size.h * 0.34, x + size.w * 0.63, y + size.h * 0.55);
+              ctx.quadraticCurveTo(x + size.w * 0.82, y + size.h * 0.72, x + size.w - 7, y + size.h * 0.5);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(255,255,255,.055)';
+            ctx.strokeRect(x, y, size.w, size.h);
+          }
+        }
+      }
+      const hole = minigolfHolePoint();
+      drawMinigolfHole(ctx, hole.x, hole.y, Math.min(size.w, size.h) * 0.27);
+      const start = minigolfFindTile('T');
+      if (start) {
+        const center = minigolfTileCenter(start);
+        ctx.strokeStyle = 'rgba(255,255,255,.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 17, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (minigolfBall?.trail?.length && getEquippedTrailName() !== 'none') {
+        drawPachinkoTrail(ctx, { ...minigolfBall, r: 9, trail: minigolfBall.trail.filter(pt => trailPointAlpha(pt) > 0.025) }, getEquippedTrailName());
+      }
+      if (minigolfAim && minigolfBall) {
+        const dx = minigolfBall.x - minigolfAim.x;
+        const dy = minigolfBall.y - minigolfAim.y;
+        const len = Math.min(170, Math.hypot(dx, dy));
+        const angle = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,.88)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.moveTo(minigolfBall.x, minigolfBall.y);
+        ctx.lineTo(minigolfBall.x + Math.cos(angle) * len, minigolfBall.y + Math.sin(angle) * len);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (minigolfBall) {
+        drawPachinkoBall(ctx, minigolfBall, getCatalogItem(getEquippedCueBallId()));
+      }
+      if (minigolfEditMode) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,.42)';
+        ctx.fillRect(0, 0, MINIGOLF_WIDTH, 28);
+        ctx.fillStyle = '#FFF';
+        ctx.font = '700 12px Arial';
+        ctx.fillText(`Editing: ${MINIGOLF_TOOLS.find(([id]) => id === minigolfSelectedTile)?.[1] || 'Tile'}`, 12, 18);
+        ctx.restore();
+      }
+    }
+
+    function startMinigolfPointer(event) {
+      initMinigolfControls();
+      const point = minigolfCanvasPoint(event);
+      if (!point) return;
+      event.preventDefault?.();
+      if (minigolfEditMode) {
+        setMinigolfTileAt(point);
+        return;
+      }
+      if (!minigolfBall || minigolfWon || minigolfMoving()) return;
+      const dist = Math.hypot(point.x - minigolfBall.x, point.y - minigolfBall.y);
+      if (dist > 78) return;
+      minigolfAim = point;
+      const canvas = document.getElementById('minigolfCanvas');
+      canvas?.setPointerCapture?.(event.pointerId);
+      canvas?.addEventListener('pointermove', moveMinigolfAim);
+      canvas?.addEventListener('pointerup', releaseMinigolfAim, { once: true });
+      drawMinigolf();
+    }
+
+    function moveMinigolfAim(event) {
+      minigolfAim = minigolfCanvasPoint(event);
+      drawMinigolf();
+    }
+
+    function releaseMinigolfAim(event) {
+      const canvas = document.getElementById('minigolfCanvas');
+      canvas?.removeEventListener('pointermove', moveMinigolfAim);
+      const point = minigolfCanvasPoint(event);
+      if (!minigolfBall || !point) {
+        minigolfAim = null;
+        drawMinigolf();
+        return;
+      }
+      const dx = minigolfBall.x - point.x;
+      const dy = minigolfBall.y - point.y;
+      const pull = Math.hypot(dx, dy);
+      minigolfAim = null;
+      if (pull < 8) {
+        minigolfStatus('Putt cancelled.');
+        drawMinigolf();
+        return;
+      }
+      const power = Math.min(16.5, pull * 0.086);
+      minigolfBall.vx = dx / pull * power;
+      minigolfBall.vy = dy / pull * power;
+      minigolfStrokes += 1;
+      updateMinigolfStats();
+      runMinigolfPhysics();
+    }
+
+    function minigolfMoving() {
+      return !!minigolfBall && Math.hypot(minigolfBall.vx || 0, minigolfBall.vy || 0) > 0.08;
+    }
+
+    function minigolfResetToStart() {
+      const start = minigolfStartPoint();
+      Object.assign(minigolfBall, { x: start.x, y: start.y, vx: 0, vy: 0, trail: [] });
+      minigolfStatus('Splash. Ball reset to the tee.');
+      drawMinigolf();
+    }
+
+    function recordMinigolfTrail(speed) {
+      if (!minigolfBall) return;
+      if (!minigolfBall.trail) minigolfBall.trail = [];
+      minigolfBall.trail.forEach(point => { point.alpha = trailPointAlpha(point) - (speed > 3 ? 0.025 : speed > 0.6 ? 0.05 : 0.11); });
+      minigolfBall.trail = minigolfBall.trail.filter(point => trailPointAlpha(point) > 0.025);
+      if (speed < 0.18 || getEquippedTrailName() === 'none') return;
+      const last = minigolfBall.trail[0];
+      if (last && Math.hypot(minigolfBall.x - last.x, minigolfBall.y - last.y) < 9) return;
+      minigolfBall.trail.unshift({ x: minigolfBall.x, y: minigolfBall.y, alpha: Math.min(1, 0.3 + speed / 7) });
+      if (minigolfBall.trail.length > 20) minigolfBall.trail.length = 20;
+    }
+
+    function runMinigolfPhysics() {
+      if (minigolfAnim || !minigolfBall) return;
+      const step = () => {
+        let moving = false;
+        const speed = Math.hypot(minigolfBall.vx || 0, minigolfBall.vy || 0);
+        const subSteps = Math.max(3, Math.min(9, Math.ceil(speed / 2.1)));
+        for (let sub = 0; sub < subSteps; sub++) {
+          const nextX = minigolfBall.x + (minigolfBall.vx || 0) / subSteps;
+          if (minigolfCircleBlocked(nextX, minigolfBall.y, minigolfBall.r)) {
+            minigolfBall.vx *= -0.74;
+            playSound('gballBounce');
+          } else {
+            minigolfBall.x = nextX;
+          }
+          const nextY = minigolfBall.y + (minigolfBall.vy || 0) / subSteps;
+          if (minigolfCircleBlocked(minigolfBall.x, nextY, minigolfBall.r)) {
+            minigolfBall.vy *= -0.74;
+            playSound('gballBounce');
+          } else {
+            minigolfBall.y = nextY;
+          }
+          const tile = minigolfTileAtPixel(minigolfBall.x, minigolfBall.y);
+          if (tile.ch === 'W') {
+            minigolfResetToStart();
+            minigolfAnim = null;
+            return;
+          }
+          const hole = minigolfHolePoint();
+          const holeDist = Math.hypot(hole.x - minigolfBall.x, hole.y - minigolfBall.y);
+          if (holeDist < 34) {
+            const pull = Math.max(0.02, (34 - holeDist) * 0.018);
+            minigolfBall.vx += (hole.x - minigolfBall.x) / Math.max(1, holeDist) * pull;
+            minigolfBall.vy += (hole.y - minigolfBall.y) / Math.max(1, holeDist) * pull;
+          }
+          if (holeDist < 14 && Math.hypot(minigolfBall.vx, minigolfBall.vy) < 2.5) {
+            minigolfWon = true;
+            minigolfBall.x = hole.x;
+            minigolfBall.y = hole.y;
+            minigolfBall.vx = 0;
+            minigolfBall.vy = 0;
+            minigolfStatus(`Holed in ${minigolfStrokes} stroke${minigolfStrokes === 1 ? '' : 's'} on par ${minigolfCourse.par}.`);
+            confettiBurst();
+            drawMinigolf();
+            minigolfAnim = null;
+            return;
+          }
+        }
+        const tile = minigolfTileAtPixel(minigolfBall.x, minigolfBall.y);
+        const friction = tile.ch === 'I' ? 0.989 : tile.ch === 'S' ? 0.895 : 0.958;
+        minigolfBall.vx *= friction;
+        minigolfBall.vy *= friction;
+        const nowSpeed = Math.hypot(minigolfBall.vx, minigolfBall.vy);
+        if (nowSpeed > 0) {
+          const roll = tile.ch === 'I' ? 0.012 : tile.ch === 'S' ? 0.09 : 0.04;
+          const drag = Math.min(nowSpeed, roll);
+          minigolfBall.vx -= minigolfBall.vx / nowSpeed * drag;
+          minigolfBall.vy -= minigolfBall.vy / nowSpeed * drag;
+          minigolfBall.rot += nowSpeed * 0.035;
+        }
+        recordMinigolfTrail(nowSpeed);
+        if (Math.hypot(minigolfBall.vx, minigolfBall.vy) > 0.08) moving = true;
+        else {
+          minigolfBall.vx = 0;
+          minigolfBall.vy = 0;
+        }
+        drawMinigolf();
+        if (moving) minigolfAnim = requestAnimationFrame(step);
+        else {
+          minigolfAnim = null;
+          minigolfStatus('Ball stopped. Pull back for the next putt.');
+          const fade = () => {
+            if (!minigolfBall?.trail?.length || minigolfMoving()) return;
+            minigolfBall.trail.forEach(point => { point.alpha = trailPointAlpha(point) - 0.12; });
+            minigolfBall.trail = minigolfBall.trail.filter(point => trailPointAlpha(point) > 0.025);
+            drawMinigolf();
+            if (minigolfBall.trail.length) requestAnimationFrame(fade);
+          };
+          fade();
+        }
+      };
+      step();
     }
 
     function getCrashAxisStep(value) {
@@ -19915,6 +20904,7 @@
         roulettePanel: 'roulette',
         clickerPanel: 'clicker',
         poolPanel: 'pool',
+        minigolfPanel: 'minigolf',
         crashPanel: 'crash'
       }[panelId] || '';
     }
@@ -19928,6 +20918,8 @@
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
+        minigolf: 'minigolfPanel',
+        golf: 'minigolfPanel',
         mines: 'poolPanel',
         crash: 'crashPanel'
       }[normalized] || '';
@@ -19939,7 +20931,7 @@
         if (blockArcadeNavigation(targetPanelId)) return false;
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minigolfPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -19952,6 +20944,7 @@
         }
         if (targetPanelId === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
         if (targetPanelId === 'poolPanel') renderPoolTable();
+        if (targetPanelId === 'minigolfPanel') initMinigolfControls();
         if (targetPanelId === 'crashPanel') {
           updateCrashUI();
           runCrashLoop();
@@ -19968,7 +20961,6 @@
       });
       document.getElementById('pachinkoDropOne')?.addEventListener('click', dropSinglePachinkoBall);
       document.getElementById('pachinkoAutoDrop')?.addEventListener('click', startPachinkoAutoDrop);
-      document.getElementById('pachinkoStopAuto')?.addEventListener('click', () => stopPachinkoAutoDrop(true));
       document.getElementById('rouletteCanvas')?.addEventListener('click', handleRouletteCanvasClick);
       document.getElementById('rouletteCanvas')?.addEventListener('mousemove', handleRouletteCanvasMove);
       document.getElementById('rouletteBetSlider')?.addEventListener('input', (e) => {
@@ -19981,6 +20973,7 @@
       });
       document.getElementById('clickerButton')?.addEventListener('click', clickCrab);
       document.getElementById('clickerClaim')?.addEventListener('click', claimClicker);
+      document.getElementById('clickerHarbor')?.addEventListener('click', checkInClickerHarbor);
       document.getElementById('clickerPrestige')?.addEventListener('click', prestigeClicker);
       document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
@@ -20044,6 +21037,7 @@
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Practice, Bot Match, or Wager Lobby to start Pool.');
       else renderPoolTable();
+      initMinigolfControls();
     }
 
     const TAB_ROUTES = {

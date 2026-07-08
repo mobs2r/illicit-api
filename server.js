@@ -1796,8 +1796,9 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
       provider: 'google',
       providerUserId: profile.id,
       accountId: cleanAccountId('google', profile.id),
-      username: profile.displayName || email?.split('@')[0] || 'Google User',
-      avatar: profile.photos?.[0]?.value || null,
+      username: 'Google User',
+      identityUsername: 'Google Account',
+      avatar: null,
       email
     });
   }));
@@ -2045,6 +2046,11 @@ const ARCADE_CATALOG = [
   { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+  { id: 'crabBaitTin', type: 'idler_utility', price: 85, rarity: 'Common' },
+  { id: 'tideLedger', type: 'idler_utility', price: 140, rarity: 'Uncommon' },
+  { id: 'moltingShell', type: 'idler_utility', price: 120, rarity: 'Uncommon' },
+  { id: 'pearlClawCharm', type: 'idler_utility', price: 260, rarity: 'Rare' },
+  { id: 'kingCrabContract', type: 'idler_utility', price: 420, rarity: 'Epic' },
   { id: 'lotteryTicket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
   { id: 'dailyScratcher', type: 'scratcher', price: 25, rarity: 'Common', dailyShopOnly: true },
   { id: 'nightlyScratcher', type: 'scratcher', price: 35, rarity: 'Uncommon', nightShopOnly: true },
@@ -2063,7 +2069,7 @@ const TRADE_UP_RARITY_TIERS = new Map([
   ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
   ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
 ]);
-const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher']);
+const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility']);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
 const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
@@ -3116,16 +3122,18 @@ function isTradeableArcadeItem(itemId) {
     && !DEFAULT_ARCADE_ITEM_IDS.has(item.id);
 }
 
+const POOL_CONFUSING_BALL_SKINS = new Set(['pool1', 'pool2', 'pool3', 'pool4', 'pool5', 'pool6', 'pool7', 'nineball', 'eightball', 'prismatic8']);
+
+function isPoolCueBallCompatible(item) {
+  return !!item && (item.type === 'cue_ball' || (item.type === 'ball' && !POOL_CONFUSING_BALL_SKINS.has(item.id)));
+}
+
 function isItemAllowedForSlot(itemId, slot) {
   const item = getArcadeItem(itemId);
   if (!item) return false;
   if (slot === 'ball') return item.type === 'ball' || item.type === 'cue_ball';
-  if (slot === 'cue_ball') return item.type === 'cue_ball';
+  if (slot === 'cue_ball') return isPoolCueBallCompatible(item);
   return item.type === slot;
-}
-
-function isPoolCueBallCompatible(item) {
-  return !!item && item.type === 'cue_ball';
 }
 
 function currentWeekNumber(now = new Date()) {
@@ -3792,10 +3800,21 @@ function reginaSlotInfo(spinType, now = new Date()) {
   return { allowed, slotStart, nextStart };
 }
 
+function reginaDailyResetSlot(now = new Date()) {
+  const p = getReginaParts(now);
+  const minutes = p.hour * 60 + p.minute;
+  let slotStart = new Date(Date.UTC(p.year, p.month - 1, p.day, 14, 0, 0));
+  if (minutes < 8 * 60) slotStart = new Date(slotStart.getTime() - 24 * 60 * 60 * 1000);
+  return {
+    slotStart,
+    nextStart: new Date(slotStart.getTime() + 24 * 60 * 60 * 1000)
+  };
+}
+
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
   const rareNightBalls = ['xeniumBall', 'xeniumCoreBall', 'voidball', 'freakyBall', 'freakyEyeBall', 'twilightBall', 'twilightPearlBall'].filter(itemId => !isCryptoDonationItem(itemId));
-  const utilityDrops = ['repairKit'];
+  const utilityDrops = ['repairKit', 'crabBaitTin', 'tideLedger'];
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
     const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
@@ -3833,7 +3852,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
     ? requested.wearClass
       : qualityBase === 'default' ? 'default'
       : qualityBase === 'vintage' ? 'vintage'
-        : qualityBase === 'genuine' || ['utility', 'lottery_ticket', 'scratcher'].includes(item?.type) ? 'none'
+        : qualityBase === 'genuine' || ['utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item?.type) ? 'none'
           : 'wear';
   const granted = [];
   for (let index = 0; index < Math.max(1, Math.floor(quantity)); index += 1) {
@@ -3868,7 +3887,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
 async function applyInventoryWear(client, steamId, itemIds, amount) {
   const ids = [...new Set((Array.isArray(itemIds) ? itemIds : [itemIds])
     .map(cleanItemId)
-    .filter(itemId => itemId && !DEFAULT_ARCADE_ITEM_IDS.has(itemId) && getArcadeItem(itemId)?.type !== 'utility'))];
+    .filter(itemId => itemId && !DEFAULT_ARCADE_ITEM_IDS.has(itemId) && !['utility', 'idler_utility'].includes(getArcadeItem(itemId)?.type)))];
   let wear = Math.max(0, Math.min(0.1, Number(amount) || 0));
   if (!ids.length || wear <= 0) return [];
   const guard = await client.query(
@@ -4213,6 +4232,7 @@ async function saveIdentity(client, accountId, user) {
   if (!provider || !providerUserId) throw new Error('Invalid identity');
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
+  const identityUsername = user.identityUsername || user.username || null;
   await client.query(
     `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, linked_at, last_login_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())
@@ -4220,10 +4240,10 @@ async function saveIdentity(client, accountId, user) {
      SET account_id = EXCLUDED.account_id,
          username = EXCLUDED.username,
          avatar = COALESCE(EXCLUDED.avatar, auth_identities.avatar),
-         email = COALESCE(EXCLUDED.email, auth_identities.email),
-         email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
-         last_login_at = NOW()`,
-    [provider, providerUserId, accountId, user.username, user.avatar, email, emailNormalized]
+          email = COALESCE(EXCLUDED.email, auth_identities.email),
+          email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
+          last_login_at = NOW()`,
+    [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized]
   );
 }
 
@@ -6981,7 +7001,45 @@ const CLICKER_UPGRADE_DEFS = Object.freeze({
   neonPier: { cost: 5200, cps: 19 },
   kingCrabFleet: { cost: 9000, cps: 32 },
   vaultFloor: { cost: 22000, cps: 88 },
-  prestigeEngine: { cost: 65000, cps: 210 }
+  prestigeEngine: { cost: 65000, cps: 210 },
+  tidalNursery: { cost: 145000, cps: 420 },
+  pearlDiver: { cost: 320000, cps: 980 },
+  reefAccountant: { cost: 820000, cps: 2400 },
+  stormHarbor: { cost: 1800000, cps: 5200 },
+  abyssalMint: { cost: 4500000, cps: 12500 }
+});
+
+const IDLER_UTILITY_EFFECTS = Object.freeze({
+  crabBaitTin: {
+    effectType: 'clicker_speed',
+    multiplier: 1.35,
+    hours: 3,
+    message: 'Crab Bait Tin is active for 3 hours.'
+  },
+  tideLedger: {
+    effectType: 'coin_boost',
+    multiplier: 1.18,
+    uses: 5,
+    hours: 24,
+    message: 'Tide Ledger will boost your next 5 Idler claims.'
+  },
+  moltingShell: {
+    pending: 250,
+    message: 'Molting Shell added 250 pending Idler coins.'
+  },
+  pearlClawCharm: {
+    effectType: 'clicker_speed',
+    multiplier: 1.75,
+    hours: 4,
+    message: 'Pearl Claw Charm is active for 4 hours.'
+  },
+  kingCrabContract: {
+    effectType: 'coin_boost',
+    multiplier: 1.6,
+    uses: 3,
+    hours: 36,
+    message: 'King Crab Contract will boost your next 3 Idler claims.'
+  }
 });
 
 function cleanClickerUpgrades(value) {
@@ -6999,6 +7057,49 @@ function clickerPower(prestige, mastery) {
   return Math.max(1, Math.floor((1 + Math.max(0, mastery) * 0.65) * multiplier));
 }
 
+async function readClickerEffects(client, steamId) {
+  const result = await client.query(
+    `SELECT effect_type, multiplier, remaining_uses, expires_at
+     FROM active_effects
+     WHERE steam_id = $1
+       AND effect_type IN ('clicker_speed', 'coin_boost')
+       AND expires_at > NOW()
+       AND (remaining_uses IS NULL OR remaining_uses > 0)
+     ORDER BY expires_at ASC`,
+    [steamId]
+  );
+  return result.rows.map(row => ({
+    type: row.effect_type,
+    multiplier: Number(row.multiplier) || 1,
+    remainingUses: row.remaining_uses === null ? null : Number(row.remaining_uses) || 0,
+    expiresAt: row.expires_at
+  }));
+}
+
+async function upsertClickerEffect(client, steamId, definition) {
+  const expiresAt = new Date(Date.now() + Math.max(1, Number(definition.hours) || 1) * 60 * 60 * 1000);
+  const remainingUses = Number.isFinite(Number(definition.uses)) ? Math.max(1, Math.floor(Number(definition.uses))) : null;
+  await client.query(
+    `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (steam_id, effect_type) DO UPDATE SET
+       multiplier = GREATEST(active_effects.multiplier, EXCLUDED.multiplier),
+       remaining_uses = CASE
+         WHEN EXCLUDED.remaining_uses IS NULL THEN active_effects.remaining_uses
+         ELSE COALESCE(active_effects.remaining_uses, 0) + EXCLUDED.remaining_uses
+       END,
+       expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at),
+       created_at = NOW()`,
+    [steamId, definition.effectType, Number(definition.multiplier) || 1, remainingUses, expiresAt]
+  );
+  return {
+    type: definition.effectType,
+    multiplier: Number(definition.multiplier) || 1,
+    remainingUses,
+    expiresAt
+  };
+}
+
 async function accrueClickerState(client, steamId) {
   await client.query(
     `INSERT INTO clicker_stats (steam_id) VALUES ($1)
@@ -7013,7 +7114,16 @@ async function accrueClickerState(client, steamId) {
   const row = result.rows[0];
   const upgrades = cleanClickerUpgrades(row.upgrades);
   const elapsedSeconds = Math.max(0, Math.min(28800, (Date.now() - new Date(row.last_tick_at || Date.now()).getTime()) / 1000));
-  const passive = Number((clickerProduction(upgrades, Number(row.prestige) || 0, Number(row.mastery) || 0) * elapsedSeconds).toFixed(3));
+  const speedEffect = await client.query(
+    `SELECT multiplier FROM active_effects
+     WHERE steam_id = $1 AND effect_type = 'clicker_speed' AND expires_at > NOW()
+       AND (remaining_uses IS NULL OR remaining_uses > 0)
+     ORDER BY multiplier DESC
+     LIMIT 1`,
+    [steamId]
+  );
+  const speedMultiplier = Math.max(1, Number(speedEffect.rows[0]?.multiplier) || 1);
+  const passive = Number((clickerProduction(upgrades, Number(row.prestige) || 0, Number(row.mastery) || 0) * speedMultiplier * elapsedSeconds).toFixed(3));
   const updated = await client.query(
     `UPDATE clicker_stats
      SET pending = pending + $2, total_earned = total_earned + $2, upgrades = $3::jsonb,
@@ -7025,10 +7135,14 @@ async function accrueClickerState(client, steamId) {
   return updated.rows[0];
 }
 
-function clickerStatePayload(row) {
+function clickerStatePayload(row, effects = []) {
   const upgrades = cleanClickerUpgrades(row?.upgrades);
   const prestige = Math.max(0, Number(row?.prestige) || 0);
   const mastery = Math.max(0, Number(row?.mastery) || 0);
+  const baseCps = clickerProduction(upgrades, prestige, mastery);
+  const speedMultiplier = effects
+    .filter(effect => effect.type === 'clicker_speed')
+    .reduce((max, effect) => Math.max(max, Number(effect.multiplier) || 1), 1);
   return {
     clicks: Math.max(0, Number(row?.clicks) || 0),
     pending: Math.max(0, Number(row?.pending) || 0),
@@ -7036,9 +7150,45 @@ function clickerStatePayload(row) {
     mastery,
     upgrades,
     totalEarned: Math.max(0, Number(row?.total_earned) || 0),
-    cps: clickerProduction(upgrades, prestige, mastery),
+    cps: Number((baseCps * speedMultiplier).toFixed(3)),
+    baseCps,
     power: clickerPower(prestige, mastery),
-    lastTickAt: row?.last_tick_at || null
+    lastTickAt: row?.last_tick_at || null,
+    effects
+  };
+}
+
+async function applyIdlerUtilityItem(client, steamId, itemId, instanceId = null) {
+  const definition = IDLER_UTILITY_EFFECTS[itemId];
+  if (!definition) throw new Error('Unknown Idler utility');
+  await consumeInventoryItem(client, steamId, itemId, 'active', instanceId);
+  let state = await accrueClickerState(client, steamId);
+  let effect = null;
+
+  if (definition.effectType) {
+    effect = await upsertClickerEffect(client, steamId, definition);
+  }
+
+  if (Number(definition.pending) > 0) {
+    const pendingBonus = normalizeCoinAmount(definition.pending, ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
+    const updated = await client.query(
+      `UPDATE clicker_stats
+       SET pending = pending + $2, total_earned = total_earned + $2, updated_at = NOW()
+       WHERE steam_id = $1
+       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
+      [steamId, pendingBonus]
+    );
+    state = updated.rows[0] || state;
+  }
+
+  const effects = await readClickerEffects(client, steamId);
+  return {
+    success: true,
+    used: itemId,
+    idlerUtility: true,
+    message: definition.message || 'Idler utility used.',
+    effect,
+    state: clickerStatePayload(state, effects)
   };
 }
 
@@ -7048,11 +7198,91 @@ app.get('/api/game/clicker-state', requireUser, async (req, res) => {
   try {
     await client.query('BEGIN');
     const state = await accrueClickerState(client, req.steamId);
+    const effects = await readClickerEffects(client, req.steamId);
     await client.query('COMMIT');
-    res.json({ success: true, state: clickerStatePayload(state) });
+    res.json({ success: true, state: clickerStatePayload(state, effects) });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Could not load Idler state' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/game/clicker-harbor', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`clicker-harbor:${req.steamId}`, 2000, 1)) return res.status(429).json({ error: 'Harbor is busy' });
+  const slot = reginaDailyResetSlot();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const spinRecord = await client.query(
+      'SELECT last_spin, spin_count, total_won, streak FROM daily_spins WHERE steam_id = $1 AND spin_type = $2 FOR UPDATE',
+      [req.steamId, 'idler_harbor']
+    );
+    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
+    if (lastSpin && lastSpin >= slot.slotStart) {
+      await client.query('ROLLBACK');
+      return res.status(429).json({
+        error: 'Harbor check-in already claimed',
+        nextAt: slot.nextStart.toISOString()
+      });
+    }
+
+    const prevStreak = parseInt(spinRecord.rows[0]?.streak, 10) || 0;
+    const expectedPreviousSlot = new Date(slot.slotStart.getTime() - 24 * 60 * 60 * 1000);
+    const streak = lastSpin && lastSpin >= expectedPreviousSlot ? prevStreak + 1 : 1;
+    const state = await accrueClickerState(client, req.steamId);
+    const upgrades = cleanClickerUpgrades(state.upgrades);
+    const cps = clickerProduction(upgrades, Number(state.prestige) || 0, Number(state.mastery) || 0);
+    const rewardCoins = normalizeCoinAmount(35 + Math.min(600, cps * 75) + Math.min(220, streak * 8), ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
+    const updated = await client.query(
+      `UPDATE clicker_stats
+       SET pending = pending + $2, total_earned = total_earned + $2, updated_at = NOW()
+       WHERE steam_id = $1
+       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
+      [req.steamId, rewardCoins]
+    );
+
+    let itemReward = null;
+    const itemRoll = Math.random();
+    if (itemRoll < 0.42 || streak % 7 === 0) {
+      const rewardPool = streak % 7 === 0
+        ? ['pearlClawCharm', 'tideLedger', 'kingCrabContract']
+        : ['crabBaitTin', 'crabBaitTin', 'moltingShell', 'tideLedger'];
+      const itemId = rewardPool[Math.floor(Math.random() * rewardPool.length)];
+      const [granted] = await grantInventoryItem(client, req.steamId, itemId, 1, 'idler_harbor');
+      itemReward = { itemId, instance: granted };
+    }
+
+    const now = new Date();
+    const spinCount = (Number(spinRecord.rows[0]?.spin_count) || 0) + 1;
+    const totalWon = normalizeCoinAmount((Number(spinRecord.rows[0]?.total_won) || 0) + rewardCoins, 0);
+    await client.query(
+      `INSERT INTO daily_spins (steam_id, spin_type, last_spin, spin_count, total_won, streak)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (steam_id, spin_type) DO UPDATE SET
+         last_spin = EXCLUDED.last_spin,
+         spin_count = EXCLUDED.spin_count,
+         total_won = EXCLUDED.total_won,
+         streak = EXCLUDED.streak`,
+      [req.steamId, 'idler_harbor', now, spinCount, totalWon, streak]
+    );
+    const effects = await readClickerEffects(client, req.steamId);
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({
+      success: true,
+      reward: { coins: rewardCoins },
+      itemReward,
+      streak,
+      nextAt: slot.nextStart.toISOString(),
+      state: clickerStatePayload(updated.rows[0], effects)
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message || 'Could not check in at Harbor' });
   } finally {
     client.release();
   }
@@ -7081,10 +7311,11 @@ app.post('/api/game/clicker-upgrade', requireUser, async (req, res) => {
       [req.steamId, JSON.stringify(upgrades)]
     );
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -cost, `clicker_upgrade:${id}`]);
+    const effects = await readClickerEffects(client, req.steamId);
     await client.query('COMMIT');
     const balance = (Number(player.balance) || 0) - cost;
     invalidatePublicEconomyCache();
-    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0]) });
+    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0], effects) });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(/Insufficient balance|Balance cannot/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not buy Idler utility' });
@@ -7110,8 +7341,9 @@ app.post('/api/game/clicker-prestige', requireUser, async (req, res) => {
        RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
       [req.steamId]
     );
+    const effects = await readClickerEffects(client, req.steamId);
     await client.query('COMMIT');
-    res.json({ success: true, state: clickerStatePayload(updated.rows[0]) });
+    res.json({ success: true, state: clickerStatePayload(updated.rows[0], effects) });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'Could not prestige Idler' });
@@ -7137,10 +7369,11 @@ app.post('/api/game/clicker-mastery', requireUser, async (req, res) => {
       [req.steamId]
     );
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -cost, 'clicker_mastery']);
+    const effects = await readClickerEffects(client, req.steamId);
     await client.query('COMMIT');
     const balance = (Number(player.balance) || 0) - cost;
     invalidatePublicEconomyCache();
-    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0]) });
+    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0], effects) });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'Could not buy Idler mastery' });
@@ -7185,10 +7418,11 @@ app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'debt_clicker']);
     await client.query('UPDATE clicker_stats SET pending = 0, last_claim_at = NOW(), updated_at = NOW() WHERE steam_id = $1', [req.steamId]);
     await incrementSeasonStats(client, req.steamId, { clicker_claimed: boostedEarned });
+    const effects = await readClickerEffects(client, req.steamId);
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, new_balance: newBalance, earned: boostedEarned, pending: 0, state: clickerStatePayload({ ...stats, pending: 0 }), b1_count: b1Bonus.count, b1_bonus_percent: b1Bonus.bonusPercent });
+    res.json({ success: true, new_balance: newBalance, earned: boostedEarned, pending: 0, state: clickerStatePayload({ ...stats, pending: 0 }, effects), b1_count: b1Bonus.count, b1_bonus_percent: b1Bonus.bonusPercent });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: 'Failed to claim earnings' });
@@ -7213,11 +7447,12 @@ app.post('/api/game/click', requireUser, async (req, res) => {
       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at
     `, [req.steamId, clicks, earned]);
     await incrementSeasonStats(client, req.steamId, { clicker_clicks: clicks });
+    const effects = await readClickerEffects(client, req.steamId);
     await client.query('COMMIT');
     res.json({
       success: true,
       earned,
-      state: clickerStatePayload(result.rows[0]),
+      state: clickerStatePayload(result.rows[0], effects),
       stats: result.rows[0]
     });
   } catch (err) {
@@ -7789,7 +8024,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
   const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
   if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
-  if (!item || ['utility', 'scratcher', 'lottery_ticket'].includes(item.type) || DEFAULT_ARCADE_ITEM_IDS.has(itemId)) {
+  if (!item || ['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type) || DEFAULT_ARCADE_ITEM_IDS.has(itemId)) {
     return res.status(400).json({ error: 'That item does not need repairs' });
   }
   const client = await pool.connect();
@@ -7915,7 +8150,7 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     );
     if (inventory.rows.length !== 5) throw new Error('One or more selected items are no longer available');
     const items = inventory.rows.map(row => getArcadeItem(row.item_id));
-    if (items.some((item, index) => !item || ['utility', 'scratcher', 'lottery_ticket'].includes(item.type) || !isTradeableArcadeItem(inventory.rows[index].item_id))) {
+    if (items.some((item, index) => !item || ['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type) || !isTradeableArcadeItem(inventory.rows[index].item_id))) {
       throw new Error('Defaults, utilities, and non-tradeable items cannot be traded up');
     }
     const tiers = items.map(item => TRADE_UP_RARITY_TIERS.get(item.rarity));
@@ -7926,7 +8161,7 @@ app.post('/api/inventory/trade-up', requireUser, async (req, res) => {
     if (!Number.isInteger(nextTier)) throw new Error('Twilight items are already the highest trade-up tier');
     const candidates = ARCADE_CATALOG.filter(item =>
       TRADE_UP_RARITY_TIERS.get(item.rarity) === nextTier
-      && !['utility', 'scratcher', 'lottery_ticket'].includes(item.type)
+      && !['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type)
       && isTradeableArcadeItem(item.id)
     );
     if (!candidates.length) throw new Error('No catalog item exists in the next rarity tier');
@@ -8592,7 +8827,7 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
   const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
   if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
-  if (!item || !['utility', 'scratcher'].includes(item.type)) return res.status(400).json({ error: 'Unknown utility item' });
+  if (!item || !['utility', 'idler_utility', 'scratcher'].includes(item.type)) return res.status(400).json({ error: 'Unknown utility item' });
   if (item.type === 'scratcher') {
     const client = await pool.connect();
     try {
@@ -8626,6 +8861,21 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
     } catch (err) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: err.message || 'Scratcher failed' });
+    } finally {
+      client.release();
+    }
+  }
+  if (item.type === 'idler_utility') {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const payload = await applyIdlerUtilityItem(client, req.steamId, itemId, instanceId);
+      await client.query('COMMIT');
+      clearPublicProfileCache(req.steamId);
+      return res.json(payload);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: err.message || 'Idler utility failed' });
     } finally {
       client.release();
     }
