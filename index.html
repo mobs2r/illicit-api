@@ -494,6 +494,40 @@
       color: white;
     }
 
+    .danger-action-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .danger-action-row {
+      align-items: center;
+      background: #0A0A0A;
+      border: 1px solid #440000;
+      border-radius: 8px;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) minmax(130px, auto);
+      padding: 8px;
+    }
+
+    .danger-action-title {
+      color: #FFE0E0;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .danger-action-copy {
+      color: #AA7777;
+      font-size: 9px;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 560px) {
+      .danger-action-row { grid-template-columns: 1fr; }
+    }
+
     .content-area {
       flex: 1;
       display: flex;
@@ -1504,6 +1538,29 @@
     #settingsModal .credential-grid { display: grid; gap: 8px; margin: 8px 0 10px; }
     #settingsModal .session-list { display: grid; gap: 6px; margin-top: 8px; }
     #settingsModal .session-row { background: #0A0A0A; border: 1px solid #333; border-radius: 8px; padding: 7px 8px; }
+    #settingsModal .session-row.current { border-color: #44FF00; box-shadow: inset 0 0 0 1px rgba(68,255,0,.18); }
+    #settingsModal .session-head { align-items: center; display: flex; gap: 6px; justify-content: space-between; min-width: 0; }
+    #settingsModal .session-name { color: #FFF; font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #settingsModal .session-pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    #settingsModal .session-pill {
+      border: 1px solid #333;
+      border-radius: 999px;
+      color: #AAA;
+      font-size: 9px;
+      padding: 2px 7px;
+    }
+    #settingsModal .session-pill.good { border-color: #267A1E; color: #44FF00; }
+    #settingsModal .session-pill.bad { border-color: #8B0000; color: #FF6666; }
+    #settingsModal .session-ip-toggle {
+      background: transparent;
+      border: 0;
+      color: #FF8888;
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+      text-decoration: underline;
+    }
+    #settingsModal .session-ip-value[hidden] { display: none; }
     #settingsModal .avatar-shape-preview { border: 2px solid #8B0000; height: 64px; object-fit: cover; width: 64px; }
     #settingsModal .avatar-shape-preview.circle { border-radius: 50%; }
     #settingsModal .avatar-shape-preview.square { border-radius: 8px; }
@@ -3118,9 +3175,9 @@
     }
 
     .mini-tabs {
-      display: flex;
+      display: grid;
       gap: 8px;
-      flex-wrap: wrap;
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
       margin-bottom: 12px;
     }
 
@@ -3131,11 +3188,18 @@
       border-radius: 20px;
       color: #FF8888;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-family: inherit;
       font-size: 11px;
       font-weight: 700;
+      line-height: 1.15;
+      min-width: 0;
       padding: 7px 12px;
+      text-align: center;
       transition: 0.15s ease;
+      white-space: normal;
     }
 
     .mini-tab:hover,
@@ -3153,10 +3217,12 @@
 
     .game-panel {
       display: none;
+      min-width: 0;
     }
 
     .game-panel.active {
-      display: block;
+      display: grid;
+      gap: 10px;
     }
 
     .game-canvas-wrap {
@@ -3167,6 +3233,7 @@
       position: relative;
       display: flex;
       justify-content: center;
+      min-width: 0;
       min-height: 260px;
     }
 
@@ -3179,9 +3246,30 @@
     .game-controls {
       display: flex;
       gap: 8px;
-      align-items: center;
+      align-items: stretch;
       flex-wrap: wrap;
       margin-top: 10px;
+      min-width: 0;
+    }
+
+    .game-controls > * {
+      min-width: 0;
+    }
+
+    .game-controls :is(.omerta-btn, .setting-input, .filter-select, .game-stat) {
+      box-sizing: border-box;
+      min-height: 34px;
+    }
+
+    .game-controls :is(.setting-input, .filter-select) {
+      flex: 1 1 136px;
+      max-width: 100%;
+      text-align: center;
+    }
+
+    .game-controls input[type="number"] {
+      min-width: 124px;
+      padding-right: 16px;
     }
 
     .pachinko-social-toggle {
@@ -3240,12 +3328,20 @@
     }
 
     .game-stat {
+      align-items: center;
       background: #0A0A0A;
       border: 1px solid #330000;
       border-radius: 20px;
       color: #FFAAAA;
+      display: inline-flex;
+      gap: 4px;
+      justify-content: center;
       font-size: 11px;
+      line-height: 1.2;
+      min-width: 0;
       padding: 6px 10px;
+      text-align: center;
+      overflow-wrap: anywhere;
     }
 
     .ball-picker,
@@ -4549,6 +4645,9 @@
     .pool-lobbies {
       color: #FFAAAA;
       font-size: 11px;
+      line-height: 1.35;
+      min-width: 0;
+      overflow-wrap: anywhere;
       width: 100%;
     }
 
@@ -4564,6 +4663,11 @@
     }
 
     .clicker-button {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
       width: 100%;
       min-height: 120px;
       font-size: 28px;
@@ -4584,9 +4688,9 @@
     .clicker-crab-emoji {
       display: inline-flex;
       filter: drop-shadow(0 3px 4px rgba(90, 30, 0, .35));
+      flex: 0 0 auto;
       font-size: 1.35em;
       line-height: 1;
-      margin-right: 6px;
       transform: translateY(1px);
     }
 
@@ -4627,12 +4731,21 @@
       width: min(100%, var(--arcade-stage-width));
     }
 
+    #clickerUpgradeGrid {
+      max-height: min(320px, 42dvh);
+      max-width: var(--arcade-stage-width);
+      overflow: auto;
+      padding-right: 4px;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
     .clicker-utility-chip,
     .clicker-upgrade-card {
       background: #080808;
       border: 1px solid #331111;
       border-radius: 8px;
       min-width: 0;
+      overflow-wrap: anywhere;
       padding: 8px;
     }
 
@@ -4758,11 +4871,38 @@
         0 4px 7px rgba(0, 0, 0, 0.46);
     }
 
-    .pool-ball-tray {
+    .pool-playfield {
+      align-items: start;
       display: grid;
-      gap: 7px;
-      margin: 8px 0 10px;
-      padding: 8px;
+      gap: 12px;
+      grid-template-columns: minmax(94px, 126px) minmax(0, var(--arcade-stage-width));
+      justify-content: center;
+      margin-top: 4px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .pool-playfield .pool-table {
+      margin: 0;
+      width: 100%;
+    }
+
+    .pool-controls {
+      justify-content: center;
+      margin-inline: auto;
+      max-width: calc(var(--arcade-stage-width) + 138px);
+      width: 100%;
+    }
+
+    .pool-ball-tray {
+      box-sizing: border-box;
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      max-height: min(var(--arcade-stage-height), 56vw);
+      min-width: 0;
+      overflow: auto;
+      padding: 7px;
       border: 1px solid #331111;
       border-radius: 10px;
       background: rgba(0, 0, 0, .24);
@@ -4770,9 +4910,39 @@
 
     .pool-tray-group {
       display: grid;
-      grid-template-columns: 62px 1fr;
+      grid-template-columns: 1fr;
+      align-items: start;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .pool-tray-owner {
       align-items: center;
-      gap: 7px;
+      display: grid;
+      gap: 5px;
+      grid-template-columns: 28px minmax(0, 1fr);
+      min-height: 30px;
+      min-width: 0;
+    }
+
+    .pool-tray-avatar {
+      align-items: center;
+      background: #180606;
+      border: 1px solid #8B0000;
+      border-radius: 50%;
+      color: #FFC9C9;
+      display: inline-flex;
+      font-size: 10px;
+      font-weight: 900;
+      height: 26px;
+      justify-content: center;
+      object-fit: cover;
+      width: 26px;
+    }
+
+    .pool-tray-avatar.placeholder {
+      border-style: dashed;
+      opacity: .62;
     }
 
     .pool-tray-label {
@@ -4781,19 +4951,22 @@
       font-weight: 800;
       letter-spacing: .03em;
       text-transform: uppercase;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .pool-tray-row {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
 
     .pool-tray-ball {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       flex: 0 0 auto;
       border-radius: 50%;
       filter: saturate(1.18) brightness(1.06);
@@ -4829,12 +5002,20 @@
 
     .minigolf-tools {
       align-items: center;
-      display: flex;
+      display: none;
       flex-wrap: wrap;
       gap: 6px;
       margin: 8px auto 0;
       max-width: var(--arcade-stage-width);
       width: min(100%, var(--arcade-stage-width));
+    }
+
+    #minigolfPanel.is-editing .minigolf-tools {
+      display: flex;
+    }
+
+    #minigolfPanel:not(.is-editing) #minigolfSaveCourse {
+      display: none;
     }
 
     .minigolf-tool {
@@ -4876,7 +5057,13 @@
       color: #F4FFE8;
       font-size: 11px;
       border-bottom: 1px solid rgba(255, 255, 255, .06);
+      min-width: 0;
       padding-bottom: 4px;
+    }
+
+    .roulette-terminal-row > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .roulette-terminal-row:last-child {
@@ -7020,6 +7207,9 @@
     body.omerta-light-mode :is(.win-btn,.mini-tab,.omerta-btn,.settings-toggle,.audio-toggle,.theme-toggle,.notifications-toggle,.status-action,.danger-btn,.logout-btn-modal):hover { background: #EAF5E8; color: #0E4A1C; }
     body.omerta-light-mode :is(.item-name-small,.setting-label,.pool-status,.game-stat) { color: #174B25; }
     body.omerta-light-mode :is(.item-meta,.setting-description,.wiki-desc) { color: #4D7657; }
+    body.omerta-light-mode :is(.danger-action-row,#settingsModal .session-row) { background: #FFF; border-color: #8AC998; color: #174B25; }
+    body.omerta-light-mode :is(.danger-action-title,#settingsModal .session-name) { color: #174B25; }
+    body.omerta-light-mode .danger-action-copy { color: #5C7E63; }
     body.omerta-light-mode :is(.community-trades-panel,.community-trade-block,.community-trade-row,.community-trade-empty) { background: #FFF; border-color: #7DBF8A; color: #174B25; }
     body.omerta-light-mode :is(.community-trade-block-title,.community-trade-name) { color: #174B25; }
     body.omerta-light-mode .community-trade-chip { background: #E7F4EA; border-color: #8AC998; color: #17652A; }
@@ -7307,6 +7497,21 @@
         transform: none;
       }
 
+      .pool-playfield {
+        grid-template-columns: 1fr;
+      }
+
+      .pool-ball-tray {
+        grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+        max-height: 112px;
+      }
+
+      .pool-tray-row {
+        align-items: center;
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+
       .clicker-stage {
         grid-template-columns: 1fr;
         min-height: 0;
@@ -7455,6 +7660,25 @@
       white-space: nowrap;
     }
 
+    .pachinko-feed-coin {
+      color: #FACC15;
+      font-size: 11px;
+      vertical-align: -1px;
+    }
+
+    .pachinko-feed-result.is-win {
+      color: #64FF64;
+    }
+
+    .pachinko-feed-result.is-loss {
+      color: #FF6171;
+    }
+
+    .pachinko-feed-result.is-neutral,
+    .pachinko-feed-result.is-pending {
+      color: var(--text-muted);
+    }
+
     #pachinkoPanel .pachinko-controls > .game-stat,
     #pachinkoPanel .pachinko-controls > .setting-input,
     #pachinkoPanel .pachinko-controls > .filter-select {
@@ -7526,6 +7750,37 @@
 
       #pachinkoLoadoutSummary {
         justify-content: center;
+      }
+    }
+
+    @media (min-width: 761px) and (max-height: 760px) {
+      .directory-widget {
+        --arcade-stage-width: 640px;
+        --arcade-stage-height: 360px;
+      }
+
+      .pachinko-layout {
+        grid-template-columns: minmax(480px, var(--arcade-stage-width)) minmax(190px, 1fr);
+      }
+
+      .pachinko-stage canvas,
+      .minigolf-stage canvas,
+      .roulette-table canvas {
+        max-height: min(var(--arcade-stage-height), calc(100dvh - 360px));
+        width: auto;
+      }
+
+      .pool-table,
+      .crash-stage {
+        max-width: var(--arcade-stage-width);
+      }
+
+      .clicker-stage {
+        min-height: 280px;
+      }
+
+      .clicker-button {
+        min-height: 104px;
       }
     }
 
@@ -7751,14 +8006,14 @@
                 </div>
                 <div class="item-hover-url">https://snksrv.com/</div>
               </a>
-              <a href="https://legacy.edan.gg/" class="section-item external-favicon" target="_blank">
+              <a href="https://edan.gg/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://legacy.edan.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
+                    <img class="item-favicon" src="https://edan.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
                   </div>
                   <span class="item-status inactive">Former</span>
                 </div>
-                <div class="item-hover-url">https://legacy.edan.gg/</div>
+                <div class="item-hover-url">https://edan.gg/</div>
               </a>
               <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -8026,12 +8281,11 @@
         <div id="gamesView" style="display: none;">
           <div class="tool-section">
             <div class="tool-header">
-              <span>🎮 Arcade</span>
+              <span>Arcade</span>
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
                 <button type="button" class="mini-tab active" data-mini-tab="poolPanel">8/9 Ball</button>
-                <button type="button" class="mini-tab" data-mini-tab="minigolfPanel">Minigolf</button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
@@ -8043,7 +8297,7 @@
                     <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board"></canvas>
                   </div>
                   <div class="pachinko-side">
-                    <div class="pachinko-live-feed" id="pachinkoLiveFeed"><div class="item-meta">Shared table feed is connecting...</div></div>
+                    <div class="pachinko-live-feed" id="pachinkoLiveFeed"><div class="item-meta">Loading shared drops...</div></div>
                     <div id="pachinkoLoadoutSummary"></div>
                   </div>
                 </div>
@@ -8077,8 +8331,7 @@
                   <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="Bet">
                   <div class="game-stat" id="rouletteSelectedBet">Pick a number or bet zone</div>
                 </div>
-                <div class="pool-status" id="rouletteStatus">Live table opens a 20 second betting window after every
-                  spin.</div>
+                <div class="pool-status" id="rouletteStatus">Waiting for the next betting window.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
@@ -8124,7 +8377,15 @@
                 <div class="item-grid" id="clickerUpgradeGrid"></div>
               </div>
               <div id="poolPanel" class="game-panel active">
-                <div class="game-controls">
+                <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
+                <div class="pool-playfield">
+                  <div class="pool-ball-tray" id="poolBallTray"></div>
+                  <div id="poolTable" class="pool-table">
+                    <div class="pool-logo">&#9889;</div>
+                  </div>
+                </div>
+                <div class="pool-lobbies" id="poolLobbyList" style="display:none;"></div>
+                <div class="game-controls pool-controls">
                   <button type="button" class="omerta-btn" id="poolEightMode">8 Ball</button>
                   <button type="button" class="omerta-btn" id="poolNineMode">9 Ball</button>
                   <button type="button" class="omerta-btn" id="poolBreak">Practice Rack</button>
@@ -8139,27 +8400,6 @@
                   <button type="button" class="omerta-btn" id="poolBrowseLobbies">Browse Lobbies</button>
                   <button type="button" class="omerta-btn" id="poolQuitMatch">Quit Match</button>
                 </div>
-                <div class="pool-status" id="poolStatus">Click and drag from the cue ball to aim.</div>
-                <div class="pool-ball-tray" id="poolBallTray"></div>
-                <div class="pool-lobbies" id="poolLobbyList" style="display:none;"></div>
-                <div id="poolTable" class="pool-table">
-                  <div class="pool-logo">&#9889;</div>
-                </div>
-              </div>
-              <div id="minigolfPanel" class="game-panel">
-                <div class="game-controls">
-                  <select id="minigolfCourseSelect" class="filter-select"></select>
-                  <button type="button" class="omerta-btn" id="minigolfRestart">Restart</button>
-                  <button type="button" class="omerta-btn" id="minigolfEditToggle">Edit</button>
-                  <button type="button" class="omerta-btn" id="minigolfSaveCourse">Save Custom</button>
-                  <div class="game-stat">Strokes: <span id="minigolfStrokes">0</span></div>
-                  <div class="game-stat">Par: <span id="minigolfPar">3</span></div>
-                </div>
-                <div class="minigolf-stage">
-                  <canvas id="minigolfCanvas" width="900" height="520" aria-label="Tile-based minigolf course"></canvas>
-                </div>
-                <div class="minigolf-tools" id="minigolfTools"></div>
-                <div class="pool-status" id="minigolfStatus">Pick a course, drag from the ball, and release to putt.</div>
               </div>
               <div id="crashPanel" class="game-panel">
                 <div class="game-controls">
@@ -8177,17 +8417,17 @@
                   <div class="crash-line" id="crashLine"></div>
                   <div class="crash-rocket" id="crashRocket">&#129408;</div>
                 </div>
-                <div class="pool-status" id="crashStatus">Crash runs automatically. Place a bet before launch, then cash out before it crashes.</div>
+                <div class="pool-status" id="crashStatus">Waiting for the next Crash round.</div>
               </div>
             </div>
           </div>
           <div class="games-filters">
-            <input type="text" id="gameSearch" class="search-input" placeholder="🔎 Search games...">
+            <input type="text" id="gameSearch" class="search-input" placeholder="Search games...">
             <select id="tagFilter" class="filter-select">
               <option value="all">All Tags</option>
-              <option value="Sandbox">🏗️ Sandbox</option>
-              <option value="FPS">🔫 FPS</option>
-              <option value="Party">🎉 Party</option>
+              <option value="Sandbox">Sandbox</option>
+              <option value="FPS">FPS</option>
+              <option value="Party">Party</option>
             </select>
             <select id="devFilter" class="filter-select">
               <option value="all">All Developers</option>
@@ -10350,8 +10590,38 @@
 
         <div class="settings-section danger-zone" data-account-required>
           <div class="settings-section-title">⚠️ Danger Zone</div>
+          <div class="item-meta">Active sessions and irreversible account cleanup live here.</div>
           <div id="sessionList" class="session-list"><div class="item-meta">Open settings while signed in to load sessions.</div></div>
-          <button id="clearSessionsBtn" class="danger-btn">Clear All Sessions</button>
+          <div class="danger-action-list">
+            <div class="danger-action-row">
+              <div>
+                <div class="danger-action-title">Clear Sessions</div>
+                <div class="danger-action-copy">Ends every active web session, including this browser.</div>
+              </div>
+              <button id="clearSessionsBtn" class="danger-btn">Clear Sessions</button>
+            </div>
+            <div class="danger-action-row">
+              <div>
+                <div class="danger-action-title">Delete Connections</div>
+                <div class="danger-action-copy">Removes linked API and sign-in providers like Steam, Google, Chaster, e621, Lovense, and PiShock. Password login must remain available.</div>
+              </div>
+              <button id="deleteConnectionsBtn" class="danger-btn">Delete Connections</button>
+            </div>
+            <div class="danger-action-row">
+              <div>
+                <div class="danger-action-title">Delete Socials</div>
+                <div class="danger-action-copy">Removes friends, pending friend requests, followers, following, and hidden trade candidates.</div>
+              </div>
+              <button id="deleteSocialsBtn" class="danger-btn">Delete Socials</button>
+            </div>
+            <div class="danger-action-row">
+              <div>
+                <div class="danger-action-title">Delete Account</div>
+                <div class="danger-action-copy">Permanently removes the account and account-linked data from this server.</div>
+              </div>
+              <button id="deleteAccountBtn" class="danger-btn">Delete Account</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="settings-footer">
@@ -14745,8 +15015,15 @@
         currentUser = null;
       }
       if (signedInUser) {
+        const previousUserId = currentUser?.steamId || currentUser?.id || currentUser?.username || '';
+        const nextUserId = signedInUser?.steamId || signedInUser?.id || signedInUser?.username || '';
+        if (previousUserId && nextUserId && String(previousUserId) !== String(nextUserId)) {
+          pachinkoSessionBalance = NaN;
+          pachinkoBalanceGuardUntil = 0;
+          pachinkoBalanceSeq = 0;
+        }
         currentUser = signedInUser;
-        setPachinkoBalance(signedInUser.balance);
+        setPachinkoBalance(signedInUser.balance, { source: 'auth' });
         try {
           await syncSettingsFromProfile();
           await refreshServerInventory();
@@ -15196,10 +15473,20 @@
       return redeemPromoCodeFrom('marketCouponCode', 'marketCouponStatus', 'marketCouponRedeem', { refreshProfile: false, refreshMarket: true });
     }
 
-    async function loadLeaderboard() {
+    let leaderboardRequest = null;
+    let leaderboardCooldownUntil = 0;
+
+    async function loadLeaderboard(options = {}) {
+      const now = Date.now();
+      if (leaderboardRequest) return leaderboardRequest;
+      if (!options.force && now < leaderboardCooldownUntil) return;
+      leaderboardRequest = (async () => {
       try {
         const res = await fetch(`${API_BASE}/api/public/leaderboard${publicAdultQuerySuffix()}`);
-        if (!res.ok) throw new Error();
+        if (!res.ok) {
+          if (res.status === 429) leaderboardCooldownUntil = Date.now() + 20000;
+          throw new Error(res.status === 429 ? 'Too many leaderboard refreshes' : 'Leaderboard request failed');
+        }
         const leaderboard = await res.json();
         const content = document.getElementById('leaderboardContent');
         if (!content) return;
@@ -15219,10 +15506,16 @@
         if (content) {
           content.innerHTML = '<div style="color: #FF6666; text-align: center; padding: 20px;">Failed to load leaderboard</div>';
         }
+      } finally {
+        leaderboardRequest = null;
       }
+      })();
+      return leaderboardRequest;
     }
 
     let allPlayersData = [];
+    let allPlayersRequest = null;
+    let allPlayersCooldownUntil = 0;
     let leaderboardSortMode = 'season';
 
     function catalogItemOrRaw(id) {
@@ -15952,9 +16245,18 @@
       scrollWidgetToElement(panel);
     }
 
-    async function loadAllPlayers() {
+    async function loadAllPlayers(options = {}) {
       const container = document.getElementById('allPlayersList');
       if (!container) return;
+      const now = Date.now();
+      if (allPlayersRequest) return allPlayersRequest;
+      if (!options.force && now < allPlayersCooldownUntil) {
+        if (!allPlayersData.length) {
+          container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">Player list is cooling down briefly.</div>';
+        }
+        return;
+      }
+      allPlayersRequest = (async () => {
       container.innerHTML = '<div style="text-align:center; padding:20px; color:#FF8888;">Loading players...</div>';
 
       try {
@@ -15976,7 +16278,10 @@
         }
 
         const res = await fetch(`${API_BASE}/api/public/leaderboard${publicAdultQuerySuffix()}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          if (res.status === 429) allPlayersCooldownUntil = Date.now() + 20000;
+          throw new Error(res.status === 429 ? 'HTTP 429 - cooling down briefly' : `HTTP ${res.status}`);
+        }
         let data = await res.json();
 
         allPlayersData = Array.isArray(data) ? data : [];
@@ -16007,7 +16312,11 @@
           </div>
         `;
         loadTradeOffers();
+      } finally {
+        allPlayersRequest = null;
       }
+      })();
+      return allPlayersRequest;
     }
 
     function handlePlayerSearch(e) {
@@ -16740,6 +17049,8 @@
       if (audioEnabled) setTimeout(() => playSound('click'), 100);
     };
 
+    const PACHINKO_LOGICAL_WIDTH = 520;
+    const PACHINKO_LOGICAL_HEIGHT = 300;
     const PACHINKO_SLOT_COUNT = 10;
     const PACHINKO_SLOT_LEFT = 10;
     const PACHINKO_SLOT_RIGHT = 10;
@@ -16760,12 +17071,9 @@
     };
     const PACHINKO_BOARD_CYCLE_MS = 45000;
     const PACHINKO_BOARD_MOVE_MS = 8500;
-    const PACHINKO_BOARD_MODES = [
-      { values: [7.8, -1.25, 2.6, 1.25, 0.7, 0.7, 1.25, 2.6, -1.25, 7.8], reverseSlots: [4] },
-      { values: [9.2, -2.5, 3.3, -0.8, 1.05, 1.05, -0.8, 3.3, -2.5, 9.2], reverseSlots: [1, 8] },
-      { values: [5.6, -4, 2.1, 1.4, -1.2, -1.2, 1.4, 2.1, -4, 5.6], reverseSlots: [3, 6] },
-      { values: [15, -6.5, -1.8, 3.6, 0.95, 0.95, 3.6, -1.8, -6.5, 15], reverseSlots: [2, 7] }
-    ];
+    const PACHINKO_SLOT_MIN_MULTIPLIER = -6.5;
+    const PACHINKO_SLOT_MAX_MULTIPLIER = 12;
+    const PACHINKO_EDGE_MAX_MULTIPLIER = 18;
     const PACHINKO_RISK_LABELS = { low: 'Low', medium: 'Medium', high: 'High', extreme: 'Extreme' };
     const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
     const ROULETTE_WHEEL_ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
@@ -16785,6 +17093,9 @@
     let pachinkoAutoTimer = null;
     let pachinkoSessionBalance = NaN;
     let pachinkoBalanceRefreshTimer = null;
+    let pachinkoBalanceGuardUntil = 0;
+    let pachinkoBalanceSeq = 0;
+    let pachinkoLastBalanceUpdateAt = 0;
     let pachinkoSocket = null;
     let pachinkoSocketReady = false;
     let pachinkoRemoteMode = false;
@@ -16962,13 +17273,24 @@
       return Number.isFinite(balance) ? Math.max(0, balance) : null;
     }
 
+    function markPachinkoBalanceActive(duration = 10000) {
+      pachinkoBalanceGuardUntil = Math.max(pachinkoBalanceGuardUntil, Date.now() + duration);
+    }
+
+    function shouldIgnoreStaleAuthBalance(nextBalance) {
+      if (Date.now() > pachinkoBalanceGuardUntil) return false;
+      const currentBalance = parseCoinBalanceValue(pachinkoSessionBalance);
+      if (currentBalance === null) return false;
+      return nextBalance + 0.0005 < currentBalance;
+    }
+
     function schedulePachinkoAccountBalanceRefresh() {
       if (!currentUser || !getSessionToken()) return;
       clearTimeout(pachinkoBalanceRefreshTimer);
       pachinkoBalanceRefreshTimer = setTimeout(() => {
         pachinkoBalanceRefreshTimer = null;
         checkLoginStatus?.();
-      }, 450);
+      }, 1200);
     }
 
     function refreshVisibleBalance() {
@@ -17081,10 +17403,10 @@
       publicEconomyRefreshTimer = setTimeout(() => {
         loadLeaderboard?.();
         if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
-      }, 900);
+      }, 2500);
     }
 
-    function setPachinkoBalance(value) {
+    function setPachinkoBalance(value, options = {}) {
       if (!currentUser) {
         pachinkoSessionBalance = 0;
         const el = document.getElementById('pachinkoBalance');
@@ -17098,7 +17420,18 @@
         if (el) el.textContent = getPachinkoBalance().toFixed(3);
         return false;
       }
+      const incomingSeq = Number(options.seq);
+      if (Number.isFinite(incomingSeq)) {
+        if (incomingSeq < pachinkoBalanceSeq) return false;
+        pachinkoBalanceSeq = incomingSeq;
+      }
+      if (options.source === 'auth' && shouldIgnoreStaleAuthBalance(nextBalance)) {
+        refreshVisibleBalance();
+        return false;
+      }
+      if (options.source === 'pachinko') markPachinkoBalanceActive();
       pachinkoSessionBalance = nextBalance;
+      pachinkoLastBalanceUpdateAt = Date.now();
       const key = getPachinkoBalanceKey();
       if (key) localStorage.setItem(key, String(pachinkoSessionBalance));
       if (currentUser) currentUser.balance = pachinkoSessionBalance;
@@ -17164,24 +17497,66 @@
       return 'low';
     }
 
+    function pachinkoSeedUnit(seed, salt) {
+      return hashPachinkoSeed(`${seed}:${salt}`) / 4294967296;
+    }
+
+    function pachinkoPickSlots(seed, salt, count, excluded = new Set()) {
+      const slots = [];
+      for (let attempt = 0; slots.length < count && attempt < 80; attempt += 1) {
+        const slot = Math.floor(pachinkoSeedUnit(seed, `${salt}:${attempt}`) * PACHINKO_SLOT_COUNT);
+        if (excluded.has(slot) || slots.includes(slot)) continue;
+        slots.push(slot);
+      }
+      return slots;
+    }
+
+    function pachinkoRandomSlotMultiplier(seed, slot) {
+      const edge = slot === 0 || slot === PACHINKO_SLOT_COUNT - 1;
+      const min = edge ? PACHINKO_SLOT_MIN_MULTIPLIER - 1 : PACHINKO_SLOT_MIN_MULTIPLIER;
+      const max = edge ? PACHINKO_EDGE_MAX_MULTIPLIER : PACHINKO_SLOT_MAX_MULTIPLIER;
+      let value = min + pachinkoSeedUnit(seed, `multiplier:${slot}`) * (max - min);
+      if (Math.abs(value) < 0.075) value = value < 0 ? -0.075 : 0.075;
+      return Number(value.toFixed(3));
+    }
+
+    function pachinkoGeneratedBoard(seed) {
+      const reverseCount = pachinkoSeedUnit(seed, 'reverse-count') < 0.42 ? 2 : 1;
+      const reverseSlots = pachinkoPickSlots(seed, 'reverse', reverseCount);
+      const excluded = new Set(reverseSlots);
+      const itemSlots = pachinkoPickSlots(seed, 'item', 1, excluded);
+      itemSlots.forEach(slot => excluded.add(slot));
+      const values = Array.from({ length: PACHINKO_SLOT_COUNT }, (_, slot) => excluded.has(slot) ? 0 : pachinkoRandomSlotMultiplier(seed, slot));
+      const available = values.map((value, slot) => ({ value, slot })).filter(entry => !excluded.has(entry.slot));
+      if (available.length && !available.some(entry => entry.value < 0)) {
+        const forced = available[hashPachinkoSeed(`${seed}:force-negative`) % available.length];
+        values[forced.slot] = -Math.max(0.25, Math.abs(forced.value || 1.111));
+      }
+      if (available.length && !available.some(entry => entry.value > 0)) {
+        const forced = available[hashPachinkoSeed(`${seed}:force-positive`) % available.length];
+        values[forced.slot] = Math.max(0.25, Math.abs(forced.value || 1.111));
+      }
+      return { values: values.map(value => Number(value.toFixed(3))), reverseSlots, itemSlots };
+    }
+
     function pachinkoBoardState(now = Date.now()) {
       const cycle = Math.max(0, Math.floor(now / PACHINKO_BOARD_CYCLE_MS));
       const seed = hashPachinkoSeed(`pachinko-board:${cycle}`);
       const elapsed = now - cycle * PACHINKO_BOARD_CYCLE_MS;
-      const index = seed % PACHINKO_BOARD_MODES.length;
-      const mode = PACHINKO_BOARD_MODES[index] || PACHINKO_BOARD_MODES[0];
+      const board = pachinkoGeneratedBoard(seed);
       const moveWindow = Math.max(1, PACHINKO_BOARD_CYCLE_MS - PACHINKO_BOARD_MOVE_MS - 6000);
       const moveStart = 3000 + ((seed >>> 8) % moveWindow);
       const moving = ((seed >>> 20) % 100) < 34 && elapsed >= moveStart && elapsed <= moveStart + PACHINKO_BOARD_MOVE_MS;
       const moveTime = moving ? elapsed - moveStart : 0;
       const offset = moving
-        ? Math.max(-8, Math.min(8, Math.sin(moveTime / 500) * 6.5 + Math.sin(moveTime / 940 + index) * 1.5))
+        ? Math.max(-8, Math.min(8, Math.sin(moveTime / 500) * 6.5 + Math.sin(moveTime / 940 + (seed % 7)) * 1.5))
         : 0;
       return {
-        id: `cycle-${cycle}-${index}`,
-        index,
-        values: mode.values,
-        reverseSlots: mode.reverseSlots || [],
+        id: `cycle-${cycle}-${seed}`,
+        index: seed,
+        values: board.values,
+        reverseSlots: board.reverseSlots,
+        itemSlots: board.itemSlots,
         moving,
         offset,
         cycleEndsAt: (Math.floor(now / PACHINKO_BOARD_CYCLE_MS) + 1) * PACHINKO_BOARD_CYCLE_MS
@@ -17205,12 +17580,39 @@
       return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - metrics.left) / metrics.width)));
     }
 
+    function preparePachinkoCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const cssWidth = Math.max(1, rect.width || canvas.clientWidth || PACHINKO_LOGICAL_WIDTH);
+      const cssHeight = Math.max(1, rect.height || canvas.clientHeight || PACHINKO_LOGICAL_HEIGHT);
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+      const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        pachinkoStaticCanvas = null;
+        pachinkoStaticSignature = '';
+      }
+      return {
+        cssWidth,
+        cssHeight,
+        dpr,
+        pixelWidth,
+        pixelHeight,
+        logicalWidth: PACHINKO_LOGICAL_WIDTH,
+        logicalHeight: PACHINKO_LOGICAL_HEIGHT,
+        scaleX: pixelWidth / PACHINKO_LOGICAL_WIDTH,
+        scaleY: pixelHeight / PACHINKO_LOGICAL_HEIGHT
+      };
+    }
+
     function pachinkoSlotInfo(slot, now = Date.now()) {
       const board = pachinkoBoardState(now);
       return {
         board,
         multiplier: Number(board.values[slot]) || 0,
-        reverse: board.reverseSlots.includes(slot)
+        reverse: board.reverseSlots.includes(slot),
+        item: board.itemSlots.includes(slot)
       };
     }
 
@@ -17243,8 +17645,7 @@
 
     function pachinkoMultiplierLabel(value) {
       const absolute = Math.abs(Number(value) || 0);
-      const precision = absolute >= 10 ? 0 : (absolute >= 1 ? 2 : 1);
-      const label = absolute.toFixed(precision).replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
+      const label = absolute.toFixed(3).replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
       return `${value < 0 ? '-' : ''}${label}x`;
     }
 
@@ -17376,7 +17777,10 @@
         const item = getCatalogItem(entry.itemId || 'clash');
         const state = { quality: entry.quality, paintIndex: entry.paintIndex, paintSeed: entry.paintSeed };
         const settled = Number(entry.settled) >= Number(entry.count);
-        return `<div class="pachinko-feed-row">${renderBallPreview(item, state)}<span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')} · ${Number(entry.count) > 1 ? `${Number(entry.count)} balls · ` : ''}${Number(entry.totalBet || entry.bet || 0).toFixed(3)} bet</span><strong>${settled ? `${Number(entry.winnings || 0).toFixed(3)} won` : 'dropping'}</strong></div>`;
+        const result = Number(entry.winnings || 0);
+        const resultClass = settled ? (result > 0 ? 'is-win' : result < 0 ? 'is-loss' : 'is-neutral') : 'is-pending';
+        const betText = `${Number(entry.count) > 1 ? `${Number(entry.count)} balls | ` : ''}<span class="pachinko-feed-coin" aria-hidden="true">&#129689;</span> ${Number(entry.totalBet || entry.bet || 0).toFixed(3)}`;
+        return `<div class="pachinko-feed-row">${renderBallPreview(item, state)}<span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')} | ${betText}</span><strong class="pachinko-feed-result ${resultClass}">${settled ? result.toFixed(3) : 'dropping'}</strong></div>`;
       }).join('');
     }
 
@@ -17446,10 +17850,10 @@
         if (data.clientLocal) {
           const ids = Array.isArray(data.clientIds) ? data.clientIds : [];
           ids.forEach(id => pachinkoPendingClientBets.delete(id));
-          setPachinkoBalance(data.new_balance);
+          setPachinkoBalance(data.new_balance, { source: 'pachinko', seq: data.balance_seq });
           return;
         }
-        setPachinkoBalance(data.new_balance);
+        setPachinkoBalance(data.new_balance, { source: 'pachinko', seq: data.balance_seq });
         return;
       }
       if (data.type === 'pachinko_feed') {
@@ -17462,9 +17866,9 @@
           const scoreDelta = Number(data.score) || 0;
           pachinkoScore += scoreDelta;
           const serverBalance = parseCoinBalanceValue(data.new_balance);
-          if (serverBalance !== null && !(serverBalance === 0 && scoreDelta > 0)) setPachinkoBalance(serverBalance);
+          if (serverBalance !== null && !(serverBalance === 0 && scoreDelta > 0)) setPachinkoBalance(serverBalance, { source: 'pachinko', seq: data.balance_seq });
           else if (scoreDelta) {
-            setPachinkoBalance(Math.max(0, getPachinkoBalance() + scoreDelta));
+            setPachinkoBalance(Math.max(ECONOMY_MIN_AMOUNT, getPachinkoBalance() + scoreDelta), { source: 'pachinko' });
             schedulePachinkoAccountBalanceRefresh();
           }
           const scoreEl = document.getElementById('pachinkoScore');
@@ -17472,9 +17876,12 @@
           const scoredBall = pachinkoBalls.find(ball => ball.remoteId === data.ballId || (data.clientId && ball.clientId === data.clientId));
           const canvas = document.getElementById('omertaPachinkoCanvas');
           if (scoredBall && canvas) {
-            addPachinkoEffect(scoredBall.x, canvas.height - 43, 'score', String(scoreDelta));
+            addPachinkoEffect(scoredBall.x, PACHINKO_LOGICAL_HEIGHT - 43, 'score', String(scoreDelta));
           }
-          if (data.repair_kit_awarded) {
+          if (data.item_reward?.item_id) {
+            showToast(`Pachinko dropped ${getCatalogItem(data.item_reward.item_id).name}.`, 'success');
+            refreshServerInventory();
+          } else if (data.repair_kit_awarded) {
             showToast('Pachinko dropped a Repair Kit.', 'success');
             refreshServerInventory();
           }
@@ -17494,7 +17901,7 @@
           pachinkoPendingClientBets.delete(id);
           return sum + bet;
         }, 0);
-        if (refund) setPachinkoBalance(getPachinkoBalance() + refund);
+        if (refund) setPachinkoBalance(getPachinkoBalance() + refund, { source: 'pachinko' });
         pachinkoBalls = pachinkoBalls.filter(ball => !ball.pendingRemote || !ids.includes(ball.clientId));
         showToast(data.error || 'Pachinko sync failed.', 'warning');
         pachinkoLocalFallbackUntil = Date.now() + 8000;
@@ -17542,7 +17949,7 @@
       pachinkoPins = [];
       for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
         const count = 3 + row;
-        const startX = canvas.width / 2 - ((count - 1) * PACHINKO_PIN_SPACING) / 2;
+        const startX = PACHINKO_LOGICAL_WIDTH / 2 - ((count - 1) * PACHINKO_PIN_SPACING) / 2;
         for (let col = 0; col < count; col++) {
           pachinkoPins.push({
             x: startX + col * PACHINKO_PIN_SPACING,
@@ -17615,7 +18022,7 @@
         pachinkoLiveClientIds.set(clientId, { createdAt: Date.now(), serverMode: !!options.serverMode });
         const spawn = () => {
           const lane = hashPachinkoSeed(clientId) % 3;
-          const spawnX = canvas.width / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+          const spawnX = PACHINKO_LOGICAL_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
           const ball = {
             clientId,
             x: spawnX,
@@ -17667,7 +18074,7 @@
       const balance = getPachinkoBalance();
       if (balance < totalCost || !hasSpendableBalance(totalCost)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
-      if (!serverMode) setPachinkoBalance(balance - totalCost);
+      if (!serverMode) setPachinkoBalance(balance - totalCost, { source: 'pachinko' });
       const clientIds = dropPachinko(total, bet, { serverMode });
       if (serverMode) {
         clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
@@ -17700,7 +18107,7 @@
         return;
       }
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
-      if (!serverMode) setPachinkoBalance(balance - bet);
+      if (!serverMode) setPachinkoBalance(balance - bet, { source: 'pachinko' });
       const clientIds = dropPachinko(1, bet, { serverMode });
       if (serverMode) {
         clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
@@ -17731,7 +18138,7 @@
         fallbackCost += Number(ball.bet) || 0;
       });
       clientIds.forEach(id => pachinkoPendingClientBets.delete(id));
-      if (fallbackCost > 0) setPachinkoBalance(Math.max(0, getPachinkoBalance() - Number(fallbackCost.toFixed(3))));
+      if (fallbackCost > 0) setPachinkoBalance(Math.max(0, getPachinkoBalance() - Number(fallbackCost.toFixed(3))), { source: 'pachinko' });
       pachinkoLocalFallbackUntil = Date.now() + 8000;
       runPachinko();
     }
@@ -17744,20 +18151,23 @@
       }
     }
 
-    function getPachinkoStaticBoard(canvas) {
+    function getPachinkoStaticBoard(canvas, metrics = preparePachinkoCanvas(canvas)) {
       const now = Date.now();
       const boardState = pachinkoBoardState(now);
       const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
       const profile = boardState.values;
       const motionBucket = boardState.moving ? Math.floor(now / 40) : 'still';
-      const signature = `${canvas.width}x${canvas.height}:${pachinkoPins.length}:${boardState.id}:${motionBucket}:${lightTheme ? 'light' : 'dark'}`;
+      const boardWidth = PACHINKO_LOGICAL_WIDTH;
+      const boardHeight = PACHINKO_LOGICAL_HEIGHT;
+      const signature = `${metrics.pixelWidth}x${metrics.pixelHeight}:${metrics.scaleX.toFixed(4)}x${metrics.scaleY.toFixed(4)}:${pachinkoPins.length}:${boardState.id}:${motionBucket}:${lightTheme ? 'light' : 'dark'}`;
       if (pachinkoStaticCanvas && pachinkoStaticSignature === signature) return pachinkoStaticCanvas;
       const board = document.createElement('canvas');
-      board.width = canvas.width;
-      board.height = canvas.height;
+      board.width = metrics.pixelWidth;
+      board.height = metrics.pixelHeight;
       const ctx = board.getContext('2d');
-      const metrics = pachinkoSlotMetrics(board.width, now);
-      const slotTop = board.height - 44;
+      ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
+      const slotMetrics = pachinkoSlotMetrics(boardWidth, now);
+      const slotTop = boardHeight - 44;
       const slotHeight = 36;
       const palette = lightTheme ? {
         bg: '#F6FFF6',
@@ -17787,13 +18197,13 @@
         lossText: '#FF6171'
       };
       ctx.fillStyle = palette.bg;
-      ctx.fillRect(0, 0, board.width, board.height);
-      const glow = ctx.createRadialGradient(board.width / 2, 58, 12, board.width / 2, 154, 250);
+      ctx.fillRect(0, 0, boardWidth, boardHeight);
+      const glow = ctx.createRadialGradient(boardWidth / 2, 58, 12, boardWidth / 2, 154, 250);
       glow.addColorStop(0, palette.glow[0]);
       glow.addColorStop(0.45, palette.glow[1]);
       glow.addColorStop(1, palette.glow[2]);
       ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, board.width, board.height);
+      ctx.fillRect(0, 0, boardWidth, boardHeight);
       ctx.fillStyle = palette.label;
       ctx.font = 'bold 9px Arial';
       ctx.textAlign = 'center';
@@ -17809,27 +18219,30 @@
       });
       for (let i = 0; i < PACHINKO_SLOT_COUNT; i++) {
         const value = profile[i];
-        const x = metrics.left + i * metrics.width + 1;
+        const x = slotMetrics.left + i * slotMetrics.width + 1;
         const y = slotTop;
-        const w = metrics.width - 2;
+        const w = slotMetrics.width - 2;
         const isNegative = value < 0;
         const isReverse = boardState.reverseSlots.includes(i);
+        const isItem = boardState.itemSlots.includes(i);
         const strength = Math.min(1, Math.abs(value) / 8);
         const positiveEdge = i === 0 || i === PACHINKO_SLOT_COUNT - 1 || value >= 7;
-        const fill = isReverse
+        const fill = isItem
+          ? (lightTheme ? '#DCFCE7' : '#113A22')
+          : isReverse
           ? (lightTheme ? '#FFF7D6' : '#3A2608')
           : isNegative
           ? (palette.negFill || `rgba(${95 + Math.round(50 * strength)}, 8, ${18 + Math.round(18 * strength)}, 0.94)`)
           : positiveEdge ? palette.posEdge : palette.posMid;
-        const stroke = isReverse ? '#FFD15A' : positiveEdge ? palette.posStroke : (isNegative ? palette.negStroke : palette.posStroke);
+        const stroke = isItem ? '#64FF64' : isReverse ? '#FFD15A' : positiveEdge ? palette.posStroke : (isNegative ? palette.negStroke : palette.posStroke);
         ctx.fillStyle = fill;
         ctx.fillRect(x, y, w, slotHeight);
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = positiveEdge || isNegative || isReverse ? 1.5 : 1;
+        ctx.lineWidth = positiveEdge || isNegative || isReverse || isItem ? 1.5 : 1;
         ctx.strokeRect(x, y, w, slotHeight);
-        ctx.fillStyle = isReverse ? (lightTheme ? '#5C3A00' : '#FFE9A8') : isNegative ? palette.negText : palette.posText;
-        ctx.font = isReverse ? 'bold 14px Arial' : 'bold 10px Arial';
-        ctx.fillText(isReverse ? '\u21BA' : pachinkoMultiplierLabel(value), x + w / 2, y + (isReverse ? 21 : 22));
+        ctx.fillStyle = isItem ? (lightTheme ? '#14532D' : '#B9FFC5') : isReverse ? (lightTheme ? '#5C3A00' : '#FFE9A8') : isNegative ? palette.negText : palette.posText;
+        ctx.font = isReverse || isItem ? 'bold 14px Arial' : 'bold 10px Arial';
+        ctx.fillText(isItem ? '?' : isReverse ? '\u21BA' : pachinkoMultiplierLabel(value), x + w / 2, y + (isReverse || isItem ? 21 : 22));
       }
       pachinkoStaticCanvas = board;
       pachinkoStaticSignature = signature;
@@ -17868,10 +18281,14 @@
     function drawPachinko() {
       const canvas = document.getElementById('omertaPachinkoCanvas');
       if (!canvas) return;
+      const metrics = preparePachinkoCanvas(canvas);
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(getPachinkoStaticBoard(canvas), 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(getPachinkoStaticBoard(canvas, metrics), 0, 0);
+      ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
       drawPachinkoEnergy(ctx, canvas);
-      const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < canvas.height + 50 && (pachinkoSocialBalls || !ball.remote || isMinePachinkoOwner(ball.owner)));
+      const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < PACHINKO_LOGICAL_HEIGHT + 50 && (pachinkoSocialBalls || !ball.remote || isMinePachinkoOwner(ball.owner)));
       visibleBalls.forEach(ball => {
         const item = getCatalogItem(ball.itemId);
         drawPachinkoTrail(ctx, ball, ball.trailName || pachinkoTrail);
@@ -17889,6 +18306,7 @@
           ctx.fillText(ball.ownerName.slice(0, 12), ball.x, ball.y - ball.r - 5);
         }
       });
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
 
     function trailPalette(trail) {
@@ -18189,9 +18607,9 @@
           ball.lastBounceSoundAt = performance.now();
           playSound('gballBounce');
         }
-        if (ball.x < ball.r || ball.x > canvas.width - ball.r) {
+        if (ball.x < ball.r || ball.x > PACHINKO_LOGICAL_WIDTH - ball.r) {
           ball.vx *= -0.72;
-          ball.x = Math.max(ball.r, Math.min(canvas.width - ball.r, ball.x));
+          ball.x = Math.max(ball.r, Math.min(PACHINKO_LOGICAL_WIDTH - ball.r, ball.x));
         }
       }
       ball.rot += ball.vx * 0.04;
@@ -18211,8 +18629,8 @@
       if (!Number.isFinite(ball.maxY) || ball.y > ball.maxY + 1) {
         ball.maxY = ball.y;
         ball.lastProgressAt = now;
-      } else if (now - (ball.lastProgressAt || now) > 1200 && ball.y < canvas.height - 80) {
-        const direction = ball.x < canvas.width / 2 ? 1 : -1;
+      } else if (now - (ball.lastProgressAt || now) > 1200 && ball.y < PACHINKO_LOGICAL_HEIGHT - 80) {
+        const direction = ball.x < PACHINKO_LOGICAL_WIDTH / 2 ? 1 : -1;
         ball.vx += direction * 0.055;
         ball.vy = Math.max(0.58, Math.abs(ball.vy) + 0.08);
         ball.lastProgressAt = now;
@@ -18251,18 +18669,18 @@
         }
         if (ball.remote) {
           updateRemotePachinkoBall(ball);
-          if (Date.now() - (ball.remoteSeenAt || 0) > 450 || ball.y > canvas.height + 50) pachinkoBalls.splice(idx, 1);
+          if (Date.now() - (ball.remoteSeenAt || 0) > 450 || ball.y > PACHINKO_LOGICAL_HEIGHT + 50) pachinkoBalls.splice(idx, 1);
           continue;
         }
         const activeTrail = ball.trailName || pachinkoTrail;
         stepPachinkoBall(ball, canvas, activeTrail);
-        if (ball.y > canvas.height - 48 && !ball.scored) {
+        if (ball.y > PACHINKO_LOGICAL_HEIGHT - 48 && !ball.scored) {
           const now = Date.now();
-          const slot = pachinkoSlotFromX(ball.x, canvas.width, now);
+          const slot = pachinkoSlotFromX(ball.x, PACHINKO_LOGICAL_WIDTH, now);
           const slotInfo = pachinkoSlotInfo(slot, now);
           if (slotInfo.reverse && !ball.reversed) {
             const lane = hashPachinkoSeed(`${ball.clientId || now}:reverse`) % 3;
-            ball.x = canvas.width / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+            ball.x = PACHINKO_LOGICAL_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
             ball.y = 12;
             ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
             ball.vy = 0.2;
@@ -18270,23 +18688,23 @@
             ball.reversed = true;
             ball.maxY = 16;
             ball.lastProgressAt = performance.now();
-            addPachinkoEffect(ball.x, 18, 'score', 'REVERSE');
+            addPachinkoEffect(ball.x, 18, 'score', '\u21BA');
             continue;
           }
-          const payout = Number(((Number(ball.bet) || 0) * slotInfo.multiplier).toFixed(3));
+          const payout = slotInfo.item ? 0 : Number(((Number(ball.bet) || 0) * slotInfo.multiplier).toFixed(3));
           addPachinkoEffect(
             ball.x,
-            canvas.height - 43,
+            PACHINKO_LOGICAL_HEIGHT - 43,
             'score',
-            pachinkoMultiplierLabel(slotInfo.multiplier)
+            slotInfo.item ? '?' : pachinkoMultiplierLabel(slotInfo.multiplier)
           );
           pachinkoScore += payout;
-          if (payout && !ball.serverMode) setPachinkoBalance(Math.max(0, getPachinkoBalance() + payout));
+          if (payout && !ball.serverMode) setPachinkoBalance(Math.max(ECONOMY_MIN_AMOUNT, getPachinkoBalance() + payout), { source: 'pachinko' });
           ball.scored = true;
           pachinkoLiveClientIds.delete(ball.clientId);
           document.getElementById('pachinkoScore').textContent = pachinkoScore;
         }
-        if (ball.y > canvas.height + 30) pachinkoBalls.splice(idx, 1);
+        if (ball.y > PACHINKO_LOGICAL_HEIGHT + 30) pachinkoBalls.splice(idx, 1);
       }
     }
 
@@ -18534,7 +18952,7 @@
       const balance = document.getElementById('rouletteBalance');
       if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
       const status = document.getElementById('rouletteStatus');
-      if (status) status.textContent = `Betting window open · ${remaining}s until spin`;
+      if (status) status.textContent = `Betting window open | ${remaining}s until spin`;
       const bets = document.getElementById('rouletteBets');
       if (bets) {
         const liveBets = rouletteState.bets || [];
@@ -18576,7 +18994,7 @@
       const cleanValue = kind === 'number' ? Math.max(0, Math.min(36, parseInt(value, 10))) : undefined;
       rouletteSelectedBets.push({ kind, value: cleanValue, amount });
       const selected = document.getElementById('rouletteSelectedBet');
-      if (selected) selected.textContent = `${rouletteBetLabel(kind, cleanValue)} · ${amount} coins`;
+      if (selected) selected.textContent = `${rouletteBetLabel(kind, cleanValue)} | ${amount} coins`;
       if (selected) {
         const total = rouletteSelectedBets.reduce((sum, bet) => sum + (Number(bet.amount) || 0), 0);
         selected.textContent = `${rouletteSelectedBets.length} bet${rouletteSelectedBets.length === 1 ? '' : 's'} selected - ${total} coins`;
@@ -18736,7 +19154,7 @@
           <div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div>
           <button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button>
         </div>`;
-        return `<div class="item-card"><div class="item-name-small">${escapeHtml(upgrade.name)}</div><div class="item-meta">Level ${level} · +${upgrade.cps}/sec each<br>${cost} Coins</div><button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button></div>`;
+        return `<div class="item-card"><div class="item-name-small">${escapeHtml(upgrade.name)}</div><div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div><button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button></div>`;
       }).join('');
       grid.querySelectorAll('[data-clicker-upgrade]').forEach(btn => btn.addEventListener('click', () => buyClickerUpgrade(btn.getAttribute('data-clicker-upgrade'))));
     }
@@ -19315,7 +19733,7 @@
       }
     }
 
-    function setPoolStatus(text) { const el = document.getElementById('poolStatus'); if (el) el.textContent = `${text} · ${poolScoreText()}`; }
+    function setPoolStatus(text) { const el = document.getElementById('poolStatus'); if (el) el.textContent = `${text} | ${poolScoreText()}`; }
 
     function renderPoolTable() {
       const table = document.getElementById('poolTable');
@@ -19523,6 +19941,7 @@
     function poolAimProjection(cue, angle) {
       const ux = Math.cos(angle);
       const uy = Math.sin(angle);
+      const railEnd = poolRayToBounds(cue, ux, uy);
       let best = null;
       poolBallsState.forEach(ball => {
         if (ball.id === 'cue') return;
@@ -19536,8 +19955,8 @@
         if (contactT <= 0) return;
         if (!best || contactT < best.contactT) best = { ball, contactT };
       });
-      if (!best) {
-        return { target: null, aimEnd: poolRayToBounds(cue, ux, uy) };
+      if (!best || best.contactT >= (railEnd.t || Infinity)) {
+        return { target: null, aimEnd: railEnd };
       }
       const ghost = {
         x: cue.x + ux * best.contactT,
@@ -19627,10 +20046,10 @@
       const projection = poolAimProjection(cue, angle);
       const legalTarget = projection.target ? poolTargetLegalForShooter(projection.target) : true;
       const guideColor = projection.target && legalTarget ? poolGuideColorForBall(projection.target) : '#FFFFFF';
-      setPoolGuideLine(line, cue, projection.aimEnd, poolAim.rect, guideColor);
+      setPoolGuideLine(line, cue, projection.aimEnd, poolAim.rect, '#FFFFFF');
       if (projection.target && projection.targetEnd && legalTarget) {
         setPoolGuideLine(targetLine, projection.target, projection.targetEnd, poolAim.rect, guideColor);
-        setPoolGuideDot(ghost, projection.ghost, guideColor);
+        setPoolGuideDot(ghost, projection.ghost, '#FFFFFF');
         setPoolGuideDot(impact, projection.impact, guideColor);
         if (illegalMarker) illegalMarker.style.display = 'none';
       } else if (projection.target && !legalTarget) {
@@ -19659,7 +20078,7 @@
         stick.style.filter = cueWear ? `saturate(${Math.max(0.2, 1 - cueWear * 0.72)}) brightness(${Math.max(0.48, 1 - cueWear * 0.45)}) grayscale(${Math.min(0.8, cueWear * 0.7)})` : '';
         stick.style.transform = `translateX(-100%) rotate(${stickAngle + Math.PI}rad)`;
       }
-      setPoolStatus(`Power ${Math.round(len * 3.2)} · release to shoot`);
+      setPoolStatus(`Power ${Math.round(len * 3.2)} | release to shoot`);
     }
 
     function releasePoolAim(e) {
@@ -19676,7 +20095,7 @@
       const rawLen = Math.hypot(dx, dy);
       if (rawLen < 0.8) {
         poolAim = null;
-        setPoolStatus('Shot cancelled.');
+        setPoolStatus('Shot canceled.');
         return;
       }
       const ux = dx / rawLen;
@@ -19828,7 +20247,7 @@
         list.innerHTML = '<div class="item-card"><div class="item-name-small">No lobbies yet</div><div class="item-meta">Create a lobby to make one appear here.</div></div>';
         return;
       }
-      list.innerHTML = lobbies.map((lobby, idx) => `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball · waiting</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`).join('');
+      list.innerHTML = lobbies.map((lobby, idx) => `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball | waiting</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`).join('');
       list.querySelectorAll('[data-join-lobby]').forEach(btn => btn.addEventListener('click', () => { poolBotEnabled = false; list.style.display = 'none'; animatePoolRack(`Joined lobby. ${poolRackName()} moving balls in.`); }));
     }
 
@@ -19843,7 +20262,7 @@
       }
       list.innerHTML = lobbies.map((lobby, idx) => {
         const hostFelt = poolFeltItemById(lobby.hostFeltId || DEFAULT_LOADOUT.felt);
-        return `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball · host felt: ${escapeHtml(hostFelt.name)}</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`;
+        return `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball | host felt: ${escapeHtml(hostFelt.name)}</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`;
       }).join('');
       list.querySelectorAll('[data-join-lobby]').forEach(btn => btn.addEventListener('click', () => {
         const lobby = lobbies[Number(btn.getAttribute('data-join-lobby'))] || {};
@@ -19856,32 +20275,76 @@
 
     function poolGroupLabel(group) { return group ? group.charAt(0).toUpperCase() + group.slice(1) : 'open'; }
 
+    function poolGroupNums(group) {
+      if (group === 'solids') return [1,2,3,4,5,6,7];
+      if (group === 'stripes') return [9,10,11,12,13,14,15];
+      return [];
+    }
+
     function poolRemainingFor(group) {
       if (!group || poolMode !== 8) return 0;
-      const nums = group === 'solids' ? [1,2,3,4,5,6,7] : [9,10,11,12,13,14,15];
-      const owner = poolGroups.player === group ? 'player' : 'bot';
-      return nums.filter(num => !poolScores[owner].includes(String(num))).length;
+      const nums = poolGroupNums(group);
+      if (!nums.length) return 0;
+      const objectBalls = poolBallsState.filter(ball => ball.id !== 'cue');
+      if (!objectBalls.length) return 0;
+      const onTable = new Set(objectBalls.map(ball => String(ball.num)));
+      return nums.filter(num => onTable.has(String(num))).length;
+    }
+
+    function poolPocketedForGroup(group) {
+      const nums = poolGroupNums(group);
+      if (!nums.length) return 0;
+      if (!poolSessionActive && !poolBallsState.some(ball => ball.id !== 'cue')) return 0;
+      return Math.max(0, nums.length - poolRemainingFor(group));
+    }
+
+    function poolPocketedForShooter(shooter) {
+      const group = poolGroups[shooter];
+      return group ? poolPocketedForGroup(group) : (poolScores[shooter]?.length || 0);
     }
 
     function poolScoreText() {
-      if (poolMode === 9) return `9-ball · next ${poolLowestNineBall() || 'rack'} · Player ${poolScores.player.length} · Bot ${poolScores.bot.length}`;
-      return `Player: ${poolGroupLabel(poolGroups.player)} ${poolScores.player.length}/7 · Bot: ${poolGroupLabel(poolGroups.bot)} ${poolScores.bot.length}/7`;
+      if (poolMode === 9) return `9-ball | next ${poolLowestNineBall() || 'rack'} | Player ${poolScores.player.length} | Bot ${poolScores.bot.length}`;
+      return `Player: ${poolGroupLabel(poolGroups.player)} ${poolPocketedForShooter('player')}/7 | Bot: ${poolGroupLabel(poolGroups.bot)} ${poolPocketedForShooter('bot')}/7`;
+    }
+
+    function poolTrayOwnerForGroup(groupKey) {
+      if (poolMode !== 8 || !groupKey || groupKey === 'eight') return null;
+      if (poolGroups.player === groupKey) return 'player';
+      if (poolGroups.bot === groupKey) return 'bot';
+      return null;
+    }
+
+    function poolTrayOwnerHtml(owner) {
+      if (!owner) return '<span class="pool-tray-avatar placeholder" aria-hidden="true"></span>';
+      if (owner === 'player') {
+        const avatar = getAvatarUrl();
+        return `<img class="pool-tray-avatar" src="${escapeHtml(avatar)}" onerror="this.onerror=null;this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';" alt="Player">`;
+      }
+      const label = poolBotEnabled ? 'BOT' : 'OPP';
+      return `<span class="pool-tray-avatar" title="${escapeHtml(poolBotEnabled ? 'Bot' : 'Opponent')}">${label.slice(0, 1)}</span>`;
     }
 
     function renderPoolBallTray() {
       const tray = document.getElementById('poolBallTray');
       if (!tray) return;
       const groups = poolMode === 9
-        ? [{ label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }]
+        ? [{ key: 'nine', label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }]
         : [
-            { label: 'Solids', nums: [1,2,3,4,5,6,7] },
-            { label: '8 ball', nums: [8] },
-            { label: 'Stripes', nums: [9,10,11,12,13,14,15] }
+            { key: 'solids', label: 'Solids', nums: [1,2,3,4,5,6,7] },
+            { key: 'eight', label: '8 ball', nums: [8] },
+            { key: 'stripes', label: 'Stripes', nums: [9,10,11,12,13,14,15] }
           ];
       const onTable = new Set(poolBallsState.filter(ball => ball.id !== 'cue').map(ball => String(ball.num)));
-      tray.innerHTML = groups.map(group => `
+      tray.innerHTML = groups.map(group => {
+        const owner = poolTrayOwnerForGroup(group.key);
+        const ownerLabel = owner === 'player' ? 'Player' : owner === 'bot' ? (poolBotEnabled ? 'Bot' : 'Opponent') : '';
+        return `
         <div class="pool-tray-group">
-          <span class="pool-tray-label">${escapeHtml(group.label)}</span>
+          <div class="pool-tray-owner">
+            ${poolTrayOwnerHtml(owner)}
+            <span class="pool-tray-label">${escapeHtml(ownerLabel ? `${ownerLabel} ${group.label}` : group.label)}</span>
+          </div>
           <div class="pool-tray-row">
             ${group.nums.map(num => {
               const item = poolBallItem(String(num));
@@ -19890,7 +20353,8 @@
             }).join('')}
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function nearestPoolPocket(ball) {
@@ -20025,7 +20489,7 @@
       const hitGroup = classifyPoolBall(poolFirstHit);
       const group = poolGroups[shooter];
       if (!group) return hitGroup === 'solids' || hitGroup === 'stripes';
-      if (poolRemainingFor(group) === 0) return hitGroup === 'eight';
+      if (poolRequiredFirstHit === '8') return hitGroup === 'eight';
       return hitGroup === group;
     }
 
@@ -20035,7 +20499,7 @@
         if (poolMode === 9) return true;
         const group = poolGroups[shooter];
         if (!group) return item.group === 'solids' || item.group === 'stripes';
-        if (poolRemainingFor(group) === 0) return item.group === 'eight';
+        if (poolRequiredFirstHit === '8') return item.group === 'eight';
         return item.group === group;
       });
     }
@@ -20070,10 +20534,13 @@
     const MINIGOLF_ROWS = 10;
     const MINIGOLF_WIDTH = 900;
     const MINIGOLF_HEIGHT = 520;
-    const MINIGOLF_TILE_TO_CHAR = { felt: '.', rail: 'R', sand: 'S', ice: 'I', water: 'W', hole: 'H', start: 'T' };
+    const MINIGOLF_TILE_TO_CHAR = { felt: '.', rail: 'R', thinH: '-', thinV: '|', post: 'O', sand: 'S', ice: 'I', water: 'W', hole: 'H', start: 'T' };
     const MINIGOLF_TOOLS = [
       ['felt', 'Felt'],
       ['rail', 'Rail'],
+      ['thinH', 'Thin H'],
+      ['thinV', 'Thin V'],
+      ['post', 'Post'],
       ['sand', 'Sand'],
       ['ice', 'Ice'],
       ['water', 'Water'],
@@ -20083,86 +20550,86 @@
     const MINIGOLF_STARTER_COURSES = [
       {
         id: 'starter-1',
-        name: 'Starter Bend',
-        par: 3,
+        name: 'First Putt',
+        par: 2,
         map: [
           'RRRRRRRRRRRRRRRRRR',
-          'RT.....R......H..R',
-          'R.RRR..R..RRRR...R',
-          'R...R..R......R..R',
-          'R...R..RRRR...R..R',
-          'R...R........R...R',
-          'R...RRRRR....R...R',
-          'R.....S......R...R',
-          'R........I.......R',
+          'RT.......H.......R',
+          'R................R',
+          'R......SS........R',
+          'R................R',
+          'R................R',
+          'R................R',
+          'R................R',
+          'R................R',
           'RRRRRRRRRRRRRRRRRR'
         ]
       },
       {
         id: 'starter-2',
-        name: 'Sand Cut',
-        par: 4,
+        name: 'Soft Bend',
+        par: 3,
         map: [
           'RRRRRRRRRRRRRRRRRR',
-          'RT....S......R...R',
-          'R.RRRRR.RRR..R..HR',
-          'R.....R...I..R...R',
-          'RRR.R.RRRRR..R.RRR',
-          'R...R.....R..R...R',
-          'R.WWW.RRR.R......R',
-          'R.....R...R.RRRR.R',
-          'R.........S......R',
+          'RT....-.....H....R',
+          'R................R',
+          'R....S.....S.....R',
+          'R........|.......R',
+          'R........|.......R',
+          'R................R',
+          'R................R',
+          'R................R',
           'RRRRRRRRRRRRRRRRRR'
         ]
       },
       {
         id: 'starter-3',
-        name: 'Ice Lane',
+        name: 'Ice Tap',
         par: 4,
         map: [
           'RRRRRRRRRRRRRRRRRR',
-          'RT..I.....R......R',
-          'R.RRRRRR..R.RRRR.R',
-          'R.....IR..R....H.R',
-          'RRRRR..R..RRRR...R',
-          'R......R......R..R',
-          'R..WWWWW.RRR..R..R',
-          'R........S....R..R',
-          'R....RRRRR.......R',
+          'RT...III...H.....R',
+          'R................R',
+          'R.....O..........R',
+          'R................R',
+          'R.........SS.....R',
+          'R................R',
+          'R................R',
+          'R................R',
           'RRRRRRRRRRRRRRRRRR'
         ]
       },
       {
         id: 'starter-4',
-        name: 'Water Reset',
-        par: 5,
+        name: 'Water Lesson',
+        par: 4,
         map: [
           'RRRRRRRRRRRRRRRRRR',
-          'RT.......R.......R',
-          'R.RRRRR..R..RRR..R',
-          'R.....R..R..R.H..R',
-          'R.WWW.R.....R.RRRR',
-          'R.WWW.RRRRR.R....R',
-          'R.....S.....R....R',
-          'RRRRR.RRRRRRR.RR.R',
-          'R........I.......R',
+          'RT.........H.....R',
+          'R................R',
+          'R.....WWW........R',
+          'R.....WWW....-...R',
+          'R................R',
+          'R.........I......R',
+          'R................R',
+          'R................R',
           'RRRRRRRRRRRRRRRRRR'
         ]
       },
       {
         id: 'starter-5',
-        name: 'Corner Rail',
+        name: 'Bank Shot',
         par: 5,
         map: [
           'RRRRRRRRRRRRRRRRRR',
-          'RT....R.....S....R',
-          'RRRR..R.RRRRR.RR.R',
-          'R.....R.....R....R',
-          'R.RRRRR.WWW.R.RRRR',
-          'R.R.........R....R',
-          'R.R.RRRRRRRRRR.R.R',
-          'R...R....I.....RHR',
-          'R..............R.R',
+          'RT.....O....H....R',
+          'R................R',
+          'R....-.....-.....R',
+          'R................R',
+          'R.......|........R',
+          'R.......|...S....R',
+          'R................R',
+          'R............I...R',
           'RRRRRRRRRRRRRRRRRR'
         ]
       }
@@ -20171,7 +20638,7 @@
     function normalizeMinigolfMap(map) {
       const source = Array.isArray(map) ? map : [];
       return Array.from({ length: MINIGOLF_ROWS }, (_, row) => {
-        const raw = String(source[row] || '').replace(/[^RSHITW.]/g, '.').slice(0, MINIGOLF_COLS);
+        const raw = String(source[row] || '').replace(/[^RSHITW.\-|O]/g, '.').slice(0, MINIGOLF_COLS);
         return raw.padEnd(MINIGOLF_COLS, row === 0 || row === MINIGOLF_ROWS - 1 ? 'R' : '.').split('').map((ch, col) => {
           if (row === 0 || row === MINIGOLF_ROWS - 1 || col === 0 || col === MINIGOLF_COLS - 1) return 'R';
           return ch;
@@ -20252,6 +20719,13 @@
       if (status) status.textContent = text;
     }
 
+    function syncMinigolfEditUi() {
+      const panel = document.getElementById('minigolfPanel');
+      const edit = document.getElementById('minigolfEditToggle');
+      if (panel) panel.classList.toggle('is-editing', minigolfEditMode);
+      if (edit) edit.classList.toggle('active', minigolfEditMode);
+    }
+
     function updateMinigolfStats() {
       const strokes = document.getElementById('minigolfStrokes');
       const par = document.getElementById('minigolfPar');
@@ -20312,14 +20786,14 @@
         canvas.addEventListener('pointerdown', startMinigolfPointer);
         canvas.dataset.ready = 'true';
       }
+      syncMinigolfEditUi();
       if (!minigolfCourse) loadMinigolfCourse(minigolfCourseId);
       else drawMinigolf();
     }
 
     function toggleMinigolfEdit() {
       minigolfEditMode = !minigolfEditMode;
-      const btn = document.getElementById('minigolfEditToggle');
-      if (btn) btn.classList.toggle('active', minigolfEditMode);
+      syncMinigolfEditUi();
       minigolfStatus(minigolfEditMode ? 'Edit mode. Pick a tile, then click the course.' : 'Play mode. Pull back from the ball to putt.');
       initMinigolfControls();
       drawMinigolf();
@@ -20369,13 +20843,105 @@
       return (minigolfCourse?.map?.[row]?.[col] || 'R') === 'R';
     }
 
+    function minigolfCircleRectOverlap(cx, cy, r, rect) {
+      const nearestX = Math.max(rect.x, Math.min(rect.x + rect.w, cx));
+      const nearestY = Math.max(rect.y, Math.min(rect.y + rect.h, cy));
+      return Math.hypot(cx - nearestX, cy - nearestY) <= r;
+    }
+
+    function minigolfTileCollision(ch, col, row, x, y, r) {
+      const size = minigolfTileSize();
+      const left = col * size.w;
+      const top = row * size.h;
+      if (ch === 'R') return minigolfCircleRectOverlap(x, y, r, { x: left, y: top, w: size.w, h: size.h });
+      if (ch === '-') return minigolfCircleRectOverlap(x, y, r, { x: left + 5, y: top + size.h / 2 - 3, w: size.w - 10, h: 6 });
+      if (ch === '|') return minigolfCircleRectOverlap(x, y, r, { x: left + size.w / 2 - 3, y: top + 5, w: 6, h: size.h - 10 });
+      if (ch === 'O') return Math.hypot(x - (left + size.w / 2), y - (top + size.h / 2)) <= r + Math.min(size.w, size.h) * 0.18;
+      return false;
+    }
+
     function minigolfCircleBlocked(x, y, r) {
-      const probes = [
-        [x - r, y - r], [x, y - r], [x + r, y - r],
-        [x - r, y], [x + r, y],
-        [x - r, y + r], [x, y + r], [x + r, y + r]
-      ];
-      return probes.some(([px, py]) => minigolfTileAtPixel(px, py).ch === 'R');
+      const size = minigolfTileSize();
+      const minCol = Math.max(0, Math.floor((x - r - 8) / size.w));
+      const maxCol = Math.min(MINIGOLF_COLS - 1, Math.floor((x + r + 8) / size.w));
+      const minRow = Math.max(0, Math.floor((y - r - 8) / size.h));
+      const maxRow = Math.min(MINIGOLF_ROWS - 1, Math.floor((y + r + 8) / size.h));
+      for (let row = minRow; row <= maxRow; row++) {
+        for (let col = minCol; col <= maxCol; col++) {
+          const ch = minigolfCourse?.map?.[row]?.[col] || 'R';
+          if (minigolfTileCollision(ch, col, row, x, y, r)) return true;
+        }
+      }
+      return false;
+    }
+
+    function fillMinigolfHazard(ctx, ch, x, y, size) {
+      const inset = -0.6;
+      const w = size.w + 1.2;
+      const h = size.h + 1.2;
+      if (ch === 'S') {
+        const grad = ctx.createRadialGradient(x + size.w * 0.34, y + size.h * 0.28, 2, x + size.w * 0.55, y + size.h * 0.56, size.w * 0.75);
+        grad.addColorStop(0, 'rgba(241, 205, 134, .82)');
+        grad.addColorStop(1, 'rgba(176, 119, 55, .72)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + inset, y + inset, w, h);
+        ctx.fillStyle = 'rgba(75, 45, 18, .11)';
+        for (let dot = 0; dot < 9; dot++) ctx.fillRect(x + ((dot * 17) % size.w), y + ((dot * 23) % size.h), 2, 2);
+      } else if (ch === 'I') {
+        const grad = ctx.createLinearGradient(x, y + size.h, x + size.w, y);
+        grad.addColorStop(0, 'rgba(125, 211, 252, .38)');
+        grad.addColorStop(0.58, 'rgba(224, 247, 255, .52)');
+        grad.addColorStop(1, 'rgba(186, 230, 253, .35)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + inset, y + inset, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,.32)';
+        ctx.beginPath();
+        ctx.moveTo(x + 7, y + size.h - 8);
+        ctx.lineTo(x + size.w - 7, y + 8);
+        ctx.stroke();
+      } else if (ch === 'W') {
+        const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
+        grad.addColorStop(0, 'rgba(14, 116, 144, .84)');
+        grad.addColorStop(0.5, 'rgba(8, 145, 178, .92)');
+        grad.addColorStop(1, 'rgba(12, 74, 110, .86)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + inset, y + inset, w, h);
+        ctx.strokeStyle = 'rgba(165, 243, 252, .35)';
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + size.h * 0.55);
+        ctx.quadraticCurveTo(x + size.w * 0.32, y + size.h * 0.36, x + size.w * 0.62, y + size.h * 0.55);
+        ctx.quadraticCurveTo(x + size.w * 0.82, y + size.h * 0.72, x + size.w - 5, y + size.h * 0.48);
+        ctx.stroke();
+      }
+    }
+
+    function drawMinigolfObstacle(ctx, ch, x, y, size, wood) {
+      const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
+      grad.addColorStop(0, wood.a);
+      grad.addColorStop(1, wood.b);
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(255,226,155,.24)';
+      ctx.lineWidth = 1;
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 3;
+      if (ch === 'R') {
+        ctx.fillRect(x, y, size.w, size.h);
+        if (minigolfEditMode) ctx.strokeRect(x + 1, y + 1, size.w - 2, size.h - 2);
+      } else if (ch === '-') {
+        const h = 7;
+        ctx.fillRect(x + 5, y + size.h / 2 - h / 2, size.w - 10, h);
+        ctx.strokeRect(x + 5, y + size.h / 2 - h / 2, size.w - 10, h);
+      } else if (ch === '|') {
+        const w = 7;
+        ctx.fillRect(x + size.w / 2 - w / 2, y + 5, w, size.h - 10);
+        ctx.strokeRect(x + size.w / 2 - w / 2, y + 5, w, size.h - 10);
+      } else if (ch === 'O') {
+        ctx.beginPath();
+        ctx.arc(x + size.w / 2, y + size.h / 2, Math.min(size.w, size.h) * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
     }
 
     function drawMinigolfHole(ctx, x, y, radius) {
@@ -20407,49 +20973,42 @@
       const size = minigolfTileSize();
       const felt = getEquippedFeltColor();
       const wood = poolFeltWoodById(getEquippedFeltId());
+      ctx.fillStyle = felt;
+      ctx.fillRect(0, 0, MINIGOLF_WIDTH, MINIGOLF_HEIGHT);
       for (let row = 0; row < MINIGOLF_ROWS; row++) {
         for (let col = 0; col < MINIGOLF_COLS; col++) {
           const ch = minigolfCourse.map[row][col];
           const x = col * size.w;
           const y = row * size.h;
-          if (ch === 'R') {
-            const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
-            grad.addColorStop(0, wood.a);
-            grad.addColorStop(1, wood.b);
-            ctx.fillStyle = grad;
-            ctx.fillRect(x, y, size.w, size.h);
-            ctx.strokeStyle = 'rgba(255,226,155,.22)';
-            ctx.strokeRect(x + 1, y + 1, size.w - 2, size.h - 2);
-          } else {
-            ctx.fillStyle = felt;
-            ctx.fillRect(x, y, size.w, size.h);
-            if (ch === 'S') {
-              ctx.fillStyle = 'rgba(226, 184, 105, .72)';
-              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
-              ctx.fillStyle = 'rgba(82, 46, 16, .18)';
-              for (let dot = 0; dot < 10; dot++) ctx.fillRect(x + ((dot * 17) % size.w), y + ((dot * 23) % size.h), 2, 2);
-            } else if (ch === 'I') {
-              ctx.fillStyle = 'rgba(190, 240, 255, .52)';
-              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
-              ctx.strokeStyle = 'rgba(255,255,255,.58)';
-              ctx.beginPath();
-              ctx.moveTo(x + 8, y + size.h - 9);
-              ctx.lineTo(x + size.w - 8, y + 9);
-              ctx.stroke();
-            } else if (ch === 'W') {
-              ctx.fillStyle = 'rgba(14, 116, 144, .82)';
-              ctx.fillRect(x + 3, y + 3, size.w - 6, size.h - 6);
-              ctx.strokeStyle = 'rgba(125, 211, 252, .75)';
-              ctx.beginPath();
-              ctx.moveTo(x + 7, y + size.h * 0.55);
-              ctx.quadraticCurveTo(x + size.w * 0.35, y + size.h * 0.34, x + size.w * 0.63, y + size.h * 0.55);
-              ctx.quadraticCurveTo(x + size.w * 0.82, y + size.h * 0.72, x + size.w - 7, y + size.h * 0.5);
-              ctx.stroke();
-            }
-            ctx.strokeStyle = 'rgba(255,255,255,.055)';
-            ctx.strokeRect(x, y, size.w, size.h);
-          }
+          if (ch === 'S' || ch === 'I' || ch === 'W') fillMinigolfHazard(ctx, ch, x, y, size);
         }
+      }
+      for (let row = 0; row < MINIGOLF_ROWS; row++) {
+        for (let col = 0; col < MINIGOLF_COLS; col++) {
+          const ch = minigolfCourse.map[row][col];
+          if (ch !== 'R' && ch !== '-' && ch !== '|' && ch !== 'O') continue;
+          drawMinigolfObstacle(ctx, ch, col * size.w, row * size.h, size, wood);
+        }
+      }
+      if (minigolfEditMode) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,.16)';
+        ctx.lineWidth = 1;
+        for (let col = 1; col < MINIGOLF_COLS; col++) {
+          const x = col * size.w;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, MINIGOLF_HEIGHT);
+          ctx.stroke();
+        }
+        for (let row = 1; row < MINIGOLF_ROWS; row++) {
+          const y = row * size.h;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(MINIGOLF_WIDTH, y);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
       const hole = minigolfHolePoint();
       drawMinigolfHole(ctx, hole.x, hole.y, Math.min(size.w, size.h) * 0.27);
@@ -20533,7 +21092,7 @@
       const pull = Math.hypot(dx, dy);
       minigolfAim = null;
       if (pull < 8) {
-        minigolfStatus('Putt cancelled.');
+        minigolfStatus('Putt canceled.');
         drawMinigolf();
         return;
       }
@@ -20637,7 +21196,7 @@
         if (moving) minigolfAnim = requestAnimationFrame(step);
         else {
           minigolfAnim = null;
-          minigolfStatus('Ball stopped. Pull back for the next putt.');
+          minigolfStatus('Ball stopped. Ready for the next putt.');
           const fade = () => {
             if (!minigolfBall?.trail?.length || minigolfMoving()) return;
             minigolfBall.trail.forEach(point => { point.alpha = trailPointAlpha(point) - 0.12; });
@@ -20690,6 +21249,7 @@
       const rect = stage.getBoundingClientRect();
       const height = rect.height || 260;
       const axisWindow = getCrashAxisWindow(multiplier);
+      const plotHeight = Math.max(168, height - 112);
       const first = Math.ceil(axisWindow.min / axisWindow.step) * axisWindow.step;
       const values = [];
       for (let value = first; value <= axisWindow.max + axisWindow.step / 2; value += axisWindow.step) {
@@ -20699,7 +21259,7 @@
       labels.innerHTML = values
         .map(value => {
           const progress = getCrashMultiplierProgress(value, axisWindow);
-          const y = height - (44 + Math.pow(progress, 0.76) * 168) - 22;
+          const y = height - (44 + Math.pow(progress, 0.76) * plotHeight) - 22;
           return `<span style="top:${Math.max(16, Math.min(height - 26, y)).toFixed(1)}px">${formatCrashAxisLabel(value)}</span>`;
         })
         .reverse()
@@ -20710,7 +21270,8 @@
       const axisWindow = getCrashAxisWindow(multiplier);
       const progress = getCrashMultiplierProgress(multiplier, axisWindow);
       const leftPercent = 14 + progress * 75;
-      const bottom = 44 + Math.pow(progress, 0.76) * 168;
+      const plotHeight = rect ? Math.max(168, rect.height - 112) : 168;
+      const bottom = 44 + Math.pow(progress, 0.76) * plotHeight;
       const start = rect ? { x: 72, y: rect.height - 38 } : null;
       const center = rect ? {
         x: (leftPercent / 100) * rect.width + 22,
@@ -20904,7 +21465,6 @@
         roulettePanel: 'roulette',
         clickerPanel: 'clicker',
         poolPanel: 'pool',
-        minigolfPanel: 'minigolf',
         crashPanel: 'crash'
       }[panelId] || '';
     }
@@ -20918,8 +21478,8 @@
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
-        minigolf: 'minigolfPanel',
-        golf: 'minigolfPanel',
+        minigolf: 'poolPanel',
+        golf: 'poolPanel',
         mines: 'poolPanel',
         crash: 'crashPanel'
       }[normalized] || '';
@@ -20931,7 +21491,7 @@
         if (blockArcadeNavigation(targetPanelId)) return false;
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#minigolfPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -20944,7 +21504,6 @@
         }
         if (targetPanelId === 'roulettePanel') { connectPachinkoSync(); sendPachinkoSocket({ type: 'roulette_join' }); startRouletteRender(); }
         if (targetPanelId === 'poolPanel') renderPoolTable();
-        if (targetPanelId === 'minigolfPanel') initMinigolfControls();
         if (targetPanelId === 'crashPanel') {
           updateCrashUI();
           runCrashLoop();
@@ -21037,7 +21596,6 @@
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Practice, Bot Match, or Wager Lobby to start Pool.');
       else renderPoolTable();
-      initMinigolfControls();
     }
 
     const TAB_ROUTES = {
@@ -21587,6 +22145,30 @@
       }
     }
 
+    function formatSessionDate(value, fallback = 'Unknown') {
+      if (!value) return fallback;
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? fallback : date.toLocaleString();
+    }
+
+    function formatSessionCountdown(value, fallback = 'Unknown expiry') {
+      if (!value) return fallback;
+      const expiresAt = new Date(value).getTime();
+      if (!Number.isFinite(expiresAt)) return fallback;
+      const seconds = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+      if (seconds <= 0) return 'Expired';
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor((seconds % 86400) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      if (days > 0) return `${days}d ${hours}h`;
+      if (hours > 0) return `${hours}h ${minutes}m`;
+      return `${Math.max(1, minutes)}m`;
+    }
+
+    function sessionStatusPill(label, value, state = '') {
+      return `<span class="session-pill ${state}">${escapeHtml(label)} ${value}</span>`;
+    }
+
     async function renderSettingsSessions() {
       const root = document.getElementById('sessionList');
       if (!root) return;
@@ -21601,11 +22183,41 @@
         if (!res.ok) throw new Error(data.error || 'Sessions unavailable');
         const loginSessions = Array.isArray(data.sessions) ? data.sessions : [];
         root.innerHTML = loginSessions.length ? loginSessions.map(session => {
-          const created = session.createdAt ? new Date(session.createdAt).toLocaleString() : 'Unknown start';
-          const lastSeen = session.lastSeenAt ? new Date(session.lastSeenAt).toLocaleString() : 'Not seen yet';
-          const expires = session.expiresAt ? new Date(session.expiresAt).toLocaleString() : 'Unknown expiry';
-          return `<div class="session-row"><div class="item-name-small">Session ${escapeHtml(session.id || '')}${session.current ? ' - current' : ''}</div><div class="item-meta">Created ${escapeHtml(created)} - Last seen ${escapeHtml(lastSeen)} - Expires ${escapeHtml(expires)}</div></div>`;
+          const browser = session.browserName || 'Unknown browser';
+          const device = session.deviceName || 'Unknown device';
+          const ip = session.ipAddress || 'Unknown IP';
+          const ipState = session.ipAddress ? (session.ipMatchesCurrent ? 'good' : 'bad') : '';
+          const deviceState = session.deviceMatchesCurrent ? 'good' : (session.current ? 'good' : 'bad');
+          const lastSeen = formatSessionDate(session.lastSeenAt || session.createdAt, 'Not seen yet');
+          const created = formatSessionDate(session.createdAt, 'Unknown start');
+          const expires = formatSessionDate(session.expiresAt, 'Unknown expiry');
+          const countdown = formatSessionCountdown(session.expiresAt);
+          return `
+            <div class="session-row ${session.current ? 'current' : ''}">
+              <div class="session-head">
+                <div class="session-name">${escapeHtml(browser)} on ${escapeHtml(device)}</div>
+                ${session.current ? '<span class="session-pill good">Current</span>' : ''}
+              </div>
+              <div class="session-pill-row">
+                ${sessionStatusPill('Device', escapeHtml(device), deviceState)}
+                <span class="session-pill ${ipState}">
+                  IP <button type="button" class="session-ip-toggle" data-session-ip-toggle>show</button>
+                  <span class="session-ip-value" hidden>${escapeHtml(ip)}</span>
+                </span>
+                ${sessionStatusPill('Expires', escapeHtml(countdown), countdown === 'Expired' ? 'bad' : '')}
+              </div>
+              <div class="item-meta">Last used ${escapeHtml(lastSeen)} - started ${escapeHtml(created)} - expires ${escapeHtml(expires)} - ${escapeHtml(session.id || '')}</div>
+            </div>
+          `;
         }).join('') : '<div class="item-meta">No active login sessions.</div>';
+        root.querySelectorAll('[data-session-ip-toggle]').forEach(button => {
+          button.addEventListener('click', () => {
+            const value = button.parentElement?.querySelector('.session-ip-value');
+            if (!value) return;
+            value.hidden = !value.hidden;
+            button.textContent = value.hidden ? 'show' : 'hide';
+          });
+        });
         return;
         const sessions = Array.isArray(data.sessions) ? data.sessions : [];
         root.innerHTML = sessions.length ? sessions.map(session => {
@@ -21801,6 +22413,9 @@
     const hideFromLeaderboard = document.getElementById('hideFromLeaderboard');
     const publicProfile = document.getElementById('publicProfile');
     const clearSessionsBtn = document.getElementById('clearSessionsBtn');
+    const deleteConnectionsBtn = document.getElementById('deleteConnectionsBtn');
+    const deleteSocialsBtn = document.getElementById('deleteSocialsBtn');
+    const deleteAccountBtn = document.getElementById('deleteAccountBtn');
     const linkCboxBtn = document.getElementById('linkCboxBtn');
     const cboxLinkForm = document.getElementById('cboxLinkForm');
     const verifyCboxBtn = document.getElementById('verifyCboxBtn');
@@ -21968,6 +22583,80 @@
         refreshAuthLockedTabs();
         playSound('click');
         closeSettingsModal();
+      }
+    });
+
+    safeOn(deleteConnectionsBtn, 'click', async () => {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before deleting connections.', 'warning');
+      if (!currentUser.hasPassword) {
+        showToast('Add a password before deleting all external sign-in connections.', 'warning');
+        return;
+      }
+      if (!confirm('Delete all linked API and sign-in connections? Steam, Google, Chaster, e621, Lovense, PiShock, and similar links will be removed.')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/connections`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not delete connections');
+        showToast('Account connections deleted.', 'success');
+        await checkLoginStatus();
+        renderSettingsSessions();
+        renderChasterIntegration();
+      } catch (err) {
+        showToast(err.message || 'Could not delete connections.', 'warning');
+      }
+    });
+
+    safeOn(deleteSocialsBtn, 'click', async () => {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before deleting socials.', 'warning');
+      if (!confirm('Delete friends, pending friend requests, followers, following, and hidden trade candidates? Trade history is not removed.')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/socials`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not delete socials');
+        showToast('Social links deleted.', 'success');
+        await refreshNotificationsMenu({ silent: true });
+        if (typeof loadTradeOffers === 'function') await loadTradeOffers();
+      } catch (err) {
+        showToast(err.message || 'Could not delete socials.', 'warning');
+      }
+    });
+
+    safeOn(deleteAccountBtn, 'click', async () => {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before deleting your account.', 'warning');
+      if (!confirm('Delete this account permanently from this server? This cannot be undone.')) return;
+      const phrase = prompt('Type DELETE ACCOUNT to permanently delete this account.');
+      if (phrase !== 'DELETE ACCOUNT') {
+        showToast('Account deletion cancelled.', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/me/account`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ confirm: 'DELETE ACCOUNT' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not delete account');
+        localStorage.removeItem('crabcoin_token');
+        currentUser = null;
+        updateSteamUI();
+        updateProfileUI();
+        updateStatusBar();
+        refreshAuthLockedTabs();
+        renderChasterIntegration();
+        closeSettingsModal();
+        showToast('Account deleted.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not delete account.', 'warning');
       }
     });
 
