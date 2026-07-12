@@ -273,6 +273,21 @@ CREATE TABLE IF NOT EXISTS arcade_crash_sessions (
 CREATE INDEX IF NOT EXISTS idx_arcade_crash_player_active
   ON arcade_crash_sessions (steam_id, status, started_at DESC);
 
+CREATE TABLE IF NOT EXISTS arcade_pool_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  mode text NOT NULL DEFAULT '8-ball',
+  opponent text NOT NULL DEFAULT 'bot:normal',
+  stake numeric(20,3) NOT NULL DEFAULT 0,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','won','lost','expired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  settled_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_pool_player_active
+  ON arcade_pool_sessions (steam_id, status, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS pool_matches (
   id bigserial PRIMARY KEY,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -443,6 +458,7 @@ BEGIN
       ('daily_spins', 'steam_id'),
       ('clicker_stats', 'steam_id'),
       ('pool_matches', 'steam_id'),
+      ('arcade_pool_sessions', 'steam_id'),
       ('user_activity_log', 'steam_id'),
       ('trade_offers', 'from_user'),
       ('trade_offers', 'to_user'),

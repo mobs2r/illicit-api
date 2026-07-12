@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="description" content="OMERTA and CrabCoin community arcade, profiles, inventory, and marketplace.">
+  <meta name="description" content="OMERTA arcade, profiles, inventory, and market.">
   <meta name="color-scheme" content="dark light">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
@@ -1006,98 +1006,6 @@
       text-shadow: 0 0 4px #FF0000;
     }
 
-    .games-horizontal-grid {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: flex-start;
-    }
-
-    .game-tile-btn {
-      background: none;
-      border: none;
-      padding: 0;
-      width: calc(20% - 7px);
-      min-width: calc(20% - 7px);
-      max-width: calc(20% - 7px);
-      flex: 0 0 calc(20% - 7px);
-      cursor: pointer;
-      border: 1px solid #8B0000;
-      border-radius: 8px;
-      overflow: hidden;
-      transition: 0.15s ease;
-      position: relative;
-      aspect-ratio: 600 / 900;
-      background: #0A0A0A;
-    }
-
-    .game-tile-btn img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-    }
-
-    .tile-hover-info {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(10, 0, 0, 0.9);
-      backdrop-filter: blur(3px);
-      color: #FFCCCC;
-      padding: 10px 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      gap: 4px;
-      opacity: 0;
-      transition: opacity 0.15s ease;
-      border: 1px solid #8B0000;
-      border-radius: 7px;
-      pointer-events: none;
-    }
-
-    .game-tile-btn:hover .tile-hover-info {
-      opacity: 1;
-    }
-
-    .hover-title {
-      font-weight: 700;
-      color: #FF0000;
-      font-size: 13px;
-      line-height: 1.2;
-      text-shadow: 0 2px 3px black;
-    }
-
-    .hover-release {
-      font-size: 10px;
-      color: #FFAAAA;
-      background: #330000;
-      padding: 2px 6px;
-      border-radius: 20px;
-      align-self: flex-start;
-      border: 1px solid #8B0000;
-    }
-
-    .hover-tags {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-
-    .hover-tag {
-      font-size: 8px;
-      background: #330000;
-      padding: 2px 6px;
-      border-radius: 10px;
-      color: #FFAAAA;
-    }
-
     .game-detail-content {
       display: none;
       flex-direction: column;
@@ -1325,17 +1233,6 @@
     .server-connect:hover {
       background: #8B0000;
       color: white;
-    }
-
-    .games-filters {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      padding: 8px;
-      background: #1A1A1A;
-      border-radius: 20px;
-      border: 1px solid #8B0000;
     }
 
     .search-input,
@@ -2669,7 +2566,6 @@
     }
 
     .directory-widget[data-theme="light"] .section,
-    .directory-widget[data-theme="light"] .games-filters,
     .directory-widget[data-theme="light"] .profile-section,
     .directory-widget[data-theme="light"] .profile-info-card,
     .directory-widget[data-theme="light"] .servers-section,
@@ -4641,8 +4537,7 @@
       }
     }
 
-    .pool-status,
-    .pool-lobbies {
+    .pool-status {
       color: #FFAAAA;
       font-size: 11px;
       line-height: 1.35;
@@ -4655,11 +4550,6 @@
       display: block;
       width: 100%;
       height: auto;
-    }
-
-    .pool-lobbies {
-      display: grid;
-      gap: 6px;
     }
 
     .clicker-button {
@@ -4977,64 +4867,6 @@
       filter: grayscale(1) brightness(.34);
       opacity: .52;
       transform: scale(.88);
-    }
-
-    .minigolf-stage {
-      background:
-        radial-gradient(circle at 18% 16%, rgba(255, 246, 198, .11), transparent 26%),
-        linear-gradient(135deg, rgba(255, 255, 255, .035), rgba(0, 0, 0, .13)),
-        #070707;
-      border: 1px solid #8B0000;
-      border-radius: 14px;
-      margin: 10px auto 0;
-      max-width: var(--arcade-stage-width);
-      overflow: hidden;
-      position: relative;
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    .minigolf-stage canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      touch-action: none;
-    }
-
-    .minigolf-tools {
-      align-items: center;
-      display: none;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 8px auto 0;
-      max-width: var(--arcade-stage-width);
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    #minigolfPanel.is-editing .minigolf-tools {
-      display: flex;
-    }
-
-    #minigolfPanel:not(.is-editing) #minigolfSaveCourse {
-      display: none;
-    }
-
-    .minigolf-tool {
-      border: 1px solid #8B0000;
-      border-radius: 999px;
-      background: #090909;
-      color: #FFCCCC;
-      cursor: pointer;
-      font-size: 10px;
-      font-weight: 800;
-      min-height: 28px;
-      padding: 5px 10px;
-      text-transform: uppercase;
-    }
-
-    .minigolf-tool.active {
-      background: #8B0000;
-      color: #FFFFFF;
-      box-shadow: 0 0 12px rgba(255, 0, 0, .22);
     }
 
     .roulette-bet-terminal {
@@ -5702,7 +5534,6 @@
     .directory-widget[data-theme="light"] .auction-section-head,
     .directory-widget[data-theme="light"] .auction-panel-title,
     .directory-widget[data-theme="light"] .pool-status,
-    .directory-widget[data-theme="light"] .pool-lobbies,
     .directory-widget[data-theme="light"] .roulette-terminal-row,
     .directory-widget[data-theme="light"] .roulette-terminal-empty {
       color: #1B5E20;
@@ -5743,25 +5574,6 @@
     .directory-widget[data-theme="light"] .shop-section-title,
     .directory-widget[data-theme="light"] .shop-section-status {
       color: #1B5E20;
-    }
-
-    .directory-widget[data-theme="light"] .tile-hover-info {
-      background: rgba(253, 251, 247, 0.92);
-      border-color: #2E7D32;
-      color: #1B1B1B;
-    }
-
-    .directory-widget[data-theme="light"] .hover-title,
-    .directory-widget[data-theme="light"] .hover-release,
-    .directory-widget[data-theme="light"] .hover-tag {
-      color: #1B5E20;
-      text-shadow: none;
-    }
-
-    .directory-widget[data-theme="light"] .hover-release,
-    .directory-widget[data-theme="light"] .hover-tag {
-      background: #E8F5E9;
-      border-color: #A5D6A7;
     }
 
     body.omerta-light-mode .toast {
@@ -5986,8 +5798,7 @@
 
       .game-controls,
       .wiki-controls,
-      .auction-form,
-      .games-filters {
+      .auction-form {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
@@ -6000,9 +5811,7 @@
       .wiki-controls .filter-select,
       .auction-form .filter-select,
       .auction-form .setting-input,
-      .auction-form .omerta-btn,
-      .games-filters .search-input,
-      .games-filters .filter-select {
+      .auction-form .omerta-btn {
         width: 100%;
         min-width: 0;
       }
@@ -6095,8 +5904,7 @@
 
       .game-controls,
       .wiki-controls,
-      .auction-form,
-      .games-filters {
+      .auction-form {
         grid-template-columns: 1fr;
       }
 
@@ -7488,9 +7296,7 @@
       }
 
       .pool-table,
-      .roulette-table,
-      .minigolf-stage,
-      .minigolf-tools {
+      .roulette-table {
         left: auto;
         width: 100%;
         max-width: 100%;
@@ -7764,7 +7570,6 @@
       }
 
       .pachinko-stage canvas,
-      .minigolf-stage canvas,
       .roulette-table canvas {
         max-height: min(var(--arcade-stage-height), calc(100dvh - 360px));
         width: auto;
@@ -7862,13 +7667,6 @@
     }
 
     @media (max-width: 700px) {
-      .game-tile-btn {
-        width: calc(33.333% - 6px);
-        min-width: calc(33.333% - 6px);
-        max-width: calc(33.333% - 6px);
-        flex-basis: calc(33.333% - 6px);
-      }
-
       .pachinko-stage {
         width: 100%;
       }
@@ -8302,15 +8100,15 @@
                   </div>
                 </div>
                 <div class="game-controls pachinko-controls">
-                  <div class="game-stat">Drops: <span id="pachinkoBallsDropped">0</span></div>
-                  <div class="game-stat">Paid: <span id="pachinkoScore">0</span></div>
+                  <div class="game-stat">↓ <span id="pachinkoBallsDropped">0</span></div>
+                  <div class="game-stat">🪙 <span id="pachinkoScore">0</span></div>
                   <span id="pachinkoBalance" hidden>0</span>
                   <label class="pachinko-social-toggle pachinko-control-toggle" for="pachinkoSocialBalls">
                     <span>Social</span>
                     <input type="checkbox" id="pachinkoSocialBalls" checked>
                     <span class="pachinko-switch" aria-hidden="true"></span>
                   </label>
-                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="Bet">
+                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="🪙">
                   <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
                   <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
                   <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
@@ -8318,20 +8116,20 @@
               </div>
               <div id="roulettePanel" class="game-panel">
                 <div class="game-controls">
-                  <div class="game-stat">Next spin: <span id="rouletteTimer">--</span></div>
+                  <div class="game-stat">⏱ <span id="rouletteTimer">--</span></div>
                   <div class="game-stat">Last: <span id="rouletteLast">--</span></div>
-                  <div class="game-stat">Bank: <span id="rouletteBalance">0</span></div>
+                  <div class="game-stat">🪙 <span id="rouletteBalance">0</span></div>
                 </div>
                 <div class="roulette-table">
                   <canvas id="rouletteCanvas" width="900" height="420"></canvas>
                 </div>
                 <div class="game-controls">
-                  <label class="game-stat" for="rouletteBetSlider">Bet</label>
+                  <label class="game-stat" for="rouletteBetSlider">🪙</label>
                   <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
-                  <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="Bet">
-                  <div class="game-stat" id="rouletteSelectedBet">Pick a number or bet zone</div>
+                  <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
+                  <div class="game-stat" id="rouletteSelectedBet">Pick</div>
                 </div>
-                <div class="pool-status" id="rouletteStatus">Waiting for the next betting window.</div>
+                <div class="pool-status" id="rouletteStatus">Next window soon.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
@@ -8384,31 +8182,27 @@
                     <div class="pool-logo">&#9889;</div>
                   </div>
                 </div>
-                <div class="pool-lobbies" id="poolLobbyList" style="display:none;"></div>
                 <div class="game-controls pool-controls">
                   <button type="button" class="omerta-btn" id="poolEightMode">8 Ball</button>
                   <button type="button" class="omerta-btn" id="poolNineMode">9 Ball</button>
-                  <button type="button" class="omerta-btn" id="poolBreak">Practice Rack</button>
+                  <button type="button" class="omerta-btn" id="poolBreak">Rack</button>
                   <select id="poolBotDifficulty" class="filter-select">
                     <option value="easy">Bot: Easy</option>
                     <option value="normal" selected>Bot: Normal</option>
                     <option value="hard">Bot: Hard</option>
                   </select>
-                  <button type="button" class="omerta-btn" id="poolBotMode">Bot Match</button>
-                  <input type="number" id="poolWagerAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="50" placeholder="Wager">
-                  <button type="button" class="omerta-btn" id="poolCreateLobby">Wager Lobby</button>
-                  <button type="button" class="omerta-btn" id="poolBrowseLobbies">Browse Lobbies</button>
-                  <button type="button" class="omerta-btn" id="poolQuitMatch">Quit Match</button>
+                  <button type="button" class="omerta-btn" id="poolBotMode">Bot</button>
+                  <button type="button" class="omerta-btn" id="poolQuitMatch">Quit</button>
                 </div>
               </div>
               <div id="crashPanel" class="game-panel">
                 <div class="game-controls">
-                  <div class="game-stat">Bank: <span id="crashBalance">0</span></div>
-                  <div class="game-stat">Multiplier: <span id="crashMultiplier">1.00x</span></div>
-                  <div class="game-stat">Last: <span id="crashLast">--</span></div>
-                  <input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="Bet">
-                  <button type="button" class="omerta-btn" id="crashPlaceBet">Place Bet</button>
-                  <button type="button" class="omerta-btn" id="crashCashout">Cash Out</button>
+                  <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
+                  <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
+                  <div class="game-stat">Last <span id="crashLast">--</span></div>
+                  <input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
+                  <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
+                  <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
                 </div>
                 <div class="crash-stage">
                   <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
@@ -8417,30 +8211,10 @@
                   <div class="crash-line" id="crashLine"></div>
                   <div class="crash-rocket" id="crashRocket">&#129408;</div>
                 </div>
-                <div class="pool-status" id="crashStatus">Waiting for the next Crash round.</div>
+                <div class="pool-status" id="crashStatus">Next round soon.</div>
               </div>
             </div>
           </div>
-          <div class="games-filters">
-            <input type="text" id="gameSearch" class="search-input" placeholder="Search games...">
-            <select id="tagFilter" class="filter-select">
-              <option value="all">All Tags</option>
-              <option value="Sandbox">Sandbox</option>
-              <option value="FPS">FPS</option>
-              <option value="Party">Party</option>
-            </select>
-            <select id="devFilter" class="filter-select">
-              <option value="all">All Developers</option>
-              <option value="Facepunch Studios">Facepunch Studios</option>
-              <option value="Valve Corporation">Valve Corporation</option>
-              <option value="Tomorrow Software">Tomorrow Software</option>
-            </select>
-            <select id="sortGames" class="filter-select">
-              <option value="name">Sort: Name</option>
-              <option value="release">Sort: Release Date</option>
-            </select>
-          </div>
-          <div class="games-horizontal-grid" id="gamesGrid"></div>
         </div>
 
 
@@ -10008,7 +9782,7 @@
               <div class="settings-section-title" style="margin-top:10px;">Repair Shop</div>
               <div class="item-card">
                 <div class="item-name-small">Arcade Repair Bench</div>
-                <div class="item-meta">Repair worn or broken cosmetics with coins, or spend a Repair Kit earned from Daily Spin and Pachinko.</div>
+                <div class="item-meta">Repair worn cosmetics with coins or Repair Kits.</div>
                 <button type="button" class="omerta-btn" onclick="switchTab('inventory')">Inspect Items</button>
               </div>
             </div>
@@ -10550,7 +10324,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Bets</div>
-              <div class="setting-description">Show Pachinko, Roulette, Crash, and Pool profit/bet data.</div>
+              <div class="setting-description">Show arcade profit.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="showBets" class="setting-checkbox" checked>
@@ -10590,34 +10364,34 @@
 
         <div class="settings-section danger-zone" data-account-required>
           <div class="settings-section-title">⚠️ Danger Zone</div>
-          <div class="item-meta">Active sessions and irreversible account cleanup live here.</div>
+          <div class="item-meta">Sessions and account cleanup.</div>
           <div id="sessionList" class="session-list"><div class="item-meta">Open settings while signed in to load sessions.</div></div>
           <div class="danger-action-list">
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Clear Sessions</div>
-                <div class="danger-action-copy">Ends every active web session, including this browser.</div>
+                <div class="danger-action-copy">Logs out every browser.</div>
               </div>
               <button id="clearSessionsBtn" class="danger-btn">Clear Sessions</button>
             </div>
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Delete Connections</div>
-                <div class="danger-action-copy">Removes linked API and sign-in providers like Steam, Google, Chaster, e621, Lovense, and PiShock. Password login must remain available.</div>
+                <div class="danger-action-copy">Removes linked APIs/sign-ins. Password login must stay on.</div>
               </div>
               <button id="deleteConnectionsBtn" class="danger-btn">Delete Connections</button>
             </div>
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Delete Socials</div>
-                <div class="danger-action-copy">Removes friends, pending friend requests, followers, following, and hidden trade candidates.</div>
+                <div class="danger-action-copy">Removes friends, requests, follows, and hidden trade picks.</div>
               </div>
               <button id="deleteSocialsBtn" class="danger-btn">Delete Socials</button>
             </div>
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Delete Account</div>
-                <div class="danger-action-copy">Permanently removes the account and account-linked data from this server.</div>
+                <div class="danger-action-copy">Permanent. Removes this account from the server.</div>
               </div>
               <button id="deleteAccountBtn" class="danger-btn">Delete Account</button>
             </div>
@@ -11014,7 +10788,7 @@
         tab.style.opacity = locked ? '0.45' : '';
         tab.style.filter = locked ? 'grayscale(1)' : '';
         tab.setAttribute('aria-disabled', locked ? 'true' : 'false');
-        tab.title = locked ? 'Sign in required' : '';
+        tab.title = locked ? 'Sign in' : '';
       });
     }
 
@@ -12622,7 +12396,7 @@
         : '<div>No public active owners recorded.</div>';
       const historyHtml = history.length
         ? history.slice(0, 6).map(row => `<div>${escapeHtml(row.status || 'event')} - Coins ${formatProfileCoins(row.price)}${row.updated_at ? ` - ${escapeHtml(new Date(row.updated_at).toLocaleDateString())}` : ''}</div>`).join('')
-        : '<div>No completed trading history recorded yet.</div>';
+        : '<div>No trades.</div>';
       panel.innerHTML = `<div class="item-action-panel">
         <div class="item-action-head">
           <div>${renderBallPreview(item)}</div>
@@ -13276,10 +13050,10 @@
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
       if (!currentUser) {
-        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in required.</div><div class="item-meta">The Market uses your account inventory and balance.</div></div>';
+      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in.</div><div class="item-meta">Trade with your inventory and coins.</div></div>';
         return;
       }
-      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Fetching Daily, Nightly, and Weekly rotations.</div></div>';
+      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Loading rotations.</div></div>';
       const shopRotationData = await loadArcadeShopSnapshot();
       const dailyActive = shopRotationData.mode === 'daily';
       const nightlyActive = shopRotationData.mode === 'nightly';
@@ -13420,7 +13194,7 @@
     async function renderMarket() {
       const grid = document.getElementById('marketGrid');
       if (!grid) return;
-      grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Fetching Daily and Weekly rotations.</div></div>';
+        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Loading shop...</div><div class="item-meta">Loading rotations.</div></div>';
       const shopRotationData = await loadArcadeShopSnapshot();
       const eventNote = shopRotationData.fullMoonEvent
         ? (shopRotationData.halloweenWeek ? 'Halloween haunting active' : 'Full Moon haunting active')
@@ -13656,7 +13430,7 @@
       const grid = document.getElementById('inventoryGrid');
       if (!grid) return;
       if (!currentUser) {
-        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in required.</div><div class="item-meta">Inventory is stored on your account.</div></div>';
+        grid.innerHTML = '<div class="item-card"><div class="item-name-small">Sign in.</div><div class="item-meta">Inventory lives on your account.</div></div>';
         return;
       }
       const inventory = getLocalInventory();
@@ -14287,7 +14061,7 @@
       if (!currentUser) {
         ['auctionListings', 'buyOrders', 'allAuctionListings', 'allBuyOrders'].forEach(id => {
           const el = document.getElementById(id);
-          if (el) el.innerHTML = '<div class="auction-empty">Sign in required.</div>';
+          if (el) el.innerHTML = '<div class="auction-empty">Sign in.</div>';
         });
         return;
       }
@@ -14398,8 +14172,8 @@
       if (auctionGlobalCount) auctionGlobalCount.textContent = `${filteredListings.length + filteredOrders.length} matching`;
       if (auctionActivityCount) auctionActivityCount.textContent = `${filteredListings.length + filteredOrders.length} active`;
       if (auctionCatalogCount) auctionCatalogCount.textContent = String(visibleMarketItems.length);
-      if (listings) listings.innerHTML = pageListings.length ? pageListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings for this item yet.');
-      if (orders) orders.innerHTML = pageOrders.length ? pageOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No buy orders for this item yet.');
+      if (listings) listings.innerHTML = pageListings.length ? pageListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings.');
+      if (orders) orders.innerHTML = pageOrders.length ? pageOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No orders.');
       if (allListings) allListings.innerHTML = filteredListings.length ? filteredListings.map(listing => renderAuctionActionRow(listing, 'listing')).join('') : emptyAuction('No listings match these filters.');
       if (allOrders) allOrders.innerHTML = filteredOrders.length ? filteredOrders.map(order => renderAuctionActionRow(order, 'order')).join('') : emptyAuction('No buy orders match these filters.');
       const auctionView = document.getElementById('auctionView');
@@ -14546,7 +14320,7 @@
     function linkedAccountsHtmlLegacy() {
       const identities = (currentUser?.identities || [])
         .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
-      if (!identities.length) return '<div class="item-meta">No linked accounts yet.</div>';
+      if (!identities.length) return '<div class="item-meta">No linked accounts.</div>';
       return identities.map(identity => {
         const provider = providerName(identity.provider);
         const label = escapeHtml(identityDisplayName(identity));
@@ -14745,7 +14519,7 @@
               <img class="steam-user-avatar ${avatarShape}" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
                 <div class="steam-user-name">${escapeHtml(displayName)}</div>
-                <div class="steam-user-balance">🪙 ${balance} CrabCoin</div>
+                <div class="steam-user-balance">🪙 ${balance}</div>
                 <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${steamPill}</div>
               </div>
@@ -15230,7 +15004,7 @@
               </div>
             </div>
             <div class="balance-card">
-              <div class="balance-label">🦀 CrabCoin Balance</div>
+              <div class="balance-label">🪙 Balance</div>
               <div class="balance-amount">${(currentUser.balance || 0).toFixed(3)}</div>
               <div class="balance-label" style="margin-top: 8px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> B1 Count</div>
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
@@ -15238,18 +15012,18 @@
             </div>
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
-              <div class="item-meta" style="margin:5px 0 8px;">Redeem private promo, coupon, and event codes.</div>
+              <div class="item-meta" style="margin:5px 0 8px;">Redeem private codes.</div>
               <div class="game-controls" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;">
                 <input id="profilePromoCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter promo code">
                 <button type="button" class="omerta-btn" id="profilePromoRedeem">Redeem</button>
               </div>
-              <div class="item-meta" id="profilePromoStatus" style="margin-top:6px;">Codes can grant coins, coupon traits, or permanent-quality items.</div>
+              <div class="item-meta" id="profilePromoStatus" style="margin-top:6px;">Codes unlock coins/items.</div>
             </div>
-            ${selfProfileData ? '<div class="settings-section-title" style="margin-top:12px;">Game Stats</div>' + publicProfileStatsGrid(selfProfileData.player || currentUser, selfProfileData.stats || {}, selfProfileData.inventory || [], selfProfileData.privacy || {}) + '<div class="settings-section-title" style="margin-top:12px;">Owned Arcade Items</div>' + publicInventoryGrid(selfProfileData.inventory || []) : '<div class="item-card"><div class="item-name-small">Game stats unavailable.</div><div class="item-meta">Sign in with the live server to view real Arcade stats and owned items.</div></div>'}
+            ${selfProfileData ? '<div class="settings-section-title" style="margin-top:12px;">Game Stats</div>' + publicProfileStatsGrid(selfProfileData.player || currentUser, selfProfileData.stats || {}, selfProfileData.inventory || [], selfProfileData.privacy || {}) + '<div class="settings-section-title" style="margin-top:12px;">Owned Arcade Items</div>' + publicInventoryGrid(selfProfileData.inventory || []) : '<div class="item-card"><div class="item-name-small">Stats unavailable.</div><div class="item-meta">Sign in to view stats and items.</div></div>'}
             <div class="profile-info-row">
               <div class="profile-info-card">
                 <div class="profile-label">Bio</div>
-                <div class="profile-value" style="font-size:13px;line-height:1.4;">${escapeHtml(userSettings.profileBio || 'No bio yet.')}</div>
+                <div class="profile-value" style="font-size:13px;line-height:1.4;">${escapeHtml(userSettings.profileBio || 'No bio.')}</div>
               </div>
               <div class="profile-info-card">
                 <div class="profile-label">Showcase</div>
@@ -15259,7 +15033,7 @@
               <div class="profile-info-card">
                 <div class="profile-label">Links</div>
                 <div class="profile-value" style="font-size:12px;line-height:1.7;">
-                  ${profileLinksHtml || 'No links yet.'}
+                  ${profileLinksHtml || 'No links.'}
                 </div>
               </div>
             </div>
@@ -15310,7 +15084,7 @@
 
     function linkedAccountsHtml() {
       const entries = linkedAccountEntries();
-      if (!entries.length) return '<div class="item-meta">No linked accounts yet. Use Add Account to connect one.</div>';
+      if (!entries.length) return '<div class="item-meta">No linked accounts.</div>';
       return `<div class="linked-account-list">${entries.map(entry => `
         <div class="linked-account-row ${entry.display ? '' : 'is-hidden'}" draggable="true" data-account-key="${escapeHtml(entry.key)}" data-account-provider="${escapeHtml(entry.provider)}" data-account-id="${escapeHtml(entry.providerUserId)}" data-account-adult="${entry.adultProfile ? 'true' : 'false'}">
           <span class="linked-account-grip" aria-hidden="true">:::</span>
@@ -15492,7 +15266,7 @@
         if (!content) return;
 
         if (!leaderboard || leaderboard.length === 0) {
-          content.innerHTML = '<div style="color: #FF6666; text-align: center; padding: 20px;">No players yet</div>';
+          content.innerHTML = '<div style="color: #FF6666; text-align: center; padding: 20px;">No players</div>';
           return;
         }
 
@@ -15721,7 +15495,7 @@
     function publicInventoryGrid(inventory = []) {
       const owned = inventory.filter(entry => Number(entry.quantity) > 0);
       if (!owned.length) {
-        return '<div class="item-grid" style="padding:10px;margin-top:0;"><div class="item-card"><div class="item-name-small">No owned Arcade items yet.</div><div class="item-meta">This profile has no active inventory rows to display.</div></div></div>';
+        return '<div class="item-grid" style="padding:10px;margin-top:0;"><div class="item-card"><div class="item-name-small">No arcade items.</div><div class="item-meta">Nothing public to show.</div></div></div>';
       }
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${owned.map(entry => {
         const item = catalogItemOrRaw(entry.item_id || entry.id);
@@ -15940,10 +15714,10 @@
         const candidates = candidatesData.candidates || [];
         const candidateHtml = candidates.length
           ? `<div class="community-trade-list">${candidates.slice(0, 12).map(communityTradeCandidateRow).join('')}</div>`
-          : '<div class="community-trade-empty">No candidates yet.</div>';
+          : '<div class="community-trade-empty">No candidates.</div>';
         const tradesHtml = trades.length
           ? `<div class="community-trade-list">${trades.slice(0, 8).map(communityTradeOfferRow).join('')}</div>`
-          : '<div class="community-trade-empty">No trade offers yet.</div>';
+          : '<div class="community-trade-empty">No trade offers.</div>';
         panel.innerHTML = `
           <div class="community-trades-toolbar">
             <input type="text" id="communityTradeFollowInput" class="setting-input" placeholder="Steam ID">
@@ -16046,7 +15820,7 @@
       const menu = document.getElementById('notificationsMenu');
       if (!menu || !menu.classList.contains('active')) return;
       if (!currentUser) {
-        menu.innerHTML = '<div class="notification-row"><div class="notification-name">Sign in required</div><div class="item-meta">Friends, requests, and trades appear here after sign-in.</div></div>';
+        menu.innerHTML = '<div class="notification-row"><div class="notification-name">Sign in</div><div class="item-meta">Friends, requests, and trades appear here.</div></div>';
         return;
       }
       if (!options.silent) menu.innerHTML = '<div class="notification-row"><div class="notification-name">Loading...</div><div class="item-meta">Checking friends and trades.</div></div>';
@@ -16083,7 +15857,7 @@
             meta: `Added ${notificationDate(person.friends_since || person.requested_at)}`,
             actions: `<button type="button" class="omerta-btn" data-notification-view="${escapeHtml(person.steam_id || '')}">View</button><button type="button" class="omerta-btn" data-notification-trade="${escapeHtml(person.steam_id || '')}">Trade</button>`
           })).join('')
-          : '<div class="notification-row"><div class="item-meta">No friends yet.</div></div>');
+          : '<div class="notification-row"><div class="item-meta">No friends.</div></div>');
         sections.push('<div class="notifications-section-title">Trades</div>');
         sections.push(trades.length ? trades.slice(0, 6).map(notificationTradeRow).join('') : '<div class="notification-row"><div class="item-meta">No pending trades.</div></div>');
         menu.innerHTML = sections.join('');
@@ -16183,7 +15957,7 @@
     async function openPublicProfile(player){
       const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent'); if (!panel || !player) return;
       const restoreScroll = capturePageScroll();
-      panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Fetching real inventory and Arcade stats.</div></div></div>';
+      panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Loading stats and items.</div></div></div>';
       restoreScroll();
       let profileData = null;
       try {
@@ -17136,6 +16910,7 @@
     let poolShotPocketed = [];
     let poolFirstHit = null;
     let poolRequiredFirstHit = null;
+    let poolEightPocketedBy = null;
     let poolMatchOver = false;
     let poolSessionActive = false;
     let poolRackAnimating = false;
@@ -17145,16 +16920,8 @@
     let poolBotDifficulty = 'normal';
     let poolMatchReward = 0;
     let poolMatchStake = 0;
+    let poolMatchSessionId = null;
     let lastPoolBounceSoundAt = 0;
-    let minigolfCourseId = localStorage.getItem('omerta_minigolf_course') || 'starter-1';
-    let minigolfCourse = null;
-    let minigolfBall = null;
-    let minigolfAim = null;
-    let minigolfAnim = null;
-    let minigolfEditMode = false;
-    let minigolfSelectedTile = 'rail';
-    let minigolfWon = false;
-    let minigolfStrokes = 0;
 
     function drawZapMark(ctx, radius, color = '#D6A900', alpha = 0.94) {
       const scale = (radius / 22) * 0.62;
@@ -17366,27 +17133,6 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not claim clicker coins');
-      if (Number.isFinite(Number(data.new_balance))) {
-        setPachinkoBalance(Number(data.new_balance));
-        if (currentUser) currentUser.balance = Number(data.new_balance);
-        updateStatusBar();
-      }
-      return data;
-    }
-
-    async function persistArcadeCredit(amount, reason) {
-      const token = getSessionToken();
-      if (!token || !currentUser) throw new Error('Sign in before claiming payouts.');
-      const res = await fetch(`${API_BASE}/api/game/arcade-credit`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ amount, reason })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not credit arcade payout');
       if (Number.isFinite(Number(data.new_balance))) {
         setPachinkoBalance(Number(data.new_balance));
         if (currentUser) currentUser.balance = Number(data.new_balance);
@@ -17766,11 +17512,11 @@
       if (!container) return;
       container.classList.toggle('is-private', !pachinkoSocialBalls);
       if (!pachinkoSocialBalls) {
-        container.innerHTML = '<div class="item-meta">Private table view. Your balls are hidden from the shared lobby.</div>';
+        container.innerHTML = '<div class="item-meta">Private table.</div>';
         return;
       }
       if (!Array.isArray(feed) || !feed.length) {
-        container.innerHTML = '<div class="item-meta">No shared drops yet today.</div>';
+        container.innerHTML = '<div class="item-meta">No shared drops.</div>';
         return;
       }
       container.innerHTML = feed.slice(0, 18).map(entry => {
@@ -17996,7 +17742,7 @@
       summary.innerHTML = `
         <span class="arcade-loadout-chip">Ball <strong>${escapeHtml(ball.name)}</strong></span>
         <span class="arcade-loadout-chip">Trail <strong>${trail ? escapeHtml(trail.name) : 'None'}</strong></span>
-        <button type="button" class="omerta-btn" id="openArcadeInventory">Change in Inventory</button>`;
+        <button type="button" class="omerta-btn" id="openArcadeInventory">Loadout</button>`;
       document.getElementById('openArcadeInventory')?.addEventListener('click', () => switchTab('inventory'));
     }
 
@@ -18958,7 +18704,7 @@
         const liveBets = rouletteState.bets || [];
         bets.innerHTML = liveBets.length
           ? liveBets.slice(-32).map(bet => `<div class="roulette-terminal-row"><span>${escapeHtml(bet.ownerName || bet.player || 'Player')}</span><span>${escapeHtml(rouletteBetLabel(bet.kind, bet.value ?? undefined))}</span><strong>${Number(bet.amount) || 0}</strong></div>`).join('')
-          : '<div class="roulette-terminal-empty">No live bets yet. Click a number or bet zone to place one.</div>';
+          : '<div class="roulette-terminal-empty">No bets.</div>';
       }
       drawRoulette();
     }
@@ -19281,7 +19027,7 @@
 
     async function claimClicker() {
       if (!requireSignedIn('Clicker claims')) return;
-      if (clickerPending < 0.001) return showToast('No Idler coins to claim yet.', 'warning');
+      if (clickerPending < 0.001) return showToast('Nothing to claim.', 'warning');
       const claimed = clickerPending;
       let result = null;
       try {
@@ -19537,6 +19283,7 @@
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = null;
+      poolEightPocketedBy = null;
       poolMatchOver = false;
       poolScratchPlacement = false;
       poolCuePlacementInvalid = false;
@@ -19561,12 +19308,14 @@
       poolBotEnabled = false;
       poolMatchReward = 0;
       poolMatchStake = 0;
+      poolMatchSessionId = null;
       poolTurn = 'player';
       poolGroups = { player: null, bot: null };
       poolScores = { player: [], bot: [] };
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = null;
+      poolEightPocketedBy = null;
       poolMatchOver = false;
       poolScratchPlacement = false;
       poolCuePlacementInvalid = false;
@@ -19581,7 +19330,9 @@
       const cfg = poolBotConfig(poolBotDifficulty);
       if (getPachinkoBalance() < cfg.cost) return showToast(`Bot match costs ${cfg.cost} coins.`, 'warning');
       try {
-        await persistCoinSpend(cfg.cost, `pool_bot_${poolBotDifficulty}`);
+        const spend = await persistCoinSpend(cfg.cost, `pool_bot_${poolBotDifficulty}`);
+        poolMatchSessionId = spend.pool_session_id || null;
+        if (!poolMatchSessionId) throw new Error('Pool session did not start.');
       } catch (err) {
         showToast(err.message || 'Could not start bot match.', 'warning');
         return;
@@ -19591,31 +19342,7 @@
       poolMatchReward = cfg.reward;
       poolTurn = 'player';
       setPoolMatchFeltMode('bot', choosePoolOpponentFeltId(`bot-${poolBotDifficulty}`));
-      animatePoolRack(`${cfg.label} bot match started. Win pays ${cfg.reward} coins.`);
-    }
-
-    async function startPoolWagerLobby() {
-      if (!requireSignedIn('Pool')) return;
-      const wager = parseCoinInput(document.getElementById('poolWagerAmount')?.value, { maximum: GAME_MAX_BET });
-      if (wager === null) return showToast(`Wager must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
-      if (getPachinkoBalance() < wager || !hasSpendableBalance(wager)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after creating a wager lobby.`, 'warning');
-      try {
-        await persistCoinSpend(wager, 'pool_wager_entry');
-      } catch (err) {
-        showToast(err.message || 'Could not create wager lobby.', 'warning');
-        return;
-      }
-      const lobbies = JSON.parse(localStorage.getItem('omerta_pool_lobbies') || '[]');
-      const opponentFeltId = choosePoolOpponentFeltId('lobby-opponent');
-      lobbies.unshift({ name: 'Wager Lobby', mode: poolMode, wager, bot: false, hostFeltId: getEquippedFeltId(), guestFeltId: opponentFeltId, createdAt: Date.now() });
-      localStorage.setItem('omerta_pool_lobbies', JSON.stringify(lobbies.slice(0, 6)));
-      poolBotEnabled = false;
-      poolMatchStake = wager;
-      poolMatchReward = wager * 2;
-      setPoolMatchFeltMode('lobby', opponentFeltId);
-      renderPoolLobbiesWithFelts();
-      animatePoolRack(`Wager lobby created. Winner takes ${poolMatchReward} coins.`);
-      showToast('Pool wager lobby created.', 'success');
+      animatePoolRack(`${cfg.label} bot. Win: 🪙 ${cfg.reward}.`);
     }
 
     function renderPoolRackAnimation(table) {
@@ -19760,7 +19487,7 @@
       if (!poolBallsState.length) {
         const empty = document.createElement('div');
         empty.className = 'pool-empty-state';
-        empty.textContent = 'Choose Practice, Bot Match, or Wager Lobby';
+        empty.textContent = 'Choose Rack or Bot';
         table.appendChild(empty);
         drawPoolTrailOverlay();
         return;
@@ -20107,6 +19834,7 @@
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = poolRequiredFirstHitFor(poolTurn);
+      poolEightPocketedBy = null;
       if (poolTrailFadeAnim) {
         cancelAnimationFrame(poolTrailFadeAnim);
         poolTrailFadeAnim = null;
@@ -20200,10 +19928,14 @@
       return nums.length ? String(Math.min(...nums)) : null;
     }
 
+    function poolOpenGroupTargets(targets = poolBallsState.filter(ball => ball.id !== 'cue')) {
+      return targets.filter(ball => ['solids', 'stripes'].includes(classifyPoolBall(ball.num)));
+    }
+
     function poolRequiredFirstHitFor(shooter) {
       if (poolMode === 9) return poolLowestNineBall();
       const group = poolGroups[shooter];
-      if (!group) return null;
+      if (!group) return poolOpenGroupTargets().length ? null : '8';
       return poolRemainingFor(group) === 0 ? '8' : null;
     }
 
@@ -20214,7 +19946,10 @@
         return targets.filter(ball => ball.num === lowest);
       }
       const group = poolGroups[shooter];
-      if (!group) return targets.filter(ball => ['solids', 'stripes'].includes(classifyPoolBall(ball.num)));
+      if (!group) {
+        const openTargets = poolOpenGroupTargets(targets);
+        return openTargets.length ? openTargets : targets.filter(ball => ball.num === '8');
+      }
       if (poolRemainingFor(group) === 0) return targets.filter(ball => ball.num === '8');
       return targets.filter(ball => classifyPoolBall(ball.num) === group);
     }
@@ -20234,43 +19969,9 @@
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = poolRequiredFirstHitFor('bot');
+      poolEightPocketedBy = null;
       setPoolStatus('Bot shot.');
       runPoolPhysics();
-    }
-
-    function renderPoolLobbiesLegacy() {
-      const list = document.getElementById('poolLobbyList');
-      if (!list) return;
-      const lobbies = JSON.parse(localStorage.getItem('omerta_pool_lobbies') || '[]');
-      list.style.display = list.style.display === 'none' ? 'grid' : 'none';
-      if (!lobbies.length) {
-        list.innerHTML = '<div class="item-card"><div class="item-name-small">No lobbies yet</div><div class="item-meta">Create a lobby to make one appear here.</div></div>';
-        return;
-      }
-      list.innerHTML = lobbies.map((lobby, idx) => `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball | waiting</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`).join('');
-      list.querySelectorAll('[data-join-lobby]').forEach(btn => btn.addEventListener('click', () => { poolBotEnabled = false; list.style.display = 'none'; animatePoolRack(`Joined lobby. ${poolRackName()} moving balls in.`); }));
-    }
-
-    function renderPoolLobbiesWithFelts() {
-      const list = document.getElementById('poolLobbyList');
-      if (!list) return;
-      const lobbies = JSON.parse(localStorage.getItem('omerta_pool_lobbies') || '[]');
-      list.style.display = list.style.display === 'none' ? 'grid' : 'none';
-      if (!lobbies.length) {
-        list.innerHTML = '<div class="item-card"><div class="item-name-small">No lobbies yet</div><div class="item-meta">Create a lobby to make one appear here.</div></div>';
-        return;
-      }
-      list.innerHTML = lobbies.map((lobby, idx) => {
-        const hostFelt = poolFeltItemById(lobby.hostFeltId || DEFAULT_LOADOUT.felt);
-        return `<div class="item-card"><div class="item-name-small">${escapeHtml(lobby.name)}</div><div class="item-meta">${lobby.mode}-ball | host felt: ${escapeHtml(hostFelt.name)}</div><button type="button" class="omerta-btn" data-join-lobby="${idx}">Join</button></div>`;
-      }).join('');
-      list.querySelectorAll('[data-join-lobby]').forEach(btn => btn.addEventListener('click', () => {
-        const lobby = lobbies[Number(btn.getAttribute('data-join-lobby'))] || {};
-        poolBotEnabled = false;
-        setPoolMatchFeltMode('lobby', lobby.hostFeltId || DEFAULT_LOADOUT.felt);
-        list.style.display = 'none';
-        animatePoolRack(`Joined lobby. ${poolRackName()} moving balls in.`);
-      }));
     }
 
     function poolGroupLabel(group) { return group ? group.charAt(0).toUpperCase() + group.slice(1) : 'open'; }
@@ -20395,12 +20096,13 @@
     }
 
     async function recordPoolMatchResult(winner) {
-      if (!currentUser || !getSessionToken()) return;
+      if (!currentUser || !getSessionToken()) return null;
       try {
         const res = await fetch(`${API_BASE}/api/game/pool-result`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
           body: JSON.stringify({
+            sessionId: poolMatchSessionId,
             winner,
             won: winner === 'player',
             mode: poolMode === 9 ? '9-ball' : '8-ball',
@@ -20410,32 +20112,40 @@
           })
         });
         const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Pool result was not saved');
         if (res.ok && data.new_balance !== null && data.new_balance !== undefined && Number.isFinite(Number(data.new_balance))) {
           setPachinkoBalance(Number(data.new_balance));
           if (currentUser) currentUser.balance = Number(data.new_balance);
           updateStatusBar();
         }
+        poolMatchSessionId = null;
+        return data;
       } catch (e) {
         console.warn('Pool match stat failed:', e);
+        showToast(e.message || 'Pool result was not saved.', 'warning');
+        return null;
       }
     }
 
-    function settlePoolMatch(winner) {
+    async function settlePoolMatch(winner) {
       const shouldRecord = poolMatchMode !== 'solo' || poolBotEnabled || poolMatchReward || poolMatchStake;
-      if (shouldRecord) recordPoolMatchResult(winner);
+      const result = shouldRecord ? await recordPoolMatchResult(winner) : null;
       if (!poolMatchReward) {
         poolMatchStake = 0;
+        poolMatchSessionId = null;
         return;
       }
       if (winner === 'player') {
-        setPachinkoBalance(getPachinkoBalance() + poolMatchReward);
-        showToast(`Pool win paid ${poolMatchReward} coins.`, 'success');
+        const paid = Number(result?.reward) || 0;
+        if (paid > 0) showToast(`Pool paid 🪙 ${paid.toFixed(3)}.`, 'success');
+        else showToast('Pool win saved. No payout session was active.', 'warning');
         confettiBurst();
       } else {
-        showToast('Pool match lost. Better break next rack.', 'warning');
+        showToast('Pool lost.', 'warning');
       }
       poolMatchReward = 0;
       poolMatchStake = 0;
+      poolMatchSessionId = null;
     }
 
     function pocketBall(ball) {
@@ -20474,12 +20184,8 @@
       }
       if (group === poolGroups[shooter] && !poolScores[shooter].includes(ball.num)) poolScores[shooter].push(ball.num);
       if (group === 'eight') {
-        const remaining = poolRemainingFor(poolGroups[shooter]);
-        poolMatchOver = true;
-        setPoolStatus(remaining === 0 ? `${shooter === 'player' ? 'Player' : 'Bot'} wins on the 8.` : `${shooter === 'player' ? 'Player' : 'Bot'} sank the 8 early. Rack reset.`);
-        if (remaining === 0) settlePoolMatch(shooter);
-        else settlePoolMatch(shooter === 'player' ? 'bot' : 'player');
-        setTimeout(() => clearPoolTable('8-ball match complete. Choose a mode for another rack.'), 1000);
+        poolEightPocketedBy = shooter;
+        setPoolStatus('8 ball pocketed.');
       }
     }
 
@@ -20488,8 +20194,8 @@
       if (poolMode === 9) return !poolRequiredFirstHit || poolFirstHit === poolRequiredFirstHit;
       const hitGroup = classifyPoolBall(poolFirstHit);
       const group = poolGroups[shooter];
-      if (!group) return hitGroup === 'solids' || hitGroup === 'stripes';
       if (poolRequiredFirstHit === '8') return hitGroup === 'eight';
+      if (!group) return hitGroup === 'solids' || hitGroup === 'stripes';
       return hitGroup === group;
     }
 
@@ -20498,8 +20204,8 @@
         if (!item || item.num === 'cue' || item.group === 'scratch') return false;
         if (poolMode === 9) return true;
         const group = poolGroups[shooter];
-        if (!group) return item.group === 'solids' || item.group === 'stripes';
         if (poolRequiredFirstHit === '8') return item.group === 'eight';
+        if (!group) return item.group === 'solids' || item.group === 'stripes';
         return item.group === group;
       });
     }
@@ -20509,12 +20215,29 @@
         poolShotPocketed = [];
         poolFirstHit = null;
         poolRequiredFirstHit = null;
+        poolEightPocketedBy = null;
         return;
       }
       const shooter = poolTurn;
       const scratch = poolShotPocketed.some(item => item.group === 'scratch');
       const legalFirstHit = poolFirstHitLegalFor(shooter);
       const legalPocket = legalFirstHit && poolLegalPocketedFor(shooter);
+      if (poolMode === 8 && poolEightPocketedBy) {
+        const winner = !scratch && legalFirstHit && poolRequiredFirstHit === '8'
+          ? poolEightPocketedBy
+          : (poolEightPocketedBy === 'player' ? 'bot' : 'player');
+        poolMatchOver = true;
+        setPoolStatus(winner === poolEightPocketedBy
+          ? `${winner === 'player' ? 'Player' : 'Bot'} wins on the 8.`
+          : `${poolEightPocketedBy === 'player' ? 'Player' : 'Bot'} lost on the 8.`);
+        poolShotPocketed = [];
+        poolFirstHit = null;
+        poolRequiredFirstHit = null;
+        poolEightPocketedBy = null;
+        settlePoolMatch(winner);
+        setTimeout(() => clearPoolTable('8-ball match complete. Choose a mode for another rack.'), 1000);
+        return;
+      }
       const foul = scratch || !legalFirstHit;
       if (foul || !legalPocket) poolTurn = shooter === 'player' ? 'bot' : 'player';
       syncPoolFeltToTurn(true);
@@ -20527,687 +20250,8 @@
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = null;
+      poolEightPocketedBy = null;
       if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
-    }
-
-    const MINIGOLF_COLS = 18;
-    const MINIGOLF_ROWS = 10;
-    const MINIGOLF_WIDTH = 900;
-    const MINIGOLF_HEIGHT = 520;
-    const MINIGOLF_TILE_TO_CHAR = { felt: '.', rail: 'R', thinH: '-', thinV: '|', post: 'O', sand: 'S', ice: 'I', water: 'W', hole: 'H', start: 'T' };
-    const MINIGOLF_TOOLS = [
-      ['felt', 'Felt'],
-      ['rail', 'Rail'],
-      ['thinH', 'Thin H'],
-      ['thinV', 'Thin V'],
-      ['post', 'Post'],
-      ['sand', 'Sand'],
-      ['ice', 'Ice'],
-      ['water', 'Water'],
-      ['hole', 'Hole'],
-      ['start', 'Start']
-    ];
-    const MINIGOLF_STARTER_COURSES = [
-      {
-        id: 'starter-1',
-        name: 'First Putt',
-        par: 2,
-        map: [
-          'RRRRRRRRRRRRRRRRRR',
-          'RT.......H.......R',
-          'R................R',
-          'R......SS........R',
-          'R................R',
-          'R................R',
-          'R................R',
-          'R................R',
-          'R................R',
-          'RRRRRRRRRRRRRRRRRR'
-        ]
-      },
-      {
-        id: 'starter-2',
-        name: 'Soft Bend',
-        par: 3,
-        map: [
-          'RRRRRRRRRRRRRRRRRR',
-          'RT....-.....H....R',
-          'R................R',
-          'R....S.....S.....R',
-          'R........|.......R',
-          'R........|.......R',
-          'R................R',
-          'R................R',
-          'R................R',
-          'RRRRRRRRRRRRRRRRRR'
-        ]
-      },
-      {
-        id: 'starter-3',
-        name: 'Ice Tap',
-        par: 4,
-        map: [
-          'RRRRRRRRRRRRRRRRRR',
-          'RT...III...H.....R',
-          'R................R',
-          'R.....O..........R',
-          'R................R',
-          'R.........SS.....R',
-          'R................R',
-          'R................R',
-          'R................R',
-          'RRRRRRRRRRRRRRRRRR'
-        ]
-      },
-      {
-        id: 'starter-4',
-        name: 'Water Lesson',
-        par: 4,
-        map: [
-          'RRRRRRRRRRRRRRRRRR',
-          'RT.........H.....R',
-          'R................R',
-          'R.....WWW........R',
-          'R.....WWW....-...R',
-          'R................R',
-          'R.........I......R',
-          'R................R',
-          'R................R',
-          'RRRRRRRRRRRRRRRRRR'
-        ]
-      },
-      {
-        id: 'starter-5',
-        name: 'Bank Shot',
-        par: 5,
-        map: [
-          'RRRRRRRRRRRRRRRRRR',
-          'RT.....O....H....R',
-          'R................R',
-          'R....-.....-.....R',
-          'R................R',
-          'R.......|........R',
-          'R.......|...S....R',
-          'R................R',
-          'R............I...R',
-          'RRRRRRRRRRRRRRRRRR'
-        ]
-      }
-    ];
-
-    function normalizeMinigolfMap(map) {
-      const source = Array.isArray(map) ? map : [];
-      return Array.from({ length: MINIGOLF_ROWS }, (_, row) => {
-        const raw = String(source[row] || '').replace(/[^RSHITW.\-|O]/g, '.').slice(0, MINIGOLF_COLS);
-        return raw.padEnd(MINIGOLF_COLS, row === 0 || row === MINIGOLF_ROWS - 1 ? 'R' : '.').split('').map((ch, col) => {
-          if (row === 0 || row === MINIGOLF_ROWS - 1 || col === 0 || col === MINIGOLF_COLS - 1) return 'R';
-          return ch;
-        }).join('');
-      });
-    }
-
-    function blankMinigolfCourse() {
-      const map = Array.from({ length: MINIGOLF_ROWS }, (_, row) => {
-        if (row === 0 || row === MINIGOLF_ROWS - 1) return 'R'.repeat(MINIGOLF_COLS);
-        return `R${'.'.repeat(MINIGOLF_COLS - 2)}R`;
-      });
-      map[1] = replaceAt(map[1], 1, 'T');
-      map[MINIGOLF_ROWS - 2] = replaceAt(map[MINIGOLF_ROWS - 2], MINIGOLF_COLS - 2, 'H');
-      return { id: 'custom', name: 'Custom Course', par: 4, map };
-    }
-
-    function replaceAt(text, index, char) {
-      return `${text.slice(0, index)}${char}${text.slice(index + 1)}`;
-    }
-
-    function storedMinigolfCustomCourse() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('omerta_minigolf_custom_course') || 'null');
-        if (saved?.map) return { id: 'custom', name: 'Custom Course', par: Math.max(2, Math.min(9, Number(saved.par) || 4)), map: normalizeMinigolfMap(saved.map) };
-      } catch (e) {}
-      return blankMinigolfCourse();
-    }
-
-    function minigolfCourses() {
-      return [...MINIGOLF_STARTER_COURSES, storedMinigolfCustomCourse()];
-    }
-
-    function cloneMinigolfCourse(course) {
-      return {
-        id: course.id,
-        name: course.name,
-        par: course.par,
-        map: normalizeMinigolfMap(course.map)
-      };
-    }
-
-    function minigolfTileSize() {
-      return { w: MINIGOLF_WIDTH / MINIGOLF_COLS, h: MINIGOLF_HEIGHT / MINIGOLF_ROWS };
-    }
-
-    function minigolfFindTile(ch) {
-      const map = minigolfCourse?.map || [];
-      for (let row = 0; row < map.length; row++) {
-        const col = map[row].indexOf(ch);
-        if (col >= 0) return { col, row };
-      }
-      return null;
-    }
-
-    function minigolfTileCenter(tile) {
-      const size = minigolfTileSize();
-      return { x: (tile.col + 0.5) * size.w, y: (tile.row + 0.5) * size.h };
-    }
-
-    function minigolfStartPoint() {
-      return minigolfTileCenter(minigolfFindTile('T') || { col: 1, row: 1 });
-    }
-
-    function minigolfHolePoint() {
-      return minigolfTileCenter(minigolfFindTile('H') || { col: MINIGOLF_COLS - 2, row: MINIGOLF_ROWS - 2 });
-    }
-
-    function minigolfTileAtPixel(x, y) {
-      const size = minigolfTileSize();
-      const col = Math.max(0, Math.min(MINIGOLF_COLS - 1, Math.floor(x / size.w)));
-      const row = Math.max(0, Math.min(MINIGOLF_ROWS - 1, Math.floor(y / size.h)));
-      return { row, col, ch: minigolfCourse?.map?.[row]?.[col] || 'R' };
-    }
-
-    function minigolfStatus(text) {
-      const status = document.getElementById('minigolfStatus');
-      if (status) status.textContent = text;
-    }
-
-    function syncMinigolfEditUi() {
-      const panel = document.getElementById('minigolfPanel');
-      const edit = document.getElementById('minigolfEditToggle');
-      if (panel) panel.classList.toggle('is-editing', minigolfEditMode);
-      if (edit) edit.classList.toggle('active', minigolfEditMode);
-    }
-
-    function updateMinigolfStats() {
-      const strokes = document.getElementById('minigolfStrokes');
-      const par = document.getElementById('minigolfPar');
-      if (strokes) strokes.textContent = String(minigolfStrokes);
-      if (par) par.textContent = String(minigolfCourse?.par || 3);
-    }
-
-    function loadMinigolfCourse(id = minigolfCourseId) {
-      const courses = minigolfCourses();
-      minigolfCourse = cloneMinigolfCourse(courses.find(course => course.id === id) || courses[0]);
-      minigolfCourseId = minigolfCourse.id;
-      localStorage.setItem('omerta_minigolf_course', minigolfCourseId);
-      minigolfStrokes = 0;
-      minigolfWon = false;
-      const start = minigolfStartPoint();
-      minigolfBall = { x: start.x, y: start.y, vx: 0, vy: 0, r: 12, trail: [], rot: 0 };
-      const select = document.getElementById('minigolfCourseSelect');
-      if (select) select.value = minigolfCourseId;
-      updateMinigolfStats();
-      minigolfStatus(`${minigolfCourse.name}. Pull back from the ball to putt.`);
-      drawMinigolf();
-    }
-
-    function initMinigolfControls() {
-      const select = document.getElementById('minigolfCourseSelect');
-      if (select && select.dataset.ready !== 'true') {
-        select.innerHTML = minigolfCourses().map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.name)}</option>`).join('');
-        select.addEventListener('change', () => loadMinigolfCourse(select.value));
-        select.dataset.ready = 'true';
-      }
-      if (select) select.value = minigolfCourseId;
-      const tools = document.getElementById('minigolfTools');
-      if (tools && tools.dataset.ready !== 'true') {
-        tools.innerHTML = MINIGOLF_TOOLS.map(([id, label]) => `<button type="button" class="minigolf-tool ${id === minigolfSelectedTile ? 'active' : ''}" data-minigolf-tile="${id}">${escapeHtml(label)}</button>`).join('');
-        tools.querySelectorAll('[data-minigolf-tile]').forEach(btn => btn.addEventListener('click', () => {
-          minigolfSelectedTile = btn.getAttribute('data-minigolf-tile') || 'rail';
-          tools.querySelectorAll('.minigolf-tool').forEach(tool => tool.classList.toggle('active', tool === btn));
-        }));
-        tools.dataset.ready = 'true';
-      }
-      const restart = document.getElementById('minigolfRestart');
-      if (restart && restart.dataset.ready !== 'true') {
-        restart.addEventListener('click', () => loadMinigolfCourse(minigolfCourseId));
-        restart.dataset.ready = 'true';
-      }
-      const edit = document.getElementById('minigolfEditToggle');
-      if (edit && edit.dataset.ready !== 'true') {
-        edit.addEventListener('click', toggleMinigolfEdit);
-        edit.dataset.ready = 'true';
-      }
-      const save = document.getElementById('minigolfSaveCourse');
-      if (save && save.dataset.ready !== 'true') {
-        save.addEventListener('click', saveMinigolfCustomCourse);
-        save.dataset.ready = 'true';
-      }
-      const canvas = document.getElementById('minigolfCanvas');
-      if (canvas && canvas.dataset.ready !== 'true') {
-        canvas.addEventListener('pointerdown', startMinigolfPointer);
-        canvas.dataset.ready = 'true';
-      }
-      syncMinigolfEditUi();
-      if (!minigolfCourse) loadMinigolfCourse(minigolfCourseId);
-      else drawMinigolf();
-    }
-
-    function toggleMinigolfEdit() {
-      minigolfEditMode = !minigolfEditMode;
-      syncMinigolfEditUi();
-      minigolfStatus(minigolfEditMode ? 'Edit mode. Pick a tile, then click the course.' : 'Play mode. Pull back from the ball to putt.');
-      initMinigolfControls();
-      drawMinigolf();
-    }
-
-    function saveMinigolfCustomCourse() {
-      if (!minigolfCourse) return;
-      localStorage.setItem('omerta_minigolf_custom_course', JSON.stringify({ par: minigolfCourse.par || 4, map: minigolfCourse.map }));
-      const select = document.getElementById('minigolfCourseSelect');
-      if (select) {
-        select.innerHTML = minigolfCourses().map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.name)}</option>`).join('');
-        select.value = 'custom';
-      }
-      minigolfCourseId = 'custom';
-      showToast('Custom minigolf course saved.', 'success');
-    }
-
-    function minigolfCanvasPoint(event) {
-      const canvas = document.getElementById('minigolfCanvas');
-      if (!canvas) return null;
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: Math.max(0, Math.min(MINIGOLF_WIDTH, (event.clientX - rect.left) / rect.width * MINIGOLF_WIDTH)),
-        y: Math.max(0, Math.min(MINIGOLF_HEIGHT, (event.clientY - rect.top) / rect.height * MINIGOLF_HEIGHT))
-      };
-    }
-
-    function setMinigolfTileAt(point) {
-      if (!point || !minigolfCourse) return;
-      if (minigolfCourse.id !== 'custom') {
-        minigolfCourse = { ...cloneMinigolfCourse(minigolfCourse), id: 'custom', name: 'Custom Course' };
-        minigolfCourseId = 'custom';
-      }
-      const { row, col } = minigolfTileAtPixel(point.x, point.y);
-      if (row === 0 || row === MINIGOLF_ROWS - 1 || col === 0 || col === MINIGOLF_COLS - 1) return;
-      const ch = MINIGOLF_TILE_TO_CHAR[minigolfSelectedTile] || '.';
-      if (ch === 'T' || ch === 'H') {
-        minigolfCourse.map = minigolfCourse.map.map(line => line.replace(new RegExp(ch, 'g'), '.'));
-      }
-      minigolfCourse.map[row] = replaceAt(minigolfCourse.map[row], col, ch);
-      const start = minigolfStartPoint();
-      if (ch === 'T' || !minigolfBall) minigolfBall = { x: start.x, y: start.y, vx: 0, vy: 0, r: 12, trail: [], rot: 0 };
-      drawMinigolf();
-    }
-
-    function minigolfRailAt(col, row) {
-      return (minigolfCourse?.map?.[row]?.[col] || 'R') === 'R';
-    }
-
-    function minigolfCircleRectOverlap(cx, cy, r, rect) {
-      const nearestX = Math.max(rect.x, Math.min(rect.x + rect.w, cx));
-      const nearestY = Math.max(rect.y, Math.min(rect.y + rect.h, cy));
-      return Math.hypot(cx - nearestX, cy - nearestY) <= r;
-    }
-
-    function minigolfTileCollision(ch, col, row, x, y, r) {
-      const size = minigolfTileSize();
-      const left = col * size.w;
-      const top = row * size.h;
-      if (ch === 'R') return minigolfCircleRectOverlap(x, y, r, { x: left, y: top, w: size.w, h: size.h });
-      if (ch === '-') return minigolfCircleRectOverlap(x, y, r, { x: left + 5, y: top + size.h / 2 - 3, w: size.w - 10, h: 6 });
-      if (ch === '|') return minigolfCircleRectOverlap(x, y, r, { x: left + size.w / 2 - 3, y: top + 5, w: 6, h: size.h - 10 });
-      if (ch === 'O') return Math.hypot(x - (left + size.w / 2), y - (top + size.h / 2)) <= r + Math.min(size.w, size.h) * 0.18;
-      return false;
-    }
-
-    function minigolfCircleBlocked(x, y, r) {
-      const size = minigolfTileSize();
-      const minCol = Math.max(0, Math.floor((x - r - 8) / size.w));
-      const maxCol = Math.min(MINIGOLF_COLS - 1, Math.floor((x + r + 8) / size.w));
-      const minRow = Math.max(0, Math.floor((y - r - 8) / size.h));
-      const maxRow = Math.min(MINIGOLF_ROWS - 1, Math.floor((y + r + 8) / size.h));
-      for (let row = minRow; row <= maxRow; row++) {
-        for (let col = minCol; col <= maxCol; col++) {
-          const ch = minigolfCourse?.map?.[row]?.[col] || 'R';
-          if (minigolfTileCollision(ch, col, row, x, y, r)) return true;
-        }
-      }
-      return false;
-    }
-
-    function fillMinigolfHazard(ctx, ch, x, y, size) {
-      const inset = -0.6;
-      const w = size.w + 1.2;
-      const h = size.h + 1.2;
-      if (ch === 'S') {
-        const grad = ctx.createRadialGradient(x + size.w * 0.34, y + size.h * 0.28, 2, x + size.w * 0.55, y + size.h * 0.56, size.w * 0.75);
-        grad.addColorStop(0, 'rgba(241, 205, 134, .82)');
-        grad.addColorStop(1, 'rgba(176, 119, 55, .72)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(x + inset, y + inset, w, h);
-        ctx.fillStyle = 'rgba(75, 45, 18, .11)';
-        for (let dot = 0; dot < 9; dot++) ctx.fillRect(x + ((dot * 17) % size.w), y + ((dot * 23) % size.h), 2, 2);
-      } else if (ch === 'I') {
-        const grad = ctx.createLinearGradient(x, y + size.h, x + size.w, y);
-        grad.addColorStop(0, 'rgba(125, 211, 252, .38)');
-        grad.addColorStop(0.58, 'rgba(224, 247, 255, .52)');
-        grad.addColorStop(1, 'rgba(186, 230, 253, .35)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(x + inset, y + inset, w, h);
-        ctx.strokeStyle = 'rgba(255,255,255,.32)';
-        ctx.beginPath();
-        ctx.moveTo(x + 7, y + size.h - 8);
-        ctx.lineTo(x + size.w - 7, y + 8);
-        ctx.stroke();
-      } else if (ch === 'W') {
-        const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
-        grad.addColorStop(0, 'rgba(14, 116, 144, .84)');
-        grad.addColorStop(0.5, 'rgba(8, 145, 178, .92)');
-        grad.addColorStop(1, 'rgba(12, 74, 110, .86)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(x + inset, y + inset, w, h);
-        ctx.strokeStyle = 'rgba(165, 243, 252, .35)';
-        ctx.beginPath();
-        ctx.moveTo(x + 5, y + size.h * 0.55);
-        ctx.quadraticCurveTo(x + size.w * 0.32, y + size.h * 0.36, x + size.w * 0.62, y + size.h * 0.55);
-        ctx.quadraticCurveTo(x + size.w * 0.82, y + size.h * 0.72, x + size.w - 5, y + size.h * 0.48);
-        ctx.stroke();
-      }
-    }
-
-    function drawMinigolfObstacle(ctx, ch, x, y, size, wood) {
-      const grad = ctx.createLinearGradient(x, y, x + size.w, y + size.h);
-      grad.addColorStop(0, wood.a);
-      grad.addColorStop(1, wood.b);
-      ctx.fillStyle = grad;
-      ctx.strokeStyle = 'rgba(255,226,155,.24)';
-      ctx.lineWidth = 1;
-      ctx.shadowColor = 'rgba(0,0,0,.35)';
-      ctx.shadowBlur = 3;
-      if (ch === 'R') {
-        ctx.fillRect(x, y, size.w, size.h);
-        if (minigolfEditMode) ctx.strokeRect(x + 1, y + 1, size.w - 2, size.h - 2);
-      } else if (ch === '-') {
-        const h = 7;
-        ctx.fillRect(x + 5, y + size.h / 2 - h / 2, size.w - 10, h);
-        ctx.strokeRect(x + 5, y + size.h / 2 - h / 2, size.w - 10, h);
-      } else if (ch === '|') {
-        const w = 7;
-        ctx.fillRect(x + size.w / 2 - w / 2, y + 5, w, size.h - 10);
-        ctx.strokeRect(x + size.w / 2 - w / 2, y + 5, w, size.h - 10);
-      } else if (ch === 'O') {
-        ctx.beginPath();
-        ctx.arc(x + size.w / 2, y + size.h / 2, Math.min(size.w, size.h) * 0.18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
-    }
-
-    function drawMinigolfHole(ctx, x, y, radius) {
-      const gradient = ctx.createRadialGradient(x - radius * 0.25, y - radius * 0.34, 1, x, y, radius);
-      gradient.addColorStop(0, '#2B2117');
-      gradient.addColorStop(0.34, '#070504');
-      gradient.addColorStop(0.68, '#000000');
-      gradient.addColorStop(1, '#000000');
-      ctx.save();
-      ctx.fillStyle = gradient;
-      ctx.strokeStyle = 'rgba(218,176,92,.55)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawMinigolf() {
-      const canvas = document.getElementById('minigolfCanvas');
-      if (!canvas || !minigolfCourse) return;
-      const dpr = window.devicePixelRatio || 1;
-      if (canvas.width !== Math.round(MINIGOLF_WIDTH * dpr)) canvas.width = Math.round(MINIGOLF_WIDTH * dpr);
-      if (canvas.height !== Math.round(MINIGOLF_HEIGHT * dpr)) canvas.height = Math.round(MINIGOLF_HEIGHT * dpr);
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, MINIGOLF_WIDTH, MINIGOLF_HEIGHT);
-      const size = minigolfTileSize();
-      const felt = getEquippedFeltColor();
-      const wood = poolFeltWoodById(getEquippedFeltId());
-      ctx.fillStyle = felt;
-      ctx.fillRect(0, 0, MINIGOLF_WIDTH, MINIGOLF_HEIGHT);
-      for (let row = 0; row < MINIGOLF_ROWS; row++) {
-        for (let col = 0; col < MINIGOLF_COLS; col++) {
-          const ch = minigolfCourse.map[row][col];
-          const x = col * size.w;
-          const y = row * size.h;
-          if (ch === 'S' || ch === 'I' || ch === 'W') fillMinigolfHazard(ctx, ch, x, y, size);
-        }
-      }
-      for (let row = 0; row < MINIGOLF_ROWS; row++) {
-        for (let col = 0; col < MINIGOLF_COLS; col++) {
-          const ch = minigolfCourse.map[row][col];
-          if (ch !== 'R' && ch !== '-' && ch !== '|' && ch !== 'O') continue;
-          drawMinigolfObstacle(ctx, ch, col * size.w, row * size.h, size, wood);
-        }
-      }
-      if (minigolfEditMode) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,.16)';
-        ctx.lineWidth = 1;
-        for (let col = 1; col < MINIGOLF_COLS; col++) {
-          const x = col * size.w;
-          ctx.beginPath();
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, MINIGOLF_HEIGHT);
-          ctx.stroke();
-        }
-        for (let row = 1; row < MINIGOLF_ROWS; row++) {
-          const y = row * size.h;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(MINIGOLF_WIDTH, y);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      const hole = minigolfHolePoint();
-      drawMinigolfHole(ctx, hole.x, hole.y, Math.min(size.w, size.h) * 0.27);
-      const start = minigolfFindTile('T');
-      if (start) {
-        const center = minigolfTileCenter(start);
-        ctx.strokeStyle = 'rgba(255,255,255,.34)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(center.x, center.y, 17, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (minigolfBall?.trail?.length && getEquippedTrailName() !== 'none') {
-        drawPachinkoTrail(ctx, { ...minigolfBall, r: 9, trail: minigolfBall.trail.filter(pt => trailPointAlpha(pt) > 0.025) }, getEquippedTrailName());
-      }
-      if (minigolfAim && minigolfBall) {
-        const dx = minigolfBall.x - minigolfAim.x;
-        const dy = minigolfBall.y - minigolfAim.y;
-        const len = Math.min(170, Math.hypot(dx, dy));
-        const angle = Math.atan2(dy, dx);
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,.88)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([12, 8]);
-        ctx.beginPath();
-        ctx.moveTo(minigolfBall.x, minigolfBall.y);
-        ctx.lineTo(minigolfBall.x + Math.cos(angle) * len, minigolfBall.y + Math.sin(angle) * len);
-        ctx.stroke();
-        ctx.restore();
-      }
-      if (minigolfBall) {
-        drawPachinkoBall(ctx, minigolfBall, getCatalogItem(getEquippedCueBallId()));
-      }
-      if (minigolfEditMode) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,.42)';
-        ctx.fillRect(0, 0, MINIGOLF_WIDTH, 28);
-        ctx.fillStyle = '#FFF';
-        ctx.font = '700 12px Arial';
-        ctx.fillText(`Editing: ${MINIGOLF_TOOLS.find(([id]) => id === minigolfSelectedTile)?.[1] || 'Tile'}`, 12, 18);
-        ctx.restore();
-      }
-    }
-
-    function startMinigolfPointer(event) {
-      initMinigolfControls();
-      const point = minigolfCanvasPoint(event);
-      if (!point) return;
-      event.preventDefault?.();
-      if (minigolfEditMode) {
-        setMinigolfTileAt(point);
-        return;
-      }
-      if (!minigolfBall || minigolfWon || minigolfMoving()) return;
-      const dist = Math.hypot(point.x - minigolfBall.x, point.y - minigolfBall.y);
-      if (dist > 78) return;
-      minigolfAim = point;
-      const canvas = document.getElementById('minigolfCanvas');
-      canvas?.setPointerCapture?.(event.pointerId);
-      canvas?.addEventListener('pointermove', moveMinigolfAim);
-      canvas?.addEventListener('pointerup', releaseMinigolfAim, { once: true });
-      drawMinigolf();
-    }
-
-    function moveMinigolfAim(event) {
-      minigolfAim = minigolfCanvasPoint(event);
-      drawMinigolf();
-    }
-
-    function releaseMinigolfAim(event) {
-      const canvas = document.getElementById('minigolfCanvas');
-      canvas?.removeEventListener('pointermove', moveMinigolfAim);
-      const point = minigolfCanvasPoint(event);
-      if (!minigolfBall || !point) {
-        minigolfAim = null;
-        drawMinigolf();
-        return;
-      }
-      const dx = minigolfBall.x - point.x;
-      const dy = minigolfBall.y - point.y;
-      const pull = Math.hypot(dx, dy);
-      minigolfAim = null;
-      if (pull < 8) {
-        minigolfStatus('Putt canceled.');
-        drawMinigolf();
-        return;
-      }
-      const power = Math.min(16.5, pull * 0.086);
-      minigolfBall.vx = dx / pull * power;
-      minigolfBall.vy = dy / pull * power;
-      minigolfStrokes += 1;
-      updateMinigolfStats();
-      runMinigolfPhysics();
-    }
-
-    function minigolfMoving() {
-      return !!minigolfBall && Math.hypot(minigolfBall.vx || 0, minigolfBall.vy || 0) > 0.08;
-    }
-
-    function minigolfResetToStart() {
-      const start = minigolfStartPoint();
-      Object.assign(minigolfBall, { x: start.x, y: start.y, vx: 0, vy: 0, trail: [] });
-      minigolfStatus('Splash. Ball reset to the tee.');
-      drawMinigolf();
-    }
-
-    function recordMinigolfTrail(speed) {
-      if (!minigolfBall) return;
-      if (!minigolfBall.trail) minigolfBall.trail = [];
-      minigolfBall.trail.forEach(point => { point.alpha = trailPointAlpha(point) - (speed > 3 ? 0.025 : speed > 0.6 ? 0.05 : 0.11); });
-      minigolfBall.trail = minigolfBall.trail.filter(point => trailPointAlpha(point) > 0.025);
-      if (speed < 0.18 || getEquippedTrailName() === 'none') return;
-      const last = minigolfBall.trail[0];
-      if (last && Math.hypot(minigolfBall.x - last.x, minigolfBall.y - last.y) < 9) return;
-      minigolfBall.trail.unshift({ x: minigolfBall.x, y: minigolfBall.y, alpha: Math.min(1, 0.3 + speed / 7) });
-      if (minigolfBall.trail.length > 20) minigolfBall.trail.length = 20;
-    }
-
-    function runMinigolfPhysics() {
-      if (minigolfAnim || !minigolfBall) return;
-      const step = () => {
-        let moving = false;
-        const speed = Math.hypot(minigolfBall.vx || 0, minigolfBall.vy || 0);
-        const subSteps = Math.max(3, Math.min(9, Math.ceil(speed / 2.1)));
-        for (let sub = 0; sub < subSteps; sub++) {
-          const nextX = minigolfBall.x + (minigolfBall.vx || 0) / subSteps;
-          if (minigolfCircleBlocked(nextX, minigolfBall.y, minigolfBall.r)) {
-            minigolfBall.vx *= -0.74;
-            playSound('gballBounce');
-          } else {
-            minigolfBall.x = nextX;
-          }
-          const nextY = minigolfBall.y + (minigolfBall.vy || 0) / subSteps;
-          if (minigolfCircleBlocked(minigolfBall.x, nextY, minigolfBall.r)) {
-            minigolfBall.vy *= -0.74;
-            playSound('gballBounce');
-          } else {
-            minigolfBall.y = nextY;
-          }
-          const tile = minigolfTileAtPixel(minigolfBall.x, minigolfBall.y);
-          if (tile.ch === 'W') {
-            minigolfResetToStart();
-            minigolfAnim = null;
-            return;
-          }
-          const hole = minigolfHolePoint();
-          const holeDist = Math.hypot(hole.x - minigolfBall.x, hole.y - minigolfBall.y);
-          if (holeDist < 34) {
-            const pull = Math.max(0.02, (34 - holeDist) * 0.018);
-            minigolfBall.vx += (hole.x - minigolfBall.x) / Math.max(1, holeDist) * pull;
-            minigolfBall.vy += (hole.y - minigolfBall.y) / Math.max(1, holeDist) * pull;
-          }
-          if (holeDist < 14 && Math.hypot(minigolfBall.vx, minigolfBall.vy) < 2.5) {
-            minigolfWon = true;
-            minigolfBall.x = hole.x;
-            minigolfBall.y = hole.y;
-            minigolfBall.vx = 0;
-            minigolfBall.vy = 0;
-            minigolfStatus(`Holed in ${minigolfStrokes} stroke${minigolfStrokes === 1 ? '' : 's'} on par ${minigolfCourse.par}.`);
-            confettiBurst();
-            drawMinigolf();
-            minigolfAnim = null;
-            return;
-          }
-        }
-        const tile = minigolfTileAtPixel(minigolfBall.x, minigolfBall.y);
-        const friction = tile.ch === 'I' ? 0.989 : tile.ch === 'S' ? 0.895 : 0.958;
-        minigolfBall.vx *= friction;
-        minigolfBall.vy *= friction;
-        const nowSpeed = Math.hypot(minigolfBall.vx, minigolfBall.vy);
-        if (nowSpeed > 0) {
-          const roll = tile.ch === 'I' ? 0.012 : tile.ch === 'S' ? 0.09 : 0.04;
-          const drag = Math.min(nowSpeed, roll);
-          minigolfBall.vx -= minigolfBall.vx / nowSpeed * drag;
-          minigolfBall.vy -= minigolfBall.vy / nowSpeed * drag;
-          minigolfBall.rot += nowSpeed * 0.035;
-        }
-        recordMinigolfTrail(nowSpeed);
-        if (Math.hypot(minigolfBall.vx, minigolfBall.vy) > 0.08) moving = true;
-        else {
-          minigolfBall.vx = 0;
-          minigolfBall.vy = 0;
-        }
-        drawMinigolf();
-        if (moving) minigolfAnim = requestAnimationFrame(step);
-        else {
-          minigolfAnim = null;
-          minigolfStatus('Ball stopped. Ready for the next putt.');
-          const fade = () => {
-            if (!minigolfBall?.trail?.length || minigolfMoving()) return;
-            minigolfBall.trail.forEach(point => { point.alpha = trailPointAlpha(point) - 0.12; });
-            minigolfBall.trail = minigolfBall.trail.filter(point => trailPointAlpha(point) > 0.025);
-            drawMinigolf();
-            if (minigolfBall.trail.length) requestAnimationFrame(fade);
-          };
-          fade();
-        }
-      };
-      step();
     }
 
     function getCrashAxisStep(value) {
@@ -21478,9 +20522,6 @@
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
-        minigolf: 'poolPanel',
-        golf: 'poolPanel',
-        mines: 'poolPanel',
         crash: 'crashPanel'
       }[normalized] || '';
     }
@@ -21537,8 +20578,8 @@
       document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
-      document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Practice, Bot, or Wager.'); });
-      document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Practice, Bot, or Wager.'); });
+      document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Rack or Bot.'); });
+      document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Rack or Bot.'); });
       document.getElementById('poolBreak')?.addEventListener('click', () => {
         poolBotEnabled = false;
         poolMatchReward = 0;
@@ -21547,8 +20588,6 @@
         breakPoolRack();
       });
       document.getElementById('poolBotMode')?.addEventListener('click', startPoolBotMatch);
-      document.getElementById('poolCreateLobby')?.addEventListener('click', startPoolWagerLobby);
-      document.getElementById('poolBrowseLobbies')?.addEventListener('click', renderPoolLobbiesWithFelts);
       document.getElementById('poolQuitMatch')?.addEventListener('click', () => clearPoolTable('Pool match ended.'));
       document.getElementById('linkE621Btn')?.addEventListener('click', linkE621Profile);
       document.getElementById('unlinkE621Btn')?.addEventListener('click', unlinkE621Profile);
@@ -21594,7 +20633,7 @@
       updateClickerUI();
       syncClickerState();
       updateCrashUI();
-      if (!poolBallsState.length) clearPoolTable('Choose Practice, Bot Match, or Wager Lobby to start Pool.');
+      if (!poolBallsState.length) clearPoolTable('Choose Rack or Bot to start Pool.');
       else renderPoolTable();
     }
 
@@ -21721,7 +20760,6 @@
       document.getElementById('currentViewTitle').textContent = displayName;
 
       if (tabName === 'games') {
-        renderGames();
         initPachinko();
         refreshPachinkoTheme();
       }
@@ -21895,49 +20933,7 @@
     }
 
     function applySteamImageFallback() {
-      document.querySelectorAll('.game-tile-btn img, .detail-image').forEach(setupSteamImage);
-    }
-
-    function renderGames() {
-      let gamesList = Object.values(gameDB);
-      const searchTerm = document.getElementById('gameSearch')?.value.toLowerCase() || '';
-      const tagFilter = document.getElementById('tagFilter')?.value || 'all';
-      const devFilter = document.getElementById('devFilter')?.value || 'all';
-      const sortType = document.getElementById('sortGames')?.value || 'name';
-
-      let filtered = gamesList.filter(g => {
-        if (searchTerm && !g.name.toLowerCase().includes(searchTerm)) return false;
-        if (tagFilter !== 'all' && !g.tags.includes(tagFilter)) return false;
-        if (devFilter !== 'all' && g.developer !== devFilter) return false;
-        return true;
-      });
-
-      if (sortType === 'release') {
-        filtered.sort((a, b) => new Date(b.releaseDate) - new Date(a.releaseDate));
-      } else {
-        filtered.sort((a, b) => a.name.localeCompare(b.name));
-      }
-
-      const container = document.getElementById('gamesGrid');
-      container.innerHTML = filtered.map(game => {
-        const gameId = Object.keys(gameDB).find(key => gameDB[key] === game);
-        let imgSrc;
-        if (gameId === 'csgo') {
-          imgSrc = 'https://shared.steamstatic.com/store_item_assets/steam/apps/4465480/c667416eab27d88abfdd15de42cc92bee105b1d3/library_capsule_2x.jpg?t=1772565646';
-        } else {
-          imgSrc = `https://shared.steamstatic.com/store_item_assets/steam/apps/${game.steamId}/library_600x900_2x.jpg`;
-        }
-        return `
-          <button class="game-tile-btn" onclick='showGameDetail("${gameId}")'>
-            <img src="${imgSrc}" alt="${game.name}" loading="lazy" onerror="this.src='https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.steamId}/header.jpg'">
-            <div class="tile-hover-info">
-              <span class="hover-title">${game.name}</span>
-              <div class="hover-tags">${game.tags.map(t => `<span class="hover-tag">${t}</span>`).join('')}</div>
-              <div class="hover-release">${game.developer}</div>
-            </div>
-          </button>
-        `;
-      }).join('');
+      document.querySelectorAll('.detail-image').forEach(setupSteamImage);
     }
 
     function lockedLaunchGameCopy(gameId) {
@@ -22686,11 +21682,6 @@
       }
     });
 
-    safeOn('gameSearch', 'input', renderGames);
-    safeOn('tagFilter', 'change', renderGames);
-    safeOn('devFilter', 'change', renderGames);
-    safeOn('sortGames', 'change', renderGames);
-
     window.loginWithSteam = loginWithSteam;
     window.loginWithDiscord = loginWithDiscord;
     window.loginWithGoogle = loginWithGoogle;
@@ -22903,7 +21894,7 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .section-item, .game-tile-btn, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .cbox-verify-btn, .danger-btn, .settings-save').forEach(el => {
+      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .cbox-verify-btn, .danger-btn, .settings-save').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);
