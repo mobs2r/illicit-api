@@ -1433,31 +1433,30 @@
     #settingsModal .account-summary { align-items: center; display: grid; gap: 9px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 9px 0; }
     #settingsModal .account-summary-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
     #settingsModal .credential-grid { display: grid; gap: 8px; margin: 8px 0 10px; }
-    #settingsModal .session-list { display: grid; gap: 6px; margin-top: 8px; }
-    #settingsModal .session-row { background: #0A0A0A; border: 1px solid #333; border-radius: 8px; padding: 7px 8px; }
+    #settingsModal .session-list { display: grid; gap: 8px; margin-top: 8px; }
+    #settingsModal .session-row {
+      background: #0A0A0A;
+      border: 1px solid #333;
+      border-radius: 8px;
+      display: grid;
+      gap: 6px;
+      padding: 8px 9px;
+    }
     #settingsModal .session-row.current { border-color: #44FF00; box-shadow: inset 0 0 0 1px rgba(68,255,0,.18); }
-    #settingsModal .session-head { align-items: center; display: flex; gap: 6px; justify-content: space-between; min-width: 0; }
+    #settingsModal .session-head { align-items: start; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; }
     #settingsModal .session-name { color: #FFF; font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #settingsModal .session-detail { color: #AAA; font-size: 10px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
     #settingsModal .session-pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
     #settingsModal .session-pill {
       border: 1px solid #333;
       border-radius: 999px;
       color: #AAA;
       font-size: 9px;
+      line-height: 1.2;
       padding: 2px 7px;
     }
     #settingsModal .session-pill.good { border-color: #267A1E; color: #44FF00; }
     #settingsModal .session-pill.bad { border-color: #8B0000; color: #FF6666; }
-    #settingsModal .session-ip-toggle {
-      background: transparent;
-      border: 0;
-      color: #FF8888;
-      cursor: pointer;
-      font: inherit;
-      padding: 0;
-      text-decoration: underline;
-    }
-    #settingsModal .session-ip-value[hidden] { display: none; }
     #settingsModal .avatar-shape-preview { border: 2px solid #8B0000; height: 64px; object-fit: cover; width: 64px; }
     #settingsModal .avatar-shape-preview.circle { border-radius: 50%; }
     #settingsModal .avatar-shape-preview.square { border-radius: 8px; }
@@ -4765,7 +4764,7 @@
       align-items: start;
       display: grid;
       gap: 12px;
-      grid-template-columns: minmax(94px, 126px) minmax(0, var(--arcade-stage-width));
+      grid-template-columns: minmax(120px, 152px) minmax(0, var(--arcade-stage-width));
       justify-content: center;
       margin-top: 4px;
       min-width: 0;
@@ -4787,31 +4786,46 @@
     .pool-ball-tray {
       box-sizing: border-box;
       display: grid;
-      gap: 8px;
+      gap: 12px;
       margin: 0;
       max-height: min(var(--arcade-stage-height), 56vw);
       min-width: 0;
       overflow: auto;
-      padding: 7px;
+      padding: 10px 8px;
       border: 1px solid #331111;
       border-radius: 10px;
       background: rgba(0, 0, 0, .24);
     }
 
+    .pool-ball-tray-eight {
+      align-content: start;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .pool-tray-columns {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      min-width: 0;
+    }
+
+    .pool-tray-column,
     .pool-tray-group {
       display: grid;
       grid-template-columns: 1fr;
       align-items: start;
-      gap: 5px;
+      gap: 8px;
+      justify-items: center;
       min-width: 0;
     }
 
     .pool-tray-owner {
       align-items: center;
-      display: grid;
-      gap: 5px;
-      grid-template-columns: 28px minmax(0, 1fr);
-      min-height: 30px;
+      display: inline-grid;
+      gap: 4px;
+      grid-template-columns: 24px auto;
+      justify-content: center;
+      min-height: 24px;
       min-width: 0;
     }
 
@@ -4824,10 +4838,10 @@
       display: inline-flex;
       font-size: 10px;
       font-weight: 900;
-      height: 26px;
+      height: 22px;
       justify-content: center;
       object-fit: cover;
-      width: 26px;
+      width: 22px;
     }
 
     .pool-tray-avatar.placeholder {
@@ -4839,19 +4853,21 @@
       color: #FFC9C9;
       font-size: 10px;
       font-weight: 800;
-      letter-spacing: .03em;
+      letter-spacing: 0;
+      line-height: 22px;
       text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .pool-tray-row {
+    .pool-tray-row,
+    .pool-tray-stack {
       display: flex;
       flex-direction: column;
       flex-wrap: nowrap;
       align-items: center;
-      gap: 4px;
+      gap: 7px;
     }
 
     .pool-tray-ball {
@@ -4861,6 +4877,16 @@
       border-radius: 50%;
       filter: saturate(1.18) brightness(1.06);
       transition: filter .2s ease, opacity .2s ease, transform .2s ease;
+    }
+
+    .pool-eight-target {
+      display: flex;
+      justify-content: center;
+      padding-top: 2px;
+    }
+
+    .pool-eight-target .pool-tray-ball {
+      box-shadow: 0 0 0 5px rgba(255, 255, 255, .05);
     }
 
     .pool-tray-ball.pocketed {
@@ -7308,8 +7334,24 @@
       }
 
       .pool-ball-tray {
-        grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+        grid-template-columns: 1fr;
+        max-height: none;
+        overflow: visible;
+      }
+
+      .pool-ball-tray-eight {
+        grid-template-rows: auto auto;
+      }
+
+      .pool-ball-tray-eight .pool-tray-stack {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .pool-ball-tray-nine {
         max-height: 112px;
+        overflow: auto;
       }
 
       .pool-tray-row {
@@ -10363,9 +10405,9 @@
         </div>
 
         <div class="settings-section danger-zone" data-account-required>
-          <div class="settings-section-title">⚠️ Danger Zone</div>
-          <div class="item-meta">Sessions and account cleanup.</div>
-          <div id="sessionList" class="session-list"><div class="item-meta">Open settings while signed in to load sessions.</div></div>
+          <div class="settings-section-title">Danger Zone</div>
+          <div class="item-meta">Active sessions and account cleanup.</div>
+          <div id="sessionList" class="session-list" aria-live="polite"><div class="item-meta">Sessions load after sign-in.</div></div>
           <div class="danger-action-list">
             <div class="danger-action-row">
               <div>
@@ -10664,6 +10706,11 @@
 
     function getSessionToken() {
       return localStorage.getItem('crabcoin_token');
+    }
+
+    function getSessionAuthHeaders() {
+      const token = getSessionToken();
+      return token ? { Authorization: `Bearer ${token}` } : {};
     }
 
     function currentSteamProfileId() {
@@ -20029,14 +20076,40 @@
     function renderPoolBallTray() {
       const tray = document.getElementById('poolBallTray');
       if (!tray) return;
-      const groups = poolMode === 9
-        ? [{ key: 'nine', label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }]
-        : [
-            { key: 'solids', label: 'Solids', nums: [1,2,3,4,5,6,7] },
-            { key: 'eight', label: '8 ball', nums: [8] },
-            { key: 'stripes', label: 'Stripes', nums: [9,10,11,12,13,14,15] }
-          ];
       const onTable = new Set(poolBallsState.filter(ball => ball.id !== 'cue').map(ball => String(ball.num)));
+      const renderTrayBall = (num) => {
+        const item = poolBallItem(String(num));
+        const pocketed = poolBallsState.length && !onTable.has(String(num));
+        return `<img class="pool-tray-ball ${pocketed ? 'pocketed' : ''}" alt="${escapeHtml(item.name)}" title="${escapeHtml(item.name)} ${pocketed ? 'pocketed' : 'on table'}" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 32))}">`;
+      };
+      if (poolMode !== 9) {
+        tray.className = 'pool-ball-tray pool-ball-tray-eight';
+        const renderColumn = (group) => {
+          const owner = poolTrayOwnerForGroup(group.key);
+          const ownerLabel = owner === 'player' ? 'Player' : owner === 'bot' ? (poolBotEnabled ? 'Bot' : 'Opponent') : '';
+          return `
+            <div class="pool-tray-column ${owner ? `owned-${owner}` : ''}">
+              <div class="pool-tray-owner">
+                ${poolTrayOwnerHtml(owner)}
+                <span class="pool-tray-label">${escapeHtml(ownerLabel ? `${ownerLabel} ${group.label}` : group.label)}</span>
+              </div>
+              <div class="pool-tray-stack">
+                ${group.nums.map(renderTrayBall).join('')}
+              </div>
+            </div>
+          `;
+        };
+        tray.innerHTML = `
+          <div class="pool-tray-columns">
+            ${renderColumn({ key: 'solids', label: 'Solids', nums: [1,2,3,4,5,6,7] })}
+            ${renderColumn({ key: 'stripes', label: 'Stripes', nums: [9,10,11,12,13,14,15] })}
+          </div>
+          <div class="pool-eight-target">${renderTrayBall(8)}</div>
+        `;
+        return;
+      }
+      tray.className = 'pool-ball-tray pool-ball-tray-nine';
+      const groups = [{ key: 'nine', label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }];
       tray.innerHTML = groups.map(group => {
         const owner = poolTrayOwnerForGroup(group.key);
         const ownerLabel = owner === 'player' ? 'Player' : owner === 'bot' ? (poolBotEnabled ? 'Bot' : 'Opponent') : '';
@@ -20047,11 +20120,7 @@
             <span class="pool-tray-label">${escapeHtml(ownerLabel ? `${ownerLabel} ${group.label}` : group.label)}</span>
           </div>
           <div class="pool-tray-row">
-            ${group.nums.map(num => {
-              const item = poolBallItem(String(num));
-              const pocketed = poolBallsState.length && !onTable.has(String(num));
-              return `<img class="pool-tray-ball ${pocketed ? 'pocketed' : ''}" alt="${escapeHtml(item.name)}" title="${escapeHtml(item.name)} ${pocketed ? 'pocketed' : 'on table'}" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 32))}">`;
-            }).join('')}
+            ${group.nums.map(renderTrayBall).join('')}
           </div>
         </div>
       `;
@@ -21162,7 +21231,7 @@
     }
 
     function sessionStatusPill(label, value, state = '') {
-      return `<span class="session-pill ${state}">${escapeHtml(label)} ${value}</span>`;
+      return `<span class="session-pill ${state}">${escapeHtml(label)} ${escapeHtml(value)}</span>`;
     }
 
     async function renderSettingsSessions() {
@@ -21174,53 +21243,39 @@
       }
       root.innerHTML = '<div class="item-meta">Loading sessions...</div>';
       try {
-        const res = await fetch(`${API_BASE}/api/sessions`, { headers: { Authorization: `Bearer ${getSessionToken()}` } });
+        const res = await fetch(`${API_BASE}/api/sessions`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders()
+        });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Sessions unavailable');
         const loginSessions = Array.isArray(data.sessions) ? data.sessions : [];
         root.innerHTML = loginSessions.length ? loginSessions.map(session => {
           const browser = session.browserName || 'Unknown browser';
           const device = session.deviceName || 'Unknown device';
-          const ip = session.ipAddress || 'Unknown IP';
-          const ipState = session.ipAddress ? (session.ipMatchesCurrent ? 'good' : 'bad') : '';
-          const deviceState = session.deviceMatchesCurrent ? 'good' : (session.current ? 'good' : 'bad');
           const lastSeen = formatSessionDate(session.lastSeenAt || session.createdAt, 'Not seen yet');
           const created = formatSessionDate(session.createdAt, 'Unknown start');
           const expires = formatSessionDate(session.expiresAt, 'Unknown expiry');
           const countdown = formatSessionCountdown(session.expiresAt);
+          const title = `${browser} - ${device}`;
+          const expiryState = countdown === 'Expired' ? 'bad' : '';
           return `
-            <div class="session-row ${session.current ? 'current' : ''}">
+            <div class="session-row ${session.current ? 'current' : ''}" aria-label="${escapeHtml(title)}${session.current ? ' current session' : ''}">
               <div class="session-head">
-                <div class="session-name">${escapeHtml(browser)} on ${escapeHtml(device)}</div>
+                <div>
+                  <div class="session-name">${escapeHtml(title)}</div>
+                  <div class="session-detail">Last used ${escapeHtml(lastSeen)}</div>
+                </div>
                 ${session.current ? '<span class="session-pill good">Current</span>' : ''}
               </div>
               <div class="session-pill-row">
-                ${sessionStatusPill('Device', escapeHtml(device), deviceState)}
-                <span class="session-pill ${ipState}">
-                  IP <button type="button" class="session-ip-toggle" data-session-ip-toggle>show</button>
-                  <span class="session-ip-value" hidden>${escapeHtml(ip)}</span>
-                </span>
-                ${sessionStatusPill('Expires', escapeHtml(countdown), countdown === 'Expired' ? 'bad' : '')}
+                ${sessionStatusPill('Expires in', countdown, expiryState)}
+                ${session.current ? sessionStatusPill('Device', 'this one', 'good') : ''}
               </div>
-              <div class="item-meta">Last used ${escapeHtml(lastSeen)} - started ${escapeHtml(created)} - expires ${escapeHtml(expires)} - ${escapeHtml(session.id || '')}</div>
+              <div class="item-meta">Started ${escapeHtml(created)}. Expires ${escapeHtml(expires)}.</div>
             </div>
           `;
         }).join('') : '<div class="item-meta">No active login sessions.</div>';
-        root.querySelectorAll('[data-session-ip-toggle]').forEach(button => {
-          button.addEventListener('click', () => {
-            const value = button.parentElement?.querySelector('.session-ip-value');
-            if (!value) return;
-            value.hidden = !value.hidden;
-            button.textContent = value.hidden ? 'show' : 'hide';
-          });
-        });
-        return;
-        const sessions = Array.isArray(data.sessions) ? data.sessions : [];
-        root.innerHTML = sessions.length ? sessions.map(session => {
-          const game = (data.supportedGames || []).find(item => item.id === session.gameId);
-          const time = session.startedAt ? new Date(session.startedAt).toLocaleString() : 'Unknown start';
-          return `<div class="session-row"><div class="item-name-small">${escapeHtml(game?.name || session.gameId || 'Session')} · ${escapeHtml(session.status || 'unknown')}</div><div class="item-meta">${escapeHtml(time)}${session.endedAt ? ` · ended ${escapeHtml(new Date(session.endedAt).toLocaleString())}` : ''}</div></div>`;
-        }).join('') : '<div class="item-meta">No recent Locked Launch sessions.</div>';
       } catch (err) {
         root.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'Could not load sessions.')}</div>`;
       }
@@ -21562,16 +21617,24 @@
 
     safeOn(clearSessionsBtn, 'click', async () => {
       if (confirm('Clear all active sessions? This will log you out everywhere.')) {
-        const token = localStorage.getItem('crabcoin_token');
-        if (token) {
-          await fetch(`${API_BASE}/api/logout-all`, {
+        try {
+          const res = await fetch(`${API_BASE}/api/logout-all`, {
             method: 'POST',
             credentials: 'include',
-            headers: { 'Authorization': `Bearer ${token}` }
+            headers: getSessionAuthHeaders()
           });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not clear sessions');
+          const sessionList = document.getElementById('sessionList');
+          if (sessionList) sessionList.innerHTML = '<div class="item-meta">No active login sessions.</div>';
+          const deleted = Number(data.deleted);
+          const deletedLabel = Number.isFinite(deleted) ? `${deleted} session${deleted === 1 ? '' : 's'}` : 'sessions';
+          showToast(`Cleared ${deletedLabel}.`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Could not clear sessions.', 'warning');
+          return;
         }
         localStorage.removeItem('crabcoin_token');
-        localStorage.removeItem('omerta_settings');
         currentUser = null;
         updateSteamUI();
         updateProfileUI();

@@ -6287,7 +6287,7 @@ app.get('/api/sessions', requireUser, async (req, res) => {
     const currentToken = getBearerToken(req) || '';
     const currentMetadata = sessionMetadataFromRequest(req);
     const result = await pool.query(
-      `SELECT token, created_at, last_seen_at, expires_at, user_agent, ip_address, browser_name, device_name
+      `SELECT token, created_at, last_seen_at, expires_at, user_agent, browser_name, device_name
        FROM web_sessions
        WHERE steam_id = $1
          AND COALESCE(expires_at, created_at + ($3::int * INTERVAL '1 day')) > NOW()
@@ -6297,7 +6297,6 @@ app.get('/api/sessions', requireUser, async (req, res) => {
     );
     const now = Date.now();
     res.json({
-      currentIp: currentMetadata.ipAddress || null,
       currentBrowserName: currentMetadata.browserName || null,
       currentDeviceName: currentMetadata.deviceName || null,
       sessions: result.rows.map(row => ({
@@ -6305,8 +6304,6 @@ app.get('/api/sessions', requireUser, async (req, res) => {
         current: Boolean(currentToken && row.token === currentToken),
         browserName: row.browser_name || browserNameFromUserAgent(row.user_agent),
         deviceName: row.device_name || deviceNameFromUserAgent(row.user_agent),
-        ipAddress: row.ip_address || null,
-        ipMatchesCurrent: Boolean(currentMetadata.ipAddress && row.ip_address && row.ip_address === currentMetadata.ipAddress),
         deviceMatchesCurrent: Boolean(currentMetadata.deviceName && row.device_name && row.device_name === currentMetadata.deviceName),
         createdAt: row.created_at || null,
         lastSeenAt: row.last_seen_at || null,
@@ -6321,9 +6318,13 @@ app.get('/api/sessions', requireUser, async (req, res) => {
 
 app.post('/api/logout-all', requireUser, async (req, res) => {
   setNoStore(res);
-  if (dbConnected) await pool.query('DELETE FROM web_sessions WHERE steam_id = $1', [req.steamId]);
-  clearAuthSessionCookie(res);
-  res.json({ success: true });
+  try {
+    const result = await pool.query('DELETE FROM web_sessions WHERE steam_id = $1', [req.steamId]);
+    clearAuthSessionCookie(res);
+    res.json({ success: true, deleted: result.rowCount || 0 });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to clear sessions' });
+  }
 });
 
 app.get('/api/public/leaderboard', async (req, res) => {
