@@ -20,13 +20,20 @@ A unified cross-platform currency & economy system powering [illicit.page](https
 
 IllicitCoins are a persistent virtual currency earned and spent across every platform connected to the Illicit API. Players accumulate coins through web arcade games at [illicit.page](https://illicit.page), daily rewards, and in-game activity — then spend them in the shop, at the lottery, in tournaments, or carry them across into supported game integrations. One account, one wallet, everywhere.
 
+Deployment scope is intentionally simple:
+- **Front-end:** static page/site host such as [mmm.page](https://mmm.page/)
+- **API middle-man:** this Railway Node app, centered on the existing `server.js`
+- **Back-end database:** Supabase Postgres
+
 ---
 
 ## Platform Integrations
 
-The private API is designed to plug into any game server or runtime. Current and planned integrations:
+The private API is designed to plug into any game server or runtime. Supported integration targets share the same core contract: server-side code authenticates with `X-Api-Key`, maps game events into balance or inventory changes, and keeps every mutation auditable through `transactions`, `user_inventory`, `items`, and `active_effects`.
 
-### 🎮 Active / In Development
+Thin integration snippets live in [`support/integrations`](support/integrations/README.md) and can also be served from a running API at `/support/integrations`. They are examples for existing game servers/mods to call the one Railway API, not separate replacement backends.
+
+### Supported Targets
 
 **illicit.page (Web Arcade)**
 The primary hub. Players earn and spend IllicitCoins directly in the browser through the following live arcade games:
@@ -47,25 +54,23 @@ Drop-in integration for DarkRP servers. The private API maps naturally onto Dark
 **Garry's Lock / Locked Launch**
 The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch tracking session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays read-only synchronized lock state, and forwards server/player events for auditing. Ending tracking never changes or unlocks the Chaster lock. PiShock is currently a profile/audit-event bridge and Lovense is profile-only; neither integration sends device commands.
 
-### 🔜 Planned / Researching
-
 **Legacy CS:GO (GC / Custom Servers)**
-Planned integration for legacy CS:GO game coordinator or community server setups with custom skin unlocks. The `user_inventory` and `items` tables already support `color_data` and `properties` JSONB columns suitable for storing skin metadata. Architecture research ongoing.
+Legacy CS:GO game coordinator and community server setups can use the private API for custom skin unlocks, case/capsule rewards, match rewards, and account-linked inventory grants. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/legacy_csgo`](support/integrations/legacy_csgo/README.md).
 
 **FiveM / RedM / AltV**
-GTA V and Red Dead Redemption 2 multiplayer frameworks — all expose server-side Lua or JS environments with HTTP client support, making them straightforward targets for the private API. Integration design and testing are pending further research into per-framework auth patterns and resource lifecycles.
+GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can reward or deduct IllicitCoins for jobs, races, heists, shop purchases, bounties, playtime, and server events while using the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
 
 **WEBFISHING (Lure API)**
-WEBFISHING's Lure modding API exposes hooks for custom item and economy logic. Planned IllicitCoin rewards for catches, rare fish multipliers tied to the `active_effects` system, and cosmetic rod/bait items managed through the inventory. Research ongoing.
+WEBFISHING's Lure modding API can map catches, rare fish, rods, bait, and cosmetic unlocks into the Illicit economy. Catch rewards can use active multipliers from `active_effects`, while rod/bait cosmetics and scratcher-style rewards can be stored as account inventory items. See [`support/integrations/webfishing_lure`](support/integrations/webfishing_lure/README.md).
 
 **Minecraft**
-Plugin or mod integration via the private HTTP API — reward coins for playtime, kills, achievements, and server events. The `transactions` table provides a full audit trail compatible with any server-side economy plugin architecture.
+Plugin or mod integration works through the private HTTP API from Bukkit, Spigot, Paper, Fabric, Forge, or a proxy layer. Servers can reward coins for playtime, kills, achievements, quests, voting, and server events. The `transactions` table provides a full audit trail compatible with server-side economy plugins. See [`support/integrations/minecraft`](support/integrations/minecraft/README.md).
 
 **Project Zomboid**
-Server mod integration using the game's Lua server API and HTTP utilities. Planned for loot-find rewards and survival milestone bonuses.
+Server mods can use the game's Lua server API and HTTP utilities to award coins for survival milestones, rare loot finds, safehouse events, faction activity, and challenge runs. See [`support/integrations/project_zomboid`](support/integrations/project_zomboid/README.md).
 
 **Other Lua-based / HTTP-capable Games**
-Any game with a server-side Lua runtime or HTTP client capability (LÖVE2D, Roblox via external proxy, etc.) can integrate with minimal boilerplate. Open a discussion if you have a target platform in mind.
+Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capable proxy can integrate with minimal boilerplate. LÖVE2D servers, Roblox experiences through an external trusted proxy, custom launchers, Discord bots, and private community tools can all use the same add, deduct, inventory, and audit endpoints. See [`support/integrations/generic_http`](support/integrations/generic_http/README.md).
 
 ---
 
@@ -262,9 +267,10 @@ These endpoints are for game server backends. Do not expose your `API_SECRET` to
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/private/create-item` | Create a new item definition in the `items` table |
-| POST | `/api/private/add-shop-item` | List a new item in the shop with a price |
+| POST | `/api/private/create-item` | Create or update an item definition; send `id`/`item_id`, `name`, `type`, and optional `properties` |
+| POST | `/api/private/add-shop-item` | Create or update a shop listing with `id`, `item_id`, `name`, `type`, and `price` |
 | POST | `/api/private/add-inventory-item` | Grant an item directly to a player's inventory |
+| GET | `/api/private/inventory/:steamId` | Read active inventory and loadout for a server-side integration |
 
 ---
 

@@ -3270,6 +3270,124 @@
       transform: translateY(-1px);
     }
 
+    .game-library-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      margin-top: 16px;
+    }
+
+    .game-library-card {
+      aspect-ratio: 92 / 43;
+      background: #0A0A0A;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 1px rgba(255, 0, 0, 0.08);
+      color: #FFF;
+      cursor: pointer;
+      display: block;
+      font-family: inherit;
+      min-height: 98px;
+      overflow: hidden;
+      padding: 0;
+      position: relative;
+      text-align: left;
+      transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+      width: 100%;
+    }
+
+    .game-library-card:hover,
+    .game-library-card:focus-visible {
+      border-color: #FF0000;
+      box-shadow: 0 0 18px rgba(255, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    .game-library-card::after {
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.03) 22%, rgba(0, 0, 0, 0.74) 100%);
+      content: "";
+      inset: 0;
+      position: absolute;
+    }
+
+    .game-library-art {
+      height: 100%;
+      inset: 0;
+      object-fit: cover;
+      position: absolute;
+      width: 100%;
+    }
+
+    .game-library-info {
+      bottom: 0;
+      left: 0;
+      padding: 10px;
+      position: absolute;
+      right: 0;
+      z-index: 1;
+    }
+
+    .game-library-title {
+      color: #FFF;
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .game-library-meta {
+      color: #FFCCCC;
+      display: block;
+      font-size: 10px;
+      line-height: 1.25;
+      margin-top: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 2px #000;
+      white-space: nowrap;
+    }
+
+    .integration-endpoints {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      width: 100%;
+    }
+
+    .integration-endpoint {
+      background: #0A0A0A;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      color: #FFCCCC;
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 10px;
+    }
+
+    body.omerta-light-mode .game-library-card,
+    body.omerta-light-mode .integration-endpoint {
+      background: #FFF;
+      border-color: #8AC998;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .game-library-title {
+      color: #174B25;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+    }
+
+    body.omerta-light-mode .game-library-meta {
+      color: #4D7657;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+    }
+
+    body.omerta-light-mode .game-library-card::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 18%, rgba(255, 255, 255, 0.78) 100%);
+    }
+
     .ball-card.active {
       border-color: #44FF00;
       box-shadow: 0 0 12px rgba(68, 255, 0, 0.22);
@@ -7849,7 +7967,7 @@
               <a href="https://edan.gg/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://edan.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
+                    <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
                   </div>
                   <span class="item-status inactive">Former</span>
                 </div>
@@ -8255,6 +8373,7 @@
                 </div>
                 <div class="pool-status" id="crashStatus">Next round soon.</div>
               </div>
+              <div class="game-library-grid" id="gameLibraryTiles"></div>
             </div>
           </div>
         </div>
@@ -10101,7 +10220,7 @@
           <div class="detail-links" id="detailLinks"></div>
           <div id="detailDescription" class="detail-description"></div>
           <div class="servers-section" id="serverSection">
-            <div class="servers-title">🖥️ Community Servers</div>
+            <div class="servers-title" id="serverSectionTitle">Community Servers</div>
             <div class="servers-grid" id="serverList"></div>
           </div>
         </div>
@@ -12331,6 +12450,29 @@
       return 'Steam/Network';
     }
 
+    const WIKI_PAINT_SESSION_SALT = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+    function wikiPaintStateForItem(item = {}) {
+      if (item.locked) return { paintIndex: 0, paintSeed: 0 };
+      const key = `${item.id || item.name || 'item'}:${item.type || ''}:${item.rarity || ''}`;
+      return {
+        paintIndex: hashPachinkoSeed(`wiki-paint-index:${WIKI_PAINT_SESSION_SALT}:${key}`) % 10000,
+        paintSeed: hashPachinkoSeed(`wiki-paint-seed:${WIKI_PAINT_SESSION_SALT}:${key}`) % 10000
+      };
+    }
+
+    function wikiPreviewStateForItem(item = {}) {
+      return {
+        instanceId: `wiki-${item.id}`,
+        quality: item.locked ? 'default' : 'standard',
+        wearClass: item.locked ? 'default' : 'wear',
+        wearFloat: 0,
+        acquisitionSeason: 'Season 0',
+        repairCount: 0,
+        ...wikiPaintStateForItem(item)
+      };
+    }
+
     function renderItemWiki() {
       const root = document.getElementById('wikiContent');
       if (!root) return;
@@ -12369,15 +12511,7 @@
           <div class="wiki-category-title">${escapeHtml(group.category)}</div>
           <div class="item-grid">
             ${group.items.map(item => {
-              const state = {
-                instanceId: `wiki-${item.id}`,
-                quality: item.locked ? 'default' : 'standard',
-                wearClass: item.locked ? 'default' : 'wear',
-                wearFloat: 0,
-                acquisitionSeason: 'Season 0',
-                paintIndex: 0,
-                paintSeed: 0
-              };
+              const state = wikiPreviewStateForItem(item);
               const condition = item.locked ? 'Default' : 'Factory New';
               const wearClass = item.locked ? 'default' : 'wear';
               const pattern = paintPatternLabel(item, state);
@@ -12430,7 +12564,8 @@
       if (!item?.id) return;
       const panel = document.getElementById('itemActionPanel');
       if (!panel) return;
-      panel.innerHTML = `<div class="item-action-panel"><div class="item-action-head"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Loading item market data...</div></div></div></div>`;
+      const wikiState = wikiPreviewStateForItem(item);
+      panel.innerHTML = `<div class="item-action-panel"><div class="item-action-head"><div>${renderBallPreview(item, wikiState)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Loading item market data...</div></div></div></div>`;
       if (options.switchToWiki) switchTab('wiki');
       if (options.updateRoute !== false) replaceQueryRoute('wiki', item.id);
       const data = await loadPublicItemData(item.id);
@@ -12446,7 +12581,7 @@
         : '<div>No trades.</div>';
       panel.innerHTML = `<div class="item-action-panel">
         <div class="item-action-head">
-          <div>${renderBallPreview(item)}</div>
+          <div>${renderBallPreview(item, wikiState)}</div>
           <div>
             <div class="item-name-small">${escapeHtml(item.name)}</div>
             <div style="margin:4px 0;">${rarityBadge(item)}</div>
@@ -12665,6 +12800,32 @@
       ].slice(0, limit).map(shopMarketSnapshot);
     }
 
+    const UTILITY_SHOP_TYPES = new Set(['utility', 'idler_utility', 'lottery_ticket', 'scratcher']);
+
+    function isUtilityShopItem(item) {
+      return !!item && UTILITY_SHOP_TYPES.has(item.type);
+    }
+
+    function utilityShopItems(rotation) {
+      const activeScratcherId = rotation.mode === 'nightly' ? 'nightlyScratcher' : 'dailyScratcher';
+      const order = {
+        utility: 10,
+        idler_utility: 20,
+        lottery_ticket: 30,
+        scratcher: 40
+      };
+      return ALL_ITEMS
+        .filter(item => {
+          if (!isStoreVisibleItem(item) || !isUtilityShopItem(item)) return false;
+          if (Number(item.price) <= 0 || item.retired === true || isCryptoDonationItem(item)) return false;
+          if (item.eventShopOnly) return isShopEventItemActive(item, rotation);
+          if (item.type === 'scratcher') return item.id === activeScratcherId;
+          return true;
+        })
+        .sort((a, b) => (order[a.type] || 99) - (order[b.type] || 99) || String(a.name).localeCompare(String(b.name)))
+        .map(shopMarketSnapshot);
+    }
+
     function formatMarketCountdown(target) {
       const ms = Math.max(0, target.getTime() - Date.now());
       const totalSeconds = Math.floor(ms / 1000);
@@ -12682,13 +12843,13 @@
         && item.price > 0
         && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
         && isShopEventItemActive(item, rotation);
-      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type));
+      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type));
       const dailyPool = shopPool.filter(item =>
         canSell(item)
         && item.nightShopOnly !== true
         && !item.nightOnly
         && !isNightShopItem(item)
-        && (item.type === 'scratcher' || !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity))
+        && !['Legendary', 'Mythical', 'Shiny'].includes(item.rarity)
       );
       const nightlySpecialPool = shopPool.filter(item => canSell(item) && isNightShopItem(item));
       const nightlyGeneralPool = dailyPool.filter(item => item.dailyShopOnly !== true && !nightlySpecialPool.some(special => special.id === item.id));
@@ -12703,6 +12864,7 @@
       const nightly = pickShopItems(nightlyPool.filter(item => !dailyIds.has(item.id) || item.alwaysShop === true), nightlySeed, 10, alwaysShopPool);
       const reserved = new Set([...daily, ...nightly].map(item => item.id));
       const weekly = pickShopItems(weeklyPool.filter(item => !reserved.has(item.id)), weeklySeed, 8);
+      const utilityItems = utilityShopItems(rotation);
       const featured = rotation.mode === 'nightly' ? nightly : daily;
       return {
         ...rotation,
@@ -12710,10 +12872,11 @@
         daily,
         nightly,
         weekly,
+        utilityItems,
         dailyItems: daily,
         nightlyItems: nightly,
         weeklyItems: weekly,
-        items: [...daily, ...nightly, ...weekly],
+        items: [...daily, ...nightly, ...weekly, ...utilityItems],
         nextFeaturedRefreshAt: rotation.featuredEnd,
         nextDailyRefreshAt: rotation.displayDailyEnd,
         nextNightlyRefreshAt: rotation.showNightly ? rotation.nightlyEnd : rotation.nightlyStart,
@@ -13023,6 +13186,7 @@
       const dailyItems = Array.isArray(raw?.dailyItems) ? raw.dailyItems.map(hydrateShopItem) : fallback.dailyItems;
       const nightlyItems = Array.isArray(raw?.nightlyItems) ? raw.nightlyItems.map(hydrateShopItem) : fallback.nightlyItems;
       const weeklyItems = Array.isArray(raw?.weeklyItems) ? raw.weeklyItems.map(hydrateShopItem) : fallback.weeklyItems;
+      const utilityItems = Array.isArray(raw?.utilityItems) ? raw.utilityItems.map(hydrateShopItem) : fallback.utilityItems;
       const mode = raw?.mode || fallback.mode;
       return {
         ...fallback,
@@ -13031,8 +13195,9 @@
         dailyItems,
         nightlyItems,
         weeklyItems,
+        utilityItems,
         featuredItems: mode === 'nightly' ? nightlyItems : dailyItems,
-        items: [...dailyItems, ...nightlyItems, ...weeklyItems],
+        items: [...dailyItems, ...nightlyItems, ...weeklyItems, ...utilityItems],
         showDaily: raw?.showDaily ?? fallback.showDaily,
         showNightly: raw?.showNightly ?? fallback.showNightly,
         fullMoonEvent: raw?.fullMoonEvent ?? fallback.fullMoonEvent,
@@ -13190,13 +13355,21 @@
       const discount = activeListings.length && communityPrice > 0 && item.price > 0 ? Math.max(0, Math.round((1 - item.price / communityPrice) * 100)) : 0;
       const disabled = options.disabled ? 'disabled aria-disabled="true"' : '';
       const buyTitle = options.disabled ? `title="${escapeHtml(options.disabledTitle || 'This item is not purchasable right now')}"` : '';
-      const buyText = !currentUser ? 'Sign In to Buy' : (ownsItem(item.id) ? 'Buy Another' : 'Buy');
+      const buyText = !currentUser ? 'Sign In to Buy'
+        : item.type === 'lottery_ticket' ? 'Buy Ticket'
+        : item.type === 'scratcher' ? 'Buy Scratcher'
+        : ownsItem(item.id) ? 'Buy Another' : 'Buy';
+      const marketMeta = isUtilityShopItem(item)
+        ? item.type === 'lottery_ticket' ? 'Adds one lottery entry'
+          : item.type === 'scratcher' ? 'Unopened ticket goes to Inventory'
+          : 'Consumable item goes to Inventory'
+        : activeListings.length ? `Market: ${communityPrice} listed${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings';
       return `<div class="shop-card" data-market-item="${escapeHtml(item.id)}">
         <div>${renderBallPreview(item)}</div>
         <div>
           <div class="item-name-small">${escapeHtml(item.name)}</div>
           <div style="margin-top:4px;">${rarityBadge(item)}</div>
-          <div class="shop-card-meta">${activeListings.length ? `Market: ${communityPrice} listed${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings'}</div>
+          <div class="shop-card-meta">${marketMeta}</div>
         </div>
         <div>
           <div class="market-price">Coins ${item.price}</div>
@@ -13271,11 +13444,12 @@
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         }));
-      sections.push(shopGridSectionHtml('Utility Items', SPINNER_RARES.filter(item => item.profileUtility), {
+      const scratcherSwapAt = shopRotationData.nextNightlyRefreshAt || shopRotationData.nextDailyRefreshAt || new Date(Date.now() + 60 * 60 * 1000);
+      sections.push(shopGridSectionHtml('Utility Items', shopRotationData.utilityItems || [], {
           status: 'Always available',
-          detail: 'Profile change utilities are consumed from Inventory after purchase',
-          countdownLabel: 'Available',
-          refreshAt: new Date(Date.now() + 60 * 60 * 1000)
+          detail: `${shopRotationData.mode === 'nightly' ? 'Nightly Scratcher is active' : 'Daily Scratcher is active'}; seasonal scratchers only appear during their event`,
+          countdownLabel: shopRotationData.mode === 'nightly' ? 'Daily returns in' : 'Nightly swaps in',
+          refreshAt: scratcherSwapAt
         }));
       grid.innerHTML = `<div class="shop-rotations">${sections.join('')}</div>`;
       document.getElementById('marketCouponRedeem')?.addEventListener('click', redeemMarketCouponCode);
@@ -16748,6 +16922,37 @@
       l4d2: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/550/90f5052c75a01055500f867ab42d1478d4ab2262.ico"
     };
 
+    function svgSafeText(value) {
+      return String(value || '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char] || char));
+    }
+
+    function gameSvgDataUri(label, accent = '#8B0000', subtitle = '') {
+      const safeLabel = svgSafeText(label).slice(0, 18);
+      const safeSubtitle = svgSafeText(subtitle).slice(0, 34);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}"/><stop offset="1" stop-color="#080808"/></linearGradient></defs><rect width="640" height="300" rx="24" fill="url(#g)"/><rect x="18" y="18" width="604" height="264" rx="18" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.18)"/><text x="42" y="152" fill="#fff" font-family="Arial, sans-serif" font-size="58" font-weight="800">${safeLabel}</text><text x="44" y="198" fill="#ffd2d2" font-family="Arial, sans-serif" font-size="22" font-weight="700">${safeSubtitle}</text></svg>`;
+      return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }
+
+    function gameIconSvgDataUri(mark, accent = '#8B0000') {
+      const safeMark = svgSafeText(mark).slice(0, 5);
+      const fontSize = safeMark.length > 3 ? 32 : 38;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${accent}"/><stop offset="1" stop-color="#080808"/></linearGradient></defs><rect width="128" height="128" rx="24" fill="url(#g)"/><rect x="10" y="10" width="108" height="108" rx="18" fill="rgba(0,0,0,.24)" stroke="rgba(255,255,255,.22)" stroke-width="2"/><text x="64" y="76" fill="#fff" font-family="Arial, sans-serif" font-size="${fontSize}" font-weight="900" text-anchor="middle">${safeMark}</text></svg>`;
+      return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }
+
+    Object.assign(gameIcons, {
+      gta_v: gameIconSvgDataUri('GTA', '#E4572E'),
+      red_dead_redemption_2: gameIconSvgDataUri('RDR2', '#8B2D17'),
+      webfishing_lure: gameIconSvgDataUri('WF', '#1EA7FF'),
+      project_zomboid: gameIconSvgDataUri('PZ', '#6E4F2A')
+    });
+
     const chatWrapper = document.getElementById('chatWrapper');
     const chatHeader = document.getElementById('chatHeader');
     if (chatWrapper && chatHeader) {
@@ -16958,6 +17163,10 @@
     let poolFirstHit = null;
     let poolRequiredFirstHit = null;
     let poolEightPocketedBy = null;
+    let poolNinePocketedBy = null;
+    let poolRailContactAfterHit = false;
+    let poolObjectRailContacts = new Set();
+    let poolBreakShot = false;
     let poolMatchOver = false;
     let poolSessionActive = false;
     let poolRackAnimating = false;
@@ -16969,6 +17178,9 @@
     let poolMatchStake = 0;
     let poolMatchSessionId = null;
     let lastPoolBounceSoundAt = 0;
+    let poolStatusBase = 'Drag from the cue ball to aim.';
+    let poolShotDeadline = 0;
+    let poolShotClockTimer = null;
 
     function drawZapMark(ctx, radius, color = '#D6A900', alpha = 0.94) {
       const scale = (radius / 22) * 0.62;
@@ -19331,6 +19543,10 @@
       poolFirstHit = null;
       poolRequiredFirstHit = null;
       poolEightPocketedBy = null;
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
+      poolBreakShot = true;
       poolMatchOver = false;
       poolScratchPlacement = false;
       poolCuePlacementInvalid = false;
@@ -19350,6 +19566,7 @@
     }
 
     function clearPoolTable(label = 'Choose a Pool mode to start.') {
+      stopPoolShotClock();
       poolSessionActive = false;
       poolBallsState = [];
       poolBotEnabled = false;
@@ -19363,6 +19580,10 @@
       poolFirstHit = null;
       poolRequiredFirstHit = null;
       poolEightPocketedBy = null;
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
+      poolBreakShot = false;
       poolMatchOver = false;
       poolScratchPlacement = false;
       poolCuePlacementInvalid = false;
@@ -19434,6 +19655,7 @@
         poolRackAnimating = false;
         renderPoolTable();
         setPoolStatus(poolBotEnabled ? 'Rack set. Player breaks against bot.' : 'Rack set. Pull back from the cue ball to break.');
+        startPoolShotClock();
       }, 1300);
     }
 
@@ -19450,6 +19672,7 @@
     const POOL_RESTITUTION = 0.84;
     const POOL_BALL_RESTITUTION = 0.93;
     const POOL_ROLLING_RESISTANCE = 0.026;
+    const POOL_SHOT_SECONDS = 30;
 
     function poolMoving() { return poolBallsState.some(ball => Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT) > 0.035); }
 
@@ -19507,7 +19730,48 @@
       }
     }
 
-    function setPoolStatus(text) { const el = document.getElementById('poolStatus'); if (el) el.textContent = `${text} | ${poolScoreText()}`; }
+    function poolShotClockText() {
+      if (!poolShotDeadline || poolMatchOver || !poolSessionActive || poolMoving() || poolRackAnimating) return '';
+      const remaining = Math.max(0, Math.ceil((poolShotDeadline - Date.now()) / 1000));
+      return `${remaining}s`;
+    }
+
+    function renderPoolStatus() {
+      const el = document.getElementById('poolStatus');
+      if (!el) return;
+      const clock = poolShotClockText();
+      el.textContent = clock ? `${poolStatusBase} - ${clock}` : poolStatusBase;
+    }
+
+    function setPoolStatus(text) {
+      poolStatusBase = String(text || '').trim() || 'Pool';
+      renderPoolStatus();
+    }
+
+    function stopPoolShotClock() {
+      poolShotDeadline = 0;
+      if (poolShotClockTimer) {
+        clearInterval(poolShotClockTimer);
+        poolShotClockTimer = null;
+      }
+      renderPoolStatus();
+    }
+
+    function startPoolShotClock(seconds = POOL_SHOT_SECONDS) {
+      stopPoolShotClock();
+      if (!poolSessionActive || poolMatchOver || poolRackAnimating || poolMoving()) return;
+      if (poolBotEnabled && poolTurn === 'bot') return;
+      poolShotDeadline = Date.now() + seconds * 1000;
+      poolShotClockTimer = setInterval(() => {
+        if (!poolShotDeadline) return;
+        if (Date.now() >= poolShotDeadline) {
+          poolShotClockExpired();
+          return;
+        }
+        renderPoolStatus();
+      }, 250);
+      renderPoolStatus();
+    }
 
     function renderPoolTable() {
       const table = document.getElementById('poolTable');
@@ -19516,6 +19780,7 @@
       renderPoolBallTray();
       table.innerHTML = `<div class="pool-logo">\u26A1</div><canvas class="pool-trail-canvas" id="poolTrailCanvas"></canvas><div class="pool-aim-line" id="poolAimLine"></div><div class="pool-target-line" id="poolTargetLine"></div><div class="pool-guide-dot" id="poolGhostBall"></div><div class="pool-guide-dot pool-impact-dot" id="poolImpactDot"></div><div class="pool-illegal-marker" id="poolIllegalMarker">X</div><div class="pool-cue-stick" id="poolCueStick"></div>`;
       table.addEventListener('pointerdown', startPoolAim);
+      table.addEventListener('contextmenu', cancelPoolAimContext);
       if (poolScratchPlacement) table.addEventListener('pointerdown', startCuePlacement, { once: true });
       POOL_POCKETS.forEach(([x,y]) => {
         const pocket = document.createElement('div');
@@ -19674,8 +19939,30 @@
       drawPachinkoTrail(ctx, { x: cue.x / 100 * rect.width, y: cue.y / 100 * rect.height, r: 10, trail: pxTrail }, trailName);
     }
 
+    function cancelPoolAim(message = 'Shot canceled.') {
+      if (!poolAim) return false;
+      const table = document.getElementById('poolTable');
+      table?.removeEventListener('pointermove', movePoolAim);
+      hidePoolGuides();
+      document.querySelector('.pool-cue-ball')?.classList.remove('aiming');
+      poolAim = null;
+      setPoolStatus(message);
+      return true;
+    }
+
+    function cancelPoolAimContext(e) {
+      e.preventDefault?.();
+      if (poolAim) cancelPoolAim('Shot canceled.');
+    }
+
     function startPoolAim(e) {
+      if (e.button === 2) {
+        e.preventDefault?.();
+        cancelPoolAim('Shot canceled.');
+        return;
+      }
       if (poolAim) return;
+      if (!poolSessionActive || poolMatchOver) return;
       if (poolRackAnimating) return;
       if (poolScratchPlacement) return;
       if (poolMoving()) return;
@@ -19690,6 +19977,7 @@
       table.setPointerCapture?.(e.pointerId);
       table.addEventListener('pointermove', movePoolAim);
       table.addEventListener('pointerup', releasePoolAim, { once: true });
+      table.addEventListener('pointercancel', () => cancelPoolAim('Shot canceled.'), { once: true });
       movePoolAim(e);
     }
 
@@ -19712,41 +20000,55 @@
       };
     }
 
+    function poolRayToFirstBall(point, ux, uy, ignoreIds = new Set()) {
+      let best = null;
+      poolBallsState.forEach(ball => {
+        if (ignoreIds.has(ball.id)) return;
+        const dx = ball.x - point.x;
+        const dy = (ball.y - point.y) / POOL_TABLE_ASPECT;
+        const along = dx * ux + dy * uy;
+        if (along <= 0.02) return;
+        const side = Math.abs(dx * uy - dy * ux);
+        if (side > POOL_BALL_COLLISION_DIAMETER) return;
+        const contactT = along - Math.sqrt(Math.max(0, POOL_BALL_COLLISION_DIAMETER ** 2 - side ** 2));
+        if (contactT <= 0.02) return;
+        if (!best || contactT < best.contactT) {
+          best = {
+            ball,
+            contactT,
+            point: {
+              x: point.x + ux * contactT,
+              y: point.y + uy * POOL_TABLE_ASPECT * contactT
+            }
+          };
+        }
+      });
+      return best;
+    }
+
     function poolAimProjection(cue, angle) {
       const ux = Math.cos(angle);
       const uy = Math.sin(angle);
       const railEnd = poolRayToBounds(cue, ux, uy);
-      let best = null;
-      poolBallsState.forEach(ball => {
-        if (ball.id === 'cue') return;
-        const dx = ball.x - cue.x;
-        const dy = (ball.y - cue.y) / POOL_TABLE_ASPECT;
-        const along = dx * ux + dy * uy;
-        if (along <= 0) return;
-        const side = Math.abs(dx * uy - dy * ux);
-        if (side > POOL_BALL_COLLISION_DIAMETER) return;
-        const contactT = along - Math.sqrt(Math.max(0, POOL_BALL_COLLISION_DIAMETER ** 2 - side ** 2));
-        if (contactT <= 0) return;
-        if (!best || contactT < best.contactT) best = { ball, contactT };
-      });
+      const best = poolRayToFirstBall(cue, ux, uy, new Set(['cue']));
       if (!best || best.contactT >= (railEnd.t || Infinity)) {
         return { target: null, aimEnd: railEnd };
       }
-      const ghost = {
-        x: cue.x + ux * best.contactT,
-        y: cue.y + uy * POOL_TABLE_ASPECT * best.contactT
-      };
+      const ghost = best.point;
       const nxRaw = best.ball.x - ghost.x;
       const nyRaw = (best.ball.y - ghost.y) / POOL_TABLE_ASPECT;
       const normalLen = Math.max(0.0001, Math.hypot(nxRaw, nyRaw));
       const nx = nxRaw / normalLen;
       const ny = nyRaw / normalLen;
+      const targetRailEnd = poolRayToBounds(best.ball, nx, ny);
+      const nextTargetHit = poolRayToFirstBall(best.ball, nx, ny, new Set(['cue', best.ball.id]));
+      const targetEnd = nextTargetHit && nextTargetHit.contactT < targetRailEnd.t ? nextTargetHit.point : targetRailEnd;
       return {
         target: best.ball,
         ghost,
         impact: { x: best.ball.x, y: best.ball.y },
         aimEnd: ghost,
-        targetEnd: poolRayToBounds(best.ball, nx, ny)
+        targetEnd
       };
     }
 
@@ -19830,7 +20132,8 @@
         if (targetLine) targetLine.style.display = 'none';
         if (ghost) ghost.style.display = 'none';
         if (impact) impact.style.display = 'none';
-        setPoolIllegalMarker(illegalMarker, projection.impact || projection.target);
+        if (poolMode === 8) setPoolIllegalMarker(illegalMarker, projection.impact || projection.target);
+        else if (illegalMarker) illegalMarker.style.display = 'none';
       } else {
         if (targetLine) targetLine.style.display = 'none';
         if (ghost) ghost.style.display = 'none';
@@ -19852,11 +20155,16 @@
         stick.style.filter = cueWear ? `saturate(${Math.max(0.2, 1 - cueWear * 0.72)}) brightness(${Math.max(0.48, 1 - cueWear * 0.45)}) grayscale(${Math.min(0.8, cueWear * 0.7)})` : '';
         stick.style.transform = `translateX(-100%) rotate(${stickAngle + Math.PI}rad)`;
       }
-      setPoolStatus(`Power ${Math.round(len * 3.2)} | release to shoot`);
+      setPoolStatus(`Power ${Math.round(len * 3.2)}. Release to shoot.`);
     }
 
     function releasePoolAim(e) {
       if (!poolAim) return;
+      if (e.button === 2) {
+        e.preventDefault?.();
+        cancelPoolAim('Shot canceled.');
+        return;
+      }
       const table = document.getElementById('poolTable');
       table?.removeEventListener('pointermove', movePoolAim);
       hidePoolGuides();
@@ -19868,8 +20176,7 @@
       const dy = (cue.y - y) / POOL_TABLE_ASPECT;
       const rawLen = Math.hypot(dx, dy);
       if (rawLen < 0.8) {
-        poolAim = null;
-        setPoolStatus('Shot canceled.');
+        cancelPoolAim('Shot canceled.');
         return;
       }
       const ux = dx / rawLen;
@@ -19878,10 +20185,14 @@
       cue.vx = Math.max(-6.6, Math.min(6.6, ux * power));
       cue.vy = Math.max(-6.6, Math.min(6.6, uy * power * POOL_TABLE_ASPECT));
       poolAim = null;
+      stopPoolShotClock();
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = poolRequiredFirstHitFor(poolTurn);
       poolEightPocketedBy = null;
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
       if (poolTrailFadeAnim) {
         cancelAnimationFrame(poolTrailFadeAnim);
         poolTrailFadeAnim = null;
@@ -19919,11 +20230,15 @@
             ball.x += (ball.vx || 0) / subSteps;
             ball.y += (ball.vy || 0) / subSteps;
             if (ball.x < POOL_BOUNDS.minX || ball.x > POOL_BOUNDS.maxX) {
+              if (poolFirstHit) poolRailContactAfterHit = true;
+              if (ball.id !== 'cue') poolObjectRailContacts.add(String(ball.num));
               ball.vx *= -POOL_RESTITUTION;
               ball.x = Math.max(POOL_BOUNDS.minX, Math.min(POOL_BOUNDS.maxX, ball.x));
               if (performance.now() - lastPoolBounceSoundAt > 85) { lastPoolBounceSoundAt = performance.now(); playSound('gballBounce'); }
             }
             if (ball.y < POOL_BOUNDS.minY || ball.y > POOL_BOUNDS.maxY) {
+              if (poolFirstHit) poolRailContactAfterHit = true;
+              if (ball.id !== 'cue') poolObjectRailContacts.add(String(ball.num));
               ball.vy *= -POOL_RESTITUTION;
               ball.y = Math.max(POOL_BOUNDS.minY, Math.min(POOL_BOUNDS.maxY, ball.y));
               if (performance.now() - lastPoolBounceSoundAt > 85) { lastPoolBounceSoundAt = performance.now(); playSound('gballBounce'); }
@@ -20003,6 +20318,9 @@
 
     function poolBotShot() {
       if (!poolBotEnabled || poolMoving()) return;
+      stopPoolShotClock();
+      poolScratchPlacement = false;
+      poolCuePlacementInvalid = false;
       const cue = poolBallsState.find(ball => ball.id === 'cue');
       const targets = poolBallsState.filter(ball => ball.id !== 'cue');
       if (!cue || !targets.length) return;
@@ -20017,11 +20335,12 @@
       poolFirstHit = null;
       poolRequiredFirstHit = poolRequiredFirstHitFor('bot');
       poolEightPocketedBy = null;
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
       setPoolStatus('Bot shot.');
       runPoolPhysics();
     }
-
-    function poolGroupLabel(group) { return group ? group.charAt(0).toUpperCase() + group.slice(1) : 'open'; }
 
     function poolGroupNums(group) {
       if (group === 'solids') return [1,2,3,4,5,6,7];
@@ -20037,23 +20356,6 @@
       if (!objectBalls.length) return 0;
       const onTable = new Set(objectBalls.map(ball => String(ball.num)));
       return nums.filter(num => onTable.has(String(num))).length;
-    }
-
-    function poolPocketedForGroup(group) {
-      const nums = poolGroupNums(group);
-      if (!nums.length) return 0;
-      if (!poolSessionActive && !poolBallsState.some(ball => ball.id !== 'cue')) return 0;
-      return Math.max(0, nums.length - poolRemainingFor(group));
-    }
-
-    function poolPocketedForShooter(shooter) {
-      const group = poolGroups[shooter];
-      return group ? poolPocketedForGroup(group) : (poolScores[shooter]?.length || 0);
-    }
-
-    function poolScoreText() {
-      if (poolMode === 9) return `9-ball | next ${poolLowestNineBall() || 'rack'} | Player ${poolScores.player.length} | Bot ${poolScores.bot.length}`;
-      return `Player: ${poolGroupLabel(poolGroups.player)} ${poolPocketedForShooter('player')}/7 | Bot: ${poolGroupLabel(poolGroups.bot)} ${poolPocketedForShooter('bot')}/7`;
     }
 
     function poolTrayOwnerForGroup(groupKey) {
@@ -20164,6 +20466,69 @@
       else Object.assign(cue, { x: 24, y: 50, vx: 0, vy: 0, trail: [] });
     }
 
+    function placeCueBallForBot() {
+      const cue = poolBallsState.find(ball => ball.id === 'cue');
+      if (!cue) return;
+      const targets = poolLegalTargetsFor('bot');
+      const target = targets[0] || poolBallsState.find(ball => ball.id !== 'cue');
+      const candidates = target ? [
+        { x: target.x - 20, y: target.y },
+        { x: target.x - 16, y: target.y - 12 },
+        { x: target.x - 16, y: target.y + 12 },
+        { x: 24, y: 50 },
+        { x: 36, y: 36 },
+        { x: 36, y: 64 }
+      ] : [{ x: 24, y: 50 }];
+      const legal = candidates
+        .map(point => ({
+          x: Math.max(POOL_BOUNDS.minX, Math.min(POOL_BOUNDS.maxX, point.x)),
+          y: Math.max(POOL_BOUNDS.minY, Math.min(POOL_BOUNDS.maxY, point.y))
+        }))
+        .find(point => cuePlacementLegalAt(point.x, point.y));
+      Object.assign(cue, legal || { x: 24, y: 50 }, { vx: 0, vy: 0, trail: [] });
+    }
+
+    function preparePoolBallInHand(nextTurn) {
+      resetCueBall();
+      poolCuePlacementInvalid = false;
+      if (poolBotEnabled && nextTurn === 'bot') {
+        placeCueBallForBot();
+        poolScratchPlacement = false;
+      } else {
+        poolScratchPlacement = true;
+      }
+      poolNeedsTableRebuild = true;
+    }
+
+    function beginPoolTurn(message) {
+      syncPoolFeltToTurn(true);
+      setPoolStatus(message || (poolTurn === 'player' ? 'Player turn.' : 'Opponent turn.'));
+      renderPoolTable();
+      if (poolBotEnabled && poolTurn === 'bot') {
+        stopPoolShotClock();
+        setTimeout(poolBotShot, 650);
+      } else {
+        startPoolShotClock();
+      }
+    }
+
+    function poolShotClockExpired() {
+      if (!poolShotDeadline || poolMoving() || poolRackAnimating || poolMatchOver) return;
+      const shooter = poolTurn;
+      stopPoolShotClock();
+      cancelPoolAim('Shot clock expired.');
+      poolTurn = shooter === 'player' ? 'bot' : 'player';
+      preparePoolBallInHand(poolTurn);
+      poolShotPocketed = [];
+      poolFirstHit = null;
+      poolRequiredFirstHit = null;
+      poolEightPocketedBy = null;
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
+      beginPoolTurn('Shot clock foul. Ball in hand.');
+    }
+
     async function recordPoolMatchResult(winner) {
       if (!currentUser || !getSessionToken()) return null;
       try {
@@ -20220,12 +20585,9 @@
     function pocketBall(ball) {
       if (poolMatchOver) return;
       if (ball.id === 'cue') {
-        resetCueBall();
-        poolScratchPlacement = true;
-        poolCuePlacementInvalid = false;
+        poolBallsState = poolBallsState.filter(item => item !== ball);
         poolNeedsTableRebuild = true;
         poolShotPocketed.push({ num: 'cue', group: 'scratch' });
-        setPoolStatus('Scratch. Drag the cue ball to place it.');
         return;
       }
       const group = classifyPoolBall(ball.num);
@@ -20236,14 +20598,8 @@
       if (poolMode === 9) {
         if (!poolScores[shooter].includes(ball.num)) poolScores[shooter].push(ball.num);
         if (ball.num === '9') {
-          const legalFirst = !poolRequiredFirstHit || poolFirstHit === poolRequiredFirstHit;
-          const winner = legalFirst ? shooter : (shooter === 'player' ? 'bot' : 'player');
-          poolMatchOver = true;
-          setPoolStatus(legalFirst
-            ? `${shooter === 'player' ? 'Player' : 'Bot'} sank the 9. Rack reset.`
-            : `Illegal 9-ball hit. ${winner === 'player' ? 'Player' : 'Bot'} wins the rack.`);
-          settlePoolMatch(winner);
-          setTimeout(() => clearPoolTable('9-ball match complete. Choose a mode for another rack.'), 900);
+          poolNinePocketedBy = shooter;
+          setPoolStatus('9 ball pocketed.');
         }
         return;
       }
@@ -20285,14 +20641,47 @@
         poolFirstHit = null;
         poolRequiredFirstHit = null;
         poolEightPocketedBy = null;
+        poolNinePocketedBy = null;
         return;
       }
       const shooter = poolTurn;
       const scratch = poolShotPocketed.some(item => item.group === 'scratch');
+      const anyObjectPocketed = poolShotPocketed.some(item => item && item.num !== 'cue' && item.group !== 'scratch');
       const legalFirstHit = poolFirstHitLegalFor(shooter);
       const legalPocket = legalFirstHit && poolLegalPocketedFor(shooter);
+      const noRailAfterContact = legalFirstHit && !anyObjectPocketed && !poolRailContactAfterHit;
+      const foul = scratch || !legalFirstHit || noRailAfterContact;
+      const nextTurn = shooter === 'player' ? 'bot' : 'player';
+
+      if (poolBreakShot && !scratch && !anyObjectPocketed && poolObjectRailContacts.size < 4) {
+        poolTurn = nextTurn;
+        rackPoolBalls();
+        poolTurn = nextTurn;
+        syncPoolFeltToTurn(true);
+        renderPoolTable();
+        setPoolStatus('Illegal break. Rack reset.');
+        if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
+        else startPoolShotClock();
+        return;
+      }
+      poolBreakShot = false;
+
+      if (poolMode === 9 && poolNinePocketedBy) {
+        const winner = !foul ? poolNinePocketedBy : nextTurn;
+        poolMatchOver = true;
+        setPoolStatus(!foul ? '9 ball made. Rack won.' : 'Foul on the 9. Rack lost.');
+        poolShotPocketed = [];
+        poolFirstHit = null;
+        poolRequiredFirstHit = null;
+        poolEightPocketedBy = null;
+        poolNinePocketedBy = null;
+        settlePoolMatch(winner);
+        setTimeout(() => clearPoolTable('9-ball match complete. Choose a mode for another rack.'), 900);
+        return;
+      }
+
       if (poolMode === 8 && poolEightPocketedBy) {
-        const winner = !scratch && legalFirstHit && poolRequiredFirstHit === '8'
+        const winner = !foul && poolRequiredFirstHit === '8'
           ? poolEightPocketedBy
           : (poolEightPocketedBy === 'player' ? 'bot' : 'player');
         poolMatchOver = true;
@@ -20303,24 +20692,27 @@
         poolFirstHit = null;
         poolRequiredFirstHit = null;
         poolEightPocketedBy = null;
+        poolNinePocketedBy = null;
         settlePoolMatch(winner);
         setTimeout(() => clearPoolTable('8-ball match complete. Choose a mode for another rack.'), 1000);
         return;
       }
-      const foul = scratch || !legalFirstHit;
-      if (foul || !legalPocket) poolTurn = shooter === 'player' ? 'bot' : 'player';
-      syncPoolFeltToTurn(true);
-      const turnLabel = poolTurn === 'player' ? 'Player turn' : 'Bot turn';
-      const foulText = scratch ? ' after cue-ball scratch'
-        : !legalFirstHit ? (poolMode === 9 ? ` after missing the ${poolRequiredFirstHit}` : ' after illegal first hit')
-        : legalPocket ? ' after pocket'
-        : ' after dry shot';
-      setPoolStatus(`${turnLabel}${foulText}.`);
+
+      if (foul || !legalPocket) poolTurn = nextTurn;
+      const status = foul
+        ? 'Foul. Ball in hand.'
+        : legalPocket
+          ? 'Pocket made. Shoot again.'
+          : 'Turn changed.';
+      if (foul) preparePoolBallInHand(poolTurn);
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = null;
       poolEightPocketedBy = null;
-      if (poolBotEnabled && poolTurn === 'bot') setTimeout(poolBotShot, 650);
+      poolNinePocketedBy = null;
+      poolRailContactAfterHit = false;
+      poolObjectRailContacts = new Set();
+      beginPoolTurn(status);
     }
 
     function getCrashAxisStep(value) {
@@ -20867,9 +21259,9 @@
 
     const gameDB = {
       treason: {
-        name: 'Treason',
+        name: "Klaus Veen's Treason",
         developer: 'Tomorrow Software',
-        tags: ['Party'],
+        tags: ['FPS', 'Party'],
         releaseDate: '2023-01-31',
         steamId: '1786950',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1786950/8c7602d47739e0008a900d227e2bca4684918d6b/header.jpg',
@@ -20970,8 +21362,97 @@
         steam: 'https://store.steampowered.com/app/730/',
         steamdb: 'https://steamdb.info/app/730/',
         official: 'https://counter-strike.net/'
+      },
+      gta_v: {
+        name: 'Grand Theft Auto V',
+        developer: 'Rockstar Games',
+        tags: ['Open World', 'Action'],
+        releaseDate: '2015-04-14',
+        steamId: '271590',
+        integration: true,
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/header.jpg',
+        steam: 'https://store.steampowered.com/app/271590/Grand_Theft_Auto_V_Legacy/',
+        steamdb: 'https://steamdb.info/app/271590/',
+        official: 'https://www.rockstargames.com/gta-v',
+        supportPath: 'fivem_redm_altv/README.md',
+        endpoints: ['POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId']
+      },
+      red_dead_redemption_2: {
+        name: 'Red Dead Redemption 2',
+        developer: 'Rockstar Games',
+        tags: ['Open World', 'Western'],
+        releaseDate: '2019-12-05',
+        steamId: '1174180',
+        integration: true,
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg',
+        steam: 'https://store.steampowered.com/app/1174180/Red_Dead_Redemption_2/',
+        steamdb: 'https://steamdb.info/app/1174180/',
+        official: 'https://www.rockstargames.com/reddeadredemption2',
+        supportPath: 'fivem_redm_altv/README.md',
+        endpoints: ['POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId']
+      },
+      webfishing_lure: {
+        name: 'WEBFISHING',
+        developer: 'lamedeveloper',
+        tags: ['Fishing', 'Multiplayer'],
+        releaseDate: '2024-10-11',
+        steamId: '3146520',
+        integration: true,
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3146520/header.jpg',
+        steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
+        steamdb: 'https://steamdb.info/app/3146520/',
+        official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
+        supportPath: 'webfishing_lure/README.md',
+        endpoints: ['POST /api/private/add', 'POST /api/private/add-inventory-item', 'GET /api/private/inventory/:steamId']
+      },
+      project_zomboid: {
+        name: 'Project Zomboid',
+        developer: 'The Indie Stone',
+        tags: ['Survival', 'Sandbox'],
+        releaseDate: '2013-11-08',
+        steamId: '108600',
+        integration: true,
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/108600/header.jpg',
+        steam: 'https://store.steampowered.com/app/108600/Project_Zomboid/',
+        steamdb: 'https://steamdb.info/app/108600/',
+        official: 'https://projectzomboid.com/',
+        supportPath: 'project_zomboid/README.md',
+        endpoints: ['POST /api/private/add', 'POST /api/private/add-inventory-item', 'GET /api/private/inventory/:steamId']
       }
     };
+
+    const steamGameIds = ['treason', 'gmod', 'sbox', 'l4d', 'l4d2', 'tf2', 'css', 'csgo', 'cs2'];
+    const connectedGameIds = ['gta_v', 'red_dead_redemption_2', 'webfishing_lure', 'project_zomboid'];
+    const gameLibraryIds = [...steamGameIds, ...connectedGameIds];
+
+    function supportIntegrationUrl(relativePath = '') {
+      const cleanPath = String(relativePath || '').replace(/^\/+/, '');
+      return `${API_BASE}/support/integrations/${cleanPath}`;
+    }
+
+    function renderGameLibraryTiles() {
+      const root = document.getElementById('gameLibraryTiles');
+      if (!root) return;
+      root.innerHTML = gameLibraryIds.map(gameId => {
+        const game = gameDB[gameId];
+        if (!game) return '';
+        const art = game.headerImage || gameIcons[gameId] || '';
+        const tagLabel = Array.isArray(game.tags) ? game.tags.slice(0, 2).join(' / ') : 'Game';
+        const metaParts = [game.developer, tagLabel].filter(Boolean);
+        return `
+          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
+            <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
+            <span class="game-library-info">
+              <span class="game-library-title">${escapeHtml(game.name)}</span>
+              <span class="game-library-meta">${escapeHtml(metaParts.join(' - '))}</span>
+            </span>
+          </button>
+        `;
+      }).join('');
+      root.querySelectorAll('.game-library-art').forEach(setupSteamImage);
+    }
+
+    renderGameLibraryTiles();
 
     const csgoOnlyServers = [];
 
@@ -21393,21 +21874,53 @@
 
       document.getElementById('gameDetailContent').style.display = 'flex';
 
-      document.getElementById('detailGameTitle').innerHTML = `<img src="${gameIcons[gameId]}" style="width:28px;height:28px;border-radius:6px;"> ${game.name}`;
+      const gameIconUrl = gameIcons[gameId] || game.headerImage || '';
+      document.getElementById('detailGameTitle').innerHTML = `${gameIconUrl ? `<img src="${escapeHtml(gameIconUrl)}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;" alt="">` : ''} ${escapeHtml(game.name)}`;
       const detailImg = document.getElementById('detailGameImage');
-      detailImg.src = game.headerImage;
+      detailImg.src = game.headerImage || gameIconUrl;
       setupSteamImage(detailImg);
-      document.getElementById('detailDescription').textContent = game.description;
+      document.getElementById('detailDescription').textContent = game.description || '';
 
-      document.getElementById('quickLaunchBtn').onclick = () => window.open(`steam://run/${game.steamId}`, '_blank');
+      const quickLaunchBtn = document.getElementById('quickLaunchBtn');
+      const primaryUrl = game.supportPath ? supportIntegrationUrl(game.supportPath) : (game.official || game.steam || '');
+      if (game.steamId) {
+        quickLaunchBtn.style.display = '';
+        quickLaunchBtn.textContent = 'QUICK LAUNCH';
+        quickLaunchBtn.onclick = () => window.open(`steam://run/${game.steamId}`, '_blank');
+      } else if (game.launchUrl) {
+        quickLaunchBtn.style.display = '';
+        quickLaunchBtn.textContent = game.launchLabel || 'OPEN LAUNCHER';
+        quickLaunchBtn.onclick = () => {
+          window.location.href = game.launchUrl;
+        };
+      } else if (primaryUrl) {
+        quickLaunchBtn.style.display = '';
+        quickLaunchBtn.textContent = 'OPEN DOCS';
+        quickLaunchBtn.onclick = () => window.open(primaryUrl, '_blank', 'noopener');
+      } else {
+        quickLaunchBtn.style.display = 'none';
+      }
 
-      let linksHtml = `<a href="${game.steam}" target="_blank">🔗 Steam</a><a href="${game.steamdb}" target="_blank">📊 SteamDB</a>`;
-      if (game.official) linksHtml += `<a href="${game.official}" target="_blank">🌐 Official Website</a>`;
+      const detailLinks = [];
+      if (game.steam) detailLinks.push(`<a href="${escapeHtml(game.steam)}" target="_blank" rel="noopener">Steam</a>`);
+      if (game.steamdb) detailLinks.push(`<a href="${escapeHtml(game.steamdb)}" target="_blank" rel="noopener">SteamDB</a>`);
+      if (game.store) detailLinks.push(`<a href="${escapeHtml(game.store)}" target="_blank" rel="noopener">Store</a>`);
+      if (game.download) detailLinks.push(`<a href="${escapeHtml(game.download)}" target="_blank" rel="noopener">Download</a>`);
+      if (game.official) detailLinks.push(`<a href="${escapeHtml(game.official)}" target="_blank" rel="noopener">Official</a>`);
+      if (game.supportPath) detailLinks.push(`<a href="${escapeHtml(supportIntegrationUrl(game.supportPath))}" target="_blank" rel="noopener">Support</a>`);
+      let linksHtml = detailLinks.join('');
       if (game.lockedLaunch && canViewAdultContent()) linksHtml += `<button type="button" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Locked Launch</button>`;
       document.getElementById('detailLinks').innerHTML = linksHtml;
 
       const serverList = document.getElementById('serverList');
-      serverList.innerHTML = `<div class="coming-soon" style="padding:20px;">🚧 Coming soon!<div class="coming-soon-sub">Community servers are under development...</div></div>`;
+      const serverSectionTitle = document.getElementById('serverSectionTitle');
+      if (serverSectionTitle) serverSectionTitle.textContent = game.integration ? 'Integration Endpoints' : 'Community Servers';
+      if (game.integration) {
+        const endpoints = Array.isArray(game.endpoints) ? game.endpoints : ['POST /api/private/add', 'POST /api/private/deduct'];
+        serverList.innerHTML = `<div class="integration-endpoints">${endpoints.map(endpoint => `<div class="integration-endpoint">${escapeHtml(endpoint)}</div>`).join('')}</div>`;
+      } else {
+        serverList.innerHTML = `<div class="coming-soon" style="padding:20px;">Coming soon<div class="coming-soon-sub">Community servers are under development...</div></div>`;
+      }
 
       const iconContainer = document.getElementById('currentViewIcon');
       if (game.lockedLaunch && canViewAdultContent()) {
@@ -21415,7 +21928,6 @@
         loadLockedLaunchStatus(gameId);
       }
 
-      const gameIconUrl = gameIcons[gameId];
       if (gameIconUrl) {
         iconContainer.innerHTML = '';
         const img = document.createElement('img');
@@ -21890,6 +22402,41 @@
       return ROUTE_ALIASES[hash] || hash;
     }
 
+    function navigationLinkSortUrl(link) {
+      const hoverUrl = link.querySelector('.item-hover-url')?.textContent?.trim();
+      return hoverUrl || link.getAttribute('href') || '';
+    }
+
+    function isFormerNavigationLink(link) {
+      const status = link.querySelector('.item-status')?.textContent?.trim().toLowerCase() || '';
+      return link.querySelector('.item-status.inactive') || status === 'former';
+    }
+
+    function sortNavigationLinks() {
+      const nav = document.getElementById('navigationView');
+      if (!nav) return;
+      nav.querySelectorAll('.section > div:not(.section-header)').forEach(container => {
+        const links = Array.from(container.children).filter(child => child.matches?.('a.section-item[href]'));
+        if (links.length < 2) return;
+        links
+          .map((link, index) => ({
+            link,
+            index,
+            url: navigationLinkSortUrl(link),
+            former: isFormerNavigationLink(link)
+          }))
+          .sort((a, b) => {
+            if (a.former !== b.former) return a.former ? 1 : -1;
+            const lengthDelta = a.former
+              ? b.url.length - a.url.length
+              : a.url.length - b.url.length;
+            if (lengthDelta) return lengthDelta;
+            return a.url.localeCompare(b.url) || a.index - b.index;
+          })
+          .forEach(({ link }) => container.appendChild(link));
+      });
+    }
+
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
@@ -21943,6 +22490,7 @@
       safeStartupStep('wiki render', renderItemWiki);
       safeStartupStep('auction render', renderAuction);
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
+      safeStartupStep('navigation sort', sortNavigationLinks);
       safeStartupStep('status bar', updateStatusBar);
 
       function handleMouseEnter(e) {
