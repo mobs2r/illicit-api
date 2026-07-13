@@ -273,6 +273,21 @@ CREATE TABLE IF NOT EXISTS arcade_crash_sessions (
 CREATE INDEX IF NOT EXISTS idx_arcade_crash_player_active
   ON arcade_crash_sessions (steam_id, status, started_at DESC);
 
+CREATE TABLE IF NOT EXISTS arcade_pool_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  mode text NOT NULL DEFAULT '8-ball',
+  opponent text NOT NULL DEFAULT 'bot:normal',
+  stake numeric(20,3) NOT NULL DEFAULT 0,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','won','lost','expired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  settled_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_pool_player_active
+  ON arcade_pool_sessions (steam_id, status, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS pool_matches (
   id bigserial PRIMARY KEY,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -443,6 +458,7 @@ BEGIN
       ('daily_spins', 'steam_id'),
       ('clicker_stats', 'steam_id'),
       ('pool_matches', 'steam_id'),
+      ('arcade_pool_sessions', 'steam_id'),
       ('user_activity_log', 'steam_id'),
       ('trade_offers', 'from_user'),
       ('trade_offers', 'to_user'),
@@ -597,13 +613,21 @@ CREATE TABLE IF NOT EXISTS web_sessions (
   token text PRIMARY KEY,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
-  last_seen_at timestamptz
+  expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  last_seen_at timestamptz,
+  user_agent text,
+  ip_address text,
+  browser_name text,
+  device_name text
 );
 
 ALTER TABLE web_sessions
-  ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '30 days'),
-  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+  ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
+  ADD COLUMN IF NOT EXISTS user_agent text,
+  ADD COLUMN IF NOT EXISTS ip_address text,
+  ADD COLUMN IF NOT EXISTS browser_name text,
+  ADD COLUMN IF NOT EXISTS device_name text;
 
 CREATE TABLE IF NOT EXISTS oauth_tokens (
   provider text NOT NULL,
@@ -954,11 +978,11 @@ WHERE email IS NOT NULL
   AND email_normalized IS NULL;
 
 UPDATE web_sessions
-SET expires_at = created_at + INTERVAL '30 days'
+SET expires_at = created_at + INTERVAL '180 days'
 WHERE expires_at IS NULL;
 
 ALTER TABLE web_sessions
-  ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '30 days'),
+  ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '180 days'),
   ALTER COLUMN expires_at SET NOT NULL;
 
 -- Ensure every legacy 17-digit Steam player has a matching identity without
