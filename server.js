@@ -1988,7 +1988,7 @@ const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '171857344';
 const B1_BONUS_PER_EMOTE = 0.001;
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|google:[a-zA-Z0-9_.:-]{3,160}|discord:\d{5,32}|chaster:[a-zA-Z0-9_.:-]{3,160}|reddit:[a-zA-Z0-9_.:-]{3,160}|xbox:[a-zA-Z0-9_.:-]{3,160}|epic:[a-zA-Z0-9_.:-]{3,160}|roblox:[a-zA-Z0-9_.:-]{3,160}|facebook:[a-zA-Z0-9_.:-]{3,160}|gog:[a-zA-Z0-9_.:-]{3,160}|x:[a-zA-Z0-9_.:-]{3,160}|github:[a-zA-Z0-9_.:-]{3,160}|bsky:[a-zA-Z0-9_.:-]{3,160}|wallet:[a-zA-Z0-9_.:-]{3,160}|local:[a-f0-9-]{36})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|game):[a-zA-Z0-9_.:-]{3,160})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -3391,6 +3391,32 @@ function pickShopItems(pool, seed, limit, pinnedPool = []) {
   ].slice(0, limit).map(withMarketSnapshot);
 }
 
+const UTILITY_SHOP_TYPES = new Set(['utility', 'idler_utility', 'lottery_ticket', 'scratcher']);
+
+function isUtilityShopItem(item) {
+  return !!item && UTILITY_SHOP_TYPES.has(item.type);
+}
+
+function utilityShopItems(rotation) {
+  const activeScratcherId = rotation.mode === 'nightly' ? 'nightlyScratcher' : 'dailyScratcher';
+  const order = {
+    utility: 10,
+    idler_utility: 20,
+    lottery_ticket: 30,
+    scratcher: 40
+  };
+  return ARCADE_CATALOG
+    .filter(item => {
+      if (!isUtilityShopItem(item)) return false;
+      if (Number(item.price) <= 0 || item.retired === true || isCryptoDonationItem(item.id)) return false;
+      if (item.eventShopOnly) return isShopEventItemActive(item, rotation);
+      if (item.type === 'scratcher') return item.id === activeScratcherId;
+      return true;
+    })
+    .sort((a, b) => (order[a.type] || 99) - (order[b.type] || 99) || String(a.name).localeCompare(String(b.name)))
+    .map(withMarketSnapshot);
+}
+
 function currentArcadeShopItems(now = new Date()) {
   const rotation = shopRotationWindow(now);
   const canSell = item =>
@@ -3398,18 +3424,19 @@ function currentArcadeShopItems(now = new Date()) {
     && !isCryptoDonationItem(item.id)
     && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
     && isShopEventItemActive(item, rotation);
-  const dailyPool = ARCADE_CATALOG.filter(item =>
+  const rotatingCatalog = ARCADE_CATALOG.filter(item => !isUtilityShopItem(item));
+  const dailyPool = rotatingCatalog.filter(item =>
     canSell(item)
     && item.nightShopOnly !== true
     && !item.nightOnly
     && !isNightShopItem(item)
-    && (item.type === 'scratcher' || !STORE_BLOCKED_RARITIES.has(item.rarity))
+    && !STORE_BLOCKED_RARITIES.has(item.rarity)
   );
-  const nightlySpecialPool = ARCADE_CATALOG.filter(item => canSell(item) && isNightShopItem(item));
+  const nightlySpecialPool = rotatingCatalog.filter(item => canSell(item) && isNightShopItem(item));
   const nightlyGeneralPool = dailyPool.filter(item => item.dailyShopOnly !== true && !nightlySpecialPool.some(special => special.id === item.id));
   const nightlyPool = [...nightlySpecialPool, ...nightlyGeneralPool];
   const weeklyPool = dailyPool.filter(item => !item.nightOnly && !isNightShopItem(item));
-  const alwaysShopPool = ARCADE_CATALOG.filter(item => canSell(item) && item.alwaysShop === true);
+  const alwaysShopPool = rotatingCatalog.filter(item => canSell(item) && item.alwaysShop === true);
   const dailySeed = Number(`${rotation.displayDailyStart.getUTCFullYear()}${String(rotation.displayDailyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.displayDailyStart.getUTCDate()).padStart(2, '0')}08`);
   const nightlySeed = Number(`${rotation.nightlyStart.getUTCFullYear()}${String(rotation.nightlyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.nightlyStart.getUTCDate()).padStart(2, '0')}20`);
   const weeklySeed = Number(`${rotation.weeklyStart.getUTCFullYear()}${String(rotation.weeklyStart.getUTCMonth() + 1).padStart(2, '0')}${String(rotation.weeklyStart.getUTCDate()).padStart(2, '0')}`);
@@ -3419,12 +3446,14 @@ function currentArcadeShopItems(now = new Date()) {
   const featured = rotation.mode === 'nightly' ? nightly : daily;
   const featuredIds = new Set([...daily, ...nightly].map(item => item.id));
   const weekly = pickShopItems(weeklyPool.filter(item => !featuredIds.has(item.id)), weeklySeed, 8);
+  const utilityItems = utilityShopItems(rotation);
   return {
     mode: rotation.mode,
     featuredItems: featured,
     dailyItems: daily,
     nightlyItems: nightly,
     weeklyItems: weekly,
+    utilityItems,
     showDaily: rotation.showDaily,
     showNightly: rotation.showNightly,
     fullMoon: rotation.fullMoon,
@@ -3434,11 +3463,12 @@ function currentArcadeShopItems(now = new Date()) {
     hauntedDaily: rotation.hauntedDaily,
     hauntedNightly: rotation.hauntedNightly,
     hauntedWeekly: rotation.hauntedWeekly,
-    items: [...daily, ...nightly, ...weekly],
+    items: [...daily, ...nightly, ...weekly, ...utilityItems],
     activeItemIds: [
       ...(rotation.showDaily ? daily : []),
       ...(rotation.showNightly ? nightly : []),
-      ...weekly
+      ...weekly,
+      ...utilityItems
     ].map(item => item.id),
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
     nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
@@ -8081,16 +8111,14 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   const buyableShopItems = [
     ...(shopSnapshot.showDaily ? (shopSnapshot.dailyItems || []) : []),
     ...(shopSnapshot.showNightly ? (shopSnapshot.nightlyItems || []) : []),
-    ...(shopSnapshot.weeklyItems || [])
+    ...(shopSnapshot.weeklyItems || []),
+    ...(shopSnapshot.utilityItems || [])
   ];
   const inCurrentShop = buyableShopItems.some(shopItem => shopItem.id === itemId);
   const rarityBlocked = STORE_BLOCKED_RARITIES.has(item?.rarity) && !isNightShopItem(item) && item?.type !== 'scratcher';
-  const profileUtility = item?.type === 'utility' && item.profileUtility === true;
+  const utilityShopItem = isUtilityShopItem(item);
   const lotteryTicket = item?.type === 'lottery_ticket';
-  if (!item || isCryptoDonationItem(item.id) || item.price <= 0 || (!profileUtility && !lotteryTicket && (!inCurrentShop || item.marketable === false || item.tradable === false || rarityBlocked))) {
-    return res.status(400).json({ error: 'Item is not purchasable' });
-  }
-  if (lotteryTicket && !inCurrentShop) {
+  if (!item || isCryptoDonationItem(item.id) || item.price <= 0 || !inCurrentShop || (!utilityShopItem && (item.marketable === false || item.tradable === false || rarityBlocked))) {
     return res.status(400).json({ error: 'Item is not purchasable' });
   }
 
@@ -8121,7 +8149,9 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
         }
       });
     }
-    const quality = shopPurchaseQualityForItem(shopSnapshot, item.id, Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard');
+    const quality = utilityShopItem
+      ? 'standard'
+      : shopPurchaseQualityForItem(shopSnapshot, item.id, Math.random() < SHOP_GENUINE_MINT_CHANCE ? 'genuine' : 'standard');
     const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
       quality,
       wearFloat: 0,
@@ -10882,8 +10912,15 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
 
 app.post('/api/private/add', requireApiKey, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  const { steam_id, amount, reason } = req.body;
-  if (!steam_id || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid parameters' });
+  const steam_id = String(req.body.steam_id || '').trim();
+  if (!isValidPlayerId(steam_id)) return res.status(400).json({ error: 'Invalid account id' });
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body.amount, { maximum: 1000000, label: 'Amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const reason = String(req.body.reason || 'admin_add').trim().slice(0, 120) || 'admin_add';
   
   const client = await pool.connect();
   try {
@@ -10895,7 +10932,7 @@ app.post('/api/private/add', requireApiKey, async (req, res) => {
     }
     const newBalance = parseFloat(player.rows[0].balance) + amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, amount, reason || 'admin_add']);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, amount, reason]);
     await client.query('COMMIT');
     res.json({ success: true, new_balance: newBalance });
   } catch (err) {
@@ -10908,8 +10945,15 @@ app.post('/api/private/add', requireApiKey, async (req, res) => {
 
 app.post('/api/private/deduct', requireApiKey, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  const { steam_id, amount, reason } = req.body;
-  if (!steam_id || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid parameters' });
+  const steam_id = String(req.body.steam_id || '').trim();
+  if (!isValidPlayerId(steam_id)) return res.status(400).json({ error: 'Invalid account id' });
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body.amount, { maximum: 1000000, label: 'Amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const reason = String(req.body.reason || 'admin_deduct').trim().slice(0, 120) || 'admin_deduct';
   
   const client = await pool.connect();
   try {
@@ -10922,7 +10966,7 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
     ensureBalanceReserve(player.rows[0].balance, amount);
     const newBalance = parseFloat(player.rows[0].balance) - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, -amount, reason || 'admin_deduct']);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, -amount, reason]);
     await client.query('COMMIT');
     res.json({ success: true, new_balance: newBalance });
   } catch (err) {
@@ -10990,15 +11034,33 @@ app.post('/api/private/b1-resync-all', requireApiKey, async (req, res) => {
 });
 
 app.post('/api/private/add-shop-item', requireApiKey, async (req, res) => {
-  const { name, type, price, description, image_url, color_data, rarity, item_id } = req.body;
-  if (!name || !type || !price) return res.status(400).json({ error: 'Missing required fields' });
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const name = String(req.body.name || '').trim().slice(0, 120);
+  const type = String(req.body.type || 'item').trim().slice(0, 80);
+  const itemId = cleanItemId(req.body.item_id || req.body.itemId || req.body.id || name);
+  const shopId = cleanItemId(req.body.id || req.body.shop_id || req.body.shopItemId || itemId);
+  let price;
+  try {
+    price = requestedCoinAmount(req.body.price, { maximum: 1000000, label: 'Price' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  if (!shopId || !itemId || !name || !type) return res.status(400).json({ error: 'Missing required fields' });
+  const active = req.body.active !== false;
   
   try {
     const result = await pool.query(
-      `INSERT INTO shop_items (name, type, price, description, image_url, color_data, rarity, item_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO shop_items (id, item_id, name, type, price, active)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET
+         item_id = EXCLUDED.item_id,
+         name = EXCLUDED.name,
+         type = EXCLUDED.type,
+         price = EXCLUDED.price,
+         active = EXCLUDED.active,
+         updated_at = NOW()
        RETURNING *`,
-      [name, type, price, description || null, image_url || null, color_data || null, rarity || 'Common', item_id || null]
+      [shopId, itemId, name, type, price, active]
     );
     res.json({ success: true, item: result.rows[0] });
   } catch (err) {
@@ -11007,27 +11069,86 @@ app.post('/api/private/add-shop-item', requireApiKey, async (req, res) => {
 });
 
 app.post('/api/private/add-inventory-item', requireApiKey, async (req, res) => {
-  const { steam_id, item_id, quantity } = req.body;
-  if (!steam_id || !item_id) return res.status(400).json({ error: 'Missing required fields' });
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steam_id = String(req.body.steam_id || '').trim();
+  const item_id = cleanItemId(req.body.item_id || req.body.itemId);
+  const quantity = Math.max(1, Math.min(100, Math.floor(Number(req.body.quantity) || 1)));
+  const source = String(req.body.source || 'admin_grant').trim().slice(0, 120) || 'admin_grant';
+  if (!isValidPlayerId(steam_id) || !item_id) return res.status(400).json({ error: 'Missing required fields' });
   
   try {
-    await grantInventoryItem(pool, steam_id, item_id, quantity || 1, 'admin_grant');
-    res.json({ success: true });
+    const granted = await grantInventoryItem(pool, steam_id, item_id, quantity, source);
+    res.json({ success: true, granted: granted.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+app.get('/api/private/inventory/:steamId', requireApiKey, async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.params.steamId || '').trim();
+  if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid account id' });
+  try {
+    const result = await pool.query(`
+      SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
+             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at
+      FROM user_inventory
+      WHERE steam_id = $1 AND status = 'active' AND quantity > 0
+      ORDER BY acquired_at DESC
+    `, [steamId]);
+    const loadout = await pool.query(
+      'SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id FROM user_loadout WHERE steam_id = $1',
+      [steamId]
+    );
+    res.json({
+      steam_id: steamId,
+      inventory: result.rows,
+      loadout: loadout.rows[0] || {
+        ball_item_id: 'clash',
+        trail_item_id: 'none',
+        cue_item_id: 'defaultCue',
+        cue_ball_item_id: 'defaultCueBall',
+        felt_item_id: 'greenFelt'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch private inventory' });
+  }
+});
+
 app.post('/api/private/create-item', requireApiKey, async (req, res) => {
-  const { name, type, rarity, description, image_url, color_data, game_class, properties } = req.body;
-  if (!name || !type) return res.status(400).json({ error: 'Missing required fields' });
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const name = String(req.body.name || '').trim().slice(0, 120);
+  const type = String(req.body.type || 'item').trim().slice(0, 80);
+  const itemId = cleanItemId(req.body.id || req.body.item_id || req.body.itemId || name);
+  if (!itemId || !name || !type) return res.status(400).json({ error: 'Missing required fields' });
+  const rarity = String(req.body.rarity || 'Common').trim().slice(0, 40) || 'Common';
+  const price = normalizeCoinAmount(req.body.price || 0, 0, 1000000);
+  const colorData = req.body.color_data && typeof req.body.color_data === 'object' && !Array.isArray(req.body.color_data)
+    ? req.body.color_data
+    : {};
+  const properties = req.body.properties && typeof req.body.properties === 'object' && !Array.isArray(req.body.properties)
+    ? { ...req.body.properties }
+    : {};
+  if (req.body.description) properties.description = String(req.body.description).slice(0, 1000);
+  if (req.body.image_url) properties.image_url = String(req.body.image_url).slice(0, 500);
+  if (req.body.game_class) properties.game_class = String(req.body.game_class).slice(0, 120);
+  const active = req.body.active !== false;
   
   try {
     const result = await pool.query(
-      `INSERT INTO items (name, type, rarity, description, image_url, color_data, game_class, properties)
+      `INSERT INTO items (id, name, type, rarity, price, properties, color_data, active)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         type = EXCLUDED.type,
+         rarity = EXCLUDED.rarity,
+         price = EXCLUDED.price,
+         properties = EXCLUDED.properties,
+         color_data = EXCLUDED.color_data,
+         active = EXCLUDED.active
        RETURNING *`,
-      [name, type, rarity || 'Common', description || null, image_url || null, color_data || null, game_class || null, properties || null]
+      [itemId, name, type, rarity, price, properties, colorData, active]
     );
     res.json({ success: true, item: result.rows[0] });
   } catch (err) {
@@ -11088,7 +11209,7 @@ function sendCustom404(res) {
 <body>
   <main>
     <img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/QiYnD3.png" alt="404">
-    <a href="/?nav">Return to illicit.page</a>
+    <a href="/?nav" aria-label="Home" title="Home">🏠︎</a>
   </main>
 </body>
 </html>`);
@@ -11123,6 +11244,31 @@ app.get('/support/garrys_lock/:file(*)', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type(relativeFile.endsWith('.lua') ? 'text/plain; charset=utf-8' : 'text/markdown; charset=utf-8');
   return res.sendFile(filePath);
+});
+
+const integrationSupportRoot = path.resolve(__dirname, 'support', 'integrations');
+const integrationSupportTypes = new Map([
+  ['.md', 'text/markdown; charset=utf-8'],
+  ['.lua', 'text/plain; charset=utf-8'],
+  ['.txt', 'text/plain; charset=utf-8']
+]);
+
+app.get(['/support/integrations', '/support/integrations/:file(*)'], (req, res) => {
+  const requested = String(req.params.file || 'README.md').replace(/\\/g, '/');
+  if (!requested || requested.includes('\0')) return res.status(400).json({ error: 'Invalid support file' });
+  const filePath = path.resolve(integrationSupportRoot, requested);
+  if (!filePath.startsWith(`${integrationSupportRoot}${path.sep}`) && filePath !== integrationSupportRoot) {
+    return res.status(404).json({ error: 'Support file not found' });
+  }
+  const finalPath = fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()
+    ? path.join(filePath, 'README.md')
+    : filePath;
+  if (!fs.existsSync(finalPath) || !fs.statSync(finalPath).isFile()) {
+    return res.status(404).json({ error: 'Support file not found' });
+  }
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type(integrationSupportTypes.get(path.extname(finalPath).toLowerCase()) || 'text/plain; charset=utf-8');
+  return res.sendFile(finalPath);
 });
 
 app.get('/', (req, res) => {

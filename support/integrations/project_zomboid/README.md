@@ -1,0 +1,19 @@
+# Project Zomboid integration
+
+This Lua helper keeps the Illicit API key server-side and calls the single
+Railway API for survival milestone, rare loot, faction, and challenge rewards.
+
+## Setup
+
+1. Copy `media/lua/server/IllicitZomboid.lua` into a server mod folder.
+2. Edit `IllicitZomboid.Config.ApiUrl` and `IllicitZomboid.Config.ApiKey`.
+3. Wire the reward helpers into trusted server events.
+
+```lua
+IllicitZomboid.RewardPlayer(player, 5.0, "zomboid_survived_day")
+IllicitZomboid.GrantItem(player, "dailyScratcher", 1, "zomboid_rare_loot")
+```
+
+Project Zomboid server builds differ in available HTTP helpers. If your runtime
+does not expose `sendHttpRequest`, assign `IllicitZomboid.PostJson` to your own
+server-side HTTP function.
