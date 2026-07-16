@@ -675,9 +675,9 @@
     .chat-panel {
       background: #090909;
       display: grid;
-      gap: 7px;
-      grid-template-rows: auto minmax(0, 1fr) auto;
-      padding: 8px;
+      gap: 5px;
+      grid-template-rows: 5px auto minmax(0, 1fr) auto;
+      padding: 6px 8px 8px;
     }
 
     .chat-messages {
@@ -695,23 +695,29 @@
       background: linear-gradient(90deg, transparent, #8B0000 35%, #8B0000 65%, transparent);
       border: 0;
       cursor: ns-resize;
-      height: 7px;
-      margin: -4px 0 0;
-      opacity: .85;
+      height: 5px;
+      margin: -3px 0 0;
+      opacity: .55;
       padding: 0;
       width: 100%;
     }
 
     .chat-topbar {
       display: grid;
-      gap: 6px;
+      gap: 5px;
       min-width: 0;
     }
 
     .chat-channel-tabs {
       display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+      flex-wrap: nowrap;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .chat-channel-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .chat-channel-btn {
@@ -721,11 +727,13 @@
       border-radius: 999px;
       color: #FFAAAA;
       cursor: pointer;
+      flex: 0 0 auto;
       font-family: inherit;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
-      min-height: 24px;
-      padding: 4px 10px;
+      min-height: 20px;
+      padding: 2px 7px;
+      white-space: nowrap;
     }
 
     .chat-channel-btn.active {
@@ -750,7 +758,7 @@
       display: grid;
       gap: 5px;
       grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-      max-height: 142px;
+      max-height: 104px;
       overflow: auto;
     }
 
@@ -892,8 +900,16 @@
       display: inline-flex;
       gap: 4px;
       margin-left: 5px;
-      opacity: .75;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .12s ease;
       vertical-align: middle;
+    }
+
+    .chat-message:hover .chat-actions,
+    .chat-message:focus-within .chat-actions {
+      opacity: .78;
+      pointer-events: auto;
     }
 
     .chat-action-btn {
@@ -919,6 +935,18 @@
       margin-top: 4px;
     }
 
+    .chat-reactions.add-only {
+      height: 0;
+      margin-top: 0;
+      overflow: visible;
+    }
+
+    .chat-message:hover .chat-reactions.add-only,
+    .chat-message:focus-within .chat-reactions.add-only {
+      height: auto;
+      margin-top: 4px;
+    }
+
     .chat-reaction-chip {
       align-items: center;
       background: #130808;
@@ -937,6 +965,19 @@
     .chat-reaction-chip.mine {
       background: #2A0606;
       border-color: #FF0000;
+    }
+
+    .chat-reaction-add {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .chat-message:hover .chat-reaction-add,
+    .chat-message:focus-within .chat-reaction-add {
+      display: inline-flex;
+      opacity: .85;
+      pointer-events: auto;
     }
 
     .chat-reaction-chip img {
@@ -971,13 +1012,15 @@
       display: none;
       gap: 5px;
       min-height: 24px;
-      overflow-x: auto;
+      max-height: 116px;
+      overflow: auto;
       padding-bottom: 1px;
       scrollbar-width: thin;
     }
 
     .chat-emote-toolbar.open {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(24px, 24px));
     }
 
     .chat-emote-controls {
@@ -1023,7 +1066,13 @@
     .chat-input-row {
       display: grid;
       gap: 6px;
-      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .chat-utility-controls {
+      display: flex;
+      gap: 5px;
+      min-width: 0;
     }
 
     .chat-input {
@@ -10867,7 +10916,7 @@
               <button type="button" class="chat-channel-btn" data-chat-channel="trade">#trade</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="nsfw">#nsfw</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="dm">DM</button>
-              <button type="button" class="chat-channel-btn" id="chatPopoutBtn">Pop out</button>
+              <button type="button" class="chat-channel-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
             </div>
             <div class="chat-dm-row" id="communityChatDmRow" hidden>
               <input id="communityChatDmTarget" class="chat-input" maxlength="80" placeholder="Username, UID, or account ID">
@@ -10885,13 +10934,13 @@
           <div class="chat-composer">
             <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Steam emotes"></div>
             <div class="chat-input-row">
-              <div class="chat-emote-controls">
+              <div class="chat-utility-controls">
                 <button type="button" class="chat-emote-btn" id="chatEmotePickerToggle" title="Steam emotes" aria-label="Steam emotes" aria-expanded="false">
                   <img id="chatEmotePickerIcon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1">
                 </button>
                 <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Sync Steam emotes" aria-label="Sync Steam emotes">↻</button>
+                <button type="button" class="chat-emote-btn" id="chatGifToggle" title="GIFs" aria-label="GIFs">GIF</button>
               </div>
-              <button type="button" class="chat-emote-btn" id="chatGifToggle" title="GIFs" aria-label="GIFs">GIF</button>
               <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat...">
               <button type="button" id="communityChatSend" class="chat-send">Send</button>
             </div>
@@ -17970,7 +18019,7 @@
     }
 
     function reactionPickerEmotes() {
-      return mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes).slice(0, 64);
+      return mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes).slice(0, 160);
     }
 
     function renderChatReactions(message) {
@@ -17983,9 +18032,9 @@
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || name)}" loading="lazy"><span>${Number(reaction.count)}</span>
         </button>`;
       }).join('');
-      const add = currentUser ? `<button type="button" class="chat-reaction-chip" data-chat-reaction-open="${escapeHtml(message.id)}" title="React">+</button>` : '';
+      const add = currentUser ? `<button type="button" class="chat-reaction-chip chat-reaction-add" data-chat-reaction-open="${escapeHtml(message.id)}" title="React">+</button>` : '';
       if (!chips && !add) return '';
-      return `<div class="chat-reactions">${chips}${add}</div>`;
+      return `<div class="chat-reactions ${chips ? '' : 'add-only'}">${chips}${add}</div>`;
     }
 
     function renderChatReactionPalette(message) {
@@ -18044,9 +18093,9 @@
       const profileTarget = user.profileUsername || user.steamId || '';
       const currentAccountId = currentChatAccountId();
       const ownMessage = currentUser && String(user.steamId || '') === String(currentAccountId);
-      const actions = currentUser ? `<span class="chat-actions">
-        <button type="button" class="chat-action-btn" data-chat-reaction-open="${escapeHtml(message.id)}" title="React">React</button>
-        ${ownMessage ? `<button type="button" class="chat-action-btn" data-chat-edit="${escapeHtml(message.id)}" title="Edit">Edit</button><button type="button" class="chat-action-btn" data-chat-delete="${escapeHtml(message.id)}" title="Delete">Delete</button>` : ''}
+      const actions = ownMessage ? `<span class="chat-actions">
+        <button type="button" class="chat-action-btn" data-chat-edit="${escapeHtml(message.id)}" title="Edit">Edit</button>
+        <button type="button" class="chat-action-btn" data-chat-delete="${escapeHtml(message.id)}" title="Delete">Delete</button>
       </span>` : '';
       return `<div class="chat-message" data-chat-id="${escapeHtml(message.id)}" data-chat-body="${escapeHtml(message.body || '')}">
         <button type="button" class="chat-avatar-button" data-chat-profile="${escapeHtml(profileTarget)}" title="${escapeHtml(displayName)}">
@@ -18205,7 +18254,7 @@
         return;
       }
       rememberCommunityChatEmotes(pickerEmotes);
-      chatEmotesEl.innerHTML = pickerEmotes.slice(0, 64).map(emote => `
+      chatEmotesEl.innerHTML = pickerEmotes.slice(0, 500).map(emote => `
         <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)} x${Number(emote.count || 0)}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
         </button>
@@ -18234,6 +18283,8 @@
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
         communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), Array.isArray(data.emotes) ? data.emotes : []);
         rememberCommunityChatEmotes(communityChatEmotes);
+        if (refresh && data.syncError) showToast(data.syncError, 'warning');
+        else if (refresh) showToast(`Synced ${Number(data.ownedCount || 0).toLocaleString()} Steam emotes.`, Number(data.ownedCount || 0) ? 'success' : 'warning');
         if (refresh && communityChatLoaded) await loadCommunityChatHistory();
       } catch (err) {
         communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
