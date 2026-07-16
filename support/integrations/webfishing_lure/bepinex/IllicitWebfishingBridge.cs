@@ -1,6 +1,7 @@
-using System.Net.Http.Headers;
+using System;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using BepInEx;
 
 namespace ResupplyLocker.Webfishing;
@@ -24,8 +25,26 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
     public Task<decimal> GetBalance(string playerId)
         => ReadBalance(AccountId(playerId));
 
-    public Task<decimal> RewardCatch(string playerId, decimal amount, string rarity)
-        => Mutate("/api/private/add", AccountId(playerId), amount, $"webfishing_catch:{rarity}");
+    public async Task<decimal> MirrorBalance(string playerId, Action<decimal>? setLocalMoney = null)
+    {
+        var balance = await GetBalance(playerId);
+        setLocalMoney?.Invoke(balance);
+        return balance;
+    }
+
+    public async Task<decimal> SellFish(string playerId, decimal saleAmount, Action<decimal>? setLocalMoney = null)
+    {
+        var balance = await Mutate("/api/private/add", AccountId(playerId), saleAmount, "webfishing_sell_fish");
+        setLocalMoney?.Invoke(balance);
+        return balance;
+    }
+
+    public async Task<decimal> BuyShopItem(string playerId, decimal cost, string itemKey, Action<decimal>? setLocalMoney = null)
+    {
+        var balance = await Mutate("/api/private/deduct", AccountId(playerId), cost, $"webfishing_shop_purchase:{itemKey}");
+        setLocalMoney?.Invoke(balance);
+        return balance;
+    }
 
     public Task<decimal> DeductCoins(string playerId, decimal amount, string reason)
         => Mutate("/api/private/deduct", AccountId(playerId), amount, reason);

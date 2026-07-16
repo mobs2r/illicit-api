@@ -2,7 +2,7 @@
   "id": "page.illicit.resupply_locker_webfishing",
   "name": "Resupply Locker WEBFISHING",
   "version": "0.1.0",
-  "description": "Untested Illicit API compatibility layer for WEBFISHING economy and item rewards.",
+  "description": "Untested Illicit API compatibility layer for WEBFISHING money mirroring, fish sales, and shop purchases.",
   "authors": ["Illicit API"],
   "dependencies": []
 }
