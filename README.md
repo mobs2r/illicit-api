@@ -33,6 +33,12 @@ The private API is designed to plug into any game server or runtime. Supported i
 
 Thin integration snippets live in [`support/integrations`](support/integrations/README.md) and can also be served from a running API at `/support/integrations`. They are examples for existing game servers/mods to call the one Railway API, not separate replacement backends.
 
+### Game Status
+
+[![Game status](support/game-status.svg)](support/game-status.svg)
+
+Red cells mean the target is listed but has not been tested or checked stable yet. Flip individual version cells green only after that exact game/framework target works against the current Illicit API.
+
 ### Supported Targets
 
 **illicit.page (Web Arcade)**
