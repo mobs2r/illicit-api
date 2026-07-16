@@ -461,15 +461,6 @@
       color: white;
     }
 
-    .cbox-status {
-      font-size: 10px;
-      color: #44FF00;
-    }
-
-    .cbox-status.pending {
-      color: #FFAA44;
-    }
-
     .danger-zone {
       border-top: 1px solid #8B0000;
       margin-top: 15px;
@@ -624,7 +615,7 @@
       transform: rotate(-90deg);
     }
 
-    .chat-iframe-container {
+    .chat-panel {
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: #8B0000 #1A1A1A;
@@ -632,29 +623,181 @@
       max-height: 300px;
     }
 
-    .chat-wrapper.collapsed .chat-iframe-container {
+    .chat-wrapper.collapsed .chat-panel {
       max-height: 0 !important;
       padding: 0;
       border: none;
       overflow: hidden;
     }
 
-    .chat-iframe-container iframe {
-      width: 100%;
-      height: 100%;
-      min-height: 100px;
-      border: none;
-      background: #1A1A1A;
-      display: block;
+    .chat-wrapper:not(.collapsed) .chat-panel {
+      max-height: 320px;
     }
 
-    .chat-wrapper.collapsed .chat-iframe-container iframe {
-      min-height: 0;
-      height: 0;
+    .chat-panel {
+      background: #090909;
+      display: grid;
+      gap: 7px;
+      grid-template-rows: minmax(90px, 1fr) auto;
+      max-height: 320px;
+      padding: 8px;
     }
 
-    .chat-wrapper:not(.collapsed) .chat-iframe-container {
-      max-height: 300px;
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 218px;
+      min-height: 92px;
+      overflow-y: auto;
+      padding-right: 3px;
+      scrollbar-color: #8B0000 #111;
+      scrollbar-width: thin;
+    }
+
+    .chat-message {
+      align-items: flex-start;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: 26px minmax(0, 1fr);
+    }
+
+    .chat-avatar {
+      background: #151515;
+      border: 1px solid #4A0000;
+      border-radius: 50%;
+      height: 26px;
+      object-fit: cover;
+      width: 26px;
+    }
+
+    .chat-avatar-button,
+    .chat-name {
+      appearance: none;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+    }
+
+    .chat-line {
+      min-width: 0;
+    }
+
+    .chat-name {
+      color: #FFAAAA;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-right: 5px;
+    }
+
+    .chat-time {
+      color: #777;
+      font-size: 9px;
+    }
+
+    .chat-body {
+      color: #EEE;
+      font-size: 11px;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-emote-img {
+      display: inline-block;
+      height: 18px;
+      image-rendering: auto;
+      margin: -2px 1px 0;
+      object-fit: contain;
+      vertical-align: middle;
+      width: 18px;
+    }
+
+    .chat-composer {
+      display: grid;
+      gap: 6px;
+    }
+
+    .chat-emote-toolbar {
+      display: flex;
+      gap: 5px;
+      min-height: 24px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+      scrollbar-width: thin;
+    }
+
+    .chat-emote-btn {
+      align-items: center;
+      background: #111;
+      border: 1px solid #4A0000;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      height: 24px;
+      justify-content: center;
+      min-width: 24px;
+      padding: 2px;
+    }
+
+    .chat-emote-btn:hover {
+      border-color: #FF0000;
+    }
+
+    .chat-emote-btn img {
+      height: 18px;
+      object-fit: contain;
+      width: 18px;
+    }
+
+    .chat-input-row {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .chat-input {
+      background: #050505;
+      border: 1px solid #5A0000;
+      border-radius: 6px;
+      color: #FFF;
+      font-family: inherit;
+      font-size: 11px;
+      min-width: 0;
+      outline: none;
+      padding: 7px 8px;
+    }
+
+    .chat-input:focus {
+      border-color: #FF0000;
+      box-shadow: 0 0 0 1px rgba(255,0,0,.22);
+    }
+
+    .chat-send {
+      background: #160606;
+      border: 1px solid #8B0000;
+      border-radius: 6px;
+      color: #FFAAAA;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 0 11px;
+    }
+
+    .chat-input:disabled,
+    .chat-send:disabled {
+      cursor: not-allowed;
+      opacity: .55;
+    }
+
+    .chat-empty {
+      color: #888;
+      font-size: 11px;
+      padding: 8px 0;
+      text-align: center;
     }
 
     .section {
@@ -1936,26 +2079,12 @@
     .player-item,
     .leaderboard-item {
       display: grid;
-      grid-template-columns: minmax(44px, auto) 28px minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
+      grid-template-columns: minmax(44px, auto) minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
       align-items: center;
       gap: 8px;
       padding: 10px;
       border-bottom: 1px solid #330000;
       font-size: 13px;
-    }
-
-    .player-equipped-ball {
-      align-items: center;
-      display: inline-flex;
-      flex: 0 0 28px;
-      justify-content: center;
-      min-width: 28px;
-    }
-
-    .player-equipped-ball .ball-preview {
-      height: 26px;
-      margin: 0;
-      width: 26px;
     }
 
     .player-rank {
@@ -1981,7 +2110,7 @@
       font-size: 10px;
       font-weight: 800;
       gap: 8px;
-      grid-template-columns: minmax(44px, auto) 28px minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
+      grid-template-columns: minmax(44px, auto) minmax(120px, 1fr) minmax(54px, auto) minmax(64px, auto) minmax(82px, auto) minmax(56px, auto);
       letter-spacing: 0;
       margin: 2px 0 0;
       padding: 0 10px 6px;
@@ -2088,7 +2217,7 @@
       .player-item,
       .leaderboard-item,
       .leaderboard-headings {
-        grid-template-columns: minmax(38px, auto) 24px minmax(82px, 1fr) minmax(40px, auto) minmax(48px, auto) minmax(54px, auto) minmax(40px, auto);
+        grid-template-columns: minmax(38px, auto) minmax(82px, 1fr) minmax(40px, auto) minmax(48px, auto) minmax(54px, auto) minmax(40px, auto);
         gap: 6px;
       }
 
@@ -2121,12 +2250,6 @@
       color: white;
     }
 
-    .cbox-link-form {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
     .cbox-input {
       flex: 1;
       background: #0A0A0A;
@@ -2140,16 +2263,6 @@
     .cbox-input:focus {
       outline: none;
       border-color: #FF0000;
-    }
-
-    .cbox-verify-btn {
-      background: #1a5c7c;
-      border: 1px solid #66ccff;
-      color: #bbffff;
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 11px;
-      cursor: pointer;
     }
 
     .send-modal {
@@ -2562,6 +2675,32 @@
     .directory-widget[data-theme="light"] .content-area,
     .directory-widget[data-theme="light"] #dynamicContent {
       background: #FDFBF7;
+    }
+
+    .directory-widget[data-theme="light"] .chat-panel {
+      background: #FFFFFF;
+      color: #1B1B1B;
+    }
+
+    .directory-widget[data-theme="light"] .chat-input,
+    .directory-widget[data-theme="light"] .chat-emote-btn {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .chat-body {
+      color: #1B1B1B;
+    }
+
+    .directory-widget[data-theme="light"] .chat-name {
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .chat-send {
+      background: #E8F5E9;
+      border-color: #2E7D32;
+      color: #17652A;
     }
 
     .directory-widget[data-theme="light"] .section,
@@ -4307,7 +4446,10 @@
     }
 
     .wiki-card {
-      border-color: #3A3A3A;
+      background: linear-gradient(180deg, #101010, #070707);
+      border-color: #4A0000;
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.035), 0 6px 16px rgba(0,0,0,.18);
       cursor: pointer;
       overflow: visible;
       padding: 0;
@@ -4315,11 +4457,45 @@
     }
 
     .wiki-card .inventory-card-button {
-      min-height: 136px;
+      gap: 3px;
+      min-height: 128px;
+      padding: 8px;
+    }
+
+    .wiki-card .inventory-thumb {
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 12px rgba(0,0,0,.34);
+      height: 42px;
+      margin-bottom: 5px;
+      width: 54px;
+    }
+
+    .wiki-card .inventory-thumb::before {
+      border-radius: 5px;
+      inset: 5px 7px;
+    }
+
+    .wiki-card .inventory-thumb .ball-preview {
+      height: 32px;
+      width: 32px;
+    }
+
+    .wiki-card .inventory-skin-name {
+      font-size: 11px;
+      line-height: 1.15;
+      min-height: 25px;
+      -webkit-line-clamp: 2;
+    }
+
+    .wiki-card .inventory-class-name,
+    .wiki-card .inventory-condition,
+    .wiki-card .inventory-grid-line {
+      font-size: 9px;
+      line-height: 1.22;
     }
 
     .wiki-category .item-grid {
-      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
     }
 
     .wiki-desc {
@@ -5473,7 +5649,7 @@
 
     body.omerta-light-mode *,
     body.omerta-light-mode #dynamicContent,
-    body.omerta-light-mode .chat-iframe-container,
+    body.omerta-light-mode .chat-panel,
     body.omerta-light-mode .settings-body,
     body.omerta-light-mode .modal-body {
       scrollbar-color: #2E7D32 #E8F5E9;
@@ -5623,15 +5799,13 @@
     }
 
     body.omerta-light-mode .link-cbox-btn:hover,
-    body.omerta-light-mode .cbox-verify-btn:hover,
     body.omerta-light-mode .logout-btn-modal:hover,
     body.omerta-light-mode .danger-btn:hover {
       background: #E8F5E9;
       color: #1B5E20;
     }
 
-    body.omerta-light-mode .steam-user-name,
-    body.omerta-light-mode .cbox-status {
+    body.omerta-light-mode .steam-user-name {
       color: #1B5E20;
     }
 
@@ -6680,6 +6854,11 @@
       margin: 12px 0;
     }
 
+    .scratcher-play {
+      position: relative;
+      user-select: none;
+    }
+
     .scratcher-cell {
       align-items: center;
       aspect-ratio: 1;
@@ -6689,6 +6868,97 @@
       display: flex;
       font-size: 24px;
       justify-content: center;
+    }
+
+    .scratcher-cell.hidden-result {
+      color: #777;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .scratcher-film {
+      border-radius: 8px;
+      cursor: crosshair;
+      height: calc(100% - 24px);
+      left: 0;
+      position: absolute;
+      top: 12px;
+      touch-action: none;
+      transition: opacity .28s ease;
+      width: 100%;
+      z-index: 2;
+    }
+
+    .scratcher-film.revealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scratcher-prize {
+      color: #AAA;
+      font-size: 12px;
+      min-height: 18px;
+    }
+
+    .scratcher-prize.win {
+      color: #64FF64;
+    }
+
+    .scratcher-prize.loss {
+      color: #FF7777;
+    }
+
+    .repair-kit-card {
+      background: #101010;
+      border: 1px solid #D00000;
+      border-radius: 8px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .82);
+      color: #FFF;
+      max-width: 440px;
+      padding: 14px;
+      width: min(100%, 440px);
+    }
+
+    .repair-kit-list {
+      display: grid;
+      gap: 7px;
+      margin: 12px 0;
+      max-height: min(360px, 62vh);
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .repair-kit-target {
+      align-items: center;
+      background: #080808;
+      border: 1px solid #660000;
+      border-radius: 7px;
+      color: #FFF;
+      cursor: pointer;
+      display: grid;
+      gap: 9px;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      padding: 8px;
+      text-align: left;
+      width: 100%;
+    }
+
+    .repair-kit-target:hover {
+      border-color: #FF0000;
+      background: #170505;
+    }
+
+    .repair-kit-target .ball-preview {
+      height: 32px;
+      margin: 0;
+      width: 32px;
+    }
+
+    .repair-kit-target-cost {
+      color: #64FF64;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     .inventory-hover-preview {
@@ -6751,10 +7021,10 @@
         linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
         radial-gradient(circle at 12% 20%, rgba(255, 214, 138, .22), transparent 18%),
         linear-gradient(135deg, var(--preview-wood-a), #A55E25 20%, var(--preview-wood-b) 54%, #2B1108);
-      border: 1px solid #333;
-      border-radius: 8px;
+      border: 1px solid #4A1B12;
+      border-radius: 12px;
       display: flex;
-      height: 130px;
+      height: 138px;
       justify-content: center;
       margin-bottom: 8px;
       overflow: hidden;
@@ -6763,17 +7033,42 @@
 
     .inventory-inspect-stage::before {
       background:
+        radial-gradient(circle at 0 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 50% 0, rgba(0,0,0,.92) 0 9px, transparent 10px),
+        radial-gradient(circle at 100% 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 0 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 50% 100%, rgba(0,0,0,.92) 0 9px, transparent 10px),
+        radial-gradient(circle at 100% 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
         repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .13), transparent 22%),
         radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .14), transparent 32%),
         linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
         var(--preview-felt, #176B3A);
       border: 1px solid rgba(255,255,255,.14);
-      border-radius: 10px;
-      box-shadow: inset 0 0 14px rgba(0,0,0,.32);
+      border-radius: 12px;
+      box-shadow: inset 0 0 18px rgba(0,0,0,.38), inset 0 0 0 3px rgba(255,255,255,.035);
       content: '';
-      inset: 18px 26px;
+      inset: 16px 22px;
       position: absolute;
+    }
+
+    .inventory-preview-zap {
+      align-items: center;
+      background: rgba(20,0,0,.74);
+      border: 1px solid rgba(255,40,40,.58);
+      border-radius: 50%;
+      box-shadow: 0 0 11px rgba(255,0,0,.38), inset 0 0 5px rgba(255,255,255,.08);
+      color: #FF2020;
+      display: flex;
+      font: 900 15px/1 Questrial, Arial, sans-serif;
+      height: 22px;
+      justify-content: center;
+      position: absolute;
+      right: 8px;
+      text-shadow: 0 0 8px rgba(255,0,0,.6);
+      top: 8px;
+      width: 22px;
+      z-index: 6;
     }
 
     .inventory-inspect-stage.ball-stage {
@@ -6830,7 +7125,32 @@
       z-index: 2;
     }
 
-    .inventory-inspect-stage.trail-stage:has(.trail-preview-live)::before,
+    .inventory-inspect-stage.trail-stage:has(.trail-preview-live)::before {
+      animation: none;
+      background:
+        radial-gradient(circle at 0 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 50% 0, rgba(0,0,0,.92) 0 9px, transparent 10px),
+        radial-gradient(circle at 100% 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 0 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        radial-gradient(circle at 50% 100%, rgba(0,0,0,.92) 0 9px, transparent 10px),
+        radial-gradient(circle at 100% 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .13), transparent 22%),
+        radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .14), transparent 32%),
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
+        var(--preview-felt, #176B3A);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 12px;
+      box-shadow: inset 0 0 18px rgba(0,0,0,.38), inset 0 0 0 3px rgba(255,255,255,.035);
+      display: block;
+      height: auto;
+      inset: 16px 22px;
+      opacity: 1;
+      transform: none;
+      width: auto;
+      z-index: 1;
+    }
+
     .inventory-inspect-stage.trail-stage:has(.trail-preview-live)::after {
       display: none;
     }
@@ -7502,7 +7822,7 @@
         max-height: 27dvh;
       }
 
-      .chat-wrapper:not(.collapsed) .chat-iframe-container {
+      .chat-wrapper:not(.collapsed) .chat-panel {
         max-height: calc(27dvh - 36px);
       }
 
@@ -7964,14 +8284,23 @@
                 </div>
                 <div class="item-hover-url">https://snksrv.com/</div>
               </a>
-              <a href="https://edan.gg/" class="section-item external-favicon" target="_blank">
+              <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=rampagecoffee.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://rampagecoffee.com/mobs2r</div>
+              </a>
+              <a href="https://edan.gg/r/J2YRRKZ" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
                     <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
                   </div>
                   <span class="item-status inactive">Former</span>
                 </div>
-                <div class="item-hover-url">https://edan.gg/</div>
+                <div class="item-hover-url">https://edan.gg/r/J2YRRKZ</div>
               </a>
               <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -8024,15 +8353,6 @@
           <div class="section">
             <div class="section-header"><span class="section-title">⚙️ Dependencies</span></div>
             <div>
-              <a href="https://cbox.ws/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">B1</span><span class="item-name">cbox.ws</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://cbox.ws/</div>
-              </a>
               <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
@@ -9917,7 +10237,6 @@
               <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
               <div class="leaderboard-headings" id="leaderboardSortBar">
                 <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
-                <span></span>
                 <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
                 <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
                 <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
@@ -10043,7 +10362,7 @@
                   </div>
                   <div class="auction-filter-grid">
                     <input id="auctionSearch" class="setting-input" type="search" placeholder="Search item or ID">
-                    <select id="auctionTypeFilter" class="filter-select"><option value="all">All types</option><option value="ball">Balls</option><option value="cue">Cues</option><option value="cue_ball">Cue balls</option><option value="felt">Felts</option><option value="trail">Trails</option></select>
+                    <select id="auctionTypeFilter" class="filter-select"><option value="all">All types</option><option value="ball">Balls</option><option value="cue">Cues</option><option value="cue_ball">Shared balls</option><option value="felt">Felts</option><option value="trail">Trails</option></select>
                     <select id="auctionRarityFilter" class="filter-select"><option value="all">All rarities</option></select>
                     <select id="auctionQualityFilter" class="filter-select"><option value="all">All qualities</option><option value="standard">Standard</option><option value="genuine">Genuine</option><option value="vintage">Vintage</option><option value="haunted">Haunted</option></select>
                     <select id="auctionConditionFilter" class="filter-select"><option value="all">All conditions</option><option>Factory New</option><option>Refurbished</option><option>Minimal Wear</option><option>Field Tested</option><option>Well Worn</option><option>Battle Scarred</option><option>Broken</option></select>
@@ -10233,11 +10552,17 @@
           </div>
           <div class="collapse-icon">▼</div>
         </div>
-        <div class="chat-iframe-container">
-          <iframe id="communityChatFrame" src="about:blank" data-src="https://www3.cbox.ws/box/?boxid=3552850&boxtag=OR0AwM"
-            title="Community chat" loading="lazy" width="100%" height="100%"
-            allowtransparency="yes" allow="autoplay" frameborder="0" marginheight="0" marginwidth="0"
-            scrolling="auto"></iframe>
+        <div class="chat-panel" id="communityChatPanel">
+          <div class="chat-messages" id="communityChatMessages" aria-live="polite">
+            <div class="chat-empty">Open chat to sync messages.</div>
+          </div>
+          <div class="chat-composer">
+            <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Steam emotes"></div>
+            <div class="chat-input-row">
+              <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat...">
+              <button type="button" id="communityChatSend" class="chat-send">Send</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -10707,9 +11032,6 @@
       vanityUrl: '',
       profileShowcaseItem: 'clash',
       displayBirthday: true,
-      cboxLinked: false,
-      cboxUsername: '',
-      cboxUserId: '',
       soundEnabled: true,
       soundVolume: 15,
       linkedAccountOrder: []
@@ -10852,10 +11174,6 @@
 
     function enhanceSettingsSections() {
       document.querySelectorAll('#settingsModal .settings-section').forEach((section, index) => {
-        if (section.querySelector('#cboxSettings')) {
-          section.remove();
-          return;
-        }
         section.classList.toggle('signed-out-hidden', !currentUser && section.hasAttribute('data-account-required'));
         section.classList.add('collapsed');
         if (section.dataset.collapsibleBound) return;
@@ -11210,11 +11528,8 @@
       document.documentElement.style.colorScheme = normalizedTheme;
       document.body.style.colorScheme = normalizedTheme;
 
-      const chatFrame = document.getElementById('communityChatFrame');
-      if (chatFrame) {
-        chatFrame.style.colorScheme = normalizedTheme;
-        chatFrame.parentElement.style.colorScheme = normalizedTheme;
-      }
+      const chatPanel = document.getElementById('communityChatPanel');
+      if (chatPanel) chatPanel.style.colorScheme = normalizedTheme;
 
       const toggle = document.getElementById('themeToggle');
       if (toggle) {
@@ -11652,12 +11967,6 @@
         gravatarRow.style.display = 'none';
       }
 
-      const cboxStatus = document.getElementById('cboxStatus');
-      const cboxButton = document.getElementById('linkCboxBtn');
-      if (userSettings.cboxLinked && cboxStatus && cboxButton) {
-        cboxStatus.innerHTML = `Linked as ${escapeHtml(userSettings.cboxUsername)}`;
-        cboxButton.textContent = 'Unlink';
-      }
     }
 
     async function saveUserSettings() {
@@ -11730,7 +12039,7 @@
 
     const BALL_CATALOG = [
       { id: 'clash', name: 'Clash Ball', type: 'ball', price: 0, color: '#FFD700', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
-      { id: 'defaultCueBall', name: 'Classic Cue Ball', type: 'cue_ball', price: 0, color: '#F7F4EA', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
+      { id: 'defaultCueBall', name: 'Classic Ball', type: 'cue_ball', price: 0, color: '#F7F4EA', symbol: '\u26A1', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
       { id: 'greenFelt', name: 'Classic Green Felt', type: 'felt', price: 0, color: '#0B6E35', felt: '#0B6E35', rarity: 'Null', locked: true, marketable: false, tradable: false, defaultOnly: true },
       { id: 'gball', name: 'G-Ball', type: 'ball', price: 90, color: '#4A90E2', symbol: '', rarity: 'Common' },
       { id: 'nineball', name: '9 Ball', type: 'ball', price: 90, color: '#F5C400', symbol: '9', pool: true, rarity: 'Uncommon' },
@@ -11748,8 +12057,8 @@
       { id: 'solarBall', name: 'Solar Ball', type: 'ball', price: 360, color: '#F97316', symbol: '', rarity: 'Legendary', animated: true },
       { id: 'eclipseBall', name: 'Eclipse Ball', type: 'ball', price: 460, color: '#1F1633', symbol: '', rarity: 'Mythical', animated: true },
       { id: 'chromeBall', name: 'Chrome Ball', type: 'ball', price: 520, color: '#CBD5E1', symbol: '', rarity: 'Shiny', pearlescent: true },
-      { id: 'freakyEyeBall', name: 'Freaky Eye Ball', type: 'ball', price: 420, color: '#64FF64', symbol: '', rarity: 'Freaky', nightOnly: true, nightShopOnly: true, animated: true },
-      { id: 'xeniumCoreBall', name: 'Xenium Core Ball', type: 'ball', price: 580, color: '#FF9632', symbol: '', rarity: 'Xenium', nightOnly: true, nightShopOnly: true, animated: true },
+      { id: 'freakyEyeBall', name: 'Freaky Eye Ball', type: 'ball', price: 420, color: '#64FF64', symbol: '\u25C9', rarity: 'Freaky', nightOnly: true, nightShopOnly: true, animated: true },
+      { id: 'xeniumCoreBall', name: 'Xenium Core Ball', type: 'ball', price: 580, color: '#FF9632', symbol: 'X', rarity: 'Xenium', nightOnly: true, nightShopOnly: true, animated: true },
       { id: 'twilightPearlBall', name: 'Twilight Pearl Ball', type: 'ball', price: 720, color: '#D946EF', symbol: '', rarity: 'Twilight', nightOnly: true, nightShopOnly: true, pearlescent: true, animated: true },
       { id: 'pool1', name: 'Pool 1 Ball', type: 'ball', price: 35, color: '#F5C400', symbol: '1', pool: true, rarity: 'Common' },
       { id: 'pool2', name: 'Pool 2 Ball', type: 'ball', price: 35, color: '#1E67D8', symbol: '2', pool: true, rarity: 'Common' },
@@ -11763,9 +12072,9 @@
       { id: 'carbonCue', name: 'Carbon Pool Cue', type: 'cue', price: 260, cue: 'carbon', color: '#1A1A1A', rarity: 'Rare' },
       { id: 'neonCue', name: 'Neon Pool Cue', type: 'cue', price: 360, cue: 'neon', color: '#66CCFF', rarity: 'Epic' },
       { id: 'goldCue', name: 'Golden Pool Cue', type: 'cue', price: 520, cue: 'gold', color: '#FFD700', rarity: 'Legendary' },
-      { id: 'ivoryCueBall', name: 'Ivory Zap Cue Ball', type: 'cue_ball', price: 120, color: '#FFF9E6', symbol: '\u26A1', rarity: 'Uncommon' },
-      { id: 'chalkCueBall', name: 'Chalk White Cue Ball', type: 'cue_ball', price: 160, color: '#EDF5F7', symbol: '', rarity: 'Rare' },
-      { id: 'midnightCueBall', name: 'Midnight Cue Ball', type: 'cue_ball', price: 260, color: '#161B24', symbol: '\u26A1', rarity: 'Epic' },
+      { id: 'ivoryCueBall', name: 'Ivory Zap Ball', type: 'cue_ball', price: 120, color: '#FFF9E6', symbol: '\u26A1', rarity: 'Uncommon' },
+      { id: 'chalkCueBall', name: 'Chalk White Ball', type: 'cue_ball', price: 160, color: '#EDF5F7', symbol: '', rarity: 'Rare' },
+      { id: 'midnightCueBall', name: 'Midnight Ball', type: 'cue_ball', price: 260, color: '#161B24', symbol: '\u26A1', rarity: 'Epic' },
       { id: 'emeraldFelt', name: 'Emerald Felt', type: 'felt', price: 160, color: '#075E36', felt: '#075E36', rarity: 'Uncommon' },
       { id: 'burgundyFelt', name: 'Burgundy Felt', type: 'felt', price: 220, color: '#681B2A', felt: '#681B2A', rarity: 'Rare' },
       { id: 'midnightFelt', name: 'Midnight Felt', type: 'felt', price: 280, color: '#16253B', felt: '#16253B', rarity: 'Epic' },
@@ -11783,7 +12092,7 @@
       { id: 'genderfluidTrail', name: 'Genderfluid Pride Trail', type: 'trail', price: 220, trail: 'genderfluid', color: '#BE18D6', symbol: '', rarity: 'Epic' },
       { id: 'agenderTrail', name: 'Agender Pride Trail', type: 'trail', price: 220, trail: 'agender', color: '#B8F483', symbol: '', rarity: 'Epic' },
       { id: 'intersexTrail', name: 'Intersex Pride Trail', type: 'trail', price: 220, trail: 'intersex', color: '#FFD800', symbol: '', rarity: 'Epic' },
-      { id: 'femboyTrail', name: 'Femboy Pride Trail', type: 'trail', price: 220, trail: 'femboy', color: '#F5A9B8', symbol: '', rarity: 'Epic' },
+      { id: 'femboyTrail', name: 'Femboy Pride Trail', type: 'trail', price: 220, trail: 'femboy', color: '#D261A5', symbol: '', rarity: 'Epic' },
       { id: 'beamTrail', name: 'Hardlight Beam Trail', type: 'trail', price: 260, trail: 'beam', color: '#66CCFF', symbol: '', rarity: 'Legendary' },
       { id: 'stardustTrail', name: 'Stardust Trail', type: 'trail', price: 300, trail: 'stardust', color: '#F8F0DD', symbol: '', rarity: 'Legendary' },
       { id: 'bubbleTrail', name: 'Bubble Trail', type: 'trail', price: 180, trail: 'bubble', color: '#79E7FF', symbol: '', rarity: 'Rare' },
@@ -11794,43 +12103,43 @@
       { id: 'bigenderTrail', name: 'Bigender Pride Trail', type: 'trail', price: 220, trail: 'bigender', color: '#C479A2', symbol: '', rarity: 'Epic' },
       { id: 'mapleCue', name: 'Maple Pool Cue', type: 'cue', price: 70, cue: 'maple', color: '#C9955B', rarity: 'Common' },
       { id: 'practiceFelt', name: 'Practice Felt', type: 'felt', price: 85, felt: '#26734D', color: '#26734D', rarity: 'Common' },
-      { id: 'porcelainCueBall', name: 'Porcelain Cue Ball', type: 'cue_ball', price: 75, color: '#F4F0E6', rarity: 'Common' },
-      { id: 'chalkDustTrail', name: 'Chalk Dust Trail', type: 'trail', price: 65, trail: 'smoke', color: '#AFC7D6', rarity: 'Common' },
+      { id: 'porcelainCueBall', name: 'Porcelain Ball', type: 'cue_ball', price: 75, color: '#F4F0E6', rarity: 'Common' },
+      { id: 'chalkDustTrail', name: 'Chalk Dust Trail', type: 'trail', price: 65, trail: 'chalkDust', color: '#AFC7D6', rarity: 'Common' },
       { id: 'brassCue', name: 'Brass Pool Cue', type: 'cue', price: 140, cue: 'brass', color: '#B58A32', rarity: 'Uncommon' },
       { id: 'lagoonFelt', name: 'Lagoon Felt', type: 'felt', price: 150, felt: '#087F8C', color: '#087F8C', rarity: 'Uncommon' },
-      { id: 'mintCueBall', name: 'Mint Cue Ball', type: 'cue_ball', price: 135, color: '#A7F3D0', rarity: 'Uncommon' },
-      { id: 'cometTrail', name: 'Comet Trail', type: 'trail', price: 150, trail: 'stardust', color: '#F6C453', rarity: 'Uncommon' },
+      { id: 'mintCueBall', name: 'Mint Ball', type: 'cue_ball', price: 135, color: '#A7F3D0', rarity: 'Uncommon' },
+      { id: 'cometTrail', name: 'Comet Trail', type: 'trail', price: 150, trail: 'comet', color: '#F6C453', rarity: 'Uncommon' },
       { id: 'galaxyCue', name: 'Galaxy Pool Cue', type: 'cue', price: 300, cue: 'galaxy', color: '#6246EA', rarity: 'Rare' },
       { id: 'stormFelt', name: 'Storm Felt', type: 'felt', price: 260, felt: '#334155', color: '#334155', rarity: 'Rare' },
-      { id: 'moonCueBall', name: 'Moon Cue Ball', type: 'cue_ball', price: 240, color: '#CBD5E1', rarity: 'Rare' },
-      { id: 'ionTrail', name: 'Ion Trail', type: 'trail', price: 240, trail: 'beam', color: '#38BDF8', rarity: 'Rare' },
+      { id: 'moonCueBall', name: 'Moon Ball', type: 'cue_ball', price: 240, color: '#CBD5E1', rarity: 'Rare' },
+      { id: 'ionTrail', name: 'Ion Trail', type: 'trail', price: 240, trail: 'ionBeam', color: '#38BDF8', rarity: 'Rare' },
       { id: 'auroraCue', name: 'Aurora Pool Cue', type: 'cue', price: 390, cue: 'aurora', color: '#34D399', rarity: 'Epic' },
       { id: 'nebulaFelt', name: 'Nebula Felt', type: 'felt', price: 410, felt: '#3B185F', color: '#3B185F', rarity: 'Epic' },
-      { id: 'candyCueBall', name: 'Candy Cue Ball', type: 'cue_ball', price: 350, color: '#FB7185', rarity: 'Epic' },
-      { id: 'emberTrail', name: 'Ember Trail', type: 'trail', price: 340, trail: 'stardust', color: '#F97316', rarity: 'Epic' },
-      { id: 'sunburstCueBall', name: 'Sunburst Cue Ball', type: 'cue_ball', price: 470, color: '#FBBF24', rarity: 'Legendary' },
+      { id: 'candyCueBall', name: 'Candy Ball', type: 'cue_ball', price: 350, color: '#FB7185', rarity: 'Epic' },
+      { id: 'emberTrail', name: 'Ember Trail', type: 'trail', price: 340, trail: 'ember', color: '#F97316', rarity: 'Epic' },
+      { id: 'sunburstCueBall', name: 'Sunburst Ball', type: 'cue_ball', price: 470, color: '#FBBF24', rarity: 'Legendary' },
       { id: 'dragonFelt', name: 'Dragon Felt', type: 'felt', price: 560, felt: '#7F1D1D', color: '#7F1D1D', rarity: 'Legendary' },
       { id: 'dragonTrail', name: 'Dragon Trail', type: 'trail', price: 540, trail: 'dragon', color: '#EF4444', rarity: 'Legendary' },
       { id: 'phantomCue', name: 'Phantom Pool Cue', type: 'cue', price: 660, cue: 'phantom', color: '#A78BFA', rarity: 'Mythical' },
       { id: 'voidFelt', name: 'Void Felt', type: 'felt', price: 720, felt: '#12091A', color: '#12091A', rarity: 'Mythical' },
-      { id: 'runeCueBall', name: 'Rune Cue Ball', type: 'cue_ball', price: 620, color: '#8B5CF6', rarity: 'Mythical' },
-      { id: 'voidTrail', name: 'Void Trail', type: 'trail', price: 640, trail: 'glitch', color: '#581C87', rarity: 'Mythical' },
+      { id: 'runeCueBall', name: 'Rune Ball', type: 'cue_ball', price: 620, color: '#8B5CF6', rarity: 'Mythical' },
+      { id: 'voidTrail', name: 'Void Trail', type: 'trail', price: 640, trail: 'voidGlitch', color: '#581C87', rarity: 'Mythical' },
       { id: 'prismaticCue', name: 'Prismatic Pool Cue', type: 'cue', price: 760, cue: 'prismatic', color: '#67E8F9', rarity: 'Shiny' },
       { id: 'mirrorFelt', name: 'Mirror Felt', type: 'felt', price: 820, felt: '#94A3B8', color: '#94A3B8', rarity: 'Shiny' },
-      { id: 'crystalCueBall', name: 'Crystal Cue Ball', type: 'cue_ball', price: 740, color: '#CFFAFE', rarity: 'Shiny' },
+      { id: 'crystalCueBall', name: 'Crystal Ball', type: 'cue_ball', price: 740, color: '#CFFAFE', rarity: 'Shiny' },
       { id: 'prismTrail', name: 'Prism Trail', type: 'trail', price: 760, trail: 'prism', color: '#E879F9', rarity: 'Shiny' },
       { id: 'freakyCue', name: 'Freaky Pool Cue', type: 'cue', price: 460, cue: 'freaky', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
       { id: 'freakyFelt', name: 'Freaky Felt', type: 'felt', price: 500, felt: '#164E28', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
-      { id: 'freakyCueBall', name: 'Freaky Cue Ball', type: 'cue_ball', price: 440, color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
+      { id: 'freakyCueBall', name: 'Freaky Pearl Ball', type: 'cue_ball', price: 440, color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
       { id: 'freakyTrail', name: 'Freaky Trail', type: 'trail', price: 470, trail: 'freaky', color: '#64FF64', rarity: 'Freaky', nightOnly: true, nightShopOnly: true },
       { id: 'xeniumCue', name: 'Xenium Pool Cue', type: 'cue', price: 620, cue: 'xenium', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
       { id: 'xeniumFelt', name: 'Xenium Felt', type: 'felt', price: 680, felt: '#7C2D12', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
-      { id: 'xeniumCueBall', name: 'Xenium Cue Ball', type: 'cue_ball', price: 600, color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
-      { id: 'xeniumTrail', name: 'Xenium Trail', type: 'trail', price: 640, trail: 'beam', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumCueBall', name: 'Xenium Pearl Ball', type: 'cue_ball', price: 600, color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
+      { id: 'xeniumTrail', name: 'Xenium Trail', type: 'trail', price: 640, trail: 'xeniumBeam', color: '#FF9632', rarity: 'Xenium', nightOnly: true, nightShopOnly: true },
       { id: 'twilightCue', name: 'Twilight Pool Cue', type: 'cue', price: 760, cue: 'twilight', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
       { id: 'twilightFelt', name: 'Twilight Felt', type: 'felt', price: 820, felt: '#2E1065', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
-      { id: 'twilightCueBall', name: 'Twilight Cue Ball', type: 'cue_ball', price: 740, color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
-      { id: 'twilightTrail', name: 'Twilight Trail', type: 'trail', price: 790, trail: 'stardust', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true }
+      { id: 'twilightCueBall', name: 'Twilight Bloom Ball', type: 'cue_ball', price: 740, color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true },
+      { id: 'twilightTrail', name: 'Twilight Trail', type: 'trail', price: 790, trail: 'twilightDust', color: '#D946EF', rarity: 'Twilight', nightOnly: true, nightShopOnly: true }
     ];
 
     const SPINNER_RARES = [
@@ -11917,7 +12226,7 @@
       ...[
         ['Plain White', 'Consumer', '#F2F2F2'], ['Plain Black', 'Consumer', '#050505'], ['Chrome', 'Consumer', '#B8C2CC'], ['Tennis Ball', 'Consumer', '#CDE94A'],
         ['Blueberry', 'Industrial', '#1D4ED8'], ['Tangerine', 'Industrial', '#F97316'], ['Mint', 'Industrial', '#A7F3D0'], ['Crimson', 'Industrial', '#991B1B'], ['Chalk', 'Industrial', '#F5F0E6'], ['Obsidian', 'Industrial', '#111827'], ['Seafoam', 'Industrial', '#5EEAD4'],
-        ['Cue Ball', 'Mil-Spec', '#FFFFFF'], ['Crabshell', 'Mil-Spec', '#D95B2B'], ['Dragon Scale', 'Mil-Spec', '#16A34A'], ['Marble', 'Mil-Spec', '#E5E7EB'], ['Lava', 'Mil-Spec', '#F97316'], ['Galaxy', 'Mil-Spec', '#1E1B4B'], ['Honeycomb', 'Mil-Spec', '#D97706'], ['Toadstool', 'Mil-Spec', '#DC2626'],
+        ['Plain White Gloss', 'Mil-Spec', '#FFFFFF'], ['Crabshell', 'Mil-Spec', '#D95B2B'], ['Dragon Scale', 'Mil-Spec', '#16A34A'], ['Marble', 'Mil-Spec', '#E5E7EB'], ['Lava', 'Mil-Spec', '#F97316'], ['Galaxy', 'Mil-Spec', '#1E1B4B'], ['Honeycomb', 'Mil-Spec', '#D97706'], ['Toadstool', 'Mil-Spec', '#DC2626'],
         ['Aurora', 'Restricted', '#7C3AED'], ['Deep Sea', 'Restricted', '#075985'], ['Candy Corn', 'Restricted', '#F59E0B'], ['Uranium', 'Restricted', '#A3E635'], ['Jack-o-Lantern', 'Restricted', '#EA580C'], ['Liquid Gold', 'Restricted', '#FACC15'],
         ['Phase 1 Doppler', 'Classified', '#B23A8E'], ['Phase 2 Doppler', 'Classified', '#2563EB'], ['Phase 3 Doppler', 'Classified', '#7C3AED'], ['Phase 4 Doppler', 'Classified', '#312E81'], ['Ruby', 'Classified', '#B91C1C'], ['Sapphire', 'Classified', '#1D4ED8'], ['Black Pearl', 'Classified', '#161118'], ['Fade', 'Classified', '#FB7185'], ['Marble Fade', 'Classified', '#F97316'], ['Tiger Tooth', 'Classified', '#D97706'],
         ['IllicitCoin', 'Covert', '#FACC15'], ['Crab King', 'Covert', '#0F766E'], ['Void', 'Covert', '#030008'], ['Prism', 'Covert', '#F8FAFC'], ['IllicitCore', 'Covert', '#FF0055']
@@ -12125,7 +12434,8 @@
             paintIndex: Math.max(0, Number(item.paintIndex ?? item.paint_index) || 0),
             paintSeed: Math.max(0, Math.min(9999, Number(item.paintSeed ?? item.paint_seed) || 0)),
             acquisitionSeason: item.acquisitionSeason || item.acquisition_season || 'Pre-Alpha Artifact',
-            acquiredAt: item.acquiredAt || item.acquired_at || null
+            acquiredAt: item.acquiredAt || item.acquired_at || null,
+            brokenAt: item.brokenAt || item.broken_at || null
           }));
         return [...defaults, ...rows];
       }
@@ -12211,7 +12521,8 @@
           paintIndex: Math.max(0, Number(row.paint_index ?? row.paintIndex) || 0),
           paintSeed: Math.max(0, Math.min(9999, Number(row.paint_seed ?? row.paintSeed) || 0)),
           acquisitionSeason: row.acquisition_season || row.acquisitionSeason || 'Pre-Alpha Artifact',
-          acquiredAt: row.acquired_at || row.acquiredAt || null
+          acquiredAt: row.acquired_at || row.acquiredAt || null,
+          brokenAt: row.broken_at || row.brokenAt || null
         }));
         serverLoadoutCache = data.loadout || serverLoadoutCache;
         inventoryLastSyncedAt = Date.now();
@@ -12290,9 +12601,11 @@
       return 'Battle Scarred';
     }
 
-    function estimatedRepairCost(item) {
+    function estimatedRepairCost(item, wearFloat = 1) {
       const costs = { Common: 25, Uncommon: 45, Rare: 75, Epic: 125, Legendary: 200, Mythical: 320, Shiny: 500, Freaky: 180, Xenium: 260, Twilight: 400 };
-      return costs[item?.rarity] || 50;
+      const damage = Math.max(0, Math.min(1, Number(wearFloat) || 0));
+      if (damage <= 0) return 0;
+      return Math.max(5, Math.ceil((costs[item?.rarity] || 50) * Math.max(0.2, damage)));
     }
 
     function ownedQuantity(id) {
@@ -12330,6 +12643,11 @@
       if (parts.base === 'vintage') badges.push(traitBadge('Vintage', 'vintage'));
       return badges.join(' ');
     }
+
+    const SMOKE_TRAILS = new Set(['smoke', 'chalkDust']);
+    const BEAM_TRAILS = new Set(['beam', 'ionBeam', 'xeniumBeam']);
+    const GLITCH_TRAILS = new Set(['glitch', 'voidGlitch']);
+    const STARDUST_TRAILS = new Set(['stardust', 'comet', 'ember', 'twilightDust']);
 
     function ballSvg(item, size = 48, paintState = null) {
       const id = escapeHtml(item.id || 'ball');
@@ -12374,20 +12692,20 @@
         if (item.trail === 'zap' || item.trail === 'goldZap') {
           return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M15 6 32 6 25 20 36 20 16 43 21 27 11 27Z" fill="${bands[0]}" stroke="${bands[1]}" stroke-width="2"/><path d="M26 9 22 21 30 21 20 35" fill="none" stroke="${bands[2] || bands[1]}" stroke-width="2" stroke-linecap="round"/></svg>`;
         }
-        if (item.trail === 'smoke') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="15" cy="31" r="8" fill="#555" opacity=".72"/><circle cx="25" cy="23" r="11" fill="#888" opacity=".58"/><circle cx="35" cy="15" r="7" fill="#BBB" opacity=".44"/><path d="M9 35 C20 28 28 18 39 10" fill="none" stroke="#DDD" stroke-width="2" opacity=".35"/></svg>`;
+        if (SMOKE_TRAILS.has(item.trail)) {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="15" cy="31" r="8" fill="${bands[1] || '#555'}" opacity=".72"/><circle cx="25" cy="23" r="11" fill="${bands[0] || '#888'}" opacity=".58"/><circle cx="35" cy="15" r="7" fill="${bands[2] || '#BBB'}" opacity=".44"/><path d="M9 35 C20 28 28 18 39 10" fill="none" stroke="${bands[3] || '#DDD'}" stroke-width="2" opacity=".42"/></svg>`;
         }
-        if (item.trail === 'beam') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M7 33 C19 19 30 27 42 10" stroke="#66CCFF" stroke-width="10" stroke-linecap="round" opacity=".35" fill="none"/><path d="M7 33 C19 19 30 27 42 10" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="42" cy="10" r="4" fill="#FF66CC"/></svg>`;
+        if (BEAM_TRAILS.has(item.trail)) {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M7 33 C19 19 30 27 42 10" stroke="${bands[0] || '#66CCFF'}" stroke-width="10" stroke-linecap="round" opacity=".35" fill="none"/><path d="M7 33 C19 19 30 27 42 10" stroke="${bands[1] || '#FFFFFF'}" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="42" cy="10" r="4" fill="${bands[2] || bands[0] || '#FF66CC'}"/></svg>`;
         }
         if (item.trail === 'bubble') {
           return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="13" cy="34" r="7" fill="none" stroke="#79E7FF" stroke-width="3"/><circle cx="27" cy="24" r="9" fill="none" stroke="#B5F7FF" stroke-width="3"/><circle cx="38" cy="13" r="5" fill="none" stroke="#FFFFFF" stroke-width="2"/><circle cx="24" cy="20" r="2" fill="#fff" opacity=".8"/></svg>`;
         }
-        if (item.trail === 'stardust') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M12 34 15 28 18 34 24 37 18 40 15 46 12 40 6 37Z" fill="#FFD700"/><path d="M31 4 34 13 43 16 34 19 31 28 28 19 19 16 28 13Z" fill="#FFFFFF"/><circle cx="27" cy="34" r="3" fill="#B8A7FF"/><circle cx="40" cy="34" r="2" fill="#66CCFF"/></svg>`;
+        if (STARDUST_TRAILS.has(item.trail)) {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M12 34 15 28 18 34 24 37 18 40 15 46 12 40 6 37Z" fill="${bands[1] || '#FFD700'}"/><path d="M31 4 34 13 43 16 34 19 31 28 28 19 19 16 28 13Z" fill="${bands[0] || '#FFFFFF'}"/><circle cx="27" cy="34" r="3" fill="${bands[2] || '#B8A7FF'}"/><circle cx="40" cy="34" r="2" fill="${bands[3] || bands[1] || '#66CCFF'}"/></svg>`;
         }
-        if (item.trail === 'glitch') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M8 16 H23 V22 H16 V28 H33 V34 H20" fill="none" stroke="#00FFA3" stroke-width="5" stroke-linejoin="bevel"/><path d="M12 19 H27 V25 H20 V31 H37" fill="none" stroke="#DC1FFF" stroke-width="3" stroke-linejoin="bevel"/><rect x="30" y="10" width="9" height="5" fill="#fff"/><rect x="9" y="35" width="12" height="4" fill="#111"/></svg>`;
+        if (GLITCH_TRAILS.has(item.trail)) {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M8 16 H23 V22 H16 V28 H33 V34 H20" fill="none" stroke="${bands[0] || '#00FFA3'}" stroke-width="5" stroke-linejoin="bevel"/><path d="M12 19 H27 V25 H20 V31 H37" fill="none" stroke="${bands[1] || '#DC1FFF'}" stroke-width="3" stroke-linejoin="bevel"/><rect x="30" y="10" width="9" height="5" fill="${bands[3] || '#fff'}"/><rect x="9" y="35" width="12" height="4" fill="${bands[2] || '#111'}"/></svg>`;
         }
         if (item.trail === 'dragon') {
           return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M10 39 C14 21 25 30 27 9 C38 18 38 30 28 41 C24 34 18 34 10 39Z" fill="#FF2A00"/><path d="M18 38 C22 27 29 29 30 17 C36 26 33 35 24 42 C23 37 21 36 18 38Z" fill="#FFD166"/><path d="M28 10 C33 15 36 21 37 29" fill="none" stroke="#2A0600" stroke-width="3" stroke-linecap="round"/></svg>`;
@@ -12899,7 +13217,7 @@
         ball: 'Bet Ball cosmetic',
         trail: 'Shared trail cosmetic',
         cue: 'Pool cue-stick cosmetic',
-        cue_ball: 'Pool cue-ball cosmetic',
+        cue_ball: 'Shared ball cosmetic',
         felt: 'Unified Pool/Roulette felt',
         utility: 'Arcade consumable',
         idler_utility: 'Idler utility'
@@ -12909,7 +13227,7 @@
     function inventoryItemDescriptor(item) {
       return {
         ball: 'Bet Ball slot',
-        cue_ball: 'Pool cue ball slot',
+        cue_ball: 'Shared ball slot',
         trail: 'Shared Pachinko/Pool trail',
         cue: 'Pool cue slot',
         felt: 'Pool/Roulette felt slot',
@@ -12921,7 +13239,7 @@
     function inventoryClassName(item) {
       return {
         ball: 'Bet Ball',
-        cue_ball: 'Cue Ball',
+        cue_ball: 'Shared Ball',
         trail: 'Trail',
         cue: 'Pool Cue',
         felt: 'Table Felt',
@@ -12960,7 +13278,7 @@
     function inventoryDisplayName(item = {}) {
       let name = String(item.name || 'Item').trim();
       if (item.type === 'ball') name = name.replace(/^Pool\s+/i, '');
-      ['Pool Cue Ball', 'Cue Ball', 'Pool Cue', 'Bet Ball', 'Table Felt', 'Ball', 'Trail', 'Felt'].forEach(suffix => {
+      ['Pool Cue', 'Bet Ball', 'Table Felt', 'Ball', 'Trail', 'Felt'].forEach(suffix => {
         const safeSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         name = name.replace(new RegExp(`\\s+${safeSuffix}$`, 'i'), '').trim();
       });
@@ -13076,17 +13394,18 @@
       const equippedFeltColor = safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#176B3A');
       const previewWood = item.type === 'felt' ? poolFeltWoodById(item.id) : poolFeltWoodById(getEquippedFeltId());
       const stageVars = `--preview-wood-a:${previewWood.a};--preview-wood-b:${previewWood.b}`;
-      let stage = `<div class="inventory-inspect-stage">${renderBallPreview(item, entry)}</div>`;
+      const previewZap = '<span class="inventory-preview-zap" aria-hidden="true">&#9889;</span>';
+      let stage = `<div class="inventory-inspect-stage">${previewZap}${renderBallPreview(item, entry)}</div>`;
       if (item.type === 'ball' || item.type === 'cue_ball') {
-        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${renderBallPreview(item, entry)}</div>`;
       } else if (item.type === 'trail') {
-        stage = `<div class="inventory-inspect-stage trail-stage trail-${escapeHtml(item.trail || 'smoke')}" style="--preview-felt:${equippedFeltColor};${stageVars}">${trailPreviewMarkup(item.trail || 'smoke', item)}</div>`;
+        stage = `<div class="inventory-inspect-stage trail-stage trail-${escapeHtml(item.trail || 'smoke')}" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${trailPreviewMarkup(item.trail || 'smoke', item)}</div>`;
       } else if (item.type === 'cue') {
-        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor};${stageVars}"></div>`;
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}</div>`;
       } else if (item.type === 'felt') {
-        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)};${stageVars}"></div>`;
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)};${stageVars}">${previewZap}</div>`;
       } else if (item.type === 'utility' || item.type === 'idler_utility') {
-        stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       return `<div class="inventory-hover-preview">
@@ -13678,7 +13997,7 @@
         </div>`;
         loadoutGrid.innerHTML = [
           loadoutCard('Bet Ball', ballItem),
-          loadoutCard('Pool Cue Ball', cueBallItem),
+          loadoutCard('Shared Ball', cueBallItem),
           loadoutCard('Shared Trail', trailItem),
           loadoutCard('Pool Cue', cueItem),
           loadoutCard('Pool/Roulette Felt', feltItem)
@@ -13700,8 +14019,8 @@
           : betEquipped || poolEquipped;
         const wearClass = item.locked ? 'default' : consumableType ? 'none' : entry.wearClass || 'vintage';
         const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
-        const repairable = entry.status === 'active' && isStandardWearQuality(entry.quality) && wearClass === 'wear' && wearFloat >= 1;
-        const broken = repairable;
+        const repairable = entry.status === 'active' && isStandardWearQuality(entry.quality) && wearClass === 'wear' && wearFloat > 0;
+        const broken = repairable && wearFloat >= 1;
         const condition = item.type === 'scratcher' ? 'Unopened'
           : item.type === 'lottery_ticket' ? 'Ticket'
           : (item.type === 'utility' || item.type === 'idler_utility') ? 'Consumable'
@@ -13714,11 +14033,11 @@
         const utilityUse = item.type === 'utility' && item.profileUtility === true
           ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}">Use</button>`
           : item.type === 'scratcher'
-            ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Open</button>`
+            ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Scratch</button>`
           : item.type === 'idler_utility'
             ? `<button type="button" class="omerta-btn" data-use-idler-utility="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use</button>`
           : item.id === 'repairKit'
-            ? '<div class="item-meta">Use repair kits from a broken item.</div>'
+            ? '<button type="button" class="omerta-btn" data-combine-repair-kit>Combine With</button>'
             : '';
         const tradeEligible = entry.instanceId && entry.status === 'active' && !item.locked && !consumableType && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableQty > 0;
         const tradeSelected = tradeUpSelection.has(entry.instanceId);
@@ -13740,7 +14059,7 @@
               ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Trade Up' : 'Trade Up Contract'}</button>` : ''}
               ${!item.locked && item.type !== 'utility' && item.type !== 'lottery_ticket' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
               ${feltPreviewActions}
-              ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item)}</button>` : ''}
+              ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item, wearFloat)}</button>` : ''}
               ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use Kit (${repairKitCount})</button>` : ''}
             </div>
           </div>`;
@@ -13775,6 +14094,7 @@
       }));
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
+      grid.querySelectorAll('[data-combine-repair-kit]').forEach(btn => btn.addEventListener('click', () => openRepairKitCombine()));
       grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
       grid.querySelectorAll('[data-use-idler-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-use-idler-utility'), btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
@@ -13784,26 +14104,192 @@
       renderPoolTable();
     }
 
-    function showScratcherReveal(item, data = {}) {
-      document.querySelector('.scratcher-modal')?.remove();
+    function scratcherPrizeText(data = {}) {
       const prize = data.prize || {};
-      const prizeText = prize.type === 'coins'
+      return prize.type === 'coins'
         ? `Won ${Number(prize.amount || 0).toFixed(3)} coins`
         : prize.type === 'item'
           ? `Won ${getCatalogItem(prize.itemId).name}`
           : 'No prize this time';
+    }
+
+    function scratcherGridHtml(symbols = null) {
+      const cells = Array.isArray(symbols) && symbols.length
+        ? symbols.slice(0, 9)
+        : Array.from({ length: 9 }, () => '?');
+      return cells.map(symbol => `<div class="scratcher-cell ${symbols ? '' : 'hidden-result'}">${escapeHtml(symbol)}</div>`).join('');
+    }
+
+    function drawScratcherFilm(canvas, item) {
+      if (!canvas) return;
+      const grid = canvas.parentElement?.querySelector('.scratcher-grid');
+      const rect = grid?.getBoundingClientRect();
+      if (!rect?.width || !rect?.height) return;
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      canvas.style.height = `${rect.height}px`;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const gradient = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+      gradient.addColorStop(0, '#7D8793');
+      gradient.addColorStop(0.35, '#EEF3F7');
+      gradient.addColorStop(0.68, '#A7B2BF');
+      gradient.addColorStop(1, item.color || '#D00000');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, rect.width, rect.height);
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      for (let x = -rect.height; x < rect.width + rect.height; x += 18) {
+        ctx.beginPath();
+        ctx.moveTo(x, rect.height);
+        ctx.lineTo(x + rect.height, 0);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,.38)';
+      ctx.font = '900 22px Questrial, Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SCRATCH', rect.width / 2, rect.height / 2);
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.font = '900 13px Questrial, Arial';
+      ctx.fillText(item.symbol || '\u{1F39F}', rect.width / 2, rect.height / 2 + 26);
+    }
+
+    function scratchFilmProgress(canvas) {
+      const ctx = canvas.getContext('2d');
+      const { width, height } = canvas;
+      if (!width || !height) return 0;
+      const data = ctx.getImageData(0, 0, width, height).data;
+      let clear = 0;
+      let total = 0;
+      for (let i = 3; i < data.length; i += 32) {
+        total += 1;
+        if (data[i] < 40) clear += 1;
+      }
+      return total ? clear / total : 0;
+    }
+
+    function scratchPoint(canvas, event) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / Math.max(1, rect.width);
+      const scaleY = canvas.height / Math.max(1, rect.height);
+      return {
+        x: (event.clientX - rect.left) * scaleX,
+        y: (event.clientY - rect.top) * scaleY
+      };
+    }
+
+    function scratchAt(canvas, event, previousPoint = null) {
+      const point = scratchPoint(canvas, event);
+      const ctx = canvas.getContext('2d');
+      const radius = Math.max(22, canvas.width / 12);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = radius * 2;
+      ctx.beginPath();
+      if (previousPoint) {
+        ctx.moveTo(previousPoint.x, previousPoint.y);
+        ctx.lineTo(point.x, point.y);
+        ctx.stroke();
+      } else {
+        ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return point;
+    }
+
+    function showScratcherReveal(item, instanceId = null) {
+      document.querySelector('.scratcher-modal')?.remove();
       const modal = document.createElement('div');
       modal.className = 'scratcher-modal';
       modal.innerHTML = `<div class="scratcher-card">
         <div class="shop-section-title">${escapeHtml(item.name)}</div>
-        <div class="item-meta">${escapeHtml(prizeText)}</div>
-        <div class="scratcher-grid">${(data.symbols || []).slice(0, 9).map(symbol => `<div class="scratcher-cell">${escapeHtml(symbol)}</div>`).join('')}</div>
+        <div class="scratcher-prize" data-scratcher-prize>Scratch to reveal. Ticket resolves after the film is cleared.</div>
+        <div class="scratcher-play">
+          <div class="scratcher-grid" data-scratcher-grid>${scratcherGridHtml()}</div>
+          <canvas class="scratcher-film" data-scratcher-film aria-label="Scratch film"></canvas>
+        </div>
         <button type="button" class="omerta-btn" data-close-scratcher>Close</button>
       </div>`;
+      const reveal = async () => {
+        if (modal.dataset.resolving === 'true' || modal.dataset.resolved === 'true') return;
+        modal.dataset.resolving = 'true';
+        const status = modal.querySelector('[data-scratcher-prize]');
+        const grid = modal.querySelector('[data-scratcher-grid]');
+        const film = modal.querySelector('[data-scratcher-film]');
+        if (status) status.textContent = 'Checking ticket...';
+        try {
+          const res = await fetch(`${API_BASE}/api/inventory/use`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+            body: JSON.stringify({ itemId: item.id, instanceId: instanceId || null })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Scratcher failed');
+          modal.dataset.resolved = 'true';
+          if (Number.isFinite(Number(data.new_balance))) {
+            setPachinkoBalance(Number(data.new_balance));
+            if (currentUser) currentUser.balance = Number(data.new_balance);
+          }
+          if (grid) grid.innerHTML = scratcherGridHtml(data.symbols || []);
+          if (status) {
+            status.textContent = scratcherPrizeText(data);
+            status.classList.toggle('win', !!data.won);
+            status.classList.toggle('loss', !data.won);
+          }
+          film?.classList.add('revealed');
+          await refreshServerInventory({ force: true });
+          renderAuction();
+          const prize = data.prize || {};
+          if (prize.type === 'coins') showToast(`${item.name}: won ${Number(prize.amount || 0).toFixed(3)} coins.`, 'success');
+          else if (prize.type === 'item') showToast(`${item.name}: won ${getCatalogItem(prize.itemId).name}.`, 'success');
+          else showToast(`${item.name}: no prize this time.`, 'warning');
+        } catch (err) {
+          modal.dataset.resolving = 'false';
+          if (status) {
+            status.textContent = err.message || 'Could not open scratcher.';
+            status.classList.add('loss');
+          }
+          showToast(err.message || 'Could not open scratcher.', 'warning');
+        }
+      };
+      modal.addEventListener('pointerdown', event => {
+        const film = event.target.closest('[data-scratcher-film]');
+        if (!film || modal.dataset.resolved === 'true') return;
+        event.preventDefault();
+        film.setPointerCapture?.(event.pointerId);
+        modal.dataset.scratching = 'true';
+        film._scratchPoint = scratchAt(film, event);
+        if (scratchFilmProgress(film) > 0.55) reveal();
+      });
+      modal.addEventListener('pointermove', event => {
+        const film = event.target.closest('[data-scratcher-film]');
+        if (!film || modal.dataset.scratching !== 'true' || modal.dataset.resolved === 'true') return;
+        event.preventDefault();
+        film._scratchPoint = scratchAt(film, event, film._scratchPoint || null);
+        if (scratchFilmProgress(film) > 0.55) reveal();
+      });
+      modal.addEventListener('pointerup', event => {
+        modal.dataset.scratching = 'false';
+        const film = event.target.closest('[data-scratcher-film]');
+        if (film) film._scratchPoint = null;
+      });
+      modal.addEventListener('pointercancel', event => {
+        modal.dataset.scratching = 'false';
+        const film = event.target.closest('[data-scratcher-film]');
+        if (film) film._scratchPoint = null;
+      });
       modal.addEventListener('click', event => {
         if (event.target === modal || event.target.closest('[data-close-scratcher]')) modal.remove();
       });
       document.body.appendChild(modal);
+      requestAnimationFrame(() => drawScratcherFilm(modal.querySelector('[data-scratcher-film]'), item));
     }
 
     async function openInventoryScratcher(itemId, instanceId = null) {
@@ -13812,29 +14298,7 @@
       if (liveSession) return showToast(`${liveSession.label} is live. Open scratchers after it finishes.`, 'warning');
       const item = getCatalogItem(itemId);
       if (item.type !== 'scratcher') return showToast('That item is not a scratcher.', 'warning');
-      if (!confirm(`${item.name} will be consumed when opened. Continue?`)) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/inventory/use`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ itemId, instanceId: instanceId || null })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Scratcher failed');
-        if (Number.isFinite(Number(data.new_balance))) {
-          setPachinkoBalance(Number(data.new_balance));
-          if (currentUser) currentUser.balance = Number(data.new_balance);
-        }
-        await refreshServerInventory({ force: true });
-        renderAuction();
-        showScratcherReveal(item, data);
-        const prize = data.prize || {};
-        if (prize.type === 'coins') showToast(`${item.name}: won ${Number(prize.amount || 0).toFixed(3)} coins.`, 'success');
-        else if (prize.type === 'item') showToast(`${item.name}: won ${getCatalogItem(prize.itemId).name}.`, 'success');
-        else showToast(`${item.name}: no prize this time.`, 'warning');
-      } catch (err) {
-        showToast(err.message || 'Could not open scratcher.', 'warning');
-      }
+      showScratcherReveal(item, instanceId);
     }
 
     async function useInventoryUtility(itemId) {
@@ -13907,6 +14371,66 @@
       }
     }
 
+    function repairKitCompatibleTargets() {
+      return getLocalInventory()
+        .map(entry => {
+          const item = getCatalogItem(entry.id);
+          const wearClass = item.locked ? 'default' : (entry.wearClass || 'vintage');
+          const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
+          const compatible = entry.status === 'active'
+            && !item.locked
+            && isStandardWearQuality(entry.quality)
+            && wearClass === 'wear'
+            && wearFloat > 0
+            && !['utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type);
+          return compatible ? { entry, item, wearFloat } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.wearFloat - a.wearFloat || a.item.name.localeCompare(b.item.name));
+    }
+
+    function openRepairKitCombine() {
+      if (!requireSignedIn('Repair Kits')) return;
+      const liveSession = getActiveArcadeSession();
+      if (liveSession) return showToast(`${liveSession.label} is live. Repair equipment after it finishes.`, 'warning');
+      if (ownedQuantity('repairKit') <= 0) return showToast('No Repair Kits available.', 'warning');
+      const targets = repairKitCompatibleTargets();
+      if (!targets.length) return showToast('No damaged compatible items to repair.', 'warning');
+      document.querySelector('.repair-kit-modal')?.remove();
+      const modal = document.createElement('div');
+      modal.className = 'scratcher-modal repair-kit-modal';
+      modal.innerHTML = `<div class="repair-kit-card">
+        <div class="shop-section-title">Repair Kit</div>
+        <div class="item-meta">Combine with a damaged standard item.</div>
+        <div class="repair-kit-list">
+          ${targets.map(({ entry, item, wearFloat }) => {
+            const condition = itemConditionLabel(wearFloat, entry.wearClass, entry.repairCount, entry.quality);
+            return `<button type="button" class="repair-kit-target" data-repair-kit-target="${escapeHtml(entry.instanceId || '')}" data-item-id="${escapeHtml(item.id)}">
+              ${renderBallPreview(item, entry)}
+              <span>
+                <span class="item-name-small">${escapeHtml(item.name)}</span>
+                <span class="item-meta">${inventoryConditionLineHtml(condition, entry.wearClass, wearFloat, entry)}</span>
+              </span>
+              <span class="repair-kit-target-cost">Use Kit</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="omerta-btn" data-close-repair-kit>Close</button>
+      </div>`;
+      modal.addEventListener('click', event => {
+        const target = event.target.closest('[data-repair-kit-target]');
+        if (target) {
+          const itemId = target.getAttribute('data-item-id');
+          const instanceId = target.getAttribute('data-repair-kit-target');
+          modal.remove();
+          repairInventoryItem(itemId, true, instanceId);
+          return;
+        }
+        if (event.target === modal || event.target.closest('[data-close-repair-kit]')) modal.remove();
+      });
+      document.body.appendChild(modal);
+    }
+
     async function repairInventoryItem(itemId, useKit, instanceId = null) {
       if (!requireSignedIn('Inventory repairs')) return;
       const liveSession = getActiveArcadeSession();
@@ -13923,10 +14447,10 @@
       if (!isStandardWearQuality(target.quality) || wearClass !== 'wear') {
         return showToast('Genuine, Vintage, default, and no-wear items are unbreakable and cannot consume Repair Kits.', 'warning');
       }
-      if (wearFloat < 1) return showToast('Items can only be repaired after they are Broken.', 'warning');
+      if (wearFloat <= 0) return showToast('That item is already Factory New.', 'warning');
       const message = useKit
         ? `Use 1 Repair Kit to repair ${item.name}? This consumes the kit.`
-        : `Repair ${item.name} for ${estimatedRepairCost(item)} coins?`;
+        : `Repair ${item.name} for ${estimatedRepairCost(item, wearFloat)} coins?`;
       if (!confirm(message)) return;
       try {
         const res = await fetch(`${API_BASE}/api/inventory/repair`, {
@@ -14968,9 +15492,10 @@
         currentUser = null;
         updateSteamUI();
         updateProfileUI();
-        updateStatusBar();
-        refreshAuthLockedTabs();
-        return;
+      updateStatusBar();
+      refreshAuthLockedTabs();
+      refreshCommunityChatControls();
+      return;
       }
 
       let signedInUser = null;
@@ -15035,6 +15560,11 @@
       updateProfileUI();
       updateStatusBar();
       refreshAuthLockedTabs();
+      refreshCommunityChatControls();
+      if (currentUser && !chatWrapper?.classList.contains('collapsed')) {
+        loadCommunityChatEmotes(false);
+        if (communityChatSocket?.readyState === WebSocket.OPEN) communityChatSocket.send(JSON.stringify({ type: 'auth', token: getSessionToken() }));
+      }
       renderChasterIntegration();
     }
 
@@ -15056,6 +15586,7 @@
       updateProfileUI();
       updateStatusBar();
       refreshAuthLockedTabs();
+      refreshCommunityChatControls();
       renderChasterIntegration();
     }
 
@@ -15590,11 +16121,9 @@
       const seasonScore = Number(player.season_score) || seasonLeaderboardScore(player);
       const rowClass = options.rowClass || 'player-item';
       const dataAttr = options.dataAttr || 'data-player-index';
-      const ballItem = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
       const uid = Number(player.uid) || idx + 1;
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
         <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
-        <span class="player-equipped-ball">${renderBallPreview(ballItem)}</span>
         <span class="player-name">
           <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
           ${leaderboardStatsHtml(player)}
@@ -15744,7 +16273,7 @@
         ['Bet Ball', loadout.ball_item_id || loadout.ball || 'clash'],
         ['Trail', loadout.trail_item_id || loadout.trail || 'none'],
         ['Pool Cue', loadout.cue_item_id || loadout.cue || 'defaultCue'],
-        ['Pool Cue Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall'],
+        ['Shared Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall'],
         ['Pool/Roulette Felt', loadout.felt_item_id || loadout.felt || 'greenFelt']
       ].filter(([, id]) => id && id !== 'none');
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id]) => {
@@ -16955,18 +17484,235 @@
 
     const chatWrapper = document.getElementById('chatWrapper');
     const chatHeader = document.getElementById('chatHeader');
+    const chatMessagesEl = document.getElementById('communityChatMessages');
+    const chatEmotesEl = document.getElementById('communityChatEmotes');
+    const chatInputEl = document.getElementById('communityChatInput');
+    const chatSendBtn = document.getElementById('communityChatSend');
+    let communityChatSocket = null;
+    let communityChatReconnectTimer = null;
+    let communityChatLoaded = false;
+    let communityChatEmotes = [];
+
+    function normalizeChatEmoteName(value) {
+      return String(value || '').trim().replace(/^:+|:+$/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+    }
+
+    function getCommunityWsUrl() {
+      try {
+        const api = new URL(API_BASE);
+        api.protocol = api.protocol === 'https:' ? 'wss:' : 'ws:';
+        api.pathname = '/';
+        api.search = '';
+        api.hash = '';
+        return api.toString();
+      } catch (e) {
+        return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+      }
+    }
+
+    function chatFallbackAvatar() {
+      return 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
+    }
+
+    function renderChatBody(body, emotes = []) {
+      const map = new Map((emotes || []).map(emote => [normalizeChatEmoteName(emote.name), emote]));
+      return escapeHtml(body || '').replace(/:([a-zA-Z0-9_]{1,40}):/g, (match, name) => {
+        const emote = map.get(normalizeChatEmoteName(name));
+        if (!emote?.iconUrl) return match;
+        return `<img class="chat-emote-img" src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || match)}" title="${escapeHtml(emote.code || match)}" loading="lazy">`;
+      });
+    }
+
+    function communityChatMessageHtml(message) {
+      const user = message.user || {};
+      const displayName = user.username || 'Steam User';
+      const when = message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      const profileTarget = user.profileUsername || user.steamId || '';
+      return `<div class="chat-message" data-chat-id="${escapeHtml(message.id)}">
+        <button type="button" class="chat-avatar-button" data-chat-profile="${escapeHtml(profileTarget)}" title="${escapeHtml(displayName)}">
+          <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
+        </button>
+        <div class="chat-line">
+          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span></div>
+          <div class="chat-body">${renderChatBody(message.body, message.emotes)}</div>
+        </div>
+      </div>`;
+    }
+
+    function bindCommunityChatProfiles(root = chatMessagesEl) {
+      root?.querySelectorAll('[data-chat-profile]').forEach(button => {
+        if (button.dataset.boundChatProfile === '1') return;
+        button.dataset.boundChatProfile = '1';
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          const target = button.getAttribute('data-chat-profile');
+          if (target) openPublicProfileByUsername(target);
+        });
+      });
+    }
+
+    function renderCommunityChatMessages(messages = []) {
+      if (!chatMessagesEl) return;
+      if (!Array.isArray(messages) || !messages.length) {
+        chatMessagesEl.innerHTML = '<div class="chat-empty">No messages yet.</div>';
+        return;
+      }
+      chatMessagesEl.innerHTML = messages.map(communityChatMessageHtml).join('');
+      bindCommunityChatProfiles();
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    function appendCommunityChatMessage(message) {
+      if (!chatMessagesEl || !message) return;
+      const existing = Array.from(chatMessagesEl.querySelectorAll('[data-chat-id]')).map(node => node.getAttribute('data-chat-id'));
+      if (existing.includes(String(message.id))) return;
+      if (chatMessagesEl.querySelector('.chat-empty')) chatMessagesEl.innerHTML = '';
+      chatMessagesEl.insertAdjacentHTML('beforeend', communityChatMessageHtml(message));
+      bindCommunityChatProfiles(chatMessagesEl.lastElementChild);
+      while (chatMessagesEl.querySelectorAll('.chat-message').length > 80) chatMessagesEl.querySelector('.chat-message')?.remove();
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    async function loadCommunityChatHistory() {
+      if (!chatMessagesEl) return;
+      chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/history?limit=80`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Chat unavailable');
+        renderCommunityChatMessages(data.messages || []);
+        communityChatLoaded = true;
+      } catch (err) {
+        chatMessagesEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'Chat unavailable.')}</div>`;
+      }
+    }
+
+    function renderCommunityChatEmotes() {
+      if (!chatEmotesEl) return;
+      if (!currentUser || !getSessionToken()) {
+        chatEmotesEl.innerHTML = '<span class="chat-empty">Sign in for Steam emotes.</span>';
+        return;
+      }
+      if (!communityChatEmotes.length) {
+        chatEmotesEl.innerHTML = '<button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Sync Steam emotes">↻</button>';
+        document.getElementById('refreshChatEmotesBtn')?.addEventListener('click', () => loadCommunityChatEmotes(true));
+        return;
+      }
+      chatEmotesEl.innerHTML = communityChatEmotes.slice(0, 48).map(emote => `
+        <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)} x${Number(emote.count || 0)}">
+          <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
+        </button>
+      `).join('');
+      chatEmotesEl.querySelectorAll('[data-chat-emote]').forEach(button => {
+        button.addEventListener('click', () => {
+          const code = button.getAttribute('data-chat-emote') || '';
+          if (!chatInputEl || !code) return;
+          const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
+          chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
+          chatInputEl.focus();
+        });
+      });
+    }
+
+    async function loadCommunityChatEmotes(refresh = false) {
+      if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/emotes${refresh ? '?refresh=true' : ''}`, {
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
+        communityChatEmotes = Array.isArray(data.emotes) ? data.emotes : [];
+      } catch (err) {
+        if (refresh) showToast(err.message || 'Could not sync Steam emotes.', 'warning');
+      }
+      renderCommunityChatEmotes();
+    }
+
+    function sendCommunityChatSocket(message) {
+      if (!communityChatSocket || communityChatSocket.readyState !== WebSocket.OPEN) return false;
+      communityChatSocket.send(JSON.stringify(message));
+      return true;
+    }
+
+    function connectCommunityChat() {
+      if (communityChatSocket && (communityChatSocket.readyState === WebSocket.OPEN || communityChatSocket.readyState === WebSocket.CONNECTING)) return;
+      if (!('WebSocket' in window)) return;
+      try {
+        communityChatSocket = new WebSocket(getCommunityWsUrl());
+      } catch (e) {
+        return;
+      }
+      communityChatSocket.addEventListener('open', () => {
+        const token = getSessionToken();
+        if (token) sendCommunityChatSocket({ type: 'auth', token });
+        sendCommunityChatSocket({ type: 'chat_join' });
+      });
+      communityChatSocket.addEventListener('message', event => {
+        let data;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        if (data.type === 'chat_history') renderCommunityChatMessages(data.messages || []);
+        if (data.type === 'chat_message') appendCommunityChatMessage(data.message);
+        if (data.type === 'chat_error') showToast(data.error || 'Chat error.', 'warning');
+      });
+      communityChatSocket.addEventListener('close', () => {
+        communityChatSocket = null;
+        if (!chatWrapper || chatWrapper.classList.contains('collapsed')) return;
+        if (!communityChatReconnectTimer) {
+          communityChatReconnectTimer = setTimeout(() => {
+            communityChatReconnectTimer = null;
+            connectCommunityChat();
+          }, 4000);
+        }
+      });
+    }
+
+    async function sendCommunityChatMessage() {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to chat.', 'warning');
+      const body = (chatInputEl?.value || '').trim();
+      if (!body) return;
+      if (body.length > 300) return showToast('Message is too long.', 'warning');
+      if (sendCommunityChatSocket({ type: 'chat_message', body })) {
+        chatInputEl.value = '';
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Message failed');
+        appendCommunityChatMessage(data.message);
+        chatInputEl.value = '';
+      } catch (err) {
+        showToast(err.message || 'Message failed.', 'warning');
+      }
+    }
+
+    function refreshCommunityChatControls() {
+      if (chatInputEl) {
+        chatInputEl.disabled = !currentUser;
+        chatInputEl.placeholder = currentUser ? 'Message the lobby...' : 'Sign in to chat...';
+      }
+      if (chatSendBtn) chatSendBtn.disabled = !currentUser;
+      renderCommunityChatEmotes();
+    }
+
     if (chatWrapper && chatHeader) {
       chatWrapper.classList.add('collapsed');
       chatHeader.setAttribute('role', 'button');
       chatHeader.setAttribute('tabindex', '0');
-      chatHeader.setAttribute('aria-controls', 'communityChatFrame');
+      chatHeader.setAttribute('aria-controls', 'communityChatPanel');
       chatHeader.setAttribute('aria-expanded', 'false');
 
       const loadCommunityChat = () => {
-        const frame = document.getElementById('communityChatFrame');
-        if (!frame || frame.dataset.loaded === 'true') return;
-        frame.src = frame.dataset.src;
-        frame.dataset.loaded = 'true';
+        if (!communityChatLoaded) loadCommunityChatHistory();
+        loadCommunityChatEmotes(false);
+        refreshCommunityChatControls();
+        connectCommunityChat();
       };
 
       const toggleChat = () => {
@@ -16987,6 +17733,13 @@
         toggleChat();
       });
     }
+    chatSendBtn?.addEventListener('click', sendCommunityChatMessage);
+    chatInputEl?.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      event.preventDefault();
+      sendCommunityChatMessage();
+    });
+    refreshCommunityChatControls();
 
     let audioEnabled = true;
     let audioContext = null;
@@ -18319,6 +19072,7 @@
         zap: ['#FFD700', '#FFFFFF', '#FF3300'],
         goldZap: ['#FFD700', '#FFAA00', '#FFFFFF'],
         smoke: ['#888888', '#555555', '#BBBBBB'],
+        chalkDust: ['#D7E6ED', '#AFC7D6', '#FFFFFF', '#7895A5'],
         rainbow: ['#E40303', '#FF8C00', '#FFED00', '#008026', '#24408E', '#732982'],
         trans: ['#5BCEFA', '#F5A9B8', '#FFFFFF', '#F5A9B8', '#5BCEFA'],
         nonbinary: ['#FCF434', '#FFFFFF', '#9C59D1', '#2C2C2C'],
@@ -18330,11 +19084,17 @@
         genderfluid: ['#FF75A2', '#FFFFFF', '#BE18D6', '#000000', '#333EBD'],
         agender: ['#000000', '#B9B9B9', '#FFFFFF', '#B8F483', '#FFFFFF', '#B9B9B9', '#000000'],
         intersex: ['#FFD800', '#7902AA', '#FFD800'],
-        femboy: ['#5BCEFA', '#F5A9B8', '#FFFFFF', '#F5A9B8', '#5BCEFA'],
+        femboy: ['#D261A5', '#E4AFCD', '#FEFEFE', '#58CEF8', '#FEFEFE', '#E4AFCD', '#D261A5'],
         beam: ['#66CCFF', '#FFFFFF', '#FF66CC'],
+        ionBeam: ['#38BDF8', '#E0F7FF', '#0EA5E9'],
+        xeniumBeam: ['#FF9632', '#FFF1B8', '#FF3D00'],
         stardust: ['#FFFFFF', '#FFD700', '#B8A7FF', '#66CCFF'],
+        comet: ['#FFF7C8', '#F6C453', '#60A5FA', '#FB923C'],
+        ember: ['#FFF1A8', '#F97316', '#DC2626', '#7F1D1D'],
+        twilightDust: ['#F5D0FE', '#D946EF', '#7C3AED', '#2E1065'],
         bubble: ['#79E7FF', '#FFFFFF', '#B5F7FF'],
         glitch: ['#00FFA3', '#DC1FFF', '#111111', '#FFFFFF'],
+        voidGlitch: ['#581C87', '#A855F7', '#050008', '#E9D5FF'],
         dragon: ['#FF2A00', '#FF7A18', '#FFD166', '#2A0600'],
         freaky: ['#64FF64', '#FF4DFF', '#111111', '#DFFF6A'],
         prism: ['#FFFFFF', '#7DD3FC', '#E879F9', '#FDE68A', '#34D399'],
@@ -18343,6 +19103,16 @@
         polysexual: ['#F61CB9', '#07D569', '#1C92F6'],
         bigender: ['#C479A2', '#EDA5CD', '#D6C7E8', '#FFFFFF', '#6D82D1']
       }[trail] || ['#FFD700', '#FFFFFF'];
+    }
+
+    function trailColorAlpha(color, alpha) {
+      const match = /^#?([0-9a-f]{6})$/i.exec(String(color || ''));
+      if (!match) return color || `rgba(255, 215, 0, ${alpha})`;
+      const hex = match[1];
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
 
     function trailPointAlpha(point, fallback = 1) {
@@ -18376,33 +19146,39 @@
         ctx.restore();
         return;
       }
-      const nonPride = ['zap', 'goldZap', 'smoke', 'beam', 'stardust', 'bubble', 'glitch', 'dragon', 'freaky', 'prism'];
+      const nonPride = ['zap', 'goldZap', 'bubble', 'dragon', 'freaky', 'prism'];
+      SMOKE_TRAILS.forEach(name => nonPride.push(name));
+      BEAM_TRAILS.forEach(name => nonPride.push(name));
+      GLITCH_TRAILS.forEach(name => nonPride.push(name));
+      STARDUST_TRAILS.forEach(name => nonPride.push(name));
       if (!nonPride.includes(trailName)) {
         drawRibbonTrail(ctx, ball.trail, colors);
         return;
       }
-      if (trailName === 'beam' || trailName === 'glitch' || trailName === 'prism') {
+      if (BEAM_TRAILS.has(trailName) || GLITCH_TRAILS.has(trailName) || trailName === 'prism') {
+        const isPrism = trailName === 'prism';
+        const isGlitch = GLITCH_TRAILS.has(trailName);
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         for (let pass = 0; pass < 3; pass++) {
           ctx.beginPath();
           ball.trail.forEach((pos, idx) => {
-            const jitter = trailName === 'glitch' && idx % 2 ? 4 : trailName === 'prism' ? Math.sin(idx * 1.7) * 2 : 0;
+            const jitter = isGlitch && idx % 2 ? 4 : isPrism ? Math.sin(idx * 1.7) * 2 : 0;
             if (idx === 0) ctx.moveTo(pos.x + jitter, pos.y - jitter);
             else ctx.lineTo(pos.x + jitter, pos.y - jitter);
           });
-          ctx.strokeStyle = trailName === 'prism'
+          ctx.strokeStyle = isPrism
             ? (pass === 2 ? 'rgba(255,255,255,0.95)' : pass ? 'rgba(232,121,249,0.82)' : 'rgba(125,211,252,0.42)')
-            : trailName === 'glitch'
-            ? (pass === 2 ? 'rgba(255,255,255,0.98)' : pass ? 'rgba(220,31,255,0.95)' : 'rgba(0,255,163,0.78)')
-            : (pass === 2 ? 'rgba(255,255,255,0.98)' : pass ? 'rgba(102,204,255,0.95)' : 'rgba(102,204,255,0.72)');
-          ctx.lineWidth = trailName === 'prism' ? (pass === 2 ? 2.8 : pass ? 8 : 24) : (pass === 2 ? 3.2 : pass ? 6 : 18);
-          ctx.shadowColor = trailName === 'prism' ? 'rgba(232,121,249,0.72)' : trailName === 'glitch' ? 'rgba(220,31,255,0.75)' : 'rgba(102,204,255,0.82)';
+            : isGlitch
+            ? (pass === 2 ? trailColorAlpha(colors[3] || '#FFFFFF', 0.98) : pass ? trailColorAlpha(colors[1] || '#DC1FFF', 0.95) : trailColorAlpha(colors[0] || '#00FFA3', 0.78))
+            : (pass === 2 ? trailColorAlpha(colors[1] || '#FFFFFF', 0.98) : pass ? trailColorAlpha(colors[0] || '#66CCFF', 0.95) : trailColorAlpha(colors[0] || '#66CCFF', 0.72));
+          ctx.lineWidth = isPrism ? (pass === 2 ? 2.8 : pass ? 8 : 24) : (pass === 2 ? 3.2 : pass ? 6 : 18);
+          ctx.shadowColor = isPrism ? 'rgba(232,121,249,0.72)' : isGlitch ? trailColorAlpha(colors[1] || '#DC1FFF', 0.75) : trailColorAlpha(colors[0] || '#66CCFF', 0.82);
           ctx.shadowBlur = pass ? 8 : 16;
           ctx.stroke();
         }
-        if (trailName === 'prism') {
+        if (isPrism) {
           ball.trail.forEach((pos, idx) => {
             if (idx % 3) return;
             ctx.save();
@@ -18442,10 +19218,10 @@
           ctx.lineTo(pos.x - 2 * alpha, pos.y);
           ctx.lineTo(pos.x + 8 * alpha, pos.y + 10 * alpha);
           ctx.stroke();
-        } else if (trailName === 'smoke') {
+        } else if (SMOKE_TRAILS.has(trailName)) {
           const drift = Math.sin(idx * 1.7 + Date.now() / 280) * 5;
           ctx.fillStyle = colors[idx % colors.length];
-          ctx.shadowColor = 'rgba(210,210,210,0.38)';
+          ctx.shadowColor = trailColorAlpha(colors[0] || '#D2D2D2', 0.38);
           ctx.shadowBlur = Math.max(3, 9 * alpha);
           ctx.beginPath();
           ctx.arc(pos.x + drift, pos.y, Math.max(3.5, ball.r * alpha * 1.25), 0, Math.PI * 2);
@@ -18489,11 +19265,11 @@
             ctx.arc(pos.x, pos.y, Math.max(1.5, ball.r * alpha * 0.28), 0, Math.PI * 2);
             ctx.fill();
           }
-        } else if (trailName === 'stardust') {
+        } else if (STARDUST_TRAILS.has(trailName)) {
           const spikes = 5;
           ctx.translate(pos.x, pos.y);
           ctx.rotate((Date.now() / 240 + idx) % Math.PI);
-          ctx.shadowColor = 'rgba(255,215,0,0.8)';
+          ctx.shadowColor = trailColorAlpha(colors[1] || '#FFD700', 0.8);
           ctx.shadowBlur = Math.max(4, 12 * alpha);
           ctx.beginPath();
           for (let s = 0; s < spikes * 2; s++) {
@@ -21979,11 +22755,6 @@
     const deleteConnectionsBtn = document.getElementById('deleteConnectionsBtn');
     const deleteSocialsBtn = document.getElementById('deleteSocialsBtn');
     const deleteAccountBtn = document.getElementById('deleteAccountBtn');
-    const linkCboxBtn = document.getElementById('linkCboxBtn');
-    const cboxLinkForm = document.getElementById('cboxLinkForm');
-    const verifyCboxBtn = document.getElementById('verifyCboxBtn');
-    const cboxUsername = document.getElementById('cboxUsername');
-    const cboxUserId = document.getElementById('cboxUserId');
 
     safeOn(themeToggle, 'click', () => {
       const nextTheme = userSettings.theme === 'light' ? 'dark' : 'light';
@@ -22093,37 +22864,6 @@
         gravatarRow.style.display = 'flex';
       } else {
         gravatarRow.style.display = 'none';
-      }
-    });
-
-    safeOn(linkCboxBtn, 'click', () => {
-      if (userSettings.cboxLinked) {
-        userSettings.cboxLinked = false;
-        userSettings.cboxUsername = '';
-        userSettings.cboxUserId = '';
-        persistUserSettings();
-        document.getElementById('cboxStatus').innerHTML = 'Not linked';
-        linkCboxBtn.textContent = 'Link Account';
-        cboxLinkForm.style.display = 'none';
-        if (currentUser) updateProfileUI();
-      } else {
-        cboxLinkForm.style.display = 'block';
-      }
-    });
-
-    safeOn(verifyCboxBtn, 'click', () => {
-      const username = cboxUsername.value.trim();
-      const userId = cboxUserId.value.trim();
-      if (username && userId) {
-        userSettings.cboxLinked = true;
-        userSettings.cboxUsername = username;
-        userSettings.cboxUserId = userId;
-        persistUserSettings();
-        document.getElementById('cboxStatus').innerHTML = `Linked as ${escapeHtml(username)}`;
-        linkCboxBtn.textContent = 'Unlink';
-        cboxLinkForm.style.display = 'none';
-        if (currentUser) updateProfileUI();
-        playSound('click');
       }
     });
 
@@ -22505,7 +23245,7 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .cbox-verify-btn, .danger-btn, .settings-save').forEach(el => {
+      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);

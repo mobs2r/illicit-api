@@ -599,6 +599,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['promo_code_redemptions', 'steam_id'],
   ['pachinko_scores', 'steam_id'],
   ['player_emotes', 'steam_id'],
+  ['chat_messages', 'steam_id'],
   ['active_effects', 'steam_id'],
   ['friends', 'steam_id'],
   ['friends', 'friend_steam_id'],
@@ -736,6 +737,27 @@ async function prepareAuthSchema() {
       synced_at timestamptz,
       sync_status text NOT NULL DEFAULT 'pending',
       updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS player_emotes (
+      steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      emote_name text NOT NULL,
+      count integer NOT NULL DEFAULT 0,
+      icon_url text,
+      market_hash_name text,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (steam_id, emote_name)
+    );
+    ALTER TABLE player_emotes
+      ADD COLUMN IF NOT EXISTS icon_url text,
+      ADD COLUMN IF NOT EXISTS market_hash_name text,
+      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id bigserial PRIMARY KEY,
+      steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+      body text NOT NULL,
+      emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      deleted_at timestamptz
     );
     CREATE TABLE IF NOT EXISTS auth_identities (
       provider text NOT NULL,
@@ -983,6 +1005,27 @@ async function ensureArcadeEconomyTables() {
         sync_status text NOT NULL DEFAULT 'pending',
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      CREATE TABLE IF NOT EXISTS player_emotes (
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        emote_name text NOT NULL,
+        count integer NOT NULL DEFAULT 0,
+        icon_url text,
+        market_hash_name text,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (steam_id, emote_name)
+      );
+      ALTER TABLE player_emotes
+        ADD COLUMN IF NOT EXISTS icon_url text,
+        ADD COLUMN IF NOT EXISTS market_hash_name text,
+        ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id bigserial PRIMARY KEY,
+        steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        body text NOT NULL,
+        emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        deleted_at timestamptz
+      );
       CREATE TABLE IF NOT EXISTS auth_identities (
         provider text NOT NULL,
         provider_user_id text NOT NULL,
@@ -1106,8 +1149,10 @@ async function ensureArcadeEconomyTables() {
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_uid ON players(uid) WHERE uid IS NOT NULL;
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug ON players(vanity_slug) WHERE vanity_slug IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_players_uid_public ON players(uid) WHERE hide_from_leaderboard = false;
-      CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST);
-      CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
+    CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST);
+    CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated ON player_emotes(steam_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_created ON chat_messages(created_at DESC) WHERE deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
       CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
       CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC);
@@ -1149,7 +1194,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS item_quality text NOT NULL DEFAULT 'vintage',
         ADD COLUMN IF NOT EXISTS paint_index integer NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS acquisition_season text NOT NULL DEFAULT 'Pre-Alpha Artifact';
+        ADD COLUMN IF NOT EXISTS acquisition_season text NOT NULL DEFAULT 'Pre-Alpha Artifact',
+        ADD COLUMN IF NOT EXISTS broken_at timestamptz;
       UPDATE user_inventory
       SET item_quality = CASE
             WHEN wear_class = 'default' THEN 'default'
@@ -1158,7 +1204,12 @@ async function ensureArcadeEconomyTables() {
             WHEN item_quality NOT IN ('standard', 'genuine', 'vintage') THEN 'standard'
             ELSE item_quality
           END,
-          acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END;
+          acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END,
+          broken_at = CASE
+            WHEN wear_class = 'wear' AND wear_float >= 1 AND item_quality IN ('standard', 'haunted_standard')
+              THEN COALESCE(broken_at, updated_at, now())
+            ELSE NULL
+          END;
       ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_quality_check;
       ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_quality_check
         CHECK (item_quality IN ('standard', 'genuine', 'vintage', 'default', 'haunted_standard', 'haunted_genuine', 'haunted_vintage'));
@@ -1450,10 +1501,10 @@ async function ensureArcadeEconomyTables() {
       DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
       INSERT INTO user_inventory
         (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
-         wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id, acquisition_season)
+         wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id, acquisition_season, broken_at)
       SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.updated_at,
              ui.wear_float, ui.wear_class, ui.acquisition_float, ui.repair_count,
-             ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.acquisition_season
+             ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.acquisition_season, ui.broken_at
       FROM user_inventory ui
       CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
       WHERE ui.quantity > 1;
@@ -1482,6 +1533,9 @@ async function ensureArcadeEconomyTables() {
       END $$;
       CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_instance_id ON user_inventory(instance_id);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
+      CREATE INDEX IF NOT EXISTS idx_user_inventory_broken_expiry
+        ON user_inventory(broken_at)
+        WHERE status = 'active' AND wear_class = 'wear' AND wear_float >= 1;
       CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account ON promo_code_redemptions(steam_id, redeemed_at DESC);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
@@ -1996,6 +2050,9 @@ const LOCKED_LAUNCH_GAMES = {
   cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true }
 };
 const publicCache = new Map();
+const CHAT_MAX_BODY_LENGTH = 300;
+const CHAT_HISTORY_LIMIT = 80;
+const CHAT_EMOTE_LIMIT = 120;
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
 const ARCADE_CATALOG = [
@@ -2131,6 +2188,11 @@ const ARCADE_CATALOG = [
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
+const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
+const ECONOMY_INVENTORY_ITEM_IDS = ARCADE_CATALOG
+  .filter(item => ECONOMY_ITEM_TYPES.has(item.type) && !DEFAULT_ARCADE_ITEM_IDS.has(item.id))
+  .map(item => item.id);
+const BROKEN_ITEM_GRACE_DAYS = 7;
 const TRADE_UP_RARITY_TIERS = new Map([
   ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
   ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
@@ -2303,13 +2365,12 @@ function sanitizeUserSettings(value) {
     'showBets',
     'showBackpack',
     'displayBirthday',
-    'cboxLinked',
     'soundEnabled'
   ];
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
   });
-  const shortTextKeys = ['gravatarEmail', 'cboxUsername', 'cboxUserId'];
+  const shortTextKeys = ['gravatarEmail'];
   shortTextKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) {
       settings[key] = String(raw[key] || '').replace(/[<>]/g, '').trim().slice(0, 120);
@@ -2695,6 +2756,38 @@ function steamDescriptionForAsset(descriptionsMap, asset) {
     || descriptionsMap.get(String(asset?.classid));
 }
 
+function steamEconomyImageUrl(iconUrl) {
+  const value = String(iconUrl || '').trim();
+  if (!value) return '';
+  if (/^https:\/\/(?:community\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|steamcommunity-a\.akamaihd\.net)\//i.test(value)) {
+    return value.slice(0, 300);
+  }
+  if (!/^[a-zA-Z0-9/_\-.]+$/.test(value)) return '';
+  return `https://community.cloudflare.steamstatic.com/economy/image/${value}`.slice(0, 300);
+}
+
+function steamEmoteFallbackUrl(emoteName) {
+  const clean = normalizeEmoteName(emoteName);
+  return clean ? `https://community.cloudflare.steamstatic.com/economy/emoticon/:${clean}:` : '';
+}
+
+function steamEmoteIconUrl(desc, emoteName) {
+  return steamEconomyImageUrl(desc?.icon_url || desc?.icon_url_large) || steamEmoteFallbackUrl(emoteName);
+}
+
+function publicSteamEmotePayload(row = {}) {
+  const name = normalizeEmoteName(row.emote_name || row.name);
+  if (!name) return null;
+  const count = Math.max(0, parseInt(row.count, 10) || 0);
+  return {
+    name,
+    code: `:${name}:`,
+    count,
+    iconUrl: steamEconomyImageUrl(row.icon_url || row.iconUrl) || steamEmoteFallbackUrl(name),
+    marketHashName: String(row.market_hash_name || row.marketHashName || '').slice(0, 160)
+  };
+}
+
 function b1MultiplierFromCount(count) {
   const total = Math.max(parseInt(count, 10) || 0, 0);
   return 1 + total * B1_BONUS_PER_EMOTE;
@@ -2873,7 +2966,7 @@ async function fetchUserInventory(steamId, startAssetId = null, appId = '753', c
   throw lastError || new Error('Steam inventory rate limit did not clear');
 }
 
-async function getAllEmotesFromInventory(steamId, retryCount = 0) {
+async function getDetailedSteamEmotesFromInventory(steamId, retryCount = 0) {
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 1000;
   
@@ -2910,8 +3003,18 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
 
           const emoteName = isB1 ? 'b1' : (desc.name || desc.market_hash_name || `emote_${classId}`);
           const cleanName = normalizeEmoteName(emoteName);
+          if (!cleanName) continue;
           const amount = steamAssetAmount(asset, desc);
-          emotesMap.set(cleanName, (emotesMap.get(cleanName) || 0) + amount);
+          const existing = emotesMap.get(cleanName) || {
+            emote_name: cleanName,
+            count: 0,
+            icon_url: '',
+            market_hash_name: ''
+          };
+          existing.count += amount;
+          existing.icon_url = existing.icon_url || steamEmoteIconUrl(desc, cleanName);
+          existing.market_hash_name = existing.market_hash_name || String(desc?.market_hash_name || desc?.market_name || desc?.name || `:${cleanName}:`).slice(0, 160);
+          emotesMap.set(cleanName, existing);
         }
         
         more = data.more_items === 1 || data.more_items === true || data.more_items === '1';
@@ -2921,7 +3024,7 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
       } catch (err) {
         if (retryCount < MAX_RETRIES) {
           await new Promise(r => setTimeout(r, RETRY_DELAY));
-          return getAllEmotesFromInventory(steamId, retryCount + 1);
+          return getDetailedSteamEmotesFromInventory(steamId, retryCount + 1);
         }
         throw err;
       }
@@ -2929,6 +3032,11 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
   }
   
   return emotesMap;
+}
+
+async function getAllEmotesFromInventory(steamId, retryCount = 0) {
+  const detailed = await getDetailedSteamEmotesFromInventory(steamId, retryCount);
+  return new Map(Array.from(detailed.entries()).map(([name, entry]) => [name, entry.count]));
 }
 
 async function countB1Emote(steamId, retryCount = 0) {
@@ -3044,27 +3152,29 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
   if (!dbConnected) return null;
   if (!isValidSteamId(steamInventoryId)) return null;
   try {
-    const emotesMap = await getAllEmotesFromInventory(steamInventoryId);
-    const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamInventoryId);
+    const detailedEmotes = await getDetailedSteamEmotesFromInventory(steamInventoryId);
+    const countMap = new Map(Array.from(detailedEmotes.entries()).map(([name, entry]) => [name, entry.count]));
+    const b1Count = countMap.get('b1') ?? await countB1Emote(steamInventoryId);
     
     await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
     await pool.query(
       `UPDATE b1_inventory_cache
        SET emotes = $2::jsonb, updated_at = NOW()
        WHERE steam_inventory_id = $1`,
-      [steamInventoryId, JSON.stringify(Object.fromEntries(emotesMap))]
+      [steamInventoryId, JSON.stringify(Object.fromEntries(countMap))]
     ).catch(() => {});
     
     await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
     
-    for (const [emoteName, count] of emotesMap.entries()) {
+    for (const [emoteName, emote] of detailedEmotes.entries()) {
       await pool.query(
-        'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
-        [accountId, emoteName, count]
+        `INSERT INTO player_emotes (steam_id, emote_name, count, icon_url, market_hash_name, updated_at)
+         VALUES ($1, $2, $3, $4, $5, NOW())`,
+        [accountId, emoteName, emote.count, emote.icon_url || '', emote.market_hash_name || '']
       );
     }
     
-    return { emotesMap, b1Count };
+    return { emotesMap: countMap, detailedEmotes, b1Count };
   } catch (err) {
     return null;
   }
@@ -3176,6 +3286,44 @@ function cleanAuctionId(value) {
 
 function getArcadeItem(itemId) {
   return ARCADE_CATALOG_BY_ID.get(cleanItemId(itemId));
+}
+
+function isEconomyInventoryItem(itemId) {
+  const item = getArcadeItem(itemId);
+  return !!item && ECONOMY_ITEM_TYPES.has(item.type) && !DEFAULT_ARCADE_ITEM_IDS.has(cleanItemId(itemId));
+}
+
+function repairCostForWear(item = {}, wearFloat = 1) {
+  const repairCosts = {
+    Common: 25, Uncommon: 45, Rare: 75, Epic: 125, Legendary: 200,
+    Mythical: 320, Shiny: 500, Freaky: 180, Xenium: 260, Twilight: 400
+  };
+  const baseCost = repairCosts[item.rarity] || 50;
+  const damage = Math.max(0, Math.min(1, Number(wearFloat) || 0));
+  if (damage <= 0) return 0;
+  return Math.max(5, Math.ceil(baseCost * Math.max(0.2, damage)));
+}
+
+async function purgeExpiredBrokenInventory(db = pool) {
+  if (!dbConnected || !ECONOMY_INVENTORY_ITEM_IDS.length) return 0;
+  const result = await db.query(
+    `DELETE FROM user_inventory
+     WHERE status = 'active'
+       AND quantity > 0
+       AND item_id = ANY($1::text[])
+       AND wear_class = 'wear'
+       AND item_quality IN ('standard', 'haunted_standard')
+       AND wear_float >= 1
+       AND COALESCE(broken_at, updated_at, acquired_at) <= NOW() - ($2::int * INTERVAL '1 day')
+     RETURNING steam_id`,
+    [ECONOMY_INVENTORY_ITEM_IDS, BROKEN_ITEM_GRACE_DAYS]
+  );
+  if (result.rows.length) {
+    invalidatePublicEconomyCache();
+    [...new Set(result.rows.map(row => row.steam_id).filter(Boolean))].forEach(clearPublicProfileCache);
+    console.log(`Purged ${result.rows.length} expired broken inventory item(s)`);
+  }
+  return result.rows.length;
 }
 
 function isCryptoDonationItem(itemId) {
@@ -3525,10 +3673,6 @@ function randomPaintIdentity() {
   return Math.floor(Math.random() * 10000);
 }
 
-function randomInitialWear() {
-  return Number((0.001 + Math.pow(Math.random(), 1.85) * 0.72).toFixed(5));
-}
-
 function normalizeCoinAmount(value, minimum = 0, maximum = 1000000) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return minimum;
@@ -3847,7 +3991,8 @@ function inventoryState(row = {}) {
     paintIndex: Math.max(0, Math.min(9999, Number(row.paint_index) || 0)),
     paintSeed: Math.max(0, Math.min(9999, Number(row.paint_seed) || 0)),
     acquisitionSeason: row.acquisition_season || 'Pre-Alpha Artifact',
-    acquiredAt: row.acquired_at || null
+    acquiredAt: row.acquired_at || null,
+    brokenAt: row.broken_at || null
   };
 }
 
@@ -3858,7 +4003,7 @@ async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, 
   if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
   const inv = await client.query(
     `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
-            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at
+            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at
      FROM user_inventory
      WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
        AND ($4::uuid IS NULL OR instance_id = $4::uuid)
@@ -3874,18 +4019,18 @@ async function moveInventoryItem(client, steamId, itemId, fromStatus, toStatus, 
     const moved = await client.query(
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
-        repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at)
-       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
+        repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at)
+       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at`,
       [steamId, cleanId, toStatus, source, row.wear_float, row.acquisition_float, row.wear_class,
-        row.repair_count, row.item_quality, row.paint_index, row.paint_seed, row.acquisition_season, row.acquired_at]
+        row.repair_count, row.item_quality, row.paint_index, row.paint_seed, row.acquisition_season, row.acquired_at, row.broken_at]
     );
     return inventoryState(moved.rows[0]);
   }
   const moved = await client.query(
     `UPDATE user_inventory SET status = $2, source = $3, updated_at = NOW()
      WHERE id = $1
-     RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
+     RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at`,
     [row.id, toStatus, source]
   );
   return inventoryState(moved.rows[0]);
@@ -3898,7 +4043,7 @@ async function consumeInventoryItem(client, steamId, itemId, status, instanceId 
   if (instanceId && !cleanInstanceId) throw new Error('Invalid inventory instance');
   const inv = await client.query(
     `SELECT id, instance_id, quantity, wear_float, acquisition_float, wear_class,
-            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at
+            repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at
      FROM user_inventory
      WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND quantity > 0
        AND ($4::uuid IS NULL OR instance_id = $4::uuid)
@@ -4016,7 +4161,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
   const granted = [];
   for (let index = 0; index < Math.max(1, Math.floor(quantity)); index += 1) {
     const wearFloat = wearClass === 'wear'
-      ? Number.isFinite(Number(requested.wearFloat)) ? Math.max(0, Math.min(1, Number(requested.wearFloat))) : randomInitialWear()
+      ? Number.isFinite(Number(requested.wearFloat)) ? Math.max(0, Math.min(1, Number(requested.wearFloat))) : 0
       : 0;
     const acquisitionFloat = wearClass === 'wear'
       ? Number.isFinite(Number(requested.acquisitionFloat)) ? Math.max(0, Math.min(1, Number(requested.acquisitionFloat))) : wearFloat
@@ -4030,13 +4175,14 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
     const result = await client.query(
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
-        repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at)
+        repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at, broken_at)
        VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10, $11,
-               COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()))
-       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at`,
+                COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()),
+                CASE WHEN $6 = 'wear' AND $4 >= 1 THEN COALESCE($14::timestamptz, now()) ELSE NULL END)
+       RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at`,
       [steamId, cleanId, source, wearFloat, acquisitionFloat, wearClass,
         Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed,
-        requested.acquisitionSeason || 'Season 0', requested.instanceId || null, requested.acquiredAt || null]
+        requested.acquisitionSeason || 'Season 0', requested.instanceId || null, requested.acquiredAt || null, requested.brokenAt || null]
     );
     granted.push(inventoryState(result.rows[0]));
   }
@@ -4046,7 +4192,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
 async function applyInventoryWear(client, steamId, itemIds, amount) {
   const ids = [...new Set((Array.isArray(itemIds) ? itemIds : [itemIds])
     .map(cleanItemId)
-    .filter(itemId => itemId && !DEFAULT_ARCADE_ITEM_IDS.has(itemId) && !['utility', 'idler_utility'].includes(getArcadeItem(itemId)?.type)))];
+    .filter(itemId => itemId && isEconomyInventoryItem(itemId)))];
   let wear = Math.max(0, Math.min(0.1, Number(amount) || 0));
   if (!ids.length || wear <= 0) return [];
   const guard = await client.query(
@@ -4074,10 +4220,15 @@ async function applyInventoryWear(client, steamId, itemIds, amount) {
      )
      UPDATE user_inventory ui
      SET wear_float = LEAST(1, ui.wear_float + CASE WHEN ui.item_quality = 'haunted_standard' THEN $3 / 2 ELSE $3 END),
+         broken_at = CASE
+           WHEN LEAST(1, ui.wear_float + CASE WHEN ui.item_quality = 'haunted_standard' THEN $3 / 2 ELSE $3 END) >= 1
+             THEN COALESCE(ui.broken_at, NOW())
+           ELSE NULL
+         END,
          updated_at = NOW()
      FROM targets
      WHERE ui.id = targets.id
-     RETURNING ui.item_id, ui.instance_id, ui.wear_float`,
+     RETURNING ui.item_id, ui.instance_id, ui.wear_float, ui.broken_at`,
     [steamId, ids, wear]
   );
   return result.rows;
@@ -4300,6 +4451,105 @@ async function getAccountIdForSteamInventory(steamInventoryId, client = pool) {
   } catch (err) {
     return steamInventoryId;
   }
+}
+
+function sanitizeChatBody(value) {
+  return String(value || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, CHAT_MAX_BODY_LENGTH);
+}
+
+function chatMessagePayload(row = {}) {
+  const steamId = String(row.steam_id || '');
+  const username = String(row.username || row.login_username || (steamId ? 'Steam User' : 'Deleted User')).slice(0, 80);
+  let rawEmotes = Array.isArray(row.emotes) ? row.emotes : [];
+  if (!rawEmotes.length && typeof row.emotes === 'string') {
+    try {
+      const parsed = JSON.parse(row.emotes);
+      rawEmotes = Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      rawEmotes = [];
+    }
+  }
+  return {
+    id: Number(row.id) || 0,
+    steamId,
+    body: String(row.body || ''),
+    emotes: rawEmotes.map(publicSteamEmotePayload).filter(Boolean),
+    createdAt: row.created_at || null,
+    user: {
+      steamId,
+      username,
+      avatar: row.avatar || null,
+      profileUsername: row.vanity_slug || row.login_username || username,
+      uid: row.uid || null
+    }
+  };
+}
+
+async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, client = pool) {
+  const safeLimit = Math.max(1, Math.min(CHAT_HISTORY_LIMIT, parseInt(limit, 10) || CHAT_HISTORY_LIMIT));
+  const beforeClause = Number.isFinite(Number(beforeId)) && Number(beforeId) > 0 ? 'AND cm.id < $2' : '';
+  const params = beforeClause ? [safeLimit, Number(beforeId)] : [safeLimit];
+  const result = await client.query(
+    `SELECT *
+     FROM (
+       SELECT cm.id, cm.steam_id, cm.body, cm.emotes, cm.created_at,
+              p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
+       FROM chat_messages cm
+       LEFT JOIN players p ON p.steam_id = cm.steam_id
+       WHERE cm.deleted_at IS NULL
+       ${beforeClause}
+       ORDER BY cm.id DESC
+       LIMIT $1
+     ) rows
+     ORDER BY id ASC`,
+    params
+  );
+  return result.rows.map(chatMessagePayload);
+}
+
+async function loadChatEmoteRows(accountId, client = pool) {
+  if (!accountId) return [];
+  const result = await client.query(
+    `SELECT emote_name, count, icon_url, market_hash_name
+     FROM player_emotes
+     WHERE steam_id = $1 AND count > 0
+     ORDER BY count DESC, emote_name ASC
+     LIMIT $2`,
+    [accountId, CHAT_EMOTE_LIMIT]
+  );
+  return result.rows.map(publicSteamEmotePayload).filter(Boolean);
+}
+
+function chatEmotesUsedByBody(body, ownedEmotes = []) {
+  const owned = new Map((ownedEmotes || []).map(emote => [normalizeEmoteName(emote.name || emote.emote_name), emote]));
+  const usedNames = [...new Set([...String(body || '').matchAll(/:([a-zA-Z0-9_]{1,40}):/g)].map(match => normalizeEmoteName(match[1])).filter(Boolean))];
+  return usedNames.map(name => owned.get(name)).filter(Boolean).slice(0, 20);
+}
+
+async function insertChatMessage(accountId, body, client = pool) {
+  const cleanBody = sanitizeChatBody(body);
+  if (!cleanBody) {
+    const err = new Error('Message is empty');
+    err.statusCode = 400;
+    throw err;
+  }
+  const ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
+  const usedEmotes = chatEmotesUsedByBody(cleanBody, ownedEmotes);
+  const result = await client.query(
+    `INSERT INTO chat_messages (steam_id, body, emotes)
+     VALUES ($1, $2, $3::jsonb)
+     RETURNING id, steam_id, body, emotes, created_at`,
+    [accountId, cleanBody, JSON.stringify(usedEmotes)]
+  );
+  const player = await client.query(
+    'SELECT username, login_username, avatar, vanity_slug, uid FROM players WHERE steam_id = $1 LIMIT 1',
+    [accountId]
+  );
+  return chatMessagePayload({ ...result.rows[0], ...(player.rows[0] || {}) });
 }
 
 async function getAccountIdentities(accountId, client = pool, publicOnly = false) {
@@ -6421,7 +6671,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         LEFT JOIN (
           SELECT steam_id, COALESCE(SUM(quantity), 0)::int AS item_count
           FROM user_inventory
-          WHERE status = 'active' AND quantity > 0
+          WHERE status = 'active' AND quantity > 0 AND item_id = ANY($3::text[])
           GROUP BY steam_id
         ) inventory_counts ON inventory_counts.steam_id = p.steam_id
         LEFT JOIN (
@@ -6443,7 +6693,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         ) chaster_stats ON chaster_stats.account_id = p.steam_id
         WHERE p.hide_from_leaderboard = false
         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
-      `, [limit, offset]);
+      `, [limit, offset, ECONOMY_INVENTORY_ITEM_IDS]);
     } catch (err) {
       console.warn('Public leaderboard stat joins skipped:', err.message);
       result = await pool.query(`
@@ -6852,7 +7102,7 @@ app.get('/api/public/global-stats', async (req, res) => {
       SELECT
         COALESCE((SELECT SUM(balance) FROM players WHERE hide_from_leaderboard = false), 0) AS total_coins,
         COALESCE((SELECT SUM(b1_count) FROM players WHERE hide_from_leaderboard = false), 0) AS total_b1,
-        COALESCE((SELECT SUM(quantity) FROM user_inventory), 0) AS total_items_minted,
+        COALESCE((SELECT SUM(quantity) FROM user_inventory WHERE item_id = ANY($1::text[])), 0) AS total_items_minted,
         COALESCE((
           SELECT SUM(ABS(amount))
           FROM transactions
@@ -6867,7 +7117,7 @@ app.get('/api/public/global-stats', async (req, res) => {
           LIMIT 1
         ), 0) AS total_lottery,
         COALESCE((SELECT COUNT(*) FROM players), 0) AS total_users
-    `);
+    `, [ECONOMY_INVENTORY_ITEM_IDS]);
     res.json(setCachedValue('global-stats', {
       total_coins: parseFloat(result.rows[0].total_coins) || 0,
       total_b1: parseInt(result.rows[0].total_b1) || 0,
@@ -6976,24 +7226,26 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
       
       if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
         const emotesResult = await pool.query(
-          'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+          'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
           [accountId]
         );
         
         if (emotesResult.rows.length > 0) {
           return res.json({
             steamId: steamId,
-            emotes: emotesResult.rows,
+            emotes: emotesResult.rows.map(publicSteamEmotePayload).filter(Boolean),
             cached: true
           });
         }
       }
     }
 
-    const emotesMap = await getAllEmotesFromInventory(steamId);
-    const emotesArray = Array.from(emotesMap.entries()).map(([name, count]) => ({
-      emote_name: name,
-      count: count
+    const detailedEmotes = await getDetailedSteamEmotesFromInventory(steamId);
+    const emotesArray = Array.from(detailedEmotes.values()).map(emote => ({
+      emote_name: emote.emote_name,
+      count: emote.count,
+      icon_url: emote.icon_url || '',
+      market_hash_name: emote.market_hash_name || ''
     }));
     
     emotesArray.sort((a, b) => b.count - a.count);
@@ -7003,30 +7255,31 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
       
       for (const emote of emotesArray) {
         await pool.query(
-          'INSERT INTO player_emotes (steam_id, emote_name, count) VALUES ($1, $2, $3)',
-          [accountId, emote.emote_name, emote.count]
+          `INSERT INTO player_emotes (steam_id, emote_name, count, icon_url, market_hash_name, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW())`,
+          [accountId, emote.emote_name, emote.count, emote.icon_url, emote.market_hash_name]
         );
       }
       
-      const b1Count = emotesMap.get('b1') ?? await countB1Emote(steamId);
+      const b1Count = detailedEmotes.get('b1')?.count ?? await countB1Emote(steamId);
       await persistB1CountForSteamInventory(accountId, steamId, b1Count);
     }
 
     res.json({
       steamId: steamId,
-      emotes: emotesArray,
+      emotes: emotesArray.map(publicSteamEmotePayload).filter(Boolean),
       cached: false
     });
   } catch (err) {
     if (dbConnected) {
       const emotesResult = await pool.query(
-        'SELECT emote_name, count FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+        'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
         [accountId]
       );
       if (emotesResult.rows.length > 0) {
         return res.json({
           steamId: steamId,
-          emotes: emotesResult.rows,
+          emotes: emotesResult.rows.map(publicSteamEmotePayload).filter(Boolean),
           cached: true,
           error: err.message
         });
@@ -7056,6 +7309,57 @@ app.get('/api/public/top-emotes', async (req, res) => {
     res.json(setCachedValue(cacheKey, result.rows, 120 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/chat/history', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const limit = parseLimit(req.query.limit, CHAT_HISTORY_LIMIT, CHAT_HISTORY_LIMIT);
+    const messages = await loadChatMessages(limit, req.query.before);
+    res.json({ messages });
+  } catch (err) {
+    res.status(500).json({ error: 'Chat history unavailable' });
+  }
+});
+
+app.get('/api/chat/emotes', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const steamInventoryId = await getLinkedSteamId(req.steamId);
+    const forceRefresh = req.query.refresh === 'true';
+    if (forceRefresh && !rateLimit(`chat:emotes:${req.steamId}`, 60000, 3)) {
+      return res.status(429).json({ error: 'Steam emote sync is cooling down.' });
+    }
+    if (!isValidSteamId(steamInventoryId)) {
+      return res.json({ emotes: [], needsSteam: true, error: 'Link Steam to use Steam emotes.' });
+    }
+
+    if (forceRefresh) await refreshAllEmotes(req.steamId, steamInventoryId);
+    let emotes = await loadChatEmoteRows(req.steamId);
+    if (!emotes.length && !forceRefresh) {
+      await refreshAllEmotes(req.steamId, steamInventoryId);
+      emotes = await loadChatEmoteRows(req.steamId);
+    }
+    res.json({ emotes, steamId: steamInventoryId, cached: !forceRefresh });
+  } catch (err) {
+    const emotes = await loadChatEmoteRows(req.steamId).catch(() => []);
+    res.json({ emotes, cached: true, error: err.message || 'Steam inventory unavailable' });
+  }
+});
+
+app.post('/api/chat/message', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`chat:send:${req.steamId}`, 5000, 5)) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const message = await insertChatMessage(req.steamId, req.body?.body);
+    broadcastChat({ type: 'chat_message', message });
+    res.json({ message });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'Message failed' });
   }
 });
 
@@ -7104,6 +7408,7 @@ app.post('/api/game/deduct-coins', async (req, res) => {
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
+    clearPublicProfileCache(req.steamId);
     res.json({
       success: true,
       new_balance: newBalance,
@@ -7265,7 +7570,12 @@ async function processSpin(req, res, spinType) {
     } else {
       const events = shopEventState(now);
       const haunted = (spinType === 'night' && events.fullMoonEvent) || (spinType === 'day' && events.halloweenDay);
-      await grantInventoryItem(client, steamId, prize.itemId, 1, `${spinType}_spin`, { haunted });
+      const prizeItem = getArcadeItem(prize.itemId);
+      const wearablePrize = prizeItem && !['utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(prizeItem.type);
+      const grantOptions = wearablePrize
+        ? { haunted, quality: 'standard', wearClass: 'wear', wearFloat: 0, acquisitionFloat: 0, repairCount: 0 }
+        : { haunted };
+      await grantInventoryItem(client, steamId, prize.itemId, 1, `${spinType}_spin`, grantOptions);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, 0, `${spinType}_spin_item:${prize.itemId}`]);
     }
     
@@ -8181,7 +8491,7 @@ app.get('/api/inventory', async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at
+             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at, broken_at
       FROM user_inventory
       WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
       ORDER BY acquired_at DESC
@@ -8277,7 +8587,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
     const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [req.steamId]);
     if (!lock.rows[0]?.locked) throw new Error('Inventory update already in progress');
     const inventory = await client.query(
-      `SELECT id, instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality FROM user_inventory
+      `SELECT id, instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, broken_at FROM user_inventory
        WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
          AND ($3::uuid IS NULL OR instance_id = $3::uuid)
        ORDER BY acquired_at ASC
@@ -8288,7 +8598,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
     if (!inventory.rows.length) throw new Error('Item not found in inventory');
     const wearFloat = Math.max(0, Math.min(1, Number(inventory.rows[0].wear_float) || 0));
     if (inventory.rows[0].wear_class !== 'wear' || !isStandardWearQuality(inventory.rows[0].item_quality)) throw new Error('Genuine, Vintage, and default items do not use repairs');
-    if (wearFloat < 1) throw new Error('Items can only be repaired after they are Broken');
+    if (wearFloat <= 0) throw new Error('That item is already Factory New');
     let cost = 0;
     let kitsRemaining = null;
     if (useKit) {
@@ -8300,11 +8610,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
       );
       kitsRemaining = Number(kits.rows[0]?.quantity) || 0;
     } else {
-      const repairCosts = {
-        Common: 25, Uncommon: 45, Rare: 75, Epic: 125, Legendary: 200,
-        Mythical: 320, Shiny: 500, Freaky: 180, Xenium: 260, Twilight: 400
-      };
-      cost = repairCosts[item.rarity] || 50;
+      cost = repairCostForWear(item, wearFloat);
       const player = await ensurePlayer(client, req.steamId);
       const balance = Number(player.balance) || 0;
       ensureBalanceReserve(balance, cost, 'Insufficient balance for repair');
@@ -8316,7 +8622,7 @@ app.post('/api/inventory/repair', requireUser, async (req, res) => {
     }
     const refurbishedFloat = 0.06;
     await client.query(
-      'UPDATE user_inventory SET wear_float = $2, repair_count = repair_count + 1, updated_at = NOW() WHERE id = $1',
+      'UPDATE user_inventory SET wear_float = $2, broken_at = NULL, repair_count = repair_count + 1, updated_at = NOW() WHERE id = $1',
       [inventory.rows[0].id, refurbishedFloat]
     );
     const balanceRow = await client.query('SELECT balance FROM players WHERE steam_id = $1', [req.steamId]);
@@ -9078,11 +9384,11 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await client.query('BEGIN');
       await consumeInventoryItem(client, req.steamId, itemId, 'active', instanceId);
       const result = buildScratcherResult(item);
-      let newBalance = null;
+      const player = await ensurePlayer(client, req.steamId);
+      let newBalance = normalizeCoinAmount(Number(player.balance) || 0, 0);
       let grantedItems = [];
       if (result.prize.type === 'coins') {
-        const player = await ensurePlayer(client, req.steamId);
-        newBalance = normalizeCoinAmount((Number(player.balance) || 0) + Number(result.prize.amount || 0), 0);
+        newBalance = normalizeCoinAmount(newBalance + Number(result.prize.amount || 0), 0);
         await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
         await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, result.prize.amount, `scratcher:${itemId}`]);
       } else if (result.prize.type === 'item') {
@@ -9730,6 +10036,7 @@ app.post('/api/lottery/buy', async (req, res) => {
 
 const tournaments = new Map();
 const userConnections = new Map();
+const chatClients = new Set();
 
 const PACHINKO_WIDTH = 520;
 const PACHINKO_HEIGHT = 300;
@@ -10589,6 +10896,37 @@ setInterval(async () => {
   setTimeout(() => broadcastRoulette(rouletteSnapshot()), 900);
 }, 250).unref?.();
 
+function sendChatClient(client, message) {
+  if (client.readyState === WebSocket.OPEN) client.send(typeof message === 'string' ? message : JSON.stringify(message));
+}
+
+function broadcastChat(message) {
+  const payload = typeof message === 'string' ? message : JSON.stringify(message);
+  chatClients.forEach(client => sendChatClient(client, payload));
+}
+
+async function sendChatHistory(ws) {
+  if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
+  try {
+    const messages = await loadChatMessages(CHAT_HISTORY_LIMIT);
+    sendChatClient(ws, { type: 'chat_history', messages });
+  } catch (err) {
+    sendChatClient(ws, { type: 'chat_error', error: 'Chat history unavailable.' });
+  }
+}
+
+async function handleChatMessage(ws, data) {
+  if (!ws.steamId) return sendChatClient(ws, { type: 'chat_error', error: 'Sign in to chat.' });
+  if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
+  if (!rateLimit(`chat:ws:${ws.steamId}`, 5000, 5)) return sendChatClient(ws, { type: 'chat_error', error: 'Slow down a little.' });
+  try {
+    const message = await insertChatMessage(ws.steamId, data.body);
+    broadcastChat({ type: 'chat_message', message });
+  } catch (err) {
+    sendChatClient(ws, { type: 'chat_error', error: err.message || 'Message failed.' });
+  }
+}
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => {
@@ -10627,6 +10965,23 @@ wss.on('connection', (ws) => {
         } else {
           ws.send(JSON.stringify({ type: 'auth_error', error: 'Invalid token' }));
         }
+      }
+
+      else if (data.type === 'chat_join') {
+        chatClients.add(ws);
+        ws.chatJoined = true;
+        await sendChatHistory(ws);
+      }
+
+      else if (data.type === 'chat_leave') {
+        chatClients.delete(ws);
+        ws.chatJoined = false;
+      }
+
+      else if (data.type === 'chat_message') {
+        if (!ws.chatJoined) chatClients.add(ws);
+        ws.chatJoined = true;
+        await handleChatMessage(ws, data);
       }
 
       else if (data.type === 'pachinko_join') {
@@ -10741,6 +11096,7 @@ wss.on('connection', (ws) => {
   });
   
   ws.on('close', () => {
+    chatClients.delete(ws);
     pachinkoClients.delete(ws);
     rouletteClients.delete(ws);
     if (ws.steamId) {
@@ -11091,7 +11447,7 @@ app.get('/api/private/inventory/:steamId', requireApiKey, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at
+             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at, broken_at
       FROM user_inventory
       WHERE steam_id = $1 AND status = 'active' AND quantity > 0
       ORDER BY acquired_at DESC
@@ -11290,6 +11646,12 @@ const b1LeaderboardRefreshInterval = setInterval(() => {
 b1LeaderboardRefreshInterval.unref?.();
 setTimeout(() => refreshStaleLeaderboardB1Batch(6), 60000).unref?.();
 
+const brokenInventoryPurgeInterval = setInterval(() => {
+  purgeExpiredBrokenInventory().catch(err => console.warn('Broken inventory purge failed:', err.message));
+}, 60 * 60 * 1000);
+brokenInventoryPurgeInterval.unref?.();
+setTimeout(() => purgeExpiredBrokenInventory().catch(err => console.warn('Broken inventory purge failed:', err.message)), 2 * 60 * 1000).unref?.();
+
 async function snapshotWeeklyLeaderboard() {
   if (!dbConnected) return;
   const client = await pool.connect();
@@ -11342,6 +11704,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully`);
   clearInterval(websocketHeartbeat);
   clearInterval(b1LeaderboardRefreshInterval);
+  clearInterval(brokenInventoryPurgeInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));
