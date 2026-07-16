@@ -1,9 +1,6 @@
-# FiveM / RedM / alt:V integration
+# FiveM / RedM / alt:V compatibility layers
 
-Keep the Illicit API key in the server resource and call the single Railway API
-from trusted server events. The included FXServer Lua resource is enough for
-FiveM and RedM. For alt:V, use the same endpoint contract from an existing
-server-side JS resource rather than adding another bridge.
+Keep the Illicit API key in the server resource and call the single Railway API from trusted server events. The included FXServer Lua resource is enough for FiveM and RedM. The `altv` folder contains a server-side JS resource.
 
 ## FXServer FiveM / RedM
 
@@ -12,9 +9,11 @@ server-side JS resource rather than adding another bridge.
 3. Add `ensure illicit_economy`.
 
 ```cfg
-set illicit_api_url "https://your-api.example"
+set illicit_api_url "https://illicit.up.railway.app"
 set illicit_api_key "your_api_secret_here"
 set illicit_account_prefix "fivem:"
+set illicit_mirror_framework "none" # none, esx, qbcore, or vorp
+set illicit_mirror_account "money"
 ensure illicit_economy
 ```
 
@@ -23,14 +22,11 @@ From another server script:
 ```lua
 TriggerEvent("illicit:add", source, 10.0, "job_payout")
 TriggerEvent("illicit:deduct", source, 2.5, "shop_purchase")
+TriggerEvent("illicit:sync", source)
 ```
 
-## alt:V endpoint shape
+The FXServer layer can mirror Illicit balances into ESX, QBCore, or VORP-style money accounts when `illicit_mirror_framework` is configured.
 
-```js
-await fetch(`${API_URL}/api/private/add`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'X-Api-Key': API_KEY },
-  body: JSON.stringify({ steam_id: `altv:${player.socialId}`, amount: 10, reason: 'altv_job_payout' })
-});
-```
+## alt:V
+
+The `altv` folder exposes `getBalance`, `addCoins`, `deductCoins`, and `syncCoins` from trusted server-side JS. Store `illicitApiUrl` and `illicitApiKey` in server config or environment variables.

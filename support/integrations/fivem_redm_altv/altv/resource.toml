@@ -1,0 +1,7 @@
+type = "js"
+main = "server.js"
+
+[meta]
+name = "illicit-economy-altv"
+author = "Illicit API"
+version = "0.1.0"

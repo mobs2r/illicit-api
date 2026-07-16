@@ -1,0 +1,22 @@
+api-url: "https://illicit.up.railway.app"
+api-key: "replace-with-api-secret"
+account-prefix: "minecraft:"
+register-vault-economy: true
+sync-on-join: true
+sync-delay-ticks: 80
+mirror-commands:
+  enabled: false
+  # Use this when another economy plugin must keep a copied balance.
+  # Examples:
+  # - "eco set {player} {balance}"
+  # - "money set {player} {balance}"
+  set-balance: []
+rewards:
+  player-kill: 0.25
+  advancement: 1.0
+  playtime-minutes: 0
+hooks:
+  # Towny, Factions, and many shop plugins usually read Vault directly.
+  towny-vault: true
+  factions-vault: true
+  mcmmo-command-rewards: false

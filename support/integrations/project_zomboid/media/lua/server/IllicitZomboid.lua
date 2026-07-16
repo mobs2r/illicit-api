@@ -49,6 +49,12 @@ function IllicitZomboid.AccountId(player)
   return nil
 end
 
+local function url_encode(value)
+  return tostring(value):gsub("([^%w%-_%.~:])", function(char)
+    return string.format("%%%02X", string.byte(char))
+  end)
+end
+
 function IllicitZomboid.PostPrivate(path, payload, callback)
   local apiUrl = tostring(IllicitZomboid.Config.ApiUrl or ""):gsub("/+$", "")
   local apiKey = tostring(IllicitZomboid.Config.ApiKey or "")
@@ -73,6 +79,31 @@ function IllicitZomboid.PostPrivate(path, payload, callback)
   end
 
   log("no HTTP helper available; assign IllicitZomboid.PostJson")
+  if callback then callback(false, "no_http_helper") end
+end
+
+function IllicitZomboid.GetPrivate(path, callback)
+  local apiUrl = tostring(IllicitZomboid.Config.ApiUrl or ""):gsub("/+$", "")
+  local apiKey = tostring(IllicitZomboid.Config.ApiKey or "")
+  if apiUrl == "" or apiKey == "" then
+    log("missing ApiUrl or ApiKey")
+    if callback then callback(false, "missing_config") end
+    return
+  end
+
+  local headers = {
+    ["X-Api-Key"] = apiKey
+  }
+
+  if type(IllicitZomboid.GetJson) == "function" then
+    return IllicitZomboid.GetJson(apiUrl .. path, headers, callback)
+  end
+
+  if type(sendHttpRequest) == "function" then
+    return sendHttpRequest(apiUrl .. path, "GET", headers, "", callback)
+  end
+
+  log("no HTTP helper available; assign IllicitZomboid.GetJson")
   if callback then callback(false, "no_http_helper") end
 end
 
@@ -107,6 +138,23 @@ function IllicitZomboid.GrantItem(player, itemId, quantity, source, callback)
     quantity = tonumber(quantity or 1),
     source = source or "zomboid_reward"
   }, callback)
+end
+
+function IllicitZomboid.GetBalance(player, callback)
+  local accountId = IllicitZomboid.AccountId(player)
+  if not accountId then
+    log("could not resolve player account id")
+    if callback then callback(false, "missing_account") end
+    return
+  end
+  return IllicitZomboid.GetPrivate("/api/private/balance/" .. url_encode(accountId), callback)
+end
+
+function IllicitZomboid.MirrorBalance(player, setter, callback)
+  return IllicitZomboid.GetBalance(player, function(ok, body, status)
+    if ok and type(setter) == "function" then setter(player, body) end
+    if callback then callback(ok, body, status) end
+  end)
 end
 
 function IllicitZomboid.RewardSurvivalDay(player)

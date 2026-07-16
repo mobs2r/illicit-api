@@ -2480,7 +2480,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|game):[a-zA-Z0-9_.:-]{3,160})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:-]{3,160})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -12862,6 +12862,45 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
     }
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.params.steamId || '').trim();
+  if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid account id' });
+  try {
+    const player = await pool.query(
+      `SELECT steam_id, uid, username, balance, b1_count, updated_at
+       FROM players
+       WHERE steam_id = $1`,
+      [steamId]
+    );
+    if (!player.rows.length) {
+      return res.json({
+        success: true,
+        steam_id: steamId,
+        account_id: steamId,
+        exists: false,
+        balance: 0,
+        b1_count: 0
+      });
+    }
+    const row = player.rows[0];
+    res.json({
+      success: true,
+      steam_id: row.steam_id,
+      account_id: row.steam_id,
+      exists: true,
+      uid: row.uid,
+      username: row.username,
+      balance: Number(row.balance) || 0,
+      b1_count: Number(row.b1_count) || 0,
+      updated_at: row.updated_at
+    });
+  } catch (err) {
+    console.error('Private balance lookup failed:', err.message);
+    res.status(500).json({ error: 'Failed to fetch balance' });
   }
 });
 

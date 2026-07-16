@@ -1,0 +1,8 @@
+{
+  "id": "page.illicit.resupply_locker_webfishing",
+  "name": "Resupply Locker WEBFISHING",
+  "version": "0.1.0",
+  "description": "Untested Illicit API compatibility layer for WEBFISHING economy and item rewards.",
+  "authors": ["Illicit API"],
+  "dependencies": []
+}
