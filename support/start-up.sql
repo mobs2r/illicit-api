@@ -551,6 +551,8 @@ BEGIN
       ('auth_identities', 'provider_user_id'),
       ('auth_identities', 'account_id'),
       ('web_sessions', 'steam_id'),
+      ('integration_access_tokens', 'account_id'),
+      ('integration_access_tokens', 'provider_user_id'),
       ('user_settings', 'steam_id'),
       ('user_inventory', 'steam_id'),
       ('user_loadout', 'steam_id'),
@@ -730,6 +732,34 @@ ALTER TABLE web_sessions
   ADD COLUMN IF NOT EXISTS ip_address text,
   ADD COLUMN IF NOT EXISTS browser_name text,
   ADD COLUMN IF NOT EXISTS device_name text;
+
+CREATE TABLE IF NOT EXISTS integration_access_tokens (
+  id text PRIMARY KEY,
+  provider text NOT NULL,
+  provider_user_id text NOT NULL,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  device_id text,
+  display_name text,
+  scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz,
+  token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  revoked_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE integration_access_tokens
+  ADD COLUMN IF NOT EXISTS provider_user_id text,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS display_name text,
+  ADD COLUMN IF NOT EXISTS scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
+  ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS oauth_tokens (
   provider text NOT NULL,
@@ -1036,6 +1066,12 @@ CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id
 
 CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id
   ON oauth_tokens(account_id);
+
+CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_account
+  ON integration_access_tokens(account_id, provider, last_seen_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user
+  ON integration_access_tokens(provider, provider_user_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
   ON locked_launch_sessions(account_id, created_at DESC);

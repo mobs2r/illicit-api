@@ -6653,6 +6653,32 @@
       cursor: pointer;
     }
 
+    .gallery-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .gallery-action-button {
+      background: #141414;
+      border: 1px solid #8B0000;
+      color: #FFCCCC;
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      text-decoration: none;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .gallery-action-button:hover {
+      background: #330000;
+      color: #FFFFFF;
+    }
+
     .image-preview-item {
       border-radius: 14px !important;
       overflow: hidden !important;
@@ -9465,7 +9491,7 @@
                   <div id="gallery-counter" style="color:#FFCCCC;font-size:12px;text-align:right;flex:1;"></div>
                 </div>
                 <div style="padding:12px;background:#0A0A0A;">
-                  <a id="gallery-link" target="_blank" style="display:block;text-decoration:none;">
+                  <a id="gallery-link" target="_blank" rel="noopener" style="display:block;text-decoration:none;">
                     <img id="gallery-image" src="" style="width:100%;max-height:430px;display:block;margin:0 auto;object-fit:contain;background:#000;border-radius:10px;border:1px solid #330000;">
                   </a>
                   <div
@@ -9477,6 +9503,10 @@
                       </div>
                       <div id="gallery-type"
                         style="padding:4px 10px;border-radius:15px;font-size:12px;font-weight:bold;"></div>
+                    </div>
+                    <div class="gallery-actions">
+                      <button type="button" id="gallery-open-full" class="gallery-action-button">Open Full Size</button>
+                      <button type="button" id="gallery-download-full" class="gallery-action-button">Download Full Size</button>
                     </div>
                     <div style="display:flex;justify-content:center;gap:10px;margin-top:10px;">
                       <button type="button" id="prev-arrow" style="background:#330000;border:1px solid #8B0000;color:#FFCCCC;border-radius:20px;padding:5px 14px;font-family:inherit;cursor:pointer;">‹ Prev</button>
@@ -10290,6 +10320,40 @@
               img.style.filter = commission?.sensitive && !canShowSensitiveContent() ? 'blur(20px)' : 'none';
             }
 
+            function getGalleryImageUrl(commission) {
+              return commission?.fullImage || commission?.fullSizeImage || commission?.image || '';
+            }
+
+            function galleryImageFilename(commission) {
+              const url = getGalleryImageUrl(commission);
+              const extension = (url.split('?')[0].match(/\.(png|jpe?g|gif|webp|avif)$/i) || [])[1] || 'jpg';
+              const base = `${commission?.title || 'artwork'}-${commission?.artist || 'artist'}`
+                .replace(/[^a-z0-9_-]+/gi, '-')
+                .replace(/^-+|-+$/g, '')
+                .slice(0, 80) || 'artwork';
+              return `${base}.${extension.toLowerCase().replace('jpeg', 'jpg')}`;
+            }
+
+            function triggerGalleryDownload(url, filename) {
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = filename;
+              link.rel = 'noopener';
+              link.style.display = 'none';
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+            }
+
+            async function allowGalleryFileAction(commission) {
+              if (!commission?.sensitive || canShowSensitiveContent() || !isCensored) return true;
+              const allowed = await getAdultBridge().requestAccess({ source: 'gallery-file' });
+              if (!allowed) return false;
+              isCensored = false;
+              updateGallery();
+              return true;
+            }
+
             const galleryModal = document.getElementById('gallery-modal');
             const galleryImage = document.getElementById('gallery-image');
             const galleryLink = document.getElementById('gallery-link');
@@ -10297,6 +10361,8 @@
             const galleryType = document.getElementById('gallery-type');
             const galleryExtra = document.getElementById('gallery-extra');
             const galleryCounter = document.getElementById('gallery-counter');
+            const galleryOpenFull = document.getElementById('gallery-open-full');
+            const galleryDownloadFull = document.getElementById('gallery-download-full');
             const closeGallery = document.getElementById('close-gallery');
             const prevArrow = document.getElementById('prev-arrow');
             const nextArrow = document.getElementById('next-arrow');
@@ -10828,9 +10894,11 @@
 
             function updateGallery() {
               const commission = filteredCommissions[currentIndex];
+              const imageUrl = getGalleryImageUrl(commission);
 
-              galleryImage.src = commission.image;
-              galleryLink.href = commission.artistUrl || '#';
+              galleryImage.src = imageUrl;
+              galleryLink.href = imageUrl || '#';
+              galleryLink.title = 'Open full-size image';
               galleryArtist.textContent = commission.artist;
               galleryArtist.href = commission.artistUrl || '#';
               galleryArtist.title = commission.artistUrl ? `Open ${commission.artist}'s profile` : '';
@@ -10901,6 +10969,41 @@
               e.stopPropagation();
               currentIndex = (currentIndex + 1) % filteredCommissions.length;
               updateGallery();
+            };
+
+            galleryLink.onclick = async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const commission = filteredCommissions[currentIndex];
+              if (!(await allowGalleryFileAction(commission))) return;
+              const imageUrl = getGalleryImageUrl(commission);
+              if (imageUrl) window.open(imageUrl, '_blank', 'noopener');
+            };
+
+            galleryOpenFull.onclick = async (e) => {
+              e.stopPropagation();
+              const commission = filteredCommissions[currentIndex];
+              if (!(await allowGalleryFileAction(commission))) return;
+              const imageUrl = getGalleryImageUrl(commission);
+              if (imageUrl) window.open(imageUrl, '_blank', 'noopener');
+            };
+
+            galleryDownloadFull.onclick = async (e) => {
+              e.stopPropagation();
+              const commission = filteredCommissions[currentIndex];
+              if (!(await allowGalleryFileAction(commission))) return;
+              const imageUrl = getGalleryImageUrl(commission);
+              if (!imageUrl) return;
+              const filename = galleryImageFilename(commission);
+              try {
+                const response = await fetch(imageUrl, { mode: 'cors' });
+                if (!response.ok) throw new Error('Image download failed');
+                const blobUrl = URL.createObjectURL(await response.blob());
+                triggerGalleryDownload(blobUrl, filename);
+                window.setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+              } catch (_error) {
+                triggerGalleryDownload(imageUrl, filename);
+              }
             };
 
             closeGallery.onclick = () => {
@@ -23995,7 +24098,7 @@
         steamdb: 'https://steamdb.info/app/3146520/',
         official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         supportPath: 'webfishing_lure/README.md',
-        endpoints: ['POST /api/private/add', 'POST /api/private/add-inventory-item', 'GET /api/private/inventory/:steamId']
+        endpoints: ['POST /api/integrations/webfishing/steam-auth', 'GET /api/integrations/webfishing/balance', 'POST /api/integrations/webfishing/sell-fish', 'POST /api/integrations/webfishing/shop-purchase']
       },
       project_zomboid: {
         name: 'Project Zomboid',
