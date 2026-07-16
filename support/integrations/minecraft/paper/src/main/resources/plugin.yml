@@ -1,0 +1,22 @@
+name: ResupplyLocker
+version: 0.1.0
+main: page.illicit.minecraft.IllicitEconomyPlugin
+api-version: '1.20'
+author: Illicit API
+softdepend:
+  - Vault
+  - mcMMO
+  - Towny
+  - Factions
+  - SaberFactions
+  - MassiveCore
+commands:
+  illicitcoins:
+    aliases: [resupplycoins, icoins]
+    description: Sync or mutate Illicit coin balances.
+    usage: /illicitcoins <balance|sync|add|deduct>
+permissions:
+  resupplylocker.admin:
+    default: op
+  resupplylocker.balance:
+    default: true

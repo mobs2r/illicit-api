@@ -1,0 +1,5 @@
+version=1
+id=0
+title=Resupply Locker
+description=Server-side Illicit API compatibility layer for Project Zomboid.
+visibility=private

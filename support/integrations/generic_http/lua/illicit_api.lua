@@ -39,6 +39,7 @@ function IllicitApi.new(config)
   self.api_url = config.api_url:gsub("/+$", "")
   self.api_key = config.api_key
   self.post_json = config.post_json
+  self.get_json = config.get_json
   return self
 end
 
@@ -48,6 +49,24 @@ function IllicitApi:request(path, payload, callback)
     ["X-Api-Key"] = self.api_key
   }
   return self.post_json(self.api_url .. path, encode_json(payload or {}), headers, callback)
+end
+
+function IllicitApi:get(path, callback)
+  local headers = {
+    ["X-Api-Key"] = self.api_key
+  }
+  if type(self.get_json) ~= "function" then
+    if callback then callback(false, "missing_get_json") end
+    return nil
+  end
+  return self.get_json(self.api_url .. path, headers, callback)
+end
+
+function IllicitApi:get_balance(account_id, callback)
+  local safe_id = tostring(account_id):gsub("([^%w%-%_%.%:])", function(char)
+    return string.format("%%%02X", string.byte(char))
+  end)
+  return self:get("/api/private/balance/" .. safe_id, callback)
 end
 
 function IllicitApi:add_coins(account_id, amount, reason, callback)

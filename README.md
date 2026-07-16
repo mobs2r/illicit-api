@@ -37,7 +37,7 @@ Thin integration snippets live in [`support/integrations`](support/integrations/
 
 [![Game status](support/game-status.svg)](support/game-status.svg)
 
-Red cells mean the target is listed but does not currently have local starter files that should work as-is. Yellow cells mean local starter files exist, but they have not been tested or checked stable yet. Flip individual version cells green only after that exact game/framework target works against the current Illicit API.
+The grid tracks compatibility layers rather than every file in the tree. Yellow cells mean the Resupply Locker layer exists locally and calls the Railway Illicit API, but has not been tested stable yet. Flip a cell green only after that exact framework layer mirrors IllicitCoins correctly on a live server.
 
 ### Supported Targets
 
@@ -60,17 +60,17 @@ Drop-in integration for DarkRP servers. The private API maps naturally onto Dark
 **Garry's Lock / Locked Launch**
 The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch tracking session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays read-only synchronized lock state, and forwards server/player events for auditing. Ending tracking never changes or unlocks the Chaster lock. PiShock is currently a profile/audit-event bridge and Lovense is profile-only; neither integration sends device commands.
 
-**Legacy CS:GO (GC / Custom Servers)**
-Legacy CS:GO game coordinator and community server setups can use the private API for custom skin unlocks, case/capsule rewards, match rewards, and account-linked inventory grants. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/legacy_csgo`](support/integrations/legacy_csgo/README.md).
+**Counter-Strike (CS:S / CS:GO / CS2)**
+Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
 
 **FiveM / RedM / AltV**
-GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can reward or deduct IllicitCoins for jobs, races, heists, shop purchases, bounties, playtime, and server events while using the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
+GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
 
-**WEBFISHING (Lure API)**
-WEBFISHING's Lure modding API can map catches, rare fish, rods, bait, and cosmetic unlocks into the Illicit economy. Catch rewards can use active multipliers from `active_effects`, while rod/bait cosmetics and scratcher-style rewards can be stored as account inventory items. See [`support/integrations/webfishing_lure`](support/integrations/webfishing_lure/README.md).
+**WEBFISHING (Lure / GDWeave / BepInEx)**
+WEBFISHING compatibility layers can map catches, rare fish, rods, bait, and cosmetic unlocks into the Illicit economy. Catch rewards can use active multipliers from `active_effects`, while rod/bait cosmetics and scratcher-style rewards can be stored as account inventory items. See [`support/integrations/webfishing_lure`](support/integrations/webfishing_lure/README.md).
 
 **Minecraft**
-Plugin or mod integration works through the private HTTP API from Bukkit, Spigot, Paper, Fabric, Forge, or a proxy layer. Servers can reward coins for playtime, kills, achievements, quests, voting, and server events. The `transactions` table provides a full audit trail compatible with server-side economy plugins. See [`support/integrations/minecraft`](support/integrations/minecraft/README.md).
+Minecraft integration works through a Paper/Vault economy provider for plugins such as Towny, Factions, shop plugins, and Essentials-style economy commands; a Fabric/Forge helper for server mods; and a Bedrock proxy helper for non-Java servers. Servers can mirror IllicitCoin balances and reward coins for playtime, kills, achievements, quests, voting, and server events. The `transactions` table provides a full audit trail compatible with server-side economy plugins. See [`support/integrations/minecraft`](support/integrations/minecraft/README.md).
 
 **Project Zomboid**
 Server mods can use the game's Lua server API and HTTP utilities to award coins for survival milestones, rare loot finds, safehouse events, faction activity, and challenge runs. See [`support/integrations/project_zomboid`](support/integrations/project_zomboid/README.md).
@@ -253,6 +253,7 @@ These endpoints are for game server backends. Do not expose your `API_SECRET` to
 |---|---|---|
 | POST | `/api/private/add` | Add IllicitCoins to a player's balance; auto-creates the player if new |
 | POST | `/api/private/deduct` | Deduct IllicitCoins (returns 400 if balance insufficient) |
+| GET | `/api/private/balance/:accountId` | Read a player's IllicitCoin balance for server-side economy mirroring |
 | POST | `/api/private/refresh-emotes` | Force a re-sync of a player's Steam emote counts |
 
 **Moderation**

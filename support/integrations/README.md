@@ -15,6 +15,7 @@ Every integration uses the same private API shape:
 
 - `POST /api/private/add` with `{ "steam_id": "...", "amount": 1.25, "reason": "..." }`
 - `POST /api/private/deduct` with `{ "steam_id": "...", "amount": 1.25, "reason": "..." }`
+- `GET /api/private/balance/:accountId` to mirror IllicitCoins into a local economy framework
 - `GET /api/private/inventory/:steamId` to read active inventory and loadout
 - `POST /api/private/create-item` for item definitions, with `id` or `item_id`
 - `POST /api/private/add-inventory-item` for player item grants
@@ -30,12 +31,13 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 
 ## Folders
 
-- `generic_http` - reusable Lua helper for server runtimes with HTTP
-- `fivem_redm_altv` - FXServer Lua resource starter for FiveM and RedM
-- `project_zomboid` - Lua helper for Project Zomboid server mods
-- `legacy_csgo` - direct endpoint contract for GC/custom server callers
-- `webfishing_lure` - direct endpoint contract for Lure/BepInEx mods
-- `minecraft` - direct endpoint contract for existing server plugins/mods
+- `generic_http` - reusable Lua and Node helpers for HTTP-capable server runtimes
+- `minecraft` - Paper/Vault economy provider, Fabric/Forge helper, and Bedrock proxy helper
+- `fivem_redm_altv` - FXServer Lua resource for FiveM/RedM and alt:V JS resource
+- `counter_strike` - SourceMod, CounterStrikeSharp, and custom HTTP bridge layers
+- `project_zomboid` - Lua helper and Workshop-style packaging files
+- `webfishing_lure` - Lure/GDWeave and BepInEx-style WEBFISHING bridge files
+- `legacy_csgo` - older direct endpoint notes retained for reference
 
 ## Security notes
 
