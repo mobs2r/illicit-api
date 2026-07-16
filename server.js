@@ -2148,6 +2148,30 @@ for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '171857344';
 const B1_BONUS_PER_EMOTE = 0.001;
+const PROFILE_NAME_FONTS = [
+  'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
+  'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
+  'Fira Code', 'Fredericka the Great', 'Gamja Flower', 'Luckiest Guy', 'Playfair Display', 'Permanent Marker', 'Rubik Glitch',
+  'Rye', 'Work Sans', 'Special Elite',
+  'Audiowide', 'Averia Serif Libre', 'Bangers', 'Barlow', 'Bebas Neue', 'Bitter', 'BIZ UDMincho',
+  'Bree Serif', 'Bubblegum Sans', 'Bungee Hairline', 'Cabin Sketch', 'Cardo', 'Chango', 'Cinzel',
+  'Codystar', 'Coiny', 'Comic Neue', 'Coming Soon', 'Cormorant', 'Cormorant Garamond', 'Courier New',
+  'Courier Prime', 'Crete Round', 'Cutive Mono', 'Dekko', 'Dela Gothic One', 'Diplomata', 'DM Sans',
+  'Domine', 'DotGothic16', 'Erica One', 'Fascinate', 'Flavors', 'Freckle Face', 'Gochi Hand',
+  'Heebo', 'Henny Penny', 'Homemade Apple', 'IBM Plex Mono', 'IBM Plex Sans', 'IBM Plex Serif',
+  'Inria Serif', 'Inter', 'Itim', 'JetBrains Mono', 'Karla', 'Kirang Haerang', 'Knewave',
+  'Kosugi Maru', 'Lalezar', 'Libre Barcode 39', 'Libre Barcode 39 Text', 'Libre Baskerville', 'Libre Bodoni', 'Limelight',
+  'Major Mono Display', 'Martel', 'Merriweather', 'Modak', 'Moulpali', 'Monoton',
+  'Montserrat', 'Mulish', 'Nanum Myeongjo', 'Nanum Pen Script', 'Noto Sans', 'Noto Sans Mono', 'Noto Serif',
+  'Nunito', 'Open Sans', 'Oswald', 'Overpass Mono', 'Oxygen Mono', 'Pacifico', 'Patrick Hand',
+  'Patrick Hand SC', 'Plaster', 'Poppins', 'Prata', 'Press Start 2P', 'PT Mono',
+  'PT Serif', 'Quicksand', 'Raleway Dots', 'Red Hat Mono', 'Roboto', 'Roboto Condensed', 'Roboto Slab',
+  'Rock 3D', 'Rock Salt', 'Rokkitt', 'Rubik Microbe', 'Rubik Moonrocks', 'Rubik Puddles',
+  'Shantell Sans', 'Short Stack', 'Shrikhand', 'Slabo 27px', 'Source Code Pro', 'Source Serif 4', 'Space Mono',
+  'Square Peg', 'Syncopate', 'Ubuntu', 'UnifrakturCook', 'Unkempt', 'Volkhov', 'Vollkorn',
+  'VT323', 'Yeseva One', 'Zilla Slab', 'Zilla Slab Highlight'
+];
+const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
 const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|game):[a-zA-Z0-9_.:-]{3,160})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
@@ -2304,8 +2328,10 @@ const ARCADE_CATALOG = [
   { id: 'xeniumBall', type: 'ball', price: 560, rarity: 'Xenium', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'twilightBall', type: 'ball', price: 720, rarity: 'Twilight', spinnerOnly: true, nightOnly: true, nightShopOnly: true },
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true },
-  { id: 'repairKit', type: 'utility', price: 0, rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+  { id: 'repairKit', type: 'utility', price: 100, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+  { id: 'nameColorChange', type: 'utility', price: 350, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+  { id: 'nameFontChange', type: 'utility', price: 450, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'crabBaitTin', type: 'idler_utility', price: 85, rarity: 'Common' },
   { id: 'tideLedger', type: 'idler_utility', price: 140, rarity: 'Uncommon' },
@@ -2490,6 +2516,19 @@ async function accountHasAdultAccess(accountId, db = pool) {
   }
 }
 
+function sanitizeProfileNameColor(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const match = raw.match(/^#?([0-9a-fA-F]{6})$/);
+  return match ? `#${match[1].toUpperCase()}` : '';
+}
+
+function sanitizeProfileNameFont(value) {
+  const raw = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!raw) return '';
+  return PROFILE_NAME_FONT_SET.has(raw.toLowerCase()) ? PROFILE_NAME_FONTS.find(font => font.toLowerCase() === raw.toLowerCase()) || raw : '';
+}
+
 function sanitizeUserSettings(value) {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const settings = {};
@@ -2522,6 +2561,12 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileGuns')) {
     settings.profileGuns = sanitizeGunsLolUrl(raw.profileGuns);
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileNameColor')) {
+    settings.profileNameColor = sanitizeProfileNameColor(raw.profileNameColor);
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileNameFont')) {
+    settings.profileNameFont = sanitizeProfileNameFont(raw.profileNameFont);
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
@@ -2919,13 +2964,19 @@ function steamDescriptionIsEmoticon(desc = {}) {
     desc.name,
     desc.market_name,
     desc.market_hash_name,
-    desc.name_color
+    desc.name_color,
+    desc.icon_url,
+    desc.icon_url_large
   ].map(value => String(value || '').toLowerCase());
-  if (fields.some(value => value.includes('emoticon') || /:[a-z0-9_]{1,40}:/i.test(value))) return true;
+  if (fields.some(value => value.includes('emoticon') || value.includes('/emoticon/') || /:[a-z0-9_]{1,40}:/i.test(value))) return true;
+  const actions = Array.isArray(desc.actions) ? desc.actions : [];
+  if (actions.some(action => /:[a-z0-9_]{1,40}:/i.test(`${action?.name || ''} ${action?.link || ''}`))) return true;
+  const ownerDescriptions = Array.isArray(desc.owner_descriptions) ? desc.owner_descriptions : [];
+  if (ownerDescriptions.some(entry => /:[a-z0-9_]{1,40}:/i.test(String(entry?.value || entry || '')))) return true;
   const tags = Array.isArray(desc.tags) ? desc.tags : [];
   return tags.some(tag => {
     const text = `${tag.category || ''} ${tag.internal_name || ''} ${tag.localized_category_name || ''} ${tag.localized_tag_name || ''}`.toLowerCase();
-    return text.includes('emoticon') || text.includes('emote');
+    return text.includes('emoticon') || text.includes('emote') || text.includes('communityitem_class_4');
   });
 }
 
@@ -2935,7 +2986,19 @@ function steamEmoteNameFromDescription(desc = {}, classId = '') {
     const match = candidate.match(/:([a-zA-Z0-9_]{1,40}):/);
     if (match) return match[1];
   }
-  return desc.name || desc.market_hash_name || `emote_${classId}`;
+  const actionText = [
+    ...(Array.isArray(desc.actions) ? desc.actions.map(action => `${action?.name || ''} ${action?.link || ''}`) : []),
+    ...(Array.isArray(desc.owner_descriptions) ? desc.owner_descriptions.map(entry => String(entry?.value || entry || '')) : []),
+    desc.icon_url,
+    desc.icon_url_large
+  ].join(' ');
+  const urlMatch = actionText.match(/\/emoticon\/:?([a-zA-Z0-9_]{1,40}):?/i);
+  if (urlMatch) return urlMatch[1];
+  for (const candidate of candidates) {
+    const labelMatch = candidate.match(/(?:emoticon|emote)\s*:?\s*([a-zA-Z0-9_]{1,40})/i);
+    if (labelMatch && !/^steam$/i.test(labelMatch[1])) return labelMatch[1];
+  }
+  return `emote_${classId}`;
 }
 
 function publicSteamEmotePayload(row = {}) {
@@ -2981,7 +3044,7 @@ function mergeChatEmotes(...groups) {
       merged.set(payload.name, existing && !existing.default ? existing : payload);
     }
   }
-  return Array.from(merged.values());
+  return Array.from(merged.values()).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
 }
 
 function b1MultiplierFromCount(count) {
@@ -3678,6 +3741,8 @@ function shopRotationWindow(now = new Date()) {
   const displayDailyEnd = new Date(displayDailyStart.getTime() + 24 * 60 * 60 * 1000);
   const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart;
   const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
+  const nextDailySwitchAt = minutes < 8 * 60 ? dayStart : new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const nextNightlySwitchAt = minutes < 20 * 60 ? nightStart : new Date(nightStart.getTime() + 24 * 60 * 60 * 1000);
   const featuredStart = mode === 'nightly'
     ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 24 * 60 * 60 * 1000) : nightStart)
     : dayStart;
@@ -3697,6 +3762,8 @@ function shopRotationWindow(now = new Date()) {
     displayDailyEnd,
     nightlyStart,
     nightlyEnd,
+    nextDailySwitchAt,
+    nextNightlySwitchAt,
     weeklyStart,
     weeklyEnd,
     ...events,
@@ -3741,7 +3808,7 @@ function pickShopItems(pool, seed, limit, pinnedPool = []) {
   ].slice(0, limit).map(withMarketSnapshot);
 }
 
-const UTILITY_SHOP_TYPES = new Set(['utility', 'idler_utility', 'lottery_ticket', 'scratcher']);
+const UTILITY_SHOP_TYPES = new Set(['utility', 'lottery_ticket', 'scratcher']);
 
 function isUtilityShopItem(item) {
   return !!item && UTILITY_SHOP_TYPES.has(item.type);
@@ -3751,9 +3818,8 @@ function utilityShopItems(rotation) {
   const activeScratcherId = rotation.mode === 'nightly' ? 'nightlyScratcher' : 'dailyScratcher';
   const order = {
     utility: 10,
-    idler_utility: 20,
-    lottery_ticket: 30,
-    scratcher: 40
+    lottery_ticket: 20,
+    scratcher: 30
   };
   return ARCADE_CATALOG
     .filter(item => {
@@ -3823,6 +3889,8 @@ function currentArcadeShopItems(now = new Date()) {
     nextFeaturedRefreshAt: rotation.featuredEnd.toISOString(),
     nextDailyRefreshAt: rotation.displayDailyEnd.toISOString(),
     nextNightlyRefreshAt: (rotation.showNightly ? rotation.nightlyEnd : rotation.nightlyStart).toISOString(),
+    nextDailySwitchAt: rotation.nextDailySwitchAt.toISOString(),
+    nextNightlySwitchAt: rotation.nextNightlySwitchAt.toISOString(),
     nextWeeklyRefreshAt: rotation.weeklyEnd.toISOString(),
     serverTime: now.toISOString()
   };
@@ -4947,6 +5015,8 @@ function chatMessagePayload(row = {}) {
       username,
       avatar: row.avatar || null,
       profileUsername: row.vanity_slug || row.login_username || username,
+      profileNameColor: sanitizeProfileNameColor(row.profile_name_color),
+      profileNameFont: sanitizeProfileNameFont(row.profile_name_font),
       uid: row.uid || null
     }
   };
@@ -4993,9 +5063,12 @@ async function loadSingleChatMessage(messageId, viewerId = null, client = pool) 
     `SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
             cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
             cm.created_at, cm.edited_at,
-            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
+            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+            us.settings->>'profileNameColor' AS profile_name_color,
+            us.settings->>'profileNameFont' AS profile_name_font
      FROM chat_messages cm
      LEFT JOIN players p ON p.steam_id = cm.steam_id
+     LEFT JOIN user_settings us ON us.steam_id = cm.steam_id
      WHERE cm.id = $1
        AND cm.deleted_at IS NULL
        AND cm.moderation_status = 'visible'
@@ -5035,9 +5108,12 @@ async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, cli
         SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
                cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
                cm.created_at, cm.edited_at,
-               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
+               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+               us.settings->>'profileNameColor' AS profile_name_color,
+               us.settings->>'profileNameFont' AS profile_name_font
         FROM chat_messages cm
        LEFT JOIN players p ON p.steam_id = cm.steam_id
+       LEFT JOIN user_settings us ON us.steam_id = cm.steam_id
        WHERE cm.deleted_at IS NULL
        AND cm.moderation_status = 'visible'
        AND ${visibilityClause}
@@ -5057,7 +5133,7 @@ async function loadChatEmoteRows(accountId, client = pool) {
     `SELECT emote_name, count, icon_url, market_hash_name
      FROM player_emotes
      WHERE steam_id = $1 AND count > 0
-     ORDER BY count DESC, emote_name ASC
+     ORDER BY emote_name ASC
      LIMIT $2`,
     [accountId, CHAT_EMOTE_LIMIT]
   );
@@ -7353,6 +7429,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE((us.settings->>'showBets')::boolean, true) AS show_bets,
              (COALESCE((us.settings->>'publicInventory')::boolean, true)
                AND COALESCE((us.settings->>'showBackpack')::boolean, true)) AS public_inventory,
+             us.settings->>'profileNameColor' AS profile_name_color,
+             us.settings->>'profileNameFont' AS profile_name_font,
              ROUND(
                (COALESCE(p.balance, 0) * 0.55)
                + (COALESCE(p.b1_count, 0) * 18)
@@ -7428,6 +7506,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
                true AS show_9ball,
                true AS show_bets,
                true AS public_inventory,
+               ''::text AS profile_name_color,
+               ''::text AS profile_name_font,
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
         FROM players p
         WHERE p.hide_from_leaderboard = false
@@ -7446,6 +7526,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
         username: row.username || 'Anonymous',
         profile_username: row.vanity_slug || row.login_username || row.username || 'Anonymous',
         vanity_url: row.vanity_slug || '',
+        profile_name_color: sanitizeProfileNameColor(row.profile_name_color),
+        profile_name_font: sanitizeProfileNameFont(row.profile_name_font),
         avatar: row.avatar || null,
         balance: parseFloat(row.balance) || 0,
         b1_count: parseInt(row.b1_count) || 0,
@@ -7755,6 +7837,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_showcase_item: player.profile_showcase_item || null,
         profile_website: sanitizeProfileUrl(profileSettings.profileWebsite),
         profile_guns: sanitizeGunsLolUrl(profileSettings.profileGuns),
+        profile_name_color: sanitizeProfileNameColor(profileSettings.profileNameColor),
+        profile_name_font: sanitizeProfileNameFont(profileSettings.profileNameFont),
         avatar_shape: profileSettings.avatarShape === 'square' ? 'square' : 'circle'
       },
       identities: identityPayloads,
@@ -10324,11 +10408,37 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await client.query('UPDATE players SET vanity_slug = $1 WHERE steam_id = $2', [vanitySlug, req.steamId]);
       message = 'Vanity URL changed.';
       payload.vanityUrl = vanitySlug;
+    } else if (itemId === 'nameColorChange') {
+      const color = sanitizeProfileNameColor(req.body.value || req.body.color);
+      if (!color) throw new Error('Choose a valid name color');
+      const current = await client.query('SELECT settings FROM user_settings WHERE steam_id = $1 FOR UPDATE', [req.steamId]);
+      const merged = sanitizeUserSettings({ ...(current.rows[0]?.settings || {}), profileNameColor: color });
+      await client.query(
+        `INSERT INTO user_settings (steam_id, settings)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (steam_id) DO UPDATE SET settings = $2::jsonb, updated_at = NOW()`,
+        [req.steamId, JSON.stringify(merged)]
+      );
+      message = 'Name color changed.';
+      payload.settings = { profileNameColor: color };
+    } else if (itemId === 'nameFontChange') {
+      const font = sanitizeProfileNameFont(req.body.value || req.body.font);
+      if (!font) throw new Error('Choose a valid name font');
+      const current = await client.query('SELECT settings FROM user_settings WHERE steam_id = $1 FOR UPDATE', [req.steamId]);
+      const merged = sanitizeUserSettings({ ...(current.rows[0]?.settings || {}), profileNameFont: font });
+      await client.query(
+        `INSERT INTO user_settings (steam_id, settings)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (steam_id) DO UPDATE SET settings = $2::jsonb, updated_at = NOW()`,
+        [req.steamId, JSON.stringify(merged)]
+      );
+      message = 'Name font changed.';
+      payload.settings = { profileNameFont: font };
     }
 
     await client.query('COMMIT');
     clearPublicProfileCache(req.steamId);
-    if (itemId === 'displayNameChange' || itemId === 'vanityUrlChange') invalidatePublicEconomyCache();
+    if (['displayNameChange', 'vanityUrlChange', 'nameColorChange', 'nameFontChange'].includes(itemId)) invalidatePublicEconomyCache();
     res.json({ ...payload, message });
   } catch (err) {
     await client.query('ROLLBACK');
