@@ -37,7 +37,7 @@ Thin integration snippets live in [`support/integrations`](support/integrations/
 
 [![Game status](support/game-status.svg)](support/game-status.svg)
 
-Red cells mean the target is listed but has not been tested or checked stable yet. Flip individual version cells green only after that exact game/framework target works against the current Illicit API.
+Red cells mean the target is listed but does not currently have local starter files that should work as-is. Yellow cells mean local starter files exist, but they have not been tested or checked stable yet. Flip individual version cells green only after that exact game/framework target works against the current Illicit API.
 
 ### Supported Targets
 
