@@ -57,7 +57,8 @@ CREATE TABLE IF NOT EXISTS user_inventory (
   status text NOT NULL DEFAULT 'active',
   source text NOT NULL DEFAULT 'legacy',
   acquired_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  broken_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS user_settings (
@@ -142,9 +143,32 @@ CREATE TABLE IF NOT EXISTS player_emotes (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   emote_name text NOT NULL,
   count integer NOT NULL DEFAULT 0,
+  icon_url text,
+  market_hash_name text,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (steam_id, emote_name)
 );
+
+ALTER TABLE player_emotes
+  ADD COLUMN IF NOT EXISTS icon_url text,
+  ADD COLUMN IF NOT EXISTS market_hash_name text,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id bigserial PRIMARY KEY,
+  steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  body text NOT NULL,
+  emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated
+  ON player_emotes(steam_id, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_created
+  ON chat_messages(created_at DESC)
+  WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS b1_inventory_cache (
   steam_inventory_id text PRIMARY KEY,
@@ -470,6 +494,7 @@ BEGIN
       ('promo_code_redemptions', 'steam_id'),
       ('pachinko_scores', 'steam_id'),
       ('player_emotes', 'steam_id'),
+      ('chat_messages', 'steam_id'),
       ('active_effects', 'steam_id'),
       ('friends', 'steam_id'),
       ('friends', 'friend_steam_id'),
@@ -718,7 +743,8 @@ ALTER TABLE user_inventory
   ADD COLUMN IF NOT EXISTS repair_count integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS item_quality text NOT NULL DEFAULT 'vintage',
   ADD COLUMN IF NOT EXISTS paint_index integer NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS paint_seed integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS broken_at timestamptz;
 
 -- Existing inventory predates float tracking and must remain collectible, not
 -- silently become Factory New. New grants explicitly opt into tracked wear.
@@ -741,6 +767,11 @@ SET item_quality = CASE
       ELSE item_quality
     END,
     acquisition_float = CASE WHEN wear_class = 'wear' THEN COALESCE(acquisition_float, wear_float) ELSE NULL END,
+    broken_at = CASE
+      WHEN wear_class = 'wear' AND wear_float >= 1 AND item_quality IN ('standard', 'haunted_standard')
+        THEN COALESCE(broken_at, updated_at, now())
+      ELSE NULL
+    END,
     paint_index = CASE WHEN paint_index = 0 THEN 1 + (abs(hashtext(item_id)::bigint) % 999) ELSE paint_index END,
     paint_seed = CASE WHEN paint_seed = 0 THEN abs(hashtext(instance_id::text)::bigint) % 10000 ELSE paint_seed END;
 
@@ -772,10 +803,10 @@ ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_paint_seed_check CHECK 
 DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
 INSERT INTO user_inventory
   (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
-   wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id)
+   wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id, broken_at)
 SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.updated_at,
        ui.wear_float, ui.wear_class, ui.acquisition_float, ui.repair_count,
-       ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid()
+       ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.broken_at
 FROM user_inventory ui
 CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
 WHERE ui.quantity > 1;
@@ -936,6 +967,10 @@ CREATE INDEX IF NOT EXISTS idx_transactions_steam_created
 
 CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status
   ON user_inventory(steam_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_user_inventory_broken_expiry
+  ON user_inventory(broken_at)
+  WHERE status = 'active' AND wear_class = 'wear' AND wear_float >= 1;
 
 CREATE INDEX IF NOT EXISTS idx_auction_listings_status_price
   ON auction_listings(status, price, created_at DESC);
