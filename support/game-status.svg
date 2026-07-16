@@ -1,135 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="246" viewBox="0 0 900 246" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="268" viewBox="0 0 900 268" role="img" aria-labelledby="title desc">
   <title id="title">Game status</title>
-  <desc id="desc">A package-status style table showing game and framework targets. Every version cell is red, meaning untested.</desc>
-  <rect width="900" height="246" fill="#02060a"/>
-  <g font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
-    <rect x="0" y="0" width="900" height="27" rx="4" fill="#555"/>
-    <text x="450" y="18" fill="#fff" font-size="17">Game status</text>
+  <desc id="desc">A package-status style table showing game and framework targets. Yellow cells have local starter files but are untested; red cells are not checked stable and do not have a runnable local starter yet.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; fill: #fff; }
+    .head { font-size: 17px; }
+    .nameA { fill: #515151; }
+    .nameB { fill: #454545; }
+    .badA { fill: #d55a45; }
+    .badB { fill: #c94f3d; }
+    .starter { fill: #d5aa22; }
+    .stable { fill: #30c90b; }
+    .legend { font-size: 11px; text-anchor: start; }
+  </style>
+  <rect width="900" height="268" fill="#02060a"/>
+  <rect x="0" y="0" width="900" height="27" rx="4" fill="#555"/>
+  <text x="450" y="18" class="head">Game status</text>
 
-    <g transform="translate(8 32)">
-      <rect x="0" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="190" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="306" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="496" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="612" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="802" y="0" width="82" height="22" fill="#d55a45"/>
-      <text x="95" y="15" fill="#fff">Minecraft Java</text>
-      <text x="231" y="15" fill="#fff">1.x</text>
-      <text x="401" y="15" fill="#fff">Minecraft Bedrock</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">Minecraft CurseForge</text>
-      <text x="843" y="15" fill="#fff">1.x</text>
-    </g>
-
-    <g transform="translate(8 54)">
-      <rect x="0" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="190" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="306" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="496" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="612" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="802" y="0" width="82" height="22" fill="#c94f3d"/>
-      <text x="95" y="15" fill="#fff">Minecraft Fabric</text>
-      <text x="231" y="15" fill="#fff">0.x</text>
-      <text x="401" y="15" fill="#fff">Minecraft Forge</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">Minecraft Paper/Spigot</text>
-      <text x="843" y="15" fill="#fff">1.x</text>
-    </g>
-
-    <g transform="translate(8 76)">
-      <rect x="0" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="190" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="306" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="496" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="612" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="802" y="0" width="82" height="22" fill="#d55a45"/>
-      <text x="95" y="15" fill="#fff">Grand Theft Auto V</text>
-      <text x="231" y="15" fill="#fff">1.x</text>
-      <text x="401" y="15" fill="#fff">FiveM FXServer</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">alt:V</text>
-      <text x="843" y="15" fill="#fff">16.x</text>
-    </g>
-
-    <g transform="translate(8 98)">
-      <rect x="0" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="190" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="306" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="496" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="612" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="802" y="0" width="82" height="22" fill="#c94f3d"/>
-      <text x="95" y="15" fill="#fff">CS:GO Steam</text>
-      <text x="231" y="15" fill="#fff">1.38.x</text>
-      <text x="401" y="15" fill="#fff">CS:GO CS:WarZoNe</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">Counter-Strike 2 Steam</text>
-      <text x="843" y="15" fill="#fff">1.40.x</text>
-    </g>
-
-    <g transform="translate(8 120)">
-      <rect x="0" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="190" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="306" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="496" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="612" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="802" y="0" width="82" height="22" fill="#d55a45"/>
-      <text x="95" y="15" fill="#fff">CS2 CS:WarZoNe</text>
-      <text x="231" y="15" fill="#fff">1.x</text>
-      <text x="401" y="15" fill="#fff">CS:S Steam</text>
-      <text x="537" y="15" fill="#fff">1.0.x</text>
-      <text x="707" y="15" fill="#fff">CS:S CS:WarZoNe</text>
-      <text x="843" y="15" fill="#fff">1.x</text>
-    </g>
-
-    <g transform="translate(8 142)">
-      <rect x="0" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="190" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="306" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="496" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="612" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="802" y="0" width="82" height="22" fill="#c94f3d"/>
-      <text x="95" y="15" fill="#fff">Red Dead Redemption 2</text>
-      <text x="231" y="15" fill="#fff">1.x</text>
-      <text x="401" y="15" fill="#fff">RedM</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">WEBFISHING LureAPI</text>
-      <text x="843" y="15" fill="#fff">4.x</text>
-    </g>
-
-    <g transform="translate(8 164)">
-      <rect x="0" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="190" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="306" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="496" y="0" width="82" height="22" fill="#d55a45"/>
-      <rect x="612" y="0" width="190" height="22" fill="#515151"/>
-      <rect x="802" y="0" width="82" height="22" fill="#d55a45"/>
-      <text x="95" y="15" fill="#fff">WEBFISHING GDWeave</text>
-      <text x="231" y="15" fill="#fff">2.x</text>
-      <text x="401" y="15" fill="#fff">Project Zomboid B41</text>
-      <text x="537" y="15" fill="#fff">41.x</text>
-      <text x="707" y="15" fill="#fff">Project Zomboid B42</text>
-      <text x="843" y="15" fill="#fff">42.x</text>
-    </g>
-
-    <g transform="translate(8 186)">
-      <rect x="0" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="190" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="306" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="496" y="0" width="82" height="22" fill="#c94f3d"/>
-      <rect x="612" y="0" width="190" height="22" fill="#454545"/>
-      <rect x="802" y="0" width="82" height="22" fill="#c94f3d"/>
-      <text x="95" y="15" fill="#fff">PZ Lua API</text>
-      <text x="231" y="15" fill="#fff">1.x</text>
-      <text x="401" y="15" fill="#fff">PZ Steam Workshop</text>
-      <text x="537" y="15" fill="#fff">1.x</text>
-      <text x="707" y="15" fill="#fff">Generic HTTP bridge</text>
-      <text x="843" y="15" fill="#fff">0.x</text>
-    </g>
+  <g transform="translate(8 32)">
+    <rect x="0" y="0" width="190" height="22" class="nameA"/><rect x="190" y="0" width="82" height="22" class="badA"/>
+    <rect x="306" y="0" width="190" height="22" class="nameA"/><rect x="496" y="0" width="82" height="22" class="badA"/>
+    <rect x="612" y="0" width="190" height="22" class="nameA"/><rect x="802" y="0" width="82" height="22" class="badA"/>
+    <text x="95" y="15">Minecraft Java</text><text x="231" y="15">1.x</text>
+    <text x="401" y="15">Minecraft Bedrock</text><text x="537" y="15">1.x</text>
+    <text x="707" y="15">Minecraft CurseForge</text><text x="843" y="15">1.x</text>
   </g>
-  <g font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700">
-    <rect x="8" y="218" width="14" height="14" fill="#d55a45"/>
-    <text x="28" y="229" fill="#fff">red = untested / not checked stable yet</text>
-    <rect x="242" y="218" width="14" height="14" fill="#30c90b"/>
-    <text x="262" y="229" fill="#fff">green = tested stable</text>
+
+  <g transform="translate(8 54)">
+    <rect x="0" y="0" width="190" height="22" class="nameB"/><rect x="190" y="0" width="82" height="22" class="badB"/>
+    <rect x="306" y="0" width="190" height="22" class="nameB"/><rect x="496" y="0" width="82" height="22" class="badB"/>
+    <rect x="612" y="0" width="190" height="22" class="nameB"/><rect x="802" y="0" width="82" height="22" class="badB"/>
+    <text x="95" y="15">Minecraft Fabric</text><text x="231" y="15">0.x</text>
+    <text x="401" y="15">Minecraft Forge</text><text x="537" y="15">1.x</text>
+    <text x="707" y="15">Minecraft Paper/Spigot</text><text x="843" y="15">1.x</text>
+  </g>
+
+  <g transform="translate(8 76)">
+    <rect x="0" y="0" width="190" height="22" class="nameA"/><rect x="190" y="0" width="82" height="22" class="starter"/>
+    <rect x="306" y="0" width="190" height="22" class="nameA"/><rect x="496" y="0" width="82" height="22" class="badA"/>
+    <rect x="612" y="0" width="190" height="22" class="nameA"/><rect x="802" y="0" width="82" height="22" class="starter"/>
+    <text x="95" y="15">GTA V FiveM FXServer</text><text x="231" y="15">1.x</text>
+    <text x="401" y="15">GTA V alt:V</text><text x="537" y="15">16.x</text>
+    <text x="707" y="15">RDR2 RedM FXServer</text><text x="843" y="15">1.x</text>
+  </g>
+
+  <g transform="translate(8 98)">
+    <rect x="0" y="0" width="190" height="22" class="nameB"/><rect x="190" y="0" width="82" height="22" class="badB"/>
+    <rect x="306" y="0" width="190" height="22" class="nameB"/><rect x="496" y="0" width="82" height="22" class="badB"/>
+    <rect x="612" y="0" width="190" height="22" class="nameB"/><rect x="802" y="0" width="82" height="22" class="badB"/>
+    <text x="95" y="15">Counter-Strike SourceMod</text><text x="231" y="15">1.x</text>
+    <text x="401" y="15">Counter-Strike Metamod</text><text x="537" y="15">2.x</text>
+    <text x="707" y="15">CounterStrikeSharp</text><text x="843" y="15">1.x</text>
+  </g>
+
+  <g transform="translate(8 120)">
+    <rect x="0" y="0" width="190" height="22" class="nameA"/><rect x="190" y="0" width="82" height="22" class="badA"/>
+    <rect x="306" y="0" width="190" height="22" class="nameA"/><rect x="496" y="0" width="82" height="22" class="badA"/>
+    <rect x="612" y="0" width="190" height="22" class="nameA"/><rect x="802" y="0" width="82" height="22" class="badA"/>
+    <text x="95" y="15">CS:S Steam</text><text x="231" y="15">1.0.x</text>
+    <text x="401" y="15">CS:GO Steam</text><text x="537" y="15">1.38.x</text>
+    <text x="707" y="15">CS2 Steam</text><text x="843" y="15">1.40.x</text>
+  </g>
+
+  <g transform="translate(8 142)">
+    <rect x="0" y="0" width="190" height="22" class="nameB"/><rect x="190" y="0" width="82" height="22" class="badB"/>
+    <rect x="306" y="0" width="190" height="22" class="nameB"/><rect x="496" y="0" width="82" height="22" class="badB"/>
+    <rect x="612" y="0" width="190" height="22" class="nameB"/><rect x="802" y="0" width="82" height="22" class="starter"/>
+    <text x="95" y="15">WEBFISHING LureAPI</text><text x="231" y="15">4.x</text>
+    <text x="401" y="15">WEBFISHING GDWeave</text><text x="537" y="15">2.x</text>
+    <text x="707" y="15">Project Zomboid Lua</text><text x="843" y="15">1.x</text>
+  </g>
+
+  <g transform="translate(8 164)">
+    <rect x="0" y="0" width="190" height="22" class="nameA"/><rect x="190" y="0" width="82" height="22" class="starter"/>
+    <rect x="306" y="0" width="190" height="22" class="nameA"/><rect x="496" y="0" width="82" height="22" class="starter"/>
+    <rect x="612" y="0" width="190" height="22" class="nameA"/><rect x="802" y="0" width="82" height="22" class="badA"/>
+    <text x="95" y="15">Project Zomboid B41</text><text x="231" y="15">41.x</text>
+    <text x="401" y="15">Project Zomboid B42</text><text x="537" y="15">42.x</text>
+    <text x="707" y="15">PZ Workshop package</text><text x="843" y="15">1.x</text>
+  </g>
+
+  <g transform="translate(8 186)">
+    <rect x="0" y="0" width="190" height="22" class="nameB"/><rect x="190" y="0" width="82" height="22" class="starter"/>
+    <rect x="306" y="0" width="190" height="22" class="nameB"/><rect x="496" y="0" width="82" height="22" class="badB"/>
+    <rect x="612" y="0" width="190" height="22" class="nameB"/><rect x="802" y="0" width="82" height="22" class="badB"/>
+    <text x="95" y="15">Generic HTTP Lua</text><text x="231" y="15">0.x</text>
+    <text x="401" y="15">Generic HTTP Node</text><text x="537" y="15">0.x</text>
+    <text x="707" y="15">Custom proxy bridge</text><text x="843" y="15">0.x</text>
+  </g>
+
+  <g transform="translate(8 218)">
+    <rect x="0" y="0" width="14" height="14" class="badA"/><text x="20" y="11" class="legend">red = untested/no local starter files</text>
+    <rect x="247" y="0" width="14" height="14" class="starter"/><text x="267" y="11" class="legend">yellow = local starter files exist, untested</text>
+    <rect x="545" y="0" width="14" height="14" class="stable"/><text x="565" y="11" class="legend">green = tested stable</text>
   </g>
 </svg>
