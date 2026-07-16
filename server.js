@@ -144,6 +144,20 @@ const {
   REDDIT_CALLBACK,
   REDDIT_REDIRECT_URI,
   REDDIT_CALLBACK_URL: REDDIT_CALLBACK_URL_ENV,
+  TWITCH_CLIENT_ID: TWITCH_CLIENT_ID_ENV,
+  TWITCH_CLIENT_SECRET: TWITCH_CLIENT_SECRET_ENV,
+  TWITCH_OAUTH_CLIENT_ID,
+  TWITCH_OAUTH_CLIENT_SECRET,
+  TWITCH_CALLBACK,
+  TWITCH_REDIRECT_URI,
+  TWITCH_CALLBACK_URL: TWITCH_CALLBACK_URL_ENV,
+  KICK_CLIENT_ID: KICK_CLIENT_ID_ENV,
+  KICK_CLIENT_SECRET: KICK_CLIENT_SECRET_ENV,
+  KICK_OAUTH_CLIENT_ID,
+  KICK_OAUTH_CLIENT_SECRET,
+  KICK_CALLBACK,
+  KICK_REDIRECT_URI,
+  KICK_CALLBACK_URL: KICK_CALLBACK_URL_ENV,
   XBOX_CLIENT_ID: XBOX_CLIENT_ID_ENV,
   XBOX_CLIENT_SECRET: XBOX_CLIENT_SECRET_ENV,
   MICROSOFT_CLIENT_ID,
@@ -205,6 +219,17 @@ const {
   PRIVY_APP_SECRET,
   PRIVY_CLIENT_ID,
   PRIVY_CLIENT_SECRET,
+  OPENAI_API_KEY,
+  OPENAI_MODEL,
+  ANTHROPIC_API_KEY,
+  ANTHROPIC_MODEL,
+  DEEPSEEK_API_KEY,
+  DEEPSEEK_MODEL,
+  XAI_API_KEY,
+  XAI_MODEL,
+  GROK_API_KEY,
+  GROK_MODEL,
+  AI_OPINION_DEFAULT_PROVIDER,
   API_BASE_URL,
   PUBLIC_API_URL,
   RAILWAY_PUBLIC_DOMAIN,
@@ -226,6 +251,10 @@ const CHASTER_CLIENT_ID = CHASTER_CLIENT_ID_ENV || CHASTER_OAUTH_CLIENT_ID || OA
 const CHASTER_CLIENT_SECRET = CHASTER_CLIENT_SECRET_ENV || CHASTER_OAUTH_CLIENT_SECRET || OAUTH_CHASTER_CLIENT_SECRET || '';
 const REDDIT_CLIENT_ID = REDDIT_CLIENT_ID_ENV || REDDIT_OAUTH_CLIENT_ID || OAUTH_REDDIT_CLIENT_ID || '';
 const REDDIT_CLIENT_SECRET = REDDIT_CLIENT_SECRET_ENV || REDDIT_OAUTH_CLIENT_SECRET || OAUTH_REDDIT_CLIENT_SECRET || '';
+const TWITCH_CLIENT_ID = TWITCH_CLIENT_ID_ENV || TWITCH_OAUTH_CLIENT_ID || '';
+const TWITCH_CLIENT_SECRET = TWITCH_CLIENT_SECRET_ENV || TWITCH_OAUTH_CLIENT_SECRET || '';
+const KICK_CLIENT_ID = KICK_CLIENT_ID_ENV || KICK_OAUTH_CLIENT_ID || '';
+const KICK_CLIENT_SECRET = KICK_CLIENT_SECRET_ENV || KICK_OAUTH_CLIENT_SECRET || '';
 const XBOX_CLIENT_ID = XBOX_CLIENT_ID_ENV || MICROSOFT_CLIENT_ID || '';
 const XBOX_CLIENT_SECRET = XBOX_CLIENT_SECRET_ENV || MICROSOFT_CLIENT_SECRET || '';
 const EPIC_CLIENT_ID = EPIC_CLIENT_ID_ENV || EPIC_OAUTH_CLIENT_ID || '';
@@ -244,6 +273,11 @@ const BSKY_OAUTH_CLIENT_ID = BSKY_CLIENT_ID || '';
 const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
 const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
 const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
+const OPENAI_OPINION_MODEL = OPENAI_MODEL || 'gpt-5-mini';
+const ANTHROPIC_OPINION_MODEL = ANTHROPIC_MODEL || 'claude-sonnet-5';
+const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
+const XAI_OPINION_API_KEY = XAI_API_KEY || GROK_API_KEY || '';
+const XAI_OPINION_MODEL = XAI_MODEL || GROK_MODEL || 'grok-4.5';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/callback`;
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
@@ -252,6 +286,8 @@ const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || DISCORD_CALLBACK || DIS
 const CHASTER_CALLBACK_URL = CHASTER_CALLBACK_URL_ENV || CHASTER_CALLBACK || CHASTER_REDIRECT_URI || `${API_ORIGIN}/auth/chaster/callback`;
 const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').replace(/\/+$/, '');
 const REDDIT_CALLBACK_URL = REDDIT_CALLBACK_URL_ENV || REDDIT_CALLBACK || REDDIT_REDIRECT_URI || `${API_ORIGIN}/auth/reddit/callback`;
+const TWITCH_CALLBACK_URL = TWITCH_CALLBACK_URL_ENV || TWITCH_CALLBACK || TWITCH_REDIRECT_URI || `${API_ORIGIN}/auth/twitch/callback`;
+const KICK_CALLBACK_URL = KICK_CALLBACK_URL_ENV || KICK_CALLBACK || KICK_REDIRECT_URI || `${API_ORIGIN}/auth/kick/callback`;
 const XBOX_CALLBACK_URL = XBOX_CALLBACK_URL_ENV || XBOX_CALLBACK || XBOX_REDIRECT_URI || `${API_ORIGIN}/auth/xbox/callback`;
 const EPIC_CALLBACK_URL = EPIC_CALLBACK_URL_ENV || EPIC_CALLBACK || EPIC_REDIRECT_URI || `${API_ORIGIN}/auth/epic/callback`;
 const ROBLOX_CALLBACK_URL = ROBLOX_CALLBACK_URL_ENV || ROBLOX_CALLBACK || ROBLOX_REDIRECT_URI || `${API_ORIGIN}/auth/roblox/callback`;
@@ -581,6 +617,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['auth_identities', 'provider_user_id'],
   ['auth_identities', 'account_id'],
   ['web_sessions', 'steam_id'],
+  ['oauth_tokens', 'account_id'],
   ['user_settings', 'steam_id'],
   ['user_inventory', 'steam_id'],
   ['user_loadout', 'steam_id'],
@@ -598,8 +635,16 @@ const ACCOUNT_ID_COLUMNS = [
   ['transactions', 'steam_id'],
   ['promo_code_redemptions', 'steam_id'],
   ['pachinko_scores', 'steam_id'],
+  ['b1_inventory_cache', 'steam_inventory_id'],
+  ['b1_inventory_cache', 'account_id'],
   ['player_emotes', 'steam_id'],
   ['chat_messages', 'steam_id'],
+  ['chat_messages', 'recipient_steam_id'],
+  ['chat_reactions', 'steam_id'],
+  ['chat_moderators', 'steam_id'],
+  ['chat_moderators', 'granted_by'],
+  ['chat_bans', 'steam_id'],
+  ['chat_bans', 'banned_by'],
   ['active_effects', 'steam_id'],
   ['friends', 'steam_id'],
   ['friends', 'friend_steam_id'],
@@ -619,6 +664,13 @@ function sqlStringLiteral(value) {
 
 function sqlIdentifier(value) {
   return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function accountDeletedError() {
+  const err = new Error('This account has been deleted.');
+  err.code = 'ACCOUNT_DELETED';
+  err.statusCode = 410;
+  return err;
 }
 
 async function deleteAccountReferences(client, accountId) {
@@ -688,6 +740,9 @@ async function prepareAuthSchema() {
     CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
     ALTER TABLE players
       ADD COLUMN IF NOT EXISTS uid bigint,
+      ADD COLUMN IF NOT EXISTS b1_sync_status text,
+      ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
+      ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
       ADD COLUMN IF NOT EXISTS login_username_normalized text,
@@ -700,6 +755,11 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS inactivity_tax_days integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS vanity_slug text,
+      ADD COLUMN IF NOT EXISTS profile_bio text,
+      ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+      ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+      ADD COLUMN IF NOT EXISTS deletion_notice text,
       ADD COLUMN IF NOT EXISTS chaster_username text,
       ADD COLUMN IF NOT EXISTS chaster_profile_url text,
       ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -956,6 +1016,10 @@ async function prepareAuthSchema() {
     'player uid public ordering'
   );
   await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_players_uid_active_public ON players(uid) WHERE hide_from_leaderboard = false AND deleted_at IS NULL',
+    'player active uid public ordering'
+  );
+  await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST)',
     'b1 cache sync ordering'
   );
@@ -1018,6 +1082,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS vanity_slug text,
         ADD COLUMN IF NOT EXISTS profile_bio text,
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+        ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+        ADD COLUMN IF NOT EXISTS deletion_notice text,
         ADD COLUMN IF NOT EXISTS chaster_username text,
         ADD COLUMN IF NOT EXISTS chaster_profile_url text,
         ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -1251,6 +1317,7 @@ async function ensureArcadeEconomyTables() {
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_uid ON players(uid) WHERE uid IS NOT NULL;
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug ON players(vanity_slug) WHERE vanity_slug IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_players_uid_public ON players(uid) WHERE hide_from_leaderboard = false;
+      CREATE INDEX IF NOT EXISTS idx_players_uid_active_public ON players(uid) WHERE hide_from_leaderboard = false AND deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST);
     CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated ON player_emotes(steam_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_created ON chat_messages(created_at DESC) WHERE deleted_at IS NULL;
@@ -1681,7 +1748,8 @@ passport.deserializeUser((obj, done) => done(null, obj));
 const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
-  'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet', 'local'
+  'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
+  'twitch', 'kick', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
@@ -1758,6 +1826,30 @@ function authConfigSnapshot() {
       { name: 'REDDIT_CLIENT_SECRET', value: REDDIT_CLIENT_SECRET_ENV },
       { name: 'REDDIT_OAUTH_CLIENT_SECRET', value: REDDIT_OAUTH_CLIENT_SECRET },
       { name: 'OAUTH_REDDIT_CLIENT_SECRET', value: OAUTH_REDDIT_CLIENT_SECRET }
+    ]
+  );
+  const twitchMissing = oauthMissing(
+    'TWITCH_CLIENT_ID or TWITCH_OAUTH_CLIENT_ID',
+    'TWITCH_CLIENT_SECRET or TWITCH_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'TWITCH_CLIENT_ID', value: TWITCH_CLIENT_ID_ENV },
+      { name: 'TWITCH_OAUTH_CLIENT_ID', value: TWITCH_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'TWITCH_CLIENT_SECRET', value: TWITCH_CLIENT_SECRET_ENV },
+      { name: 'TWITCH_OAUTH_CLIENT_SECRET', value: TWITCH_OAUTH_CLIENT_SECRET }
+    ]
+  );
+  const kickMissing = oauthMissing(
+    'KICK_CLIENT_ID or KICK_OAUTH_CLIENT_ID',
+    'KICK_CLIENT_SECRET or KICK_OAUTH_CLIENT_SECRET',
+    [
+      { name: 'KICK_CLIENT_ID', value: KICK_CLIENT_ID_ENV },
+      { name: 'KICK_OAUTH_CLIENT_ID', value: KICK_OAUTH_CLIENT_ID }
+    ],
+    [
+      { name: 'KICK_CLIENT_SECRET', value: KICK_CLIENT_SECRET_ENV },
+      { name: 'KICK_OAUTH_CLIENT_SECRET', value: KICK_OAUTH_CLIENT_SECRET }
     ]
   );
   const xboxMissing = oauthMissing(
@@ -1907,6 +1999,18 @@ function authConfigSnapshot() {
         scope: 'identity',
         missing: redditMissing
       },
+      twitch: {
+        enabled: twitchMissing.length === 0,
+        callbackUrl: TWITCH_CALLBACK_URL,
+        scope: 'user:read:email',
+        missing: twitchMissing
+      },
+      kick: {
+        enabled: kickMissing.length === 0,
+        callbackUrl: KICK_CALLBACK_URL,
+        scope: 'user:read',
+        missing: kickMissing
+      },
       xbox: {
         enabled: xboxMissing.length === 0,
         callbackUrl: XBOX_CALLBACK_URL,
@@ -1967,6 +2071,189 @@ function authConfigSnapshot() {
     frontendUrl: FRONTEND_URL,
     apiOrigin: API_ORIGIN
   };
+}
+
+const AI_OPINION_SITE_SUMMARY = [
+  'Omerta Chat is the illicit.page front-end where users can chat, trade, earn coins and items, play Arcade games, use profiles, and connect account providers.',
+  'Illicit API is the Railway-hosted Node/Express API and Supabase/Postgres data layer that keeps accounts, sessions, inventory, economy records, chat, moderation, and linked-provider data synchronized.',
+  'Resupply Locker is the third-party game integration suite that mirrors selected Illicit API account, economy, rank, and stats data into game servers under each server or game mode rules.',
+  'The project is experimental, community-run, early access, and intended to become open-source later as unbranded boilerplate for other operators.'
+].join(' ');
+
+const AI_OPINION_PROVIDER_CONFIG = {
+  openai: {
+    id: 'openai',
+    label: 'ChatGPT',
+    vendor: 'OpenAI',
+    apiKey: OPENAI_API_KEY || '',
+    model: OPENAI_OPINION_MODEL,
+    kind: 'responses',
+    endpoint: 'https://api.openai.com/v1/responses',
+    missing: ['OPENAI_API_KEY']
+  },
+  anthropic: {
+    id: 'anthropic',
+    label: 'Claude',
+    vendor: 'Anthropic',
+    apiKey: ANTHROPIC_API_KEY || '',
+    model: ANTHROPIC_OPINION_MODEL,
+    kind: 'anthropic-messages',
+    endpoint: 'https://api.anthropic.com/v1/messages',
+    missing: ['ANTHROPIC_API_KEY']
+  },
+  deepseek: {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    vendor: 'DeepSeek',
+    apiKey: DEEPSEEK_API_KEY || '',
+    model: DEEPSEEK_OPINION_MODEL,
+    kind: 'chat-completions',
+    endpoint: 'https://api.deepseek.com/chat/completions',
+    missing: ['DEEPSEEK_API_KEY']
+  },
+  xai: {
+    id: 'xai',
+    label: 'Grok',
+    vendor: 'xAI',
+    apiKey: XAI_OPINION_API_KEY,
+    model: XAI_OPINION_MODEL,
+    kind: 'responses',
+    endpoint: 'https://api.x.ai/v1/responses',
+    missing: ['XAI_API_KEY or GROK_API_KEY']
+  }
+};
+
+function publicAiOpinionProviders() {
+  return Object.values(AI_OPINION_PROVIDER_CONFIG).map(provider => ({
+    id: provider.id,
+    label: provider.label,
+    vendor: provider.vendor,
+    model: provider.model,
+    enabled: Boolean(provider.apiKey),
+    missing: provider.apiKey ? [] : provider.missing
+  }));
+}
+
+function defaultAiOpinionProviderId() {
+  const requested = String(AI_OPINION_DEFAULT_PROVIDER || '').toLowerCase();
+  if (AI_OPINION_PROVIDER_CONFIG[requested]?.apiKey) return requested;
+  return publicAiOpinionProviders().find(provider => provider.enabled)?.id || 'openai';
+}
+
+function aiOpinionSystemPrompt(label) {
+  return [
+    `You are ${label}, responding for a legal and disclaimer page.`,
+    'Give a concise outside opinion of the website from the provided project summary only.',
+    'Do not claim you browsed the live website, do not imply official endorsement, and do not provide legal advice.',
+    'Use plain English, 2 to 4 short paragraphs, and mention both the appeal and the practical risks users should understand.'
+  ].join(' ');
+}
+
+function aiOpinionUserPrompt(label) {
+  return [
+    `What does ${label} think of Omerta Chat (illicit.page)?`,
+    '',
+    `Project summary: ${AI_OPINION_SITE_SUMMARY}`
+  ].join('\n');
+}
+
+function extractResponsesText(data) {
+  if (typeof data?.output_text === 'string' && data.output_text.trim()) return data.output_text.trim();
+  const chunks = [];
+  for (const item of data?.output || []) {
+    for (const content of item?.content || []) {
+      if (typeof content?.text === 'string') chunks.push(content.text);
+      if (typeof content?.output_text === 'string') chunks.push(content.output_text);
+    }
+  }
+  return chunks.join('\n').trim();
+}
+
+function extractAnthropicText(data) {
+  return (data?.content || [])
+    .map(part => typeof part?.text === 'string' ? part.text : '')
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+}
+
+function extractChatCompletionText(data) {
+  const message = data?.choices?.[0]?.message;
+  if (typeof message?.content === 'string') return message.content.trim();
+  if (Array.isArray(message?.content)) {
+    return message.content.map(part => part?.text || part?.content || '').join('\n').trim();
+  }
+  return String(data?.choices?.[0]?.text || '').trim();
+}
+
+async function callResponsesOpinion(provider) {
+  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${provider.apiKey}`
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      input: [
+        { role: 'system', content: aiOpinionSystemPrompt(provider.label) },
+        { role: 'user', content: aiOpinionUserPrompt(provider.label) }
+      ],
+      max_output_tokens: 650,
+      store: false
+    })
+  }, 30000);
+  return extractResponsesText(data);
+}
+
+async function callAnthropicOpinion(provider) {
+  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'x-api-key': provider.apiKey
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      max_tokens: 650,
+      system: aiOpinionSystemPrompt(provider.label),
+      messages: [{ role: 'user', content: aiOpinionUserPrompt(provider.label) }]
+    })
+  }, 30000);
+  return extractAnthropicText(data);
+}
+
+async function callChatCompletionsOpinion(provider) {
+  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${provider.apiKey}`
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      messages: [
+        { role: 'system', content: aiOpinionSystemPrompt(provider.label) },
+        { role: 'user', content: aiOpinionUserPrompt(provider.label) }
+      ],
+      max_tokens: 650,
+      thinking: { type: 'disabled' },
+      stream: false
+    })
+  }, 30000);
+  return extractChatCompletionText(data);
+}
+
+async function generateAiOpinion(provider) {
+  const text = provider.kind === 'anthropic-messages'
+    ? await callAnthropicOpinion(provider)
+    : provider.kind === 'chat-completions'
+      ? await callChatCompletionsOpinion(provider)
+      : await callResponsesOpinion(provider);
+  const clean = String(text || '').trim().slice(0, 5000);
+  if (!clean) throw new Error(`${provider.label} returned an empty response`);
+  return clean;
 }
 
 function cleanAccountId(provider, providerUserId) {
@@ -2074,6 +2361,26 @@ const DIRECT_OAUTH_PROVIDERS = {
     authParams: { duration: 'permanent' },
     basicAuth: true
   },
+  twitch: {
+    clientId: TWITCH_CLIENT_ID,
+    clientSecret: TWITCH_CLIENT_SECRET,
+    callbackUrl: TWITCH_CALLBACK_URL,
+    authorizationUrl: 'https://id.twitch.tv/oauth2/authorize',
+    tokenUrl: 'https://id.twitch.tv/oauth2/token',
+    userInfoUrl: 'https://api.twitch.tv/helix/users',
+    scope: 'user:read:email',
+    userInfoHeaders: config => ({ 'Client-Id': config.clientId })
+  },
+  kick: {
+    clientId: KICK_CLIENT_ID,
+    clientSecret: KICK_CLIENT_SECRET,
+    callbackUrl: KICK_CALLBACK_URL,
+    authorizationUrl: 'https://id.kick.com/oauth/authorize',
+    tokenUrl: 'https://id.kick.com/oauth/token',
+    userInfoUrl: 'https://api.kick.com/public/v1/users',
+    scope: 'user:read',
+    pkce: true
+  },
   xbox: {
     clientId: XBOX_CLIENT_ID,
     clientSecret: XBOX_CLIENT_SECRET,
@@ -2173,7 +2480,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|game):[a-zA-Z0-9_.:-]{3,160})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|game):[a-zA-Z0-9_.:-]{3,160})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -2663,6 +2970,8 @@ function publicIdentityUrl(identity) {
   if (provider === 'google') return 'https://www.google.com/account/about/';
   if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
   if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
+  if (provider === 'twitch') return username ? `https://www.twitch.tv/${encodeURIComponent(username)}` : 'https://www.twitch.tv/';
+  if (provider === 'kick') return username ? `https://kick.com/${encodeURIComponent(username)}` : 'https://kick.com/';
   if (provider === 'xbox') return 'https://www.xbox.com/play';
   if (provider === 'epic') return 'https://www.epicgames.com/account/personal';
   if (provider === 'psn') return 'https://www.playstation.com/';
@@ -2807,6 +3116,7 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
             END AS match_priority
      FROM players
      WHERE hide_from_leaderboard = false
+       AND deleted_at IS NULL
        AND (
          vanity_slug = $3
          OR
@@ -2844,7 +3154,8 @@ async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
   const result = await client.query(
     `SELECT steam_id
      FROM players
-     WHERE uid = $1 AND hide_from_leaderboard = false
+     WHERE uid = $1
+       AND (hide_from_leaderboard = false OR deleted_at IS NOT NULL)
      LIMIT 1`,
     [uid]
   );
@@ -2959,6 +3270,11 @@ function steamEmoteIconUrl(desc, emoteName) {
 }
 
 function steamDescriptionIsEmoticon(desc = {}) {
+  const tags = Array.isArray(desc.tags) ? desc.tags : [];
+  const itemClass = tags.find(tag => String(tag.category || '').toLowerCase() === 'item_class');
+  const itemClassName = String(itemClass?.internal_name || itemClass?.localized_tag_name || '').toLowerCase();
+  if (itemClassName.includes('item_class_4') || itemClassName === 'emoticon') return true;
+  if (itemClassName && !itemClassName.includes('item_class_4')) return false;
   const fields = [
     desc.type,
     desc.name,
@@ -2968,12 +3284,12 @@ function steamDescriptionIsEmoticon(desc = {}) {
     desc.icon_url,
     desc.icon_url_large
   ].map(value => String(value || '').toLowerCase());
-  if (fields.some(value => value.includes('emoticon') || value.includes('/emoticon/') || /:[a-z0-9_]{1,40}:/i.test(value))) return true;
+  if (String(desc.type || '').toLowerCase().includes('emoticon')) return true;
+  if (fields.some(value => value.includes('/emoticon/'))) return true;
   const actions = Array.isArray(desc.actions) ? desc.actions : [];
   if (actions.some(action => /:[a-z0-9_]{1,40}:/i.test(`${action?.name || ''} ${action?.link || ''}`))) return true;
   const ownerDescriptions = Array.isArray(desc.owner_descriptions) ? desc.owner_descriptions : [];
   if (ownerDescriptions.some(entry => /:[a-z0-9_]{1,40}:/i.test(String(entry?.value || entry || '')))) return true;
-  const tags = Array.isArray(desc.tags) ? desc.tags : [];
   return tags.some(tag => {
     const text = `${tag.category || ''} ${tag.internal_name || ''} ${tag.localized_category_name || ''} ${tag.localized_tag_name || ''}`.toLowerCase();
     return text.includes('emoticon') || text.includes('emote') || text.includes('communityitem_class_4');
@@ -3122,6 +3438,31 @@ async function fetchTextWithTimeout(url, options = {}, timeoutMs = 8000) {
   }
 }
 
+async function fetchJsonRequestWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+        ...(options.headers || {})
+      }
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      const error = new Error(`HTTP ${res.status}`);
+      error.status = res.status;
+      error.body = text.slice(0, 500);
+      throw error;
+    }
+    return text ? JSON.parse(text) : {};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function rateLimit(key, windowMs = 1000, maxRequests = 5) {
   const now = Date.now();
   const record = rateLimits.get(key) || { count: 0, resetAt: now + windowMs };
@@ -3150,16 +3491,23 @@ async function getUserFromToken(token, req = null) {
     await ensureAuthSchemaReady();
     const metadata = sessionMetadataFromRequest(req);
     const result = await pool.query(
-      `UPDATE web_sessions
-       SET last_seen_at = NOW(),
-           expires_at = GREATEST(COALESCE(expires_at, NOW()), NOW() + ($2::int * INTERVAL '1 day')),
-           ip_address = COALESCE($3, ip_address),
-           user_agent = COALESCE($4, user_agent),
-           browser_name = COALESCE($5, browser_name),
-           device_name = COALESCE($6, device_name)
-       WHERE token = $1
-         AND COALESCE(expires_at, created_at + ($2::int * INTERVAL '1 day')) > NOW()
-       RETURNING steam_id`,
+      `WITH updated_session AS (
+         UPDATE web_sessions
+         SET last_seen_at = NOW(),
+             expires_at = GREATEST(COALESCE(expires_at, NOW()), NOW() + ($2::int * INTERVAL '1 day')),
+             ip_address = COALESCE($3, ip_address),
+             user_agent = COALESCE($4, user_agent),
+             browser_name = COALESCE($5, browser_name),
+             device_name = COALESCE($6, device_name)
+         WHERE token = $1
+           AND COALESCE(expires_at, created_at + ($2::int * INTERVAL '1 day')) > NOW()
+         RETURNING steam_id
+       )
+       SELECT updated_session.steam_id
+       FROM updated_session
+       JOIN players p ON p.steam_id = updated_session.steam_id
+       WHERE p.deleted_at IS NULL
+       LIMIT 1`,
       [
         token,
         SESSION_TTL_DAYS,
@@ -3415,7 +3763,8 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
     const countMap = new Map(Array.from(detailedEmotes.entries()).map(([name, entry]) => [name, entry.count]));
     const b1Count = countMap.get('b1') ?? await countB1Emote(steamInventoryId);
     const cachedRows = await loadChatEmoteRows(accountId).catch(() => []);
-    if (detailedEmotes.size === 0 && cachedRows.length > 0) {
+    const onlyB1Synced = detailedEmotes.size === 1 && detailedEmotes.has('b1');
+    if ((detailedEmotes.size === 0 || onlyB1Synced) && cachedRows.length > (onlyB1Synced ? 1 : 0)) {
       await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
       return { emotesMap: countMap, detailedEmotes, b1Count, retainedCache: true };
     }
@@ -3513,6 +3862,7 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
         LIMIT 1
       ) linked ON true
       WHERE p.hide_from_leaderboard = false
+        AND p.deleted_at IS NULL
         AND (p.b1_last_synced IS NULL OR p.b1_last_synced < NOW() - INTERVAL '4 hours')
         AND COALESCE(
           CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
@@ -4408,8 +4758,11 @@ function choosePrize(spinType, streak = 0) {
 }
 
 async function ensurePlayer(client, steamId) {
-  const existing = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
-  if (existing.rows.length > 0) return existing.rows[0];
+  const existing = await client.query('SELECT balance, deleted_at FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+  if (existing.rows.length > 0) {
+    if (existing.rows[0]?.deleted_at) throw accountDeletedError();
+    return existing.rows[0];
+  }
   await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steamId]);
   return { balance: 0 };
 }
@@ -4417,6 +4770,8 @@ async function ensurePlayer(client, steamId) {
 async function grantInventoryItem(client, steamId, itemId, quantity = 1, source = 'grant', options = {}) {
   const cleanId = cleanItemId(itemId);
   if (!cleanId || quantity <= 0) throw new Error('Invalid item');
+  const account = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [steamId]);
+  if (account.rows[0]?.deleted_at) throw accountDeletedError();
   const item = getArcadeItem(cleanId);
   const requested = options && typeof options === 'object' ? options : {};
   const defaultQuality = !item || DEFAULT_ARCADE_ITEM_IDS.has(cleanId) ? 'default' : 'standard';
@@ -4646,6 +5001,7 @@ function classifyAuthError(error) {
   const detail = String(error.detail || '');
   const conflictText = `${constraint} ${detail} ${message}`;
   if (error.code === '22001') return 'account_id_schema_too_short';
+  if (error.code === 'ACCOUNT_DELETED' || /account has been deleted|account was deleted/i.test(message)) return 'account_deleted';
   if (error.code === '23503') return 'auth_reference_failed';
   if (error.code === '23505' && /auth_identities|provider_user_id|provider/i.test(conflictText)) return 'identity_already_linked';
   if (error.code === '23505') return 'login_failed';
@@ -4676,6 +5032,9 @@ function authErrorResponse(error) {
   }
   if (code === 'auth_schema_failed') {
     return { code, error: 'Auth schema is not ready.' };
+  }
+  if (code === 'account_deleted') {
+    return { code, error: 'This account was deleted and its UID is now a tombstone.' };
   }
   return { code, error: 'Could not complete sign-in.' };
 }
@@ -5369,7 +5728,8 @@ async function findAccountByNormalizedEmail(client, emailNormalized, rawEmail = 
   const player = await client.query(
     `SELECT steam_id
      FROM players
-     WHERE email_normalized = $1 OR lower(email) = $2
+     WHERE deleted_at IS NULL
+       AND (email_normalized = $1 OR lower(email) = $2)
      ORDER BY last_login_at DESC NULLS LAST, created_at ASC
      LIMIT 1`,
     [emailNormalized, raw]
@@ -5393,13 +5753,14 @@ async function resolveOAuthAccountId(client, user, options = {}) {
   if (!provider || !providerUserId) throw new Error('Invalid identity');
 
   const existingIdentity = await client.query(
-    `SELECT ai.account_id, p.steam_id AS existing_player_id
+    `SELECT ai.account_id, p.steam_id AS existing_player_id, p.deleted_at AS existing_deleted_at
      FROM auth_identities ai
      LEFT JOIN players p ON p.steam_id = ai.account_id
      WHERE ai.provider = $1 AND ai.provider_user_id = $2
      LIMIT 1`,
     [provider, providerUserId]
   );
+  if (existingIdentity.rows[0]?.existing_deleted_at) throw accountDeletedError();
   if (existingIdentity.rows[0]?.existing_player_id) {
     if (options.linkAccountId && existingIdentity.rows[0].account_id !== options.linkAccountId) {
       console.warn(`${provider} identity ${providerUserId} already belongs to ${existingIdentity.rows[0].account_id}; signing into that account instead of relinking to ${options.linkAccountId}.`);
@@ -5407,8 +5768,9 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     return existingIdentity.rows[0].account_id;
   }
   if (provider === 'steam' && isValidSteamId(providerUserId)) {
-    const steamPlayer = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [providerUserId]);
+    const steamPlayer = await client.query('SELECT steam_id, deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [providerUserId]);
     if (steamPlayer.rows.length > 0) {
+      if (steamPlayer.rows[0]?.deleted_at) throw accountDeletedError();
       if (existingIdentity.rows[0]?.account_id && existingIdentity.rows[0].account_id !== providerUserId) {
         console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
       } else if (options.linkAccountId && options.linkAccountId !== providerUserId) {
@@ -5424,14 +5786,17 @@ async function resolveOAuthAccountId(client, user, options = {}) {
   if (existingIdentity.rows[0]?.account_id) return existingIdentity.rows[0].account_id;
 
   if (options.linkAccountId) {
-    const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [options.linkAccountId]);
+    const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1', [options.linkAccountId]);
     if (linkedAccount.rows.length > 0) return options.linkAccountId;
   }
 
   const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
   if (emailAccount) return emailAccount;
 
-  return user.accountId || cleanAccountId(provider, providerUserId);
+  const candidateAccountId = user.accountId || cleanAccountId(provider, providerUserId);
+  const candidate = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [candidateAccountId]);
+  if (candidate.rows[0]?.deleted_at) throw accountDeletedError();
+  return candidateAccountId;
 }
 
 async function issueSessionToken(accountId, client = pool, req = null) {
@@ -5912,11 +6277,15 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null) {
 async function fetchOAuthUserInfo(config, tokenSet) {
   const accessToken = tokenSet.access_token || tokenSet.accessToken;
   if (!accessToken) throw new Error('OAuth provider did not return an access token');
+  const extraHeaders = typeof config.userInfoHeaders === 'function'
+    ? config.userInfoHeaders(config, tokenSet) || {}
+    : config.userInfoHeaders || {};
   const response = await fetch(config.userInfoUrl, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/json',
-      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+      ...extraHeaders
     },
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
@@ -5941,16 +6310,21 @@ function providerDisplayName(provider) {
     x: 'X',
     github: 'GitHub',
     bsky: 'Bluesky',
-    wallet: 'Wallet'
+    wallet: 'Wallet',
+    twitch: 'Twitch',
+    kick: 'Kick'
   }[provider] || 'OAuth';
 }
 
 function normalizeDirectOAuthProfile(provider, profile) {
+  const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
   const payload = { ...(profile || {}), ...nested };
-  const id = payload.sub || payload.id || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
+  Object.assign(payload, arrayPayload);
+  const id = payload.sub || payload.id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = payload.preferred_username
+    || payload.display_name
     || payload.username
     || payload.login
     || payload.name
@@ -5964,6 +6338,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.icon_img
     || payload.avatar_url
     || payload.profile_image_url
+    || payload.profile_picture
     || null;
   return {
     provider,
@@ -6081,6 +6456,40 @@ app.get('/api/auth/config', (req, res) => {
   res.json(authConfigSnapshot());
 });
 
+app.get('/api/ai-opinion/config', (req, res) => {
+  setNoStore(res);
+  res.json({
+    providers: publicAiOpinionProviders(),
+    defaultProvider: defaultAiOpinionProviderId()
+  });
+});
+
+app.post('/api/ai-opinion', async (req, res) => {
+  setNoStore(res);
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`ai-opinion:${ip}`, 10 * 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'AI opinion requests are cooling down. Try again shortly.' });
+  }
+  const providerId = String(req.body?.provider || defaultAiOpinionProviderId()).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const provider = AI_OPINION_PROVIDER_CONFIG[providerId];
+  if (!provider) return res.status(400).json({ error: 'Unknown AI provider' });
+  if (!provider.apiKey) return res.status(503).json({ error: `${provider.label} is not configured yet` });
+  try {
+    const opinion = await generateAiOpinion(provider);
+    res.json({
+      provider: provider.id,
+      label: provider.label,
+      vendor: provider.vendor,
+      model: provider.model,
+      opinion,
+      generatedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error(`AI opinion failed for ${provider.id}:`, error.message, error.body || '');
+    res.status(error.status && error.status < 500 ? error.status : 502).json({ error: `${provider.label} could not answer right now` });
+  }
+});
+
 app.get('/api/auth/session-token', async (req, res) => {
   setNoStore(res);
   const token = readCookie(req, SESSION_TOKEN_COOKIE);
@@ -6186,9 +6595,12 @@ app.post('/api/auth/local', async (req, res) => {
     const result = await client.query(
       `SELECT steam_id, password_hash
        FROM players
-       WHERE login_username_normalized = $1
-          OR email_normalized = $2
-          OR lower(email) = $3
+       WHERE deleted_at IS NULL
+         AND (
+           login_username_normalized = $1
+           OR email_normalized = $2
+           OR lower(email) = $3
+         )
        LIMIT 1`,
       [loginNormalized, emailNormalized, login.toLowerCase()]
     );
@@ -6359,6 +6771,10 @@ app.get('/auth/chaster', (req, res) => beginDirectOAuth(req, res, 'chaster'));
 app.get('/auth/chaster/callback', (req, res) => completeDirectOAuth(req, res, 'chaster'));
 app.get('/auth/reddit', (req, res) => beginDirectOAuth(req, res, 'reddit'));
 app.get('/auth/reddit/callback', (req, res) => completeDirectOAuth(req, res, 'reddit'));
+app.get('/auth/twitch', (req, res) => beginDirectOAuth(req, res, 'twitch'));
+app.get('/auth/twitch/callback', (req, res) => completeDirectOAuth(req, res, 'twitch'));
+app.get('/auth/kick', (req, res) => beginDirectOAuth(req, res, 'kick'));
+app.get('/auth/kick/callback', (req, res) => completeDirectOAuth(req, res, 'kick'));
 app.get('/auth/xbox', (req, res) => beginDirectOAuth(req, res, 'xbox'));
 app.get('/auth/xbox/callback', (req, res) => completeDirectOAuth(req, res, 'xbox'));
 app.get('/auth/epic', (req, res) => beginDirectOAuth(req, res, 'epic'));
@@ -6826,17 +7242,91 @@ app.delete('/api/me/account', requireUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const removedReferences = await deleteAccountReferences(client, accountId);
-    const deleted = await client.query('DELETE FROM players WHERE steam_id = $1', [accountId]);
-    if (!deleted.rowCount) {
+    const account = await client.query(
+      `SELECT uid, balance, deleted_at
+       FROM players
+       WHERE steam_id = $1
+       FOR UPDATE`,
+      [accountId]
+    );
+    if (!account.rows.length) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Account not found' });
     }
+    if (account.rows[0]?.deleted_at) {
+      await client.query('ROLLBACK');
+      return res.status(410).json({ error: 'Account is already deleted' });
+    }
+    const inventoryCount = await client.query(
+      `SELECT COALESCE(SUM(quantity), 0)::int AS count
+       FROM user_inventory
+       WHERE steam_id = $1 AND status = 'active' AND quantity > 0`,
+      [accountId]
+    );
+    const burnedBalance = normalizeCoinAmount(account.rows[0]?.balance || 0, 0);
+    const burnedItems = Number(inventoryCount.rows[0]?.count) || 0;
+    const removedReferences = await deleteAccountReferences(client, accountId);
+    const tombstoneNotice = 'This UID belongs to a deleted account. Coins/items still inside this account were permanently burned; mints transferred to other users remain with those users.';
+    const deleted = await client.query(
+      `UPDATE players
+       SET username = 'Deleted Account',
+           avatar = NULL,
+           balance = 0,
+           b1_count = 0,
+           b1_last_synced = NULL,
+           b1_sync_status = 'deleted',
+           pool_elo = 1000,
+           login_username = NULL,
+           login_username_normalized = NULL,
+           email = NULL,
+           email_normalized = NULL,
+           password_hash = NULL,
+           password_updated_at = NULL,
+           last_login_at = NULL,
+           inactivity_tax_last_at = NULL,
+           inactivity_tax_total = 0,
+           inactivity_tax_days = 0,
+           vanity_slug = NULL,
+           profile_bio = NULL,
+           profile_showcase_item = NULL,
+           hide_from_leaderboard = true,
+           is_admin = false,
+           chaster_username = NULL,
+           chaster_profile_url = NULL,
+           chaster_linked_at = NULL,
+           chaster_display_on_profile = false,
+           e621_username = NULL,
+           e621_user_id = NULL,
+           e621_profile_url = NULL,
+           e621_linked_at = NULL,
+           e621_display_on_profile = false,
+           lovense_username = NULL,
+           lovense_profile_url = NULL,
+           lovense_linked_at = NULL,
+           lovense_display_on_profile = false,
+           pishock_username = NULL,
+           pishock_profile_url = NULL,
+           pishock_linked_at = NULL,
+           pishock_display_on_profile = false,
+           deletion_notice = $2,
+           deleted_at = NOW()
+       WHERE steam_id = $1 AND deleted_at IS NULL
+       RETURNING uid, deleted_at`,
+      [accountId, tombstoneNotice]
+    );
     await client.query('COMMIT');
     clearPublicProfileCache(accountId);
     invalidatePublicEconomyCache();
     clearAuthSessionCookie(res);
-    res.json({ success: true, removedReferences });
+    res.json({
+      success: true,
+      uid: Number(deleted.rows[0]?.uid) || Number(account.rows[0]?.uid) || null,
+      deletedAt: deleted.rows[0]?.deleted_at || null,
+      removedReferences,
+      burnedBalance,
+      burnedItems,
+      retainedUid: true
+    });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('/api/me/account deletion failed:', err.message, err.code ? `(${err.code})` : '');
@@ -7474,6 +7964,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
           GROUP BY account_id
         ) chaster_stats ON chaster_stats.account_id = p.steam_id
         WHERE p.hide_from_leaderboard = false
+          AND p.deleted_at IS NULL
         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
       `, [limit, offset, ECONOMY_INVENTORY_ITEM_IDS]);
     } catch (err) {
@@ -7511,6 +8002,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
         FROM players p
         WHERE p.hide_from_leaderboard = false
+          AND p.deleted_at IS NULL
         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
       `, [limit, offset]);
     }
@@ -7579,7 +8071,7 @@ app.get('/api/public/pachinko-leaderboard', async (req, res) => {
               (s.pachinko_winnings - s.pachinko_wagered) AS profit
        FROM season_arcade_stats s
        JOIN players p ON p.steam_id = s.steam_id
-       WHERE s.season_id = 'season-0' AND p.hide_from_leaderboard = false
+       WHERE s.season_id = 'season-0' AND p.hide_from_leaderboard = false AND p.deleted_at IS NULL
        ORDER BY profit DESC, s.pachinko_winnings DESC, s.pachinko_drops DESC
        LIMIT $1`,
       [limit]
@@ -7649,6 +8141,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     try {
       playerResult = await pool.query(`
         SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, b1_count, b1_last_synced, pool_elo, created_at,
+               deleted_at, deletion_notice,
                profile_bio, profile_showcase_item
         FROM players
         WHERE steam_id = $1
@@ -7657,7 +8150,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     } catch (err) {
       console.warn(`Public profile core fields fallback for ${steamId}: ${err.message}`);
       playerResult = await pool.query(`
-        SELECT steam_id, uid, username, balance, avatar, b1_count, b1_last_synced, created_at
+        SELECT steam_id, uid, username, balance, avatar, b1_count, b1_last_synced, created_at,
+               deleted_at, deletion_notice
         FROM players
         WHERE steam_id = $1
         LIMIT 1
@@ -7665,6 +8159,42 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     }
     if (playerResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
     const player = playerResult.rows[0];
+    if (player.deleted_at) {
+      const payload = {
+        player: {
+          steam_id: player.steam_id,
+          uid: Number(player.uid) || null,
+          username: 'Deleted Account',
+          login_username: null,
+          profile_username: player.uid ? `UID ${player.uid}` : 'Deleted Account',
+          vanity_url: '',
+          balance: 0,
+          avatar: null,
+          b1_count: 0,
+          b1_bonus_percent: 0,
+          b1_last_synced: null,
+          pool_elo: 1000,
+          joined_at: player.created_at || null,
+          deleted_at: player.deleted_at,
+          account_deleted: true,
+          deletion_notice: player.deletion_notice || 'This UID belongs to a deleted account. Coins/items still inside this account were permanently burned; mints transferred to other users remain with those users.'
+        },
+        identities: [],
+        inventory: [],
+        loadout: {},
+        stats: {},
+        privacy: {
+          publicProfile: true,
+          publicInventory: false,
+          publicActivity: false,
+          show8Ball: false,
+          show9Ball: false,
+          showBets: false,
+          showBackpack: false
+        }
+      };
+      return res.json(cacheKey ? setCachedValue(cacheKey, payload, 45 * 1000) : payload);
+    }
 
     const optionalRows = async (label, sql, params, fallback = []) => {
       try {
@@ -7871,6 +8401,7 @@ app.get('/api/public/weekly-leaderboard', async (req, res) => {
       JOIN players p ON p.steam_id = wl.steam_id
       WHERE wl.week_start = (SELECT MAX(week_start) FROM weekly_leaderboard)
         AND p.hide_from_leaderboard = false
+        AND p.deleted_at IS NULL
       ORDER BY wl.rank ASC
       LIMIT $1
     `, [limit]);
@@ -7888,8 +8419,8 @@ app.get('/api/public/global-stats', async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
-        COALESCE((SELECT SUM(balance) FROM players WHERE hide_from_leaderboard = false), 0) AS total_coins,
-        COALESCE((SELECT SUM(b1_count) FROM players WHERE hide_from_leaderboard = false), 0) AS total_b1,
+        COALESCE((SELECT SUM(balance) FROM players WHERE hide_from_leaderboard = false AND deleted_at IS NULL), 0) AS total_coins,
+        COALESCE((SELECT SUM(b1_count) FROM players WHERE hide_from_leaderboard = false AND deleted_at IS NULL), 0) AS total_b1,
         COALESCE((SELECT SUM(quantity) FROM user_inventory WHERE item_id = ANY($1::text[])), 0) AS total_items_minted,
         COALESCE((
           SELECT SUM(ABS(amount))
@@ -8014,7 +8545,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
       
       if (cachedResult.rows.length > 0 && cacheAge < 24 * 60 * 60 * 1000) {
         const emotesResult = await pool.query(
-          'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+          'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY emote_name ASC',
           [accountId]
         );
         
@@ -8048,7 +8579,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
       market_hash_name: emote.market_hash_name || ''
     }));
     
-    emotesArray.sort((a, b) => b.count - a.count);
+    emotesArray.sort((a, b) => String(a.emote_name || '').localeCompare(String(b.emote_name || ''), undefined, { sensitivity: 'base' }));
 
     res.json({
       steamId: steamId,
@@ -8058,7 +8589,7 @@ app.get('/api/public/player-emotes/:steamId', async (req, res) => {
   } catch (err) {
     if (dbConnected) {
       const emotesResult = await pool.query(
-        'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY count DESC',
+        'SELECT emote_name, count, icon_url, market_hash_name FROM player_emotes WHERE steam_id = $1 ORDER BY emote_name ASC',
         [accountId]
       );
       if (emotesResult.rows.length > 0) {
@@ -8134,7 +8665,11 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
       if (!syncResult) syncError = 'Steam inventory sync failed or returned no data.';
     }
     let emotes = await loadChatEmoteRows(req.steamId);
-    if (!emotes.length && !forceRefresh) {
+    const ownedNonB1Count = rows => (rows || []).filter(emote => {
+      const name = normalizeEmoteName(emote.name || emote.emote_name);
+      return name && name !== 'b1' && emote.default !== true;
+    }).length;
+    if ((!emotes.length || ownedNonB1Count(emotes) === 0) && !forceRefresh && rateLimit(`chat:emotes:auto:${req.steamId}`, 10 * 60 * 1000, 1)) {
       syncResult = await refreshAllEmotes(req.steamId, steamInventoryId);
       if (!syncResult) syncError = 'Steam inventory sync failed or returned no data.';
       emotes = await loadChatEmoteRows(req.steamId);
@@ -12727,6 +13262,7 @@ async function snapshotWeeklyLeaderboard() {
              ROW_NUMBER() OVER (ORDER BY balance DESC, steam_id) AS rank
       FROM players
       WHERE hide_from_leaderboard = false
+        AND deleted_at IS NULL
       ORDER BY balance DESC
       LIMIT 100
     `);

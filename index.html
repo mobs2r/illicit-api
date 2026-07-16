@@ -2103,40 +2103,255 @@
     }
 
     .info-disclaimer-content {
-      background: #1A1A1A;
-      border: 2px solid #8B0000;
-      border-radius: 24px;
-      padding: 20px 16px;
-      text-align: center;
+      background: #101010;
+      border: 1px solid #8B0000;
+      border-radius: 20px;
       color: #FFCCCC;
-      font-size: 15px;
-      box-shadow: 0 8px 0 #330000;
+      overflow: hidden;
     }
 
-    .disclaimer-text {
+    .legal-hub {
+      display: grid;
+      grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+      min-height: 430px;
+    }
+
+    .legal-nav {
+      background: #070707;
+      border-right: 1px solid #330000;
+      padding: 12px;
+    }
+
+    .legal-kicker {
+      color: #FFAAAA;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .8px;
+      margin: 0 0 10px;
+      text-transform: uppercase;
+    }
+
+    .legal-nav-item {
+      align-items: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #FFF;
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      gap: 9px;
+      margin-bottom: 6px;
+      padding: 9px 10px;
+      text-align: left;
+      width: 100%;
+    }
+
+    .legal-nav-item:hover,
+    .legal-nav-item.active {
+      background: #1A1A1A;
+      border-color: #8B0000;
+      color: #FFF;
+    }
+
+    .legal-nav-icon {
+      align-items: center;
+      background: #121212;
+      border: 1px solid #330000;
+      border-radius: 7px;
+      display: inline-flex;
+      flex: 0 0 26px;
+      height: 26px;
+      justify-content: center;
+      line-height: 1;
+      width: 26px;
+    }
+
+    .legal-panel {
+      padding: 20px;
+    }
+
+    .legal-topic {
+      display: none;
+      max-width: 760px;
+    }
+
+    .legal-topic.active {
+      display: block;
+    }
+
+    .legal-topic h2 {
+      color: #FFF;
+      font-size: 24px;
+      margin: 0 0 12px;
+    }
+
+    .legal-topic h3 {
+      color: #FFAAAA;
+      font-size: 14px;
+      margin: 16px 0 8px;
+      text-transform: uppercase;
+    }
+
+    .legal-topic p {
+      color: #FFCCCC;
+      font-size: 14px;
+      line-height: 1.55;
+      margin: 0 0 12px;
+    }
+
+    .legal-topic ul {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+    }
+
+    .legal-topic li {
+      background: #0A0A0A;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      color: #FFBBBB;
+      list-style: none;
+      padding: 10px;
+    }
+
+    .legal-note {
+      border-top: 1px dashed #8B0000;
+      color: #FF8888;
+      font-size: 12px;
+      margin-top: 18px;
+      padding-top: 12px;
+    }
+
+    .legal-critical {
+      background: rgba(255, 0, 0, .08);
+      border: 1px solid #FF3333;
+      border-radius: 10px;
+      color: #FFD6D6;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 14px 0;
+      padding: 12px;
+    }
+
+    .ai-opinion-box {
       background: #0A0A0A;
       border: 1px solid #8B0000;
-      border-radius: 30px;
-      padding: 20px 15px;
-      margin: 10px 0 5px 0;
-      font-size: 15px;
-      line-height: 1.5;
-      color: #FFAAAA;
+      border-radius: 10px;
+      margin-top: 16px;
+      padding: 12px;
     }
 
-    .info-footer {
+    .ai-opinion-controls {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      color: #FF0000;
-      font-weight: 600;
-      letter-spacing: 1px;
-      font-size: 13px;
-      text-transform: uppercase;
-      margin-top: 8px;
-      padding-top: 5px;
-      border-top: 1px dashed #8B0000;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .ai-opinion-controls select,
+    .ai-opinion-controls button {
+      min-height: 34px;
+    }
+
+    .ai-opinion-output {
+      border-top: 1px dashed #330000;
+      color: #FFCCCC;
+      font-size: 14px;
+      line-height: 1.55;
+      min-height: 56px;
+      padding-top: 12px;
+    }
+
+    .ai-opinion-output p:last-child {
+      margin-bottom: 0;
+    }
+
+    body.omerta-light-mode .legal-nav,
+    .directory-widget[data-theme="light"] .legal-nav {
+      background: #F7FFF7;
+      border-right-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .legal-kicker,
+    .directory-widget[data-theme="light"] .legal-kicker {
+      color: #2E7D32;
+    }
+
+    body.omerta-light-mode .legal-nav-item,
+    .directory-widget[data-theme="light"] .legal-nav-item {
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .legal-nav-item:hover,
+    body.omerta-light-mode .legal-nav-item.active,
+    .directory-widget[data-theme="light"] .legal-nav-item:hover,
+    .directory-widget[data-theme="light"] .legal-nav-item.active {
+      background: #E8F5E9;
+      border-color: #81C784;
+      color: #0B3D17;
+    }
+
+    body.omerta-light-mode .legal-nav-icon,
+    body.omerta-light-mode .legal-topic li,
+    .directory-widget[data-theme="light"] .legal-nav-icon,
+    .directory-widget[data-theme="light"] .legal-topic li {
+      background: #FFFFFF;
+      border-color: #A5D6A7;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .legal-topic h2,
+    .directory-widget[data-theme="light"] .legal-topic h2 {
+      color: #123D18;
+    }
+
+    body.omerta-light-mode .legal-topic h3,
+    .directory-widget[data-theme="light"] .legal-topic h3 {
+      color: #17652A;
+    }
+
+    body.omerta-light-mode .legal-topic p,
+    body.omerta-light-mode .legal-topic li,
+    body.omerta-light-mode .legal-critical,
+    .directory-widget[data-theme="light"] .legal-topic p,
+    .directory-widget[data-theme="light"] .legal-topic li,
+    .directory-widget[data-theme="light"] .legal-critical {
+      color: #1B1B1B;
+    }
+
+    body.omerta-light-mode .legal-critical,
+    .directory-widget[data-theme="light"] .legal-critical {
+      background: #FFF5F5;
+      border-color: #D65A5A;
+    }
+
+    body.omerta-light-mode .ai-opinion-box,
+    .directory-widget[data-theme="light"] .ai-opinion-box {
+      background: #FFFFFF;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .ai-opinion-output,
+    .directory-widget[data-theme="light"] .ai-opinion-output {
+      border-top-color: #A5D6A7;
+      color: #1B1B1B;
+    }
+
+    @media (max-width: 700px) {
+      .legal-hub {
+        grid-template-columns: 1fr;
+      }
+
+      .legal-nav {
+        border-bottom: 1px solid #330000;
+        border-right: 0;
+      }
+
+      .legal-panel {
+        padding: 15px;
+      }
     }
 
     .profile-section {
@@ -3034,7 +3249,6 @@
     .directory-widget[data-theme="light"] .servers-section,
     .directory-widget[data-theme="light"] .detail-description,
     .directory-widget[data-theme="light"] .info-disclaimer-content,
-    .directory-widget[data-theme="light"] .disclaimer-text,
     body.omerta-light-mode .settings-panel,
     body.omerta-light-mode .send-panel {
       background: #FFFFFF;
@@ -3178,7 +3392,6 @@
       text-shadow: 0 0 6px rgba(57, 255, 20, 0.95), 0 0 14px rgba(46, 125, 50, 0.55) !important;
     }
 
-    .directory-widget[data-theme="light"] .info-footer,
     .directory-widget[data-theme="light"] .status-omerta {
       color: #2E7D32 !important;
     }
@@ -4742,6 +4955,35 @@
       font-size: 11px;
     }
 
+    .public-profile-panel.deleted-account .public-profile-head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      background: linear-gradient(145deg, #1A0A0A, #330000);
+    }
+
+    .deleted-account-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 5px 9px;
+      border: 1px solid #FF3333;
+      border-radius: 999px;
+      color: #FFBBBB;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .deleted-account-notice {
+      margin: 10px;
+      padding: 12px;
+      background: rgba(255, 0, 0, .08);
+      border: 1px solid #8B0000;
+      border-radius: 10px;
+      color: #FFCCCC;
+      line-height: 1.45;
+    }
+
     .profile-stat-b1 {
       display: inline-flex;
       align-items: center;
@@ -5878,6 +6120,19 @@
       background: linear-gradient(180deg, #E8F5E9, #FFFFFF);
       border-bottom-color: #A5D6A7;
       color: #1B1B1B;
+    }
+
+    .directory-widget[data-theme="light"] .deleted-account-notice,
+    .directory-widget[data-theme="light"] .deleted-account-badge {
+      background: #FFF5F5;
+      border-color: #D65A5A;
+      color: #8A1E1E;
+    }
+
+    .directory-widget[data-theme="light"] .public-profile-panel.deleted-account .public-profile-head {
+      background: linear-gradient(145deg, #2A0909, #5A1010);
+      border-bottom-color: #D65A5A;
+      color: #FFF;
     }
 
     .directory-widget[data-theme="light"] .public-profile-close {
@@ -8671,7 +8926,7 @@
       <button type="button" class="tab" id="tabAuction" role="tab" aria-selected="false">🏷️<span>Market</span></button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-selected="false">🦊<span>Art</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-selected="false">$<span>Donations</span></button>
-      <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Support</span></button>
+      <button type="button" class="tab" id="tabInfo" role="tab" aria-selected="false">📋<span>Legal</span></button>
       <div class="hud-controls" aria-label="Widget controls">
         <div class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications">💌</div>
         <div class="notifications-menu" id="notificationsMenu" aria-live="polite"></div>
@@ -10975,23 +11230,101 @@
         </div>
 
         <div id="infoView" style="display: none;">
-          <div class="info-disclaimer-content">
-            <div style="font-size: 32px; margin-bottom: 2px;">📜</div>
-            <div class="disclaimer-text">
-              1. Intellectual Property<br>
-              External brands, trademarks, and cultural artifacts used within the Illicit ecosystem remain the property of their respective rights holders and are used under fair use (17 U.S.C. § 107). No endorsement or affiliation is implied unless explicitly stated.<br><br>
-              2. Service Longevity<br>
-              Services are provided on an "as is" and "early access" basis without warranties of merchantability or uninterrupted operation. Illicit reserves the unilateral right to discontinue or alter services at any time without liability for refunds. In the event of termination or access restrictions, users are encouraged to fork the repository and self-host.<br><br>
-              3. Philosophy<br>
-              Illicit operates as an independent, experimental collective focused on niche platforms. Use of its services constitutes acknowledgment that participation is experimental and not merely transactional. The organization is an unincorporated entity with no partnerships, joint ventures, or employment relationships created by these terms.<br><br>
-              4. Affiliations<br>
-              Illicit is independent and not affiliated with, endorsed by, or sponsored by any third-party platforms, services, or dependencies. No agency or employment relationship is created by these terms.<br><br>
-              5. Physical Goods<br>
-              Physical goods are sold on a final-sale basis, with claims for damaged items accepted only within thirty (30) days of delivery. No express or implied warranties regarding durability or compatibility are made, and no refunds are issued for buyer's remorse or incompatibility with future services. We do not process returns on physical goods.
-            </div>
-            <div class="info-footer">
-              <span class="zap-logo">⚡</span> OMERTA
-            </div>
+          <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
+            <aside class="legal-nav">
+              <div class="legal-kicker">About</div>
+              <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="omerta"><span class="legal-nav-icon">&#128172;</span><span>What is Omerta Chat?</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="api"><span class="legal-nav-icon">&#9889;</span><span>What is Illicit API?</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="ai-opinion"><span class="legal-nav-icon">&#129302;</span><span>What does AI think?</span></button>
+              <div class="legal-kicker" style="margin-top:14px;">Legal</div>
+              <button type="button" class="legal-nav-item" data-legal-topic="privacy"><span class="legal-nav-icon">&#128274;</span><span>Privacy Policy</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="terms"><span class="legal-nav-icon">&#128221;</span><span>Terms &amp; Conditions</span></button>
+              <button type="button" class="legal-nav-item" data-legal-topic="credits"><span class="legal-nav-icon">&#10084;</span><span>Credits, Thanks, &amp; Licenses</span></button>
+            </aside>
+            <section class="legal-panel">
+              <article class="legal-topic active" data-legal-panel="mobs2r">
+                <h2>Who is mobs2r?</h2>
+                <p>mobs2r is the independent creator and operator behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
+                <p>The project is experimental, community-driven, and built around small internet tools, games, cosmetics, and social spaces that can eventually be self-hosted by other server operators.</p>
+                <div class="legal-note">Illicit is not a corporation, publisher, or official representative of any third-party platform named on the site.</div>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="resupply">
+                <h2>What is Resupply Locker?</h2>
+                <p>Resupply Locker is the suite of tools focused on third-party game integration, hosting example servers, and proving what Illicit API can do outside the browser.</p>
+                <p>The suite acts as a network of game servers sharing economy and statistics data. That data is relayed back into the Omerta Chat front-end so coins, ranks, inventory state, and other player signals can mirror in-game under each game's own rules.</p>
+                <p>Resupply Locker does not require a large front-end display. Its value is engagement: it lets community servers, mods, and hosted examples tap into the same account and economy layer that powers Omerta Chat.</p>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="omerta">
+                <h2>What is Omerta Chat?</h2>
+                <p>Omerta Chat is the front-end display where users can earn coins, earn items, chat, trade, and play Arcade games together.</p>
+                <p>It uses Illicit API to sync personal data for account linking, Steam emotes, Twitch emotes, Kick emotes, profiles, trades, chat channels, moderation, and Arcade economy features where those integrations are configured.</p>
+                <p>Omerta Chat is designed as a stream-chat replacement and account-linking swiss-army knife. Suites like Resupply Locker can read the same Illicit API data and mirror the essential parts across several apps, games, and servers.</p>
+                <p>Messages may be filtered, removed, rate-limited, edited, deleted, or moderated to keep the service usable and compliant with site rules.</p>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="api">
+                <h2>What is Illicit API?</h2>
+                <p>Illicit API is the back-end that holds everything together and syncs account data across Omerta Chat, Resupply Locker, and connected third-party game integrations.</p>
+                <p>It is built primarily with Steam API and Twitch API use cases in mind, especially robust social features, emote ownership, profile linking, and stream-adjacent chat tools. The service currently runs through Railway and Supabase: Railway hosts the Node/Express API, while Supabase/Postgres stores account, economy, inventory, chat, and session data.</p>
+                <p>The end goal is to make Illicit API completely open-source next to boilerplate versions of the Resupply Locker suite and Omerta Chat front-end, with illicit.page, Omerta, and server-specific branding removed for clean forks.</p>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="ai-opinion">
+                <h2>What does an AI bot think of this website?</h2>
+                <p>This button asks one configured AI provider for a short outside-style opinion of Omerta Chat, Resupply Locker, and Illicit API. The response is generated from a fixed project summary, not from private user data or a live crawl of the site.</p>
+                <div class="ai-opinion-box">
+                  <div class="ai-opinion-controls">
+                    <select id="aiOpinionProviderSelect" class="cbox-input" aria-label="AI provider">
+                      <option value="">Loading providers...</option>
+                    </select>
+                    <button type="button" id="aiOpinionAskBtn" class="omerta-btn">Ask AI</button>
+                  </div>
+                  <div id="aiOpinionOutput" class="ai-opinion-output">Choose a configured AI provider, then ask for its read on the project.</div>
+                </div>
+                <div class="legal-note">AI output is informational, may be wrong, and is not a legal ruling, endorsement, moderation decision, or privacy guarantee.</div>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="privacy">
+                <h2>Privacy Policy</h2>
+                <p>This policy explains what Illicit collects, why it is used, how it is stored, and what happens when account data is removed. The short version is that Omerta Chat, Resupply Locker, and Illicit API need account, economy, inventory, chat, social, session, and integration data to keep persistent profiles, Steam emotes, Arcade games, trades, leaderboards, and connected game servers working.</p>
+                <p>Account data may include your internal account ID, permanent UID, username, avatar, profile settings, privacy choices, linked-provider identities, session records, recovery email where provided, password hash for local login, OAuth connection state, and display preferences. Economy and Arcade data may include coins, B1 counts, item ownership, loadouts, repair state, scratchers, utility items, trades, market listings, lottery records, tips, transfers, promo redemptions, daily spins, game results, achievements, quests, active effects, and audit reasons for balance or inventory changes.</p>
+                <p>Chat and social data may include public channel messages, direct messages, trade messages, reactions, edits, deleted-message state, emote metadata, GIF metadata, moderation state, bans, blocked-term matches, friends, friend requests, followers, following, hidden trade candidates, and trade notifications. Connected integrations may include Steam profile data, Steam backpack and emote cache, Google profile or email data where linked, Discord or other provider IDs where configured, and adult-only profile links only when a user explicitly connects them inside adult-enabled areas.</p>
+                <p>Illicit uses this data to sign users in, keep sessions persistent, sync eligible emotes, run the economy, protect balances and item ownership, prevent spam or exploits, moderate harmful content, and let Resupply Locker mirror selected coins, ranks, stats, or profile data inside third-party game servers. Primary data is stored in Supabase/Postgres and read or written by the Railway-hosted Node/Express API. Passwords are stored as hashes, OAuth tokens are encrypted when token storage is required, and public profile or economy responses may be cached briefly for performance.</p>
+                <p>Public profile data may show your username, avatar, linked public accounts, bio, style choices, leaderboard position, public stats, public inventory, loadout, and chat name styling depending on your settings. Public chat is visible to users who can access that channel. Direct messages and trade DMs are intended for the participants, site operators, and moderation tools needed to enforce rules and debug abuse. Adult-only channels, links, and dependencies are hidden unless 18+ mode is enabled and allowed by the current session.</p>
+                <p>Account, economy, inventory, chat, and social records are kept while the account exists because they are required for persistent gameplay, ownership, and audit trails. Sessions expire after their configured lifetime and can be cleared from Danger Zone. External provider data may remain cached until replaced, disconnected, deleted, or expired by maintenance. Backups, hosting logs, provider logs, CDN logs, screenshots, exported data, and copies retained by third-party services may remain for the retention periods controlled by those providers.</p>
+                <div class="legal-critical"><strong>Deletion does not erase transferred mints.</strong> UID values are permanent and only scale upward, so your UID remains reserved after account deletion. A deleted-account disclaimer appears anywhere that UID link is opened. Coins and items still inside your own wallet/backpack at deletion are permanently burned from the economy. Coins or items already transferred to another user's wallet or inventory are not deleted, because they now belong to that user.</div>
+                <p>Delete Connections removes linked OAuth/API connections, OAuth token rows, adult integration profile links, and related locked-launch connection state while keeping the account intact. Delete Socials removes friend rows, friend requests, trade follows, follower/following rows, and hidden trade candidates involving the account. Clear Sessions removes active web sessions and signs browsers out.</p>
+                <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, clicker stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, tournament rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
+                <p>You can change profile visibility, inventory visibility, game stat visibility, linked account display, and public profile settings inside Settings. You can edit or delete your own chat messages where chat tools allow it. You can disconnect providers, clear sessions, delete socials, or delete the full account from Danger Zone. Do not place passwords, private keys, payment data, home addresses, or sensitive personal details into public profiles, chat, trade notes, usernames, or bios.</p>
+                <div class="legal-note">This is a practical project privacy notice for the current service. If the open-source version or provider stack changes, this policy should be reviewed with the code and database schema.</div>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="terms">
+                <h2>Terms &amp; Conditions</h2>
+                <p>By using illicit.page, Omerta Chat, Resupply Locker, Illicit API, or the connected Arcade economy, you agree that the service is experimental, early access, and provided as-is. Features may change, break, be reset, be restricted, or be removed while the project is developed. No uninterrupted access, permanent feature availability, market value, cash value, or future compatibility is promised.</p>
+                <p>Coins, items, tickets, cosmetics, ranks, stats, emotes, and other account features are digital service records for this ecosystem. They are not legal tender, securities, stored-value accounts, or promises of real-world payout. You may not exploit bugs, duplicate items, automate abuse, evade moderation, harass users, use slurs, spam links, launder compromised assets, or interfere with the economy. Illicit may reverse abusive activity, moderate messages, limit accounts, remove access, or burn illegitimate assets when needed to protect the service.</p>
+                <p>Account deletion follows the Privacy Policy. Your UID is retained as a deleted-account tombstone, remaining coins and items in your own wallet/backpack are permanently burned, and mints already transferred to other users remain with their current owners. Market, trade, chat, moderation, and audit records may preserve enough context to keep other users' histories and the economy consistent.</p>
+                <p>Adult-only features and adult-only integrations are only for users who enable and are permitted to access 18+ mode. Safe-for-work sections should not contain adult-only integration content. Users are responsible for what they connect, display, trade, say, upload, or send through the service.</p>
+                <p>External brands, trademarks, game names, screenshots, emotes, profile images, logos, and cultural references remain the property of their respective owners. They are used for identification, interoperability, commentary, fair use, or user-driven profile/integration behavior unless another relationship is clearly stated. Illicit is independent and is not endorsed by, sponsored by, or officially affiliated with third-party platforms, providers, or games listed on the site.</p>
+                <p>Physical goods, if offered, are final sale. Claims for damaged goods must be made within thirty days of delivery. No refund is owed for buyer's remorse, cosmetic preference, incompatibility with future services, or changes to the Arcade economy. If open-source versions are published later, they may differ from the live illicit.page server and may not include private branding, partner content, secrets, production assets, or server-specific data.</p>
+              </article>
+
+              <article class="legal-topic" data-legal-panel="credits">
+                <h2>Credits, Thanks, &amp; Licenses</h2>
+                <p>Thanks to the players, testers, artists, modders, partners, open-source maintainers, platform communities, and server operators who make this project possible. illicit.page is the primary Omerta Chat front-end for Arcade games, profiles, inventory, market, shop, wiki, donations, legal notices, and community chat. crab.quest is reserved for CrabCoin and Arcade ecosystem use. resupply.locker is used for Resupply Locker integration identity and third-party game server examples. vandambash.com and vandamebash.com are active linked project domains in the Illicit navigation network.</p>
+                <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
+                <p>Kinguin is credited as the game server host provider for Resupply Locker. Hover is used for domain registration and DNS management. GitHub is used for source control, planning, and future open-source release hosting. MMM.page is referenced as the browser-facing page/design layer. Railway hosts the Node/Express Illicit API and environment configuration. Supabase hosts the Postgres database for accounts, economy, inventory, chat, sessions, and audit tables.</p>
+                <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
+                <p>OpenAI/ChatGPT, Anthropic/Claude, DeepSeek, and xAI/Grok may be used for the optional AI opinion button in Legal when their server-side API keys are configured. That feature sends a fixed project summary, not private user profile data, to the selected AI provider.</p>
+                <p>Chaster, e621, Lovense, and PiShock are adult-only integration references and should only appear inside adult-enabled areas. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search when API keys are configured. SteamDB and Steam store assets may be used for game metadata, detail references, and game header images in the Arcade library. Node.js, Express, Passport, Passport-Steam, PostgreSQL client libraries, WebSockets, bcrypt, CryptoJS, and other package dependencies retain their original licenses.</p>
+                <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
+                <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA</div>
+              </article>
+            </section>
           </div>
         </div>
 
@@ -11058,7 +11391,7 @@
                 <button type="button" class="chat-emote-btn" id="chatEmotePickerToggle" title="Steam emotes" aria-label="Steam emotes" aria-expanded="false">
                   <img id="chatEmotePickerIcon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1">
                 </button>
-                <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Sync Steam emotes" aria-label="Sync Steam emotes">↻</button>
+                <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Refresh chat" aria-label="Refresh chat">&#8635;</button>
                 <button type="button" class="chat-emote-btn" id="chatGifToggle" title="GIFs" aria-label="GIFs">GIF</button>
               </div>
               <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat...">
@@ -11379,7 +11712,7 @@
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Delete Account</div>
-                <div class="danger-action-copy">Permanent. Removes this account from the server.</div>
+                <div class="danger-action-copy">Permanent. UID is retained as deleted; wallet and backpack are burned.</div>
               </div>
               <button id="deleteAccountBtn" class="danger-btn">Delete Account</button>
             </div>
@@ -11496,6 +11829,8 @@
         wallet: { enabled: false, manualOnly: true, missing: ['PRIVY_APP_ID and wallet auth backend are not configured yet.'] }
       }
     };
+    let aiOpinionConfig = null;
+    let aiOpinionConfigPromise = null;
     let serverInventoryCache = null;
     const tradeUpSelection = new Set();
     let openInventoryMenuInstance = null;
@@ -11636,6 +11971,8 @@
       local: { name: 'Illicit', domain: 'illicit.page', className: '' },
       chaster: { name: 'Chaster', domain: 'chaster.app', className: 'chaster', adult: true },
       reddit: { name: 'Reddit', domain: 'reddit.com', className: 'reddit' },
+      twitch: { name: 'Twitch', domain: 'twitch.tv', className: 'twitch' },
+      kick: { name: 'Kick', domain: 'kick.com', className: 'kick' },
       xbox: { name: 'Xbox/Microsoft', domain: 'xbox.com', className: 'xbox' },
       epic: { name: 'Epic', domain: 'epicgames.com', className: 'epic' },
       psn: { name: 'PlayStation', domain: 'playstation.com', className: 'psn' },
@@ -11676,6 +12013,8 @@
       if (provider === 'google') return 'https://www.google.com/account/about/';
       if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
       if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
+      if (provider === 'twitch' && id) return `https://www.twitch.tv/${encodeURIComponent(id)}`;
+      if (provider === 'kick' && id) return `https://kick.com/${encodeURIComponent(id)}`;
       if (provider === 'xbox') return 'https://www.xbox.com/play';
       if (provider === 'epic') return 'https://www.epicgames.com/account/personal';
       if (provider === 'psn') return 'https://www.playstation.com/';
@@ -11908,6 +12247,8 @@
       }
       if (id.startsWith('discord:')) return providerFaviconLink('discord', providerProfileUrl('discord', id.slice('discord:'.length)), 'Discord');
       if (id.startsWith('google:')) return providerFaviconLink('google', providerProfileUrl('google', id.slice('google:'.length)), 'Google');
+      if (id.startsWith('twitch:')) return providerFaviconLink('twitch', providerProfileUrl('twitch', id.slice('twitch:'.length)), 'Twitch');
+      if (id.startsWith('kick:')) return providerFaviconLink('kick', providerProfileUrl('kick', id.slice('kick:'.length)), 'Kick');
       return '';
     }
 
@@ -12009,10 +12350,116 @@
       return authConfig;
     }
 
+    function aiOpinionProviderLabel(providerId) {
+      const provider = aiOpinionConfig?.providers?.find(entry => entry.id === providerId);
+      return provider?.label || 'AI';
+    }
+
+    function renderAiOpinionProviderOptions() {
+      const select = document.getElementById('aiOpinionProviderSelect');
+      const askBtn = document.getElementById('aiOpinionAskBtn');
+      const output = document.getElementById('aiOpinionOutput');
+      if (!select || !askBtn) return;
+      const providers = aiOpinionConfig?.providers || [];
+      if (!providers.length) {
+        select.innerHTML = '<option value="">No providers configured</option>';
+        select.disabled = true;
+        askBtn.disabled = true;
+        askBtn.textContent = 'Ask AI';
+        if (output) output.textContent = 'No AI provider has been configured on the API server yet.';
+        return;
+      }
+      select.innerHTML = providers.map(provider => {
+        const label = `${provider.label}${provider.enabled ? '' : ' (not configured)'}`;
+        return `<option value="${escapeHtml(provider.id)}" ${provider.enabled ? '' : 'disabled'}>${escapeHtml(label)}</option>`;
+      }).join('');
+      const preferred = aiOpinionConfig.defaultProvider || providers.find(provider => provider.enabled)?.id || providers[0]?.id || '';
+      select.value = providers.some(provider => provider.id === preferred && provider.enabled) ? preferred : providers.find(provider => provider.enabled)?.id || '';
+      const hasEnabledProvider = providers.some(provider => provider.enabled);
+      select.disabled = !hasEnabledProvider;
+      askBtn.disabled = !select.value;
+      askBtn.textContent = select.value ? `What does ${aiOpinionProviderLabel(select.value)} think?` : 'Ask AI';
+      if (!hasEnabledProvider && output) output.textContent = 'Add an AI provider key on the API server to enable this button.';
+    }
+
+    async function loadAiOpinionConfig() {
+      if (aiOpinionConfig) {
+        renderAiOpinionProviderOptions();
+        return aiOpinionConfig;
+      }
+      if (!aiOpinionConfigPromise) {
+        aiOpinionConfigPromise = fetch(`${API_BASE}/api/ai-opinion/config`, { cache: 'no-store' })
+          .then(res => {
+            if (!res.ok) throw new Error(`AI config returned ${res.status}`);
+            return res.json();
+          })
+          .then(data => {
+            aiOpinionConfig = data || { providers: [] };
+            return aiOpinionConfig;
+          })
+          .catch(err => {
+            console.warn('Could not load AI opinion config:', err);
+            aiOpinionConfig = { providers: [] };
+            return aiOpinionConfig;
+          })
+          .finally(() => { aiOpinionConfigPromise = null; });
+      }
+      const config = await aiOpinionConfigPromise;
+      renderAiOpinionProviderOptions();
+      return config;
+    }
+
+    function renderAiOpinionText(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return '<p>No response text was returned.</p>';
+      return clean.split(/\n{2,}/).map(part => `<p>${escapeHtml(part.trim())}</p>`).join('');
+    }
+
+    async function askAiOpinion() {
+      const select = document.getElementById('aiOpinionProviderSelect');
+      const askBtn = document.getElementById('aiOpinionAskBtn');
+      const output = document.getElementById('aiOpinionOutput');
+      if (!select || !askBtn || !output) return;
+      const provider = select.value;
+      if (!provider) return;
+      const originalText = askBtn.textContent;
+      askBtn.disabled = true;
+      output.textContent = `${aiOpinionProviderLabel(provider)} is thinking...`;
+      try {
+        const res = await fetch(`${API_BASE}/api/ai-opinion`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `AI opinion returned ${res.status}`);
+        output.innerHTML = renderAiOpinionText(data.opinion);
+      } catch (err) {
+        output.textContent = err.message || 'AI opinion failed.';
+        showToast(err.message || 'AI opinion failed.', 'warning');
+      } finally {
+        askBtn.disabled = !select.value;
+        askBtn.textContent = originalText;
+      }
+    }
+
+    function setupAiOpinionControls() {
+      const select = document.getElementById('aiOpinionProviderSelect');
+      const askBtn = document.getElementById('aiOpinionAskBtn');
+      if (!select || !askBtn || askBtn.dataset.bound === 'true') return;
+      askBtn.dataset.bound = 'true';
+      select.addEventListener('change', () => {
+        askBtn.textContent = select.value ? `What does ${aiOpinionProviderLabel(select.value)} think?` : 'Ask AI';
+      });
+      askBtn.addEventListener('click', askAiOpinion);
+      loadAiOpinionConfig();
+    }
+
     function describeAuthError(errorCode) {
       const code = String(errorCode || 'login_failed');
       const messages = {
         account_id_schema_too_short: 'the database account ID columns are still too short. Run support/start-up.sql, then redeploy.',
+        account_deleted: 'this account was deleted. Its UID is retained as a tombstone and cannot be used for sign-in.',
         auth_failed: 'the OAuth provider did not return a usable account.',
         auth_reference_failed: 'the linked login could not attach to a player account.',
         auth_schema_failed: 'the auth tables are not ready yet.',
@@ -12023,6 +12470,8 @@
         chaster_link_requires_account: 'Sign in to Illicit first, then link Chaster from the 18+ integration panel.',
         adult_verification_required: 'Verify that you are 18+ in Settings before linking Chaster.',
         reddit_not_configured: 'Reddit OAuth is missing REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET on Railway.',
+        twitch_not_configured: 'Twitch OAuth is missing TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET on Railway.',
+        kick_not_configured: 'Kick OAuth is missing KICK_CLIENT_ID and KICK_CLIENT_SECRET on Railway.',
         xbox_not_configured: 'Xbox/Microsoft OAuth is missing XBOX_CLIENT_ID and XBOX_CLIENT_SECRET on Railway.',
         epic_not_configured: 'Epic OAuth is missing EPIC_CLIENT_ID and EPIC_CLIENT_SECRET on Railway.',
         roblox_not_configured: 'Roblox OAuth is missing ROBLOX_CLIENT_ID and ROBLOX_CLIENT_SECRET on Railway.',
@@ -15814,7 +16263,7 @@
     }
 
     const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'psn', 'roblox', 'gog'];
-    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'reddit', 'facebook', 'x', 'github', 'bsky', 'wallet'];
+    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'github', 'bsky', 'wallet'];
     const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
 
     function linkButtonGroupHtml(providers) {
@@ -16005,6 +16454,8 @@
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
+              ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
+              ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
               ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
               ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
               ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
@@ -16035,6 +16486,8 @@
         });
         document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
         document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
+        document.getElementById('twitchLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('twitch'));
+        document.getElementById('kickLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('kick'));
         document.getElementById('redditLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('reddit'));
         document.getElementById('xboxLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('xbox'));
         document.getElementById('epicLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('epic'));
@@ -16070,7 +16523,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if ((options.link || safeProvider === 'chaster') && getSessionToken()) params.set('linkToken', getSessionToken());
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -17431,6 +17884,35 @@
         return;
       }
       const profilePlayer = { ...player, ...(profileData.player || {}) };
+      if (profilePlayer.account_deleted || profilePlayer.deleted_at) {
+        const uid = Number(profilePlayer.uid) || null;
+        if (uid) replaceQueryRoute('id', uid);
+        const deletedAt = profilePlayer.deleted_at ? new Date(profilePlayer.deleted_at).toLocaleDateString() : '';
+        const notice = profilePlayer.deletion_notice || 'This UID belongs to a deleted account. Coins/items still inside this account were permanently burned; mints transferred to other users remain with those users.';
+        panel.innerHTML = `<div class="public-profile-panel deleted-account">
+          <div class="public-profile-head">
+            <div>
+              <div style="color:#FFF;font-size:16px;font-weight:700;">Deleted Account</div>
+              <div class="deleted-account-badge"><span class="leaderboard-icon">&#127380;</span> ${uid ? `UID ${uid}` : 'UID retained'}</div>
+            </div>
+            <button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button>
+          </div>
+          <div class="deleted-account-notice">
+            <strong>Account deleted${deletedAt ? ` on ${escapeHtml(deletedAt)}` : ''}.</strong><br>
+            ${escapeHtml(notice)}
+          </div>
+          <div class="public-profile-grid">
+            <div class="public-profile-stat"><strong>UID</strong><br>${uid ? `UID ${uid}` : 'Retained'}</div>
+            <div class="public-profile-stat"><strong>Wallet</strong><br>Burned on deletion</div>
+            <div class="public-profile-stat"><strong>Backpack</strong><br>Burned on deletion</div>
+            <div class="public-profile-stat"><strong>Transferred Items</strong><br>Remain with current owners</div>
+          </div>
+        </div>`;
+        panel.querySelector('[data-close-public-profile]')?.addEventListener('click', () => closePublicProfile());
+        restoreScroll();
+        scrollWidgetToElement(panel);
+        return;
+      }
       const profileRouteId = profilePlayer.uid || profilePlayer.vanity_url || profilePlayer.profile_username || profilePlayer.steam_id;
       if (profileRouteId) replaceQueryRoute('id', profileRouteId);
       const balance = typeof profilePlayer.balance === 'number' ? profilePlayer.balance : parseFloat(profilePlayer.balance) || 0;
@@ -18294,6 +18776,18 @@
       return (emotes || []).filter(emote => emote && emote.default !== true && !DEFAULT_CHAT_EMOTE_NAME_SET.has(normalizeChatEmoteName(emote.name || emote.emote_name))).length;
     }
 
+    function closeCommunityChatOverlays(except = '') {
+      if (except !== 'emotes' && communityChatEmotePickerOpen) {
+        communityChatEmotePickerOpen = false;
+        renderCommunityChatEmotes();
+      }
+      if (except !== 'gifs' && communityChatGifPickerOpen) {
+        communityChatGifPickerOpen = false;
+        if (chatGifRow) chatGifRow.hidden = true;
+        renderCommunityChatGifs([]);
+      }
+    }
+
     function getCommunityWsUrl() {
       try {
         const api = new URL(API_BASE);
@@ -18710,6 +19204,7 @@
 
     async function searchCommunityChatGifs() {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
+      closeCommunityChatOverlays('gifs');
       const q = String(chatGifSearchInput?.value || '').trim();
       if (!q) return;
       if (chatGifResultsEl) {
@@ -18999,10 +19494,12 @@
     });
     chatGifToggle?.addEventListener('click', () => {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
-      communityChatGifPickerOpen = !communityChatGifPickerOpen;
+      const willOpen = !communityChatGifPickerOpen;
+      closeCommunityChatOverlays('gifs');
+      communityChatGifPickerOpen = willOpen;
       if (chatGifRow) chatGifRow.hidden = !communityChatGifPickerOpen;
       renderCommunityChatGifs([]);
-      chatGifSearchInput?.focus();
+      if (communityChatGifPickerOpen) chatGifSearchInput?.focus();
     });
     chatGifSearchBtn?.addEventListener('click', searchCommunityChatGifs);
     chatGifSearchInput?.addEventListener('keydown', event => {
@@ -19026,15 +19523,16 @@
     chatSendBtn?.addEventListener('click', sendCommunityChatMessage);
     chatEmotePickerToggle?.addEventListener('click', async () => {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to use Steam emotes.', 'warning');
-      communityChatEmotePickerOpen = !communityChatEmotePickerOpen;
+      const willOpen = !communityChatEmotePickerOpen;
+      closeCommunityChatOverlays('emotes');
+      communityChatEmotePickerOpen = willOpen;
       renderCommunityChatEmotes();
-      if (communityChatEmotePickerOpen && !communityChatOwnedEmoteCount()) await loadCommunityChatEmotes(true);
+      if (communityChatEmotePickerOpen && !communityChatOwnedEmoteCount()) await loadCommunityChatEmotes(false);
     });
     refreshChatEmotesBtn?.addEventListener('click', async () => {
-      if (!currentUser || !getSessionToken()) return showToast('Sign in to sync Steam emotes.', 'warning');
-      communityChatEmotePickerOpen = true;
-      renderCommunityChatEmotes();
-      await loadCommunityChatEmotes(true);
+      closeCommunityChatOverlays();
+      await loadCommunityChatHistory();
+      if (communityChatSocket?.readyState !== WebSocket.OPEN) connectCommunityChat();
     });
     chatInputEl?.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.shiftKey) return;
@@ -23186,7 +23684,7 @@
       auction: 'market',
       furry: 'art',
       donations: 'donate',
-      info: 'faq'
+      info: 'legal'
     };
 
     function queryRoutePath(key, value = null) {
@@ -23280,7 +23778,7 @@
         wiki: 'Item Wiki',
         auction: 'Market',
         donations: 'Donations',
-        info: 'Support',
+        info: 'Legal',
         profile: 'Profile'
       }[tabName];
 
@@ -23327,6 +23825,22 @@
     safeOn('tabWiki', 'click', () => switchTab('wiki'));
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
+    function setupLegalHub() {
+      const hub = document.querySelector('#infoView .legal-hub');
+      if (!hub) return;
+      const buttons = [...hub.querySelectorAll('[data-legal-topic]')];
+      const panels = [...hub.querySelectorAll('[data-legal-panel]')];
+      const showTopic = topic => {
+        buttons.forEach(button => button.classList.toggle('active', button.dataset.legalTopic === topic));
+        panels.forEach(panel => panel.classList.toggle('active', panel.dataset.legalPanel === topic));
+        if (topic === 'ai-opinion') setupAiOpinionControls();
+      };
+      buttons.forEach(button => {
+        button.addEventListener('click', () => showTopic(button.dataset.legalTopic));
+      });
+      showTopic(buttons.find(button => button.classList.contains('active'))?.dataset.legalTopic || buttons[0]?.dataset.legalTopic || '');
+    }
+
     safeOn('tabInfo', 'click', () => switchTab('info'));
 
     window.addEventListener('beforeunload', (event) => {
@@ -24244,8 +24758,8 @@
 
     safeOn(deleteAccountBtn, 'click', async () => {
       if (!currentUser || !getSessionToken()) return showToast('Sign in before deleting your account.', 'warning');
-      if (!confirm('Delete this account permanently from this server? This cannot be undone.')) return;
-      const phrase = prompt('Type DELETE ACCOUNT to permanently delete this account.');
+      if (!confirm('Delete this account permanently from this server? Your UID will remain as a deleted-account tombstone. Coins and items still in your wallet/backpack will be burned. Coins and items already transferred to other users will remain with them. This cannot be undone.')) return;
+      const phrase = prompt('Type DELETE ACCOUNT to burn this wallet/backpack and tombstone this UID.');
       if (phrase !== 'DELETE ACCOUNT') {
         showToast('Account deletion cancelled.', 'warning');
         return;
@@ -24267,7 +24781,8 @@
         refreshAuthLockedTabs();
         renderChasterIntegration();
         closeSettingsModal();
-        showToast('Account deleted.', 'success');
+        const uidText = data.uid ? ` UID ${data.uid} retained.` : '';
+        showToast(`Account deleted.${uidText}`, 'success');
       } catch (err) {
         showToast(err.message || 'Could not delete account.', 'warning');
       }
@@ -24325,6 +24840,7 @@
       donate: 'donations',
       donations: 'donations',
       faq: 'info',
+      legal: 'info',
       support: 'info',
       info: 'info'
     };
@@ -24527,6 +25043,7 @@
       safeStartupStep('window controls', setupWindowControls);
       safeStartupStep('Arcade controls', setupArcadeControls);
       safeStartupStep('wiki controls', setupItemWikiControls);
+      safeStartupStep('legal hub', setupLegalHub);
       safeStartupStep('market render', renderMarket);
       safeStartupStep('inventory render', renderInventory);
       safeStartupStep('wiki render', renderItemWiki);

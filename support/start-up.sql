@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS players (
   pool_elo integer NOT NULL DEFAULT 1000,
   is_admin boolean NOT NULL DEFAULT false,
   vanity_slug text,
+  deleted_at timestamptz,
+  deletion_notice text,
   inactivity_tax_last_at timestamptz,
   inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
   inactivity_tax_days integer NOT NULL DEFAULT 0,
@@ -619,6 +621,8 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS profile_bio text,
   ADD COLUMN IF NOT EXISTS profile_showcase_item text,
   ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+  ADD COLUMN IF NOT EXISTS deletion_notice text,
   ADD COLUMN IF NOT EXISTS chaster_username text,
   ADD COLUMN IF NOT EXISTS chaster_profile_url text,
   ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -997,6 +1001,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_players_vanity_slug
 CREATE INDEX IF NOT EXISTS idx_players_uid_public
   ON players(uid)
   WHERE hide_from_leaderboard = false;
+
+CREATE INDEX IF NOT EXISTS idx_players_uid_active_public
+  ON players(uid)
+  WHERE hide_from_leaderboard = false AND deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced
   ON b1_inventory_cache(synced_at NULLS FIRST);
