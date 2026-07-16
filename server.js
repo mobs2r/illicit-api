@@ -754,10 +754,61 @@ async function prepareAuthSchema() {
     CREATE TABLE IF NOT EXISTS chat_messages (
       id bigserial PRIMARY KEY,
       steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+      channel text NOT NULL DEFAULT 'general',
+      recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+      message_kind text NOT NULL DEFAULT 'message',
       body text NOT NULL,
       emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+      gif_url text,
+      link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+      moderation_status text NOT NULL DEFAULT 'visible',
+      moderation_reason text,
+      moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+      moderated_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(),
+      edited_at timestamptz,
       deleted_at timestamptz
+    );
+    ALTER TABLE chat_messages
+      ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'general',
+      ADD COLUMN IF NOT EXISTS recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS message_kind text NOT NULL DEFAULT 'message',
+      ADD COLUMN IF NOT EXISTS gif_url text,
+      ADD COLUMN IF NOT EXISTS link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'visible',
+      ADD COLUMN IF NOT EXISTS moderation_reason text,
+      ADD COLUMN IF NOT EXISTS moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS moderated_at timestamptz,
+      ADD COLUMN IF NOT EXISTS edited_at timestamptz,
+      ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+    CREATE TABLE IF NOT EXISTS chat_reactions (
+      message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      emote_name text NOT NULL,
+      emote_code text NOT NULL,
+      icon_url text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (message_id, steam_id, emote_name)
+    );
+    CREATE TABLE IF NOT EXISTS chat_moderators (
+      steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+      granted_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+      can_moderate boolean NOT NULL DEFAULT true,
+      can_ban boolean NOT NULL DEFAULT true,
+      granted_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS chat_bans (
+      steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+      banned_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+      reason text,
+      expires_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS chat_blocked_terms (
+      term text PRIMARY KEY,
+      category text NOT NULL DEFAULT 'abuse',
+      enabled boolean NOT NULL DEFAULT true,
+      created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS auth_identities (
       provider text NOT NULL,
@@ -1021,10 +1072,61 @@ async function ensureArcadeEconomyTables() {
       CREATE TABLE IF NOT EXISTS chat_messages (
         id bigserial PRIMARY KEY,
         steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        channel text NOT NULL DEFAULT 'general',
+        recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        message_kind text NOT NULL DEFAULT 'message',
         body text NOT NULL,
         emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+        gif_url text,
+        link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+        moderation_status text NOT NULL DEFAULT 'visible',
+        moderation_reason text,
+        moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+        moderated_at timestamptz,
         created_at timestamptz NOT NULL DEFAULT now(),
+        edited_at timestamptz,
         deleted_at timestamptz
+      );
+      ALTER TABLE chat_messages
+        ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'general',
+        ADD COLUMN IF NOT EXISTS recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS message_kind text NOT NULL DEFAULT 'message',
+        ADD COLUMN IF NOT EXISTS gif_url text,
+        ADD COLUMN IF NOT EXISTS link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+        ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'visible',
+        ADD COLUMN IF NOT EXISTS moderation_reason text,
+        ADD COLUMN IF NOT EXISTS moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS moderated_at timestamptz,
+        ADD COLUMN IF NOT EXISTS edited_at timestamptz,
+        ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      CREATE TABLE IF NOT EXISTS chat_reactions (
+        message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        emote_name text NOT NULL,
+        emote_code text NOT NULL,
+        icon_url text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (message_id, steam_id, emote_name)
+      );
+      CREATE TABLE IF NOT EXISTS chat_moderators (
+        steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+        granted_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+        can_moderate boolean NOT NULL DEFAULT true,
+        can_ban boolean NOT NULL DEFAULT true,
+        granted_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS chat_bans (
+        steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+        banned_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+        reason text,
+        expires_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS chat_blocked_terms (
+        term text PRIMARY KEY,
+        category text NOT NULL DEFAULT 'abuse',
+        enabled boolean NOT NULL DEFAULT true,
+        created_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE IF NOT EXISTS auth_identities (
         provider text NOT NULL,
@@ -1152,6 +1254,11 @@ async function ensureArcadeEconomyTables() {
     CREATE INDEX IF NOT EXISTS idx_b1_inventory_cache_synced ON b1_inventory_cache(synced_at NULLS FIRST);
     CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated ON player_emotes(steam_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_created ON chat_messages(created_at DESC) WHERE deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_channel_created ON chat_messages(channel, created_at DESC) WHERE recipient_steam_id IS NULL AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_dm_created ON chat_messages(steam_id, recipient_steam_id, created_at DESC) WHERE recipient_steam_id IS NOT NULL AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_bans_expires ON chat_bans(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_chat_blocked_terms_enabled ON chat_blocked_terms(enabled);
     CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id ON auth_identities(account_id);
       CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
@@ -2054,6 +2161,23 @@ const CHAT_MAX_BODY_LENGTH = 300;
 const CHAT_HISTORY_LIMIT = 80;
 const CHAT_EMOTE_LIMIT = 120;
 const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
+const CHAT_CHANNELS = new Set(['general', 'trade', 'nsfw']);
+const CHAT_NSFW_CHANNEL = 'nsfw';
+const CHAT_LINK_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+const CHAT_ALLOWED_GIF_HOSTS = new Set([
+  'media.giphy.com',
+  'i.giphy.com',
+  'media0.giphy.com',
+  'media1.giphy.com',
+  'media2.giphy.com',
+  'media3.giphy.com',
+  'media4.giphy.com',
+  'media.tenor.com',
+  'c.tenor.com'
+]);
+const CHAT_GIF_SEARCH_LIMIT = 12;
+const CHAT_MODERATION_CACHE_MS = 60 * 1000;
+let chatBlockedTermsCache = { expiresAt: 0, terms: [] };
 const DEFAULT_CHAT_EMOTE_NAMES = [
   'b1',
   'steamhappy',
@@ -2064,9 +2188,7 @@ const DEFAULT_CHAT_EMOTE_NAMES = [
   'steamfacepalm',
   'steammocking',
   'steamsalty',
-  'steamthis',
-  'steamdeadpan',
-  'steamhearteyes'
+  'steamthis'
 ];
 const DEFAULT_CHAT_EMOTE_NAME_SET = new Set(DEFAULT_CHAT_EMOTE_NAMES);
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
@@ -4510,8 +4632,250 @@ function sanitizeChatBody(value) {
     .slice(0, CHAT_MAX_BODY_LENGTH);
 }
 
+function normalizeChatChannel(value) {
+  const channel = String(value || 'general').trim().toLowerCase().replace(/^#/, '').replace(/[^a-z0-9_-]/g, '');
+  return CHAT_CHANNELS.has(channel) ? channel : 'general';
+}
+
+function chatThreadFromInput(input = {}, viewerId = null) {
+  const rawRecipient = String(input.recipientSteamId || input.recipient_steam_id || input.dm || '').trim();
+  if (rawRecipient) {
+    return {
+      channel: 'dm',
+      recipientSteamId: rawRecipient,
+      isDm: true
+    };
+  }
+  return {
+    channel: normalizeChatChannel(input.channel),
+    recipientSteamId: null,
+    isDm: false
+  };
+}
+
+function chatMessageVisibleTo(message = {}, viewerId = null) {
+  const senderId = String(message.steamId || message.steam_id || '');
+  const recipientId = String(message.recipientSteamId || message.recipient_steam_id || '');
+  if (!recipientId) return true;
+  return !!viewerId && (senderId === String(viewerId) || recipientId === String(viewerId));
+}
+
+function chatClientCanSee(client, message) {
+  if (!client?.chatJoined) return false;
+  if (!chatMessageVisibleTo(message, client.steamId || null)) return false;
+  const senderId = String(message.steamId || message.steam_id || '');
+  const recipientId = String(message.recipientSteamId || '');
+  if (recipientId) {
+    if (client.chatChannel !== 'dm') return false;
+    const activeRecipient = String(client.chatRecipientSteamId || '');
+    return (String(client.steamId || '') === senderId && activeRecipient === recipientId)
+      || (String(client.steamId || '') === recipientId && activeRecipient === senderId);
+  }
+  const activeChannel = normalizeChatChannel(client.chatChannel || 'general');
+  return activeChannel === normalizeChatChannel(message.channel || 'general');
+}
+
+function extractChatLinks(body) {
+  return [...String(body || '').matchAll(CHAT_LINK_RE)]
+    .map(match => String(match[0] || '').replace(/[),.;!?]+$/g, '').slice(0, 300))
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
+function sanitizeChatGifUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return '';
+    if (!CHAT_ALLOWED_GIF_HOSTS.has(url.hostname.toLowerCase())) return '';
+    return url.toString().slice(0, 500);
+  } catch (err) {
+    return '';
+  }
+}
+
+async function loadChatBlockedTerms(client = pool) {
+  const now = Date.now();
+  if (chatBlockedTermsCache.expiresAt > now) return chatBlockedTermsCache.terms;
+  try {
+    const result = await client.query(
+      `SELECT term
+       FROM chat_blocked_terms
+       WHERE enabled = true
+       ORDER BY length(term) DESC
+       LIMIT 500`
+    );
+    const terms = result.rows
+      .map(row => String(row.term || '').trim().toLowerCase())
+      .filter(term => term.length >= 2);
+    chatBlockedTermsCache = { expiresAt: now + CHAT_MODERATION_CACHE_MS, terms };
+    return terms;
+  } catch (err) {
+    return chatBlockedTermsCache.terms || [];
+  }
+}
+
+function chatTextContainsBlockedTerm(text, terms) {
+  const normalized = String(text || '').toLowerCase();
+  return (terms || []).some(term => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = /^[a-z0-9_ -]+$/i.test(term)
+      ? new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i')
+      : new RegExp(escaped, 'i');
+    return pattern.test(normalized);
+  });
+}
+
+async function ensureChatCanPost(accountId, client = pool) {
+  const ban = await client.query(
+    `SELECT reason, expires_at
+     FROM chat_bans
+     WHERE steam_id = $1
+       AND (expires_at IS NULL OR expires_at > NOW())
+     LIMIT 1`,
+    [accountId]
+  );
+  if (ban.rows.length) {
+    const err = new Error('Chat access is restricted.');
+    err.statusCode = 403;
+    throw err;
+  }
+}
+
+async function ensureChatThreadAllowed(accountId, thread, client = pool) {
+  if (thread.isDm) {
+    if (!isValidPlayerId(thread.recipientSteamId) || thread.recipientSteamId === accountId) {
+      const err = new Error('Choose a valid DM recipient.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [thread.recipientSteamId]);
+    if (!recipient.rows.length) {
+      const err = new Error('DM recipient not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    return;
+  }
+  if (thread.channel === CHAT_NSFW_CHANNEL && !(await accountHasAdultAccess(accountId, client))) {
+    const err = new Error('18+ access is required for #nsfw.');
+    err.statusCode = 403;
+    throw err;
+  }
+}
+
+async function moderateChatBody(accountId, body, options = {}, client = pool) {
+  const cleanBody = sanitizeChatBody(body);
+  const gifUrl = sanitizeChatGifUrl(options.gifUrl || options.gif_url);
+  if (!cleanBody && !gifUrl) {
+    const err = new Error('Message is empty');
+    err.statusCode = 400;
+    throw err;
+  }
+  const links = extractChatLinks(cleanBody);
+  if (links.length) {
+    const err = new Error('External links are not allowed in chat.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const blockedTerms = await loadChatBlockedTerms(client);
+  if (chatTextContainsBlockedTerm(cleanBody, blockedTerms)) {
+    const err = new Error('Message blocked by chat moderation.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return {
+    body: cleanBody,
+    gifUrl,
+    linkUrls: links,
+    moderationStatus: 'visible',
+    moderationReason: null
+  };
+}
+
+async function isChatModerator(accountId, capability = 'can_moderate', client = pool) {
+  if (!accountId) return false;
+  const column = capability === 'can_ban' ? 'can_ban' : 'can_moderate';
+  const result = await client.query(
+    `SELECT ${column} AS allowed
+     FROM chat_moderators
+     WHERE steam_id = $1
+     LIMIT 1`,
+    [accountId]
+  );
+  return result.rows[0]?.allowed === true;
+}
+
+async function requireChatModerator(req, res, next) {
+  try {
+    if (!(await isChatModerator(req.steamId, 'can_moderate'))) {
+      return res.status(403).json({ error: 'Chat moderator permission required' });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ error: 'Chat moderation unavailable' });
+  }
+}
+
+function publicChatGifPayload(url, title = '', provider = 'gif') {
+  const gifUrl = sanitizeChatGifUrl(url);
+  if (!gifUrl) return null;
+  return {
+    url: gifUrl,
+    title: String(title || 'GIF').slice(0, 80),
+    provider
+  };
+}
+
+async function searchChatGifs(query) {
+  const q = String(query || '').trim().slice(0, 50);
+  if (!q) return { gifs: [] };
+  const giphyKey = process.env.GIPHY_API_KEY || process.env.CHAT_GIPHY_API_KEY || '';
+  const tenorKey = process.env.TENOR_API_KEY || process.env.CHAT_TENOR_API_KEY || '';
+  if (giphyKey) {
+    const url = new URL('https://api.giphy.com/v1/gifs/search');
+    url.searchParams.set('api_key', giphyKey);
+    url.searchParams.set('q', q);
+    url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
+    url.searchParams.set('rating', 'pg-13');
+    const response = await fetch(url, { headers: { 'User-Agent': 'OmertaChat/1.0 (+https://illicit.page)' } });
+    if (!response.ok) throw new Error(`GIPHY returned HTTP ${response.status}`);
+    const data = await response.json();
+    const gifs = (Array.isArray(data.data) ? data.data : [])
+      .map(item => publicChatGifPayload(
+        item?.images?.fixed_height_small?.url || item?.images?.fixed_width_small?.url || item?.images?.downsized?.url || item?.images?.original?.url,
+        item?.title,
+        'giphy'
+      ))
+      .filter(Boolean);
+    return { gifs, provider: 'giphy' };
+  }
+  if (tenorKey) {
+    const url = new URL('https://tenor.googleapis.com/v2/search');
+    url.searchParams.set('key', tenorKey);
+    url.searchParams.set('client_key', 'illicit_page_chat');
+    url.searchParams.set('q', q);
+    url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
+    url.searchParams.set('media_filter', 'tinygif,gif');
+    const response = await fetch(url, { headers: { 'User-Agent': 'OmertaChat/1.0 (+https://illicit.page)' } });
+    if (!response.ok) throw new Error(`Tenor returned HTTP ${response.status}`);
+    const data = await response.json();
+    const gifs = (Array.isArray(data.results) ? data.results : [])
+      .map(item => publicChatGifPayload(
+        item?.media_formats?.tinygif?.url || item?.media_formats?.gif?.url,
+        item?.content_description,
+        'tenor'
+      ))
+      .filter(Boolean);
+    return { gifs, provider: 'tenor' };
+  }
+  return { gifs: [], needsKey: true };
+}
+
 function chatMessagePayload(row = {}) {
   const steamId = String(row.steam_id || '');
+  const recipientSteamId = String(row.recipient_steam_id || '');
   const username = String(row.username || row.login_username || (steamId ? 'Steam User' : 'Deleted User')).slice(0, 80);
   const body = String(row.body || '');
   let rawEmotes = Array.isArray(row.emotes) ? row.emotes : [];
@@ -4523,13 +4887,30 @@ function chatMessagePayload(row = {}) {
       rawEmotes = [];
     }
   }
+  let linkUrls = Array.isArray(row.link_urls) ? row.link_urls : [];
+  if (!linkUrls.length && typeof row.link_urls === 'string') {
+    try {
+      const parsed = JSON.parse(row.link_urls);
+      linkUrls = Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      linkUrls = [];
+    }
+  }
   const messageEmotes = mergeChatEmotes(defaultChatEmotesUsedByBody(body), rawEmotes);
   return {
     id: Number(row.id) || 0,
     steamId,
+    channel: recipientSteamId ? 'dm' : normalizeChatChannel(row.channel),
+    recipientSteamId,
+    messageKind: String(row.message_kind || 'message'),
     body,
     emotes: messageEmotes,
+    gifUrl: sanitizeChatGifUrl(row.gif_url),
+    linkUrls,
+    moderationStatus: row.moderation_status || 'visible',
     createdAt: row.created_at || null,
+    editedAt: row.edited_at || null,
+    reactions: Array.isArray(row.reactions) ? row.reactions : [],
     user: {
       steamId,
       username,
@@ -4540,18 +4921,95 @@ function chatMessagePayload(row = {}) {
   };
 }
 
-async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, client = pool) {
+async function attachChatReactions(messages = [], viewerId = null, client = pool) {
+  const ids = messages.map(message => Number(message.id)).filter(Number.isFinite);
+  if (!ids.length) return messages;
+  const result = await client.query(
+    `SELECT message_id,
+            emote_name,
+            MAX(emote_code) AS emote_code,
+            MAX(icon_url) AS icon_url,
+            COUNT(*)::int AS count,
+            BOOL_OR(steam_id = $2) AS reacted_by_me
+     FROM chat_reactions
+     WHERE message_id = ANY($1::bigint[])
+     GROUP BY message_id, emote_name
+     ORDER BY message_id ASC, count DESC, emote_name ASC`,
+    [ids, viewerId || '']
+  );
+  const byMessage = new Map();
+  for (const row of result.rows) {
+    const name = normalizeEmoteName(row.emote_name);
+    if (!name) continue;
+    const reaction = {
+      name,
+      code: row.emote_code || (name === 'b1' ? ':B1:' : `:${name}:`),
+      iconUrl: steamEconomyImageUrl(row.icon_url) || defaultChatEmotePayload(name)?.iconUrl || steamEmoteFallbackUrl(name),
+      count: Number(row.count) || 0,
+      reactedByMe: row.reacted_by_me === true
+    };
+    if (!byMessage.has(Number(row.message_id))) byMessage.set(Number(row.message_id), []);
+    byMessage.get(Number(row.message_id)).push(reaction);
+  }
+  messages.forEach(message => {
+    message.reactions = byMessage.get(Number(message.id)) || [];
+  });
+  return messages;
+}
+
+async function loadSingleChatMessage(messageId, viewerId = null, client = pool) {
+  const result = await client.query(
+    `SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
+            cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
+            cm.created_at, cm.edited_at,
+            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
+     FROM chat_messages cm
+     LEFT JOIN players p ON p.steam_id = cm.steam_id
+     WHERE cm.id = $1
+       AND cm.deleted_at IS NULL
+       AND cm.moderation_status = 'visible'
+       AND (
+         cm.recipient_steam_id IS NULL
+         OR cm.steam_id = $2
+         OR cm.recipient_steam_id = $2
+       )
+     LIMIT 1`,
+    [messageId, viewerId || '']
+  );
+  if (!result.rows.length) return null;
+  const messages = await attachChatReactions(result.rows.map(chatMessagePayload), viewerId, client);
+  return messages[0] || null;
+}
+
+async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, client = pool, viewerId = null, threadInput = {}) {
   const safeLimit = Math.max(1, Math.min(CHAT_HISTORY_LIMIT, parseInt(limit, 10) || CHAT_HISTORY_LIMIT));
+  const thread = chatThreadFromInput(threadInput, viewerId);
   const beforeClause = Number.isFinite(Number(beforeId)) && Number(beforeId) > 0 ? 'AND cm.id < $2' : '';
   const params = beforeClause ? [safeLimit, Number(beforeId)] : [safeLimit];
+  let visibilityClause = '';
+  if (thread.isDm) {
+    if (!viewerId || !isValidPlayerId(thread.recipientSteamId)) return [];
+    visibilityClause = `(
+      (cm.steam_id = $${params.length + 1} AND cm.recipient_steam_id = $${params.length + 2})
+      OR (cm.steam_id = $${params.length + 2} AND cm.recipient_steam_id = $${params.length + 1})
+    )`;
+    params.push(viewerId, thread.recipientSteamId);
+  } else {
+    visibilityClause = `cm.recipient_steam_id IS NULL AND cm.channel = $${params.length + 1}`;
+    params.push(thread.channel);
+  }
   const result = await client.query(
     `SELECT *
      FROM (
-       SELECT cm.id, cm.steam_id, cm.body, cm.emotes, cm.created_at,
-              p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
-       FROM chat_messages cm
+        SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
+               cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
+               cm.created_at, cm.edited_at,
+               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid
+        FROM chat_messages cm
        LEFT JOIN players p ON p.steam_id = cm.steam_id
        WHERE cm.deleted_at IS NULL
+       AND cm.moderation_status = 'visible'
+       AND ${visibilityClause}
        ${beforeClause}
        ORDER BY cm.id DESC
        LIMIT $1
@@ -4559,7 +5017,7 @@ async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, cli
      ORDER BY id ASC`,
     params
   );
-  return result.rows.map(chatMessagePayload);
+  return attachChatReactions(result.rows.map(chatMessagePayload), viewerId, client);
 }
 
 async function loadChatEmoteRows(accountId, client = pool) {
@@ -4613,25 +5071,158 @@ async function resolveChatEmotesForBody(accountId, body, client = pool) {
   return usedEmotes;
 }
 
-async function insertChatMessage(accountId, body, client = pool) {
-  const cleanBody = sanitizeChatBody(body);
-  if (!cleanBody) {
-    const err = new Error('Message is empty');
+async function insertChatMessage(accountId, body, client = pool, options = {}) {
+  const thread = chatThreadFromInput(options, accountId);
+  await ensureChatCanPost(accountId, client);
+  await ensureChatThreadAllowed(accountId, thread, client);
+  const moderation = await moderateChatBody(accountId, body, options, client);
+  const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
+  const messageKind = ['message', 'system', 'trade_offer', 'gif'].includes(String(options.messageKind || options.message_kind || '').toLowerCase())
+    ? String(options.messageKind || options.message_kind).toLowerCase()
+    : moderation.gifUrl && !moderation.body ? 'gif' : 'message';
+  const result = await client.query(
+    `INSERT INTO chat_messages
+       (steam_id, channel, recipient_steam_id, message_kind, body, emotes, gif_url, link_urls, moderation_status, moderation_reason)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9, $10)
+     RETURNING id`,
+    [
+      accountId,
+      thread.isDm ? 'general' : thread.channel,
+      thread.isDm ? thread.recipientSteamId : null,
+      messageKind,
+      moderation.body,
+      JSON.stringify(usedEmotes),
+      moderation.gifUrl || null,
+      JSON.stringify(moderation.linkUrls || []),
+      moderation.moderationStatus,
+      moderation.moderationReason
+    ]
+  );
+  return loadSingleChatMessage(result.rows[0].id, accountId, client);
+}
+
+async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
+  const moderation = await moderateChatBody(accountId, body, options, client);
+  const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
+  const result = await client.query(
+    `UPDATE chat_messages
+     SET body = $3,
+         emotes = $4::jsonb,
+         gif_url = $5,
+         link_urls = $6::jsonb,
+         moderation_status = $7,
+         moderation_reason = $8,
+         edited_at = NOW()
+     WHERE id = $1
+       AND steam_id = $2
+       AND deleted_at IS NULL
+       AND message_kind IN ('message', 'gif')
+     RETURNING id`,
+    [
+      messageId,
+      accountId,
+      moderation.body,
+      JSON.stringify(usedEmotes),
+      moderation.gifUrl || null,
+      JSON.stringify(moderation.linkUrls || []),
+      moderation.moderationStatus,
+      moderation.moderationReason
+    ]
+  );
+  if (!result.rows.length) {
+    const err = new Error('Message not found or not yours');
+    err.statusCode = 404;
+    throw err;
+  }
+  return loadSingleChatMessage(messageId, accountId, client);
+}
+
+async function deleteChatMessage(accountId, messageId, client = pool) {
+  const result = await client.query(
+    `UPDATE chat_messages
+     SET deleted_at = NOW()
+     WHERE id = $1 AND steam_id = $2 AND deleted_at IS NULL
+     RETURNING id, steam_id, channel, recipient_steam_id`,
+    [messageId, accountId]
+  );
+  if (!result.rows.length) {
+    const err = new Error('Message not found or not yours');
+    err.statusCode = 404;
+    throw err;
+  }
+  return {
+    id: Number(result.rows[0].id),
+    steamId: String(result.rows[0].steam_id || ''),
+    channel: result.rows[0].recipient_steam_id ? 'dm' : normalizeChatChannel(result.rows[0].channel),
+    recipientSteamId: String(result.rows[0].recipient_steam_id || '')
+  };
+}
+
+async function resolveChatReactionEmote(accountId, value, client = pool) {
+  const name = normalizeEmoteName(value);
+  if (!name) {
+    const err = new Error('Choose an emote');
     err.statusCode = 400;
     throw err;
   }
-  const usedEmotes = await resolveChatEmotesForBody(accountId, cleanBody, client);
-  const result = await client.query(
-    `INSERT INTO chat_messages (steam_id, body, emotes)
-     VALUES ($1, $2, $3::jsonb)
-     RETURNING id, steam_id, body, emotes, created_at`,
-    [accountId, cleanBody, JSON.stringify(usedEmotes)]
+  const defaultEmote = defaultChatEmotePayload(name);
+  if (defaultEmote) return defaultEmote;
+
+  let ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
+  let owned = ownedEmotes.find(emote => normalizeEmoteName(emote.name) === name);
+  if (!owned && rateLimit(`chat:reaction-emote-sync:${accountId}`, 5 * 60 * 1000, 1)) {
+    const steamInventoryId = await getLinkedSteamId(accountId, client).catch(() => accountId);
+    if (isValidSteamId(steamInventoryId)) {
+      await refreshAllEmotes(accountId, steamInventoryId);
+      ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => ownedEmotes);
+      owned = ownedEmotes.find(emote => normalizeEmoteName(emote.name) === name);
+    }
+  }
+  if (!owned) {
+    const err = new Error('That emote is not synced from your Steam inventory');
+    err.statusCode = 403;
+    throw err;
+  }
+  return owned;
+}
+
+async function toggleChatReaction(accountId, messageId, emoteValue, client = pool) {
+  const message = await client.query(
+    `SELECT id
+     FROM chat_messages
+     WHERE id = $1
+       AND deleted_at IS NULL
+       AND moderation_status = 'visible'
+       AND (
+         recipient_steam_id IS NULL
+         OR steam_id = $2
+         OR recipient_steam_id = $2
+       )
+     LIMIT 1`,
+    [messageId, accountId]
   );
-  const player = await client.query(
-    'SELECT username, login_username, avatar, vanity_slug, uid FROM players WHERE steam_id = $1 LIMIT 1',
-    [accountId]
+  if (!message.rows.length) {
+    const err = new Error('Message not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const emote = await resolveChatReactionEmote(accountId, emoteValue, client);
+  const name = normalizeEmoteName(emote.name);
+  const existing = await client.query(
+    'DELETE FROM chat_reactions WHERE message_id = $1 AND steam_id = $2 AND emote_name = $3 RETURNING message_id',
+    [messageId, accountId, name]
   );
-  return chatMessagePayload({ ...result.rows[0], ...(player.rows[0] || {}) });
+  const removed = existing.rows.length > 0;
+  if (!removed) {
+    await client.query(
+      `INSERT INTO chat_reactions (message_id, steam_id, emote_name, emote_code, icon_url)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (message_id, steam_id, emote_name) DO NOTHING`,
+      [messageId, accountId, name, emote.code || `:${name}:`, emote.iconUrl || steamEmoteFallbackUrl(name)]
+    );
+  }
+  const updatedMessage = await loadSingleChatMessage(messageId, accountId, client);
+  return { message: updatedMessage, removed };
 }
 
 async function getAccountIdentities(accountId, client = pool, publicOnly = false) {
@@ -7399,10 +7990,15 @@ app.get('/api/chat/history', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const limit = parseLimit(req.query.limit, CHAT_HISTORY_LIMIT, CHAT_HISTORY_LIMIT);
-    const messages = await loadChatMessages(limit, req.query.before);
+    const token = getBearerToken(req);
+    const viewerId = token ? await getUserFromToken(token, req).catch(() => null) : null;
+    const thread = chatThreadFromInput(req.query, viewerId);
+    if (thread.isDm && !viewerId) return res.status(401).json({ error: 'Sign in to view DMs' });
+    if (thread.channel === CHAT_NSFW_CHANNEL && !(await accountHasAdultAccess(viewerId, pool))) return res.status(403).json({ error: '18+ access is required for #nsfw' });
+    const messages = await loadChatMessages(limit, req.query.before, pool, viewerId, thread);
     res.json({ messages });
   } catch (err) {
-    res.status(500).json({ error: 'Chat history unavailable' });
+    res.status(err.statusCode || 500).json({ error: err.message || 'Chat history unavailable' });
   }
 });
 
@@ -7432,16 +8028,160 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const query = String(req.query.q || req.query.username || req.query.steamId || '').trim();
+    const steamId = isValidPlayerId(query) ? query : await resolvePublicPlayerIdByUsername(query);
+    if (steamId === req.steamId) return res.status(400).json({ error: 'Choose another user' });
+    const result = await pool.query(
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid
+       FROM players
+       WHERE steam_id = $1
+       LIMIT 1`,
+      [steamId]
+    );
+    const player = result.rows[0];
+    if (!player) return res.status(404).json({ error: 'User not found' });
+    res.json({
+      user: {
+        steamId: player.steam_id,
+        username: player.username || player.login_username || 'Steam User',
+        profileUsername: player.vanity_slug || player.login_username || player.username || 'Steam User',
+        avatar: player.avatar || null,
+        uid: player.uid || null
+      }
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'User lookup failed' });
+  }
+});
+
+app.get('/api/chat/gifs/search', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`chat:gifs:${req.steamId}`, 3000, 8)) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const result = await searchChatGifs(req.query.q);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'GIF search unavailable', gifs: [] });
+  }
+});
+
 app.post('/api/chat/message', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   if (!rateLimit(`chat:send:${req.steamId}`, 5000, 5)) return res.status(429).json({ error: 'Slow down a little.' });
   try {
-    const message = await insertChatMessage(req.steamId, req.body?.body);
-    broadcastChat({ type: 'chat_message', message });
+    const message = await insertChatMessage(req.steamId, req.body?.body, pool, {
+      channel: req.body?.channel,
+      recipientSteamId: req.body?.recipientSteamId || req.body?.recipient_steam_id,
+      gifUrl: req.body?.gifUrl || req.body?.gif_url
+    });
+    broadcastChatForMessage('chat_message', message);
     res.json({ message });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message || 'Message failed' });
+  }
+});
+
+app.patch('/api/chat/message/:id', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`chat:edit:${req.steamId}`, 5000, 8)) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const messageId = Number(req.params.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
+    const message = await updateChatMessage(req.steamId, messageId, req.body?.body, pool, { gifUrl: req.body?.gifUrl || req.body?.gif_url });
+    broadcastChatForMessage('chat_message_update', message);
+    res.json({ message });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'Message edit failed' });
+  }
+});
+
+app.delete('/api/chat/message/:id', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`chat:delete:${req.steamId}`, 5000, 8)) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const messageId = Number(req.params.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
+    const deletedMessage = await deleteChatMessage(req.steamId, messageId);
+    broadcastChatDelete(deletedMessage);
+    res.json({ id: deletedMessage.id });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'Message delete failed' });
+  }
+});
+
+app.post('/api/chat/message/:id/reaction', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`chat:react:${req.steamId}`, 2500, 12)) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const messageId = Number(req.params.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
+    const result = await toggleChatReaction(req.steamId, messageId, req.body?.emote || req.body?.name);
+    broadcastChatForMessage('chat_message_update', result.message);
+    res.json(result);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'Reaction failed' });
+  }
+});
+
+app.post('/api/chat/moderation/message/:id/hide', requireUser, requireChatModerator, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const messageId = Number(req.params.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
+    const result = await pool.query(
+      `UPDATE chat_messages
+       SET moderation_status = 'hidden',
+           moderation_reason = $2,
+           moderated_by = $3,
+           moderated_at = NOW()
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING id, steam_id, channel, recipient_steam_id`,
+      [messageId, String(req.body?.reason || 'moderated').slice(0, 160), req.steamId]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Message not found' });
+    broadcastChatDelete({
+      id: Number(result.rows[0].id),
+      steamId: String(result.rows[0].steam_id || ''),
+      channel: result.rows[0].recipient_steam_id ? 'dm' : normalizeChatChannel(result.rows[0].channel),
+      recipientSteamId: String(result.rows[0].recipient_steam_id || '')
+    });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not moderate message' });
+  }
+});
+
+app.post('/api/chat/moderation/ban', requireUser, requireChatModerator, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!(await isChatModerator(req.steamId, 'can_ban'))) return res.status(403).json({ error: 'Chat ban permission required' });
+  try {
+    const steamId = String(req.body?.steamId || req.body?.steam_id || '').trim();
+    if (!isValidPlayerId(steamId) || steamId === req.steamId) return res.status(400).json({ error: 'Invalid user' });
+    const hours = Math.max(0, Math.min(24 * 365, Number(req.body?.hours) || 0));
+    const reason = String(req.body?.reason || 'chat moderation').slice(0, 160);
+    await pool.query(
+      `INSERT INTO chat_bans (steam_id, banned_by, reason, expires_at, created_at)
+       VALUES ($1, $2, $3, CASE WHEN $4::numeric > 0 THEN NOW() + ($4::numeric * INTERVAL '1 hour') ELSE NULL END, NOW())
+       ON CONFLICT (steam_id) DO UPDATE
+         SET banned_by = EXCLUDED.banned_by,
+             reason = EXCLUDED.reason,
+             expires_at = EXCLUDED.expires_at,
+             created_at = NOW()`,
+      [steamId, req.steamId, reason, hours]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not ban user' });
   }
 });
 
@@ -9247,6 +9987,10 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
       [req.steamId, toUser, JSON.stringify(fromItems), JSON.stringify(toItems)]
     );
     await client.query('COMMIT');
+    insertChatMessage(req.steamId, 'Trade offer sent.', pool, {
+      recipientSteamId: toUser,
+      messageKind: 'trade_offer'
+    }).then(message => broadcastChatForMessage('chat_message', message)).catch(() => {});
     res.json({ success: true, trade: trade.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -10987,10 +11731,30 @@ function broadcastChat(message) {
   chatClients.forEach(client => sendChatClient(client, payload));
 }
 
-async function sendChatHistory(ws) {
+function broadcastChatForMessage(type, message) {
+  if (!message) return;
+  chatClients.forEach(client => {
+    if (chatClientCanSee(client, message)) sendChatClient(client, { type, message });
+  });
+}
+
+function broadcastChatDelete(deletedMessage) {
+  if (!deletedMessage) return;
+  chatClients.forEach(client => {
+    if (chatClientCanSee(client, deletedMessage)) sendChatClient(client, { type: 'chat_message_delete', id: deletedMessage.id });
+  });
+}
+
+async function sendChatHistory(ws, threadInput = {}) {
   if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
   try {
-    const messages = await loadChatMessages(CHAT_HISTORY_LIMIT);
+    const thread = chatThreadFromInput(threadInput, ws.steamId || null);
+    if (thread.channel === CHAT_NSFW_CHANNEL && !(await accountHasAdultAccess(ws.steamId, pool))) {
+      return sendChatClient(ws, { type: 'chat_error', error: '18+ access is required for #nsfw.' });
+    }
+    ws.chatChannel = thread.isDm ? 'dm' : thread.channel;
+    ws.chatRecipientSteamId = thread.isDm ? thread.recipientSteamId : null;
+    const messages = await loadChatMessages(CHAT_HISTORY_LIMIT, null, pool, ws.steamId || null, thread);
     sendChatClient(ws, { type: 'chat_history', messages });
   } catch (err) {
     sendChatClient(ws, { type: 'chat_error', error: 'Chat history unavailable.' });
@@ -11002,10 +11766,61 @@ async function handleChatMessage(ws, data) {
   if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
   if (!rateLimit(`chat:ws:${ws.steamId}`, 5000, 5)) return sendChatClient(ws, { type: 'chat_error', error: 'Slow down a little.' });
   try {
-    const message = await insertChatMessage(ws.steamId, data.body);
-    broadcastChat({ type: 'chat_message', message });
+    const thread = chatThreadFromInput({
+      channel: data.channel || ws.chatChannel,
+      recipientSteamId: data.recipientSteamId || ws.chatRecipientSteamId,
+      dm: data.dm
+    }, ws.steamId);
+    const message = await insertChatMessage(ws.steamId, data.body, pool, {
+      ...thread,
+      gifUrl: data.gifUrl,
+      messageKind: data.messageKind
+    });
+    broadcastChatForMessage('chat_message', message);
   } catch (err) {
     sendChatClient(ws, { type: 'chat_error', error: err.message || 'Message failed.' });
+  }
+}
+
+async function handleChatEdit(ws, data) {
+  if (!ws.steamId) return sendChatClient(ws, { type: 'chat_error', error: 'Sign in to edit chat.' });
+  if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
+  if (!rateLimit(`chat:ws-edit:${ws.steamId}`, 5000, 8)) return sendChatClient(ws, { type: 'chat_error', error: 'Slow down a little.' });
+  try {
+    const messageId = Number(data.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) throw new Error('Invalid message id');
+    const message = await updateChatMessage(ws.steamId, messageId, data.body, pool, { gifUrl: data.gifUrl });
+    broadcastChatForMessage('chat_message_update', message);
+  } catch (err) {
+    sendChatClient(ws, { type: 'chat_error', error: err.message || 'Message edit failed.' });
+  }
+}
+
+async function handleChatDelete(ws, data) {
+  if (!ws.steamId) return sendChatClient(ws, { type: 'chat_error', error: 'Sign in to delete chat.' });
+  if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
+  if (!rateLimit(`chat:ws-delete:${ws.steamId}`, 5000, 8)) return sendChatClient(ws, { type: 'chat_error', error: 'Slow down a little.' });
+  try {
+    const messageId = Number(data.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) throw new Error('Invalid message id');
+    const deletedMessage = await deleteChatMessage(ws.steamId, messageId);
+    broadcastChatDelete(deletedMessage);
+  } catch (err) {
+    sendChatClient(ws, { type: 'chat_error', error: err.message || 'Message delete failed.' });
+  }
+}
+
+async function handleChatReaction(ws, data) {
+  if (!ws.steamId) return sendChatClient(ws, { type: 'chat_error', error: 'Sign in to react.' });
+  if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
+  if (!rateLimit(`chat:ws-react:${ws.steamId}`, 2500, 12)) return sendChatClient(ws, { type: 'chat_error', error: 'Slow down a little.' });
+  try {
+    const messageId = Number(data.id);
+    if (!Number.isFinite(messageId) || messageId <= 0) throw new Error('Invalid message id');
+    const result = await toggleChatReaction(ws.steamId, messageId, data.emote || data.name);
+    broadcastChatForMessage('chat_message_update', result.message);
+  } catch (err) {
+    sendChatClient(ws, { type: 'chat_error', error: err.message || 'Reaction failed.' });
   }
 }
 
@@ -11052,7 +11867,7 @@ wss.on('connection', (ws) => {
       else if (data.type === 'chat_join') {
         chatClients.add(ws);
         ws.chatJoined = true;
-        await sendChatHistory(ws);
+        await sendChatHistory(ws, data);
       }
 
       else if (data.type === 'chat_leave') {
@@ -11064,6 +11879,18 @@ wss.on('connection', (ws) => {
         if (!ws.chatJoined) chatClients.add(ws);
         ws.chatJoined = true;
         await handleChatMessage(ws, data);
+      }
+
+      else if (data.type === 'chat_edit') {
+        await handleChatEdit(ws, data);
+      }
+
+      else if (data.type === 'chat_delete') {
+        await handleChatDelete(ws, data);
+      }
+
+      else if (data.type === 'chat_react') {
+        await handleChatReaction(ws, data);
       }
 
       else if (data.type === 'pachinko_join') {

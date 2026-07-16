@@ -157,10 +157,66 @@ ALTER TABLE player_emotes
 CREATE TABLE IF NOT EXISTS chat_messages (
   id bigserial PRIMARY KEY,
   steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  channel text NOT NULL DEFAULT 'general',
+  recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  message_kind text NOT NULL DEFAULT 'message',
   body text NOT NULL,
   emotes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  gif_url text,
+  link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+  moderation_status text NOT NULL DEFAULT 'visible',
+  moderation_reason text,
+  moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+  moderated_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
+  edited_at timestamptz,
   deleted_at timestamptz
+);
+
+ALTER TABLE chat_messages
+  ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'general',
+  ADD COLUMN IF NOT EXISTS recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS message_kind text NOT NULL DEFAULT 'message',
+  ADD COLUMN IF NOT EXISTS gif_url text,
+  ADD COLUMN IF NOT EXISTS link_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'visible',
+  ADD COLUMN IF NOT EXISTS moderation_reason text,
+  ADD COLUMN IF NOT EXISTS moderated_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS moderated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS edited_at timestamptz,
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS chat_reactions (
+  message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  emote_name text NOT NULL,
+  emote_code text NOT NULL,
+  icon_url text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (message_id, steam_id, emote_name)
+);
+
+CREATE TABLE IF NOT EXISTS chat_moderators (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  granted_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+  can_moderate boolean NOT NULL DEFAULT true,
+  can_ban boolean NOT NULL DEFAULT true,
+  granted_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS chat_bans (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  banned_by text REFERENCES players(steam_id) ON DELETE SET NULL,
+  reason text,
+  expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS chat_blocked_terms (
+  term text PRIMARY KEY,
+  category text NOT NULL DEFAULT 'abuse',
+  enabled boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated
@@ -169,6 +225,23 @@ CREATE INDEX IF NOT EXISTS idx_player_emotes_steam_updated
 CREATE INDEX IF NOT EXISTS idx_chat_messages_created
   ON chat_messages(created_at DESC)
   WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_channel_created
+  ON chat_messages(channel, created_at DESC)
+  WHERE recipient_steam_id IS NULL AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_dm_created
+  ON chat_messages(steam_id, recipient_steam_id, created_at DESC)
+  WHERE recipient_steam_id IS NOT NULL AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_chat_reactions_message
+  ON chat_reactions(message_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chat_bans_expires
+  ON chat_bans(expires_at);
+
+CREATE INDEX IF NOT EXISTS idx_chat_blocked_terms_enabled
+  ON chat_blocked_terms(enabled);
 
 CREATE TABLE IF NOT EXISTS b1_inventory_cache (
   steam_inventory_id text PRIMARY KEY,
