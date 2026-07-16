@@ -1,66 +1,164 @@
 extends Node
 
-var api_url := "https://illicit.up.railway.app"
-var api_key := ""
-var account_prefix := "webfishing:"
+var api_url = "https://illicit.up.railway.app"
+var access_token = ""
+var device_id = ""
+var token_path = "user://illicit_webfishing_token.json"
+var _request_contexts = {}
 
-func account_id(player_id: String) -> String:
-	if player_id.begins_with("7656119"):
-		return player_id
-	return account_prefix + player_id
+func _ready():
+	randomize()
+	load_local_token()
 
-func get_balance(player_id: String, callback: Callable) -> void:
-	var request := HTTPRequest.new()
+func authorize_with_steam(steam_id, steam_auth_ticket, callback = null, display_name = "WEBFISHING"):
+	var ticket = str(steam_auth_ticket).strip_edges()
+	if ticket == "":
+		_call_callback(callback, false, {"error": "Missing Steam auth ticket"})
+		return
+	var payload = {
+		"steam_id": str(steam_id).strip_edges(),
+		"auth_ticket": ticket,
+		"device_id": get_device_id(),
+		"display_name": display_name
+	}
+	_json_request("/api/integrations/webfishing/steam-auth", HTTPClient.METHOD_POST, payload, callback, false)
+
+func set_access_token(token):
+	access_token = str(token).strip_edges()
+	save_local_token()
+
+func clear_access_token():
+	access_token = ""
+	save_local_token()
+
+func get_balance(callback):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/balance", HTTPClient.METHOD_GET, {}, callback, true)
+
+func mirror_balance(set_local_money, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/balance", HTTPClient.METHOD_GET, {}, callback, true, {
+		"set_local_money": set_local_money,
+		"balance_key": "balance"
+	})
+
+func sell_fish(sale_amount, set_local_money = null, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/sell-fish", HTTPClient.METHOD_POST, {
+		"amount": float(sale_amount),
+		"reason": "webfishing_sell_fish"
+	}, callback, true, {
+		"set_local_money": set_local_money,
+		"balance_key": "new_balance"
+	})
+
+func buy_shop_item(cost, item_key = "item", set_local_money = null, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/shop-purchase", HTTPClient.METHOD_POST, {
+		"amount": float(cost),
+		"item_key": str(item_key),
+		"reason": "webfishing_shop_purchase:" + str(item_key)
+	}, callback, true, {
+		"set_local_money": set_local_money,
+		"balance_key": "new_balance"
+	})
+
+func revoke(callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/revoke", HTTPClient.METHOD_POST, {}, callback, true)
+	clear_access_token()
+
+func _has_token(callback):
+	if access_token != "":
+		return true
+	_call_callback(callback, false, {"error": "WEBFISHING is not linked. Call authorize_with_steam first."})
+	return false
+
+func _json_request(path, method, payload, callback, use_auth, extra_context = {}):
+	var request = HTTPRequest.new()
 	add_child(request)
-	request.request_completed.connect(func(_result, code, _headers, body):
-		var json = JSON.parse_string(body.get_string_from_utf8())
-		callback.call(code >= 200 and code < 300, json)
+	var headers = ["Content-Type: application/json"]
+	if use_auth:
+		headers.append("Authorization: Bearer " + access_token)
+	var body = ""
+	if method != HTTPClient.METHOD_GET:
+		body = to_json(payload)
+	var request_id = request.get_instance_id()
+	_request_contexts[request_id] = {"request": request, "callback": callback, "extra": extra_context}
+	request.connect("request_completed", self, "_on_http_request_completed", [request_id])
+	var err = request.request(api_url.rstrip("/") + path, headers, true, method, body)
+	if err != OK:
+		_request_contexts.erase(request_id)
 		request.queue_free()
-	)
-	var headers := ["X-Api-Key: " + api_key]
-	request.request(api_url.rstrip("/") + "/api/private/balance/" + account_id(player_id).uri_encode(), headers, HTTPClient.METHOD_GET)
+		_call_callback(callback, false, {"error": "Could not start WEBFISHING API request"})
 
-func mirror_balance(player_id: String, set_local_money: Callable, callback := Callable()) -> void:
-	get_balance(player_id, func(ok, json):
-		if ok and typeof(json) == TYPE_DICTIONARY and set_local_money.is_valid():
-			set_local_money.call(float(json.get("balance", 0.0)))
-		if callback.is_valid():
-			callback.call(ok, json)
-	)
-
-func sell_fish(player_id: String, sale_amount: float, set_local_money: Callable, callback := Callable()) -> void:
-	_mutate("/api/private/add", player_id, sale_amount, "webfishing_sell_fish", func(ok, json):
-		_mirror_mutation_result(ok, json, set_local_money)
-		if callback.is_valid():
-			callback.call(ok, json)
-	)
-
-func buy_shop_item(player_id: String, cost: float, item_key := "item", set_local_money := Callable(), callback := Callable()) -> void:
-	_mutate("/api/private/deduct", player_id, cost, "webfishing_shop_purchase:" + item_key, func(ok, json):
-		_mirror_mutation_result(ok, json, set_local_money)
-		if callback.is_valid():
-			callback.call(ok, json)
-	)
-
-func add_coins(player_id: String, amount: float, reason := "webfishing_manual_add", callback := Callable()) -> void:
-	_mutate("/api/private/add", player_id, amount, reason, callback)
-
-func deduct_coins(player_id: String, amount: float, reason := "webfishing_manual_deduct", callback := Callable()) -> void:
-	_mutate("/api/private/deduct", player_id, amount, reason, callback)
-
-func _mirror_mutation_result(ok: bool, json, set_local_money: Callable) -> void:
-	if ok and typeof(json) == TYPE_DICTIONARY and set_local_money.is_valid():
-		set_local_money.call(float(json.get("new_balance", json.get("balance", 0.0))))
-
-func _mutate(path: String, player_id: String, amount: float, reason: String, callback: Callable) -> void:
-	var request := HTTPRequest.new()
-	add_child(request)
-	request.request_completed.connect(func(_result, code, _headers, body):
-		var json = JSON.parse_string(body.get_string_from_utf8())
-		if callback.is_valid():
-			callback.call(code >= 200 and code < 300, json)
+func _on_http_request_completed(result, code, _headers, body, request_id):
+	var context = _request_contexts.get(request_id, {})
+	_request_contexts.erase(request_id)
+	var request = context.get("request", null)
+	var callback = context.get("callback", null)
+	var extra = context.get("extra", {})
+	var text = body.get_string_from_utf8()
+	var json = {}
+	var parsed = parse_json(text)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		json = parsed
+	var ok = result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
+	if ok and json.has("access_token"):
+		access_token = str(json["access_token"])
+		save_local_token()
+	if ok and typeof(extra) == TYPE_DICTIONARY and extra.has("set_local_money"):
+		var key = str(extra.get("balance_key", "balance"))
+		var next_balance = json.get(key, json.get("balance", null))
+		if next_balance != null:
+			_call_value(extra.get("set_local_money", null), float(next_balance))
+	_call_callback(callback, ok, json)
+	if request:
 		request.queue_free()
-	)
-	var headers := ["Content-Type: application/json", "X-Api-Key: " + api_key]
-	var payload := JSON.stringify({ "steam_id": account_id(player_id), "amount": amount, "reason": reason })
-	request.request(api_url.rstrip("/") + path, headers, HTTPClient.METHOD_POST, payload)
+
+func get_device_id():
+	if device_id != "":
+		return device_id
+	device_id = "webfishing-" + str(OS.get_unix_time()) + "-" + str(randi())
+	save_local_token()
+	return device_id
+
+func load_local_token():
+	var file = File.new()
+	if not file.file_exists(token_path):
+		return
+	if file.open(token_path, File.READ) != OK:
+		return
+	var data = parse_json(file.get_as_text())
+	file.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	access_token = str(data.get("access_token", ""))
+	device_id = str(data.get("device_id", ""))
+
+func save_local_token():
+	var file = File.new()
+	if file.open(token_path, File.WRITE) != OK:
+		return
+	file.store_string(to_json({
+		"access_token": access_token,
+		"device_id": device_id
+	}))
+	file.close()
+
+func _call_callback(callback, ok, data):
+	if callback == null:
+		return
+	if typeof(callback) == TYPE_OBJECT and callback.has_method("call_func"):
+		callback.call_func(ok, data)
+
+func _call_value(callback, value):
+	if callback == null:
+		return
+	if typeof(callback) == TYPE_OBJECT and callback.has_method("call_func"):
+		callback.call_func(value)

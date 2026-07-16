@@ -1,31 +1,47 @@
-# WEBFISHING compatibility layers
+# WEBFISHING compatibility layer
 
-WEBFISHING money should be mirrored from IllicitCoins. The Illicit balance is the source of truth: read `GET /api/private/balance/:accountId` when the player joins or the local wallet UI opens, set the local WEBFISHING money display from that value, then mutate Illicit only when WEBFISHING performs a money transaction.
+This package is designed for public Thunderstore-style distribution. It must not include `API_SECRET`, `ILLICIT_API_KEY`, or any other server-wide secret.
 
-Do not award coins just because a fish was caught. Fish only affect Illicit balance when the player sells them. Shop purchases, bait, rods, cosmetics, repairs, or other in-game purchases should deduct from Illicit first, then mirror the returned balance back into WEBFISHING.
+WEBFISHING links through the player's Steam profile automatically. Inside WEBFISHING, the mod asks Steam for a user auth ticket, sends that ticket to Illicit API, and receives a scoped WEBFISHING token if Steam validates the ticket. If that Steam profile is already connected to an Omerta account, the token uses that account. If it has never been seen before, Illicit API creates a Steam-backed Omerta profile on first launch.
 
-Example fish sale payload:
+The scoped token can only call WEBFISHING wallet routes for that one linked account. It cannot call admin/private API routes, mint arbitrary inventory, read other users, or use the server master secret.
 
-```json
-{ "steam_id": "webfishing:<player-id>", "amount": 7.5, "reason": "webfishing_sell_fish" }
-```
+The API server must have a Steam key that can validate WEBFISHING auth tickets, preferably `WEBFISHING_STEAM_PUBLISHER_API_KEY`, because ticket verification happens through Steam's `ISteamUserAuth/AuthenticateUserTicket` Web API. The Thunderstore package does not need and must not include that key.
 
-Example shop purchase payload:
+## Runtime flow
 
-```json
-{ "steam_id": "webfishing:<player-id>", "amount": 3.25, "reason": "webfishing_shop_purchase:rod" }
-```
-
-Example item grant:
+1. Read the local player's SteamID64 from WEBFISHING/Steamworks.
+2. Request a Steam user auth ticket from the running Steam client.
+3. Call `POST /api/integrations/webfishing/steam-auth` with:
 
 ```json
-{ "steam_id": "webfishing:<player-id>", "item_id": "dailyScratcher", "quantity": 1, "source": "webfishing_shop_bonus" }
+{
+  "steam_id": "7656119...",
+  "auth_ticket": "hex steam auth ticket",
+  "device_id": "stable local install id",
+  "display_name": "WEBFISHING"
+}
 ```
 
-For Steam-linked players, pass their SteamID64. For non-Steam local accounts, use a namespaced id such as `webfishing:<player-id>`.
+4. Store the returned `access_token` locally. The returned `account.created` value is `true` when the API created a new Steam-backed profile during this launch.
+5. Mirror wallet state with `GET /api/integrations/webfishing/balance`.
+6. When fish are sold, call `POST /api/integrations/webfishing/sell-fish`.
+7. When shop items are bought, call `POST /api/integrations/webfishing/shop-purchase`.
+
+IllicitCoins remain the wallet of record. Do not award coins just because a fish was caught. Fish only affect balance when sold. Shop purchases, bait, rods, cosmetics, repairs, or other WEBFISHING purchases should deduct from Illicit first, then mirror the returned balance back into WEBFISHING.
+
+## Public endpoints
+
+- `POST /api/integrations/webfishing/steam-auth`
+- `GET /api/integrations/webfishing/balance`
+- `POST /api/integrations/webfishing/sell-fish`
+- `POST /api/integrations/webfishing/shop-purchase`
+- `POST /api/integrations/webfishing/revoke`
+
+All routes except `steam-auth` use `Authorization: Bearer <webfishing token>`.
 
 ## Files
 
-- `lure/illicit_lure_bridge.gd` - Godot/Lure-style helper with mirror, sell, and shop purchase calls.
-- `gdweave/manifest.json` - package metadata for a GDWeave-style mod package.
+- `lure/illicit_lure_bridge.gd` - Godot/Lure helper for Steam-authenticated token sync and wallet calls.
+- `gdweave/manifest.json` - GDWeave package metadata.
 - `bepinex/IllicitWebfishingBridge.cs` - C# bridge for BepInEx-style runtimes.

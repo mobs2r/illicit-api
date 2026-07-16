@@ -11,7 +11,7 @@ Do not add a new bridge server unless a platform truly cannot make server-side
 HTTP calls. Keep `API_SECRET` on the game server only. Never ship it to a
 browser, client mod, or public resource.
 
-Every integration uses the same private API shape:
+Most trusted server-side integrations use the same private API shape:
 
 - `POST /api/private/add` with `{ "steam_id": "...", "amount": 1.25, "reason": "..." }`
 - `POST /api/private/deduct` with `{ "steam_id": "...", "amount": 1.25, "reason": "..." }`
@@ -20,6 +20,14 @@ Every integration uses the same private API shape:
 - `POST /api/private/create-item` for item definitions, with `id` or `item_id`
 - `POST /api/private/add-inventory-item` for player item grants
 - `POST /api/private/refresh-emotes` for Steam emote syncs
+
+WEBFISHING is different because it is distributed as a public client mod. It
+must not ship `API_SECRET`. It uses Steam-authenticated scoped routes instead:
+
+- `POST /api/integrations/webfishing/steam-auth`
+- `GET /api/integrations/webfishing/balance`
+- `POST /api/integrations/webfishing/sell-fish`
+- `POST /api/integrations/webfishing/shop-purchase`
 
 The `steam_id` field is the canonical account key used by the current API. For
 non-Steam games, use a stable namespaced id such as `minecraft:<uuid>` or

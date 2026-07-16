@@ -1,8 +1,8 @@
 {
   "id": "page.illicit.resupply_locker_webfishing",
   "name": "Resupply Locker WEBFISHING",
-  "version": "0.1.0",
-  "description": "Untested Illicit API compatibility layer for WEBFISHING money mirroring, fish sales, and shop purchases.",
+  "version": "0.2.0",
+  "description": "Illicit API WEBFISHING wallet bridge using Steam-authenticated account sync. No API secret is shipped in the mod.",
   "authors": ["Illicit API"],
-  "dependencies": []
+  "dependencies": ["NotNet-GDWeave", "TeamLure-LureRefreshed"]
 }

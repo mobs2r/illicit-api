@@ -104,6 +104,8 @@ const {
   STEAM_API_KEY: STEAM_API_KEY_ENV,
   STEAM_WEB_API_KEY,
   STEAM_KEY,
+  STEAM_AUTH_API_KEY,
+  STEAM_PUBLISHER_API_KEY,
   STEAM_CALLBACK_URL: STEAM_CALLBACK_URL_ENV,
   STEAM_REALM: STEAM_REALM_ENV,
   GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID_ENV,
@@ -238,11 +240,17 @@ const {
   API_SECRET,
   SESSION_SECRET,
   WEB_SESSION_TTL_DAYS,
+  WEBFISHING_TOKEN_TTL_DAYS,
+  WEBFISHING_DAILY_CREDIT_CAP,
+  WEBFISHING_MAX_MUTATION,
+  WEBFISHING_STEAM_APP_ID,
+  WEBFISHING_STEAM_PUBLISHER_API_KEY,
   PORT = 3000
 } = process.env;
 
 const DATABASE_CONNECTION_URL = DATABASE_URL || SUPABASE_DB_URL || POSTGRES_URL;
 const STEAM_API_KEY = STEAM_API_KEY_ENV || STEAM_WEB_API_KEY || STEAM_KEY || '';
+const STEAM_TICKET_API_KEY = WEBFISHING_STEAM_PUBLISHER_API_KEY || STEAM_PUBLISHER_API_KEY || STEAM_AUTH_API_KEY || STEAM_API_KEY;
 const GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID_ENV || GOOGLE_OAUTH_CLIENT_ID || OAUTH_GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET_ENV || GOOGLE_OAUTH_CLIENT_SECRET || OAUTH_GOOGLE_CLIENT_SECRET || '';
 const DISCORD_CLIENT_ID = DISCORD_CLIENT_ID_ENV || DISCORD_OAUTH_CLIENT_ID || OAUTH_DISCORD_CLIENT_ID || '';
@@ -309,6 +317,8 @@ const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .digest('hex');
 const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
 const SESSION_TTL_DAYS = Math.max(30, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 180));
+const WEBFISHING_TOKEN_TTL_DAYS_VALUE = Math.max(7, Math.min(365, parseInt(WEBFISHING_TOKEN_TTL_DAYS, 10) || 180));
+const WEBFISHING_STEAM_APP_ID_VALUE = String(WEBFISHING_STEAM_APP_ID || '3146520');
 const SESSION_TOKEN_COOKIE = 'omerta_session_token';
 const RESERVED_ROUTE_SLUGS = new Set([
   'api', 'auth', 'support', 'index', 'index.html', 'manifest', 'manifest.webmanifest',
@@ -338,6 +348,12 @@ function isAllowedOrigin(origin) {
   } catch (err) {
     return false;
   }
+}
+
+function normalizeEnvNumber(value, fallback, minimum, maximum) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(minimum, Math.min(maximum, parsed));
 }
 
 if (!STEAM_API_KEY) {
@@ -462,6 +478,8 @@ const INACTIVITY_TAX_GRACE_DAYS = 30;
 const INACTIVITY_TAX_DAYS = 7;
 const INACTIVITY_TAX_RATE = 0.05;
 const INACTIVITY_TAX_B1_REDUCTION = 0.0001;
+const WEBFISHING_DAILY_CREDIT_CAP_VALUE = normalizeEnvNumber(WEBFISHING_DAILY_CREDIT_CAP, 2500, 0, 100000);
+const WEBFISHING_MAX_MUTATION_VALUE = normalizeEnvNumber(WEBFISHING_MAX_MUTATION, GAME_MAX_BET, ECONOMY_MIN_AMOUNT, 100000);
 
 async function ensureSessionTable() {
   try {
@@ -655,7 +673,8 @@ const ACCOUNT_ID_COLUMNS = [
   ['weekly_leaderboard', 'steam_id'],
   ['tournament_participants', 'steam_id'],
   ['locked_launch_configs', 'account_id'],
-  ['locked_launch_sessions', 'account_id']
+  ['locked_launch_sessions', 'account_id'],
+  ['integration_access_tokens', 'account_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -986,6 +1005,32 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS ip_address text,
       ADD COLUMN IF NOT EXISTS browser_name text,
       ADD COLUMN IF NOT EXISTS device_name text;
+    CREATE TABLE IF NOT EXISTS integration_access_tokens (
+      id text PRIMARY KEY,
+      provider text NOT NULL,
+      provider_user_id text NOT NULL,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      token_hash text NOT NULL UNIQUE,
+      device_id text,
+      display_name text,
+      scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_seen_at timestamptz,
+      token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
+      revoked_at timestamptz,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE integration_access_tokens
+      ADD COLUMN IF NOT EXISTS provider_user_id text,
+      ADD COLUMN IF NOT EXISTS device_id text,
+      ADD COLUMN IF NOT EXISTS display_name text,
+      ADD COLUMN IF NOT EXISTS scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
+      ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
+      ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
     UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE web_sessions SET expires_at = created_at + INTERVAL '${SESSION_TTL_DAYS} days' WHERE expires_at IS NULL;
@@ -1038,6 +1083,14 @@ async function prepareAuthSchema() {
   await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC)',
     'locked launch session lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_account ON integration_access_tokens(account_id, provider, last_seen_at DESC)',
+    'integration token account lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user ON integration_access_tokens(provider, provider_user_id, created_at DESC)',
+    'integration token provider lookup'
   );
   await repairLegacySteamIdentities();
 }
@@ -1310,6 +1363,32 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS ip_address text,
         ADD COLUMN IF NOT EXISTS browser_name text,
         ADD COLUMN IF NOT EXISTS device_name text;
+      CREATE TABLE IF NOT EXISTS integration_access_tokens (
+        id text PRIMARY KEY,
+        provider text NOT NULL,
+        provider_user_id text NOT NULL,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        token_hash text NOT NULL UNIQUE,
+        device_id text,
+        display_name text,
+        scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz,
+        token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
+        revoked_at timestamptz,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE integration_access_tokens
+        ADD COLUMN IF NOT EXISTS provider_user_id text,
+        ADD COLUMN IF NOT EXISTS device_id text,
+        ADD COLUMN IF NOT EXISTS display_name text,
+        ADD COLUMN IF NOT EXISTS scopes jsonb NOT NULL DEFAULT '[]'::jsonb,
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
+        ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
+        ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+        ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
       CREATE INDEX IF NOT EXISTS idx_web_sessions_token_created_at ON web_sessions(token, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL;
@@ -1331,6 +1410,8 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id);
       CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id ON locked_launch_sessions(account_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_locked_launch_events_session_id ON locked_launch_events(session_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_account ON integration_access_tokens(account_id, provider, last_seen_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user ON integration_access_tokens(provider, provider_user_id, created_at DESC);
       CREATE TABLE IF NOT EXISTS active_effects (
         id bigserial PRIMARY KEY,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -7171,6 +7252,15 @@ app.delete('/api/me/connections', requireUser, async (req, res) => {
       [req.steamId]
     );
     const configs = await client.query('DELETE FROM locked_launch_configs WHERE account_id = $1', [req.steamId]);
+    const integrationTokens = await client.query(
+      `UPDATE integration_access_tokens
+       SET revoked_at = COALESCE(revoked_at, NOW()),
+           updated_at = NOW()
+       WHERE account_id = $1
+         AND revoked_at IS NULL
+       RETURNING id`,
+      [req.steamId]
+    );
     const sessions = await client.query(
       `UPDATE locked_launch_sessions
        SET status = 'ended',
@@ -7189,6 +7279,7 @@ app.delete('/api/me/connections', requireUser, async (req, res) => {
       success: true,
       removedIdentities: identities.rows.length,
       removedTokens: Number(tokens.rowCount) || 0,
+      revokedIntegrationTokens: integrationTokens.rows.length,
       removedLockedLaunchConfigs: Number(configs.rowCount) || 0,
       endedLockedLaunchSessions: sessions.rows.length
     });
@@ -12843,6 +12934,431 @@ function requireApiKey(req, res, next) {
   if (!apiKey || apiKey !== API_SECRET) return res.status(401).json({ error: 'Invalid API key' });
   next();
 }
+
+function integrationTokenHash(token) {
+  return crypto.createHmac('sha256', SESSION_COOKIE_SECRET)
+    .update(String(token || ''))
+    .digest('hex');
+}
+
+function makeIntegrationToken(prefix = 'int') {
+  return `${prefix}_${crypto.randomBytes(32).toString('base64url')}`;
+}
+
+function cleanBridgeDeviceId(value) {
+  return String(value || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_.:-]/g, '')
+    .slice(0, 120) || null;
+}
+
+function cleanBridgeDisplayName(value, fallback = 'WEBFISHING') {
+  return String(value || fallback)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 80) || fallback;
+}
+
+function cleanSteamAuthTicket(value) {
+  const ticket = String(value || '').trim().replace(/\s+/g, '');
+  return /^[a-f0-9]{32,8192}$/i.test(ticket) ? ticket : '';
+}
+
+async function verifySteamAuthTicket(authTicket, expectedSteamId = '') {
+  const ticket = cleanSteamAuthTicket(authTicket);
+  if (!ticket) {
+    const err = new Error('Missing Steam auth ticket');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!STEAM_TICKET_API_KEY) {
+    const err = new Error('Steam API key is not configured');
+    err.statusCode = 503;
+    throw err;
+  }
+  const url = new URL('https://api.steampowered.com/ISteamUserAuth/AuthenticateUserTicket/v1/');
+  url.searchParams.set('key', STEAM_TICKET_API_KEY);
+  url.searchParams.set('appid', WEBFISHING_STEAM_APP_ID_VALUE);
+  url.searchParams.set('ticket', ticket);
+  const data = await fetchJsonWithTimeout(url.toString(), 8000);
+  const params = data?.response?.params || data?.response || {};
+  const steamId = String(params.steamid || '').trim();
+  const ownerSteamId = String(params.ownersteamid || '').trim();
+  if (!isValidSteamId(steamId)) {
+    const err = new Error('Steam did not validate this WEBFISHING session');
+    err.statusCode = 401;
+    throw err;
+  }
+  const expected = String(expectedSteamId || '').trim();
+  if (expected && expected !== steamId && expected !== ownerSteamId) {
+    const err = new Error('Steam ticket does not match that Steam profile');
+    err.statusCode = 403;
+    throw err;
+  }
+  return { steamId, ownerSteamId, raw: params };
+}
+
+async function fetchSteamProfileSummary(steamId) {
+  const key = STEAM_API_KEY || STEAM_TICKET_API_KEY;
+  if (!key || !isValidSteamId(steamId)) return null;
+  try {
+    const url = new URL('https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/');
+    url.searchParams.set('key', key);
+    url.searchParams.set('steamids', steamId);
+    const data = await fetchJsonWithTimeout(url.toString(), 8000);
+    const player = data?.response?.players?.[0];
+    if (!player) return null;
+    return {
+      username: cleanPublicUsername(player.personaname) || 'Steam User',
+      avatar: player.avatarfull || player.avatarmedium || player.avatar || null,
+      profileUrl: player.profileurl || `https://steamcommunity.com/profiles/${steamId}`
+    };
+  } catch (err) {
+    console.warn(`Could not fetch Steam profile summary for ${steamId}: ${err.message}`);
+    return null;
+  }
+}
+
+async function findAccountBySteamProfile(client, steamId) {
+  const result = await client.query(
+    `SELECT p.steam_id, p.uid, p.username, p.balance, p.b1_count
+     FROM players p
+     LEFT JOIN auth_identities ai
+       ON ai.account_id = p.steam_id
+      AND ai.provider = 'steam'
+      AND ai.provider_user_id = $1
+     WHERE p.deleted_at IS NULL
+       AND (p.steam_id = $1 OR ai.provider_user_id = $1)
+     ORDER BY CASE WHEN p.steam_id = $1 THEN 0 ELSE 1 END
+     LIMIT 1`,
+    [steamId]
+  );
+  return result.rows[0] || null;
+}
+
+async function ensureWebfishingSteamAccount(client, steamId, profile = null) {
+  const existing = await findAccountBySteamProfile(client, steamId);
+  if (existing) {
+    const refreshed = await client.query(
+      `UPDATE players
+       SET username = COALESCE(username, $2),
+           avatar = COALESCE(avatar, $3),
+           last_login_at = NOW()
+       WHERE steam_id = $1
+         AND deleted_at IS NULL
+       RETURNING steam_id, uid, username, balance, b1_count`,
+      [existing.steam_id, profile?.username || existing.username || 'Steam User', profile?.avatar || null]
+    );
+    await saveIdentity(client, existing.steam_id, {
+      provider: 'steam',
+      providerUserId: steamId,
+      username: profile?.username || existing.username || 'Steam User',
+      identityUsername: profile?.username || existing.username || 'Steam User',
+      avatar: profile?.avatar || null,
+      email: null
+    });
+    return { ...(refreshed.rows[0] || existing), created: false };
+  }
+
+  const username = profile?.username || 'Steam User';
+  const avatar = profile?.avatar || null;
+  const inserted = await client.query(
+    `INSERT INTO players (steam_id, username, avatar, last_login_at)
+     VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (steam_id) DO UPDATE
+     SET username = COALESCE(players.username, EXCLUDED.username),
+         avatar = COALESCE(players.avatar, EXCLUDED.avatar),
+         last_login_at = NOW()
+     WHERE players.deleted_at IS NULL
+     RETURNING steam_id, uid, username, balance, b1_count`,
+    [steamId, username, avatar]
+  );
+  if (!inserted.rows.length) throw accountDeletedError();
+
+  await saveIdentity(client, steamId, {
+    provider: 'steam',
+    providerUserId: steamId,
+    username,
+    identityUsername: username,
+    avatar,
+    email: null
+  });
+  return { ...inserted.rows[0], created: true };
+}
+
+async function issueIntegrationAccessToken(client, provider, providerUserId, accountId, options = {}) {
+  const id = crypto.randomUUID();
+  const token = makeIntegrationToken(provider === 'webfishing' ? 'wf' : 'int');
+  const tokenHash = integrationTokenHash(token);
+  const deviceId = cleanBridgeDeviceId(options.deviceId);
+  const displayName = cleanBridgeDisplayName(options.displayName, provider);
+  const scopes = Array.isArray(options.scopes) ? options.scopes : [];
+  const metadata = options.metadata && typeof options.metadata === 'object' ? options.metadata : {};
+  if (deviceId) {
+    await client.query(
+      `UPDATE integration_access_tokens
+       SET revoked_at = COALESCE(revoked_at, NOW()), updated_at = NOW()
+       WHERE provider = $1
+         AND provider_user_id = $2
+         AND device_id = $3
+         AND revoked_at IS NULL`,
+      [provider, providerUserId, deviceId]
+    );
+  }
+  const inserted = await client.query(
+    `INSERT INTO integration_access_tokens (
+       id, provider, provider_user_id, account_id, token_hash, device_id,
+       display_name, scopes, metadata, token_expires_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, NOW() + ($10::int * INTERVAL '1 day'))
+     RETURNING id, token_expires_at`,
+    [
+      id,
+      provider,
+      providerUserId,
+      accountId,
+      tokenHash,
+      deviceId,
+      displayName,
+      JSON.stringify(scopes),
+      JSON.stringify(metadata),
+      WEBFISHING_TOKEN_TTL_DAYS_VALUE
+    ]
+  );
+  return { token, id: inserted.rows[0]?.id, expiresAt: inserted.rows[0]?.token_expires_at };
+}
+
+async function requireWebfishingToken(req, res, next) {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: 'Missing WEBFISHING token' });
+  try {
+    await ensureAuthSchemaReady();
+    const tokenHash = integrationTokenHash(token);
+    const result = await pool.query(
+      `WITH matched AS (
+         SELECT iat.id, iat.account_id, iat.provider_user_id, iat.device_id, iat.scopes, iat.token_expires_at
+         FROM integration_access_tokens iat
+         JOIN players p ON p.steam_id = iat.account_id
+         WHERE iat.provider = 'webfishing'
+           AND iat.token_hash = $1
+           AND iat.revoked_at IS NULL
+           AND iat.token_expires_at > NOW()
+           AND p.deleted_at IS NULL
+         LIMIT 1
+       ), touched AS (
+         UPDATE integration_access_tokens iat
+         SET last_seen_at = NOW(), updated_at = NOW()
+         FROM matched
+         WHERE iat.id = matched.id
+         RETURNING iat.id
+       )
+       SELECT matched.*
+       FROM matched`,
+      [tokenHash]
+    );
+    const row = result.rows[0];
+    if (!row) return res.status(401).json({ error: 'Invalid or expired WEBFISHING token' });
+    req.integration = {
+      provider: 'webfishing',
+      tokenId: row.id,
+      accountId: row.account_id,
+      providerUserId: row.provider_user_id,
+      deviceId: row.device_id,
+      scopes: Array.isArray(row.scopes) ? row.scopes : []
+    };
+    next();
+  } catch (err) {
+    console.error('WEBFISHING token check failed:', err.message);
+    res.status(500).json({ error: 'Could not verify WEBFISHING token' });
+  }
+}
+
+function webfishingReason(value, fallback) {
+  return String(value || fallback)
+    .trim()
+    .replace(/[^a-zA-Z0-9_.:-]/g, '_')
+    .slice(0, 120) || fallback;
+}
+
+async function webfishingBalancePayload(accountId, client = pool) {
+  const result = await client.query(
+    `SELECT steam_id, uid, username, balance, b1_count, updated_at
+     FROM players
+     WHERE steam_id = $1
+       AND deleted_at IS NULL
+     LIMIT 1`,
+    [accountId]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    success: true,
+    steam_id: row.steam_id,
+    account_id: row.steam_id,
+    uid: row.uid,
+    username: row.username,
+    balance: Number(row.balance) || 0,
+    b1_count: Number(row.b1_count) || 0,
+    updated_at: row.updated_at
+  };
+}
+
+app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const requestedSteamId = String(req.body?.steam_id || req.body?.steamId || '').trim();
+  if (requestedSteamId && !isValidSteamId(requestedSteamId)) return res.status(400).json({ error: 'Invalid Steam profile id' });
+  if (!rateLimit(`wf-steam-auth:${req.ip || req.socket.remoteAddress || 'unknown'}`, 60 * 1000, 12)) {
+    return res.status(429).json({ error: 'Too many WEBFISHING auth attempts' });
+  }
+  const client = await pool.connect();
+  try {
+    await ensureAuthSchemaReady();
+    const ticket = await verifySteamAuthTicket(req.body?.auth_ticket || req.body?.authTicket || req.body?.ticket, requestedSteamId);
+    const steamProfile = await fetchSteamProfileSummary(ticket.steamId);
+    await client.query('BEGIN');
+    const account = await ensureWebfishingSteamAccount(client, ticket.steamId, steamProfile);
+    const issued = await issueIntegrationAccessToken(client, 'webfishing', ticket.steamId, account.steam_id, {
+      deviceId: req.body?.device_id || req.body?.deviceId,
+      displayName: req.body?.display_name || req.body?.displayName || 'WEBFISHING',
+      scopes: ['balance:read', 'balance:add:webfishing', 'balance:deduct:webfishing'],
+      metadata: {
+        steam_app_id: WEBFISHING_STEAM_APP_ID_VALUE,
+        owner_steam_id: ticket.ownerSteamId || ticket.steamId
+      }
+    });
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      token_type: 'Bearer',
+      access_token: issued.token,
+      expires_at: issued.expiresAt,
+      account: {
+        steam_id: account.steam_id,
+        uid: account.uid,
+        username: account.username,
+        balance: Number(account.balance) || 0,
+        b1_count: Number(account.b1_count) || 0,
+        created: account.created === true
+      },
+      steam: {
+        steam_id: ticket.steamId,
+        owner_steam_id: ticket.ownerSteamId || ticket.steamId
+      }
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    const status = err.statusCode || 500;
+    console.error('WEBFISHING Steam auth failed:', err.message);
+    res.status(status).json({ error: status >= 500 ? 'WEBFISHING Steam auth failed' : err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/webfishing/balance', requireWebfishingToken, async (req, res) => {
+  try {
+    const payload = await webfishingBalancePayload(req.integration.accountId);
+    if (!payload) return res.status(404).json({ error: 'Linked account not found' });
+    res.json(payload);
+  } catch (err) {
+    console.error('WEBFISHING balance failed:', err.message);
+    res.status(500).json({ error: 'Could not read WEBFISHING balance' });
+  }
+});
+
+app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async (req, res) => {
+  const accountId = req.integration.accountId;
+  if (!rateLimit(`wf-add:${accountId}`, 60 * 1000, 30)) return res.status(429).json({ error: 'WEBFISHING credits are being updated too quickly' });
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body?.amount, { maximum: WEBFISHING_MAX_MUTATION_VALUE, label: 'Sale amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const reason = webfishingReason(req.body?.reason, 'webfishing_sell_fish');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const earned = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS earned
+       FROM transactions
+       WHERE steam_id = $1
+         AND amount > 0
+         AND reason LIKE 'webfishing_%'
+         AND created_at >= NOW() - INTERVAL '24 hours'`,
+      [accountId]
+    );
+    const alreadyEarned = Number(earned.rows[0]?.earned) || 0;
+    if (WEBFISHING_DAILY_CREDIT_CAP_VALUE > 0 && alreadyEarned + amount > WEBFISHING_DAILY_CREDIT_CAP_VALUE) {
+      await client.query('ROLLBACK');
+      return res.status(429).json({
+        error: 'WEBFISHING daily credit cap reached',
+        daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE,
+        remaining: Math.max(0, normalizeCoinAmount(WEBFISHING_DAILY_CREDIT_CAP_VALUE - alreadyEarned, 0))
+      });
+    }
+    const player = await ensurePlayer(client, accountId);
+    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + amount, 0, 1000000);
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, amount, reason]);
+    await client.query('COMMIT');
+    clearPublicProfileCache(accountId);
+    res.json({ success: true, new_balance: newBalance, amount, daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('WEBFISHING sell fish failed:', err.message);
+    res.status(500).json({ error: 'Could not credit WEBFISHING sale' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, async (req, res) => {
+  const accountId = req.integration.accountId;
+  if (!rateLimit(`wf-deduct:${accountId}`, 60 * 1000, 60)) return res.status(429).json({ error: 'WEBFISHING purchases are being updated too quickly' });
+  let amount;
+  try {
+    amount = requestedCoinAmount(req.body?.amount || req.body?.cost, { maximum: WEBFISHING_MAX_MUTATION_VALUE, label: 'Purchase amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const itemKey = webfishingReason(req.body?.item_key || req.body?.itemKey || 'item', 'item');
+  const reason = webfishingReason(req.body?.reason, `webfishing_shop_purchase:${itemKey}`);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await ensurePlayer(client, accountId);
+    ensureBalanceReserve(player.balance, amount);
+    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - amount, ECONOMY_MIN_AMOUNT, 1000000);
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, -amount, reason]);
+    await client.query('COMMIT');
+    clearPublicProfileCache(accountId);
+    res.json({ success: true, new_balance: newBalance, amount });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    console.error('WEBFISHING shop purchase failed:', err.message);
+    res.status(500).json({ error: 'Could not deduct WEBFISHING purchase' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/revoke', requireWebfishingToken, async (req, res) => {
+  try {
+    await pool.query(
+      `UPDATE integration_access_tokens
+       SET revoked_at = NOW(), updated_at = NOW()
+       WHERE id = $1`,
+      [req.integration.tokenId]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not revoke WEBFISHING token' });
+  }
+});
 
 app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
   const { steam_id } = req.body;
