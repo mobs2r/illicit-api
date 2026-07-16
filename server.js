@@ -4524,10 +4524,35 @@ async function loadChatEmoteRows(accountId, client = pool) {
   return result.rows.map(publicSteamEmotePayload).filter(Boolean);
 }
 
+function chatEmoteNamesFromBody(body) {
+  return [...new Set([...String(body || '').matchAll(/:([a-zA-Z0-9_]{1,40}):/g)]
+    .map(match => normalizeEmoteName(match[1]))
+    .filter(Boolean))];
+}
+
 function chatEmotesUsedByBody(body, ownedEmotes = []) {
   const owned = new Map((ownedEmotes || []).map(emote => [normalizeEmoteName(emote.name || emote.emote_name), emote]));
-  const usedNames = [...new Set([...String(body || '').matchAll(/:([a-zA-Z0-9_]{1,40}):/g)].map(match => normalizeEmoteName(match[1])).filter(Boolean))];
+  const usedNames = chatEmoteNamesFromBody(body);
   return usedNames.map(name => owned.get(name)).filter(Boolean).slice(0, 20);
+}
+
+async function resolveChatEmotesForBody(accountId, body, client = pool) {
+  const usedNames = chatEmoteNamesFromBody(body);
+  if (!usedNames.length) return [];
+  let ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
+  let usedEmotes = chatEmotesUsedByBody(body, ownedEmotes);
+  if (usedEmotes.length >= usedNames.length) return usedEmotes;
+
+  const canAutoSync = rateLimit(`chat:emote-autosync:${accountId}`, 5 * 60 * 1000, 1);
+  if (!canAutoSync) return usedEmotes;
+
+  const steamInventoryId = await getLinkedSteamId(accountId, client).catch(() => accountId);
+  if (!isValidSteamId(steamInventoryId)) return usedEmotes;
+
+  await refreshAllEmotes(accountId, steamInventoryId);
+  ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => ownedEmotes);
+  usedEmotes = chatEmotesUsedByBody(body, ownedEmotes);
+  return usedEmotes;
 }
 
 async function insertChatMessage(accountId, body, client = pool) {
@@ -4537,8 +4562,7 @@ async function insertChatMessage(accountId, body, client = pool) {
     err.statusCode = 400;
     throw err;
   }
-  const ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
-  const usedEmotes = chatEmotesUsedByBody(cleanBody, ownedEmotes);
+  const usedEmotes = await resolveChatEmotesForBody(accountId, cleanBody, client);
   const result = await client.query(
     `INSERT INTO chat_messages (steam_id, body, emotes)
      VALUES ($1, $2, $3::jsonb)

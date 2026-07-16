@@ -525,6 +525,7 @@
       flex-direction: column;
       min-height: 0;
       background: #0F0F0F;
+      position: relative;
     }
 
     #dynamicContent {
@@ -532,6 +533,8 @@
       overflow-y: auto;
       min-height: 0;
       padding: 15px;
+      position: relative;
+      z-index: 1;
       scrollbar-width: thin;
       scrollbar-color: #8B0000 #1A1A1A;
     }
@@ -571,7 +574,9 @@
       flex-shrink: 0;
       border-top: 2px solid #8B0000;
       background: #0A0A0A;
+      position: relative;
       transition: all 0.2s ease;
+      z-index: 200;
     }
 
     .chat-header {
@@ -721,12 +726,22 @@
     }
 
     .chat-emote-toolbar {
-      display: flex;
+      display: none;
       gap: 5px;
       min-height: 24px;
       overflow-x: auto;
       padding-bottom: 1px;
       scrollbar-width: thin;
+    }
+
+    .chat-emote-toolbar.open {
+      display: flex;
+    }
+
+    .chat-emote-controls {
+      display: flex;
+      gap: 5px;
+      min-width: 0;
     }
 
     .chat-emote-btn {
@@ -742,8 +757,19 @@
       padding: 2px;
     }
 
+    .chat-emote-btn:disabled {
+      cursor: not-allowed;
+      opacity: .45;
+    }
+
     .chat-emote-btn:hover {
       border-color: #FF0000;
+    }
+
+    .chat-emote-btn.active {
+      background: #2A0505;
+      border-color: #FF0000;
+      box-shadow: 0 0 0 1px rgba(255,0,0,.2);
     }
 
     .chat-emote-btn img {
@@ -755,7 +781,7 @@
     .chat-input-row {
       display: grid;
       gap: 6px;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
     }
 
     .chat-input {
@@ -1045,6 +1071,8 @@
       justify-content: space-between;
       gap: 8px;
       overflow: hidden;
+      position: relative;
+      z-index: 200;
     }
 
     .hud-controls {
@@ -6042,11 +6070,41 @@
     }
 
     #gallery-modal {
-      z-index: 6;
+      border-radius: 18px !important;
+      box-sizing: border-box;
+      overflow: hidden;
+      z-index: 80;
+    }
+
+    #gallery-modal>div:first-child {
+      border-radius: 17px 17px 0 0;
+    }
+
+    #gallery-modal>div:nth-child(2) {
+      border-radius: 0 0 17px 17px;
+    }
+
+    #gallery-link {
+      background: #000;
+      border: 1px solid #330000;
+      border-radius: 14px;
+      display: block;
+      overflow: hidden;
+    }
+
+    #gallery-image {
+      border-radius: 14px !important;
+      overflow: hidden;
     }
 
     #gallery-artist {
       cursor: pointer;
+    }
+
+    .image-preview-item {
+      border-radius: 14px !important;
+      overflow: hidden !important;
+      z-index: 80 !important;
     }
 
     #gallery-artist:hover {
@@ -9819,10 +9877,10 @@
               previewContainer.style.cssText = `
                 display: none;
                 position: fixed;
-                z-index: 999999;
+                z-index: 80;
                 background: #000;
                 border: 2px solid ${commission.artistColor};
-                border-radius: 5px;
+                border-radius: 14px;
                 box-shadow: 0 0 20px rgba(0,0,0,0.8);
                 pointer-events: none;
                 width: ${scaledWidth}px;
@@ -9894,7 +9952,7 @@
 
                 previewData.container.style.left = left + 'px';
                 previewData.container.style.top = top + 'px';
-                previewData.container.style.zIndex = '999999';
+                previewData.container.style.zIndex = '80';
               }, 200);
             }
 
@@ -10037,9 +10095,16 @@
             function positionMascotGallery() {
               const scroller = document.getElementById('dynamicContent');
               if (!scroller || galleryModal.style.display !== 'block') return;
+              const chat = document.getElementById('chatWrapper');
+              const status = document.querySelector('.directory-widget > .status-bar');
               const rect = scroller.getBoundingClientRect();
               const hostRect = (galleryModal.parentElement || scroller).getBoundingClientRect();
               const pad = 8;
+              const top = Math.round(rect.top + pad);
+              const chatTop = chat ? chat.getBoundingClientRect().top : window.innerHeight;
+              const statusTop = status ? status.getBoundingClientRect().top : window.innerHeight;
+              const availableBottom = Math.min(rect.bottom, chatTop, statusTop, window.innerHeight) - pad;
+              const availableHeight = Math.max(120, Math.round(availableBottom - top));
               const width = Math.min(
                 Math.max(280, Math.round(hostRect.width)),
                 Math.max(280, Math.round(rect.width - pad * 2))
@@ -10048,12 +10113,12 @@
               const maxLeft = Math.max(minLeft, Math.round(rect.right - pad - width));
               const left = Math.max(minLeft, Math.min(Math.round(hostRect.left), maxLeft));
               galleryModal.style.position = 'fixed';
-              galleryModal.style.top = `${Math.round(rect.top + pad)}px`;
+              galleryModal.style.top = `${top}px`;
               galleryModal.style.left = `${left}px`;
               galleryModal.style.width = `${width}px`;
-              galleryModal.style.maxHeight = `${Math.max(260, Math.round(rect.height - pad * 2))}px`;
+              galleryModal.style.maxHeight = `${availableHeight}px`;
               galleryModal.style.overflowY = 'auto';
-              galleryModal.style.zIndex = '20';
+              galleryModal.style.zIndex = '80';
             }
 
             function resetMascotGalleryPosition() {
@@ -10559,6 +10624,12 @@
           <div class="chat-composer">
             <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Steam emotes"></div>
             <div class="chat-input-row">
+              <div class="chat-emote-controls">
+                <button type="button" class="chat-emote-btn" id="chatEmotePickerToggle" title="Steam emotes" aria-label="Steam emotes" aria-expanded="false">
+                  <img id="chatEmotePickerIcon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1">
+                </button>
+                <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Sync Steam emotes" aria-label="Sync Steam emotes">↻</button>
+              </div>
               <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat...">
               <button type="button" id="communityChatSend" class="chat-send">Send</button>
             </div>
@@ -17488,10 +17559,16 @@
     const chatEmotesEl = document.getElementById('communityChatEmotes');
     const chatInputEl = document.getElementById('communityChatInput');
     const chatSendBtn = document.getElementById('communityChatSend');
+    const chatEmotePickerToggle = document.getElementById('chatEmotePickerToggle');
+    const chatEmotePickerIcon = document.getElementById('chatEmotePickerIcon');
+    const refreshChatEmotesBtn = document.getElementById('refreshChatEmotesBtn');
+    const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
     let communityChatLoaded = false;
     let communityChatEmotes = [];
+    let communityChatEmotePickerOpen = false;
+    let communityChatEmoteLookup = new Map();
 
     function normalizeChatEmoteName(value) {
       return String(value || '').trim().replace(/^:+|:+$/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
@@ -17514,8 +17591,27 @@
       return 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
     }
 
-    function renderChatBody(body, emotes = []) {
-      const map = new Map((emotes || []).map(emote => [normalizeChatEmoteName(emote.name), emote]));
+    function rememberCommunityChatEmotes(emotes = []) {
+      (emotes || []).forEach(emote => {
+        const name = normalizeChatEmoteName(emote?.name || emote?.emote_name);
+        if (!name || !emote?.iconUrl) return;
+        communityChatEmoteLookup.set(name, {
+          ...emote,
+          name,
+          code: emote.code || `:${name}:`
+        });
+      });
+      const b1 = communityChatEmoteLookup.get('b1');
+      if (chatEmotePickerIcon) chatEmotePickerIcon.src = b1?.iconUrl || B1_EMOTE_ICON_URL;
+    }
+
+    function renderChatBody(body, emotes = [], options = {}) {
+      rememberCommunityChatEmotes(emotes);
+      const map = options.allowKnownFallback ? new Map(communityChatEmoteLookup) : new Map();
+      (emotes || []).forEach(emote => {
+        const name = normalizeChatEmoteName(emote?.name || emote?.emote_name);
+        if (name) map.set(name, emote);
+      });
       return escapeHtml(body || '').replace(/:([a-zA-Z0-9_]{1,40}):/g, (match, name) => {
         const emote = map.get(normalizeChatEmoteName(name));
         if (!emote?.iconUrl) return match;
@@ -17528,13 +17624,15 @@
       const displayName = user.username || 'Steam User';
       const when = message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       const profileTarget = user.profileUsername || user.steamId || '';
+      const currentAccountId = currentUser?.steamId || currentUser?.id || currentUser?.accountId || '';
+      const ownMessage = currentUser && String(user.steamId || '') === String(currentAccountId);
       return `<div class="chat-message" data-chat-id="${escapeHtml(message.id)}">
         <button type="button" class="chat-avatar-button" data-chat-profile="${escapeHtml(profileTarget)}" title="${escapeHtml(displayName)}">
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
         </button>
         <div class="chat-line">
           <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span></div>
-          <div class="chat-body">${renderChatBody(message.body, message.emotes)}</div>
+          <div class="chat-body">${renderChatBody(message.body, message.emotes, { allowKnownFallback: ownMessage })}</div>
         </div>
       </div>`;
     }
@@ -17557,6 +17655,7 @@
         chatMessagesEl.innerHTML = '<div class="chat-empty">No messages yet.</div>';
         return;
       }
+      messages.forEach(message => rememberCommunityChatEmotes(message.emotes || []));
       chatMessagesEl.innerHTML = messages.map(communityChatMessageHtml).join('');
       bindCommunityChatProfiles();
       chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
@@ -17564,6 +17663,7 @@
 
     function appendCommunityChatMessage(message) {
       if (!chatMessagesEl || !message) return;
+      rememberCommunityChatEmotes(message.emotes || []);
       const existing = Array.from(chatMessagesEl.querySelectorAll('[data-chat-id]')).map(node => node.getAttribute('data-chat-id'));
       if (existing.includes(String(message.id))) return;
       if (chatMessagesEl.querySelector('.chat-empty')) chatMessagesEl.innerHTML = '';
@@ -17589,15 +17689,22 @@
 
     function renderCommunityChatEmotes() {
       if (!chatEmotesEl) return;
+      chatEmotesEl.classList.toggle('open', communityChatEmotePickerOpen);
+      if (chatEmotePickerToggle) {
+        chatEmotePickerToggle.classList.toggle('active', communityChatEmotePickerOpen);
+        chatEmotePickerToggle.setAttribute('aria-expanded', String(communityChatEmotePickerOpen));
+        chatEmotePickerToggle.disabled = !currentUser;
+      }
+      if (refreshChatEmotesBtn) refreshChatEmotesBtn.disabled = !currentUser;
       if (!currentUser || !getSessionToken()) {
-        chatEmotesEl.innerHTML = '<span class="chat-empty">Sign in for Steam emotes.</span>';
+        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in for Steam emotes.</span>' : '';
         return;
       }
       if (!communityChatEmotes.length) {
-        chatEmotesEl.innerHTML = '<button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Sync Steam emotes">↻</button>';
-        document.getElementById('refreshChatEmotesBtn')?.addEventListener('click', () => loadCommunityChatEmotes(true));
+        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">No Steam emotes synced yet.</span>' : '';
         return;
       }
+      rememberCommunityChatEmotes(communityChatEmotes);
       chatEmotesEl.innerHTML = communityChatEmotes.slice(0, 48).map(emote => `
         <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)} x${Number(emote.count || 0)}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
@@ -17606,13 +17713,15 @@
       chatEmotesEl.querySelectorAll('[data-chat-emote]').forEach(button => {
         button.addEventListener('click', () => {
           const code = button.getAttribute('data-chat-emote') || '';
-          if (!chatInputEl || !code) return;
-          const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
-          chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
-          chatInputEl.focus();
-        });
+        if (!chatInputEl || !code) return;
+        const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
+        chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
+        chatInputEl.focus();
+        communityChatEmotePickerOpen = false;
+        renderCommunityChatEmotes();
       });
-    }
+    });
+  }
 
     async function loadCommunityChatEmotes(refresh = false) {
       if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
@@ -17624,6 +17733,8 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
         communityChatEmotes = Array.isArray(data.emotes) ? data.emotes : [];
+        rememberCommunityChatEmotes(communityChatEmotes);
+        if (refresh && communityChatLoaded) await loadCommunityChatHistory();
       } catch (err) {
         if (refresh) showToast(err.message || 'Could not sync Steam emotes.', 'warning');
       }
@@ -17734,6 +17845,18 @@
       });
     }
     chatSendBtn?.addEventListener('click', sendCommunityChatMessage);
+    chatEmotePickerToggle?.addEventListener('click', async () => {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to use Steam emotes.', 'warning');
+      communityChatEmotePickerOpen = !communityChatEmotePickerOpen;
+      renderCommunityChatEmotes();
+      if (communityChatEmotePickerOpen && !communityChatEmotes.length) await loadCommunityChatEmotes(false);
+    });
+    refreshChatEmotesBtn?.addEventListener('click', async () => {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to sync Steam emotes.', 'warning');
+      communityChatEmotePickerOpen = true;
+      renderCommunityChatEmotes();
+      await loadCommunityChatEmotes(true);
+    });
     chatInputEl?.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.shiftKey) return;
       event.preventDefault();
