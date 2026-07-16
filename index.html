@@ -14,6 +14,8 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#39ff14">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Averia+Serif+Libre&family=BIZ+UDMincho&family=Balsamiq+Sans&family=Bangers&family=Barlow&family=Bebas+Neue&family=Bitter&family=Bree+Serif&family=Bubblegum+Sans&family=Bungee+Hairline&family=Cabin+Sketch&family=Calistoga&family=Cardo&family=Chango&family=Cinzel&family=Codystar&family=Coiny&family=Comic+Neue&family=Coming+Soon&family=Cormorant&family=Cormorant+Garamond&family=Courier+Prime&family=Creepster&family=Crete+Round&family=Cutive+Mono&family=Dancing+Script&family=Dekko&family=Dela+Gothic+One&family=Della+Respira&family=Diplomata&family=DM+Sans&family=Domine&family=DotGothic16&family=EB+Garamond&family=Erica+One&family=Fascinate&family=Finger+Paint&family=Fira+Code&family=Flavors&family=Freckle+Face&family=Fredericka+the+Great&family=Gamja+Flower&family=Gochi+Hand&family=Heebo&family=Henny+Penny&family=Homemade+Apple&family=IBM+Plex+Mono&family=IBM+Plex+Sans&family=IBM+Plex+Serif&family=Inria+Serif&family=Inter&family=Itim&family=JetBrains+Mono&family=Karla&family=Kirang+Haerang&family=Knewave&family=Lato&family=Lora&family=Luckiest+Guy&family=Permanent+Marker&family=Playfair+Display&family=Roboto+Mono&family=Rubik+Glitch&family=Rye&family=Special+Elite&family=Work+Sans&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&family=Lalezar&family=Libre+Barcode+39&family=Libre+Barcode+39+Text&family=Libre+Baskerville&family=Libre+Bodoni&family=Limelight&family=Major+Mono+Display&family=Martel&family=Merriweather&family=Modak&family=Moulpali&family=Monoton&family=Montserrat&family=Mulish&family=Nanum+Myeongjo&family=Nanum+Pen+Script&family=Noto+Sans&family=Noto+Sans+Mono&family=Noto+Serif&family=Nunito&family=Open+Sans&family=Oswald&family=Overpass+Mono&family=Oxygen+Mono&family=Pacifico&family=Patrick+Hand&family=Patrick+Hand+SC&family=Plaster&family=Poppins&family=Prata&family=Press+Start+2P&family=PT+Mono&family=PT+Serif&family=Quicksand&family=Raleway+Dots&family=Red+Hat+Mono&family=Roboto&family=Roboto+Condensed&family=Roboto+Slab&family=Rock+3D&family=Rock+Salt&family=Rokkitt&family=Rubik+Microbe&family=Rubik+Moonrocks&family=Rubik+Puddles&family=Shantell+Sans&family=Short+Stack&family=Shrikhand&family=Slabo+27px&family=Source+Code+Pro&family=Source+Serif+4&family=Space+Mono&family=Square+Peg&family=Syncopate&family=Ubuntu&family=UnifrakturCook&family=Unkempt&family=Volkhov&family=Vollkorn&family=VT323&family=Yeseva+One&family=Zilla+Slab&family=Zilla+Slab+Highlight&display=swap" rel="stylesheet">
   <script>
     try {
       if (new URLSearchParams(window.location.search).has('chat')) document.documentElement.classList.add('chat-popout-mode');
@@ -634,6 +636,7 @@
       align-items: center;
       gap: 8px;
       color: #FF8888;
+      cursor: pointer;
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.5px;
@@ -644,8 +647,11 @@
     }
 
     .collapse-icon {
+      align-items: center;
       font-size: 14px;
       color: #FF6666;
+      display: inline-flex;
+      justify-content: center;
       transition: transform 0.2s ease;
       font-weight: bold;
     }
@@ -6609,7 +6615,8 @@
       }
 
       .chat-wrapper {
-        max-height: 220px;
+        max-height: none;
+        overflow: visible;
       }
     }
 
@@ -6669,8 +6676,8 @@
 
     .chat-wrapper {
       flex: 0 0 auto;
-      max-height: 260px;
-      overflow-y: auto;
+      max-height: none;
+      overflow: visible;
     }
 
     .settings-modal,
@@ -6730,7 +6737,8 @@
       }
 
       .chat-wrapper {
-        max-height: 28vh;
+        max-height: none;
+        overflow: visible;
       }
     }
 
@@ -7308,6 +7316,114 @@
       font-size: 11px;
       font-weight: 800;
       white-space: nowrap;
+    }
+
+    .profile-utility-card {
+      background: #101010;
+      border: 1px solid #D00000;
+      border-radius: 8px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .82);
+      color: #FFF;
+      display: grid;
+      gap: 10px;
+      max-width: 480px;
+      padding: 14px;
+      width: min(100%, 480px);
+    }
+
+    .profile-utility-preview {
+      align-items: center;
+      background: #070707;
+      border: 1px solid #3A0000;
+      border-radius: 8px;
+      display: flex;
+      font-size: 22px;
+      font-weight: 900;
+      justify-content: center;
+      min-height: 64px;
+      overflow-wrap: anywhere;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .profile-color-grid {
+      align-items: center;
+      display: grid;
+      gap: 9px;
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+
+    .profile-color-wheel {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      height: 74px;
+      padding: 0;
+      width: 96px;
+    }
+
+    .profile-color-slider {
+      align-items: center;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: 16px minmax(0, 1fr) 38px;
+      color: #FFAAAA;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .profile-color-slider input[type="range"] {
+      accent-color: #FF0000;
+      width: 100%;
+    }
+
+    .profile-color-hex {
+      background: #050505;
+      border: 1px solid #5A0000;
+      border-radius: 6px;
+      color: #FFF;
+      font-family: inherit;
+      padding: 7px 8px;
+      text-transform: uppercase;
+      width: 100%;
+    }
+
+    .profile-font-list {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      max-height: min(350px, 54vh);
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .profile-font-option {
+      appearance: none;
+      background: #080808;
+      border: 1px solid #4A0000;
+      border-radius: 7px;
+      color: #FFF;
+      cursor: pointer;
+      font-size: 16px;
+      min-height: 38px;
+      overflow: hidden;
+      padding: 7px 9px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-font-option:hover,
+    .profile-font-option.active {
+      background: #190606;
+      border-color: #FF0000;
+    }
+
+    @media (max-width: 520px) {
+      .profile-color-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .inventory-hover-preview {
@@ -8636,7 +8752,7 @@
               <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=rampagecoffee.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
+                    <img class="item-favicon" src="https://rampagecoffee.com/cdn/shop/files/RCC-round-Logo-white_background_-_Large_PNG_file_32x32.png?v=1614324660" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -10906,7 +11022,12 @@
           <div class="chat-header-title">
             <span>💬</span> <span>COMMUNITY CHAT</span>
           </div>
-          <div class="collapse-icon">▼</div>
+          <div class="chat-header-actions">
+            <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
+            <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
+              <span class="collapse-icon">▼</span>
+            </button>
+          </div>
         </div>
         <div class="chat-panel" id="communityChatPanel">
           <button type="button" class="chat-resize-handle" id="communityChatResize" aria-label="Resize chat"></button>
@@ -10916,7 +11037,6 @@
               <button type="button" class="chat-channel-btn" data-chat-channel="trade">#trade</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="nsfw">#nsfw</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="dm">DM</button>
-              <button type="button" class="chat-channel-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
             </div>
             <div class="chat-dm-row" id="communityChatDmRow" hidden>
               <input id="communityChatDmTarget" class="chat-input" maxlength="80" placeholder="Username, UID, or account ID">
@@ -11412,12 +11532,39 @@
       profileWebsite: '',
       profileGuns: '',
       vanityUrl: '',
+      profileNameColor: '',
+      profileNameFont: '',
       profileShowcaseItem: 'clash',
       displayBirthday: true,
       soundEnabled: true,
       soundVolume: 15,
       linkedAccountOrder: []
     };
+
+    const PROFILE_NAME_FONTS = [
+      'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
+      'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
+      'Fira Code', 'Fredericka the Great', 'Gamja Flower', 'Luckiest Guy', 'Playfair Display', 'Permanent Marker', 'Rubik Glitch',
+      'Rye', 'Work Sans', 'Special Elite',
+      'Audiowide', 'Averia Serif Libre', 'Bangers', 'Barlow', 'Bebas Neue', 'Bitter', 'BIZ UDMincho',
+      'Bree Serif', 'Bubblegum Sans', 'Bungee Hairline', 'Cabin Sketch', 'Cardo', 'Chango', 'Cinzel',
+      'Codystar', 'Coiny', 'Comic Neue', 'Coming Soon', 'Cormorant', 'Cormorant Garamond', 'Courier New',
+      'Courier Prime', 'Crete Round', 'Cutive Mono', 'Dekko', 'Dela Gothic One', 'Diplomata', 'DM Sans',
+      'Domine', 'DotGothic16', 'Erica One', 'Fascinate', 'Flavors', 'Freckle Face', 'Gochi Hand',
+      'Heebo', 'Henny Penny', 'Homemade Apple', 'IBM Plex Mono', 'IBM Plex Sans', 'IBM Plex Serif',
+      'Inria Serif', 'Inter', 'Itim', 'JetBrains Mono', 'Karla', 'Kirang Haerang', 'Knewave',
+      'Kosugi Maru', 'Lalezar', 'Libre Barcode 39', 'Libre Barcode 39 Text', 'Libre Baskerville', 'Libre Bodoni', 'Limelight',
+      'Major Mono Display', 'Martel', 'Merriweather', 'Modak', 'Moulpali', 'Monoton',
+      'Montserrat', 'Mulish', 'Nanum Myeongjo', 'Nanum Pen Script', 'Noto Sans', 'Noto Sans Mono', 'Noto Serif',
+      'Nunito', 'Open Sans', 'Oswald', 'Overpass Mono', 'Oxygen Mono', 'Pacifico', 'Patrick Hand',
+      'Patrick Hand SC', 'Plaster', 'Poppins', 'Prata', 'Press Start 2P', 'PT Mono',
+      'PT Serif', 'Quicksand', 'Raleway Dots', 'Red Hat Mono', 'Roboto', 'Roboto Condensed', 'Roboto Slab',
+      'Rock 3D', 'Rock Salt', 'Rokkitt', 'Rubik Microbe', 'Rubik Moonrocks', 'Rubik Puddles',
+      'Shantell Sans', 'Short Stack', 'Shrikhand', 'Slabo 27px', 'Source Code Pro', 'Source Serif 4', 'Space Mono',
+      'Square Peg', 'Syncopate', 'Ubuntu', 'UnifrakturCook', 'Unkempt', 'Volkhov', 'Vollkorn',
+      'VT323', 'Yeseva One', 'Zilla Slab', 'Zilla Slab Highlight'
+    ];
+    const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 
     function steamId64ToSteamId(steamId64) {
       if (!steamId64) return '';
@@ -11446,6 +11593,40 @@
       if (provider && AUTH_PROVIDER_META[provider]) return `${providerName(provider)} profile`;
       if (id.startsWith('local:')) return 'Illicit account';
       return 'Illicit profile';
+    }
+
+    function normalizeProfileNameColor(value) {
+      const raw = String(value || '').trim();
+      return /^#[0-9a-f]{6}$/i.test(raw) ? raw.toUpperCase() : '';
+    }
+
+    function normalizeProfileNameFont(value) {
+      const raw = String(value || '').trim();
+      if (!raw) return '';
+      const match = PROFILE_NAME_FONTS.find(font => font.toLowerCase() === raw.toLowerCase());
+      return match || '';
+    }
+
+    function cssFontFamily(font) {
+      const normalized = normalizeProfileNameFont(font);
+      if (!normalized) return '';
+      return normalized.includes(' ') ? `"${normalized}", sans-serif` : `${normalized}, sans-serif`;
+    }
+
+    function profileNameStyle(source = {}) {
+      const color = normalizeProfileNameColor(source.profileNameColor || source.profile_name_color);
+      const font = cssFontFamily(source.profileNameFont || source.profile_name_font);
+      const parts = [];
+      if (color) parts.push(`color:${color}`);
+      if (font) parts.push(`font-family:${font}`);
+      return parts.length ? parts.join(';') : '';
+    }
+
+    function styledProfileNameHtml(name, source = {}, className = '') {
+      const style = profileNameStyle(source);
+      const cls = className ? ` class="${escapeHtml(className)}"` : '';
+      const styleAttr = style ? ` style="${escapeHtml(style)}"` : '';
+      return `<span${cls}${styleAttr}>${escapeHtml(name || 'Anonymous')}</span>`;
     }
 
     const AUTH_PROVIDER_META = {
@@ -12031,6 +12212,7 @@
 
     function refreshAdultContentUI() {
       updateDirectoryDependencies();
+      if (window.omertaCommunityChatReady) applyCommunityChatChannelUI?.();
       if (typeof window.refreshFurryCensorship === 'function') {
         window.refreshFurryCensorship();
       }
@@ -12054,6 +12236,7 @@
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
       updateDirectoryDependencies();
+      if (window.omertaCommunityChatReady) applyCommunityChatChannelUI?.();
       if (document.getElementById('settingsModal')?.classList.contains('active')) {
         updateSteamUI();
       } else {
@@ -12525,9 +12708,11 @@
     ];
 
     const SPINNER_RARES = [
-      { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 0, color: '#6EE7B7', symbol: '+', rarity: 'Utility', spinnerOnly: true, marketable: false, tradable: false },
+      { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 100, color: '#6EE7B7', symbol: '+', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
       { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+      { id: 'nameColorChange', name: 'Name Color Change', type: 'utility', price: 350, color: '#F472B6', symbol: 'CLR', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+      { id: 'nameFontChange', name: 'Name Font Change', type: 'utility', price: 450, color: '#A78BFA', symbol: 'Aa', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'crabBaitTin', name: 'Crab Bait Tin', type: 'idler_utility', price: 85, color: '#0EA5A4', symbol: 'CB', rarity: 'Common' },
       { id: 'tideLedger', name: 'Tide Ledger', type: 'idler_utility', price: 140, color: '#38BDF8', symbol: 'TL', rarity: 'Uncommon' },
       { id: 'moltingShell', name: 'Molting Shell', type: 'idler_utility', price: 120, color: '#F97316', symbol: 'MS', rarity: 'Uncommon' },
@@ -13456,6 +13641,8 @@
       const displayDailyEnd = new Date(displayDailyStart.getTime() + 24 * 60 * 60 * 1000);
       const nightlyStart = minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart;
       const nightlyEnd = new Date(nightlyStart.getTime() + 12 * 60 * 60 * 1000);
+      const nextDailySwitchAt = minutes < 8 * 60 ? dayStart : new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+      const nextNightlySwitchAt = minutes < 20 * 60 ? nightStart : new Date(nightStart.getTime() + 24 * 60 * 60 * 1000);
       const featuredStart = mode === 'nightly'
         ? (minutes < 8 * 60 ? new Date(nightStart.getTime() - 86400000) : nightStart)
         : dayStart;
@@ -13470,6 +13657,8 @@
         displayDailyEnd,
         nightlyStart,
         nightlyEnd,
+        nextDailySwitchAt,
+        nextNightlySwitchAt,
         weeklyStart,
         weeklyEnd: new Date(weeklyStart.getTime() + 7 * 86400000),
         ...events,
@@ -13500,7 +13689,7 @@
       ].slice(0, limit).map(shopMarketSnapshot);
     }
 
-    const UTILITY_SHOP_TYPES = new Set(['utility', 'idler_utility', 'lottery_ticket', 'scratcher']);
+    const UTILITY_SHOP_TYPES = new Set(['utility', 'lottery_ticket', 'scratcher']);
 
     function isUtilityShopItem(item) {
       return !!item && UTILITY_SHOP_TYPES.has(item.type);
@@ -13510,9 +13699,8 @@
       const activeScratcherId = rotation.mode === 'nightly' ? 'nightlyScratcher' : 'dailyScratcher';
       const order = {
         utility: 10,
-        idler_utility: 20,
-        lottery_ticket: 30,
-        scratcher: 40
+        lottery_ticket: 20,
+        scratcher: 30
       };
       return ALL_ITEMS
         .filter(item => {
@@ -13579,7 +13767,9 @@
         items: [...daily, ...nightly, ...weekly, ...utilityItems],
         nextFeaturedRefreshAt: rotation.featuredEnd,
         nextDailyRefreshAt: rotation.displayDailyEnd,
+        nextDailySwitchAt: rotation.nextDailySwitchAt,
         nextNightlyRefreshAt: rotation.showNightly ? rotation.nightlyEnd : rotation.nightlyStart,
+        nextNightlySwitchAt: rotation.nextNightlySwitchAt,
         nextWeeklyRefreshAt: rotation.weeklyEnd
       };
     }
@@ -13908,7 +14098,9 @@
         hauntedNightly: raw?.hauntedNightly ?? fallback.hauntedNightly,
         hauntedWeekly: raw?.hauntedWeekly ?? fallback.hauntedWeekly,
         nextDailyRefreshAt: raw?.nextDailyRefreshAt || fallback.nextDailyRefreshAt,
+        nextDailySwitchAt: raw?.nextDailySwitchAt || fallback.nextDailySwitchAt,
         nextNightlyRefreshAt: raw?.nextNightlyRefreshAt || fallback.nextNightlyRefreshAt,
+        nextNightlySwitchAt: raw?.nextNightlySwitchAt || fallback.nextNightlySwitchAt,
         nextWeeklyRefreshAt: raw?.nextWeeklyRefreshAt || fallback.nextWeeklyRefreshAt
       };
     }
@@ -14084,13 +14276,16 @@
       const body = items.length
         ? items.map(item => shopCardHtml(item, options)).join('')
         : '<div class="item-card"><div class="item-name-small">No items in this rotation.</div><div class="item-meta">Refresh the shop or check the next window.</div></div>';
+      const statusHtml = options.hideCountdown
+        ? `<div class="shop-section-status">${escapeHtml(options.status || 'Open')}</div>`
+        : `<div class="shop-section-status" data-shop-countdown="${escapeHtml(target.toISOString())}" data-shop-label="${escapeHtml(options.countdownLabel || 'Refreshes in')}" data-shop-status="${escapeHtml(options.status || 'Open')}">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>`;
       return `<section class="shop-section">
         <div class="shop-section-head">
           <div>
             <div class="shop-section-title">${escapeHtml(title)}</div>
             <div class="item-meta">${escapeHtml(options.detail || '')}</div>
           </div>
-          <div class="shop-section-status" data-shop-countdown="${escapeHtml(target.toISOString())}" data-shop-label="${escapeHtml(options.countdownLabel || 'Refreshes in')}" data-shop-status="${escapeHtml(options.status || 'Open')}">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>
+          ${statusHtml}
         </div>
         <div class="shop-card-grid">${body}</div>
       </section>`;
@@ -14126,16 +14321,16 @@
           detail: shopRotationData.hauntedDaily
             ? 'Halloween Day daily purchases mint with Haunted durability'
             : 'Vendor purchases mint Factory New with a random paint index and seed; rare Genuine mints never wear',
-          countdownLabel: 'Refreshes in',
-          refreshAt: shopRotationData.nextDailyRefreshAt
+          countdownLabel: 'Nightly Switch',
+          refreshAt: shopRotationData.nextNightlySwitchAt || shopRotationData.nextNightlyRefreshAt
         }));
       if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly Items', shopRotationData.nightlyItems || [], {
           status: shopRotationData.hauntedNightly ? 'Nightly rotation - Haunted' : 'Nightly rotation',
           detail: shopRotationData.hauntedNightly
             ? `${eventNote || 'Full Moon event'} - nightly purchases gain Haunted durability`
             : 'Night-only cosmetics and bonus vendor picks',
-          countdownLabel: shopRotationData.mode === 'nightly' ? 'Refreshes in' : 'Night closes in',
-          refreshAt: shopRotationData.nextNightlyRefreshAt
+          countdownLabel: 'Daily Switch',
+          refreshAt: shopRotationData.nextDailySwitchAt || shopRotationData.nextDailyRefreshAt
         }));
       sections.push(shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
           status: shopRotationData.hauntedWeekly ? 'Weekly rotation - Haunted' : 'Weekly rotation',
@@ -14145,12 +14340,10 @@
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         }));
-      const scratcherSwapAt = shopRotationData.nextNightlyRefreshAt || shopRotationData.nextDailyRefreshAt || new Date(Date.now() + 60 * 60 * 1000);
       sections.push(shopGridSectionHtml('Utility Items', shopRotationData.utilityItems || [], {
           status: 'Always available',
           detail: `${shopRotationData.mode === 'nightly' ? 'Nightly Scratcher is active' : 'Daily Scratcher is active'}; seasonal scratchers only appear during their event`,
-          countdownLabel: shopRotationData.mode === 'nightly' ? 'Daily returns in' : 'Nightly swaps in',
-          refreshAt: scratcherSwapAt
+          hideCountdown: true
         }));
       grid.innerHTML = `<div class="shop-rotations">${sections.join('')}</div>`;
       document.getElementById('marketCouponRedeem')?.addEventListener('click', redeemMarketCouponCode);
@@ -14683,6 +14876,126 @@
       showScratcherReveal(item, instanceId);
     }
 
+    function profileHexToRgb(hex) {
+      const clean = normalizeProfileNameColor(hex) || '#FFAAAA';
+      return {
+        r: parseInt(clean.slice(1, 3), 16),
+        g: parseInt(clean.slice(3, 5), 16),
+        b: parseInt(clean.slice(5, 7), 16)
+      };
+    }
+
+    function rgbToHex(r, g, b) {
+      const parts = [r, g, b].map(value => Math.max(0, Math.min(255, Math.round(Number(value) || 0))).toString(16).padStart(2, '0'));
+      return `#${parts.join('').toUpperCase()}`;
+    }
+
+    function openNameColorUtilityModal(item) {
+      return new Promise(resolve => {
+        document.querySelector('.profile-utility-modal')?.remove();
+        const initial = normalizeProfileNameColor(userSettings.profileNameColor) || '#FFAAAA';
+        const initialRgb = profileHexToRgb(initial);
+        const modal = document.createElement('div');
+        modal.className = 'scratcher-modal profile-utility-modal';
+        modal.dataset.value = initial;
+        modal.innerHTML = `<div class="profile-utility-card">
+          <div class="shop-section-title">${escapeHtml(item.name)}</div>
+          <div class="item-meta">Choose a public name color. This item is consumed when applied.</div>
+          <div class="profile-utility-preview" data-name-preview></div>
+          <div class="profile-color-grid">
+            <input class="profile-color-wheel" data-color-wheel type="color" value="${escapeHtml(initial)}" aria-label="Name color">
+            <div>
+              ${['r', 'g', 'b'].map(channel => `<label class="profile-color-slider"><span>${channel.toUpperCase()}</span><input type="range" min="0" max="255" value="${initialRgb[channel]}" data-color-channel="${channel}"><span data-color-value="${channel}">${initialRgb[channel]}</span></label>`).join('')}
+              <input class="profile-color-hex" data-color-hex maxlength="7" value="${escapeHtml(initial)}" aria-label="Hex color">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" class="omerta-btn" data-cancel-profile-utility>Cancel</button>
+            <button type="button" class="omerta-btn" data-apply-profile-utility>Apply</button>
+          </div>
+        </div>`;
+        const close = value => {
+          modal.remove();
+          resolve(value || null);
+        };
+        const preview = modal.querySelector('[data-name-preview]');
+        const colorWheel = modal.querySelector('[data-color-wheel]');
+        const hexInput = modal.querySelector('[data-color-hex]');
+        const sliders = [...modal.querySelectorAll('[data-color-channel]')];
+        const syncColor = color => {
+          const clean = normalizeProfileNameColor(color);
+          if (!clean) return;
+          const rgb = profileHexToRgb(clean);
+          modal.dataset.value = clean;
+          if (colorWheel) colorWheel.value = clean;
+          if (hexInput) hexInput.value = clean;
+          sliders.forEach(slider => {
+            const channel = slider.getAttribute('data-color-channel');
+            slider.value = rgb[channel];
+            const output = modal.querySelector(`[data-color-value="${channel}"]`);
+            if (output) output.textContent = rgb[channel];
+          });
+          if (preview) preview.innerHTML = styledProfileNameHtml(currentUser?.username || 'Your name', { ...userSettings, profileNameColor: clean });
+        };
+        colorWheel?.addEventListener('input', () => syncColor(colorWheel.value));
+        hexInput?.addEventListener('input', () => syncColor(hexInput.value));
+        sliders.forEach(slider => slider.addEventListener('input', () => {
+          const values = Object.fromEntries(sliders.map(input => [input.getAttribute('data-color-channel'), input.value]));
+          syncColor(rgbToHex(values.r, values.g, values.b));
+        }));
+        modal.addEventListener('click', event => {
+          if (event.target === modal || event.target.closest('[data-cancel-profile-utility]')) close(null);
+          if (event.target.closest('[data-apply-profile-utility]')) close(modal.dataset.value);
+        });
+        document.body.appendChild(modal);
+        syncColor(initial);
+      });
+    }
+
+    function openNameFontUtilityModal(item) {
+      return new Promise(resolve => {
+        document.querySelector('.profile-utility-modal')?.remove();
+        const initial = normalizeProfileNameFont(userSettings.profileNameFont) || 'Arial';
+        const modal = document.createElement('div');
+        modal.className = 'scratcher-modal profile-utility-modal';
+        modal.dataset.value = initial;
+        modal.innerHTML = `<div class="profile-utility-card">
+          <div class="shop-section-title">${escapeHtml(item.name)}</div>
+          <div class="item-meta">Choose a public name font. This item is consumed when applied.</div>
+          <div class="profile-utility-preview" data-name-preview></div>
+          <div class="profile-font-list">
+            ${PROFILE_NAME_FONTS.map(font => `<button type="button" class="profile-font-option ${font === initial ? 'active' : ''}" data-profile-font="${escapeHtml(font)}" style="font-family:${escapeHtml(cssFontFamily(font))}">${escapeHtml(font)}</button>`).join('')}
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" class="omerta-btn" data-cancel-profile-utility>Cancel</button>
+            <button type="button" class="omerta-btn" data-apply-profile-utility>Apply</button>
+          </div>
+        </div>`;
+        const close = value => {
+          modal.remove();
+          resolve(value || null);
+        };
+        const preview = modal.querySelector('[data-name-preview]');
+        const syncFont = font => {
+          const clean = normalizeProfileNameFont(font);
+          if (!clean) return;
+          modal.dataset.value = clean;
+          modal.querySelectorAll('[data-profile-font]').forEach(button => {
+            button.classList.toggle('active', button.getAttribute('data-profile-font') === clean);
+          });
+          if (preview) preview.innerHTML = styledProfileNameHtml(currentUser?.username || 'Your name', { ...userSettings, profileNameFont: clean });
+        };
+        modal.addEventListener('click', event => {
+          const fontButton = event.target.closest('[data-profile-font]');
+          if (fontButton) syncFont(fontButton.getAttribute('data-profile-font'));
+          if (event.target === modal || event.target.closest('[data-cancel-profile-utility]')) close(null);
+          if (event.target.closest('[data-apply-profile-utility]')) close(modal.dataset.value);
+        });
+        document.body.appendChild(modal);
+        syncFont(initial);
+      });
+    }
+
     async function useInventoryUtility(itemId) {
       if (!requireSignedIn('Inventory utilities')) return;
       const liveSession = getActiveArcadeSession();
@@ -14690,6 +15003,7 @@
       const item = getCatalogItem(itemId);
       if (item.type !== 'utility' || item.profileUtility !== true) return showToast('Repair Kits are the only repair utility.', 'warning');
       const body = { itemId };
+      let skipConfirm = false;
       if (itemId === 'displayNameChange') {
         const value = prompt('New display name');
         if (value === null) return;
@@ -14702,8 +15016,18 @@
         const cleaned = value.trim().replace(/^\/+|^@+/, '').toLowerCase();
         if (cleaned.length < 3) return showToast('Vanity URL is too short.', 'warning');
         body.value = cleaned;
+      } else if (itemId === 'nameColorChange') {
+        const color = await openNameColorUtilityModal(item);
+        if (!color) return;
+        body.value = color;
+        skipConfirm = true;
+      } else if (itemId === 'nameFontChange') {
+        const font = await openNameFontUtilityModal(item);
+        if (!font) return;
+        body.value = font;
+        skipConfirm = true;
       }
-      if (!confirm(`${item.name} will be consumed. Continue?`)) return;
+      if (!skipConfirm && !confirm(`${item.name} will be consumed. Continue?`)) return;
       try {
         const res = await fetch(`${API_BASE}/api/inventory/use`, {
           method: 'POST',
@@ -14714,8 +15038,12 @@
         if (!res.ok) throw new Error(data.error || 'Utility use failed');
         if (data.username && currentUser) currentUser.username = data.username;
         if (Object.prototype.hasOwnProperty.call(data, 'vanityUrl') && currentUser) currentUser.vanityUrl = data.vanityUrl || '';
+        if (data.settings) {
+          userSettings = { ...userSettings, ...data.settings };
+          saveSettingsToLocal();
+        }
         await refreshServerInventory({ force: true });
-        if (itemId === 'displayNameChange' || itemId === 'vanityUrlChange') {
+        if (['displayNameChange', 'vanityUrlChange', 'nameColorChange', 'nameFontChange'].includes(itemId)) {
           await checkLoginStatus?.();
           updateSteamUI?.();
           updateProfileUI?.();
@@ -15645,7 +15973,7 @@
             <div class="account-summary">
               <img class="steam-user-avatar ${avatarShape}" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
-                <div class="steam-user-name">${escapeHtml(displayName)}</div>
+                <div class="steam-user-name" style="${escapeHtml(profileNameStyle({ ...currentUser, ...userSettings }))}">${escapeHtml(displayName)}</div>
                 <div class="steam-user-balance">🪙 ${balance}</div>
                 <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${steamPill}</div>
@@ -16130,7 +16458,7 @@
               </div>
               <div class="profile-info-card">
                 <div class="profile-label">Username</div>
-                <div class="profile-value">${escapeHtml(currentUser.username || 'Steam User')}</div>
+                <div class="profile-value">${styledProfileNameHtml(currentUser.username || 'Steam User', { ...currentUser, ...userSettings })}</div>
               </div>
               <div class="profile-info-card">
                 <div class="profile-label">Linked Accounts</div>
@@ -16507,7 +16835,7 @@
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
         <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
         <span class="player-name">
-          <span class="player-name-line"><span class="player-name-text">${escapeHtml(player.username) || 'Anonymous'}</span>${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
+          <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
           ${leaderboardStatsHtml(player)}
         </span>
         <span class="player-items" title="${itemCount === null ? 'Inventory private' : 'Owned items'}"><span class="leaderboard-icon">&#128230;</span> ${itemCountLabel}</span>
@@ -17118,7 +17446,7 @@
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'circle' ? 'circle' : 'square';
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${escapeHtml(profilePlayer.username || 'Anonymous')}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
       const profileActions = panel.querySelector('[data-trade-player]')?.parentElement;
       if (!isSelf && profileActions && profilePlayer.steam_id) profileActions.insertAdjacentHTML('afterbegin', `<button type="button" class="omerta-btn" data-dm-player="${escapeHtml(profilePlayer.steam_id)}">Message</button>`);
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
@@ -17878,6 +18206,7 @@
     const refreshChatEmotesBtn = document.getElementById('refreshChatEmotesBtn');
     const chatResizeHandle = document.getElementById('communityChatResize');
     const chatPopoutBtn = document.getElementById('chatPopoutBtn');
+    const chatDockBtn = document.getElementById('chatDockBtn');
     const chatDmRow = document.getElementById('communityChatDmRow');
     const chatDmTargetInput = document.getElementById('communityChatDmTarget');
     const chatDmOpenBtn = document.getElementById('communityChatDmOpen');
@@ -17912,6 +18241,7 @@
     let communityChatRecipientSteamId = '';
     let communityChatDmUser = null;
     let communityChatGifPickerOpen = false;
+    window.omertaCommunityChatReady = true;
 
     function normalizeChatEmoteName(value) {
       return String(value || '').trim().replace(/^:+|:+$/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
@@ -17957,7 +18287,11 @@
         if (existing && !existing.default && payload.default) return;
         merged.set(name, payload);
       });
-      return Array.from(merged.values());
+      return Array.from(merged.values()).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
+    }
+
+    function communityChatOwnedEmoteCount(emotes = communityChatEmotes) {
+      return (emotes || []).filter(emote => emote && emote.default !== true && !DEFAULT_CHAT_EMOTE_NAME_SET.has(normalizeChatEmoteName(emote.name || emote.emote_name))).length;
     }
 
     function getCommunityWsUrl() {
@@ -18019,7 +18353,7 @@
     }
 
     function reactionPickerEmotes() {
-      return mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes).slice(0, 160);
+      return mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes).slice(0, 500);
     }
 
     function renderChatReactions(message) {
@@ -18073,9 +18407,22 @@
     }
 
     function applyCommunityChatChannelUI() {
+      const canUseNsfw = typeof canViewAdultContent === 'function' && canViewAdultContent();
       document.querySelectorAll('[data-chat-channel]').forEach(button => {
-        button.classList.toggle('active', button.getAttribute('data-chat-channel') === communityChatChannel);
+        const channel = button.getAttribute('data-chat-channel');
+        if (channel === 'nsfw') {
+          button.hidden = !canUseNsfw;
+          button.setAttribute('aria-hidden', String(!canUseNsfw));
+          button.tabIndex = canUseNsfw ? 0 : -1;
+        }
+        button.classList.toggle('active', channel === communityChatChannel && (channel !== 'nsfw' || canUseNsfw));
       });
+      if (!canUseNsfw && communityChatChannel === 'nsfw') {
+        communityChatChannel = 'general';
+        if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
+        setTimeout(() => switchCommunityChatChannel('general'), 0);
+        return;
+      }
       if (chatDmRow) chatDmRow.hidden = communityChatChannel !== 'dm';
       if (chatInputEl) {
         const label = communityChatChannel === 'dm'
@@ -18102,7 +18449,7 @@
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
         </button>
         <div class="chat-line">
-          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}</div>
+          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}</div>
           <div class="chat-body">${renderChatBody(message.body, message.emotes, { allowKnownFallback: ownMessage })}</div>
           ${renderChatMedia(message)}
           ${renderChatReactions(message)}
@@ -18283,8 +18630,9 @@
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
         communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), Array.isArray(data.emotes) ? data.emotes : []);
         rememberCommunityChatEmotes(communityChatEmotes);
-        if (refresh && data.syncError) showToast(data.syncError, 'warning');
-        else if (refresh) showToast(`Synced ${Number(data.ownedCount || 0).toLocaleString()} Steam emotes.`, Number(data.ownedCount || 0) ? 'success' : 'warning');
+        const ownedCount = Number(data.ownedCount ?? communityChatOwnedEmoteCount()) || 0;
+        if ((refresh || communityChatEmotePickerOpen) && (data.syncError || data.error)) showToast(data.syncError || data.error, 'warning');
+        else if (refresh) showToast(`Synced ${ownedCount.toLocaleString()} Steam emotes.`, ownedCount ? 'success' : 'warning');
         if (refresh && communityChatLoaded) await loadCommunityChatHistory();
       } catch (err) {
         communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
@@ -18294,7 +18642,8 @@
     }
 
     async function switchCommunityChatChannel(channel, options = {}) {
-      const normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) ? String(channel).toLowerCase() : 'general';
+      let normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) ? String(channel).toLowerCase() : 'general';
+      if (normalized === 'nsfw' && !(typeof canViewAdultContent === 'function' && canViewAdultContent())) normalized = 'general';
       communityChatChannel = normalized;
       if (normalized !== 'dm' && !options.keepDm) {
         communityChatRecipientSteamId = '';
@@ -18546,6 +18895,37 @@
       renderCommunityChatEmotes();
     }
 
+    function syncCommunityChatDockState() {
+      if (!chatWrapper || !chatHeader) return;
+      const expanded = !chatWrapper.classList.contains('collapsed');
+      chatHeader.setAttribute('aria-expanded', String(expanded));
+      if (chatDockBtn) {
+        chatDockBtn.setAttribute('aria-expanded', String(expanded));
+        chatDockBtn.title = expanded ? 'Dock chat' : 'Open chat';
+      }
+    }
+
+    function beginChatHeaderResize(event) {
+      if (!chatWrapper || document.documentElement.classList.contains('chat-popout-mode')) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      const startY = event.clientY;
+      const startHeight = parseFloat(getComputedStyle(chatWrapper).getPropertyValue('--chat-panel-height')) || 320;
+      let moved = false;
+      const onMove = moveEvent => {
+        const delta = startY - moveEvent.clientY;
+        if (Math.abs(delta) > 2) moved = true;
+        applyCommunityChatHeight(startHeight + delta);
+      };
+      const onUp = () => {
+        if (moved) chatHeader.dataset.dragged = '1';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp, { once: true });
+    }
+
     if (chatWrapper && chatHeader) {
       applyCommunityChatHeight(localStorage.getItem('omerta_chat_panel_height') || 320);
       const chatPopoutMode = document.documentElement.classList.contains('chat-popout-mode');
@@ -18569,28 +18949,40 @@
         }
         chatWrapper.classList.toggle('collapsed');
         const isCollapsed = chatWrapper.classList.contains('collapsed');
-        chatHeader.setAttribute('aria-expanded', String(!isCollapsed));
+        syncCommunityChatDockState();
         if (!isCollapsed) loadCommunityChat();
         if (typeof playSound === 'function') playSound('click');
       };
 
       chatHeader.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        if (chatHeader.dataset.dragged === '1') {
+          delete chatHeader.dataset.dragged;
+          return;
+        }
         e.stopPropagation();
         toggleChat();
+      });
+      chatHeader.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        if (!chatWrapper.classList.contains('collapsed')) beginChatHeaderResize(e);
       });
       chatHeader.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         toggleChat();
       });
+      chatDockBtn?.addEventListener('click', event => {
+        event.stopPropagation();
+        toggleChat();
+      });
+      syncCommunityChatDockState();
       if (chatPopoutMode) loadCommunityChat();
     }
     document.querySelectorAll('[data-chat-channel]').forEach(button => {
       button.addEventListener('click', () => {
         const channel = button.getAttribute('data-chat-channel');
-        if (channel === 'nsfw' && typeof canViewAdultContent === 'function' && !canViewAdultContent()) {
-          return showToast('Turn on 18+ mode before using #nsfw.', 'warning');
-        }
+        if (channel === 'nsfw' && !(typeof canViewAdultContent === 'function' && canViewAdultContent())) return;
         switchCommunityChatChannel(channel);
       });
     });
@@ -18636,7 +19028,7 @@
       if (!currentUser || !getSessionToken()) return showToast('Sign in to use Steam emotes.', 'warning');
       communityChatEmotePickerOpen = !communityChatEmotePickerOpen;
       renderCommunityChatEmotes();
-      if (communityChatEmotePickerOpen && !communityChatEmotes.length) await loadCommunityChatEmotes(false);
+      if (communityChatEmotePickerOpen && !communityChatOwnedEmoteCount()) await loadCommunityChatEmotes(true);
     });
     refreshChatEmotesBtn?.addEventListener('click', async () => {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to sync Steam emotes.', 'warning');
