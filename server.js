@@ -2053,6 +2053,22 @@ const publicCache = new Map();
 const CHAT_MAX_BODY_LENGTH = 300;
 const CHAT_HISTORY_LIMIT = 80;
 const CHAT_EMOTE_LIMIT = 120;
+const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
+const DEFAULT_CHAT_EMOTE_NAMES = [
+  'b1',
+  'steamhappy',
+  'steambored',
+  'steamsad',
+  'steamthumbsup',
+  'steamthumbsdown',
+  'steamfacepalm',
+  'steammocking',
+  'steamsalty',
+  'steamthis',
+  'steamdeadpan',
+  'steamhearteyes'
+];
+const DEFAULT_CHAT_EMOTE_NAME_SET = new Set(DEFAULT_CHAT_EMOTE_NAMES);
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
 const ARCADE_CATALOG = [
@@ -2759,7 +2775,7 @@ function steamDescriptionForAsset(descriptionsMap, asset) {
 function steamEconomyImageUrl(iconUrl) {
   const value = String(iconUrl || '').trim();
   if (!value) return '';
-  if (/^https:\/\/(?:community\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|steamcommunity-a\.akamaihd\.net)\//i.test(value)) {
+  if (/^https:\/\/(?:community\.steamstatic\.com|community\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|steamcommunity-a\.akamaihd\.net)\//i.test(value)) {
     return value.slice(0, 300);
   }
   if (!/^[a-zA-Z0-9/_\-.]+$/.test(value)) return '';
@@ -2768,7 +2784,7 @@ function steamEconomyImageUrl(iconUrl) {
 
 function steamEmoteFallbackUrl(emoteName) {
   const clean = normalizeEmoteName(emoteName);
-  return clean ? `https://community.cloudflare.steamstatic.com/economy/emoticon/:${clean}:` : '';
+  return clean ? `https://community.steamstatic.com/economy/emoticon/:${clean}:` : '';
 }
 
 function steamEmoteIconUrl(desc, emoteName) {
@@ -2781,11 +2797,44 @@ function publicSteamEmotePayload(row = {}) {
   const count = Math.max(0, parseInt(row.count, 10) || 0);
   return {
     name,
-    code: `:${name}:`,
+    code: String(row.code || (name === 'b1' ? ':B1:' : `:${name}:`)).slice(0, 80),
     count,
-    iconUrl: steamEconomyImageUrl(row.icon_url || row.iconUrl) || steamEmoteFallbackUrl(name),
-    marketHashName: String(row.market_hash_name || row.marketHashName || '').slice(0, 160)
+    iconUrl: (name === 'b1' && row.default === true)
+      ? B1_EMOTE_ICON_URL
+      : steamEconomyImageUrl(row.icon_url || row.iconUrl) || steamEmoteFallbackUrl(name),
+    marketHashName: String(row.market_hash_name || row.marketHashName || '').slice(0, 160),
+    default: row.default === true
   };
+}
+
+function defaultChatEmotePayload(name) {
+  const clean = normalizeEmoteName(name);
+  if (!clean || !DEFAULT_CHAT_EMOTE_NAME_SET.has(clean)) return null;
+  return {
+    name: clean,
+    code: clean === 'b1' ? ':B1:' : `:${clean}:`,
+    count: 1,
+    iconUrl: clean === 'b1' ? B1_EMOTE_ICON_URL : steamEmoteFallbackUrl(clean),
+    marketHashName: clean === 'b1' ? 'Steam Community :B1:' : `Steam default :${clean}:`,
+    default: true
+  };
+}
+
+function defaultChatEmotes() {
+  return DEFAULT_CHAT_EMOTE_NAMES.map(defaultChatEmotePayload).filter(Boolean);
+}
+
+function mergeChatEmotes(...groups) {
+  const merged = new Map();
+  for (const group of groups) {
+    for (const emote of group || []) {
+      const payload = publicSteamEmotePayload(emote) || defaultChatEmotePayload(emote?.name || emote?.emote_name);
+      if (!payload) continue;
+      const existing = merged.get(payload.name);
+      merged.set(payload.name, existing && !existing.default ? existing : payload);
+    }
+  }
+  return Array.from(merged.values());
 }
 
 function b1MultiplierFromCount(count) {
@@ -4464,6 +4513,7 @@ function sanitizeChatBody(value) {
 function chatMessagePayload(row = {}) {
   const steamId = String(row.steam_id || '');
   const username = String(row.username || row.login_username || (steamId ? 'Steam User' : 'Deleted User')).slice(0, 80);
+  const body = String(row.body || '');
   let rawEmotes = Array.isArray(row.emotes) ? row.emotes : [];
   if (!rawEmotes.length && typeof row.emotes === 'string') {
     try {
@@ -4473,11 +4523,12 @@ function chatMessagePayload(row = {}) {
       rawEmotes = [];
     }
   }
+  const messageEmotes = mergeChatEmotes(defaultChatEmotesUsedByBody(body), rawEmotes);
   return {
     id: Number(row.id) || 0,
     steamId,
-    body: String(row.body || ''),
-    emotes: rawEmotes.map(publicSteamEmotePayload).filter(Boolean),
+    body,
+    emotes: messageEmotes,
     createdAt: row.created_at || null,
     user: {
       steamId,
@@ -4530,6 +4581,10 @@ function chatEmoteNamesFromBody(body) {
     .filter(Boolean))];
 }
 
+function defaultChatEmotesUsedByBody(body) {
+  return chatEmoteNamesFromBody(body).map(defaultChatEmotePayload).filter(Boolean);
+}
+
 function chatEmotesUsedByBody(body, ownedEmotes = []) {
   const owned = new Map((ownedEmotes || []).map(emote => [normalizeEmoteName(emote.name || emote.emote_name), emote]));
   const usedNames = chatEmoteNamesFromBody(body);
@@ -4539,9 +4594,12 @@ function chatEmotesUsedByBody(body, ownedEmotes = []) {
 async function resolveChatEmotesForBody(accountId, body, client = pool) {
   const usedNames = chatEmoteNamesFromBody(body);
   if (!usedNames.length) return [];
+  const defaultEmotes = defaultChatEmotesUsedByBody(body);
+  const missingOwnedNames = usedNames.filter(name => !DEFAULT_CHAT_EMOTE_NAME_SET.has(name));
+  if (!missingOwnedNames.length) return defaultEmotes;
   let ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
-  let usedEmotes = chatEmotesUsedByBody(body, ownedEmotes);
-  if (usedEmotes.length >= usedNames.length) return usedEmotes;
+  let usedEmotes = mergeChatEmotes(defaultEmotes, chatEmotesUsedByBody(body, ownedEmotes));
+  if (missingOwnedNames.every(name => usedEmotes.some(emote => normalizeEmoteName(emote.name) === name))) return usedEmotes;
 
   const canAutoSync = rateLimit(`chat:emote-autosync:${accountId}`, 5 * 60 * 1000, 1);
   if (!canAutoSync) return usedEmotes;
@@ -4551,7 +4609,7 @@ async function resolveChatEmotesForBody(accountId, body, client = pool) {
 
   await refreshAllEmotes(accountId, steamInventoryId);
   ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => ownedEmotes);
-  usedEmotes = chatEmotesUsedByBody(body, ownedEmotes);
+  usedEmotes = mergeChatEmotes(defaultEmotes, chatEmotesUsedByBody(body, ownedEmotes));
   return usedEmotes;
 }
 
@@ -7358,7 +7416,7 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
       return res.status(429).json({ error: 'Steam emote sync is cooling down.' });
     }
     if (!isValidSteamId(steamInventoryId)) {
-      return res.json({ emotes: [], needsSteam: true, error: 'Link Steam to use Steam emotes.' });
+      return res.json({ emotes: defaultChatEmotes(), needsSteam: true, error: 'Link Steam to use Steam emotes.' });
     }
 
     if (forceRefresh) await refreshAllEmotes(req.steamId, steamInventoryId);
@@ -7367,10 +7425,10 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
       await refreshAllEmotes(req.steamId, steamInventoryId);
       emotes = await loadChatEmoteRows(req.steamId);
     }
-    res.json({ emotes, steamId: steamInventoryId, cached: !forceRefresh });
+    res.json({ emotes: mergeChatEmotes(defaultChatEmotes(), emotes), steamId: steamInventoryId, cached: !forceRefresh });
   } catch (err) {
     const emotes = await loadChatEmoteRows(req.steamId).catch(() => []);
-    res.json({ emotes, cached: true, error: err.message || 'Steam inventory unavailable' });
+    res.json({ emotes: mergeChatEmotes(defaultChatEmotes(), emotes), cached: true, error: err.message || 'Steam inventory unavailable' });
   }
 });
 
