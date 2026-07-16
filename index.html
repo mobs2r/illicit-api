@@ -17563,6 +17563,21 @@
     const chatEmotePickerIcon = document.getElementById('chatEmotePickerIcon');
     const refreshChatEmotesBtn = document.getElementById('refreshChatEmotesBtn');
     const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
+    const DEFAULT_CHAT_EMOTE_NAMES = [
+      'b1',
+      'steamhappy',
+      'steambored',
+      'steamsad',
+      'steamthumbsup',
+      'steamthumbsdown',
+      'steamfacepalm',
+      'steammocking',
+      'steamsalty',
+      'steamthis',
+      'steamdeadpan',
+      'steamhearteyes'
+    ];
+    const DEFAULT_CHAT_EMOTE_NAME_SET = new Set(DEFAULT_CHAT_EMOTE_NAMES);
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
     let communityChatLoaded = false;
@@ -17572,6 +17587,45 @@
 
     function normalizeChatEmoteName(value) {
       return String(value || '').trim().replace(/^:+|:+$/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+    }
+
+    function steamChatEmoteIconUrl(name) {
+      const clean = normalizeChatEmoteName(name);
+      return clean ? `https://community.steamstatic.com/economy/emoticon/:${encodeURIComponent(clean)}:` : '';
+    }
+
+    function defaultCommunityChatEmote(name) {
+      const clean = normalizeChatEmoteName(name);
+      if (!DEFAULT_CHAT_EMOTE_NAME_SET.has(clean)) return null;
+      return {
+        name: clean,
+        code: clean === 'b1' ? ':B1:' : `:${clean}:`,
+        count: 1,
+        iconUrl: clean === 'b1' ? B1_EMOTE_ICON_URL : steamChatEmoteIconUrl(clean),
+        default: true
+      };
+    }
+
+    function defaultCommunityChatEmotes() {
+      return DEFAULT_CHAT_EMOTE_NAMES.map(defaultCommunityChatEmote).filter(Boolean);
+    }
+
+    function mergeCommunityChatEmotes(...groups) {
+      const merged = new Map();
+      groups.flat().filter(Boolean).forEach(emote => {
+        const name = normalizeChatEmoteName(emote.name || emote.emote_name);
+        if (!name || !emote.iconUrl) return;
+        const payload = {
+          ...emote,
+          name,
+          code: emote.code || (name === 'b1' ? ':B1:' : `:${name}:`),
+          default: emote.default === true
+        };
+        const existing = merged.get(name);
+        if (existing && !existing.default && payload.default) return;
+        merged.set(name, payload);
+      });
+      return Array.from(merged.values());
     }
 
     function getCommunityWsUrl() {
@@ -17595,10 +17649,13 @@
       (emotes || []).forEach(emote => {
         const name = normalizeChatEmoteName(emote?.name || emote?.emote_name);
         if (!name || !emote?.iconUrl) return;
+        const existing = communityChatEmoteLookup.get(name);
+        if (existing && !existing.default && emote.default === true) return;
         communityChatEmoteLookup.set(name, {
           ...emote,
           name,
-          code: emote.code || `:${name}:`
+          code: emote.code || (name === 'b1' ? ':B1:' : `:${name}:`),
+          default: emote.default === true
         });
       });
       const b1 = communityChatEmoteLookup.get('b1');
@@ -17606,8 +17663,12 @@
     }
 
     function renderChatBody(body, emotes = [], options = {}) {
+      rememberCommunityChatEmotes(defaultCommunityChatEmotes());
       rememberCommunityChatEmotes(emotes);
-      const map = options.allowKnownFallback ? new Map(communityChatEmoteLookup) : new Map();
+      const map = new Map(defaultCommunityChatEmotes().map(emote => [emote.name, emote]));
+      if (options.allowKnownFallback) {
+        communityChatEmoteLookup.forEach((emote, name) => map.set(name, emote));
+      }
       (emotes || []).forEach(emote => {
         const name = normalizeChatEmoteName(emote?.name || emote?.emote_name);
         if (name) map.set(name, emote);
@@ -17700,12 +17761,13 @@
         chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in for Steam emotes.</span>' : '';
         return;
       }
-      if (!communityChatEmotes.length) {
+      const pickerEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
+      if (!pickerEmotes.length) {
         chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">No Steam emotes synced yet.</span>' : '';
         return;
       }
-      rememberCommunityChatEmotes(communityChatEmotes);
-      chatEmotesEl.innerHTML = communityChatEmotes.slice(0, 48).map(emote => `
+      rememberCommunityChatEmotes(pickerEmotes);
+      chatEmotesEl.innerHTML = pickerEmotes.slice(0, 64).map(emote => `
         <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)} x${Number(emote.count || 0)}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
         </button>
@@ -17713,15 +17775,15 @@
       chatEmotesEl.querySelectorAll('[data-chat-emote]').forEach(button => {
         button.addEventListener('click', () => {
           const code = button.getAttribute('data-chat-emote') || '';
-        if (!chatInputEl || !code) return;
-        const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
-        chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
-        chatInputEl.focus();
-        communityChatEmotePickerOpen = false;
-        renderCommunityChatEmotes();
+          if (!chatInputEl || !code) return;
+          const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
+          chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
+          chatInputEl.focus();
+          communityChatEmotePickerOpen = false;
+          renderCommunityChatEmotes();
+        });
       });
-    });
-  }
+    }
 
     async function loadCommunityChatEmotes(refresh = false) {
       if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
@@ -17732,10 +17794,11 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
-        communityChatEmotes = Array.isArray(data.emotes) ? data.emotes : [];
+        communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), Array.isArray(data.emotes) ? data.emotes : []);
         rememberCommunityChatEmotes(communityChatEmotes);
         if (refresh && communityChatLoaded) await loadCommunityChatHistory();
       } catch (err) {
+        communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
         if (refresh) showToast(err.message || 'Could not sync Steam emotes.', 'warning');
       }
       renderCommunityChatEmotes();
