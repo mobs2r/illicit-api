@@ -5166,9 +5166,9 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
         repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at, broken_at)
-       VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10, $11,
+       VALUES ($1, $2, 1, 'active', $3, $4::numeric, $5::numeric, $6, $7, $8, $9, $10, $11,
                 COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()),
-                CASE WHEN $6 = 'wear' AND $4 >= 1 THEN COALESCE($14::timestamptz, now()) ELSE NULL END)
+                CASE WHEN $6 = 'wear' AND $4::numeric >= 1 THEN COALESCE($14::timestamptz, now()) ELSE NULL END)
        RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at`,
       [steamId, cleanId, source, wearFloat, acquisitionFloat, wearClass,
         Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed,
@@ -14246,19 +14246,39 @@ app.get('/api/integrations/webfishing/public-balance/:steamId', async (req, res)
         error: 'Steam profile is not linked to an Illicit account yet'
       });
     }
-    await ensureWebfishingProfile(client, {
-      accountId: account.steam_id,
-      providerUserId: steamId
-    }, {
-      create: true,
-      metadata: {
-        public_bridge: true,
-        native_save_preserved: true,
-        override_native_save: true
+    let profile = null;
+    try {
+      profile = await ensureWebfishingProfile(client, {
+        accountId: account.steam_id,
+        providerUserId: steamId
+      }, {
+        create: true,
+        metadata: {
+          public_bridge: true,
+          native_save_preserved: true,
+          override_native_save: true
+        }
+      });
+      await ensureWebfishingDefaultItems(client, account.steam_id);
+    } catch (profileErr) {
+      console.warn('WEBFISHING public profile setup skipped:', profileErr.message);
+      profile = null;
+    }
+    let payload = {
+      success: true,
+      ...webfishingProfileContract(null, await webfishingBalancePayload(account.steam_id, client)),
+      profile: null,
+      stats: null,
+      definitions: [],
+      inventory: []
+    };
+    if (profile) {
+      try {
+        payload = await webfishingProfilePayload(account.steam_id, client);
+      } catch (payloadErr) {
+        console.warn('WEBFISHING public profile payload skipped:', payloadErr.message);
       }
-    });
-    await ensureWebfishingDefaultItems(client, account.steam_id);
-    const payload = await webfishingProfilePayload(account.steam_id, client);
+    }
     await client.query('COMMIT');
     res.json({
       ...payload,

@@ -1,3 +1,5 @@
 {
-  "fork_name": "resupply.locker"
+  "fork_name": "resupply.locker",
+  "api_url": "https://illicit.up.railway.app",
+  "steam_id": ""
 }
