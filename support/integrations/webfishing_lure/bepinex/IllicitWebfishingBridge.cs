@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
 
@@ -16,6 +17,9 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
     private string _apiUrl = "https://illicit.up.railway.app";
     private string _accessToken = "";
     private string _deviceId = "";
+    private CancellationTokenSource? _balanceMirrorCts;
+
+    public event Action<decimal>? BalanceMirrored;
 
     private void Awake()
     {
@@ -23,6 +27,12 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         _accessToken = Environment.GetEnvironmentVariable("ILLICIT_WEBFISHING_TOKEN") ?? "";
         _deviceId = Environment.GetEnvironmentVariable("ILLICIT_WEBFISHING_DEVICE_ID") ?? Environment.MachineName;
         Logger.LogInfo("Resupply Locker WEBFISHING bridge loaded.");
+    }
+
+    private void OnDestroy()
+    {
+        StopBalanceMirror();
+        _http.Dispose();
     }
 
     public async Task<bool> AuthorizeWithSteam(string steamId, string steamAuthTicket, string displayName = "WEBFISHING", bool localSaveDeleted = false)
@@ -33,7 +43,9 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
             auth_ticket = steamAuthTicket,
             device_id = _deviceId,
             display_name = displayName,
-            local_save_deleted = localSaveDeleted
+            local_save_deleted = localSaveDeleted,
+            native_save_preserved = !localSaveDeleted,
+            override_native_save = true
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_apiUrl}/api/integrations/webfishing/steam-auth");
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
@@ -59,8 +71,46 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
     public async Task<decimal> MirrorBalance(Action<decimal>? setLocalMoney = null)
     {
         var money = await GetWebfishingMoney();
-        setLocalMoney?.Invoke(money);
+        ApplyMirroredMoney(money, setLocalMoney);
         return money;
+    }
+
+    public void StartBalanceMirror(Action<decimal> setLocalMoney, TimeSpan? interval = null)
+    {
+        StopBalanceMirror();
+        var delay = interval ?? TimeSpan.FromSeconds(15);
+        _balanceMirrorCts = new CancellationTokenSource();
+        var token = _balanceMirrorCts.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    await MirrorBalance(setLocalMoney);
+                }
+                catch (Exception ex) when (!(ex is TaskCanceledException))
+                {
+                    Logger.LogWarning($"WEBFISHING balance mirror failed: {ex.Message}");
+                }
+
+                try
+                {
+                    await Task.Delay(delay, token);
+                }
+                catch (TaskCanceledException)
+                {
+                    break;
+                }
+            }
+        }, token);
+    }
+
+    public void StopBalanceMirror()
+    {
+        _balanceMirrorCts?.Cancel();
+        _balanceMirrorCts?.Dispose();
+        _balanceMirrorCts = null;
     }
 
     public async Task<decimal> SellFish(decimal saleAmount, Action<decimal>? setLocalMoney = null)
@@ -70,7 +120,7 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
             amount = saleAmount,
             reason = "webfishing_sell_fish"
         });
-        setLocalMoney?.Invoke(balance);
+        ApplyMirroredMoney(balance, setLocalMoney);
         return balance;
     }
 
@@ -83,29 +133,39 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
             reason = $"webfishing_shop_purchase:{itemKey}",
             grant_item = grantDefinition
         });
-        setLocalMoney?.Invoke(balance);
+        ApplyMirroredMoney(balance, setLocalMoney);
         return balance;
     }
 
-    public async Task<JsonDocument> InitProfile(string profileSlot = "slot_0", bool localSaveDeleted = true)
-        => await PostJson("/api/integrations/webfishing/profile/init", new { profile_slot = profileSlot, local_save_deleted = localSaveDeleted, gdweave = true });
+    public async Task<JsonDocument> InitProfile(string profileSlot = "slot_0", bool localSaveDeleted = false)
+        => await PostJson("/api/integrations/webfishing/profile/init", new
+        {
+            profile_slot = profileSlot,
+            local_save_deleted = localSaveDeleted,
+            native_save_preserved = !localSaveDeleted,
+            override_native_save = true,
+            gdweave = true
+        });
 
     public async Task<JsonDocument> ForceIllicitProfile(string profileSlot = "slot_0", params string[] localSavePaths)
     {
-        DeleteLocalSaveData(localSavePaths);
-        return await InitProfile(profileSlot, true);
+        CountLocalSaveData(localSavePaths);
+        return await InitProfile(profileSlot, false);
     }
 
+    [Obsolete("Native WEBFISHING saves are preserved; this now only reports matching save files.")]
     public int DeleteLocalSaveData(params string[] localSavePaths)
+        => CountLocalSaveData(localSavePaths);
+
+    public int CountLocalSaveData(params string[] localSavePaths)
     {
-        var removed = 0;
+        var found = 0;
         foreach (var savePath in localSavePaths)
         {
             if (string.IsNullOrWhiteSpace(savePath) || !File.Exists(savePath)) continue;
-            File.Delete(savePath);
-            removed++;
+            found++;
         }
-        return removed;
+        return found;
     }
 
     public async Task<JsonDocument> GetInventory()
@@ -184,6 +244,12 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         var json = await response.Content.ReadAsStringAsync();
         response.EnsureSuccessStatusCode();
         return JsonDocument.Parse(json);
+    }
+
+    private void ApplyMirroredMoney(decimal money, Action<decimal>? setLocalMoney = null)
+    {
+        setLocalMoney?.Invoke(money);
+        BalanceMirrored?.Invoke(money);
     }
 
     private static decimal ReadMoneyValue(JsonElement root)

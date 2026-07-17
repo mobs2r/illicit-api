@@ -815,6 +815,40 @@ ALTER TABLE webfishing_item_definitions
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
+CREATE TABLE IF NOT EXISTS webfishing_season_stats (
+  season_id text NOT NULL DEFAULT 'season-0',
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  fish_caught bigint NOT NULL DEFAULT 0,
+  fish_sold bigint NOT NULL DEFAULT 0,
+  total_sales numeric(20,3) NOT NULL DEFAULT 0,
+  shop_purchases bigint NOT NULL DEFAULT 0,
+  shop_spent numeric(20,3) NOT NULL DEFAULT 0,
+  quests_completed bigint NOT NULL DEFAULT 0,
+  species_discovered integer NOT NULL DEFAULT 0,
+  titles_unlocked integer NOT NULL DEFAULT 0,
+  cosmetics_owned integer NOT NULL DEFAULT 0,
+  compendium jsonb NOT NULL DEFAULT '{}'::jsonb,
+  completed boolean NOT NULL DEFAULT false,
+  last_seen_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (season_id, steam_id)
+);
+
+ALTER TABLE webfishing_season_stats
+  ADD COLUMN IF NOT EXISTS fish_caught bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS fish_sold bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS total_sales numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS shop_purchases bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS shop_spent numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS quests_completed bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS species_discovered integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS titles_unlocked integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS cosmetics_owned integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS compendium jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS completed boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
 CREATE TABLE IF NOT EXISTS oauth_tokens (
   provider text NOT NULL,
   account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1132,6 +1166,9 @@ CREATE INDEX IF NOT EXISTS idx_webfishing_profiles_provider_user
 
 CREATE INDEX IF NOT EXISTS idx_webfishing_item_definitions_category
   ON webfishing_item_definitions(category, rarity, item_id);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_season_stats_seen
+  ON webfishing_season_stats(last_seen_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
   ON locked_launch_sessions(account_id, created_at DESC);
