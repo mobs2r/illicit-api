@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("IllicitWebfishingBridge")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+79436e7ddb418c3e509816a28a1404e314333a2a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+216f8c643b66494f6b74fee19b8427e193e99e5c")]
 [assembly: System.Reflection.AssemblyProductAttribute("IllicitWebfishingBridge")]
 [assembly: System.Reflection.AssemblyTitleAttribute("IllicitWebfishingBridge")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -2,18 +2,25 @@ extends Node
 
 signal balance_mirrored(webfishing_money, payload)
 signal server_title_updated(server_title, payload)
+signal avatar_mirrored(avatar_loadout, payload)
 
 var api_url = "https://illicit.up.railway.app"
 var access_token = ""
 var device_id = ""
 var token_path = "user://illicit_webfishing_token.json"
+var money_cache_path = "user://illicit_webfishing_money.txt"
+var avatar_cache_path = "user://illicit_webfishing_avatar.json"
 var server_title_path = "user://illicit_webfishing_server_title.txt"
 var fork_name = "resupply.locker"
 var local_money_setter = null
+var local_avatar_setter = null
 var balance_mirror_timer = null
+var avatar_mirror_timer = null
 var balance_mirror_interval = 15.0
+var avatar_mirror_interval = 15.0
 var last_webfishing_money = 0.0
 var last_crabcoin_balance = 0.0
+var last_webfishing_avatar = {}
 var known_save_paths = [
 	"user://webfishing_save_slot_0.sav",
 	"user://webfishing_save.sav",
@@ -47,6 +54,47 @@ func get_cached_resupply_server_title(fallback_username = "Player", fallback_coi
 			return cached
 	return format_resupply_server_title(fallback_username, fallback_coins)
 
+func get_cached_webfishing_money(fallback_money = 0):
+	var file = File.new()
+	if file.file_exists(money_cache_path) and file.open(money_cache_path, File.READ) == OK:
+		var cached = file.get_as_text().strip_edges()
+		file.close()
+		if cached != "":
+			return float(cached)
+	return float(fallback_money)
+
+func apply_cached_webfishing_money(set_local_money = null, callback = null):
+	var value = get_cached_webfishing_money(last_webfishing_money)
+	_apply_webfishing_money(value, {"webfishing_money": value, "source": "cache"}, set_local_money)
+	_call_callback(callback, true, {"webfishing_money": value, "source": "cache"})
+	return value
+
+func get_cached_webfishing_avatar():
+	var file = File.new()
+	if file.file_exists(avatar_cache_path) and file.open(avatar_cache_path, File.READ) == OK:
+		var parsed = parse_json(file.get_as_text())
+		file.close()
+		if typeof(parsed) == TYPE_DICTIONARY:
+			if typeof(parsed.get("avatar_loadout", {})) == TYPE_DICTIONARY:
+				return parsed.get("avatar_loadout", {})
+			return parsed
+	return {}
+
+func apply_cached_webfishing_avatar(set_local_avatar = null, callback = null):
+	var avatar = get_cached_webfishing_avatar()
+	if typeof(avatar) != TYPE_DICTIONARY:
+		avatar = {}
+	_apply_webfishing_avatar(avatar, {"avatar_loadout": avatar, "source": "cache"}, set_local_avatar)
+	_call_callback(callback, true, {"avatar_loadout": avatar, "source": "cache"})
+	return avatar
+
+func save_cached_webfishing_avatar(payload):
+	var file = File.new()
+	if file.open(avatar_cache_path, File.WRITE) != OK:
+		return
+	file.store_string(to_json(payload if typeof(payload) == TYPE_DICTIONARY else {}))
+	file.close()
+
 func configure_money_mirror(set_local_money, interval_seconds = 15.0, run_now = true):
 	local_money_setter = set_local_money
 	balance_mirror_interval = max(5.0, float(interval_seconds))
@@ -59,6 +107,18 @@ func configure_money_target(target, method = "", property = "money", interval_se
 		"property": str(property)
 	}, interval_seconds, run_now)
 
+func configure_avatar_mirror(set_local_avatar, interval_seconds = 15.0, run_now = true):
+	local_avatar_setter = set_local_avatar
+	avatar_mirror_interval = max(5.0, float(interval_seconds))
+	start_avatar_mirror(run_now)
+
+func configure_avatar_target(target, method = "", property = "illicit_avatar", interval_seconds = 15.0, run_now = true):
+	configure_avatar_mirror({
+		"target": target,
+		"method": str(method),
+		"property": str(property)
+	}, interval_seconds, run_now)
+
 func start_money_mirror(run_now = true):
 	if balance_mirror_timer == null:
 		balance_mirror_timer = Timer.new()
@@ -66,7 +126,7 @@ func start_money_mirror(run_now = true):
 		add_child(balance_mirror_timer)
 		balance_mirror_timer.connect("timeout", self, "_on_balance_mirror_timeout")
 	balance_mirror_timer.wait_time = balance_mirror_interval
-	if access_token != "":
+	if access_token != "" or local_money_setter != null:
 		balance_mirror_timer.start()
 	if run_now:
 		mirror_balance(local_money_setter)
@@ -78,6 +138,30 @@ func stop_money_mirror():
 func _on_balance_mirror_timeout():
 	if access_token != "":
 		mirror_balance(local_money_setter)
+	else:
+		apply_cached_webfishing_money(local_money_setter)
+
+func start_avatar_mirror(run_now = true):
+	if avatar_mirror_timer == null:
+		avatar_mirror_timer = Timer.new()
+		avatar_mirror_timer.one_shot = false
+		add_child(avatar_mirror_timer)
+		avatar_mirror_timer.connect("timeout", self, "_on_avatar_mirror_timeout")
+	avatar_mirror_timer.wait_time = avatar_mirror_interval
+	if access_token != "" or local_avatar_setter != null:
+		avatar_mirror_timer.start()
+	if run_now:
+		mirror_avatar(local_avatar_setter)
+
+func stop_avatar_mirror():
+	if avatar_mirror_timer != null:
+		avatar_mirror_timer.stop()
+
+func _on_avatar_mirror_timeout():
+	if access_token != "":
+		mirror_avatar(local_avatar_setter)
+	else:
+		apply_cached_webfishing_avatar(local_avatar_setter)
 
 func authorize_with_steam(steam_id, steam_auth_ticket, callback = null, display_name = "WEBFISHING"):
 	var ticket = str(steam_auth_ticket).strip_edges()
@@ -152,11 +236,12 @@ func get_balance(callback):
 	_json_request("/api/integrations/webfishing/balance", HTTPClient.METHOD_GET, {}, callback, true)
 
 func mirror_balance(set_local_money = null, callback = null):
-	if not _has_token(callback):
-		return
 	if set_local_money != null:
 		local_money_setter = set_local_money
 	var setter = set_local_money if set_local_money != null else local_money_setter
+	if access_token == "":
+		apply_cached_webfishing_money(setter, callback)
+		return
 	_json_request("/api/integrations/webfishing/balance", HTTPClient.METHOD_GET, {}, callback, true, {
 		"set_local_money": setter,
 		"balance_key": "webfishing_money"
@@ -171,6 +256,18 @@ func get_webfishing_avatar(callback = null):
 	if not _has_token(callback):
 		return
 	_json_request("/api/integrations/webfishing/avatar", HTTPClient.METHOD_GET, {}, callback, true)
+
+func mirror_avatar(set_local_avatar = null, callback = null):
+	if set_local_avatar != null:
+		local_avatar_setter = set_local_avatar
+	var setter = set_local_avatar if set_local_avatar != null else local_avatar_setter
+	if access_token == "":
+		apply_cached_webfishing_avatar(setter, callback)
+		return
+	_json_request("/api/integrations/webfishing/avatar", HTTPClient.METHOD_GET, {}, callback, true, {
+		"set_local_avatar": setter,
+		"avatar_key": "avatar_loadout"
+	})
 
 func set_webfishing_avatar(avatar_loadout, callback = null):
 	if not _has_token(callback):
@@ -306,11 +403,17 @@ func _on_http_request_completed(result, code, _headers, body, request_id):
 		if local_money_setter != null:
 			start_money_mirror(false)
 			call_deferred("mirror_balance", local_money_setter)
+		if local_avatar_setter != null:
+			start_avatar_mirror(false)
+			call_deferred("mirror_avatar", local_avatar_setter)
 	if ok and typeof(extra) == TYPE_DICTIONARY and extra.has("set_local_money"):
 		var key = str(extra.get("balance_key", "balance"))
 		var next_balance = json.get(key, json.get("balance", null))
 		if next_balance != null:
 			_apply_webfishing_money(float(next_balance), json, extra.get("set_local_money", null))
+	if ok and typeof(extra) == TYPE_DICTIONARY and extra.has("set_local_avatar"):
+		var avatar = _extract_webfishing_avatar(json)
+		_apply_webfishing_avatar(avatar, json, extra.get("set_local_avatar", null))
 	_call_callback(callback, ok, json)
 	if request:
 		request.queue_free()
@@ -325,6 +428,28 @@ func _apply_webfishing_money(value, payload = {}, setter = null):
 	var money_setter = setter if setter != null else local_money_setter
 	_call_value(money_setter, last_webfishing_money)
 	emit_signal("balance_mirrored", last_webfishing_money, payload)
+
+func _extract_webfishing_avatar(payload):
+	if typeof(payload) != TYPE_DICTIONARY:
+		return {}
+	if typeof(payload.get("avatar_loadout", {})) == TYPE_DICTIONARY:
+		return payload.get("avatar_loadout", {})
+	var profile = payload.get("profile", {})
+	if typeof(profile) == TYPE_DICTIONARY and typeof(profile.get("avatar_loadout", {})) == TYPE_DICTIONARY:
+		return profile.get("avatar_loadout", {})
+	return {}
+
+func _apply_webfishing_avatar(avatar_loadout, payload = {}, setter = null):
+	if typeof(avatar_loadout) != TYPE_DICTIONARY:
+		avatar_loadout = {}
+	last_webfishing_avatar = avatar_loadout
+	save_cached_webfishing_avatar({
+		"avatar_loadout": avatar_loadout,
+		"updated_at": OS.get_unix_time()
+	})
+	var avatar_setter = setter if setter != null else local_avatar_setter
+	_call_value(avatar_setter, last_webfishing_avatar)
+	emit_signal("avatar_mirrored", last_webfishing_avatar, payload)
 
 func _save_server_title(server_title):
 	var file = File.new()

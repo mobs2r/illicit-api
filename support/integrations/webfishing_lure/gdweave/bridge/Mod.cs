@@ -52,6 +52,16 @@ public sealed class Mod : IMod, IDisposable
                         Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
                         var serverTitle = FormatServerTitle(forkName, payload.Username);
                         await File.WriteAllTextAsync(cachePath, payload.WebfishingMoney.ToString("0"), token);
+                        await File.WriteAllTextAsync(
+                            GetAvatarCachePath(),
+                            JsonSerializer.Serialize(new
+                            {
+                                avatar_loadout = payload.AvatarLoadout ?? new Dictionary<string, JsonElement>(),
+                                steam_id = steamId,
+                                updated_at = DateTimeOffset.UtcNow
+                            }),
+                            token
+                        );
                         await File.WriteAllTextAsync(GetServerTitleCachePath(), serverTitle, token);
                         await File.WriteAllTextAsync(
                             GetPresenceCachePath(),
@@ -99,6 +109,12 @@ public sealed class Mod : IMod, IDisposable
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         return Path.Combine(appData, "Godot", "app_userdata", "webfishing_2_newver", "illicit_webfishing_server_title.txt");
+    }
+
+    private static string GetAvatarCachePath()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return Path.Combine(appData, "Godot", "app_userdata", "webfishing_2_newver", "illicit_webfishing_avatar.json");
     }
 
     private static string GetPresenceCachePath()
@@ -182,21 +198,46 @@ public sealed class Mod : IMod, IDisposable
 
     private static IEnumerable<string> CandidateAppManifests()
     {
+        var yielded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var current = AppContext.BaseDirectory;
-        for (var dir = new DirectoryInfo(current); dir != null; dir = dir.Parent)
+        if (!string.IsNullOrWhiteSpace(current))
         {
-            var manifest = Path.Combine(dir.FullName, "steamapps", "appmanifest_3146520.acf");
-            if (File.Exists(manifest)) yield return manifest;
+            DirectoryInfo? dir = null;
+            try { dir = new DirectoryInfo(current); }
+            catch { dir = null; }
 
-            var localManifest = Path.Combine(dir.FullName, "appmanifest_3146520.acf");
-            if (File.Exists(localManifest)) yield return localManifest;
+            for (; dir != null; dir = dir.Parent)
+            {
+                var manifest = Path.Combine(dir.FullName, "steamapps", "appmanifest_3146520.acf");
+                if (File.Exists(manifest) && yielded.Add(manifest)) yield return manifest;
+
+                var localManifest = Path.Combine(dir.FullName, "appmanifest_3146520.acf");
+                if (File.Exists(localManifest) && yielded.Add(localManifest)) yield return localManifest;
+            }
+        }
+
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        if (!string.IsNullOrWhiteSpace(programFilesX86))
+        {
+            var manifest = Path.Combine(programFilesX86, "Steam", "steamapps", "appmanifest_3146520.acf");
+            if (File.Exists(manifest) && yielded.Add(manifest)) yield return manifest;
+        }
+
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (!string.IsNullOrWhiteSpace(programFiles))
+        {
+            var manifest = Path.Combine(programFiles, "Steam", "steamapps", "appmanifest_3146520.acf");
+            if (File.Exists(manifest) && yielded.Add(manifest)) yield return manifest;
         }
 
         var drives = DriveInfo.GetDrives().Where(drive => drive.IsReady);
         foreach (var drive in drives)
         {
-            var manifest = Path.Combine(drive.RootDirectory.FullName, "SteamLibrary", "steamapps", "appmanifest_3146520.acf");
-            if (File.Exists(manifest)) yield return manifest;
+            var steamLibraryManifest = Path.Combine(drive.RootDirectory.FullName, "SteamLibrary", "steamapps", "appmanifest_3146520.acf");
+            if (File.Exists(steamLibraryManifest) && yielded.Add(steamLibraryManifest)) yield return steamLibraryManifest;
+
+            var steamManifest = Path.Combine(drive.RootDirectory.FullName, "Steam", "steamapps", "appmanifest_3146520.acf");
+            if (File.Exists(steamManifest) && yielded.Add(steamManifest)) yield return steamManifest;
         }
     }
 
@@ -217,5 +258,8 @@ public sealed class Mod : IMod, IDisposable
 
         [JsonPropertyName("username")]
         public string? Username { get; set; }
+
+        [JsonPropertyName("avatar_loadout")]
+        public Dictionary<string, JsonElement>? AvatarLoadout { get; set; }
     }
 }
