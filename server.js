@@ -400,7 +400,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '256kb' }));
 
 function makeApiRateLimiter(options) {
   if (rateLimitMiddlewareFactory) {
@@ -674,7 +674,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['tournament_participants', 'steam_id'],
   ['locked_launch_configs', 'account_id'],
   ['locked_launch_sessions', 'account_id'],
-  ['integration_access_tokens', 'account_id']
+  ['integration_access_tokens', 'account_id'],
+  ['webfishing_profiles', 'account_id'],
+  ['webfishing_profiles', 'provider_user_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -1031,6 +1033,53 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
       ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
       ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+    DROP TABLE IF EXISTS integration_save_mirrors;
+    CREATE TABLE IF NOT EXISTS webfishing_profiles (
+      account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+      provider_user_id text NOT NULL,
+      profile_slot text NOT NULL DEFAULT 'slot_0',
+      status text NOT NULL DEFAULT 'illicit_profile',
+      avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+      server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+      tutorial_skipped boolean NOT NULL DEFAULT true,
+      local_save_deleted_at timestamptz,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_synced_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE webfishing_profiles
+      ADD COLUMN IF NOT EXISTS provider_user_id text,
+      ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+      ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
+      ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS tutorial_skipped boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS local_save_deleted_at timestamptz,
+      ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+    CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
+      item_id text PRIMARY KEY,
+      name text NOT NULL,
+      category text NOT NULL DEFAULT 'cosmetic',
+      rarity text NOT NULL DEFAULT 'Common',
+      tradable boolean NOT NULL DEFAULT true,
+      marketable boolean NOT NULL DEFAULT true,
+      repairable boolean NOT NULL DEFAULT true,
+      properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE webfishing_item_definitions
+      ADD COLUMN IF NOT EXISTS name text,
+      ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'cosmetic',
+      ADD COLUMN IF NOT EXISTS rarity text NOT NULL DEFAULT 'Common',
+      ADD COLUMN IF NOT EXISTS tradable boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS marketable boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS repairable boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
     UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE web_sessions SET expires_at = created_at + INTERVAL '${SESSION_TTL_DAYS} days' WHERE expires_at IS NULL;
@@ -1091,6 +1140,14 @@ async function prepareAuthSchema() {
   await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user ON integration_access_tokens(provider, provider_user_id, created_at DESC)',
     'integration token provider lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_webfishing_profiles_provider_user ON webfishing_profiles(provider_user_id, last_synced_at DESC)',
+    'WEBFISHING profile lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_webfishing_item_definitions_category ON webfishing_item_definitions(category, rarity, item_id)',
+    'WEBFISHING item definition lookup'
   );
   await repairLegacySteamIdentities();
 }
@@ -1389,6 +1446,53 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '${WEBFISHING_TOKEN_TTL_DAYS_VALUE} days'),
         ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
         ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+      DROP TABLE IF EXISTS integration_save_mirrors;
+      CREATE TABLE IF NOT EXISTS webfishing_profiles (
+        account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+        provider_user_id text NOT NULL,
+        profile_slot text NOT NULL DEFAULT 'slot_0',
+        status text NOT NULL DEFAULT 'illicit_profile',
+        avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+        server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+        tutorial_skipped boolean NOT NULL DEFAULT true,
+        local_save_deleted_at timestamptz,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        last_synced_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE webfishing_profiles
+        ADD COLUMN IF NOT EXISTS provider_user_id text,
+        ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+        ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
+        ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS tutorial_skipped boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS local_save_deleted_at timestamptz,
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
+        item_id text PRIMARY KEY,
+        name text NOT NULL,
+        category text NOT NULL DEFAULT 'cosmetic',
+        rarity text NOT NULL DEFAULT 'Common',
+        tradable boolean NOT NULL DEFAULT true,
+        marketable boolean NOT NULL DEFAULT true,
+        repairable boolean NOT NULL DEFAULT true,
+        properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE webfishing_item_definitions
+        ADD COLUMN IF NOT EXISTS name text,
+        ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'cosmetic',
+        ADD COLUMN IF NOT EXISTS rarity text NOT NULL DEFAULT 'Common',
+        ADD COLUMN IF NOT EXISTS tradable boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS marketable boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS repairable boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
       CREATE INDEX IF NOT EXISTS idx_web_sessions_token_created_at ON web_sessions(token, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL;
@@ -1412,6 +1516,8 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_locked_launch_events_session_id ON locked_launch_events(session_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_account ON integration_access_tokens(account_id, provider, last_seen_at DESC);
       CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user ON integration_access_tokens(provider, provider_user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_webfishing_profiles_provider_user ON webfishing_profiles(provider_user_id, last_synced_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_webfishing_item_definitions_category ON webfishing_item_definitions(category, rarity, item_id);
       CREATE TABLE IF NOT EXISTS active_effects (
         id bigserial PRIMARY KEY,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -2740,7 +2846,11 @@ const ARCADE_CATALOG = [
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
-const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt']);
+const WEBFISHING_ITEM_PREFIX = 'webfishing:';
+const WEBFISHING_ITEM_TYPES = new Set(['webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible']);
+const WEBFISHING_RARITIES = new Set(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
+const webfishingDefinitionCache = new Map();
+const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES]);
 const ECONOMY_INVENTORY_ITEM_IDS = ARCADE_CATALOG
   .filter(item => ECONOMY_ITEM_TYPES.has(item.type) && !DEFAULT_ARCADE_ITEM_IDS.has(item.id))
   .map(item => item.id);
@@ -2749,7 +2859,7 @@ const TRADE_UP_RARITY_TIERS = new Map([
   ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
   ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
 ]);
-const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility']);
+const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility', ...WEBFISHING_ITEM_TYPES]);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
 const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
@@ -3980,8 +4090,79 @@ function cleanAuctionId(value) {
   return /^[0-9a-fA-F-]{36}$/.test(id) ? id : null;
 }
 
+function isWebfishingItemId(itemId) {
+  return String(itemId || '').startsWith(WEBFISHING_ITEM_PREFIX);
+}
+
+function cleanWebfishingKey(value, fallback = 'item') {
+  const key = String(value || fallback)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.:-]/g, '_')
+    .replace(/_+/g, '_')
+    .slice(0, 80);
+  return key || fallback;
+}
+
+function webfishingTitle(value) {
+  return String(value || '')
+    .replace(/^webfishing:/, '')
+    .replace(/[_:-]+/g, ' ')
+    .replace(/\b\w/g, letter => letter.toUpperCase())
+    .trim() || 'WEBFISHING Item';
+}
+
+function normalizeWebfishingCategory(value) {
+  const raw = cleanWebfishingKey(value, 'cosmetic');
+  if (['tool', 'tools', 'rod', 'bait', 'fish', 'collectible', 'repair'].includes(raw)) {
+    if (raw === 'tools' || raw === 'rod') return 'tool';
+    if (raw === 'repair') return 'tool';
+    return raw;
+  }
+  return 'cosmetic';
+}
+
+function webfishingTypeForCategory(category) {
+  return {
+    cosmetic: 'webfishing_cosmetic',
+    tool: 'webfishing_tool',
+    bait: 'webfishing_bait',
+    fish: 'webfishing_fish',
+    collectible: 'webfishing_collectible'
+  }[normalizeWebfishingCategory(category)] || 'webfishing_cosmetic';
+}
+
+function normalizeWebfishingRarity(value) {
+  const rarity = webfishingTitle(value || 'Common').replace(/\s+/g, '');
+  return WEBFISHING_RARITIES.has(rarity) ? rarity : 'Common';
+}
+
+function makeWebfishingItemId(category, key) {
+  return `${WEBFISHING_ITEM_PREFIX}${normalizeWebfishingCategory(category)}:${cleanWebfishingKey(key)}`;
+}
+
+function webfishingVirtualItem(itemId) {
+  const cleanId = cleanItemId(itemId);
+  if (!cleanId || !isWebfishingItemId(cleanId)) return null;
+  const cached = webfishingDefinitionCache.get(cleanId);
+  if (cached) return { ...cached };
+  const [, category = 'cosmetic', ...keyParts] = cleanId.split(':');
+  const key = keyParts.join(':') || 'item';
+  return {
+    id: cleanId,
+    name: webfishingTitle(key),
+    type: webfishingTypeForCategory(category),
+    rarity: 'Common',
+    price: 0,
+    tradable: true,
+    marketable: true,
+    webfishing: true
+  };
+}
+
 function getArcadeItem(itemId) {
-  return ARCADE_CATALOG_BY_ID.get(cleanItemId(itemId));
+  const cleanId = cleanItemId(itemId);
+  return ARCADE_CATALOG_BY_ID.get(cleanId) || webfishingVirtualItem(cleanId);
 }
 
 function isEconomyInventoryItem(itemId) {
@@ -4001,12 +4182,12 @@ function repairCostForWear(item = {}, wearFloat = 1) {
 }
 
 async function purgeExpiredBrokenInventory(db = pool) {
-  if (!dbConnected || !ECONOMY_INVENTORY_ITEM_IDS.length) return 0;
+  if (!dbConnected) return 0;
   const result = await db.query(
     `DELETE FROM user_inventory
      WHERE status = 'active'
        AND quantity > 0
-       AND item_id = ANY($1::text[])
+       AND (item_id = ANY($1::text[]) OR item_id LIKE 'webfishing:%')
        AND wear_class = 'wear'
        AND item_quality IN ('standard', 'haunted_standard')
        AND wear_float >= 1
@@ -6956,6 +7137,38 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
     res.json({ success: true, count: parseInt(count) || 0 });
   } catch (err) {
     res.status(500).json({ error: 'Failed to refresh B1 count' });
+  }
+});
+
+app.get('/api/me/webfishing/profile', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    res.json(await webfishingProfilePayload(req.steamId));
+  } catch (err) {
+    console.error('/api/me/webfishing/profile failed:', err.message);
+    res.status(500).json({ error: 'Could not load WEBFISHING profile' });
+  }
+});
+
+app.patch('/api/me/webfishing/profile', requireUser, async (req, res) => {
+  setNoStore(res);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const steamIdentity = await getLinkedSteamId(req.steamId);
+    const integration = {
+      accountId: req.steamId,
+      providerUserId: isValidSteamId(steamIdentity) ? steamIdentity : req.steamId
+    };
+    await ensureWebfishingProfile(client, integration, { create: true, metadata: { omerta_editor: true } });
+    await saveWebfishingAvatarLoadout(client, integration, req.body || {});
+    await client.query('COMMIT');
+    res.json(await webfishingProfilePayload(req.steamId));
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(400).json({ error: err.message || 'Could not save WEBFISHING profile' });
+  } finally {
+    client.release();
   }
 });
 
@@ -10722,10 +10935,10 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
   const fromItems = normalizeTradeItems(req.body.fromItems || [{ itemId: req.body.offerItemId, instanceId: req.body.offerInstanceId, qty: 1 }]);
   const toItems = normalizeTradeItems(req.body.toItems || (req.body.requestItemId ? [{ itemId: req.body.requestItemId, qty: 1 }] : []));
   if (!isValidPlayerId(toUser) || toUser === req.steamId) return res.status(400).json({ error: 'Invalid trade recipient' });
-  if (fromItems.length !== 1 || fromItems[0].qty !== 1) return res.status(400).json({ error: 'Choose one Arcade item to offer' });
+  if (fromItems.length !== 1 || fromItems[0].qty !== 1) return res.status(400).json({ error: 'Choose one tradeable item to offer' });
   if (toItems.length > 1 || (toItems[0] && toItems[0].qty !== 1)) return res.status(400).json({ error: 'Choose at most one requested item' });
   if (!isTradeableArcadeItem(fromItems[0].itemId) || (toItems[0] && !isTradeableArcadeItem(toItems[0].itemId))) {
-    return res.status(400).json({ error: 'That Arcade item cannot be traded' });
+    return res.status(400).json({ error: 'That item cannot be traded' });
   }
 
   const client = await pool.connect();
@@ -13181,6 +13394,334 @@ function webfishingReason(value, fallback) {
     .slice(0, 120) || fallback;
 }
 
+function webfishingMoneyAmount(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.ceil(amount);
+}
+
+function cleanWebfishingProfileSlot(value) {
+  return String(value || 'slot_0')
+    .trim()
+    .replace(/[^a-zA-Z0-9_.:-]/g, '_')
+    .slice(0, 64) || 'slot_0';
+}
+
+const WEBFISHING_PROFILE_FLAGS = Object.freeze({
+  import_allowed: false,
+  save_sync: false,
+  delete_local_save: true,
+  skip_tutorial: true,
+  restrict_servers: true,
+  requires_resupply_locker: true
+});
+
+const WEBFISHING_AVATAR_SLOTS = new Set([
+  'body',
+  'fur',
+  'face',
+  'hair',
+  'hat',
+  'shirt',
+  'pants',
+  'accessory',
+  'back',
+  'rod',
+  'bait',
+  'title'
+]);
+
+const WEBFISHING_DEFAULT_SERVER_POLICY = Object.freeze({
+  require_illicit_profile: true,
+  require_resupply_locker: true,
+  block_external_economy: true
+});
+
+function isPlainJsonObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function cloneJsonObject(value) {
+  if (!isPlainJsonObject(value)) return {};
+  return JSON.parse(JSON.stringify(value));
+}
+
+function webfishingProfileContract(profile = null, balancePayload = null) {
+  const serverPolicy = {
+    ...WEBFISHING_DEFAULT_SERVER_POLICY,
+    ...(isPlainJsonObject(profile?.server_policy) ? profile.server_policy : {})
+  };
+  return {
+    ...WEBFISHING_PROFILE_FLAGS,
+    initialized: Boolean(profile),
+    profile_slot: profile?.profile_slot || 'slot_0',
+    status: profile?.status || 'needs_illicit_profile',
+    avatar_loadout: isPlainJsonObject(profile?.avatar_loadout) ? profile.avatar_loadout : {},
+    server_policy: serverPolicy,
+    webfishing_money: balancePayload?.webfishing_money ?? null,
+    crabcoin_balance: balancePayload?.crabcoin_balance ?? null
+  };
+}
+
+function normalizeWebfishingAvatarLoadout(raw = {}) {
+  const input = isPlainJsonObject(raw?.avatar_loadout) ? raw.avatar_loadout
+    : isPlainJsonObject(raw?.loadout) ? raw.loadout
+      : isPlainJsonObject(raw) ? raw
+        : {};
+  const out = {};
+  for (const [slotKey, value] of Object.entries(input)) {
+    const slot = String(slotKey || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 32);
+    if (!WEBFISHING_AVATAR_SLOTS.has(slot)) continue;
+    if (value === null || value === false || value === '') {
+      out[slot] = null;
+      continue;
+    }
+    const rawValue = isPlainJsonObject(value) ? value : { item_id: value };
+    const itemId = cleanItemId(rawValue.item_id || rawValue.itemId || rawValue.id);
+    if (!itemId || !isWebfishingItemId(itemId)) continue;
+    const instanceId = rawValue.instance_id || rawValue.instanceId ? cleanAuctionId(rawValue.instance_id || rawValue.instanceId) : null;
+    out[slot] = {
+      item_id: itemId,
+      instance_id: instanceId || null
+    };
+  }
+  return out;
+}
+
+async function assertWebfishingLoadoutOwned(client, accountId, loadout) {
+  const selections = Object.entries(loadout)
+    .filter(([, value]) => value && value.item_id);
+  if (!selections.length) return {};
+  const itemIds = [...new Set(selections.map(([, value]) => value.item_id))];
+  const instanceIds = [...new Set(selections.map(([, value]) => value.instance_id).filter(Boolean))];
+  const owned = await client.query(
+    `SELECT item_id, instance_id, quantity, status
+     FROM user_inventory
+     WHERE steam_id = $1
+       AND item_id = ANY($2::text[])
+       AND quantity > 0
+       AND status IN ('active', 'trade_locked')`,
+    [accountId, itemIds]
+  );
+  const ownedByItem = new Set(owned.rows.map(row => row.item_id));
+  const ownedByInstance = new Set(owned.rows.map(row => String(row.instance_id)).filter(Boolean));
+  for (const [slot, value] of selections) {
+    if (value.instance_id && !ownedByInstance.has(String(value.instance_id))) {
+      throw new Error(`WEBFISHING ${slot} item is not in your inventory`);
+    }
+    if (!value.instance_id && !ownedByItem.has(value.item_id)) {
+      throw new Error(`WEBFISHING ${slot} item is not in your inventory`);
+    }
+  }
+  return loadout;
+}
+
+function normalizeWebfishingItemDefinition(entry = {}) {
+  const category = normalizeWebfishingCategory(entry.category || entry.type || 'cosmetic');
+  const key = cleanWebfishingKey(entry.key || entry.item_key || entry.id || entry.itemId || entry.item_id);
+  const explicitId = cleanItemId(entry.item_id || entry.itemId);
+  const itemId = explicitId && isWebfishingItemId(explicitId)
+    ? explicitId
+    : makeWebfishingItemId(category, key || explicitId);
+  if (!isWebfishingItemId(itemId)) throw new Error('WEBFISHING item ids must use the webfishing namespace');
+  const rarity = normalizeWebfishingRarity(entry.rarity || entry.tier || 'Common');
+  const definition = {
+    id: itemId,
+    name: String(entry.name || webfishingTitle(key)).replace(/\s+/g, ' ').trim().slice(0, 120) || webfishingTitle(key),
+    category,
+    type: webfishingTypeForCategory(category),
+    rarity,
+    tradable: entry.tradable !== false,
+    marketable: entry.marketable !== false,
+    repairable: entry.repairable !== false,
+    properties: isPlainJsonObject(entry.properties) ? cloneJsonObject(entry.properties) : {}
+  };
+  definition.properties.webfishing_key = key;
+  return definition;
+}
+
+async function upsertWebfishingDefinition(client, entry = {}) {
+  const definition = normalizeWebfishingItemDefinition(entry);
+  await client.query(
+    `INSERT INTO webfishing_item_definitions (
+       item_id, name, category, rarity, tradable, marketable, repairable, properties, updated_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, NOW())
+     ON CONFLICT (item_id) DO UPDATE
+     SET name = EXCLUDED.name,
+         category = EXCLUDED.category,
+         rarity = EXCLUDED.rarity,
+         tradable = EXCLUDED.tradable,
+         marketable = EXCLUDED.marketable,
+         repairable = EXCLUDED.repairable,
+         properties = webfishing_item_definitions.properties || EXCLUDED.properties,
+         updated_at = NOW()`,
+    [
+      definition.id,
+      definition.name,
+      definition.category,
+      definition.rarity,
+      definition.tradable,
+      definition.marketable,
+      definition.repairable,
+      JSON.stringify(definition.properties)
+    ]
+  );
+  webfishingDefinitionCache.set(definition.id, {
+    id: definition.id,
+    name: definition.name,
+    type: definition.type,
+    rarity: definition.rarity,
+    price: 0,
+    tradable: definition.tradable,
+    marketable: definition.marketable,
+    repairable: definition.repairable,
+    webfishing: true
+  });
+  return definition;
+}
+
+async function ensureWebfishingProfile(client, integration, options = {}) {
+  const profileSlot = cleanWebfishingProfileSlot(options.profileSlot || options.profile_slot || options.saveSlot || options.save_slot || 'slot_0');
+  const metadata = {
+    import_allowed: false,
+    save_sync: false,
+    delete_local_save: true,
+    skip_tutorial: true,
+    ...(isPlainJsonObject(options.metadata) ? cloneJsonObject(options.metadata) : {})
+  };
+  const existing = await client.query(
+    `SELECT account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+            tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at
+     FROM webfishing_profiles
+     WHERE account_id = $1
+     LIMIT 1
+     FOR UPDATE`,
+    [integration.accountId]
+  );
+  if (existing.rows.length) {
+    const updated = await client.query(
+      `UPDATE webfishing_profiles
+       SET provider_user_id = $2,
+           profile_slot = COALESCE(NULLIF($3, ''), profile_slot),
+           server_policy = server_policy || $5::jsonb,
+           tutorial_skipped = true,
+           local_save_deleted_at = CASE WHEN $6::boolean THEN NOW() ELSE local_save_deleted_at END,
+           metadata = metadata || $4::jsonb,
+           last_synced_at = NOW()
+       WHERE account_id = $1
+       RETURNING account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+                 tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at`,
+      [
+        integration.accountId,
+        integration.providerUserId,
+        profileSlot,
+        JSON.stringify(metadata),
+        JSON.stringify(WEBFISHING_DEFAULT_SERVER_POLICY),
+        options.localSaveDeleted === true
+      ]
+    );
+    return { ...updated.rows[0], exists: true, created: false };
+  }
+  if (options.create !== true) {
+    const err = new Error('Initialize the Illicit WEBFISHING profile before syncing inventory');
+    err.statusCode = 409;
+    throw err;
+  }
+  const created = await client.query(
+    `INSERT INTO webfishing_profiles (
+       account_id, provider_user_id, profile_slot, avatar_loadout, server_policy,
+       tutorial_skipped, local_save_deleted_at, metadata
+     )
+     VALUES ($1, $2, $3, '{}'::jsonb, $4::jsonb, true, NOW(), $5::jsonb)
+     RETURNING account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+               tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at`,
+    [
+      integration.accountId,
+      integration.providerUserId,
+      profileSlot,
+      JSON.stringify(WEBFISHING_DEFAULT_SERVER_POLICY),
+      JSON.stringify(metadata)
+    ]
+  );
+  return { ...created.rows[0], exists: false, created: true };
+}
+
+function webfishingInventoryRow(row = {}) {
+  const state = inventoryState(row);
+  const item = getArcadeItem(row.item_id);
+  return {
+    item_id: row.item_id,
+    instance_id: row.instance_id,
+    quantity: Number(row.quantity) || 0,
+    status: row.status || 'active',
+    source: row.source || '',
+    name: item?.name || webfishingTitle(row.item_id),
+    type: item?.type || 'webfishing_cosmetic',
+    rarity: item?.rarity || 'Common',
+    tradable: item?.tradable !== false,
+    marketable: item?.marketable !== false,
+    repairable: item?.repairable !== false,
+    wear_float: state.wearFloat,
+    acquisition_float: state.acquisitionFloat,
+    wear_class: state.wearClass,
+    repair_count: state.repairCount,
+    item_quality: state.quality,
+    paint_index: state.paintIndex,
+    paint_seed: state.paintSeed,
+    acquisition_season: state.acquisitionSeason,
+    acquired_at: state.acquiredAt,
+    broken_at: state.brokenAt
+  };
+}
+
+async function webfishingInventoryPayload(accountId, client = pool) {
+  const definitions = await client.query(
+    `SELECT item_id, name, category, rarity, tradable, marketable, repairable, properties
+     FROM webfishing_item_definitions
+     ORDER BY category, rarity, name`
+  );
+  for (const row of definitions.rows) {
+    const definition = normalizeWebfishingItemDefinition({
+      item_id: row.item_id,
+      name: row.name,
+      category: row.category,
+      rarity: row.rarity,
+      tradable: row.tradable,
+      marketable: row.marketable,
+      repairable: row.repairable,
+      properties: row.properties || {}
+    });
+    webfishingDefinitionCache.set(row.item_id, {
+      id: definition.id,
+      name: definition.name,
+      type: definition.type,
+      rarity: definition.rarity,
+      price: 0,
+      tradable: definition.tradable,
+      marketable: definition.marketable,
+      repairable: definition.repairable,
+      webfishing: true
+    });
+  }
+  const inventory = await client.query(
+    `SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
+            wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season,
+            acquired_at, updated_at, broken_at
+     FROM user_inventory
+     WHERE steam_id = $1
+       AND item_id LIKE 'webfishing:%'
+       AND quantity > 0
+       AND status IN ('active', 'trade_locked')
+     ORDER BY acquired_at DESC`,
+    [accountId]
+  );
+  return {
+    definitions: definitions.rows,
+    inventory: inventory.rows.map(webfishingInventoryRow)
+  };
+}
+
 async function webfishingBalancePayload(accountId, client = pool) {
   const result = await client.query(
     `SELECT steam_id, uid, username, balance, b1_count, updated_at
@@ -13192,16 +13733,80 @@ async function webfishingBalancePayload(accountId, client = pool) {
   );
   const row = result.rows[0];
   if (!row) return null;
+  const balance = Number(row.balance) || 0;
+  const webfishingMoney = webfishingMoneyAmount(balance);
   return {
     success: true,
     steam_id: row.steam_id,
     account_id: row.steam_id,
     uid: row.uid,
     username: row.username,
-    balance: Number(row.balance) || 0,
+    balance,
+    crabcoin_balance: balance,
+    webfishing_money: webfishingMoney,
+    money: webfishingMoney,
     b1_count: Number(row.b1_count) || 0,
     updated_at: row.updated_at
   };
+}
+
+async function webfishingProfilePayload(accountId, client = pool) {
+  const profileResult = await client.query(
+    `SELECT account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+            tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at
+     FROM webfishing_profiles
+     WHERE account_id = $1
+     LIMIT 1`,
+    [accountId]
+  );
+  const inventoryPayload = await webfishingInventoryPayload(accountId, client);
+  const balancePayload = await webfishingBalancePayload(accountId, client);
+  const profile = profileResult.rows[0] || null;
+  return {
+    success: true,
+    ...webfishingProfileContract(profile, balancePayload),
+    profile,
+    initialized: Boolean(profile),
+    definitions: inventoryPayload.definitions,
+    inventory: inventoryPayload.inventory
+  };
+}
+
+async function saveWebfishingAvatarLoadout(client, integration, rawLoadout) {
+  const loadout = normalizeWebfishingAvatarLoadout(rawLoadout);
+  await ensureWebfishingProfile(client, integration, { create: false });
+  await assertWebfishingLoadoutOwned(client, integration.accountId, loadout);
+  const current = await client.query(
+    `SELECT avatar_loadout
+     FROM webfishing_profiles
+     WHERE account_id = $1
+     LIMIT 1
+     FOR UPDATE`,
+    [integration.accountId]
+  );
+  const merged = {
+    ...(isPlainJsonObject(current.rows[0]?.avatar_loadout) ? current.rows[0].avatar_loadout : {})
+  };
+  for (const [slot, value] of Object.entries(loadout)) {
+    if (value === null) delete merged[slot];
+    else merged[slot] = value;
+  }
+  const updated = await client.query(
+    `UPDATE webfishing_profiles
+     SET avatar_loadout = $2::jsonb,
+         metadata = metadata || $3::jsonb,
+         tutorial_skipped = true,
+         last_synced_at = NOW()
+     WHERE account_id = $1
+     RETURNING account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+               tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at`,
+    [
+      integration.accountId,
+      JSON.stringify(merged),
+      JSON.stringify({ avatar_updated_at: new Date().toISOString() })
+    ]
+  );
+  return updated.rows[0];
 }
 
 app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
@@ -13218,26 +13823,45 @@ app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
     const steamProfile = await fetchSteamProfileSummary(ticket.steamId);
     await client.query('BEGIN');
     const account = await ensureWebfishingSteamAccount(client, ticket.steamId, steamProfile);
+    const webfishingProfile = await ensureWebfishingProfile(client, {
+      accountId: account.steam_id,
+      providerUserId: ticket.steamId
+    }, {
+      create: true,
+      localSaveDeleted: req.body?.local_save_deleted === true || req.body?.localSaveDeleted === true,
+      metadata: {
+        steam_auth: true,
+        client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60)
+      }
+    });
     const issued = await issueIntegrationAccessToken(client, 'webfishing', ticket.steamId, account.steam_id, {
       deviceId: req.body?.device_id || req.body?.deviceId,
       displayName: req.body?.display_name || req.body?.displayName || 'WEBFISHING',
-      scopes: ['balance:read', 'balance:add:webfishing', 'balance:deduct:webfishing'],
+      scopes: ['balance:read', 'balance:add:webfishing', 'balance:deduct:webfishing', 'profile:webfishing', 'inventory:webfishing', 'server:webfishing'],
       metadata: {
         steam_app_id: WEBFISHING_STEAM_APP_ID_VALUE,
         owner_steam_id: ticket.ownerSteamId || ticket.steamId
       }
     });
     await client.query('COMMIT');
+    const balancePayload = {
+      crabcoin_balance: Number(account.balance) || 0,
+      webfishing_money: webfishingMoneyAmount(account.balance)
+    };
     res.json({
       success: true,
+      ...webfishingProfileContract(webfishingProfile, balancePayload),
       token_type: 'Bearer',
       access_token: issued.token,
       expires_at: issued.expiresAt,
+      profile: webfishingProfile,
       account: {
         steam_id: account.steam_id,
         uid: account.uid,
         username: account.username,
         balance: Number(account.balance) || 0,
+        crabcoin_balance: Number(account.balance) || 0,
+        webfishing_money: webfishingMoneyAmount(account.balance),
         b1_count: Number(account.b1_count) || 0,
         created: account.created === true
       },
@@ -13264,6 +13888,336 @@ app.get('/api/integrations/webfishing/balance', requireWebfishingToken, async (r
   } catch (err) {
     console.error('WEBFISHING balance failed:', err.message);
     res.status(500).json({ error: 'Could not read WEBFISHING balance' });
+  }
+});
+
+app.get('/api/integrations/webfishing/profile', requireWebfishingToken, async (req, res) => {
+  try {
+    const balance = await webfishingBalancePayload(req.integration.accountId);
+    const profile = await pool.query(
+      `SELECT account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
+              tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at
+       FROM webfishing_profiles
+       WHERE account_id = $1
+       LIMIT 1`,
+      [req.integration.accountId]
+    );
+    const row = profile.rows[0] || null;
+    res.json({
+      success: true,
+      ...webfishingProfileContract(row, balance),
+      profile: row,
+      initialized: Boolean(row),
+      message: row
+        ? 'Using Illicit WEBFISHING profile.'
+        : 'Initialize an Illicit WEBFISHING profile before joining Resupply Locker servers.'
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load WEBFISHING profile' });
+  }
+});
+
+app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const profile = await ensureWebfishingProfile(client, req.integration, {
+      create: true,
+      profileSlot: req.body?.profile_slot || req.body?.profileSlot || req.body?.save_slot || req.body?.saveSlot || 'slot_0',
+      localSaveDeleted: req.body?.local_save_deleted === true || req.body?.localSaveDeleted === true,
+      metadata: {
+        client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60),
+        gdweave: req.body?.gdweave === true,
+        lure: req.body?.lure === true
+      }
+    });
+    const balance = await webfishingBalancePayload(req.integration.accountId, client);
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      ...webfishingProfileContract(profile, balance),
+      profile,
+      reset_local_profile: true,
+      message: profile.created
+        ? 'Created a distinct Illicit WEBFISHING profile. Local saves must be deleted before play.'
+        : 'Using existing Illicit WEBFISHING profile.'
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.statusCode || 500).json({ error: err.message || 'Could not initialize WEBFISHING profile' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/webfishing/save', requireWebfishingToken, async (req, res) => {
+  res.status(410).json({
+    error: 'WEBFISHING save mirroring has been removed. Delete local save data and use the Illicit WEBFISHING profile.',
+    ...WEBFISHING_PROFILE_FLAGS
+  });
+});
+
+app.post('/api/integrations/webfishing/save', requireWebfishingToken, async (req, res) => {
+  res.status(410).json({
+    error: 'WEBFISHING save mirroring has been removed. Delete local save data and use the Illicit WEBFISHING profile.',
+    ...WEBFISHING_PROFILE_FLAGS
+  });
+});
+
+app.get('/api/integrations/webfishing/inventory', requireWebfishingToken, async (req, res) => {
+  try {
+    res.json(await webfishingProfilePayload(req.integration.accountId));
+  } catch (err) {
+    console.error('WEBFISHING inventory failed:', err.message);
+    res.status(500).json({ error: 'Could not load WEBFISHING inventory' });
+  }
+});
+
+app.get('/api/integrations/webfishing/avatar', requireWebfishingToken, async (req, res) => {
+  try {
+    res.json(await webfishingProfilePayload(req.integration.accountId));
+  } catch (err) {
+    console.error('WEBFISHING avatar load failed:', err.message);
+    res.status(500).json({ error: 'Could not load WEBFISHING avatar' });
+  }
+});
+
+app.patch('/api/integrations/webfishing/avatar', requireWebfishingToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const profile = await saveWebfishingAvatarLoadout(client, req.integration, req.body || {});
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      ...webfishingProfileContract(profile),
+      profile,
+      inventory: (await webfishingInventoryPayload(req.integration.accountId)).inventory
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(400).json({ error: err.message || 'Could not save WEBFISHING avatar' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/server/check', requireWebfishingToken, async (req, res) => {
+  const rawPlayers = Array.isArray(req.body?.steam_ids || req.body?.steamIds || req.body?.players)
+    ? (req.body.steam_ids || req.body.steamIds || req.body.players)
+    : [];
+  const requestedIds = rawPlayers
+    .map(player => (typeof player === 'object' ? player.steam_id || player.steamId || player.id : player))
+    .map(value => String(value || '').trim())
+    .filter(Boolean)
+    .slice(0, 64);
+  const uniqueIds = [...new Set([req.integration.providerUserId, ...requestedIds].filter(isValidSteamId))];
+  if (!uniqueIds.length) {
+    return res.status(400).json({ error: 'WEBFISHING server check needs Steam profile ids' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT ai.provider_user_id AS steam_id,
+              p.steam_id AS account_id,
+              p.deleted_at,
+              wp.account_id AS webfishing_account_id
+       FROM auth_identities ai
+       JOIN players p ON p.steam_id = ai.account_id
+       LEFT JOIN webfishing_profiles wp ON wp.account_id = p.steam_id
+       WHERE ai.provider = 'steam'
+         AND ai.provider_user_id = ANY($1::text[])`,
+      [uniqueIds]
+    );
+    const bySteam = new Map(result.rows.map(row => [row.steam_id, row]));
+    const players = uniqueIds.map(steamId => {
+      const row = bySteam.get(steamId);
+      const allowed = Boolean(row?.account_id && !row?.deleted_at && row?.webfishing_account_id);
+      return {
+        steam_id: steamId,
+        account_id: row?.account_id || null,
+        allowed,
+        reason: allowed ? 'resupply_locker_ready' : 'missing_illicit_webfishing_profile'
+      };
+    });
+    const allowed = players.every(player => player.allowed);
+    res.status(allowed ? 200 : 403).json({
+      success: allowed,
+      allowed,
+      ...WEBFISHING_PROFILE_FLAGS,
+      server_policy: WEBFISHING_DEFAULT_SERVER_POLICY,
+      players
+    });
+  } catch (err) {
+    console.error('WEBFISHING server check failed:', err.message);
+    res.status(500).json({ error: 'Could not check WEBFISHING server membership' });
+  }
+});
+
+app.post('/api/integrations/webfishing/definitions', requireWebfishingToken, async (req, res) => {
+  const entries = Array.isArray(req.body?.definitions) ? req.body.definitions : [req.body || {}];
+  if (!entries.length || entries.length > 200) return res.status(400).json({ error: 'Send 1-200 WEBFISHING item definitions' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, { create: false });
+    const definitions = [];
+    for (const entry of entries) definitions.push(await upsertWebfishingDefinition(client, entry));
+    await client.query('COMMIT');
+    res.json({ success: true, definitions });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.statusCode || 400).json({ error: err.message || 'Could not sync WEBFISHING definitions' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/items/grant', requireWebfishingToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, { create: false });
+    const definition = await upsertWebfishingDefinition(client, req.body?.definition || req.body || {});
+    const quantity = Math.max(1, Math.min(25, Math.floor(Number(req.body?.quantity || 1))));
+    const granted = await grantInventoryItem(client, req.integration.accountId, definition.id, quantity, webfishingReason(req.body?.source, 'webfishing_item_grant'), {
+      quality: 'standard',
+      wearFloat: 0,
+      acquisitionFloat: 0,
+      acquisitionSeason: 'WEBFISHING',
+      wearClass: definition.repairable === false ? 'none' : 'wear'
+    });
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.integration.accountId);
+    invalidatePublicEconomyCache();
+    res.json({ success: true, item: definition, granted });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.statusCode || 400).json({ error: err.message || 'Could not grant WEBFISHING item' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/items/wear', requireWebfishingToken, async (req, res) => {
+  const amount = Math.max(0, Math.min(0.1, Number(req.body?.amount ?? req.body?.wear ?? 0.005)));
+  const itemIds = Array.isArray(req.body?.item_ids || req.body?.itemIds)
+    ? (req.body.item_ids || req.body.itemIds)
+    : [req.body?.item_id || req.body?.itemId].filter(Boolean);
+  if (!amount || !itemIds.length) return res.status(400).json({ error: 'Missing WEBFISHING wear amount or items' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, { create: false });
+    const safeIds = itemIds.map(cleanItemId).filter(itemId => itemId && isWebfishingItemId(itemId)).slice(0, 20);
+    const worn = await applyInventoryWear(client, req.integration.accountId, safeIds, amount);
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.integration.accountId);
+    res.json({ success: true, worn, inventory: (await webfishingInventoryPayload(req.integration.accountId)).inventory });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.statusCode || 400).json({ error: err.message || 'Could not apply WEBFISHING wear' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/items/repair', requireWebfishingToken, async (req, res) => {
+  const itemId = cleanItemId(req.body?.item_id || req.body?.itemId);
+  const instanceId = req.body?.instance_id || req.body?.instanceId ? cleanAuctionId(req.body.instance_id || req.body.instanceId) : null;
+  if (!itemId || !isWebfishingItemId(itemId)) return res.status(400).json({ error: 'Choose a WEBFISHING item to repair' });
+  if ((req.body?.instance_id || req.body?.instanceId) && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, { create: false });
+    await consumeInventoryItem(client, req.integration.accountId, 'repairKit', 'active');
+    const inventory = await client.query(
+      `SELECT id, instance_id, wear_float, wear_class, item_quality, repair_count
+       FROM user_inventory
+       WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
+         AND ($3::uuid IS NULL OR instance_id = $3::uuid)
+       ORDER BY acquired_at ASC
+       LIMIT 1
+       FOR UPDATE`,
+      [req.integration.accountId, itemId, instanceId]
+    );
+    if (!inventory.rows.length) throw new Error('WEBFISHING item not found');
+    const row = inventory.rows[0];
+    if (row.wear_class !== 'wear' || !isStandardWearQuality(row.item_quality)) throw new Error('That item does not use repairs');
+    if ((Number(row.wear_float) || 0) <= 0) throw new Error('That item is already Factory New');
+    const refurbishedFloat = 0.06;
+    await client.query(
+      `UPDATE user_inventory
+       SET wear_float = $2, broken_at = NULL, repair_count = repair_count + 1, updated_at = NOW()
+       WHERE id = $1`,
+      [row.id, refurbishedFloat]
+    );
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.integration.accountId);
+    res.json({
+      success: true,
+      item_id: itemId,
+      instance_id: row.instance_id,
+      wear_float: refurbishedFloat,
+      repair_count: (Number(row.repair_count) || 0) + 1,
+      inventory: (await webfishingInventoryPayload(req.integration.accountId)).inventory
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.statusCode || 400).json({ error: err.message || 'Could not repair WEBFISHING item' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/webfishing/trades', requireWebfishingToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, from_user, to_user, from_items_json, to_items_json, status, created_at, updated_at
+       FROM trade_offers
+       WHERE from_user = $1 OR to_user = $1
+       ORDER BY created_at DESC
+       LIMIT 50`,
+      [req.integration.accountId]
+    );
+    res.json({ success: true, trades: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load WEBFISHING trades' });
+  }
+});
+
+app.post('/api/integrations/webfishing/trades/create', requireWebfishingToken, async (req, res) => {
+  const toUser = String(req.body?.to_user || req.body?.toUser || '').trim();
+  const itemId = cleanItemId(req.body?.item_id || req.body?.itemId);
+  const instanceId = req.body?.instance_id || req.body?.instanceId ? cleanAuctionId(req.body.instance_id || req.body.instanceId) : null;
+  if (!isValidPlayerId(toUser) || toUser === req.integration.accountId) return res.status(400).json({ error: 'Invalid trade recipient' });
+  if (!itemId || !isWebfishingItemId(itemId)) return res.status(400).json({ error: 'Choose a WEBFISHING item to trade' });
+  if ((req.body?.instance_id || req.body?.instanceId) && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, { create: false });
+    const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1', [toUser]);
+    if (!recipient.rows.length) throw new Error('Recipient not found');
+    const moved = await moveInventoryItem(client, req.integration.accountId, itemId, 'active', 'trade_locked', 'webfishing_trade_offer', instanceId);
+    const fromItems = [{ itemId, instanceId: moved.instanceId, qty: 1 }];
+    const trade = await client.query(
+      `INSERT INTO trade_offers (from_user, to_user, from_items_json, to_items_json)
+       VALUES ($1, $2, $3::jsonb, '[]'::jsonb)
+       RETURNING *`,
+      [req.integration.accountId, toUser, JSON.stringify(fromItems)]
+    );
+    await client.query('COMMIT');
+    insertChatMessage(req.integration.accountId, 'WEBFISHING trade offer sent.', pool, {
+      recipientSteamId: toUser,
+      messageKind: 'trade_offer'
+    }).then(message => broadcastChatForMessage('chat_message', message)).catch(() => {});
+    res.json({ success: true, trade: trade.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.message === 'Recipient not found' ? 404 : 400).json({ error: err.message || 'Could not create WEBFISHING trade' });
+  } finally {
+    client.release();
   }
 });
 
@@ -13304,7 +14258,15 @@ app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, amount, reason]);
     await client.query('COMMIT');
     clearPublicProfileCache(accountId);
-    res.json({ success: true, new_balance: newBalance, amount, daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE });
+    res.json({
+      success: true,
+      new_balance: newBalance,
+      balance: newBalance,
+      crabcoin_balance: newBalance,
+      webfishing_money: webfishingMoneyAmount(newBalance),
+      amount,
+      daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE
+    });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('WEBFISHING sell fish failed:', err.message);
@@ -13333,9 +14295,31 @@ app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, a
     const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - amount, ECONOMY_MIN_AMOUNT, 1000000);
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, -amount, reason]);
+    let grantedItem = null;
+    const grantEntry = req.body?.grant_item || req.body?.grantItem || req.body?.definition || null;
+    if (grantEntry && typeof grantEntry === 'object') {
+      await ensureWebfishingProfile(client, req.integration, { create: false });
+      const definition = await upsertWebfishingDefinition(client, grantEntry);
+      const [granted] = await grantInventoryItem(client, accountId, definition.id, 1, 'webfishing_shop_purchase', {
+        quality: 'standard',
+        wearFloat: 0,
+        acquisitionFloat: 0,
+        acquisitionSeason: 'WEBFISHING',
+        wearClass: definition.repairable === false ? 'none' : 'wear'
+      });
+      grantedItem = { definition, instance: granted };
+    }
     await client.query('COMMIT');
     clearPublicProfileCache(accountId);
-    res.json({ success: true, new_balance: newBalance, amount });
+    res.json({
+      success: true,
+      new_balance: newBalance,
+      balance: newBalance,
+      crabcoin_balance: newBalance,
+      webfishing_money: webfishingMoneyAmount(newBalance),
+      amount,
+      granted_item: grantedItem
+    });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });

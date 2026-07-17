@@ -22,10 +22,22 @@ Most trusted server-side integrations use the same private API shape:
 - `POST /api/private/refresh-emotes` for Steam emote syncs
 
 WEBFISHING is different because it is distributed as a public client mod. It
-must not ship `API_SECRET`. It uses Steam-authenticated scoped routes instead:
+must not ship `API_SECRET`. It deletes local save data, uses the Illicit
+WEBFISHING profile as the source of truth, and calls Steam-authenticated scoped
+routes instead:
 
 - `POST /api/integrations/webfishing/steam-auth`
+- `GET /api/integrations/webfishing/profile`
+- `POST /api/integrations/webfishing/profile/init`
 - `GET /api/integrations/webfishing/balance`
+- `GET /api/integrations/webfishing/inventory`
+- `GET /api/integrations/webfishing/avatar`
+- `PATCH /api/integrations/webfishing/avatar`
+- `POST /api/integrations/webfishing/server/check`
+- `POST /api/integrations/webfishing/definitions`
+- `POST /api/integrations/webfishing/items/wear`
+- `POST /api/integrations/webfishing/items/repair`
+- `POST /api/integrations/webfishing/trades/create`
 - `POST /api/integrations/webfishing/sell-fish`
 - `POST /api/integrations/webfishing/shop-purchase`
 

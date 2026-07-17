@@ -4,6 +4,13 @@ var api_url = "https://illicit.up.railway.app"
 var access_token = ""
 var device_id = ""
 var token_path = "user://illicit_webfishing_token.json"
+var known_save_paths = [
+	"user://webfishing_save_slot_0.sav",
+	"user://webfishing_save.sav",
+	"user://save_slot_0.sav",
+	"user://save.sav",
+	"user://player.sav"
+]
 var _request_contexts = {}
 
 func _ready():
@@ -15,11 +22,14 @@ func authorize_with_steam(steam_id, steam_auth_ticket, callback = null, display_
 	if ticket == "":
 		_call_callback(callback, false, {"error": "Missing Steam auth ticket"})
 		return
+	var removed = delete_local_save_data()
 	var payload = {
 		"steam_id": str(steam_id).strip_edges(),
 		"auth_ticket": ticket,
 		"device_id": get_device_id(),
-		"display_name": display_name
+		"display_name": display_name,
+		"local_save_deleted": true,
+		"deleted_save_paths": removed
 	}
 	_json_request("/api/integrations/webfishing/steam-auth", HTTPClient.METHOD_POST, payload, callback, false)
 
@@ -31,6 +41,45 @@ func clear_access_token():
 	access_token = ""
 	save_local_token()
 
+func delete_local_save_data(extra_paths = []):
+	var removed = []
+	var paths = known_save_paths.duplicate()
+	if typeof(extra_paths) == TYPE_ARRAY:
+		for path in extra_paths:
+			paths.append(str(path))
+	var dir = Directory.new()
+	var seen = {}
+	for raw_path in paths:
+		var path = str(raw_path).strip_edges()
+		if path == "" or seen.has(path):
+			continue
+		seen[path] = true
+		var file = File.new()
+		if file.file_exists(path):
+			var err = dir.remove(path)
+			if err == OK:
+				removed.append(path)
+	return removed
+
+func init_illicit_profile(callback = null, profile_slot = "slot_0", local_save_deleted = true):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/profile/init", HTTPClient.METHOD_POST, {
+		"profile_slot": str(profile_slot),
+		"local_save_deleted": local_save_deleted == true,
+		"lure": true
+	}, callback, true)
+
+func force_illicit_profile(callback = null, profile_slot = "slot_0", extra_save_paths = []):
+	var removed = delete_local_save_data(extra_save_paths)
+	init_illicit_profile(callback, profile_slot, true)
+	return removed
+
+func get_illicit_profile(callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/profile", HTTPClient.METHOD_GET, {}, callback, true)
+
 func get_balance(callback):
 	if not _has_token(callback):
 		return
@@ -41,8 +90,78 @@ func mirror_balance(set_local_money, callback = null):
 		return
 	_json_request("/api/integrations/webfishing/balance", HTTPClient.METHOD_GET, {}, callback, true, {
 		"set_local_money": set_local_money,
-		"balance_key": "balance"
+		"balance_key": "webfishing_money"
 	})
+
+func get_webfishing_inventory(callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/inventory", HTTPClient.METHOD_GET, {}, callback, true)
+
+func get_webfishing_avatar(callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/avatar", HTTPClient.METHOD_GET, {}, callback, true)
+
+func set_webfishing_avatar(avatar_loadout, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/avatar", HTTPClient.METHOD_PATCH, {
+		"avatar_loadout": avatar_loadout if typeof(avatar_loadout) == TYPE_DICTIONARY else {}
+	}, callback, true)
+
+func check_resupply_server(steam_ids, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/server/check", HTTPClient.METHOD_POST, {
+		"steam_ids": steam_ids if typeof(steam_ids) == TYPE_ARRAY else [steam_ids]
+	}, callback, true)
+
+func sync_webfishing_definitions(definitions, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/definitions", HTTPClient.METHOD_POST, {
+		"definitions": definitions if typeof(definitions) == TYPE_ARRAY else [definitions]
+	}, callback, true)
+
+func grant_webfishing_item(definition, quantity = 1, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/items/grant", HTTPClient.METHOD_POST, {
+		"definition": definition,
+		"quantity": int(quantity),
+		"source": "webfishing_item_grant"
+	}, callback, true)
+
+func wear_webfishing_items(item_ids, amount = 0.005, callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/items/wear", HTTPClient.METHOD_POST, {
+		"item_ids": item_ids if typeof(item_ids) == TYPE_ARRAY else [item_ids],
+		"amount": float(amount)
+	}, callback, true)
+
+func repair_webfishing_item(item_id, instance_id = "", callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/items/repair", HTTPClient.METHOD_POST, {
+		"item_id": str(item_id),
+		"instance_id": str(instance_id)
+	}, callback, true)
+
+func create_webfishing_trade(to_user, item_id, instance_id = "", callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/trades/create", HTTPClient.METHOD_POST, {
+		"to_user": str(to_user),
+		"item_id": str(item_id),
+		"instance_id": str(instance_id)
+	}, callback, true)
+
+func get_webfishing_trades(callback = null):
+	if not _has_token(callback):
+		return
+	_json_request("/api/integrations/webfishing/trades", HTTPClient.METHOD_GET, {}, callback, true)
 
 func sell_fish(sale_amount, set_local_money = null, callback = null):
 	if not _has_token(callback):
@@ -52,19 +171,22 @@ func sell_fish(sale_amount, set_local_money = null, callback = null):
 		"reason": "webfishing_sell_fish"
 	}, callback, true, {
 		"set_local_money": set_local_money,
-		"balance_key": "new_balance"
+		"balance_key": "webfishing_money"
 	})
 
-func buy_shop_item(cost, item_key = "item", set_local_money = null, callback = null):
+func buy_shop_item(cost, item_key = "item", set_local_money = null, callback = null, grant_definition = null):
 	if not _has_token(callback):
 		return
-	_json_request("/api/integrations/webfishing/shop-purchase", HTTPClient.METHOD_POST, {
+	var payload = {
 		"amount": float(cost),
 		"item_key": str(item_key),
 		"reason": "webfishing_shop_purchase:" + str(item_key)
-	}, callback, true, {
+	}
+	if grant_definition != null and typeof(grant_definition) == TYPE_DICTIONARY:
+		payload["grant_item"] = grant_definition
+	_json_request("/api/integrations/webfishing/shop-purchase", HTTPClient.METHOD_POST, payload, callback, true, {
 		"set_local_money": set_local_money,
-		"balance_key": "new_balance"
+		"balance_key": "webfishing_money"
 	})
 
 func revoke(callback = null):
