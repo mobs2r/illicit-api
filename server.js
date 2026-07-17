@@ -13554,19 +13554,40 @@ const WEBFISHING_PROFILE_FLAGS = Object.freeze({
   requires_resupply_locker: true
 });
 
-const WEBFISHING_AVATAR_SLOTS = new Set([
-  'body',
-  'fur',
-  'face',
-  'hair',
-  'hat',
-  'shirt',
-  'pants',
-  'accessory',
-  'back',
-  'rod',
-  'bait',
-  'title'
+const WEBFISHING_APPEARANCE_OPTIONS = Object.freeze({
+  species: Object.freeze(['cat', 'dog']),
+  pattern: Object.freeze(['none', 'collie', 'tux', 'spotted', 'calico']),
+  primary_color: Object.freeze(['white', 'tan', 'brown', 'red', 'maroon', 'grey', 'green', 'blue', 'purple', 'salmon', 'yellow', 'black', 'teal', 'olive', 'orange']),
+  secondary_color: Object.freeze(['white', 'tan', 'brown', 'red', 'maroon', 'grey', 'green', 'blue', 'purple', 'salmon', 'yellow', 'black', 'teal', 'olive', 'orange']),
+  tail: Object.freeze(['none', 'cat', 'dog', 'fluffy', 'short', 'fox'])
+});
+
+const WEBFISHING_DEFAULT_AVATAR_LOADOUT = Object.freeze({
+  species: 'cat',
+  pattern: 'none',
+  primary_color: 'white',
+  secondary_color: 'white',
+  tail: 'cat'
+});
+
+const WEBFISHING_AVATAR_SLOTS = new Set(Object.keys(WEBFISHING_APPEARANCE_OPTIONS));
+
+const WEBFISHING_AVATAR_SLOT_ALIASES = new Map([
+  ['primarycolor', 'primary_color'],
+  ['primary_colour', 'primary_color'],
+  ['primarycolour', 'primary_color'],
+  ['secondarycolor', 'secondary_color'],
+  ['secondary_colour', 'secondary_color'],
+  ['secondarycolour', 'secondary_color'],
+  ['body', 'species'],
+  ['fur', 'primary_color']
+]);
+
+const WEBFISHING_AVATAR_VALUE_ALIASES = new Map([
+  ['gray', 'grey'],
+  ['no_tail', 'none'],
+  ['notail', 'none'],
+  ['tuxedo', 'tux']
 ]);
 
 const WEBFISHING_DEFAULT_SERVER_POLICY = Object.freeze({
@@ -13584,6 +13605,33 @@ function cloneJsonObject(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function normalizeWebfishingAvatarSlot(slotKey) {
+  const raw = String(slotKey || '').trim().toLowerCase();
+  const underscored = raw.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
+  return WEBFISHING_AVATAR_SLOT_ALIASES.get(underscored)
+    || WEBFISHING_AVATAR_SLOT_ALIASES.get(underscored.replace(/_/g, ''))
+    || underscored;
+}
+
+function normalizeWebfishingAvatarValue(slot, rawValue) {
+  const source = isPlainJsonObject(rawValue)
+    ? (rawValue.value ?? rawValue.id ?? rawValue.key ?? rawValue.name)
+    : rawValue;
+  const clean = String(source || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const aliased = WEBFISHING_AVATAR_VALUE_ALIASES.get(clean) || clean;
+  return WEBFISHING_APPEARANCE_OPTIONS[slot]?.includes(aliased) ? aliased : null;
+}
+
+function webfishingAvatarLoadoutForClient(raw = {}) {
+  const normalized = normalizeWebfishingAvatarLoadout(raw);
+  const merged = { ...WEBFISHING_DEFAULT_AVATAR_LOADOUT };
+  for (const [slot, value] of Object.entries(normalized)) {
+    if (value === null) continue;
+    merged[slot] = value;
+  }
+  return merged;
+}
+
 function webfishingProfileContract(profile = null, balancePayload = null) {
   const serverPolicy = {
     ...WEBFISHING_DEFAULT_SERVER_POLICY,
@@ -13594,7 +13642,7 @@ function webfishingProfileContract(profile = null, balancePayload = null) {
     initialized: Boolean(profile),
     profile_slot: profile?.profile_slot || 'slot_0',
     status: profile?.status || 'needs_illicit_profile',
-    avatar_loadout: isPlainJsonObject(profile?.avatar_loadout) ? profile.avatar_loadout : {},
+    avatar_loadout: webfishingAvatarLoadoutForClient(profile?.avatar_loadout),
     server_policy: serverPolicy,
     webfishing_money: balancePayload?.webfishing_money ?? null,
     crabcoin_balance: balancePayload?.crabcoin_balance ?? null
@@ -13608,20 +13656,16 @@ function normalizeWebfishingAvatarLoadout(raw = {}) {
         : {};
   const out = {};
   for (const [slotKey, value] of Object.entries(input)) {
-    const slot = String(slotKey || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 32);
+    const slot = normalizeWebfishingAvatarSlot(slotKey);
     if (!WEBFISHING_AVATAR_SLOTS.has(slot)) continue;
     if (value === null || value === false || value === '') {
       out[slot] = null;
       continue;
     }
-    const rawValue = isPlainJsonObject(value) ? value : { item_id: value };
-    const itemId = cleanItemId(rawValue.item_id || rawValue.itemId || rawValue.id);
-    if (!itemId || !isWebfishingItemId(itemId)) continue;
-    const instanceId = rawValue.instance_id || rawValue.instanceId ? cleanAuctionId(rawValue.instance_id || rawValue.instanceId) : null;
-    out[slot] = {
-      item_id: itemId,
-      instance_id: instanceId || null
-    };
+    const appearanceValue = normalizeWebfishingAvatarValue(slot, value);
+    if (appearanceValue) {
+      out[slot] = appearanceValue;
+    }
   }
   return out;
 }
@@ -14074,9 +14118,7 @@ async function saveWebfishingAvatarLoadout(client, integration, rawLoadout) {
      FOR UPDATE`,
     [integration.accountId]
   );
-  const merged = {
-    ...(isPlainJsonObject(current.rows[0]?.avatar_loadout) ? current.rows[0].avatar_loadout : {})
-  };
+  const merged = normalizeWebfishingAvatarLoadout(current.rows[0]?.avatar_loadout);
   for (const [slot, value] of Object.entries(loadout)) {
     if (value === null) delete merged[slot];
     else merged[slot] = value;
@@ -14191,9 +14233,12 @@ app.get('/api/integrations/webfishing/public-balance/:steamId', async (req, res)
   if (!rateLimit(`wf-public-balance:${req.ip || req.socket.remoteAddress || 'unknown'}:${steamId}`, 30 * 1000, 20)) {
     return res.status(429).json({ error: 'WEBFISHING balance checks are cooling down' });
   }
+  const client = await pool.connect();
   try {
-    const account = await findAccountBySteamProfile(pool, steamId);
+    await client.query('BEGIN');
+    const account = await findAccountBySteamProfile(client, steamId);
     if (!account) {
+      await client.query('ROLLBACK');
       return res.status(404).json({
         success: false,
         linked: false,
@@ -14201,16 +14246,32 @@ app.get('/api/integrations/webfishing/public-balance/:steamId', async (req, res)
         error: 'Steam profile is not linked to an Illicit account yet'
       });
     }
-    const payload = await webfishingBalancePayload(account.steam_id);
-    if (!payload) return res.status(404).json({ success: false, linked: false, steam_id: steamId, error: 'Linked account not found' });
+    await ensureWebfishingProfile(client, {
+      accountId: account.steam_id,
+      providerUserId: steamId
+    }, {
+      create: true,
+      metadata: {
+        public_bridge: true,
+        native_save_preserved: true,
+        override_native_save: true
+      }
+    });
+    await ensureWebfishingDefaultItems(client, account.steam_id);
+    const payload = await webfishingProfilePayload(account.steam_id, client);
+    await client.query('COMMIT');
     res.json({
       ...payload,
       linked: true,
-      provider_user_id: steamId
+      provider_user_id: steamId,
+      steam_profile_id: steamId
     });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('WEBFISHING public balance failed:', err.message);
     res.status(500).json({ error: 'Could not read WEBFISHING balance' });
+  } finally {
+    client.release();
   }
 });
 

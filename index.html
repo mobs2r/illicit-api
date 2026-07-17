@@ -1961,14 +1961,22 @@
     }
 
     .webfishing-slot-icon {
-      width: 22px;
-      height: 22px;
+      align-items: center;
+      width: 24px;
+      height: 24px;
       border: 1px solid #330000;
       border-radius: 6px;
       background: #060606;
-      object-fit: contain;
-      padding: 2px;
+      color: #FFF;
+      display: inline-flex;
       flex: 0 0 auto;
+      font-size: 14px;
+      font-weight: 900;
+      justify-content: center;
+      line-height: 1;
+      overflow: hidden;
+      padding: 0;
+      text-shadow: 0 1px 2px #000;
     }
 
     .webfishing-slot-icon.is-empty {
@@ -1977,6 +1985,41 @@
       color: #FF6666;
       font-size: 12px;
       font-weight: 700;
+    }
+
+    .webfishing-slot-icon.is-color {
+      background: var(--webfishing-choice-color, #FFF);
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.18), inset 0 -9px 0 rgba(0,0,0,0.16);
+    }
+
+    .webfishing-slot-icon.is-color[data-choice="black"] {
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.24), inset 0 -9px 0 rgba(255,255,255,0.08);
+    }
+
+    .webfishing-slot-icon.is-pattern[data-choice="none"] {
+      background: linear-gradient(135deg, #161616 0 46%, #FF5555 48% 52%, #161616 54% 100%);
+    }
+
+    .webfishing-slot-icon.is-pattern[data-choice="collie"] {
+      background: linear-gradient(135deg, #7A4A2A 0 46%, #FFF1D6 47% 70%, #2B1A12 71% 100%);
+    }
+
+    .webfishing-slot-icon.is-pattern[data-choice="tux"] {
+      background: linear-gradient(90deg, #080808 0 36%, #F7F7F0 37% 63%, #080808 64% 100%);
+    }
+
+    .webfishing-slot-icon.is-pattern[data-choice="spotted"] {
+      background:
+        radial-gradient(circle at 28% 32%, #111 0 16%, transparent 17%),
+        radial-gradient(circle at 68% 62%, #111 0 18%, transparent 19%),
+        #F4EADC;
+    }
+
+    .webfishing-slot-icon.is-pattern[data-choice="calico"] {
+      background:
+        radial-gradient(circle at 25% 35%, #2A1A12 0 18%, transparent 19%),
+        radial-gradient(circle at 70% 55%, #D7772A 0 22%, transparent 23%),
+        #FFF3DC;
     }
 
     .webfishing-slot label {
@@ -25492,20 +25535,69 @@
       document.querySelectorAll('.detail-image').forEach(setupSteamImage);
     }
 
-    const WEBFISHING_AVATAR_SLOTS = [
-      ['body', 'Body'],
-      ['fur', 'Fur'],
-      ['face', 'Face'],
-      ['hair', 'Hair'],
-      ['hat', 'Hat'],
-      ['shirt', 'Shirt'],
-      ['pants', 'Pants'],
-      ['accessory', 'Accessory'],
-      ['back', 'Back'],
-      ['rod', 'Rod'],
-      ['bait', 'Bait'],
-      ['title', 'Title']
-    ];
+    const WEBFISHING_CHARACTER_COLORS = [
+      ['white', 'White', '#F5F1E8'],
+      ['tan', 'Tan', '#C99F6A'],
+      ['brown', 'Brown', '#6B3F25'],
+      ['red', 'Red', '#B53A2F'],
+      ['maroon', 'Maroon', '#6B1F2B'],
+      ['grey', 'Grey', '#8A8F91'],
+      ['green', 'Green', '#5F8F53'],
+      ['blue', 'Blue', '#4A78B8'],
+      ['purple', 'Purple', '#7652A8'],
+      ['salmon', 'Salmon', '#F08A78'],
+      ['yellow', 'Yellow', '#E7C84C'],
+      ['black', 'Black', '#161616'],
+      ['teal', 'Teal', '#3B9D95'],
+      ['olive', 'Olive', '#737A3B'],
+      ['orange', 'Orange', '#D9792B']
+    ].map(([value, label, color]) => ({ value, label, color }));
+
+    const WEBFISHING_CHARACTER_OPTIONS = {
+      species: {
+        label: 'Species',
+        defaultValue: 'cat',
+        choices: [
+          { value: 'cat', label: 'Cat', icon: '🐱' },
+          { value: 'dog', label: 'Dog', icon: '🐶' }
+        ]
+      },
+      pattern: {
+        label: 'Pattern',
+        defaultValue: 'none',
+        choices: [
+          { value: 'none', label: 'None', kind: 'pattern' },
+          { value: 'collie', label: 'Collie', kind: 'pattern' },
+          { value: 'tux', label: 'Tux', kind: 'pattern' },
+          { value: 'spotted', label: 'Spotted', kind: 'pattern' },
+          { value: 'calico', label: 'Calico', kind: 'pattern' }
+        ]
+      },
+      primary_color: {
+        label: 'Primary Color',
+        defaultValue: 'white',
+        choices: WEBFISHING_CHARACTER_COLORS
+      },
+      secondary_color: {
+        label: 'Secondary Color',
+        defaultValue: 'white',
+        choices: WEBFISHING_CHARACTER_COLORS
+      },
+      tail: {
+        label: 'Tail',
+        defaultValue: 'cat',
+        choices: [
+          { value: 'none', label: 'None', icon: '–' },
+          { value: 'cat', label: 'Cat', icon: '⌒' },
+          { value: 'dog', label: 'Dog', icon: '∿' },
+          { value: 'fluffy', label: 'Fluffy', icon: '✹' },
+          { value: 'short', label: 'Short', icon: '•' },
+          { value: 'fox', label: 'Fox', icon: '⚑' }
+        ]
+      }
+    };
+
+    const WEBFISHING_AVATAR_SLOTS = Object.entries(WEBFISHING_CHARACTER_OPTIONS).map(([slot, config]) => [slot, config.label]);
     const WEBFISHING_STARTER_ITEM_ID = 'webfishing:tool:simple_fishing_rod';
     const WEBFISHING_WIKI_ASSETS = {
       'webfishing:tool:simple_fishing_rod': { page: 'Tools', file: 'Fishing_rod_simple.png' },
@@ -25605,26 +25697,41 @@
       return choices;
     }
 
-    function webfishingChoiceAllowedForSlot(choice, slot) {
-      if (!choice) return false;
-      if (slot === 'rod') return choice.type === 'webfishing_tool' || /rod/i.test(choice.name);
-      if (slot === 'bait') return choice.type === 'webfishing_bait' || /bait/i.test(choice.name);
-      if (slot === 'title') return choice.type === 'webfishing_collectible' || /title/i.test(choice.name);
-      return choice.type === 'webfishing_cosmetic' || choice.type === 'webfishing_collectible';
+    function webfishingCharacterOption(slot, value) {
+      const config = WEBFISHING_CHARACTER_OPTIONS[slot];
+      if (!config) return null;
+      return config.choices.find(choice => choice.value === value) || config.choices.find(choice => choice.value === config.defaultValue) || config.choices[0] || null;
     }
 
     function selectedWebfishingValue(slot, loadout = {}) {
-      const value = loadout?.[slot];
-      if (!value) return '';
-      return `${value.item_id || value.itemId || ''}||${value.instance_id || value.instanceId || ''}`;
+      const config = WEBFISHING_CHARACTER_OPTIONS[slot];
+      if (!config) return '';
+      const raw = String(loadout?.[slot] || config.defaultValue || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const normalized = raw === 'gray' ? 'grey' : raw;
+      return config.choices.some(choice => choice.value === normalized) ? normalized : config.defaultValue;
     }
 
-    function webfishingSlotIconHtml(choice) {
-      const iconUrl = choice?.iconUrl || '';
-      return `<img class="webfishing-slot-icon" data-webfishing-icon-preview src="${escapeHtml(iconUrl)}" alt="" loading="lazy"${iconUrl ? '' : ' hidden'} onerror="this.hidden=true">`;
+    function webfishingAppearanceIconHtml(slot, option) {
+      const choice = option || webfishingCharacterOption(slot, '');
+      if (!choice) return '<span class="webfishing-slot-icon is-empty" data-webfishing-icon-preview>?</span>';
+      const kind = choice.color ? 'color' : choice.kind === 'pattern' ? 'pattern' : 'icon';
+      const style = choice.color ? ` style="--webfishing-choice-color:${escapeHtml(choice.color)}"` : '';
+      const label = choice.color || choice.kind === 'pattern' ? '' : (choice.icon || '');
+      return `<span class="webfishing-slot-icon is-${escapeHtml(kind)}" data-webfishing-icon-preview data-choice="${escapeHtml(choice.value)}"${style}>${escapeHtml(label)}</span>`;
+    }
+
+    function webfishingCharacterOptionAttributes(choice) {
+      const kind = choice.color ? 'color' : choice.kind === 'pattern' ? 'pattern' : 'icon';
+      return [
+        `data-icon-kind="${escapeHtml(kind)}"`,
+        `data-choice="${escapeHtml(choice.value)}"`,
+        `data-icon-label="${escapeHtml(choice.color || choice.kind === 'pattern' ? '' : (choice.icon || ''))}"`,
+        `data-color="${escapeHtml(choice.color || '')}"`
+      ].join(' ');
     }
 
     function renderWebfishingProfilePanelLegacy(gameId, profileData = webfishingProfileCache) {
+      return renderWebfishingProfilePanel(gameId, profileData);
       const panel = document.getElementById('webfishingProfilePanel');
       if (!panel) return;
       if (gameId !== 'webfishing_lure') {
@@ -25725,21 +25832,19 @@
       const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
       const choices = webfishingInventoryChoices(profileData);
       const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
-        const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
         const selectedValue = selectedWebfishingValue(slot, loadout);
-        const selectedChoice = allowed.find(choice => `${choice.itemId}||${choice.instanceId || ''}` === selectedValue);
+        const config = WEBFISHING_CHARACTER_OPTIONS[slot];
+        const selectedChoice = webfishingCharacterOption(slot, selectedValue);
         return `
           <div class="webfishing-slot">
             <div class="webfishing-slot-label">
-              ${webfishingSlotIconHtml(selectedChoice)}
+              ${webfishingAppearanceIconHtml(slot, selectedChoice)}
               <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
             </div>
             <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}" onchange="updateWebfishingSlotPreview(this)">
-              <option value="">Default</option>
-              ${allowed.map(choice => {
-                const value = `${choice.itemId}||${choice.instanceId || ''}`;
-                const selected = value === selectedValue ? ' selected' : '';
-                return `<option value="${escapeHtml(value)}" data-item-id="${escapeHtml(choice.itemId)}" data-instance-id="${escapeHtml(choice.instanceId || '')}" data-icon-url="${escapeHtml(choice.iconUrl || '')}"${selected}>${escapeHtml(choice.name)} - ${escapeHtml(choice.rarity)}</option>`;
+              ${config.choices.map(choice => {
+                const selected = choice.value === selectedValue ? ' selected' : '';
+                return `<option value="${escapeHtml(choice.value)}" ${webfishingCharacterOptionAttributes(choice)}${selected}>${escapeHtml(choice.label)}</option>`;
               }).join('')}
             </select>
           </div>
@@ -25760,15 +25865,18 @@
 
     window.updateWebfishingSlotPreview = function(select) {
       const icon = select?.closest('.webfishing-slot')?.querySelector('[data-webfishing-icon-preview]');
-      const url = select?.selectedOptions?.[0]?.getAttribute('data-icon-url') || '';
+      const option = select?.selectedOptions?.[0];
       if (!icon) return;
-      if (url) {
-        icon.hidden = false;
-        icon.src = url;
-      } else {
-        icon.hidden = true;
-        icon.removeAttribute('src');
-      }
+      const kind = option?.getAttribute('data-icon-kind') || 'icon';
+      const choice = option?.getAttribute('data-choice') || '';
+      const label = option?.getAttribute('data-icon-label') || '';
+      const color = option?.getAttribute('data-color') || '';
+      icon.hidden = false;
+      icon.className = `webfishing-slot-icon is-${kind}`;
+      icon.setAttribute('data-choice', choice);
+      icon.textContent = label;
+      if (color) icon.style.setProperty('--webfishing-choice-color', color);
+      else icon.style.removeProperty('--webfishing-choice-color');
     };
 
     async function loadWebfishingProfileEditor(force = false) {
@@ -25804,11 +25912,8 @@
       const loadout = {};
       document.querySelectorAll('.webfishing-avatar-slot').forEach(select => {
         const slot = select.getAttribute('data-webfishing-slot');
-        const option = select.selectedOptions?.[0];
         if (!slot) return;
-        const itemId = option?.getAttribute('data-item-id') || '';
-        const instanceId = option?.getAttribute('data-instance-id') || '';
-        loadout[slot] = itemId ? { item_id: itemId, instance_id: instanceId || null } : null;
+        loadout[slot] = select.value || null;
       });
       try {
         const res = await fetch(`${API_BASE}/api/me/webfishing/profile`, {
