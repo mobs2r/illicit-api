@@ -50,10 +50,10 @@ Omerta Chat exposes a WEBFISHING character editor from the WEBFISHING game tile.
 Servers created through the bridge should be titled with:
 
 ```text
-[fork] | [username] | [coins]
+[fork] | [username]
 ```
 
-The default fork name for a generic package is `Resupply Locker`. Private installs can override it with `ILLICIT_WEBFISHING_FORK`, `gdweave/config.json`, or `user://illicit_webfishing_config.json`. The current Omerta Chat Thunderstore profile uses `resupply.locker`.
+The default fork name is `resupply.locker`. Private installs can override it with `ILLICIT_WEBFISHING_FORK`, `gdweave/config.json`, or `user://illicit_webfishing_config.json`.
 
 ## Public endpoints
 
@@ -89,5 +89,5 @@ The legacy `/api/integrations/webfishing/save` routes intentionally return `410 
 
 - `lure/illicit_lure_bridge.gd` - Godot/Lure helper for Steam-authenticated token sync, native save preservation, wallet calls, profile/avatar sync, and server membership checks.
 - `gdweave/manifest.json` - GDWeave package metadata.
-- `gdweave/config.example.json` - Optional fork-name config example. Copy to `config.json` in a local install to override the generic `Resupply Locker` name.
+- `gdweave/config.example.json` - Optional fork-name config example. Copy to `config.json` in a local install to override the default `resupply.locker` name.
 - `bepinex/IllicitWebfishingBridge.cs` - C# bridge for BepInEx-style runtimes.

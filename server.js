@@ -2914,11 +2914,11 @@ const ARCADE_CATALOG = [
   { id: 'webfishing:tool:simple_fishing_rod', type: 'webfishing_tool', price: 0, rarity: 'Common', storeHidden: true, marketable: false, tradable: false, repairable: false, properties: webfishingWikiItemSource('Tools', 'Fishing_rod_simple.png') },
   { id: 'webfishing:tool:travelers_fishing_rod', type: 'webfishing_tool', price: 140, rarity: 'Uncommon', properties: webfishingWikiItemSource('Tools', "Fishing_rod_traveler's.png") },
   { id: 'webfishing:tool:spectral_rod', type: 'webfishing_tool', price: 520, rarity: 'Epic', spinnerOnly: true, nightOnly: true, nightShopOnly: true, properties: webfishingWikiItemSource('Spectral_Rod', 'SpectralRod.png') },
-  { id: 'webfishing:bait:quality_worms', type: 'webfishing_bait', price: 55, rarity: 'Common', repairable: false, properties: webfishingWikiItemSource('Bait') },
-  { id: 'webfishing:cosmetic:angler_hat', type: 'webfishing_cosmetic', price: 160, rarity: 'Uncommon', properties: webfishingWikiItemSource('Hats') },
-  { id: 'webfishing:cosmetic:raincoat', type: 'webfishing_cosmetic', price: 260, rarity: 'Rare', properties: webfishingWikiItemSource('Category:Cosmetics') },
-  { id: 'webfishing:cosmetic:star_glasses', type: 'webfishing_cosmetic', price: 420, rarity: 'Epic', spinnerOnly: true, properties: webfishingWikiItemSource('Category:Cosmetics') },
-  { id: 'webfishing:collectible:tide_title', type: 'webfishing_collectible', price: 320, rarity: 'Rare', repairable: false, properties: webfishingWikiItemSource('Titles') },
+  { id: 'webfishing:bait:quality_worms', type: 'webfishing_bait', price: 55, rarity: 'Common', repairable: false, properties: webfishingWikiItemSource('Bait', 'Quality_Worms.png') },
+  { id: 'webfishing:cosmetic:angler_hat', type: 'webfishing_cosmetic', price: 160, rarity: 'Uncommon', properties: webfishingWikiItemSource('Hats', 'Angler_Hat.png') },
+  { id: 'webfishing:cosmetic:raincoat', type: 'webfishing_cosmetic', price: 260, rarity: 'Rare', properties: webfishingWikiItemSource('Category:Cosmetics', 'Raincoat.png') },
+  { id: 'webfishing:cosmetic:star_glasses', type: 'webfishing_cosmetic', price: 420, rarity: 'Epic', spinnerOnly: true, properties: webfishingWikiItemSource('Category:Cosmetics', 'Star_Glasses.png') },
+  { id: 'webfishing:collectible:tide_title', type: 'webfishing_collectible', price: 320, rarity: 'Rare', repairable: false, properties: webfishingWikiItemSource('Titles', 'Title.png') },
   { id: 'repairKit', type: 'utility', price: 100, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'nameColorChange', type: 'utility', price: 350, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
@@ -10737,7 +10737,10 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
       [promoCodeKey, req.steamId]
     );
     const accountCount = Number(accountCountResult.rows[0]?.count) || 0;
-    if (accountCount >= Math.max(1, Number(promo.per_account_limit) || 1)) throw new Error('Promo code already redeemed on this account');
+    const perAccountLimit = Number(promo.per_account_limit);
+    if (Number.isFinite(perAccountLimit) && perAccountLimit > 0 && accountCount >= perAccountLimit) {
+      throw new Error('Promo code already redeemed on this account');
+    }
     if (promo.max_redemptions !== null) {
       const globalCountResult = await client.query('SELECT COUNT(*)::integer AS count FROM promo_code_redemptions WHERE code = $1', [promoCodeKey]);
       if ((Number(globalCountResult.rows[0]?.count) || 0) >= Number(promo.max_redemptions)) throw new Error('Promo code redemption limit reached');

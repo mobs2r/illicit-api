@@ -700,7 +700,12 @@
       position: absolute;
       right: 92px;
       width: min(360px, calc(100% - 30px));
-      z-index: auto;
+      z-index: 1;
+    }
+
+    .chat-wrapper.mascot-disabled .omerta-assistant,
+    .omerta-assistant[hidden] {
+      display: none !important;
     }
 
     html.chat-popout-mode .omerta-assistant {
@@ -723,7 +728,7 @@
       padding: 0;
       pointer-events: auto;
       position: relative;
-      transition: filter 0.15s ease, transform 0.15s ease;
+      transition: filter 0.15s ease;
       width: 112px;
       z-index: 1;
     }
@@ -731,7 +736,6 @@
     .assistant-bubble-btn:hover,
     .assistant-bubble-btn[aria-expanded="true"] {
       filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.68)) drop-shadow(0 0 14px rgba(255, 0, 0, 0.42));
-      transform: translateY(-2px);
     }
 
     .assistant-avatar {
@@ -1890,6 +1894,51 @@
       color: #FFF;
       font-weight: 700;
       font-size: 14px;
+    }
+
+    .webfishing-editor-actions {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .webfishing-owned-pill {
+      align-items: center;
+      background: #080808;
+      border: 1px solid #330000;
+      border-radius: 999px;
+      color: #FFCCCC;
+      display: inline-flex;
+      font-size: 12px;
+      font-weight: 800;
+      gap: 6px;
+      min-height: 28px;
+      padding: 4px 10px;
+    }
+
+    .webfishing-icon-btn {
+      align-items: center;
+      appearance: none;
+      background: #080808;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFAAAA;
+      cursor: pointer;
+      display: inline-flex;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      height: 30px;
+      justify-content: center;
+      line-height: 1;
+      padding: 0;
+      width: 30px;
+    }
+
+    .webfishing-icon-btn:hover {
+      border-color: #FF0000;
+      color: #FFF;
     }
 
     .webfishing-editor-grid {
@@ -5437,6 +5486,54 @@
 
     .wiki-category .item-grid {
       grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    }
+
+    .webfishing-wiki-card .inventory-card-button {
+      align-items: center;
+      justify-items: center;
+      text-align: center;
+    }
+
+    .webfishing-wiki-icon-wrap {
+      align-items: center;
+      background:
+        linear-gradient(135deg, #6B4F2F, #CFA66A 52%, #7C5630),
+        radial-gradient(circle at 50% 45%, rgba(255,255,255,.16), transparent 45%);
+      border: 1px solid rgba(255, 170, 120, .45);
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 12px rgba(0,0,0,.34);
+      display: inline-flex;
+      height: 46px;
+      justify-content: center;
+      margin-bottom: 6px;
+      overflow: hidden;
+      padding: 5px;
+      position: relative;
+      width: 58px;
+    }
+
+    .webfishing-wiki-icon {
+      height: 100%;
+      object-fit: contain;
+      position: relative;
+      width: 100%;
+      z-index: 1;
+    }
+
+    .webfishing-wiki-fallback {
+      align-items: center;
+      color: #FFE7C0;
+      display: inline-flex;
+      font-size: 24px;
+      height: 100%;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .webfishing-wiki-source {
+      color: #FFBB88;
+      font-size: 9px;
+      line-height: 1.2;
     }
 
     .wiki-desc {
@@ -11593,6 +11690,7 @@
                 <select id="wikiCategoryFilter" class="filter-select">
                   <option value="all">All Categories</option>
                   <option value="Arcade">Arcade</option>
+                  <option value="WEBFISHING">WEBFISHING</option>
                 </select>
                 <select id="wikiRarityFilter" class="filter-select">
                   <option value="all">All Rarities</option>
@@ -12816,6 +12914,8 @@
     function applyMascotGuideVisibility() {
       const enabled = isMascotGuideEnabled();
       const els = assistantElements();
+      document.body?.classList.toggle('mascot-guide-disabled', !enabled);
+      document.getElementById('chatWrapper')?.classList.toggle('mascot-disabled', !enabled);
       if (!els.root) return;
       els.root.hidden = !enabled;
       if (!enabled) {
@@ -14277,7 +14377,30 @@
         fish: 'webfishing_fish',
         collectible: 'webfishing_collectible'
       }[category] || 'webfishing_cosmetic';
-      return { id: raw, name, type, price: 0, color: '#A7D46F', symbol: '', rarity: 'Common', category: 'WEBFISHING', webfishing: true };
+      let asset = {};
+      try {
+        asset = typeof webfishingAssetForItemId === 'function' ? webfishingAssetForItemId(raw) : {};
+      } catch (err) {
+        asset = {};
+      }
+      return {
+        id: raw,
+        name,
+        type,
+        price: 0,
+        color: '#A7D46F',
+        symbol: '',
+        rarity: 'Common',
+        category: 'WEBFISHING',
+        webfishing: true,
+        iconUrl: asset.iconUrl || '',
+        wikiPageUrl: asset.wikiPageUrl || '',
+        properties: {
+          wiki_icon_url: asset.iconUrl || '',
+          wiki_page_url: asset.wikiPageUrl || '',
+          icon_source: asset.iconSource || 'webfishing.wiki.gg'
+        }
+      };
     }
 
     function getCatalogItem(id) {
@@ -14811,6 +14934,27 @@
       };
     }
 
+    function webfishingWikiCardHtml(item) {
+      const asset = webfishingAssetForItemId(item.id);
+      const iconUrl = item.iconUrl || item.properties?.wiki_icon_url || asset.iconUrl || '';
+      const wikiUrl = item.wikiPageUrl || item.properties?.wiki_page_url || asset.wikiPageUrl || '';
+      return `
+        <button type="button" class="item-card wiki-card inventory-card webfishing-wiki-card" data-wiki-item="${escapeHtml(item.id)}" title="${escapeHtml(wikiUrl || item.name)}">
+          <div class="inventory-card-button">
+            <span class="webfishing-wiki-icon-wrap">
+              <img class="webfishing-wiki-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy"${iconUrl ? '' : ' hidden'} onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+              <span class="webfishing-wiki-fallback"${iconUrl ? ' hidden' : ''} aria-hidden="true">&#128230;</span>
+            </span>
+            <span class="inventory-skin-name" style="color:${inventoryNameColor(item, { quality: 'standard' })}">${escapeHtml(inventoryDisplayName(item))}</span>
+            <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
+            <span class="inventory-class-name">${escapeHtml(inventoryClassName(item))}</span>
+            <span class="inventory-condition">${escapeHtml(displayRarity(item, 'Common'))}</span>
+            <span class="webfishing-wiki-source">wiki.gg</span>
+          </div>
+        </button>
+      `;
+    }
+
     function renderItemWiki() {
       const root = document.getElementById('wikiContent');
       if (!root) return;
@@ -14837,7 +14981,7 @@
         return true;
       });
 
-      const categoryOrder = ['Arcade'];
+      const categoryOrder = ['Arcade', 'WEBFISHING'];
       const grouped = categoryOrder.map(category => ({
         category,
         items: filtered.filter(item => itemCategory(item) === category)
@@ -14849,6 +14993,7 @@
           <div class="wiki-category-title">${escapeHtml(group.category)}</div>
           <div class="item-grid">
             ${group.items.map(item => {
+              if (item.webfishing || String(item.id || '').startsWith('webfishing:')) return webfishingWikiCardHtml(item);
               const state = wikiPreviewStateForItem(item);
               const condition = item.locked ? 'Default' : 'Factory New';
               const wearClass = item.locked ? 'default' : 'wear';
@@ -25361,31 +25506,36 @@
       ['bait', 'Bait'],
       ['title', 'Title']
     ];
-    const WEBFISHING_DEFAULT_FORK_NAME = 'resupply.locker';
-    const WEBFISHING_FORK_STORAGE_KEY = 'illicit.webfishing.forkName';
+    const WEBFISHING_STARTER_ITEM_ID = 'webfishing:tool:simple_fishing_rod';
+    const WEBFISHING_WIKI_ASSETS = {
+      'webfishing:tool:simple_fishing_rod': { page: 'Tools', file: 'Fishing_rod_simple.png' },
+      'webfishing:tool:travelers_fishing_rod': { page: 'Tools', file: "Fishing_rod_traveler's.png" },
+      'webfishing:tool:spectral_rod': { page: 'Spectral_Rod', file: 'SpectralRod.png' },
+      'webfishing:bait:quality_worms': { page: 'Bait', file: 'Quality_Worms.png' },
+      'webfishing:cosmetic:angler_hat': { page: 'Hats', file: 'Angler_Hat.png' },
+      'webfishing:cosmetic:raincoat': { page: 'Category:Cosmetics', file: 'Raincoat.png' },
+      'webfishing:cosmetic:star_glasses': { page: 'Category:Cosmetics', file: 'Star_Glasses.png' },
+      'webfishing:collectible:tide_title': { page: 'Titles', file: 'Title.png' }
+    };
     let webfishingProfileCache = null;
 
-    function getWebfishingForkName() {
-      const stored = localStorage.getItem(WEBFISHING_FORK_STORAGE_KEY);
-      const clean = String(stored || '').replace(/\s+/g, ' ').trim();
-      return clean || WEBFISHING_DEFAULT_FORK_NAME;
+    function webfishingWikiPageUrl(page = 'WEBFISHING_Wiki') {
+      const safePage = String(page || 'WEBFISHING_Wiki').replace(/^\/+/, '');
+      return `https://webfishing.wiki.gg/wiki/${encodeURIComponent(safePage).replace(/%2F/g, '/')}`;
     }
 
-    function setWebfishingForkName(value) {
-      const clean = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 40) || WEBFISHING_DEFAULT_FORK_NAME;
-      localStorage.setItem(WEBFISHING_FORK_STORAGE_KEY, clean);
-      return clean;
+    function webfishingWikiIconUrl(fileName = '') {
+      const safeFile = String(fileName || '').trim();
+      return safeFile ? `https://webfishing.wiki.gg/wiki/Special:Redirect/file/${encodeURIComponent(safeFile).replace(/%20/g, '_')}` : '';
     }
 
-    function formatWebfishingServerTitle(forkName, username, coins) {
-      const fork = String(forkName || WEBFISHING_DEFAULT_FORK_NAME).replace(/\s+/g, ' ').trim() || WEBFISHING_DEFAULT_FORK_NAME;
-      const name = String(username || currentUser?.username || 'Player').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Player';
-      const amount = Math.max(0, Math.ceil(Number(coins) || Number(currentUser?.balance) || 0));
-      return `${fork} | ${name} | ${amount}`;
-    }
-
-    function webfishingTitleCoins(profileData) {
-      return profileData?.webfishing_money ?? profileData?.money ?? profileData?.balance?.webfishing_money ?? currentUser?.balance ?? 0;
+    function webfishingAssetForItemId(itemId) {
+      const asset = WEBFISHING_WIKI_ASSETS[String(itemId || '')] || {};
+      return {
+        iconUrl: webfishingWikiIconUrl(asset.file || ''),
+        wikiPageUrl: webfishingWikiPageUrl(asset.page || 'WEBFISHING_Wiki'),
+        iconSource: 'webfishing.wiki.gg'
+      };
     }
 
     function webfishingDefinitionMap(profileData) {
@@ -25399,7 +25549,8 @@
         ...(definition.properties || {}),
         ...(row.properties || {})
       };
-      return row.icon_url || row.iconUrl || props.wiki_icon_url || props.icon_url || fallback.iconUrl || '';
+      const asset = webfishingAssetForItemId(row.item_id || row.itemId || fallback.id || definition.item_id || definition.id);
+      return row.icon_url || row.iconUrl || props.wiki_icon_url || props.icon_url || fallback.iconUrl || asset.iconUrl || '';
     }
 
     function webfishingItemWikiUrl(row, fallback = {}, definition = {}) {
@@ -25408,13 +25559,29 @@
         ...(definition.properties || {}),
         ...(row.properties || {})
       };
-      return row.wiki_page_url || props.wiki_page_url || fallback.wikiPageUrl || '';
+      const asset = webfishingAssetForItemId(row.item_id || row.itemId || fallback.id || definition.item_id || definition.id);
+      return row.wiki_page_url || props.wiki_page_url || fallback.wikiPageUrl || asset.wikiPageUrl || '';
+    }
+
+    function webfishingChoiceFromCatalog(itemId) {
+      const fallback = getCatalogItem(itemId);
+      const asset = webfishingAssetForItemId(itemId);
+      return {
+        itemId,
+        instanceId: '',
+        name: fallback.name || itemId,
+        type: fallback.type || 'webfishing_tool',
+        rarity: fallback.rarity || 'Common',
+        status: 'active',
+        iconUrl: fallback.iconUrl || asset.iconUrl,
+        wikiPageUrl: fallback.wikiPageUrl || asset.wikiPageUrl
+      };
     }
 
     function webfishingInventoryChoices(profileData) {
       const rows = Array.isArray(profileData?.inventory) ? profileData.inventory : [];
       const definitions = webfishingDefinitionMap(profileData);
-      return rows
+      const choices = rows
         .filter(row => String(row.item_id || row.id || '').startsWith('webfishing:') && Number(row.quantity || row.qty || 0) > 0)
         .map(row => {
           const itemId = row.item_id || row.id;
@@ -25432,6 +25599,10 @@
           };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
+      if (!choices.some(choice => choice.itemId === WEBFISHING_STARTER_ITEM_ID)) {
+        choices.unshift(webfishingChoiceFromCatalog(WEBFISHING_STARTER_ITEM_ID));
+      }
+      return choices;
     }
 
     function webfishingChoiceAllowedForSlot(choice, slot) {
@@ -25486,8 +25657,6 @@
       }
       const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
       const choices = webfishingInventoryChoices(profileData);
-      const forkName = getWebfishingForkName();
-      const serverTitle = formatWebfishingServerTitle(forkName, profileData.username || currentUser?.username, webfishingTitleCoins(profileData));
       const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
         const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
         const selectedValue = selectedWebfishingValue(slot, loadout);
@@ -25511,20 +25680,12 @@
       }).join('');
       panel.innerHTML = `
         <div class="webfishing-editor-head">
-          <div>
-            <div class="webfishing-editor-title">Character Editor</div>
-            <div class="item-meta">Rearrange and equip WEBFISHING items synced from Illicit API. Native saves stay untouched.</div>
+          <div class="webfishing-editor-title">Character Editor</div>
+          <div class="webfishing-editor-actions">
+            <span class="webfishing-owned-pill" title="WEBFISHING items owned"><span aria-hidden="true">&#128230;</span><span>${choices.length}</span></span>
+            <button type="button" class="webfishing-icon-btn" onclick="loadWebfishingProfileEditor(true)" title="Refresh" aria-label="Refresh WEBFISHING items">&#8635;</button>
+            <button type="button" class="webfishing-icon-btn" onclick="saveWebfishingAvatarEditor()" title="Save" aria-label="Save WEBFISHING loadout">&#128190;</button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="omerta-btn" onclick="loadWebfishingProfileEditor(true)">Refresh</button>
-            <button type="button" class="omerta-btn" onclick="saveWebfishingAvatarEditor()">Save</button>
-          </div>
-        </div>
-        <div class="webfishing-contract-strip">
-          <span>Native save preserved</span>
-          <span>Skip tutorial</span>
-          <span>Resupply Locker servers only</span>
-          <span>${choices.length} item${choices.length === 1 ? '' : 's'}</span>
         </div>
         ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
       `;
@@ -25563,8 +25724,6 @@
       }
       const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
       const choices = webfishingInventoryChoices(profileData);
-      const forkName = getWebfishingForkName();
-      const serverTitle = formatWebfishingServerTitle(forkName, profileData.username || currentUser?.username, webfishingTitleCoins(profileData));
       const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
         const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
         const selectedValue = selectedWebfishingValue(slot, loadout);
@@ -25588,38 +25747,11 @@
       }).join('');
       panel.innerHTML = `
         <div class="webfishing-editor-head">
-          <div>
-            <div class="webfishing-editor-title">Character Editor</div>
-            <div class="item-meta">Rearrange and equip WEBFISHING items synced from Illicit API. Native saves stay untouched.</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="omerta-btn" onclick="loadWebfishingProfileEditor(true)">Refresh</button>
-            <button type="button" class="omerta-btn" onclick="saveWebfishingAvatarEditor()">Save</button>
-          </div>
-        </div>
-        <div class="webfishing-contract-strip">
-          <span>Native save preserved</span>
-          <span>Skip tutorial</span>
-          <span>Resupply Locker servers only</span>
-          <span>${choices.length} item${choices.length === 1 ? '' : 's'}</span>
-        </div>
-        <div class="webfishing-mod-settings">
-          <div class="webfishing-editor-head">
-            <div>
-              <div class="webfishing-editor-title">Mod Settings</div>
-              <div class="item-meta">Server titles use: fork | username | coins.</div>
-            </div>
-            <button type="button" class="omerta-btn" onclick="saveWebfishingModSettings()">Save Settings</button>
-          </div>
-          <div class="webfishing-editor-grid">
-            <div class="webfishing-slot">
-              <label for="webfishingForkNameInput">Fork Name</label>
-              <input id="webfishingForkNameInput" class="setting-input" value="${escapeHtml(forkName)}" maxlength="40" autocomplete="off" spellcheck="false" oninput="updateWebfishingServerTitlePreview()">
-            </div>
-            <div class="webfishing-slot">
-              <label>Server Title</label>
-              <div class="webfishing-server-preview" id="webfishingServerTitlePreview">${escapeHtml(serverTitle)}</div>
-            </div>
+          <div class="webfishing-editor-title">Character Editor</div>
+          <div class="webfishing-editor-actions">
+            <span class="webfishing-owned-pill" title="WEBFISHING items owned"><span aria-hidden="true">&#128230;</span><span>${choices.length}</span></span>
+            <button type="button" class="webfishing-icon-btn" onclick="loadWebfishingProfileEditor(true)" title="Refresh" aria-label="Refresh WEBFISHING items">&#8635;</button>
+            <button type="button" class="webfishing-icon-btn" onclick="saveWebfishingAvatarEditor()" title="Save" aria-label="Save WEBFISHING loadout">&#128190;</button>
           </div>
         </div>
         ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
@@ -25637,21 +25769,6 @@
         icon.hidden = true;
         icon.removeAttribute('src');
       }
-    };
-
-    window.updateWebfishingServerTitlePreview = function() {
-      const input = document.getElementById('webfishingForkNameInput');
-      const preview = document.getElementById('webfishingServerTitlePreview');
-      if (!preview) return;
-      preview.textContent = formatWebfishingServerTitle(input?.value || getWebfishingForkName(), webfishingProfileCache?.username || currentUser?.username, webfishingTitleCoins(webfishingProfileCache));
-    };
-
-    window.saveWebfishingModSettings = function() {
-      const input = document.getElementById('webfishingForkNameInput');
-      const forkName = setWebfishingForkName(input?.value || WEBFISHING_DEFAULT_FORK_NAME);
-      if (input) input.value = forkName;
-      updateWebfishingServerTitlePreview();
-      showToast('WEBFISHING mod settings saved.', 'success');
     };
 
     async function loadWebfishingProfileEditor(force = false) {

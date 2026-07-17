@@ -9,7 +9,7 @@ namespace ResupplyLocker.Webfishing;
 public sealed class Mod : IMod, IDisposable
 {
     private const string ApiBase = "https://illicit.page";
-    private const string DefaultForkName = "Resupply Locker";
+    private const string DefaultForkName = "resupply.locker";
     private readonly IModInterface? modInterface;
     private readonly CancellationTokenSource cancellation = new();
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
@@ -50,7 +50,7 @@ public sealed class Mod : IMod, IDisposable
                     {
                         var cachePath = GetBridgeCachePath();
                         Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
-                        var serverTitle = FormatServerTitle(forkName, payload.Username, payload.WebfishingMoney);
+                        var serverTitle = FormatServerTitle(forkName, payload.Username);
                         await File.WriteAllTextAsync(cachePath, payload.WebfishingMoney.ToString("0"), token);
                         await File.WriteAllTextAsync(GetServerTitleCachePath(), serverTitle, token);
                         await File.WriteAllTextAsync(
@@ -107,9 +107,9 @@ public sealed class Mod : IMod, IDisposable
         return Path.Combine(appData, "Godot", "app_userdata", "webfishing_2_newver", "illicit_webfishing_presence.json");
     }
 
-    private static string FormatServerTitle(string forkName, string? username, decimal coins)
+    private static string FormatServerTitle(string forkName, string? username)
     {
-        return $"{CleanTitleSegment(forkName, DefaultForkName, 40)} | {CleanTitleSegment(username, "Player", 32)} | {Math.Max(0m, decimal.Ceiling(coins)):0}";
+        return $"{CleanTitleSegment(forkName, DefaultForkName, 40)} | {CleanTitleSegment(username, "Player", 32)}";
     }
 
     private static string CleanTitleSegment(string? value, string fallback, int maxLength)
