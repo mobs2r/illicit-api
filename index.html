@@ -19605,8 +19605,8 @@
           ? (activeRewards.find(r => r.itemId === award.itemId) || activeRewards.find(r => r.type === 'ball_pool') || activeRewards[0])
           : (activeRewards.find(r => r.type === 'coin' && r.value === (award.base || data.reward)) || activeRewards[0]);
         spinWheelToPrize(prize, () => {
-        spinResult.style.display = 'block';
-        localStorage.setItem(nightClaimKey, '1');
+          spinResult.style.display = 'block';
+          localStorage.setItem(nightClaimKey, '1');
           if (award.type === 'item') {
             const item = getCatalogItem(award.itemId);
             spinResult.innerHTML = `Nightly drop!<br>${escapeHtml(item.name)}`;
@@ -19618,11 +19618,11 @@
             showToast(`Nightly spin awarded ${data.reward} coins.`, 'success');
           }
           confettiBurst();
-        spinning = false;
-        nightSpinButton.disabled = false;
-        nightSpinButton.textContent = 'NIGHTLY SPIN';
-        updateSpinTimers();
-      });
+          spinning = false;
+          nightSpinButton.disabled = false;
+          nightSpinButton.textContent = 'NIGHTLY SPIN';
+          updateSpinTimers();
+        });
       } catch (err) {
         showToast(apiErrorMessage({ error: err.message }, 'Nightly spin failed.'), 'warning');
         spinning = false;

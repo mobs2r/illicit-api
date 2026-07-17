@@ -9441,8 +9441,8 @@ async function processSpin(req, res, spinType) {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'No token' });
   
-  if (!rateLimit(`${spinType}-spin:${token}`, 2000, 1)) {
-    return res.status(429).json({ error: 'Too many requests' });
+  if (!rateLimit(`${spinType}-spin:${token}`, 10000, 6)) {
+    return res.status(429).json({ error: 'Spin requests are cooling down. Please wait a moment.' });
   }
   
   const steamId = await getUserFromToken(token, req);
