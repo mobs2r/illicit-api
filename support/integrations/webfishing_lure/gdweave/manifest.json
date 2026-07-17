@@ -1,8 +1,12 @@
 {
-  "id": "page.illicit.resupply_locker_webfishing",
-  "name": "Resupply Locker WEBFISHING",
-  "version": "0.5.0",
-  "description": "Illicit API WEBFISHING wallet, profile, avatar, inventory, trade, and server-gate bridge using Steam-authenticated account sync. No API secret is shipped in the mod.",
-  "authors": ["Illicit API"],
-  "dependencies": ["NotNet-GDWeave", "TeamLure-LureRefreshed"]
+  "Id": "page.illicit.resupply_locker_webfishing",
+  "AssemblyPath": "IllicitWebfishingBridge.dll",
+  "Dependencies": ["Sulayre.Lure"],
+  "Metadata": {
+    "Name": "Resupply Locker WEBFISHING",
+    "Author": "Illicit API",
+    "Version": "0.5.0",
+    "Description": "Illicit API WEBFISHING wallet, profile, avatar, inventory, trade, and server-gate bridge using Steam-authenticated account sync. No API secret is shipped in the mod.",
+    "Homepage": "https://illicit.page"
+  }
 }

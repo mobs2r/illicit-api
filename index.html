@@ -596,6 +596,8 @@
       border-bottom: 1px solid #8B0000;
       transition: background 0.15s ease;
       user-select: none;
+      position: relative;
+      z-index: 3;
     }
 
     .chat-header-actions {
@@ -684,18 +686,21 @@
       gap: 5px;
       grid-template-rows: 5px auto minmax(0, 1fr) auto;
       padding: 6px 8px 8px;
+      position: relative;
+      z-index: 1;
     }
 
     .omerta-assistant {
-      bottom: 46px;
+      bottom: calc(100% - 8px);
       display: grid;
       gap: 8px;
       justify-items: end;
-      max-width: min(360px, calc(100vw - 24px));
+      max-width: min(360px, calc(100% - 30px));
       pointer-events: none;
-      position: fixed;
-      right: 18px;
-      z-index: 150;
+      position: absolute;
+      right: 92px;
+      width: min(360px, calc(100% - 30px));
+      z-index: auto;
     }
 
     html.chat-popout-mode .omerta-assistant {
@@ -705,24 +710,28 @@
     .assistant-bubble-btn {
       align-items: center;
       appearance: none;
-      background: #050505;
-      border: 1px solid #8B0000;
-      border-radius: 999px;
-      box-shadow: 0 0 18px rgba(255, 0, 0, 0.28);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
       cursor: pointer;
       display: inline-flex;
-      height: 74px;
+      filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 10px rgba(255, 0, 0, 0.28));
+      height: 112px;
       justify-content: center;
-      overflow: hidden;
+      overflow: visible;
       padding: 0;
       pointer-events: auto;
-      width: 74px;
+      position: relative;
+      transition: filter 0.15s ease, transform 0.15s ease;
+      width: 112px;
+      z-index: 1;
     }
 
     .assistant-bubble-btn:hover,
     .assistant-bubble-btn[aria-expanded="true"] {
-      border-color: #FF0000;
-      box-shadow: 0 0 22px rgba(255, 0, 0, 0.45);
+      filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.68)) drop-shadow(0 0 14px rgba(255, 0, 0, 0.42));
+      transform: translateY(-2px);
     }
 
     .assistant-avatar {
@@ -730,6 +739,18 @@
       height: 100%;
       object-fit: contain;
       width: 100%;
+    }
+
+    .omerta-assistant.cramped .assistant-bubble-btn {
+      cursor: default;
+      filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 8px rgba(255, 0, 0, 0.22));
+      pointer-events: none;
+      transform: rotate(-2deg);
+    }
+
+    .omerta-assistant.cramped .assistant-panel,
+    .omerta-assistant.cramped .assistant-teaser {
+      display: none !important;
     }
 
     .assistant-teaser {
@@ -744,6 +765,8 @@
       max-width: 248px;
       padding: 8px 10px;
       pointer-events: auto;
+      position: relative;
+      z-index: 6;
     }
 
     .omerta-assistant.open .assistant-teaser {
@@ -764,15 +787,17 @@
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
       color: #EEE;
       display: none;
-      max-height: min(560px, calc(100dvh - 125px));
+      max-height: min(520px, calc(100dvh - 145px));
       overflow: hidden;
       pointer-events: auto;
-      width: min(360px, calc(100vw - 24px));
+      position: relative;
+      width: 100%;
+      z-index: 6;
     }
 
     .omerta-assistant.open .assistant-panel {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
     }
 
     .assistant-head {
@@ -897,33 +922,6 @@
     }
 
     .assistant-action:hover {
-      border-color: #FF0000;
-      color: #FFF;
-    }
-
-    .assistant-expression-row {
-      border-top: 1px solid #330000;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 8px 10px;
-    }
-
-    .assistant-expression {
-      appearance: none;
-      background: #080808;
-      border: 1px solid #330000;
-      border-radius: 999px;
-      color: #AAA;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 5px 8px;
-    }
-
-    .assistant-expression:hover,
-    .assistant-expression.active {
       border-color: #FF0000;
       color: #FFF;
     }
@@ -1906,11 +1904,40 @@
       min-width: 0;
     }
 
+    .webfishing-slot-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .webfishing-slot-icon {
+      width: 22px;
+      height: 22px;
+      border: 1px solid #330000;
+      border-radius: 6px;
+      background: #060606;
+      object-fit: contain;
+      padding: 2px;
+      flex: 0 0 auto;
+    }
+
+    .webfishing-slot-icon.is-empty {
+      display: grid;
+      place-items: center;
+      color: #FF6666;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
     .webfishing-slot label {
       color: #FF9999;
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .webfishing-slot select {
@@ -1931,6 +1958,22 @@
       border-radius: 999px;
       padding: 4px 8px;
       background: #0A0A0A;
+    }
+
+    .webfishing-mod-settings {
+      display: grid;
+      gap: 8px;
+      border: 1px solid #330000;
+      border-radius: 8px;
+      background: #080808;
+      padding: 10px;
+    }
+
+    .webfishing-server-preview {
+      color: #FFF;
+      font-size: 12px;
+      font-weight: 700;
+      word-break: break-word;
     }
 
     .detail-description {
@@ -6159,6 +6202,7 @@
 
     .crash-stage {
       --crash-felt: #07131D;
+      --crash-rot: 0deg;
       position: relative;
       height: min(var(--arcade-stage-height), 52vh);
       min-height: 340px;
@@ -6175,15 +6219,35 @@
       margin: 10px auto 0;
     }
 
+    .crash-stage.is-crashed {
+      animation: crashStageJolt .34s ease-out;
+    }
+
+    .crash-stage.is-crashed::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: .86;
+      background:
+        linear-gradient(32deg, transparent 0 42%, rgba(255,255,255,.62) 42.2% 42.7%, transparent 43%),
+        linear-gradient(118deg, transparent 0 48%, rgba(255,80,80,.58) 48.2% 48.7%, transparent 49%),
+        linear-gradient(75deg, transparent 0 55%, rgba(255,255,255,.44) 55.2% 55.5%, transparent 56%),
+        linear-gradient(150deg, transparent 0 61%, rgba(255,80,80,.34) 61.1% 61.45%, transparent 62%);
+      filter: drop-shadow(0 0 8px rgba(255, 0, 0, .55));
+      animation: crashCrackFlash 1.4s ease-out both;
+    }
+
     .crash-stage::after {
       background: linear-gradient(90deg, transparent, rgba(255, 185, 58, .56), transparent);
-      bottom: 32px;
+      bottom: 0;
       content: "";
       height: 2px;
-      left: 62px;
+      left: 0;
       opacity: .62;
       position: absolute;
-      right: 22px;
+      right: 0;
       z-index: 0;
     }
 
@@ -6249,13 +6313,48 @@
       text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 22px rgba(255,255,255,.2);
       top: 45%;
       transform: translate(-50%, -50%);
-      z-index: 2;
+      z-index: 5;
+    }
+
+    .crash-stage-multiplier.is-crashed {
+      color: #FF2A2A;
+      text-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 14px rgba(255,0,0,.95), 0 0 36px rgba(255,0,0,.7);
+    }
+
+    .crash-stage-multiplier.bump {
+      animation: crashMultiplierBump .22s ease-out;
     }
 
     .crash-rocket .ball-preview {
       width: 38px;
       height: 38px;
       margin: 0;
+      transform: rotate(var(--crash-rot));
+      transition: transform .1s linear;
+    }
+
+    .crash-rocket.is-crashed .ball-preview {
+      filter: drop-shadow(0 0 12px rgba(255,0,0,.92));
+    }
+
+    @keyframes crashMultiplierBump {
+      0% { transform: translate(-50%, -50%) scale(1); }
+      48% { transform: translate(-50%, -50%) scale(1.13); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    @keyframes crashStageJolt {
+      0% { transform: translate(0, 0); }
+      20% { transform: translate(-2px, 1px); }
+      45% { transform: translate(2px, -1px); }
+      70% { transform: translate(-1px, 1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    @keyframes crashCrackFlash {
+      0% { opacity: 0; }
+      12% { opacity: .94; }
+      100% { opacity: .24; }
     }
 
     .adult-integration-card {
@@ -7232,18 +7331,19 @@
       }
 
       .omerta-assistant {
-        bottom: 42px;
-        right: 10px;
+        bottom: calc(100% - 7px);
+        right: 78px;
+        width: min(300px, calc(100% - 22px));
       }
 
       .assistant-bubble-btn {
-        height: 60px;
-        width: 60px;
+        height: 86px;
+        width: 86px;
       }
 
       .assistant-panel {
         max-height: min(460px, calc(100dvh - 105px));
-        width: calc(100vw - 20px);
+        width: 100%;
       }
     }
 
@@ -9489,6 +9589,15 @@
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://kinguin.net/</div>
+              </a>
+              <a href="https://wiki.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=wiki.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">WG</span><span class="item-name">wiki.gg</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://wiki.gg/</div>
               </a>
               <a href="https://github.com/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -11767,7 +11876,7 @@
                 <p>Thanks to the players, testers, artists, modders, partners, open-source maintainers, platform communities, and server operators who make this project possible. illicit.page is the primary Omerta Chat front-end for Arcade games, profiles, inventory, market, shop, wiki, donations, legal notices, and community chat. crab.quest is reserved for CrabCoin and Arcade ecosystem use. resupply.locker is used for Resupply Locker integration identity and third-party game server examples. vandambash.com and vandamebash.com are active linked project domains in the Illicit navigation network.</p>
                 <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
                 <p>Kinguin is credited as the game server host provider for Resupply Locker. Hover is used for domain registration and DNS management. GitHub is used for source control, planning, and future open-source release hosting. MMM.page is referenced as the browser-facing page/design layer. Railway hosts the Node/Express Illicit API and environment configuration. Supabase hosts the Postgres database for accounts, economy, inventory, chat, sessions, and audit tables.</p>
-                <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
+                <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
                 <p>OpenAI/ChatGPT, Anthropic/Claude, DeepSeek, and xAI/Grok may be used for the optional AI opinion button in Legal when their server-side API keys are configured. That feature sends a fixed project summary, not private user profile data, to the selected AI provider.</p>
                 <p>Chaster, e621, Lovense, and PiShock are adult-only integration references and should only appear inside adult-enabled areas. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search when API keys are configured. SteamDB and Steam store assets may be used for game metadata, detail references, and game header images in the Arcade library. Node.js, Express, Passport, Passport-Steam, PostgreSQL client libraries, WebSockets, bcrypt, CryptoJS, and other package dependencies retain their original licenses.</p>
                 <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
@@ -11812,6 +11921,29 @@
             </button>
           </div>
         </div>
+        <aside class="omerta-assistant" id="omertaAssistant" aria-label="Alyx guide assistant">
+          <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Alyx guide">
+            <strong>Need help?</strong>
+            <span id="assistantTeaserText">Click me for plain-English tips.</span>
+          </button>
+          <section class="assistant-panel" id="assistantPanel" aria-live="polite">
+            <div class="assistant-head">
+              <div>
+                <div class="assistant-title">Alyx, the Traitor Fox</div>
+                <div class="assistant-mood" id="assistantMood">Ready</div>
+              </div>
+              <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
+            </div>
+            <div class="assistant-body">
+              <input id="assistantSearch" class="assistant-search" type="search" placeholder="Search help..." autocomplete="off" spellcheck="false">
+              <div id="assistantTopics" class="assistant-topic-grid"></div>
+              <div id="assistantAnswer" class="assistant-answer"></div>
+            </div>
+          </section>
+          <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Alyx guide" aria-expanded="false">
+            <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+          </button>
+        </aside>
         <div class="chat-panel" id="communityChatPanel">
           <button type="button" class="chat-resize-handle" id="communityChatResize" aria-label="Resize chat"></button>
           <div class="chat-topbar">
@@ -11863,31 +11995,6 @@
 
   <div id="inventoryInspector" class="inventory-inspector-portal" role="tooltip"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
-  <aside class="omerta-assistant" id="omertaAssistant" aria-label="Omerta guide assistant">
-    <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Omerta guide">
-      <strong>Need help?</strong>
-      <span id="assistantTeaserText">Click me for plain-English tips.</span>
-    </button>
-    <section class="assistant-panel" id="assistantPanel" aria-live="polite">
-      <div class="assistant-head">
-        <div>
-          <div class="assistant-title">Omerta Guide</div>
-          <div class="assistant-mood" id="assistantMood">Ready</div>
-        </div>
-        <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
-      </div>
-      <div class="assistant-body">
-        <input id="assistantSearch" class="assistant-search" type="search" placeholder="Search help..." autocomplete="off" spellcheck="false">
-        <div id="assistantTopics" class="assistant-topic-grid"></div>
-        <div id="assistantAnswer" class="assistant-answer"></div>
-      </div>
-      <div id="assistantExpressions" class="assistant-expression-row" aria-label="Assistant expressions"></div>
-    </section>
-    <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Omerta guide" aria-expanded="false">
-      <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
-    </button>
-  </aside>
-
   <div id="sendModal" class="send-modal">
     <div class="send-panel">
       <div class="send-header">Send Coins</div>
@@ -12147,7 +12254,7 @@
             <input type="checkbox" id="soundToggleSetting" class="setting-checkbox" checked>
           </div>
           <div class="setting-item">
-            <span class="setting-label">Mascot Guide</span>
+            <span class="setting-label">Alyx Guide</span>
             <input type="checkbox" id="mascotGuideSetting" class="setting-checkbox" checked>
           </div>
           <div class="setting-item">
@@ -12556,33 +12663,31 @@
     const ASSISTANT_IMAGES = {
       still: {
         label: 'Ready',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/tbfC43.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png'
       },
       cheerful: {
         label: 'Cheerful',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/81GGcq.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/xf6dJE.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/xf6dJE.png'
       },
       angry: {
         label: 'Serious',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/alNNiB.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/YsMnQy.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/alNNiB.png'
       },
       sad: {
         label: 'Concerned',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/sgRKOA.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/QT9V9o.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/sgRKOA.png'
       },
       happy: {
         label: 'Happy',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/gzZeSw.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/fNjo3g.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/gzZeSw.png'
       },
       blush: {
         label: 'Flustered',
-        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/GMwYyy.png',
-        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/AYpmIk.png'
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/GMwYyy.png'
+      },
+      cramped: {
+        label: 'Too cramped',
+        image: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/AYpmIk.png'
       }
     };
 
@@ -12591,80 +12696,80 @@
         id: 'start',
         label: 'Start',
         mood: 'happy',
-        title: 'How to start',
-        text: 'Sign in first. After that, your coins, items, chat identity, emotes, trades, and game progress can sync to your account. If a section asks you to sign in, open Settings and choose a login method.',
+        title: 'How to Start...',
+        text: 'Sign up using your preferred method and after that you will be registered within Illicit API, free to link additional account signatures in the settings. If a section ever asks you to sign in, then open settings and choose your login method.',
         actions: [{ label: 'Open Settings', type: 'settings' }]
       },
       {
         id: 'coins',
         label: 'Coins',
         mood: 'cheerful',
-        title: 'Coins in plain English',
-        text: 'Coins are your shared site balance. Arcade games, sales, trades, lottery systems, WEBFISHING shop flows, and send actions all read the same balance. Spend carefully because game losses and purchases are real balance changes.',
+        title: 'Earning Coins...',
+        text: 'Coins can be earned on-site via the daily/nightly spinner which can be spun every 12 hours or within arcade games with successful bets/wagers. Additionally, there are several third-party integrations which will allow you to earn coins you can also spend in-game, via a synchronized player-driven economy.',
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
       },
       {
         id: 'inventory',
         label: 'Items',
         mood: 'happy',
-        title: 'Inventory and loadout',
-        text: 'Inventory holds your balls, trails, cues, felts, scratchers, repair kits, WEBFISHING cosmetics, and other items. Click an item to inspect it. Damaged items can be repaired with repair kits if they are repairable.',
+        title: 'Inventory System...',
+        text: 'Your inventory within Illicit API holds the items for all of your integrated games. Click an item to inspect it, displaying data like mint date or condition, and to view additional options. Newly minted items will come in Factory New condition, wearing over time until they are Battle Scarred, and finally Broken. However, items can be repaired using a Repair Kit.',
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }, { label: 'Open Wiki', type: 'tab', tab: 'wiki' }]
       },
       {
         id: 'market',
         label: 'Market',
         mood: 'still',
-        title: 'Market basics',
-        text: 'The Market is where users list items or place buy orders. Listings move items out of your available inventory until they sell or are cancelled. Prices and sends should be at least 0.1 coins.',
+        title: 'Going Once...',
+        text: 'The market is where users can list items or place buy orders too. It has all the filters you need to find the item you want and basic item analytics. Listings will move the item out of your available inventory and loadout until they are sold or cancelled. Listings for the market cannot be under 10 coins and buy orders will not exceed more than 31 days.',
         actions: [{ label: 'Open Market', type: 'tab', tab: 'auction' }]
       },
       {
         id: 'trades',
         label: 'Trades',
         mood: 'cheerful',
-        title: 'Trading with people',
-        text: 'Use Community Trades and notifications to send offers. Friends are persistent social connections. Following is lighter: it helps keep trade candidates nearby without needing approval.',
+        title: 'Eye for an Eye...',
+        text: 'You can trade with others on Omerta Chat simply by visiting their profile and following them. Following a user is silent, but will help you keep trade candidates without needing approval. Friends are persistent connections based on request and approval that will allow you to send gift trades, send coins, along with regular trading.',
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }]
       },
       {
         id: 'arcade',
         label: 'Arcade',
         mood: 'happy',
-        title: 'Arcade games',
-        text: 'Arcade games use the same balance, but each game settles differently. Pachinko, Roulette, and Crash are chance games. Pool is skill-focused. Keep bets inside the limits shown by each game.',
+        title: 'All in Green...',
+        text: 'Arcade games use your Illicit API wallet balance in order to relay with various web games including: Pachinko, Roulette, Crash, and Pool. The minimum bet or wager is 10, similarly to the market listings or sending coins. Arcade is locked while in-game in any third-party integrated games to prevent bloat.',
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }]
       },
       {
         id: 'webfishing',
         label: 'WEBFISHING',
         mood: 'happy',
-        title: 'WEBFISHING sync',
-        text: 'WEBFISHING uses your Steam account to create an Illicit WEBFISHING profile. The mod should delete local save data, skip the tutorial, mirror your coin balance, and only join Resupply Locker sessions.',
+        title: 'I Luv Peeing...',
+        text: 'ILLFISHING uses your Steam account in order to create an Illicit API profile. The mod then preserves native WEBFISHING save data in the background, but forces your Illicit API profile data to be enabled over top. This enables any server running the Resupply Locker suite to mirror your coins and inventory on-site.',
         actions: [{ label: 'Open WEBFISHING', type: 'game', game: 'webfishing_lure' }]
       },
       {
         id: 'chat',
         label: 'Chat',
         mood: 'still',
-        title: 'Community chat',
-        text: 'Chat uses your on-site profile. Steam emotes should appear when your Steam backpack is synced. Use channels for general talk, trades, DMs, and adult-only chat when 18+ mode is enabled.',
+        title: 'Yo, Chat...',
+        text: 'Omerta Chat uses your Illicit API profile to sync Steam, Twitch, and Kick all together. It can parse your Steam backpack or channel subscriptions in order to collect emotes which can be displayed on-site. Use the public channels for global chat or trading. You can also send private messages or fully sync your stream chat into its own unlisted channel.',
         actions: [{ label: 'Open Chat', type: 'chat' }]
       },
       {
         id: 'privacy',
         label: 'Privacy',
         mood: 'sad',
-        title: 'Privacy controls',
-        text: 'Settings lets you control profile visibility, stats visibility, inventory visibility, sessions, linked accounts, and account deletion. Deleting an account removes what is still in your backpack, but transferred coins/items and UID history remain part of the economy ledger.',
+        title: 'No Peeking...',
+        text: 'Inside the settings you can adjust how other users see your profile and data on-site. You can also view your sessions across all devices and clear any old sessions. You also retain the ability to delete your account and all data at any time. However, any items or coins you minted that were transferred out of your account will remain, and your former UID will then link to a dead profile.',
         actions: [{ label: 'Open Settings', type: 'settings' }, { label: 'Open Legal', type: 'tab', tab: 'info' }]
       },
       {
         id: 'help',
         label: 'Help',
         mood: 'blush',
-        title: 'When something looks wrong',
-        text: 'Refresh the section first. If balance, inventory, chat emotes, or game sync looks stale, sign out and back in, then try the section refresh button. If it still looks wrong, keep the exact action and time so it can be traced.',
+        title: 'Everything is Fine...',
+        text: 'If something seems broken, then refresh the page first. If balance, inventory, emotes, or in-game sync looks stale at any point refreshing is usually the solution. However, if issues persist then feel free to report it to Omerta Chat operators.',
         actions: [{ label: 'Open Legal', type: 'tab', tab: 'info' }]
       }
     ];
@@ -12686,7 +12791,6 @@
         topics: document.getElementById('assistantTopics'),
         answer: document.getElementById('assistantAnswer'),
         search: document.getElementById('assistantSearch'),
-        expressions: document.getElementById('assistantExpressions')
       };
     }
 
@@ -12723,6 +12827,33 @@
       } else if (els.root.dataset.bound === '1' && !assistantTipTimer) {
         startAssistantTipTimer();
       }
+      updateAssistantDockState();
+    }
+
+    function isAssistantDockCramped() {
+      const els = assistantElements();
+      const widget = document.querySelector('.directory-widget');
+      if (!els.root || !els.toggle || !widget || !isMascotGuideEnabled()) return false;
+      if (document.documentElement.classList.contains('chat-popout-mode')) return false;
+      const avatarRect = els.toggle.getBoundingClientRect();
+      const widgetRect = widget.getBoundingClientRect();
+      return avatarRect.top < widgetRect.top + 8;
+    }
+
+    function updateAssistantDockState() {
+      const els = assistantElements();
+      if (!els.root) return false;
+      const cramped = isAssistantDockCramped();
+      els.root.classList.toggle('cramped', cramped);
+      if (cramped) {
+        els.root.classList.remove('open');
+        els.toggle?.setAttribute('aria-expanded', 'false');
+        setAssistantMood('cramped');
+      } else if (assistantMood === 'cramped') {
+        const topic = ASSISTANT_TOPICS.find(item => item.id === assistantTopicId) || ASSISTANT_TOPICS[0];
+        setAssistantMood(topic?.mood || 'still');
+      }
+      return cramped;
     }
 
     function updateAssistantTeaser() {
@@ -12738,30 +12869,19 @@
       assistantTipIndex += 1;
     }
 
-    function setAssistantMood(mood = 'still', speaking = false) {
+    function setAssistantMood(mood = 'still') {
       const nextMood = ASSISTANT_IMAGES[mood] ? mood : 'still';
       assistantMood = nextMood;
       const expression = ASSISTANT_IMAGES[nextMood];
       const els = assistantElements();
-      if (els.avatar) els.avatar.src = speaking ? expression.open : expression.closed;
+      if (els.avatar) els.avatar.src = expression.image;
       if (els.mood) els.mood.textContent = expression.label;
-      document.querySelectorAll('[data-assistant-expression]').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-assistant-expression') === nextMood);
-      });
     }
 
     function assistantSpeak(mood = assistantMood) {
       clearInterval(assistantSpeechTimer);
-      let ticks = 0;
-      setAssistantMood(mood, true);
-      assistantSpeechTimer = setInterval(() => {
-        ticks += 1;
-        setAssistantMood(mood, ticks % 2 === 0);
-        if (ticks >= 7) {
-          clearInterval(assistantSpeechTimer);
-          setAssistantMood(mood, false);
-        }
-      }, 125);
+      if (updateAssistantDockState()) return;
+      setAssistantMood(mood);
     }
 
     function assistantTopicMatches(topic, query) {
@@ -12778,14 +12898,6 @@
       els.topics.innerHTML = topics.map(topic => `
         <button type="button" class="assistant-topic${topic.id === assistantTopicId ? ' active' : ''}" data-assistant-topic="${escapeHtml(topic.id)}">${escapeHtml(topic.label)}</button>
       `).join('') || '<div class="item-meta">No matching help topic.</div>';
-    }
-
-    function renderAssistantExpressions() {
-      const els = assistantElements();
-      if (!els.expressions) return;
-      els.expressions.innerHTML = Object.entries(ASSISTANT_IMAGES).map(([key, data]) => `
-        <button type="button" class="assistant-expression${key === assistantMood ? ' active' : ''}" data-assistant-expression="${escapeHtml(key)}">${escapeHtml(data.label)}</button>
-      `).join('');
     }
 
     function assistantActionHtml(actions = []) {
@@ -12811,6 +12923,7 @@
         applyMascotGuideVisibility();
         return;
       }
+      if (updateAssistantDockState()) return;
       const els = assistantElements();
       if (!els.root || !els.toggle) return;
       const next = open === null ? !els.root.classList.contains('open') : Boolean(open);
@@ -12818,8 +12931,8 @@
       els.toggle.setAttribute('aria-expanded', String(next));
       if (next) {
         renderAssistantTopics();
-        renderAssistantExpressions();
         selectAssistantTopic(assistantTopicId, { mood: assistantMood });
+        requestAnimationFrame(updateAssistantDockState);
       }
     }
 
@@ -12851,7 +12964,6 @@
         return;
       }
       els.root.dataset.bound = '1';
-      renderAssistantExpressions();
       renderAssistantTopics();
       selectAssistantTopic('start', { mood: 'happy' });
       safeOn(els.toggle, 'click', () => {
@@ -12869,15 +12981,11 @@
         if (!btn) return;
         selectAssistantTopic(btn.getAttribute('data-assistant-topic'));
       });
-      safeOn(els.expressions, 'click', event => {
-        const btn = event.target.closest('[data-assistant-expression]');
-        if (!btn) return;
-        assistantSpeak(btn.getAttribute('data-assistant-expression'));
-      });
       safeOn(els.answer, 'click', event => {
         const btn = event.target.closest('[data-assistant-action]');
         if (btn) runAssistantAction(btn);
       });
+      safeOn(window, 'resize', () => requestAnimationFrame(updateAssistantDockState));
       updateAssistantTeaser();
       applyMascotGuideVisibility();
     }
@@ -13117,6 +13225,24 @@
         toast.style.transform = 'translateX(12px)';
         setTimeout(() => toast.remove(), 220);
       }, 3200);
+    }
+
+    async function readApiJson(res, fallbackMessage = 'Request failed.') {
+      const text = await res.text().catch(() => '');
+      if (!text) return {};
+      try {
+        return JSON.parse(text);
+      } catch (err) {
+        return { error: text.replace(/\s+/g, ' ').trim() || fallbackMessage, nonJson: true };
+      }
+    }
+
+    function apiErrorMessage(data, fallbackMessage = 'Request failed.') {
+      const raw = String(data?.error || data?.message || fallbackMessage).trim();
+      if (/too many requests|rate limit|rate-limit/i.test(raw)) {
+        return 'Please wait a moment before trying again.';
+      }
+      return raw.length > 180 ? `${raw.slice(0, 177)}...` : raw;
     }
 
     function authProviderEnabled(provider) {
@@ -13859,8 +13985,23 @@
       return amount;
     }
 
+    function accountBalanceSnapshot() {
+      const parseBalanceText = value => {
+        const text = String(value ?? '').replace(/,/g, '').trim();
+        if (!text) return null;
+        const parsed = Number(text);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
+      const accountBalance = parseBalanceText(currentUser?.balance);
+      if (accountBalance !== null) return accountBalance;
+      const statusBalance = parseBalanceText(document.getElementById('statusBalance')?.textContent);
+      if (statusBalance !== null) return statusBalance;
+      const pachinkoBalance = parseBalanceText(document.getElementById('pachinkoBalance')?.textContent);
+      return pachinkoBalance !== null ? pachinkoBalance : 0;
+    }
+
     function hasSpendableBalance(amount) {
-      return getPachinkoBalance() - Number(amount || 0) >= ECONOMY_MIN_AMOUNT;
+      return accountBalanceSnapshot() - Number(amount || 0) >= ECONOMY_MIN_AMOUNT;
     }
 
     const BALL_CATALOG = [
@@ -13998,7 +14139,15 @@
       { id: 'freakyBall', name: 'Freaky Glow Ball', type: 'ball', price: 0, color: '#64FF64', symbol: '', rarity: 'Freaky', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'xeniumBall', name: 'Xenium Ball', type: 'ball', price: 0, color: '#FF9632', symbol: '', rarity: 'Xenium', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
-      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#FFD700', symbol: '', rarity: 'Legendary', spinnerOnly: true }
+      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#FFD700', symbol: '', rarity: 'Legendary', spinnerOnly: true },
+      { id: 'webfishing:tool:simple_fishing_rod', name: 'Simple Fishing Rod', type: 'webfishing_tool', price: 0, color: '#7A5C3A', symbol: '\u{1F3A3}', rarity: 'Common', category: 'WEBFISHING', storeHidden: true, marketable: false, tradable: false, repairable: false, webfishing: true },
+      { id: 'webfishing:tool:travelers_fishing_rod', name: "Traveler's Fishing Rod", type: 'webfishing_tool', price: 140, color: '#A8794B', symbol: '\u{1F3A3}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
+      { id: 'webfishing:tool:spectral_rod', name: 'Spectral Rod', type: 'webfishing_tool', price: 520, color: '#8DEBFF', symbol: '\u{1F3A3}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, nightOnly: true, nightShopOnly: true, webfishing: true },
+      { id: 'webfishing:bait:quality_worms', name: 'Quality Worms', type: 'webfishing_bait', price: 55, color: '#D97745', symbol: '\u{1FAB1}', rarity: 'Common', category: 'WEBFISHING', repairable: false, webfishing: true },
+      { id: 'webfishing:cosmetic:angler_hat', name: 'Angler Hat', type: 'webfishing_cosmetic', price: 160, color: '#557C55', symbol: '\u{1F9E2}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
+      { id: 'webfishing:cosmetic:raincoat', name: 'Raincoat', type: 'webfishing_cosmetic', price: 260, color: '#F6C84B', symbol: '\u{1F9E5}', rarity: 'Rare', category: 'WEBFISHING', webfishing: true },
+      { id: 'webfishing:cosmetic:star_glasses', name: 'Star Glasses', type: 'webfishing_cosmetic', price: 420, color: '#FCE96A', symbol: '\u2605', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, webfishing: true },
+      { id: 'webfishing:collectible:tide_title', name: 'Tide Title', type: 'webfishing_collectible', price: 320, color: '#5ED3F3', symbol: '\u224B', rarity: 'Rare', category: 'WEBFISHING', repairable: false, webfishing: true }
     ];
 
     const LEGACY_UTILITY_ITEMS = [
@@ -14397,6 +14546,32 @@
       const entries = getLocalInventory().filter(item => item.id === id);
       if (instanceId) return entries.find(item => item.instanceId === instanceId) || null;
       return entries.find(item => item.status === 'active' && (item.wearClass !== 'wear' || Number(item.wearFloat) < 1)) || entries[0] || null;
+    }
+
+    function inventoryPreviewState(entry = null) {
+      const row = entry || {};
+      const isDefault = row.source === 'default' || row.quality === 'default' || row.item_quality === 'default';
+      return {
+        wearFloat: Math.max(0, Math.min(1, Number(row.wearFloat ?? row.wear_float) || 0)),
+        acquisitionFloat: row.acquisitionFloat ?? row.acquisition_float ?? null,
+        wearClass: row.wearClass || row.wear_class || (isDefault ? 'default' : 'vintage'),
+        repairCount: Math.max(0, Number(row.repairCount ?? row.repair_count) || 0),
+        quality: row.quality || row.item_quality || (isDefault ? 'default' : 'vintage'),
+        paintIndex: Math.max(0, Number(row.paintIndex ?? row.paint_index) || 0),
+        paintSeed: Math.max(0, Math.min(9999, Number(row.paintSeed ?? row.paint_seed) || 0)),
+        acquisitionSeason: row.acquisitionSeason || row.acquisition_season || 'Pre-Alpha Artifact',
+        acquiredAt: row.acquiredAt || row.acquired_at || null,
+        brokenAt: row.brokenAt || row.broken_at || null
+      };
+    }
+
+    function loadoutPreviewStateFor(id) {
+      return inventoryPreviewState(inventoryEntryFor(id) || { source: 'default', quality: 'default', wearClass: 'default' });
+    }
+
+    function publicInventoryEntryForItem(id, inventory = []) {
+      const entries = inventory.filter(entry => (entry.item_id || entry.id) === id && Number(entry.quantity ?? entry.qty ?? 1) > 0);
+      return entries.find(entry => (entry.status || 'active') === 'active' && ((entry.wear_class || entry.wearClass) !== 'wear' || Number(entry.wear_float ?? entry.wearFloat) < 1)) || entries[0] || null;
     }
 
     function itemWearFloat(id) {
@@ -15841,13 +16016,16 @@
         const cueItem = getCatalogItem(equippedCue);
         const cueBallItem = getCatalogItem(equippedCueBall);
         const feltItem = getCatalogItem(equippedFelt);
-        const loadoutState = { quality: 'default', wearClass: 'default', wearFloat: 0, paintIndex: 0, paintSeed: 0, repairCount: 0 };
-        const loadoutCard = (label, item) => `<div class="item-card inventory-card loadout-card" tabindex="0">
-          <div class="inventory-card-button">
-            ${item ? inventoryCardButtonHtml(item, loadoutState, 'Default', 'default', 0) : '<div class="inventory-thumb"><div class="ball-preview" style="background:#111;color:#777;">--</div></div><div class="inventory-skin-name">No Trail</div>'}
-            <div class="inventory-grid-line">${escapeHtml(label)}</div>
-          </div>
-        </div>`;
+        const loadoutCard = (label, item) => {
+          const state = item ? loadoutPreviewStateFor(item.id) : null;
+          const condition = state ? itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality) : 'Default';
+          return `<div class="item-card inventory-card loadout-card" tabindex="0">
+            <div class="inventory-card-button">
+              ${item ? inventoryCardButtonHtml(item, state, condition, state.wearClass, state.wearFloat) : '<div class="inventory-thumb"><div class="ball-preview" style="background:#111;color:#777;">--</div></div><div class="inventory-skin-name">No Trail</div>'}
+              <div class="inventory-grid-line">${escapeHtml(label)}</div>
+            </div>
+          </div>`;
+        };
         loadoutGrid.innerHTML = [
           loadoutCard('Bet Ball', ballItem),
           loadoutCard('Shared Ball', cueBallItem),
@@ -16459,7 +16637,8 @@
     async function buyMarketItem(id) {
       if (!requireSignedIn('the Market')) return;
       const item = getCatalogItem(id);
-      if (getPachinkoBalance() < item.price || !hasSpendableBalance(item.price)) {
+      const walletBalance = accountBalanceSnapshot();
+      if (walletBalance < item.price || !hasSpendableBalance(item.price)) {
         showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after buying.`, 'warning');
         return;
       }
@@ -16661,7 +16840,7 @@
 
     function pruneUnderfundedBuyOrders(options = {}) {
       const state = getAuctionState();
-      const balance = getPachinkoBalance();
+      const balance = accountBalanceSnapshot();
       const before = state.orders.length;
       state.orders = state.orders.filter(order => !isOwnAuctionRecord(order, 'buyer') || Number(order.price) <= balance);
       const removed = before - state.orders.length;
@@ -17024,7 +17203,7 @@
       const itemId = document.getElementById('buyOrderItemSelect')?.value;
       const price = parseCoinInput(document.getElementById('buyOrderPriceInput')?.value);
       if (!itemId || price === null) return showToast(`Enter an item and an offer of at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
-      if (price > getPachinkoBalance() || !hasSpendableBalance(price)) return showToast(`Buy order must be backed while keeping ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins in your wallet.`, 'warning');
+      if (price > accountBalanceSnapshot() || !hasSpendableBalance(price)) return showToast(`Buy order must be backed while keeping ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins in your wallet.`, 'warning');
       selectedAuctionItem = itemId;
       if (currentUser) {
         const token = getSessionToken();
@@ -18241,14 +18420,7 @@
       }
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${owned.map(entry => {
         const item = catalogItemOrRaw(entry.item_id || entry.id);
-        const state = {
-          wearFloat: Number(entry.wear_float) || 0, acquisitionFloat: entry.acquisition_float ?? null,
-          wearClass: entry.wear_class || 'vintage', repairCount: Number(entry.repair_count) || 0,
-          quality: entry.item_quality || 'vintage', paintIndex: Number(entry.paint_index) || 0,
-          paintSeed: Number(entry.paint_seed) || 0,
-          acquisitionSeason: entry.acquisition_season || 'Pre-Alpha Artifact',
-          acquiredAt: entry.acquired_at || null
-        };
+        const state = inventoryPreviewState(entry);
         const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
         const pattern = paintPatternLabel(item, state);
         return `<div class="item-card inventory-card" tabindex="0">
@@ -18260,7 +18432,7 @@
       }).join('')}</div>`;
     }
 
-    function publicLoadoutGrid(loadout = {}, player = {}) {
+    function publicLoadoutGrid(loadout = {}, player = {}, inventory = []) {
       const entries = [
         ['Bet Ball', loadout.ball_item_id || loadout.ball || 'clash'],
         ['Trail', loadout.trail_item_id || loadout.trail || 'none'],
@@ -18270,10 +18442,12 @@
       ].filter(([, id]) => id && id !== 'none');
       return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id]) => {
         const item = catalogItemOrRaw(id);
-        const state = { quality: 'default', wearClass: 'default', wearFloat: 0, paintIndex: 0, paintSeed: 0, repairCount: 0 };
+        const ownedEntry = publicInventoryEntryForItem(id, inventory);
+        const state = inventoryPreviewState(ownedEntry || { source: 'default', quality: 'default', wearClass: 'default' });
+        const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
         return `<div class="item-card inventory-card loadout-card" tabindex="0">
           <div class="inventory-card-button">
-            ${inventoryCardButtonHtml(item, state, 'Default', 'default', 0)}
+            ${inventoryCardButtonHtml(item, state, condition, state.wearClass, state.wearFloat)}
             <div class="inventory-grid-line">${escapeHtml(label)}</div>
           </div>
         </div>`;
@@ -18754,7 +18928,7 @@
       const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
       const privateInventory = privacy.publicInventory === false && !isSelf;
       const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : publicProfileStatsGrid(profilePlayer, profileStats, inventory, privacy);
-      const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer)}`;
+      const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'circle' ? 'circle' : 'square';
       panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
@@ -19039,6 +19213,7 @@
       { type: 'coin', value: 75, color: '#00BCD4', label: '75' },
       { type: 'item', itemId: 'nonbinaryTrail', color: '#FCF434', label: 'NB' },
       { type: 'coin', value: 150, color: '#FFC107', label: '150' },
+      { type: 'item', itemId: 'webfishing:cosmetic:raincoat', color: '#F6C84B', label: 'WF' },
       { type: 'item', itemId: 'lesbianTrail', color: '#D52D00', label: 'LESBIAN' },
       { type: 'item', itemId: 'goldZapTrail', color: '#FFD700', label: 'GOLD ZAP' }
     ];
@@ -19148,6 +19323,7 @@
         { type: 'coin', value: 90, color: '#552277', label: '90' },
         { type: 'ball_pool', pool: 'nightly', color: '#180018', label: 'BALL' },
         { type: 'coin', value: 180, color: '#703399', label: '180' },
+        { type: 'item', itemId: 'webfishing:tool:spectral_rod', color: '#8DEBFF', label: 'WF' },
         { type: 'item', itemId: 'goldZapTrail', color: '#FFD700', label: 'TRAIL' },
         { type: 'coin', value: 350, color: '#8E44AD', label: '350' }
       ];
@@ -19280,7 +19456,8 @@
         const res = await fetch(`${API_BASE}/api/game/daily-spin`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        const data = await res.json();
+        const data = await readApiJson(res, 'Failed to check spin status.');
+        if (!res.ok) throw new Error(apiErrorMessage(data, 'Failed to check spin status.'));
         serverDailyCanSpin = data.canSpin !== false;
         updateSpinTimers();
       } catch (err) {
@@ -19333,12 +19510,12 @@
           }
         });
 
-        const data = await res.json();
+        const data = await readApiJson(res, 'Daily spin failed.');
 
         if (res.ok) {
           const award = data.award || { type: 'coin', amount: data.reward || 0 };
           const prize = award.type === 'item'
-            ? (rewards.find(r => r.type === 'ball_pool') || rewards[0])
+            ? (rewards.find(r => r.itemId === award.itemId) || rewards.find(r => r.type === 'ball_pool') || rewards[0])
             : (rewards.find(r => r.type === 'coin' && r.value === (award.base || data.reward)) || rewards[0]);
           spinWheelToPrize(prize, () => {
               spinResult.style.display = 'block';
@@ -19363,7 +19540,7 @@
               loadAllPlayers();
           });
         } else {
-          alert(data.error || 'Failed to spin');
+          showToast(apiErrorMessage(data, 'Daily spin failed.'), 'warning');
           spinning = false;
           spinButton.disabled = false;
           spinButton.textContent = 'SPIN THE WHEEL!';
@@ -19372,7 +19549,7 @@
         }
       } catch (err) {
         console.error('Spin error:', err);
-        alert('Failed to spin. Please try again.');
+        showToast(apiErrorMessage({ error: err.message }, 'Daily spin failed.'), 'warning');
         spinning = false;
         spinButton.disabled = false;
         spinButton.textContent = 'SPIN THE WHEEL!';
@@ -19404,11 +19581,15 @@
       drawWheel();
       spinning = true;
       spinResult.style.display = 'none';
+      nightSpinButton.disabled = true;
+      nightSpinButton.textContent = 'SPINNING...';
       const token = localStorage.getItem('crabcoin_token');
       if (!token) {
         showToast('Sign in to use nightly spins.', 'warning');
         openAccountSettings();
         spinning = false;
+        nightSpinButton.disabled = false;
+        nightSpinButton.textContent = 'NIGHTLY SPIN';
         updateSpinTimers();
         return;
       }
@@ -19417,15 +19598,15 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to spin');
+        const data = await readApiJson(res, 'Nightly spin failed.');
+        if (!res.ok) throw new Error(apiErrorMessage(data, 'Nightly spin failed.'));
         const award = data.award || { type: 'coin', amount: data.reward || 0 };
         const prize = award.type === 'item'
-          ? (activeRewards.find(r => r.type === 'ball_pool') || activeRewards[0])
+          ? (activeRewards.find(r => r.itemId === award.itemId) || activeRewards.find(r => r.type === 'ball_pool') || activeRewards[0])
           : (activeRewards.find(r => r.type === 'coin' && r.value === (award.base || data.reward)) || activeRewards[0]);
         spinWheelToPrize(prize, () => {
-        spinResult.style.display = 'block';
-        localStorage.setItem(nightClaimKey, '1');
+          spinResult.style.display = 'block';
+          localStorage.setItem(nightClaimKey, '1');
           if (award.type === 'item') {
             const item = getCatalogItem(award.itemId);
             spinResult.innerHTML = `Nightly drop!<br>${escapeHtml(item.name)}`;
@@ -19437,12 +19618,16 @@
             showToast(`Nightly spin awarded ${data.reward} coins.`, 'success');
           }
           confettiBurst();
-        spinning = false;
-        updateSpinTimers();
-      });
+          spinning = false;
+          nightSpinButton.disabled = false;
+          nightSpinButton.textContent = 'NIGHTLY SPIN';
+          updateSpinTimers();
+        });
       } catch (err) {
-        showToast(err.message || 'Nightly spin failed.', 'warning');
+        showToast(apiErrorMessage({ error: err.message }, 'Nightly spin failed.'), 'warning');
         spinning = false;
+        nightSpinButton.disabled = false;
+        nightSpinButton.textContent = 'NIGHTLY SPIN';
         updateSpinTimers();
       }
     });
@@ -20084,6 +20269,7 @@
       chatWrapper.style.setProperty('--chat-panel-height', `${height}px`);
       localStorage.setItem('omerta_chat_panel_height', String(height));
       scrollCommunityChatToBottom();
+      requestAnimationFrame(updateAssistantDockState);
     }
 
     function sendCommunityChatSocket(message) {
@@ -20227,6 +20413,7 @@
         chatDockBtn.setAttribute('aria-expanded', String(expanded));
         chatDockBtn.title = expanded ? 'Dock chat' : 'Open chat';
       }
+      requestAnimationFrame(updateAssistantDockState);
     }
 
     function beginChatHeaderResize(event) {
@@ -20275,6 +20462,7 @@
         const isCollapsed = chatWrapper.classList.contains('collapsed');
         syncCommunityChatDockState();
         if (!isCollapsed) loadCommunityChat();
+        requestAnimationFrame(updateAssistantDockState);
         if (typeof playSound === 'function') playSound('click');
       };
 
@@ -20394,8 +20582,11 @@
     function ensureAudio() {
       if (document.visibilityState !== 'visible') return false;
       if (!audioContext) return initAudio();
-      if (audioContext.state === 'suspended') audioContext.resume();
-      return true;
+      if (audioContext.state === 'suspended') {
+        audioContext.resume().catch(() => {});
+        return true;
+      }
+      return audioContext.state === 'running';
     }
 
     function playSound(type) {
@@ -20410,7 +20601,7 @@
         const gainNode = audioContext.createGain();
         oscillator.connect(gainNode);
         gainNode.connect(masterGain || audioContext.destination);
-        const level = Math.max(0, Math.min(1, currentVolume)) * (type === 'hover' ? 0.028 : 0.055);
+      const level = Math.max(0, Math.min(1, currentVolume)) * (type === 'hover' ? 0.028 : type === 'crashTick' ? 0.048 : type === 'crashImpact' ? 0.075 : 0.055);
         gainNode.gain.setValueAtTime(level, audioContext.currentTime);
         switch (type) {
           case 'click':
@@ -20440,6 +20631,22 @@
             gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.13);
             oscillator.start();
             oscillator.stop(audioContext.currentTime + 0.14);
+            break;
+          case 'crashTick':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(620, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(880, audioContext.currentTime + 0.045);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.11);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.12);
+            break;
+          case 'crashImpact':
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(190, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(52, audioContext.currentTime + 0.22);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.28);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.3);
             break;
         }
       } catch (e) {}
@@ -20529,6 +20736,11 @@
     let clickerHarborNextAt = null;
     let crashState = null;
     let crashAnim = null;
+    let crashVisualStartedAt = 0;
+    let crashVisualPoint = 1;
+    let crashLastWholeMultiplier = 0;
+    let crashLastPhase = '';
+    let crashVisualAnim = null;
     let poolBallsState = [];
     let poolAim = null;
     let poolAnim = null;
@@ -20686,7 +20898,8 @@
     }
 
     function shouldIgnoreStaleAuthBalance(nextBalance) {
-      if (Date.now() > pachinkoBalanceGuardUntil) return false;
+      const recentBalanceUpdate = Date.now() - pachinkoLastBalanceUpdateAt < 8000;
+      if (Date.now() > pachinkoBalanceGuardUntil && !recentBalanceUpdate) return false;
       const currentBalance = parseCoinBalanceValue(pachinkoSessionBalance);
       if (currentBalance === null) return false;
       return nextBalance + 0.0005 < currentBalance;
@@ -20707,8 +20920,8 @@
         updateStatusBar();
         return;
       }
-      if (currentUser) currentUser.balance = pachinkoSessionBalance;
-      const balanceText = pachinkoSessionBalance.toFixed(3);
+      const visibleBalance = parseCoinBalanceValue(pachinkoSessionBalance) ?? parseCoinBalanceValue(currentUser.balance) ?? 0;
+      const balanceText = visibleBalance.toFixed(3);
       const statusRight = document.getElementById('statusRight');
       if (statusRight) updateStatusBar();
       const profileBalance = document.querySelector('#profileView .balance-amount');
@@ -21458,7 +21671,7 @@
       pachinkoTrail = getEquippedTrailName();
       const totalCost = Number((bet * total).toFixed(3));
       if (totalCost > GAME_MAX_BET) return showToast(`Bundle total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
-      const balance = getPachinkoBalance();
+      const balance = accountBalanceSnapshot();
       if (balance < totalCost || !hasSpendableBalance(totalCost)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
       const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
       if (!serverMode) setPachinkoBalance(balance - totalCost, { source: 'pachinko' });
@@ -22577,7 +22790,7 @@
       const level = state[id] || 0;
       const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
       const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
-      if (getPachinkoBalance() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
+      if (accountBalanceSnapshot() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/game/clicker-upgrade`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ id })
@@ -22756,7 +22969,7 @@
     async function buyClickerMastery() {
       if (!requireSignedIn('Clicker mastery')) return;
       const cost = clickerMasteryCost();
-      if (getPachinkoBalance() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
+      if (accountBalanceSnapshot() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/game/clicker-mastery`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
         const data = await res.json().catch(() => ({}));
@@ -23001,7 +23214,7 @@
       if (!requireSignedIn('Pool')) return;
       poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
       const cfg = poolBotConfig(poolBotDifficulty);
-      if (getPachinkoBalance() < cfg.cost) return showToast(`Bot match costs ${cfg.cost} coins.`, 'warning');
+      if (accountBalanceSnapshot() < cfg.cost) return showToast(`Bot match costs ${cfg.cost} coins.`, 'warning');
       try {
         const spend = await persistCoinSpend(cfg.cost, `pool_bot_${poolBotDifficulty}`);
         poolMatchSessionId = spend.pool_session_id || null;
@@ -24152,6 +24365,19 @@
       return `${Number(rounded).toFixed(Number.isInteger(rounded) ? 0 : 1)}x`;
     }
 
+    function getCrashPlotBounds(rect) {
+      const width = rect?.width || 620;
+      const height = rect?.height || 300;
+      return {
+        left: 72,
+        right: Math.max(110, width - 10),
+        top: 28,
+        bottom: Math.max(88, height - 10),
+        width,
+        height
+      };
+    }
+
     function updateCrashAxisLabels(multiplier) {
       const labels = document.getElementById('crashAxisLabels');
       const stage = document.querySelector('.crash-stage');
@@ -24159,7 +24385,8 @@
       const rect = stage.getBoundingClientRect();
       const height = rect.height || 260;
       const axisWindow = getCrashAxisWindow(multiplier);
-      const plotHeight = Math.max(168, height - 112);
+      const bounds = getCrashPlotBounds(rect);
+      const plotHeight = Math.max(120, bounds.bottom - bounds.top);
       const first = Math.ceil(axisWindow.min / axisWindow.step) * axisWindow.step;
       const values = [];
       for (let value = first; value <= axisWindow.max + axisWindow.step / 2; value += axisWindow.step) {
@@ -24169,8 +24396,8 @@
       labels.innerHTML = values
         .map(value => {
           const progress = getCrashMultiplierProgress(value, axisWindow);
-          const y = height - (44 + Math.pow(progress, 0.76) * plotHeight) - 22;
-          return `<span style="top:${Math.max(16, Math.min(height - 26, y)).toFixed(1)}px">${formatCrashAxisLabel(value)}</span>`;
+          const y = bounds.bottom - Math.pow(progress, 0.76) * plotHeight;
+          return `<span style="top:${Math.max(bounds.top, Math.min(bounds.bottom, y)).toFixed(1)}px">${formatCrashAxisLabel(value)}</span>`;
         })
         .reverse()
         .join('');
@@ -24179,15 +24406,69 @@
     function getCrashChartGeometry(rect, multiplier) {
       const axisWindow = getCrashAxisWindow(multiplier);
       const progress = getCrashMultiplierProgress(multiplier, axisWindow);
-      const leftPercent = 14 + progress * 75;
-      const plotHeight = rect ? Math.max(168, rect.height - 112) : 168;
-      const bottom = 44 + Math.pow(progress, 0.76) * plotHeight;
-      const start = rect ? { x: 72, y: rect.height - 38 } : null;
+      const bounds = getCrashPlotBounds(rect);
+      const xProgress = Math.max(0, Math.min(1, progress * 1.22));
+      const yProgress = Math.pow(progress, 0.76);
+      const start = rect ? { x: bounds.left, y: bounds.bottom } : null;
       const center = rect ? {
-        x: (leftPercent / 100) * rect.width + 22,
-        y: rect.height - bottom - 22
+        x: bounds.left + (bounds.right - bounds.left) * xProgress,
+        y: bounds.bottom - (bounds.bottom - bounds.top) * yProgress
       } : null;
-      return { progress, leftPercent, bottom, start, center };
+      const leftPercent = rect ? (center.x - 22) / rect.width * 100 : 14;
+      const bottom = rect ? rect.height - center.y - 22 : 44;
+      return { progress, xProgress, yProgress, leftPercent, bottom, start, center, bounds };
+    }
+
+    function crashVisualGeometry(rect, multiplier) {
+      const phase = crashState?.phase || 'betting';
+      const crashMultiplier = phase === 'crashed' ? Number(crashVisualPoint || crashState?.crashPoint || multiplier || 1) : multiplier;
+      const geometry = getCrashChartGeometry(rect, crashMultiplier);
+      const now = performance.now();
+      if (phase === 'crashed' && crashVisualStartedAt && geometry.center) {
+        const elapsed = Math.max(0, now - crashVisualStartedAt);
+        const fallProgress = Math.min(1.35, elapsed / 1050);
+        const drift = (geometry.bounds?.width || rect?.width || 600) * 0.11 * Math.min(1, fallProgress);
+        geometry.fallCenter = {
+          x: geometry.center.x + drift,
+          y: geometry.center.y + Math.pow(fallProgress, 1.55) * ((geometry.bounds?.height || rect?.height || 300) + 80)
+        };
+        geometry.fallProgress = fallProgress;
+      }
+      return geometry;
+    }
+
+    function bumpCrashMultiplierIfNeeded(multiplier, phase) {
+      const whole = Math.floor(Number(multiplier) || 1);
+      if (phase !== 'running') {
+        crashLastWholeMultiplier = whole;
+        return;
+      }
+      if (whole <= crashLastWholeMultiplier || whole < 1) return;
+      crashLastWholeMultiplier = whole;
+      const stageMultiplier = document.getElementById('crashStageMultiplier');
+      if (stageMultiplier) {
+        stageMultiplier.classList.remove('bump');
+        void stageMultiplier.offsetWidth;
+        stageMultiplier.classList.add('bump');
+      }
+      playSound('crashTick');
+    }
+
+    function startCrashVisualLoop() {
+      if (crashVisualAnim) cancelAnimationFrame(crashVisualAnim);
+      const loop = () => {
+        if ((crashState?.phase || '') !== 'crashed' || !crashVisualStartedAt) {
+          crashVisualAnim = null;
+          return;
+        }
+        updateCrashUI();
+        if (performance.now() - crashVisualStartedAt > 1450) {
+          crashVisualAnim = null;
+          return;
+        }
+        crashVisualAnim = requestAnimationFrame(loop);
+      };
+      crashVisualAnim = requestAnimationFrame(loop);
     }
 
     function updateCrashUI() {
@@ -24200,9 +24481,14 @@
       if (stageMultiplier) stageMultiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
       const rocket = document.getElementById('crashRocket');
       const stage = document.querySelector('.crash-stage');
-      if (stage) stage.style.setProperty('--crash-felt', getEquippedFeltColor());
-      updateCrashAxisLabels(currentMultiplier);
       const phase = crashState?.phase || 'betting';
+      if (stage) {
+        stage.style.setProperty('--crash-felt', getEquippedFeltColor());
+        stage.classList.toggle('is-crashed', phase === 'crashed');
+      }
+      if (stageMultiplier) stageMultiplier.classList.toggle('is-crashed', phase === 'crashed');
+      bumpCrashMultiplierIfNeeded(currentMultiplier, phase);
+      updateCrashAxisLabels(phase === 'crashed' ? (crashVisualPoint || currentMultiplier) : currentMultiplier);
       const mine = crashState?.mine || null;
       const placeBet = document.getElementById('crashPlaceBet');
       const cashout = document.getElementById('crashCashout');
@@ -24217,9 +24503,21 @@
           rocket.setAttribute('data-ball-id', ballId);
           rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
         }
-        const geometry = getCrashChartGeometry(stage?.getBoundingClientRect(), currentMultiplier);
-        rocket.style.left = `${geometry.leftPercent}%`;
-        rocket.style.bottom = `${geometry.bottom}px`;
+        const rect = stage?.getBoundingClientRect();
+        const geometry = crashVisualGeometry(rect, currentMultiplier);
+        const center = geometry.fallCenter || geometry.center;
+        if (center && rect) {
+          rocket.style.left = `${Math.max(-80, Math.min(rect.width + 80, center.x - 22))}px`;
+          rocket.style.bottom = `${Math.max(-160, rect.height - center.y - 22)}px`;
+        } else {
+          rocket.style.left = `${geometry.leftPercent}%`;
+          rocket.style.bottom = `${geometry.bottom}px`;
+        }
+        const rotation = phase === 'crashed'
+          ? ((crashVisualPoint || currentMultiplier) * 110 + (geometry.fallProgress || 0) * 540)
+          : currentMultiplier * 120;
+        stage?.style.setProperty('--crash-rot', `${rotation.toFixed(1)}deg`);
+        rocket.classList.toggle('is-crashed', phase === 'crashed');
       }
       updateCrashStatusText();
       drawCrashTrail();
@@ -24251,6 +24549,137 @@
       }
     }
 
+    function crashLinePoints(start, end, count = 34) {
+      const points = [];
+      const safeCount = Math.max(2, count);
+      for (let index = 0; index < safeCount; index++) {
+        const t = index / (safeCount - 1);
+        points.push({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t, alpha: 0.16 + t * 0.84 });
+      }
+      return points;
+    }
+
+    function drawCrashTickerLine(ctx, start, end, trailName = 'none', options = {}) {
+      if (!start || !end) return;
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const length = Math.hypot(dx, dy) || 1;
+      if (length < 2) return;
+      const colors = trailName === 'none' ? ['#FFFFFF', '#FFD15A', '#FF993A'] : trailPalette(trailName);
+      const alpha = Math.max(0.08, Math.min(1, options.alpha ?? 1));
+      const points = crashLinePoints(start, end, trailName === 'none' ? 20 : 42).map((point, index, arr) => ({
+        ...point,
+        alpha: alpha * (0.18 + (index / Math.max(1, arr.length - 1)) * 0.82)
+      }));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (trailName === 'none') {
+        const gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+        gradient.addColorStop(0, '#FFFFFF');
+        gradient.addColorStop(0.68, '#FFD15A');
+        gradient.addColorStop(1, '#FF993A');
+        ctx.lineWidth = 4;
+        ctx.shadowColor = 'rgba(255, 209, 90, .42)';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = gradient;
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (!['zap', 'goldZap', 'bubble', 'dragon', 'freaky', 'prism'].includes(trailName)
+          && !SMOKE_TRAILS.has(trailName)
+          && !BEAM_TRAILS.has(trailName)
+          && !GLITCH_TRAILS.has(trailName)
+          && !STARDUST_TRAILS.has(trailName)) {
+        drawRibbonTrail(ctx, points, colors);
+        ctx.restore();
+        return;
+      }
+      if (trailName === 'bubble') {
+        ctx.strokeStyle = trailColorAlpha(colors[0], 0.46 * alpha);
+        ctx.lineWidth = 3.2;
+        ctx.shadowColor = 'rgba(121,231,255,.55)';
+        ctx.shadowBlur = 11;
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+        points.forEach((point, index) => {
+          if (index % 3) return;
+          ctx.globalAlpha = point.alpha;
+          ctx.strokeStyle = colors[index % colors.length];
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 3 + point.alpha * 7, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+        return;
+      }
+      if (SMOKE_TRAILS.has(trailName)) {
+        points.forEach((point, index) => {
+          if (index % 2) return;
+          ctx.globalAlpha = point.alpha * 0.74;
+          ctx.fillStyle = colors[index % colors.length];
+          ctx.shadowColor = trailColorAlpha(colors[0], 0.3);
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(point.x + Math.sin(index) * 3, point.y + Math.cos(index) * 3, 4 + point.alpha * 9, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+        return;
+      }
+      const isZap = trailName === 'zap' || trailName === 'goldZap';
+      const isGlitch = GLITCH_TRAILS.has(trailName);
+      const isPrism = trailName === 'prism';
+      for (let pass = 0; pass < 3; pass++) {
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          const jitter = isGlitch ? (index % 2 ? 4 : -3) : isZap ? (index % 2 ? 2.5 : -2.5) : isPrism ? Math.sin(index * 1.7) * 2 : 0;
+          const x = point.x + jitter;
+          const y = point.y - jitter * 0.35;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = pass === 2 ? trailColorAlpha(colors[1] || '#FFFFFF', 0.98) : trailColorAlpha(colors[pass % colors.length] || '#FFD15A', pass ? 0.84 : 0.44);
+        ctx.lineWidth = pass === 2 ? 3.4 : pass ? 7 : 18;
+        ctx.shadowColor = trailColorAlpha(colors[0] || '#FFD15A', 0.78);
+        ctx.shadowBlur = pass ? 9 : 18;
+        ctx.stroke();
+      }
+      if (STARDUST_TRAILS.has(trailName) || isPrism || trailName === 'freaky') {
+        points.forEach((point, index) => {
+          if (index % 5) return;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.18, point.alpha);
+          ctx.translate(point.x, point.y);
+          ctx.rotate(index + Date.now() / 500);
+          ctx.fillStyle = colors[index % colors.length];
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 9;
+          ctx.beginPath();
+          ctx.moveTo(0, -7);
+          ctx.lineTo(3, -2);
+          ctx.lineTo(8, 0);
+          ctx.lineTo(3, 2);
+          ctx.lineTo(0, 7);
+          ctx.lineTo(-3, 2);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(-3, -2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+      ctx.restore();
+    }
+
     function drawCrashTrail() {
       const canvas = document.getElementById('crashTrailCanvas');
       const stage = document.querySelector('.crash-stage');
@@ -24266,7 +24695,8 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
-      const geometry = getCrashChartGeometry(rect, Number(crashState?.multiplier) || 1);
+      const phase = crashState?.phase || 'betting';
+      const geometry = crashVisualGeometry(rect, Number(crashState?.multiplier) || 1);
       if (!geometry.start || !geometry.center) return;
       const dx = geometry.center.x - geometry.start.x;
       const dy = geometry.center.y - geometry.start.y;
@@ -24276,25 +24706,34 @@
         x: geometry.center.x - (dx / length) * ballRadius,
         y: geometry.center.y - (dy / length) * ballRadius
       };
-      const gradient = ctx.createLinearGradient(geometry.start.x, geometry.start.y, end.x, end.y);
-      gradient.addColorStop(0, '#FFFFFF');
-      gradient.addColorStop(0.68, '#FFD15A');
-      gradient.addColorStop(1, '#FF993A');
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 4;
-      ctx.shadowColor = 'rgba(255, 209, 90, .4)';
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = gradient;
-      ctx.beginPath();
-      ctx.moveTo(geometry.start.x, geometry.start.y);
-      ctx.lineTo(end.x, end.y);
-      ctx.stroke();
-      ctx.restore();
+      const trailName = getEquippedTrailName();
+      drawCrashTickerLine(ctx, geometry.start, end, trailName, { alpha: phase === 'crashed' ? 0.82 : 1 });
+      if (phase === 'crashed' && geometry.fallCenter) {
+        drawCrashTickerLine(ctx, geometry.center, geometry.fallCenter, trailName, { alpha: Math.max(0.12, 1 - (geometry.fallProgress || 0) * 0.55) });
+      }
     }
 
     function applyCrashLiveState(data) {
+      const previousPhase = crashState?.phase || crashLastPhase || '';
       crashState = { ...data };
+      const nextPhase = crashState?.phase || 'betting';
+      if (nextPhase === 'crashed' && previousPhase !== 'crashed') {
+        crashVisualStartedAt = performance.now();
+        crashVisualPoint = Number(data.crashPoint || data.multiplier || crashVisualPoint || 1);
+        crashLastWholeMultiplier = Math.floor(crashVisualPoint);
+        playSound('crashImpact');
+        startCrashVisualLoop();
+      } else if (nextPhase !== 'crashed') {
+        crashVisualStartedAt = 0;
+        crashVisualPoint = 1;
+        if (crashVisualAnim) {
+          cancelAnimationFrame(crashVisualAnim);
+          crashVisualAnim = null;
+        }
+      }
+      if (nextPhase === 'running' && previousPhase !== 'running') crashLastWholeMultiplier = 0;
+      if (nextPhase !== 'running') crashLastWholeMultiplier = Math.floor(Number(data.multiplier || 1));
+      crashLastPhase = nextPhase;
       const last = document.getElementById('crashLast');
       const lastCrash = Number(data.lastCrashPoint || (data.phase === 'crashed' ? data.crashPoint : 0));
       if (last && lastCrash) last.textContent = `${lastCrash.toFixed(2)}x`;
@@ -24307,7 +24746,7 @@
       if (crashState?.mine?.status === 'active') return showToast('You already bet this Crash round.', 'warning');
       const bet = parseCoinInput(document.getElementById('crashBetAmount')?.value, { maximum: GAME_MAX_BET });
       if (bet === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
-      if (getPachinkoBalance() < bet || !hasSpendableBalance(bet)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
+      if (accountBalanceSnapshot() < bet || !hasSpendableBalance(bet)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/game/crash/bet`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ bet })
@@ -24396,6 +24835,7 @@
       return safeArcadeStep('tab switch', () => {
         if (!document.getElementById(targetPanelId)) targetPanelId = 'poolPanel';
         if (blockArcadeNavigation(targetPanelId)) return false;
+        if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
         document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
@@ -24921,22 +25361,74 @@
       ['bait', 'Bait'],
       ['title', 'Title']
     ];
+    const WEBFISHING_DEFAULT_FORK_NAME = 'resupply.locker';
+    const WEBFISHING_FORK_STORAGE_KEY = 'illicit.webfishing.forkName';
     let webfishingProfileCache = null;
+
+    function getWebfishingForkName() {
+      const stored = localStorage.getItem(WEBFISHING_FORK_STORAGE_KEY);
+      const clean = String(stored || '').replace(/\s+/g, ' ').trim();
+      return clean || WEBFISHING_DEFAULT_FORK_NAME;
+    }
+
+    function setWebfishingForkName(value) {
+      const clean = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 40) || WEBFISHING_DEFAULT_FORK_NAME;
+      localStorage.setItem(WEBFISHING_FORK_STORAGE_KEY, clean);
+      return clean;
+    }
+
+    function formatWebfishingServerTitle(forkName, username, coins) {
+      const fork = String(forkName || WEBFISHING_DEFAULT_FORK_NAME).replace(/\s+/g, ' ').trim() || WEBFISHING_DEFAULT_FORK_NAME;
+      const name = String(username || currentUser?.username || 'Player').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Player';
+      const amount = Math.max(0, Math.ceil(Number(coins) || Number(currentUser?.balance) || 0));
+      return `${fork} | ${name} | ${amount}`;
+    }
+
+    function webfishingTitleCoins(profileData) {
+      return profileData?.webfishing_money ?? profileData?.money ?? profileData?.balance?.webfishing_money ?? currentUser?.balance ?? 0;
+    }
+
+    function webfishingDefinitionMap(profileData) {
+      return new Map((Array.isArray(profileData?.definitions) ? profileData.definitions : [])
+        .map(definition => [String(definition.item_id || definition.id || ''), definition]));
+    }
+
+    function webfishingItemIconUrl(row, fallback = {}, definition = {}) {
+      const props = {
+        ...(fallback.properties || {}),
+        ...(definition.properties || {}),
+        ...(row.properties || {})
+      };
+      return row.icon_url || row.iconUrl || props.wiki_icon_url || props.icon_url || fallback.iconUrl || '';
+    }
+
+    function webfishingItemWikiUrl(row, fallback = {}, definition = {}) {
+      const props = {
+        ...(fallback.properties || {}),
+        ...(definition.properties || {}),
+        ...(row.properties || {})
+      };
+      return row.wiki_page_url || props.wiki_page_url || fallback.wikiPageUrl || '';
+    }
 
     function webfishingInventoryChoices(profileData) {
       const rows = Array.isArray(profileData?.inventory) ? profileData.inventory : [];
+      const definitions = webfishingDefinitionMap(profileData);
       return rows
         .filter(row => String(row.item_id || row.id || '').startsWith('webfishing:') && Number(row.quantity || row.qty || 0) > 0)
         .map(row => {
           const itemId = row.item_id || row.id;
           const fallback = webfishingCatalogFallback(itemId) || {};
+          const definition = definitions.get(String(itemId)) || {};
           return {
             itemId,
             instanceId: row.instance_id || row.instanceId || '',
             name: row.name || fallback.name || itemId,
             type: row.type || fallback.type || 'webfishing_cosmetic',
             rarity: row.rarity || fallback.rarity || 'Common',
-            status: row.status || 'active'
+            status: row.status || 'active',
+            iconUrl: webfishingItemIconUrl(row, fallback, definition),
+            wikiPageUrl: webfishingItemWikiUrl(row, fallback, definition)
           };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -24956,7 +25448,12 @@
       return `${value.item_id || value.itemId || ''}||${value.instance_id || value.instanceId || ''}`;
     }
 
-    function renderWebfishingProfilePanel(gameId, profileData = webfishingProfileCache) {
+    function webfishingSlotIconHtml(choice) {
+      const iconUrl = choice?.iconUrl || '';
+      return `<img class="webfishing-slot-icon" data-webfishing-icon-preview src="${escapeHtml(iconUrl)}" alt="" loading="lazy"${iconUrl ? '' : ' hidden'} onerror="this.hidden=true">`;
+    }
+
+    function renderWebfishingProfilePanelLegacy(gameId, profileData = webfishingProfileCache) {
       const panel = document.getElementById('webfishingProfilePanel');
       if (!panel) return;
       if (gameId !== 'webfishing_lure') {
@@ -24969,8 +25466,8 @@
         panel.innerHTML = `
           <div class="webfishing-editor-head">
             <div>
-              <div class="webfishing-editor-title">WEBFISHING Profile</div>
-              <div class="item-meta">Sign in to edit.</div>
+              <div class="webfishing-editor-title">Character Editor</div>
+              <div class="item-meta">Sign in to edit WEBFISHING items and mod settings.</div>
             </div>
           </div>
         `;
@@ -24980,7 +25477,7 @@
         panel.innerHTML = `
           <div class="webfishing-editor-head">
             <div>
-              <div class="webfishing-editor-title">WEBFISHING Profile</div>
+              <div class="webfishing-editor-title">Character Editor</div>
               <div class="item-meta">Loading...</div>
             </div>
           </div>
@@ -24989,13 +25486,19 @@
       }
       const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
       const choices = webfishingInventoryChoices(profileData);
+      const forkName = getWebfishingForkName();
+      const serverTitle = formatWebfishingServerTitle(forkName, profileData.username || currentUser?.username, webfishingTitleCoins(profileData));
       const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
         const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
         const selectedValue = selectedWebfishingValue(slot, loadout);
+        const selectedChoice = allowed.find(choice => `${choice.itemId}||${choice.instanceId || ''}` === selectedValue);
         return `
           <div class="webfishing-slot">
-            <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
-            <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}">
+            <div class="webfishing-slot-label">
+              ${webfishingSlotIconHtml(selectedChoice)}
+              <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
+            </div>
+            <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}" onchange="updateWebfishingSlotPreview(this)">
               <option value="">Default</option>
               ${allowed.map(choice => {
                 const value = `${choice.itemId}||${choice.instanceId || ''}`;
@@ -25009,8 +25512,8 @@
       panel.innerHTML = `
         <div class="webfishing-editor-head">
           <div>
-            <div class="webfishing-editor-title">WEBFISHING Profile</div>
-            <div class="item-meta">${profileData.initialized ? 'Illicit profile ready.' : 'Profile will be created on save.'}</div>
+            <div class="webfishing-editor-title">Character Editor</div>
+            <div class="item-meta">Rearrange and equip WEBFISHING items synced from Illicit API. Native saves stay untouched.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="omerta-btn" onclick="loadWebfishingProfileEditor(true)">Refresh</button>
@@ -25018,7 +25521,7 @@
           </div>
         </div>
         <div class="webfishing-contract-strip">
-          <span>No local saves</span>
+          <span>Native save preserved</span>
           <span>Skip tutorial</span>
           <span>Resupply Locker servers only</span>
           <span>${choices.length} item${choices.length === 1 ? '' : 's'}</span>
@@ -25026,6 +25529,130 @@
         ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
       `;
     }
+
+    function renderWebfishingProfilePanel(gameId, profileData = webfishingProfileCache) {
+      const panel = document.getElementById('webfishingProfilePanel');
+      if (!panel) return;
+      if (gameId !== 'webfishing_lure') {
+        panel.classList.remove('active');
+        panel.innerHTML = '';
+        return;
+      }
+      panel.classList.add('active');
+      if (!currentUser || !getSessionToken()) {
+        panel.innerHTML = `
+          <div class="webfishing-editor-head">
+            <div>
+              <div class="webfishing-editor-title">Character Editor</div>
+              <div class="item-meta">Sign in to edit WEBFISHING items and mod settings.</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      if (!profileData) {
+        panel.innerHTML = `
+          <div class="webfishing-editor-head">
+            <div>
+              <div class="webfishing-editor-title">Character Editor</div>
+              <div class="item-meta">Loading...</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
+      const choices = webfishingInventoryChoices(profileData);
+      const forkName = getWebfishingForkName();
+      const serverTitle = formatWebfishingServerTitle(forkName, profileData.username || currentUser?.username, webfishingTitleCoins(profileData));
+      const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
+        const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
+        const selectedValue = selectedWebfishingValue(slot, loadout);
+        const selectedChoice = allowed.find(choice => `${choice.itemId}||${choice.instanceId || ''}` === selectedValue);
+        return `
+          <div class="webfishing-slot">
+            <div class="webfishing-slot-label">
+              ${webfishingSlotIconHtml(selectedChoice)}
+              <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
+            </div>
+            <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}" onchange="updateWebfishingSlotPreview(this)">
+              <option value="">Default</option>
+              ${allowed.map(choice => {
+                const value = `${choice.itemId}||${choice.instanceId || ''}`;
+                const selected = value === selectedValue ? ' selected' : '';
+                return `<option value="${escapeHtml(value)}" data-item-id="${escapeHtml(choice.itemId)}" data-instance-id="${escapeHtml(choice.instanceId || '')}" data-icon-url="${escapeHtml(choice.iconUrl || '')}"${selected}>${escapeHtml(choice.name)} - ${escapeHtml(choice.rarity)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        `;
+      }).join('');
+      panel.innerHTML = `
+        <div class="webfishing-editor-head">
+          <div>
+            <div class="webfishing-editor-title">Character Editor</div>
+            <div class="item-meta">Rearrange and equip WEBFISHING items synced from Illicit API. Native saves stay untouched.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="omerta-btn" onclick="loadWebfishingProfileEditor(true)">Refresh</button>
+            <button type="button" class="omerta-btn" onclick="saveWebfishingAvatarEditor()">Save</button>
+          </div>
+        </div>
+        <div class="webfishing-contract-strip">
+          <span>Native save preserved</span>
+          <span>Skip tutorial</span>
+          <span>Resupply Locker servers only</span>
+          <span>${choices.length} item${choices.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="webfishing-mod-settings">
+          <div class="webfishing-editor-head">
+            <div>
+              <div class="webfishing-editor-title">Mod Settings</div>
+              <div class="item-meta">Server titles use: fork | username | coins.</div>
+            </div>
+            <button type="button" class="omerta-btn" onclick="saveWebfishingModSettings()">Save Settings</button>
+          </div>
+          <div class="webfishing-editor-grid">
+            <div class="webfishing-slot">
+              <label for="webfishingForkNameInput">Fork Name</label>
+              <input id="webfishingForkNameInput" class="setting-input" value="${escapeHtml(forkName)}" maxlength="40" autocomplete="off" spellcheck="false" oninput="updateWebfishingServerTitlePreview()">
+            </div>
+            <div class="webfishing-slot">
+              <label>Server Title</label>
+              <div class="webfishing-server-preview" id="webfishingServerTitlePreview">${escapeHtml(serverTitle)}</div>
+            </div>
+          </div>
+        </div>
+        ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
+      `;
+    }
+
+    window.updateWebfishingSlotPreview = function(select) {
+      const icon = select?.closest('.webfishing-slot')?.querySelector('[data-webfishing-icon-preview]');
+      const url = select?.selectedOptions?.[0]?.getAttribute('data-icon-url') || '';
+      if (!icon) return;
+      if (url) {
+        icon.hidden = false;
+        icon.src = url;
+      } else {
+        icon.hidden = true;
+        icon.removeAttribute('src');
+      }
+    };
+
+    window.updateWebfishingServerTitlePreview = function() {
+      const input = document.getElementById('webfishingForkNameInput');
+      const preview = document.getElementById('webfishingServerTitlePreview');
+      if (!preview) return;
+      preview.textContent = formatWebfishingServerTitle(input?.value || getWebfishingForkName(), webfishingProfileCache?.username || currentUser?.username, webfishingTitleCoins(webfishingProfileCache));
+    };
+
+    window.saveWebfishingModSettings = function() {
+      const input = document.getElementById('webfishingForkNameInput');
+      const forkName = setWebfishingForkName(input?.value || WEBFISHING_DEFAULT_FORK_NAME);
+      if (input) input.value = forkName;
+      updateWebfishingServerTitlePreview();
+      showToast('WEBFISHING mod settings saved.', 'success');
+    };
 
     async function loadWebfishingProfileEditor(force = false) {
       if (!currentUser || !getSessionToken()) {
@@ -26083,7 +26710,7 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save, .assistant-bubble-btn, .assistant-topic, .assistant-action, .assistant-expression').forEach(el => {
+      document.querySelectorAll('.tab, .mini-tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save, .assistant-bubble-btn, .assistant-topic, .assistant-action').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);
