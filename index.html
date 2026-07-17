@@ -686,6 +686,271 @@
       padding: 6px 8px 8px;
     }
 
+    .omerta-assistant {
+      bottom: 46px;
+      display: grid;
+      gap: 8px;
+      justify-items: end;
+      max-width: min(360px, calc(100vw - 24px));
+      pointer-events: none;
+      position: fixed;
+      right: 18px;
+      z-index: 150;
+    }
+
+    html.chat-popout-mode .omerta-assistant {
+      display: none;
+    }
+
+    .assistant-bubble-btn {
+      align-items: center;
+      appearance: none;
+      background: #050505;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      box-shadow: 0 0 18px rgba(255, 0, 0, 0.28);
+      cursor: pointer;
+      display: inline-flex;
+      height: 74px;
+      justify-content: center;
+      overflow: hidden;
+      padding: 0;
+      pointer-events: auto;
+      width: 74px;
+    }
+
+    .assistant-bubble-btn:hover,
+    .assistant-bubble-btn[aria-expanded="true"] {
+      border-color: #FF0000;
+      box-shadow: 0 0 22px rgba(255, 0, 0, 0.45);
+    }
+
+    .assistant-avatar {
+      display: block;
+      height: 100%;
+      object-fit: contain;
+      width: 100%;
+    }
+
+    .assistant-teaser {
+      background: rgba(8, 8, 8, 0.98);
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      color: #FFCCCC;
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1.35;
+      max-width: 248px;
+      padding: 8px 10px;
+      pointer-events: auto;
+    }
+
+    .omerta-assistant.open .assistant-teaser {
+      display: none;
+    }
+
+    .assistant-teaser strong {
+      color: #FFF;
+      display: block;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    .assistant-panel {
+      background: rgba(8, 8, 8, 0.98);
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+      color: #EEE;
+      display: none;
+      max-height: min(560px, calc(100dvh - 125px));
+      overflow: hidden;
+      pointer-events: auto;
+      width: min(360px, calc(100vw - 24px));
+    }
+
+    .omerta-assistant.open .assistant-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .assistant-head {
+      align-items: center;
+      background: linear-gradient(145deg, #4A0000, #170000);
+      border-bottom: 1px solid #8B0000;
+      display: flex;
+      gap: 9px;
+      justify-content: space-between;
+      padding: 8px 10px;
+    }
+
+    .assistant-title {
+      color: #FFF;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .assistant-mood {
+      color: #FFAAAA;
+      font-size: 10px;
+      margin-top: 1px;
+    }
+
+    .assistant-close {
+      align-items: center;
+      appearance: none;
+      background: #0A0A0A;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFAAAA;
+      cursor: pointer;
+      display: inline-flex;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      height: 24px;
+      justify-content: center;
+      width: 24px;
+    }
+
+    .assistant-body {
+      display: grid;
+      gap: 8px;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    .assistant-search {
+      background: #050505;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFF;
+      font: inherit;
+      font-size: 12px;
+      min-width: 0;
+      padding: 8px 10px;
+      width: 100%;
+    }
+
+    .assistant-topic-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .assistant-topic {
+      appearance: none;
+      background: #130000;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFB0B0;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 9px;
+    }
+
+    .assistant-topic:hover,
+    .assistant-topic.active {
+      background: #8B0000;
+      color: #FFF;
+    }
+
+    .assistant-answer {
+      background: #111;
+      border: 1px solid #300;
+      border-radius: 8px;
+      color: #DDD;
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 10px;
+    }
+
+    .assistant-answer strong {
+      color: #FFF;
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .assistant-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .assistant-action {
+      appearance: none;
+      background: #070707;
+      border: 1px solid #8B0000;
+      border-radius: 999px;
+      color: #FFAAAA;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 9px;
+    }
+
+    .assistant-action:hover {
+      border-color: #FF0000;
+      color: #FFF;
+    }
+
+    .assistant-expression-row {
+      border-top: 1px solid #330000;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+    }
+
+    .assistant-expression {
+      appearance: none;
+      background: #080808;
+      border: 1px solid #330000;
+      border-radius: 999px;
+      color: #AAA;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 5px 8px;
+    }
+
+    .assistant-expression:hover,
+    .assistant-expression.active {
+      border-color: #FF0000;
+      color: #FFF;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-panel,
+    body.omerta-light-mode .assistant-panel {
+      background: rgba(255, 255, 255, 0.98);
+      color: #202020;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-teaser,
+    body.omerta-light-mode .assistant-teaser {
+      background: rgba(255, 255, 255, 0.98);
+      color: #5A0000;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-answer,
+    body.omerta-light-mode .assistant-answer {
+      background: #F6F6F6;
+      color: #202020;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-answer strong,
+    body.omerta-light-mode .assistant-answer strong {
+      color: #000;
+    }
+
     .chat-messages {
       display: flex;
       flex-direction: column;
@@ -1600,6 +1865,72 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+    }
+
+    .webfishing-profile-panel {
+      display: none;
+      border: 1px solid #8B0000;
+      border-radius: 8px;
+      background: #101010;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    .webfishing-profile-panel.active {
+      display: grid;
+    }
+
+    .webfishing-editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .webfishing-editor-title {
+      color: #FFF;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .webfishing-editor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .webfishing-slot {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .webfishing-slot label {
+      color: #FF9999;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .webfishing-slot select {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .webfishing-contract-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      color: #AAA;
+      font-size: 11px;
+    }
+
+    .webfishing-contract-strip span {
+      border: 1px solid #330000;
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: #0A0A0A;
     }
 
     .detail-description {
@@ -6899,6 +7230,21 @@
         max-height: none;
         overflow: visible;
       }
+
+      .omerta-assistant {
+        bottom: 42px;
+        right: 10px;
+      }
+
+      .assistant-bubble-btn {
+        height: 60px;
+        width: 60px;
+      }
+
+      .assistant-panel {
+        max-height: min(460px, calc(100dvh - 105px));
+        width: calc(100vw - 20px);
+      }
     }
 
     .omerta-page-shell {
@@ -11446,6 +11792,7 @@
           </div>
           <div class="detail-links" id="detailLinks"></div>
           <div id="detailDescription" class="detail-description"></div>
+          <div class="webfishing-profile-panel" id="webfishingProfilePanel"></div>
           <div class="servers-section" id="serverSection">
             <div class="servers-title" id="serverSectionTitle">Community Servers</div>
             <div class="servers-grid" id="serverList"></div>
@@ -11516,6 +11863,30 @@
 
   <div id="inventoryInspector" class="inventory-inspector-portal" role="tooltip"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <aside class="omerta-assistant" id="omertaAssistant" aria-label="Omerta guide assistant">
+    <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Omerta guide">
+      <strong>Need help?</strong>
+      <span id="assistantTeaserText">Click me for plain-English tips.</span>
+    </button>
+    <section class="assistant-panel" id="assistantPanel" aria-live="polite">
+      <div class="assistant-head">
+        <div>
+          <div class="assistant-title">Omerta Guide</div>
+          <div class="assistant-mood" id="assistantMood">Ready</div>
+        </div>
+        <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
+      </div>
+      <div class="assistant-body">
+        <input id="assistantSearch" class="assistant-search" type="search" placeholder="Search help..." autocomplete="off" spellcheck="false">
+        <div id="assistantTopics" class="assistant-topic-grid"></div>
+        <div id="assistantAnswer" class="assistant-answer"></div>
+      </div>
+      <div id="assistantExpressions" class="assistant-expression-row" aria-label="Assistant expressions"></div>
+    </section>
+    <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Omerta guide" aria-expanded="false">
+      <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+    </button>
+  </aside>
 
   <div id="sendModal" class="send-modal">
     <div class="send-panel">
@@ -11776,6 +12147,10 @@
             <input type="checkbox" id="soundToggleSetting" class="setting-checkbox" checked>
           </div>
           <div class="setting-item">
+            <span class="setting-label">Mascot Guide</span>
+            <input type="checkbox" id="mascotGuideSetting" class="setting-checkbox" checked>
+          </div>
+          <div class="setting-item">
             <span class="setting-label">Volume</span>
             <input type="range" id="volumeSliderSetting" class="volume-slider" min="0" max="100" value="15">
             <span class="volume-value" id="volumeValueSetting">15%</span>
@@ -11976,6 +12351,7 @@
       displayBirthday: true,
       soundEnabled: true,
       soundVolume: 15,
+      mascotGuideEnabled: true,
       linkedAccountOrder: []
     };
 
@@ -12175,6 +12551,335 @@
       updateSteamUI();
       enhanceSettingsSections();
       document.getElementById('settingsModal')?.classList.add('active');
+    }
+
+    const ASSISTANT_IMAGES = {
+      still: {
+        label: 'Ready',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/tbfC43.png'
+      },
+      cheerful: {
+        label: 'Cheerful',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/81GGcq.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/xf6dJE.png'
+      },
+      angry: {
+        label: 'Serious',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/alNNiB.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/YsMnQy.png'
+      },
+      sad: {
+        label: 'Concerned',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/sgRKOA.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/QT9V9o.png'
+      },
+      happy: {
+        label: 'Happy',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/gzZeSw.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/fNjo3g.png'
+      },
+      blush: {
+        label: 'Flustered',
+        closed: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/GMwYyy.png',
+        open: 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/AYpmIk.png'
+      }
+    };
+
+    const ASSISTANT_TOPICS = [
+      {
+        id: 'start',
+        label: 'Start',
+        mood: 'happy',
+        title: 'How to start',
+        text: 'Sign in first. After that, your coins, items, chat identity, emotes, trades, and game progress can sync to your account. If a section asks you to sign in, open Settings and choose a login method.',
+        actions: [{ label: 'Open Settings', type: 'settings' }]
+      },
+      {
+        id: 'coins',
+        label: 'Coins',
+        mood: 'cheerful',
+        title: 'Coins in plain English',
+        text: 'Coins are your shared site balance. Arcade games, sales, trades, lottery systems, WEBFISHING shop flows, and send actions all read the same balance. Spend carefully because game losses and purchases are real balance changes.',
+        actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
+      },
+      {
+        id: 'inventory',
+        label: 'Items',
+        mood: 'happy',
+        title: 'Inventory and loadout',
+        text: 'Inventory holds your balls, trails, cues, felts, scratchers, repair kits, WEBFISHING cosmetics, and other items. Click an item to inspect it. Damaged items can be repaired with repair kits if they are repairable.',
+        actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }, { label: 'Open Wiki', type: 'tab', tab: 'wiki' }]
+      },
+      {
+        id: 'market',
+        label: 'Market',
+        mood: 'still',
+        title: 'Market basics',
+        text: 'The Market is where users list items or place buy orders. Listings move items out of your available inventory until they sell or are cancelled. Prices and sends should be at least 0.1 coins.',
+        actions: [{ label: 'Open Market', type: 'tab', tab: 'auction' }]
+      },
+      {
+        id: 'trades',
+        label: 'Trades',
+        mood: 'cheerful',
+        title: 'Trading with people',
+        text: 'Use Community Trades and notifications to send offers. Friends are persistent social connections. Following is lighter: it helps keep trade candidates nearby without needing approval.',
+        actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }]
+      },
+      {
+        id: 'arcade',
+        label: 'Arcade',
+        mood: 'happy',
+        title: 'Arcade games',
+        text: 'Arcade games use the same balance, but each game settles differently. Pachinko, Roulette, and Crash are chance games. Pool is skill-focused. Keep bets inside the limits shown by each game.',
+        actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }]
+      },
+      {
+        id: 'webfishing',
+        label: 'WEBFISHING',
+        mood: 'happy',
+        title: 'WEBFISHING sync',
+        text: 'WEBFISHING uses your Steam account to create an Illicit WEBFISHING profile. The mod should delete local save data, skip the tutorial, mirror your coin balance, and only join Resupply Locker sessions.',
+        actions: [{ label: 'Open WEBFISHING', type: 'game', game: 'webfishing_lure' }]
+      },
+      {
+        id: 'chat',
+        label: 'Chat',
+        mood: 'still',
+        title: 'Community chat',
+        text: 'Chat uses your on-site profile. Steam emotes should appear when your Steam backpack is synced. Use channels for general talk, trades, DMs, and adult-only chat when 18+ mode is enabled.',
+        actions: [{ label: 'Open Chat', type: 'chat' }]
+      },
+      {
+        id: 'privacy',
+        label: 'Privacy',
+        mood: 'sad',
+        title: 'Privacy controls',
+        text: 'Settings lets you control profile visibility, stats visibility, inventory visibility, sessions, linked accounts, and account deletion. Deleting an account removes what is still in your backpack, but transferred coins/items and UID history remain part of the economy ledger.',
+        actions: [{ label: 'Open Settings', type: 'settings' }, { label: 'Open Legal', type: 'tab', tab: 'info' }]
+      },
+      {
+        id: 'help',
+        label: 'Help',
+        mood: 'blush',
+        title: 'When something looks wrong',
+        text: 'Refresh the section first. If balance, inventory, chat emotes, or game sync looks stale, sign out and back in, then try the section refresh button. If it still looks wrong, keep the exact action and time so it can be traced.',
+        actions: [{ label: 'Open Legal', type: 'tab', tab: 'info' }]
+      }
+    ];
+
+    let assistantMood = 'still';
+    let assistantTopicId = 'start';
+    let assistantSpeechTimer = null;
+    let assistantTipTimer = null;
+    let assistantTipIndex = 0;
+
+    function assistantElements() {
+      return {
+        root: document.getElementById('omertaAssistant'),
+        toggle: document.getElementById('assistantToggle'),
+        teaser: document.getElementById('assistantTeaser'),
+        teaserText: document.getElementById('assistantTeaserText'),
+        avatar: document.getElementById('assistantAvatar'),
+        mood: document.getElementById('assistantMood'),
+        topics: document.getElementById('assistantTopics'),
+        answer: document.getElementById('assistantAnswer'),
+        search: document.getElementById('assistantSearch'),
+        expressions: document.getElementById('assistantExpressions')
+      };
+    }
+
+    function isMascotGuideEnabled() {
+      return userSettings.mascotGuideEnabled !== false;
+    }
+
+    function startAssistantTipTimer() {
+      clearInterval(assistantTipTimer);
+      assistantTipTimer = null;
+      const els = assistantElements();
+      if (!isMascotGuideEnabled() || !els.root) return;
+      assistantTipTimer = setInterval(() => {
+        if (!isMascotGuideEnabled()) {
+          clearInterval(assistantTipTimer);
+          assistantTipTimer = null;
+          return;
+        }
+        if (!els.root?.classList.contains('open')) updateAssistantTeaser();
+      }, 6500);
+    }
+
+    function applyMascotGuideVisibility() {
+      const enabled = isMascotGuideEnabled();
+      const els = assistantElements();
+      if (!els.root) return;
+      els.root.hidden = !enabled;
+      if (!enabled) {
+        els.root.classList.remove('open');
+        els.toggle?.setAttribute('aria-expanded', 'false');
+        clearInterval(assistantSpeechTimer);
+        clearInterval(assistantTipTimer);
+        assistantTipTimer = null;
+      } else if (els.root.dataset.bound === '1' && !assistantTipTimer) {
+        startAssistantTipTimer();
+      }
+    }
+
+    function updateAssistantTeaser() {
+      const els = assistantElements();
+      if (!els.teaserText) return;
+      const tips = [
+        'Click me for plain-English tips.',
+        'Need help with coins, items, or trades?',
+        'I can jump you to the right section.',
+        'WEBFISHING setup has its own guide.'
+      ];
+      els.teaserText.textContent = tips[assistantTipIndex % tips.length];
+      assistantTipIndex += 1;
+    }
+
+    function setAssistantMood(mood = 'still', speaking = false) {
+      const nextMood = ASSISTANT_IMAGES[mood] ? mood : 'still';
+      assistantMood = nextMood;
+      const expression = ASSISTANT_IMAGES[nextMood];
+      const els = assistantElements();
+      if (els.avatar) els.avatar.src = speaking ? expression.open : expression.closed;
+      if (els.mood) els.mood.textContent = expression.label;
+      document.querySelectorAll('[data-assistant-expression]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-assistant-expression') === nextMood);
+      });
+    }
+
+    function assistantSpeak(mood = assistantMood) {
+      clearInterval(assistantSpeechTimer);
+      let ticks = 0;
+      setAssistantMood(mood, true);
+      assistantSpeechTimer = setInterval(() => {
+        ticks += 1;
+        setAssistantMood(mood, ticks % 2 === 0);
+        if (ticks >= 7) {
+          clearInterval(assistantSpeechTimer);
+          setAssistantMood(mood, false);
+        }
+      }, 125);
+    }
+
+    function assistantTopicMatches(topic, query) {
+      if (!query) return true;
+      const haystack = `${topic.label} ${topic.title} ${topic.text}`.toLowerCase();
+      return haystack.includes(query);
+    }
+
+    function renderAssistantTopics() {
+      const els = assistantElements();
+      if (!els.topics) return;
+      const query = String(els.search?.value || '').trim().toLowerCase();
+      const topics = ASSISTANT_TOPICS.filter(topic => assistantTopicMatches(topic, query));
+      els.topics.innerHTML = topics.map(topic => `
+        <button type="button" class="assistant-topic${topic.id === assistantTopicId ? ' active' : ''}" data-assistant-topic="${escapeHtml(topic.id)}">${escapeHtml(topic.label)}</button>
+      `).join('') || '<div class="item-meta">No matching help topic.</div>';
+    }
+
+    function renderAssistantExpressions() {
+      const els = assistantElements();
+      if (!els.expressions) return;
+      els.expressions.innerHTML = Object.entries(ASSISTANT_IMAGES).map(([key, data]) => `
+        <button type="button" class="assistant-expression${key === assistantMood ? ' active' : ''}" data-assistant-expression="${escapeHtml(key)}">${escapeHtml(data.label)}</button>
+      `).join('');
+    }
+
+    function assistantActionHtml(actions = []) {
+      if (!actions.length) return '';
+      return `<div class="assistant-actions">${actions.map(action => `
+        <button type="button" class="assistant-action" data-assistant-action="${escapeHtml(action.type)}" data-assistant-tab="${escapeHtml(action.tab || '')}" data-assistant-game="${escapeHtml(action.game || '')}">${escapeHtml(action.label)}</button>
+      `).join('')}</div>`;
+    }
+
+    function selectAssistantTopic(topicId = 'start', options = {}) {
+      const topic = ASSISTANT_TOPICS.find(item => item.id === topicId) || ASSISTANT_TOPICS[0];
+      assistantTopicId = topic.id;
+      const els = assistantElements();
+      if (els.answer) {
+        els.answer.innerHTML = `<strong>${escapeHtml(topic.title)}</strong>${escapeHtml(topic.text)}${assistantActionHtml(topic.actions)}`;
+      }
+      renderAssistantTopics();
+      assistantSpeak(options.mood || topic.mood || 'still');
+    }
+
+    function toggleAssistant(open = null) {
+      if (!isMascotGuideEnabled()) {
+        applyMascotGuideVisibility();
+        return;
+      }
+      const els = assistantElements();
+      if (!els.root || !els.toggle) return;
+      const next = open === null ? !els.root.classList.contains('open') : Boolean(open);
+      els.root.classList.toggle('open', next);
+      els.toggle.setAttribute('aria-expanded', String(next));
+      if (next) {
+        renderAssistantTopics();
+        renderAssistantExpressions();
+        selectAssistantTopic(assistantTopicId, { mood: assistantMood });
+      }
+    }
+
+    function runAssistantAction(button) {
+      const type = button?.getAttribute('data-assistant-action') || '';
+      if (!type) return;
+      playSound('click');
+      if (type === 'tab') {
+        switchTab(button.getAttribute('data-assistant-tab') || 'navigation');
+      } else if (type === 'settings') {
+        openAccountSettings();
+      } else if (type === 'chat') {
+        const chat = document.getElementById('chatWrapper');
+        chat?.classList.remove('collapsed');
+        document.getElementById('chatDockBtn')?.setAttribute('aria-expanded', 'true');
+      } else if (type === 'game') {
+        switchTab('games');
+        const gameId = button.getAttribute('data-assistant-game') || '';
+        if (gameId && typeof window.showGameDetail === 'function') window.showGameDetail(gameId);
+      }
+      toggleAssistant(false);
+    }
+
+    function initOmertaAssistant() {
+      const els = assistantElements();
+      if (!els.root) return;
+      if (els.root.dataset.bound === '1') {
+        applyMascotGuideVisibility();
+        return;
+      }
+      els.root.dataset.bound = '1';
+      renderAssistantExpressions();
+      renderAssistantTopics();
+      selectAssistantTopic('start', { mood: 'happy' });
+      safeOn(els.toggle, 'click', () => {
+        playSound('click');
+        toggleAssistant();
+      });
+      safeOn(els.teaser, 'click', () => {
+        playSound('click');
+        toggleAssistant(true);
+      });
+      safeOn(document.getElementById('assistantClose'), 'click', () => toggleAssistant(false));
+      safeOn(els.search, 'input', renderAssistantTopics);
+      safeOn(els.topics, 'click', event => {
+        const btn = event.target.closest('[data-assistant-topic]');
+        if (!btn) return;
+        selectAssistantTopic(btn.getAttribute('data-assistant-topic'));
+      });
+      safeOn(els.expressions, 'click', event => {
+        const btn = event.target.closest('[data-assistant-expression]');
+        if (!btn) return;
+        assistantSpeak(btn.getAttribute('data-assistant-expression'));
+      });
+      safeOn(els.answer, 'click', event => {
+        const btn = event.target.closest('[data-assistant-action]');
+        if (btn) runAssistantAction(btn);
+      });
+      updateAssistantTeaser();
+      applyMascotGuideVisibility();
     }
 
     function enhanceSettingsSections() {
@@ -13043,7 +13748,8 @@
         show8Ball: userSettings.show8Ball !== false,
         show9Ball: userSettings.show9Ball !== false,
         showBets: userSettings.showBets !== false,
-        showBackpack: userSettings.showBackpack !== false
+        showBackpack: userSettings.showBackpack !== false,
+        mascotGuideSetting: userSettings.mascotGuideEnabled !== false
       };
       Object.entries(checkboxValues).forEach(([id, checked]) => {
         const input = document.getElementById(id);
@@ -13076,6 +13782,7 @@
       renderShowcaseSelect();
       applyTheme(userSettings.theme);
       updateAdultControls();
+      applyMascotGuideVisibility();
 
       const gravatarRow = document.getElementById('gravatarEmailRow');
       if (userSettings.avatarSource === 'gravatar') {
@@ -13105,8 +13812,10 @@
       userSettings.displayBirthday = document.getElementById('displayBirthday')?.checked !== false;
       userSettings.soundEnabled = document.getElementById('soundToggleSetting')?.checked !== false;
       userSettings.soundVolume = Math.max(0, Math.min(100, Number(document.getElementById('volumeSliderSetting')?.value) || 0));
+      userSettings.mascotGuideEnabled = document.getElementById('mascotGuideSetting')?.checked !== false;
       userSettings.theme = document.getElementById('lightModeSetting')?.checked ? 'light' : 'dark';
       applyTheme(userSettings.theme);
+      applyMascotGuideVisibility();
       const synced = await persistUserSettings();
       showToast(synced === false ? 'Settings saved locally. Account sync will retry later.' : 'Settings saved.', synced === false ? 'warning' : 'success');
 
@@ -13405,8 +14114,25 @@
       Null: { color: '#646464', chance: '0%' }
     };
 
+    function webfishingCatalogFallback(id) {
+      const raw = String(id || '');
+      if (!raw.startsWith('webfishing:')) return null;
+      const parts = raw.split(':');
+      const category = parts[1] || 'cosmetic';
+      const key = parts.slice(2).join(':') || 'item';
+      const name = key.replace(/[_:-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()).trim() || 'WEBFISHING Item';
+      const type = {
+        cosmetic: 'webfishing_cosmetic',
+        tool: 'webfishing_tool',
+        bait: 'webfishing_bait',
+        fish: 'webfishing_fish',
+        collectible: 'webfishing_collectible'
+      }[category] || 'webfishing_cosmetic';
+      return { id: raw, name, type, price: 0, color: '#A7D46F', symbol: '', rarity: 'Common', category: 'WEBFISHING', webfishing: true };
+    }
+
     function getCatalogItem(id) {
-      return ALL_ITEMS.find(item => item.id === id) || BALL_CATALOG[0];
+      return ALL_ITEMS.find(item => item.id === id) || webfishingCatalogFallback(id) || BALL_CATALOG[0];
     }
 
     function isExperimentalCatalogItem(item) {
@@ -15901,7 +16627,7 @@
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
 
     function isAuctionableItem(item) {
-      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility'].includes(item.type);
+      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility', 'webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible'].includes(item.type);
     }
 
     function auctionRecordId(prefix) {
@@ -17311,7 +18037,7 @@
     let leaderboardSortMode = 'season';
 
     function catalogItemOrRaw(id) {
-      const found = ALL_ITEMS.find(item => item.id === id);
+      const found = ALL_ITEMS.find(item => item.id === id) || webfishingCatalogFallback(id);
       return found || { id, name: id || 'Unknown Item', type: 'item', color: '#555555', symbol: '', rarity: 'Common' };
     }
 
@@ -17570,7 +18296,7 @@
       const requestSelect = document.getElementById('tradeRequestItemSelect');
       if (!modal || !recipient || !offerSelect || !requestSelect) return;
       const owned = tradeableInventoryItems();
-      if (!owned.length) return showToast('You need a tradeable Arcade item first.', 'warning');
+      if (!owned.length) return showToast('You need a tradeable item first.', 'warning');
       recipient.value = targetSteamId;
       offerSelect.innerHTML = owned.map(({ entry, item }) => {
         const condition = itemConditionLabel(entry.wearFloat, entry.wearClass, entry.repairCount, entry.quality);
@@ -24098,7 +24824,7 @@
         steamdb: 'https://steamdb.info/app/3146520/',
         official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         supportPath: 'webfishing_lure/README.md',
-        endpoints: ['POST /api/integrations/webfishing/steam-auth', 'GET /api/integrations/webfishing/balance', 'POST /api/integrations/webfishing/sell-fish', 'POST /api/integrations/webfishing/shop-purchase']
+        endpoints: ['POST /api/integrations/webfishing/steam-auth', 'POST /api/integrations/webfishing/profile/init', 'GET /api/integrations/webfishing/balance', 'GET /api/integrations/webfishing/inventory', 'GET /api/integrations/webfishing/avatar', 'PATCH /api/integrations/webfishing/avatar', 'POST /api/integrations/webfishing/server/check', 'POST /api/integrations/webfishing/trades/create']
       },
       project_zomboid: {
         name: 'Project Zomboid',
@@ -24180,6 +24906,184 @@
     function applySteamImageFallback() {
       document.querySelectorAll('.detail-image').forEach(setupSteamImage);
     }
+
+    const WEBFISHING_AVATAR_SLOTS = [
+      ['body', 'Body'],
+      ['fur', 'Fur'],
+      ['face', 'Face'],
+      ['hair', 'Hair'],
+      ['hat', 'Hat'],
+      ['shirt', 'Shirt'],
+      ['pants', 'Pants'],
+      ['accessory', 'Accessory'],
+      ['back', 'Back'],
+      ['rod', 'Rod'],
+      ['bait', 'Bait'],
+      ['title', 'Title']
+    ];
+    let webfishingProfileCache = null;
+
+    function webfishingInventoryChoices(profileData) {
+      const rows = Array.isArray(profileData?.inventory) ? profileData.inventory : [];
+      return rows
+        .filter(row => String(row.item_id || row.id || '').startsWith('webfishing:') && Number(row.quantity || row.qty || 0) > 0)
+        .map(row => {
+          const itemId = row.item_id || row.id;
+          const fallback = webfishingCatalogFallback(itemId) || {};
+          return {
+            itemId,
+            instanceId: row.instance_id || row.instanceId || '',
+            name: row.name || fallback.name || itemId,
+            type: row.type || fallback.type || 'webfishing_cosmetic',
+            rarity: row.rarity || fallback.rarity || 'Common',
+            status: row.status || 'active'
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    function webfishingChoiceAllowedForSlot(choice, slot) {
+      if (!choice) return false;
+      if (slot === 'rod') return choice.type === 'webfishing_tool' || /rod/i.test(choice.name);
+      if (slot === 'bait') return choice.type === 'webfishing_bait' || /bait/i.test(choice.name);
+      if (slot === 'title') return choice.type === 'webfishing_collectible' || /title/i.test(choice.name);
+      return choice.type === 'webfishing_cosmetic' || choice.type === 'webfishing_collectible';
+    }
+
+    function selectedWebfishingValue(slot, loadout = {}) {
+      const value = loadout?.[slot];
+      if (!value) return '';
+      return `${value.item_id || value.itemId || ''}||${value.instance_id || value.instanceId || ''}`;
+    }
+
+    function renderWebfishingProfilePanel(gameId, profileData = webfishingProfileCache) {
+      const panel = document.getElementById('webfishingProfilePanel');
+      if (!panel) return;
+      if (gameId !== 'webfishing_lure') {
+        panel.classList.remove('active');
+        panel.innerHTML = '';
+        return;
+      }
+      panel.classList.add('active');
+      if (!currentUser || !getSessionToken()) {
+        panel.innerHTML = `
+          <div class="webfishing-editor-head">
+            <div>
+              <div class="webfishing-editor-title">WEBFISHING Profile</div>
+              <div class="item-meta">Sign in to edit.</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      if (!profileData) {
+        panel.innerHTML = `
+          <div class="webfishing-editor-head">
+            <div>
+              <div class="webfishing-editor-title">WEBFISHING Profile</div>
+              <div class="item-meta">Loading...</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
+      const choices = webfishingInventoryChoices(profileData);
+      const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
+        const allowed = choices.filter(choice => webfishingChoiceAllowedForSlot(choice, slot));
+        const selectedValue = selectedWebfishingValue(slot, loadout);
+        return `
+          <div class="webfishing-slot">
+            <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
+            <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}">
+              <option value="">Default</option>
+              ${allowed.map(choice => {
+                const value = `${choice.itemId}||${choice.instanceId || ''}`;
+                const selected = value === selectedValue ? ' selected' : '';
+                return `<option value="${escapeHtml(value)}" data-item-id="${escapeHtml(choice.itemId)}" data-instance-id="${escapeHtml(choice.instanceId || '')}"${selected}>${escapeHtml(choice.name)} · ${escapeHtml(choice.rarity)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        `;
+      }).join('');
+      panel.innerHTML = `
+        <div class="webfishing-editor-head">
+          <div>
+            <div class="webfishing-editor-title">WEBFISHING Profile</div>
+            <div class="item-meta">${profileData.initialized ? 'Illicit profile ready.' : 'Profile will be created on save.'}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="omerta-btn" onclick="loadWebfishingProfileEditor(true)">Refresh</button>
+            <button type="button" class="omerta-btn" onclick="saveWebfishingAvatarEditor()">Save</button>
+          </div>
+        </div>
+        <div class="webfishing-contract-strip">
+          <span>No local saves</span>
+          <span>Skip tutorial</span>
+          <span>Resupply Locker servers only</span>
+          <span>${choices.length} item${choices.length === 1 ? '' : 's'}</span>
+        </div>
+        ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
+      `;
+    }
+
+    async function loadWebfishingProfileEditor(force = false) {
+      if (!currentUser || !getSessionToken()) {
+        renderWebfishingProfilePanel('webfishing_lure', null);
+        return null;
+      }
+      if (webfishingProfileCache && !force) {
+        renderWebfishingProfilePanel('webfishing_lure', webfishingProfileCache);
+        return webfishingProfileCache;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/me/webfishing/profile`, {
+          headers: { Authorization: `Bearer ${getSessionToken()}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load WEBFISHING profile');
+        webfishingProfileCache = data;
+        renderWebfishingProfilePanel('webfishing_lure', data);
+        return data;
+      } catch (err) {
+        webfishingProfileCache = null;
+        const panel = document.getElementById('webfishingProfilePanel');
+        if (panel) panel.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'WEBFISHING profile unavailable.')}</div>`;
+        return null;
+      }
+    }
+
+    window.loadWebfishingProfileEditor = loadWebfishingProfileEditor;
+
+    window.saveWebfishingAvatarEditor = async function() {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before editing WEBFISHING.', 'warning');
+      const loadout = {};
+      document.querySelectorAll('.webfishing-avatar-slot').forEach(select => {
+        const slot = select.getAttribute('data-webfishing-slot');
+        const option = select.selectedOptions?.[0];
+        if (!slot) return;
+        const itemId = option?.getAttribute('data-item-id') || '';
+        const instanceId = option?.getAttribute('data-instance-id') || '';
+        loadout[slot] = itemId ? { item_id: itemId, instance_id: instanceId || null } : null;
+      });
+      try {
+        const res = await fetch(`${API_BASE}/api/me/webfishing/profile`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getSessionToken()}`
+          },
+          body: JSON.stringify({ avatar_loadout: loadout })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not save WEBFISHING avatar');
+        webfishingProfileCache = data;
+        renderWebfishingProfilePanel('webfishing_lure', data);
+        showToast('WEBFISHING profile saved.', 'success');
+      } catch (err) {
+        showToast(err.message || 'WEBFISHING profile save failed.', 'warning');
+      }
+    };
 
     function lockedLaunchGameCopy(gameId) {
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
@@ -24575,6 +25479,8 @@
       detailImg.src = game.headerImage || gameIconUrl;
       setupSteamImage(detailImg);
       document.getElementById('detailDescription').textContent = game.description || '';
+      renderWebfishingProfilePanel(gameId, webfishingProfileCache);
+      if (gameId === 'webfishing_lure') loadWebfishingProfileEditor(false);
 
       const quickLaunchBtn = document.getElementById('quickLaunchBtn');
       const primaryUrl = game.supportPath ? supportIntegrationUrl(game.supportPath) : (game.official || game.steam || '');
@@ -24640,6 +25546,7 @@
       playSound('click');
       document.getElementById('gameDetailContent').style.display = 'none';
       document.getElementById('gamesView').style.display = 'block';
+      renderWebfishingProfilePanel('', null);
 
       const iconContainer = document.getElementById('currentViewIcon');
       iconContainer.innerHTML = '';
@@ -24659,6 +25566,7 @@
     const soundToggleSetting = document.getElementById('soundToggleSetting');
     const volumeSliderSetting = document.getElementById('volumeSliderSetting');
     const volumeValueSetting = document.getElementById('volumeValueSetting');
+    const mascotGuideSetting = document.getElementById('mascotGuideSetting');
     const lightModeSetting = document.getElementById('lightModeSetting');
     const adultModeSettingBtn = document.getElementById('adultModeSettingBtn');
     const ageModal = document.getElementById('ageModal');
@@ -24917,6 +25825,13 @@
       }
     });
 
+    safeOn(mascotGuideSetting, 'change', () => {
+      userSettings.mascotGuideEnabled = mascotGuideSetting.checked;
+      applyMascotGuideVisibility();
+      persistUserSettings();
+      playSound('click');
+    });
+
     window.loginWithSteam = loginWithSteam;
     window.loginWithDiscord = loginWithDiscord;
     window.loginWithGoogle = loginWithGoogle;
@@ -25153,6 +26068,7 @@
       safeStartupStep('auction render', renderAuction);
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
       safeStartupStep('navigation sort', sortNavigationLinks);
+      safeStartupStep('guide assistant', initOmertaAssistant);
       safeStartupStep('status bar', updateStatusBar);
 
       function handleMouseEnter(e) {
@@ -25167,7 +26083,7 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save').forEach(el => {
+      document.querySelectorAll('.tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save, .assistant-bubble-btn, .assistant-topic, .assistant-action, .assistant-expression').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);

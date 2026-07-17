@@ -553,6 +553,8 @@ BEGIN
       ('web_sessions', 'steam_id'),
       ('integration_access_tokens', 'account_id'),
       ('integration_access_tokens', 'provider_user_id'),
+      ('webfishing_profiles', 'account_id'),
+      ('webfishing_profiles', 'provider_user_id'),
       ('user_settings', 'steam_id'),
       ('user_inventory', 'steam_id'),
       ('user_loadout', 'steam_id'),
@@ -759,6 +761,58 @@ ALTER TABLE integration_access_tokens
   ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
   ADD COLUMN IF NOT EXISTS token_expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
   ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+DROP TABLE IF EXISTS integration_save_mirrors;
+
+CREATE TABLE IF NOT EXISTS webfishing_profiles (
+  account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider_user_id text NOT NULL,
+  profile_slot text NOT NULL DEFAULT 'slot_0',
+  status text NOT NULL DEFAULT 'illicit_profile',
+  avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+  server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+  tutorial_skipped boolean NOT NULL DEFAULT true,
+  local_save_deleted_at timestamptz,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_synced_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE webfishing_profiles
+  ADD COLUMN IF NOT EXISTS provider_user_id text,
+  ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
+  ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS tutorial_skipped boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS local_save_deleted_at timestamptz,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
+  item_id text PRIMARY KEY,
+  name text NOT NULL,
+  category text NOT NULL DEFAULT 'cosmetic',
+  rarity text NOT NULL DEFAULT 'Common',
+  tradable boolean NOT NULL DEFAULT true,
+  marketable boolean NOT NULL DEFAULT true,
+  repairable boolean NOT NULL DEFAULT true,
+  properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE webfishing_item_definitions
+  ADD COLUMN IF NOT EXISTS name text,
+  ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'cosmetic',
+  ADD COLUMN IF NOT EXISTS rarity text NOT NULL DEFAULT 'Common',
+  ADD COLUMN IF NOT EXISTS tradable boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS marketable boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS repairable boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS oauth_tokens (
@@ -1072,6 +1126,12 @@ CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_account
 
 CREATE INDEX IF NOT EXISTS idx_integration_access_tokens_provider_user
   ON integration_access_tokens(provider, provider_user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_profiles_provider_user
+  ON webfishing_profiles(provider_user_id, last_synced_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_item_definitions_category
+  ON webfishing_item_definitions(category, rarity, item_id);
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
   ON locked_launch_sessions(account_id, created_at DESC);

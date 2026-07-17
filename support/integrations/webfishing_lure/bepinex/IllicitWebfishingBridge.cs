@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +9,7 @@ using BepInEx;
 
 namespace ResupplyLocker.Webfishing;
 
-[BepInPlugin("page.illicit.resupply_locker_webfishing", "Resupply Locker WEBFISHING", "0.2.0")]
+[BepInPlugin("page.illicit.resupply_locker_webfishing", "Resupply Locker WEBFISHING", "0.5.0")]
 public sealed class IllicitWebfishingBridge : BaseUnityPlugin
 {
     private readonly HttpClient _http = new();
@@ -24,14 +25,15 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         Logger.LogInfo("Resupply Locker WEBFISHING bridge loaded.");
     }
 
-    public async Task<bool> AuthorizeWithSteam(string steamId, string steamAuthTicket, string displayName = "WEBFISHING")
+    public async Task<bool> AuthorizeWithSteam(string steamId, string steamAuthTicket, string displayName = "WEBFISHING", bool localSaveDeleted = false)
     {
         var payload = JsonSerializer.Serialize(new
         {
             steam_id = steamId,
             auth_ticket = steamAuthTicket,
             device_id = _deviceId,
-            display_name = displayName
+            display_name = displayName,
+            local_save_deleted = localSaveDeleted
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_apiUrl}/api/integrations/webfishing/steam-auth");
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
@@ -51,11 +53,14 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
     public Task<decimal> GetBalance()
         => ReadBalance();
 
+    public Task<decimal> GetWebfishingMoney()
+        => ReadMoney();
+
     public async Task<decimal> MirrorBalance(Action<decimal>? setLocalMoney = null)
     {
-        var balance = await GetBalance();
-        setLocalMoney?.Invoke(balance);
-        return balance;
+        var money = await GetWebfishingMoney();
+        setLocalMoney?.Invoke(money);
+        return money;
     }
 
     public async Task<decimal> SellFish(decimal saleAmount, Action<decimal>? setLocalMoney = null)
@@ -69,17 +74,78 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         return balance;
     }
 
-    public async Task<decimal> BuyShopItem(decimal cost, string itemKey, Action<decimal>? setLocalMoney = null)
+    public async Task<decimal> BuyShopItem(decimal cost, string itemKey, Action<decimal>? setLocalMoney = null, object? grantDefinition = null)
     {
         var balance = await Mutate("/api/integrations/webfishing/shop-purchase", new
         {
             amount = cost,
             item_key = itemKey,
-            reason = $"webfishing_shop_purchase:{itemKey}"
+            reason = $"webfishing_shop_purchase:{itemKey}",
+            grant_item = grantDefinition
         });
         setLocalMoney?.Invoke(balance);
         return balance;
     }
+
+    public async Task<JsonDocument> InitProfile(string profileSlot = "slot_0", bool localSaveDeleted = true)
+        => await PostJson("/api/integrations/webfishing/profile/init", new { profile_slot = profileSlot, local_save_deleted = localSaveDeleted, gdweave = true });
+
+    public async Task<JsonDocument> ForceIllicitProfile(string profileSlot = "slot_0", params string[] localSavePaths)
+    {
+        DeleteLocalSaveData(localSavePaths);
+        return await InitProfile(profileSlot, true);
+    }
+
+    public int DeleteLocalSaveData(params string[] localSavePaths)
+    {
+        var removed = 0;
+        foreach (var savePath in localSavePaths)
+        {
+            if (string.IsNullOrWhiteSpace(savePath) || !File.Exists(savePath)) continue;
+            File.Delete(savePath);
+            removed++;
+        }
+        return removed;
+    }
+
+    public async Task<JsonDocument> GetInventory()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, $"{_apiUrl}/api/integrations/webfishing/inventory");
+        using var response = await _http.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(json);
+    }
+
+    public async Task<JsonDocument> SyncDefinitions(object definitions)
+        => await PostJson("/api/integrations/webfishing/definitions", new { definitions });
+
+    public async Task<JsonDocument> GetAvatar()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, $"{_apiUrl}/api/integrations/webfishing/avatar");
+        using var response = await _http.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(json);
+    }
+
+    public async Task<JsonDocument> SetAvatar(object avatarLoadout)
+        => await SendJson(HttpMethod.Patch, "/api/integrations/webfishing/avatar", new { avatar_loadout = avatarLoadout });
+
+    public async Task<JsonDocument> CheckResupplyServer(string[] steamIds)
+        => await PostJson("/api/integrations/webfishing/server/check", new { steam_ids = steamIds });
+
+    public async Task<JsonDocument> GrantItem(object definition, int quantity = 1)
+        => await PostJson("/api/integrations/webfishing/items/grant", new { definition, quantity });
+
+    public async Task<JsonDocument> WearItems(string[] itemIds, decimal amount = 0.005m)
+        => await PostJson("/api/integrations/webfishing/items/wear", new { item_ids = itemIds, amount });
+
+    public async Task<JsonDocument> RepairItem(string itemId, string? instanceId = null)
+        => await PostJson("/api/integrations/webfishing/items/repair", new { item_id = itemId, instance_id = instanceId ?? "" });
+
+    public async Task<JsonDocument> CreateTrade(string toUser, string itemId, string? instanceId = null)
+        => await PostJson("/api/integrations/webfishing/trades/create", new { to_user = toUser, item_id = itemId, instance_id = instanceId ?? "" });
 
     private async Task<decimal> ReadBalance()
     {
@@ -91,16 +157,41 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         return doc.RootElement.TryGetProperty("balance", out var balance) ? balance.GetDecimal() : 0m;
     }
 
-    private async Task<decimal> Mutate(string path, object payload)
+    private async Task<decimal> ReadMoney()
     {
-        using var request = AuthorizedRequest(HttpMethod.Post, $"{_apiUrl}{path}");
-        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var request = AuthorizedRequest(HttpMethod.Get, $"{_apiUrl}/api/integrations/webfishing/balance");
         using var response = await _http.SendAsync(request);
         var json = await response.Content.ReadAsStringAsync();
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.TryGetProperty("new_balance", out var newBalance)) return newBalance.GetDecimal();
-        return doc.RootElement.TryGetProperty("balance", out var balance) ? balance.GetDecimal() : 0m;
+        return ReadMoneyValue(doc.RootElement);
+    }
+
+    private async Task<decimal> Mutate(string path, object payload)
+    {
+        using var doc = await PostJson(path, payload);
+        return ReadMoneyValue(doc.RootElement);
+    }
+
+    private async Task<JsonDocument> PostJson(string path, object payload)
+        => await SendJson(HttpMethod.Post, path, payload);
+
+    private async Task<JsonDocument> SendJson(HttpMethod method, string path, object payload)
+    {
+        using var request = AuthorizedRequest(method, $"{_apiUrl}{path}");
+        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var response = await _http.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(json);
+    }
+
+    private static decimal ReadMoneyValue(JsonElement root)
+    {
+        if (root.TryGetProperty("webfishing_money", out var webfishingMoney)) return webfishingMoney.GetDecimal();
+        if (root.TryGetProperty("money", out var money)) return money.GetDecimal();
+        if (root.TryGetProperty("new_balance", out var newBalance)) return Math.Ceiling(newBalance.GetDecimal());
+        return root.TryGetProperty("balance", out var balance) ? Math.Ceiling(balance.GetDecimal()) : 0m;
     }
 
     private HttpRequestMessage AuthorizedRequest(HttpMethod method, string url)
