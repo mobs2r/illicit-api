@@ -8,7 +8,7 @@ var access_token = ""
 var device_id = ""
 var token_path = "user://illicit_webfishing_token.json"
 var server_title_path = "user://illicit_webfishing_server_title.txt"
-var fork_name = "Resupply Locker"
+var fork_name = "resupply.locker"
 var local_money_setter = null
 var balance_mirror_timer = null
 var balance_mirror_interval = 15.0
@@ -28,7 +28,7 @@ func _ready():
 	load_local_token()
 
 func set_fork_name(value):
-	var clean = _clean_title_segment(str(value), "Resupply Locker", 40)
+	var clean = _clean_title_segment(str(value), "resupply.locker", 40)
 	fork_name = clean
 	return fork_name
 
@@ -36,7 +36,7 @@ func format_resupply_server_title(username, coins, custom_fork_name = ""):
 	var fork = fork_name
 	if str(custom_fork_name).strip_edges() != "":
 		fork = str(custom_fork_name)
-	return _clean_title_segment(fork, "Resupply Locker", 40) + " | " + _clean_title_segment(str(username), "Player", 32) + " | " + str(max(0, int(ceil(float(coins)))))
+	return _clean_title_segment(fork, "resupply.locker", 40) + " | " + _clean_title_segment(str(username), "Player", 32)
 
 func get_cached_resupply_server_title(fallback_username = "Player", fallback_coins = 0):
 	var file = File.new()
