@@ -6440,6 +6440,35 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   }
 }
 
+// The account-linking flow needs to hand an identity across a top-level
+// navigation to /auth/:provider, but the real session bearer token must
+// never appear in a URL (browser history, server access logs). Issue a
+// single-use, short-lived nonce instead - it can only ever be exchanged
+// for the linking account id, once, within 5 minutes.
+const linkNonces = new Map();
+const LINK_NONCE_TTL_MS = 5 * 60 * 1000;
+
+function createLinkNonce(accountId) {
+  const nonce = crypto.randomBytes(24).toString('hex');
+  linkNonces.set(nonce, { accountId, expiresAt: Date.now() + LINK_NONCE_TTL_MS });
+  return nonce;
+}
+
+function consumeLinkNonce(nonce) {
+  const key = String(nonce || '');
+  const entry = linkNonces.get(key);
+  if (!entry) return null;
+  linkNonces.delete(key);
+  return entry.expiresAt >= Date.now() ? entry.accountId : null;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [nonce, entry] of linkNonces) {
+    if (entry.expiresAt < now) linkNonces.delete(nonce);
+  }
+}, 60000);
+
 function beginAuth(provider, options = {}) {
   return async (req, res, next) => {
     if (!authProviders.has(provider)) {
@@ -6449,7 +6478,7 @@ function beginAuth(provider, options = {}) {
     req.session.authReturnTo = safeReturnTo;
     req.session.authLinkAccountId = null;
     if (req.query.linkToken) {
-      const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+      const linkAccountId = consumeLinkNonce(req.query.linkToken);
       if (!linkAccountId) {
         return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
       }
@@ -6482,7 +6511,7 @@ async function beginSteamOpenId(req, res) {
 
   if (!req.query.linkToken) return finish();
   try {
-    const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    const linkAccountId = consumeLinkNonce(req.query.linkToken);
     if (!linkAccountId) {
       return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
     }
@@ -6559,7 +6588,7 @@ async function completeSteamOpenId(req, res) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
-    return res.redirect(redirectWithParams(returnTo, { token, steamId, provider: 'steam' }));
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -6589,7 +6618,7 @@ async function beginDirectOAuth(req, res, provider) {
 
   let linkAccountId = null;
   if (req.query.linkToken) {
-    linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    linkAccountId = consumeLinkNonce(req.query.linkToken);
     if (!linkAccountId) return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
   }
 
@@ -6777,7 +6806,7 @@ async function completeDirectOAuth(req, res, provider) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
     const accountId = await getUserFromToken(token, req);
-    return res.redirect(redirectWithParams(returnTo, { token, accountId, provider: config.provider }));
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider: config.provider }));
   } catch (error) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     console.error(`${provider} oauth login failed:`, error.message);
@@ -6833,7 +6862,7 @@ function completeAuth(provider) {
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         setAuthSessionCookie(res, token);
         const accountId = await getUserFromToken(token, req);
-        return res.redirect(redirectWithParams(returnTo, { token, accountId, provider }));
+        return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -7120,6 +7149,14 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
     console.error('/api/me/credentials failed:', err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Could not update account', code: classifyAuthError(err) });
   }
+});
+
+// Mints a short-lived, single-use nonce (see createLinkNonce) so the client
+// can start an /auth/:provider?linkToken=... navigation without ever putting
+// the real session bearer token in a URL.
+app.post('/api/me/link-session', requireUser, (req, res) => {
+  setNoStore(res);
+  res.json({ linkToken: createLinkNonce(req.steamId) });
 });
 
 app.get('/api/me/identities', requireUser, async (req, res) => {

@@ -17701,7 +17701,7 @@
       }
     }
 
-    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
+    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'signedIn', 'accountId', 'steamId', 'provider', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
 
     function stripAuthCallbackParams(url) {
       AUTH_CALLBACK_CLEAN_PARAMS.forEach(param => url.searchParams.delete(param));
@@ -17718,18 +17718,38 @@
       }
     }
 
-    function authProviderUrl(provider, options = {}) {
+    // Fetches a short-lived, single-use link nonce over an authenticated
+    // fetch (Authorization header) instead of ever putting the real session
+    // bearer token in a URL, where it would sit in browser history and
+    // server access logs.
+    async function fetchAuthLinkNonce() {
+      try {
+        const res = await fetch(`${API_BASE}/api/me/link-session`, {
+          method: 'POST',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        return res.ok ? (data.linkToken || null) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function authProviderUrl(provider, options = {}) {
       const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
-      if ((options.link || safeProvider === 'chaster') && getSessionToken()) params.set('linkToken', getSessionToken());
+      if ((options.link || safeProvider === 'chaster') && getSessionToken()) {
+        const linkToken = await fetchAuthLinkNonce();
+        if (linkToken) params.set('linkToken', linkToken);
+      }
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
     }
 
-    function steamAuthUrl() {
+    async function steamAuthUrl() {
       return authProviderUrl('steam');
     }
 
-    function beginAuthProvider(provider, options = {}) {
+    async function beginAuthProvider(provider, options = {}) {
       if (provider === 'chaster' && (!currentUser || !getSessionToken())) {
         showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
         return;
@@ -17738,7 +17758,7 @@
         showToast(authProviderDisabledReason(provider), 'warning');
         return;
       }
-      const url = authProviderUrl(provider, provider === 'chaster' ? { ...options, link: true } : options);
+      const url = await authProviderUrl(provider, provider === 'chaster' ? { ...options, link: true } : options);
       try {
         if (window.top !== window.self) {
           window.top.location.href = url;
@@ -17802,19 +17822,22 @@
       for (const href of hrefs) {
         try {
           const params = new URL(href).searchParams;
-          if (params.get('token') || params.get('error') || isGoogleOAuthLanding(params)) return params;
+          if (params.get('signedIn') || params.get('error') || isGoogleOAuthLanding(params)) return params;
         } catch (e) {}
       }
       return new URLSearchParams(window.location.search);
     }
 
+    // The OAuth callback redirect never carries the real session token (it
+    // only sets an httpOnly cookie server-side) - `signedIn` is just a
+    // non-secret marker that tells us to pull the token via
+    // recoverApiSessionToken()'s cookie-authenticated fetch instead.
     function handleSteamCallback() {
       const params = authCallbackParams();
-      const token = params.get('token');
+      const signedIn = params.get('signedIn');
       const error = params.get('error');
-      if (!token && !error && forwardGoogleOAuthLanding(params)) return;
-      if (token) {
-        localStorage.setItem('crabcoin_token', token);
+      if (!signedIn && !error && forwardGoogleOAuthLanding(params)) return;
+      if (signedIn) {
         sessionStorage.setItem('omerta_just_signed_in', '1');
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
         checkLoginStatus();
@@ -17859,7 +17882,7 @@
 
       let signedInUser = null;
       try {
-        const res = await fetch(`${API_BASE}/api/me?token=${encodeURIComponent(token)}`, { credentials: 'include' });
+        const res = await fetch(`${API_BASE}/api/me`, { credentials: 'include', headers: { Authorization: `Bearer ${token}` } });
         if (res.ok) {
           const data = await res.json();
           signedInUser = {
