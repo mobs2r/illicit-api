@@ -11698,7 +11698,7 @@
               <div class="item-card">
                 <div class="item-name-small">Arcade Repair Bench</div>
                 <div class="item-meta">Repair worn cosmetics with coins or Repair Kits.</div>
-                <button type="button" class="omerta-btn" onclick="switchTab('inventory')">Inspect Items</button>
+                <button type="button" class="omerta-btn" onclick="switchOmertaTab('inventory')">Inspect Items</button>
               </div>
             </div>
           </div>
@@ -20626,6 +20626,19 @@
       renderCommunityChatEmotes();
     }
 
+    // The chat panel's collapse/expand height change animates over 150ms
+    // (see .chat-panel's `transition: height`). Checking the mascot's
+    // "cramped" position on the very next animation frame reads a
+    // mid-transition layout, not the settled one, so the cramped state can
+    // end up stale/wrong for the rest of that open/close - visible as the
+    // assistant bubble briefly appearing where it shouldn't. Recheck once
+    // more after the transition actually finishes.
+    function scheduleAssistantDockRecalc() {
+      requestAnimationFrame(updateAssistantDockState);
+      clearTimeout(scheduleAssistantDockRecalc._t);
+      scheduleAssistantDockRecalc._t = setTimeout(updateAssistantDockState, 200);
+    }
+
     function syncCommunityChatDockState() {
       if (!chatWrapper || !chatHeader) return;
       const expanded = !chatWrapper.classList.contains('collapsed');
@@ -20634,7 +20647,7 @@
         chatDockBtn.setAttribute('aria-expanded', String(expanded));
         chatDockBtn.title = expanded ? 'Dock chat' : 'Open chat';
       }
-      requestAnimationFrame(updateAssistantDockState);
+      scheduleAssistantDockRecalc();
     }
 
     function beginChatHeaderResize(event) {
@@ -20683,7 +20696,6 @@
         const isCollapsed = chatWrapper.classList.contains('collapsed');
         syncCommunityChatDockState();
         if (!isCollapsed) loadCommunityChat();
-        requestAnimationFrame(updateAssistantDockState);
         if (typeof playSound === 'function') playSound('click');
       };
 
@@ -26721,6 +26733,16 @@
     window.loadAllPlayers = loadAllPlayers;
     window.switchOmertaTab = switchTab;
     window.copyDonationWallet = copyDonationWallet;
+    // These are referenced by inline onclick="..." attributes in markup
+    // built inside this closure; without exporting them here, clicking any
+    // of these buttons threw "X is not defined" and did nothing.
+    window.beginAuthProvider = beginAuthProvider;
+    window.disconnectChaster = disconnectChaster;
+    window.endLockedLaunch = endLockedLaunch;
+    window.loadChasterLocks = loadChasterLocks;
+    window.saveLockedLaunchConfig = saveLockedLaunchConfig;
+    window.showToast = showToast;
+    window.startLockedLaunch = startLockedLaunch;
 
     const ROUTE_ALIASES = {
       nav: 'navigation',
