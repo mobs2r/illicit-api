@@ -350,6 +350,19 @@ function isAllowedOrigin(origin) {
   }
 }
 
+// Any *.mmm.page tenant may fetch public data cross-origin (profile widget embeds),
+// but only our own known frontends may carry session cookies/credentials.
+// mmm.page is a public multi-tenant site host, so trusting every subdomain with
+// credentials would let any tenant page ride a visitor's session cookie (CSRF).
+function isTrustedCredentialOrigin(origin) {
+  if (!origin) return true;
+  try {
+    return allowedOrigins.has(new URL(origin).origin);
+  } catch (err) {
+    return false;
+  }
+}
+
 function normalizeEnvNumber(value, fallback, minimum, maximum) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
@@ -373,12 +386,12 @@ if (!SESSION_SECRET) {
 }
 console.log(`Auth origin ${API_ORIGIN}`);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (isAllowedOrigin(origin)) return callback(null, true);
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  if (!isAllowedOrigin(origin)) {
     return callback(new Error(`CORS blocked for origin ${origin}`));
-  },
-  credentials: true
+  }
+  callback(null, { origin: true, credentials: isTrustedCredentialOrigin(origin) });
 }));
 
 app.use((req, res, next) => {
@@ -2557,7 +2570,8 @@ if (STEAM_API_KEY) {
       accountId: steamId,
       username: profile.displayName || 'Steam User',
       avatar,
-      email: null
+      email: null,
+      emailVerified: false
     });
   }));
 }
@@ -2569,6 +2583,7 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
     callbackURL: GOOGLE_CALLBACK_URL
   }, (accessToken, refreshToken, profile, done) => {
     const email = profile.emails?.[0]?.value || null;
+    const emailVerified = profile.emails?.[0]?.verified === true;
     return done(null, {
       provider: 'google',
       providerUserId: profile.id,
@@ -2576,7 +2591,8 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
       username: 'Google User',
       identityUsername: 'Google Account',
       avatar: null,
-      email
+      email,
+      emailVerified
     });
   }));
   authProviders.add('google');
@@ -2595,7 +2611,8 @@ if (DISCORD_CLIENT_ID && DISCORD_CLIENT_SECRET) {
       accountId: cleanAccountId('discord', profile.id),
       username: profile.global_name || profile.username || 'Discord User',
       avatar: getDiscordAvatar(profile),
-      email: profile.email || null
+      email: profile.email || null,
+      emailVerified: profile.verified === true
     });
   }));
   authProviders.add('discord');
@@ -6155,8 +6172,13 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     if (linkedAccount.rows.length > 0) return options.linkAccountId;
   }
 
-  const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
-  if (emailAccount) return emailAccount;
+  // An unverified email claim must never silently sign a visitor into someone
+  // else's existing account (account takeover) - only trust it when the
+  // provider itself asserts the email is verified.
+  if (user.emailVerified) {
+    const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
+    if (emailAccount) return emailAccount;
+  }
 
   const candidateAccountId = user.accountId || cleanAccountId(provider, providerUserId);
   const candidate = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [candidateAccountId]);
@@ -6705,13 +6727,19 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.profile_image_url
     || payload.profile_picture
     || null;
+  // Only providers exposing a standard OIDC `email_verified` claim (or Reddit's
+  // `has_verified_email`) get their email trusted for account auto-linking below;
+  // everything else defaults to unverified so a claimed-but-unproven email can't
+  // be used to sign into an existing, unrelated account.
+  const emailVerified = payload.email_verified === true || payload.has_verified_email === true;
   return {
     provider,
     providerUserId: String(id),
     accountId: cleanAccountId(provider, id),
     username,
     avatar,
-    email: payload.email || null
+    email: payload.email || null,
+    emailVerified
   };
 }
 
@@ -12103,6 +12131,13 @@ function hashPachinkoSeed(value) {
   return hash >>> 0 || 1;
 }
 
+// Physics-affecting randomness must never be derived from client-supplied input
+// (clientId/id are attacker-controlled and use a public, non-cryptographic hash),
+// or a player could precompute a seed that always lands the max payout slot.
+function securePachinkoRandomState() {
+  return crypto.randomBytes(4).readUInt32BE(0) >>> 0 || 1;
+}
+
 function pachinkoRandom(ball) {
   let state = ball.randomState >>> 0 || 1;
   state ^= state << 13;
@@ -12611,7 +12646,7 @@ async function createPachinkoBall(ws, data) {
       vy: 0.18,
       r: PACHINKO_BALL_RADIUS,
       rot: 0,
-      randomState: hashPachinkoSeed(clientId || id),
+      randomState: securePachinkoRandomState(),
       scored: false,
       createdAt: Date.now(),
       maxY: 16,
@@ -13278,8 +13313,11 @@ setInterval(async () => {
 }, 10000);
 
 function requireApiKey(req, res, next) {
-  const apiKey = req.headers['x-api-key'];
-  if (!apiKey || apiKey !== API_SECRET) return res.status(401).json({ error: 'Invalid API key' });
+  const apiKey = String(req.headers['x-api-key'] || '');
+  const expected = Buffer.from(String(API_SECRET || ''));
+  const supplied = Buffer.from(apiKey);
+  const valid = apiKey && expected.length > 0 && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+  if (!valid) return res.status(401).json({ error: 'Invalid API key' });
   next();
 }
 
