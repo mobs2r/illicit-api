@@ -6,12 +6,16 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node -e \"const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>/gi)].map(m=>m[1].trim()).filter(Boolean); for (const script of scripts) new Function(script); console.log('inline scripts ok:', scripts.length);\""
+    "check": "node --check server.js && node support/chasterstrike/rules.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
+    "smoke": "node support/smoke-http.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@laihoe/demoparser2": "0.41.3",
+    "busboy": "^1.6.0",
+    "compression": "^1.8.1",
     "connect-pg-simple": "^9.0.1",
     "cors": "^2.8.5",
     "express": "^4.18.2",

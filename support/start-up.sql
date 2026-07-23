@@ -930,6 +930,31 @@ CREATE TABLE IF NOT EXISTS locked_launch_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS chasterstrike_demo_logs (
+  id text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  source_type text NOT NULL CHECK (source_type IN ('upload', 'share_code')),
+  file_name text,
+  demo_sha256 text NOT NULL,
+  player_query text NOT NULL,
+  player_steam_id text NOT NULL,
+  player_name text NOT NULL,
+  map_name text,
+  preset text NOT NULL CHECK (preset IN ('merciful', 'balanced', 'strict')),
+  stats jsonb NOT NULL DEFAULT '{}'::jsonb,
+  planned_actions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  chaster_lock_id text,
+  action_status text NOT NULL DEFAULT 'pending' CHECK (action_status IN ('pending', 'processing', 'applied', 'partial', 'failed', 'skipped')),
+  applied_actions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  action_error text,
+  analyzed_at timestamptz NOT NULL DEFAULT now(),
+  applied_at timestamptz,
+  UNIQUE (account_id, demo_sha256, player_steam_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chasterstrike_demo_logs_account_time
+  ON chasterstrike_demo_logs(account_id, analyzed_at DESC);
+
 ALTER TABLE user_inventory
   ADD COLUMN IF NOT EXISTS wear_float numeric(6,5) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS wear_class text NOT NULL DEFAULT 'vintage',
@@ -1290,6 +1315,148 @@ WHERE COALESCE(expires_at, created_at + INTERVAL '30 days') < now();
 -- catalog promos, Season 0 stats, shared Pachinko activity, and milli-coins.
 ALTER TABLE user_inventory
   ADD COLUMN IF NOT EXISTS acquisition_season text NOT NULL DEFAULT 'Pre-Alpha Artifact';
+DO $inventory_migration$
+DECLARE
+  dependency record;
+BEGIN
+  FOR dependency IN
+    SELECT c.conrelid::regclass AS table_name,
+           c.conname AS constraint_name,
+           child_column.attname AS column_name
+    FROM pg_constraint c
+    JOIN pg_attribute child_column
+      ON child_column.attrelid = c.conrelid
+     AND child_column.attnum = c.conkey[1]
+    JOIN pg_attribute parent_column
+      ON parent_column.attrelid = c.confrelid
+     AND parent_column.attnum = c.confkey[1]
+    WHERE c.contype = 'f'
+      AND c.confrelid = 'items'::regclass
+      AND cardinality(c.conkey) = 1
+      AND cardinality(c.confkey) = 1
+      AND parent_column.attname = 'id'
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE %s DROP CONSTRAINT %I',
+      dependency.table_name,
+      dependency.constraint_name
+    );
+    EXECUTE format(
+      'ALTER TABLE %s ALTER COLUMN %I TYPE text USING %I::text',
+      dependency.table_name,
+      dependency.column_name,
+      dependency.column_name
+    );
+  END LOOP;
+END
+$inventory_migration$;
+
+ALTER TABLE user_inventory ALTER COLUMN item_id TYPE text USING item_id::text;
+ALTER TABLE shop_items ALTER COLUMN item_id TYPE text USING item_id::text;
+ALTER TABLE items ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE items ALTER COLUMN id TYPE text USING id::text;
+ALTER TABLE items
+  ADD COLUMN IF NOT EXISTS domain text NOT NULL DEFAULT 'Arcade',
+  ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'Collectible',
+  ADD COLUMN IF NOT EXISTS stack_policy text NOT NULL DEFAULT 'instance',
+  ADD COLUMN IF NOT EXISTS collection_key text,
+  ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS capabilities jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS progression jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE items DROP CONSTRAINT IF EXISTS items_stack_policy_check;
+ALTER TABLE items ADD CONSTRAINT items_stack_policy_check CHECK (stack_policy IN ('instance', 'stack', 'material'));
+UPDATE items
+SET domain = CASE
+      WHEN id::text LIKE 'webfishing:%' OR type LIKE 'webfishing_%' THEN 'WEBFISHING'
+      WHEN type IN ('cue', 'cue_ball', 'felt') THEN 'Pool'
+      WHEN type = 'idler_utility' THEN 'Idler'
+      ELSE COALESCE(NULLIF(domain, ''), 'Arcade')
+    END,
+    category = CASE
+      WHEN type IN ('utility', 'idler_utility', 'scratcher', 'lottery_ticket', 'webfishing_bait') THEN 'Utility'
+      WHEN type IN ('cue', 'webfishing_tool') THEN 'Equipment'
+      WHEN type IN ('ball', 'cue_ball', 'trail', 'felt', 'webfishing_cosmetic') THEN 'Style'
+      ELSE COALESCE(NULLIF(category, ''), 'Collectible')
+    END,
+    collection_key = COALESCE(NULLIF(collection_key, ''),
+      CASE
+        WHEN id::text LIKE 'webfishing:%' OR type LIKE 'webfishing_%' THEN 'webfishing'
+        WHEN type IN ('cue', 'cue_ball', 'felt') THEN 'pool'
+        WHEN type = 'idler_utility' THEN 'idler'
+        ELSE 'arcade'
+      END);
+ALTER TABLE user_inventory
+  ADD COLUMN IF NOT EXISTS favorite boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS protected boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS nickname text,
+  ADD COLUMN IF NOT EXISTS binding text NOT NULL DEFAULT 'unbound',
+  ADD COLUMN IF NOT EXISTS mastery_xp bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS mastery_level integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS use_count bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS traits jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS provenance jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS last_used_at timestamptz;
+ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_binding_check;
+ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_binding_check CHECK (binding IN ('unbound', 'account', 'game'));
+ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_mastery_level_check;
+ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_mastery_level_check CHECK (mastery_level BETWEEN 1 AND 100);
+UPDATE user_inventory
+SET provenance = jsonb_build_object(
+      'origin', COALESCE(NULLIF(source, ''), 'legacy'),
+      'firstOwner', steam_id,
+      'backfilled', true
+    )
+WHERE provenance IS NULL OR provenance = '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS inventory_materials (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  material_id text NOT NULL,
+  quantity bigint NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (steam_id, material_id)
+);
+CREATE TABLE IF NOT EXISTS inventory_discoveries (
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  item_id text NOT NULL,
+  first_acquired_at timestamptz NOT NULL DEFAULT now(),
+  last_acquired_at timestamptz NOT NULL DEFAULT now(),
+  acquisition_count bigint NOT NULL DEFAULT 1,
+  crafted_count bigint NOT NULL DEFAULT 0,
+  salvaged_count bigint NOT NULL DEFAULT 0,
+  mastery_peak integer NOT NULL DEFAULT 1,
+  PRIMARY KEY (steam_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS inventory_events (
+  id bigserial PRIMARY KEY,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  instance_id uuid,
+  item_id text,
+  event_type text NOT NULL,
+  event_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS inventory_workshop_progress (
+  steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  xp bigint NOT NULL DEFAULT 0 CHECK (xp >= 0),
+  level integer NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 100),
+  total_salvaged bigint NOT NULL DEFAULT 0 CHECK (total_salvaged >= 0),
+  total_crafted bigint NOT NULL DEFAULT 0 CHECK (total_crafted >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_materials_player ON inventory_materials(steam_id, material_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_discoveries_player ON inventory_discoveries(steam_id, last_acquired_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inventory_events_player_time ON inventory_events(steam_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_inventory_player_preferences ON user_inventory(steam_id, favorite DESC, protected DESC, updated_at DESC);
+INSERT INTO inventory_discoveries
+  (steam_id, item_id, first_acquired_at, last_acquired_at, acquisition_count, mastery_peak)
+SELECT steam_id, item_id, MIN(acquired_at), MAX(acquired_at), COUNT(*)::bigint, MAX(mastery_level)
+FROM user_inventory
+GROUP BY steam_id, item_id
+ON CONFLICT (steam_id, item_id) DO UPDATE
+SET first_acquired_at = LEAST(inventory_discoveries.first_acquired_at, EXCLUDED.first_acquired_at),
+    last_acquired_at = GREATEST(inventory_discoveries.last_acquired_at, EXCLUDED.last_acquired_at),
+    acquisition_count = GREATEST(inventory_discoveries.acquisition_count, EXCLUDED.acquisition_count),
+    mastery_peak = GREATEST(inventory_discoveries.mastery_peak, EXCLUDED.mastery_peak);
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_paint_seed_check;
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_paint_seed_check
   CHECK (paint_seed >= 0 AND paint_seed <= 9999);

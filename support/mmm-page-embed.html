@@ -1,0 +1,51 @@
+<!--
+  Paste this fragment into the mmm.page Code Embed.
+  Keep index.html on Railway; do not paste the full application document into
+  mmm.page. The canvas host gives code blocks desktop geometry on portrait
+  screens, so this shell deliberately recenters itself on the real viewport.
+-->
+<section id="omerta-mmm-app" role="region" aria-label="OMERTA arcade and community application">
+  <iframe
+    src="https://illicit.up.railway.app/?embed=mmm"
+    title="OMERTA arcade, inventory, profiles, and community chat"
+    loading="eager"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allow="autoplay; fullscreen"
+    allowfullscreen
+  ></iframe>
+  <noscript>
+    <a href="https://illicit.up.railway.app/" target="_blank" rel="noopener">Open OMERTA</a>
+  </noscript>
+</section>
+
+<style>
+  #omerta-mmm-app {
+    background: #000;
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    left: 50%;
+    margin: 0 0 0 -50vw;
+    overflow: hidden;
+    position: relative;
+    width: 100vw;
+  }
+
+  #omerta-mmm-app iframe {
+    background: #000;
+    border: 0;
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
+  #omerta-mmm-app noscript {
+    color: #fff;
+    inset: 16px;
+    position: absolute;
+  }
+
+  #omerta-mmm-app noscript a {
+    color: #9eff8c;
+  }
+</style>

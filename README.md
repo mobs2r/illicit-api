@@ -18,12 +18,34 @@ A unified cross-platform currency & economy system powering [illicit.page](https
 
 ## Overview
 
-IllicitCoins are a persistent virtual currency earned and spent across every platform connected to the Illicit API. Players accumulate coins through web arcade games at [illicit.page](https://illicit.page), daily rewards, and in-game activity — then spend them in the shop, at the lottery, in tournaments, or carry them across into supported game integrations. One account, one wallet, everywhere.
+IllicitCoins are a persistent virtual currency earned and spent across every platform connected to the Illicit API. Players accumulate coins through web arcade games at [illicit.page](https://illicit.page), daily rewards, and in-game activity — then spend them in the shop, at the lottery, or carry them across into supported game integrations. One account, one wallet, everywhere.
 
 Deployment scope is intentionally simple:
-- **Front-end:** static page/site host such as [mmm.page](https://mmm.page/)
+- **Front-end:** [mmm.page](https://mmm.page/) hosts a small Code Embed shell; Railway serves the full application document inside it
 - **API middle-man:** this Railway Node app, centered on the existing `server.js`
 - **Back-end database:** Supabase Postgres
+
+Do not paste the full 1 MB+ `index.html` document into mmm.page. Full document tags, global `html`/`body` styles, and mmm.page's desktop-sized canvas block conflict on portrait screens. Paste the contents of [`support/mmm-page-embed.html`](support/mmm-page-embed.html) into the mmm.page Code Embed instead. It is a small responsive iframe shell; `index.html` remains the compressed Railway-hosted app and activates its host-safe layout through `?embed=mmm`. Embedded OAuth uses an origin-checked popup handoff so sign-in does not replace the mmm.page canvas. The legacy direct-paste path also has a viewport escape rule so an existing block can be updated before it is replaced.
+
+---
+
+## Current Test Lane
+
+The public experience is intentionally narrower than the long-term integration catalogue. Promote one lane only after it passes the previous lane:
+
+1. **Web arcade + wallet** — sign-in, balance, rewards, inventory, transactions, and reconnect behavior.
+2. **Community chat + Steam emotes** — public chat, DMs, moderation, owned-emote sync, reactions, mobile portrait layout, and keyboard access.
+3. **WEBFISHING** — confirm the website wallet/avatar appears in game while the native save remains untouched underneath.
+4. **Garry's Mod** — confirm server-side balance reads and audited rewards/deductions with no API key in client files.
+5. **Counter-Strike** — test the SFW wallet/inventory bridge only after the first two game paths are dependable.
+
+Twitch and Kick emotes remain a later entitlement layer. Their future adapters must verify account ownership and current subscription access server-side through Railway before returning provider emotes to chat. Adult-only modules remain a separate, verified 18+ session and are not part of this test lane. Signed adult-session proofs expire after 12 hours, are tied to the current login token, remain browser-session scoped, and are rechecked by every adult API/chat surface.
+
+### Universal Inventory Model
+
+The inventory is intentionally game-neutral. A new player only needs the Backpack actions: equip, favorite, protect, and inspect. Optional depth unfolds through item nicknames, provenance, deterministic condition, use-based mastery, collection discovery, exact salvage quotes, workshop materials, and recipes with known outputs. Counter-Strike-style float, paint, and trade-up fields remain as compatibility metadata, but no single game's economy defines the public inventory language.
+
+Workshop salvage is not a loot box. The API quotes the exact material return, signs that quote for five minutes, re-locks and revalidates every item at commit time, and requires a separate confirmation. Equipped, favorite, protected, bound, default, Genuine, and Vintage items are excluded. Workshop outputs are deterministic and do not touch native connected-game saves.
 
 ---
 
@@ -48,7 +70,6 @@ The primary hub. Players earn and spend IllicitCoins directly in the browser thr
 - **Daily Spin** — one free spin per day with configurable reward tiers
 - **Clicker** — idle/clicker-style coin accumulation with server-side claim validation
 - **Lottery** — jackpot draws with ticket purchases and configurable winning number sets
-- **Tournaments** — real-time bracketed competitions with prize pool payouts over WebSocket
 
 **Crab Quest (GMod — Custom Gamemode)**
 The original integration. The Lua game server calls `/api/private/add` and `/api/private/deduct` to reward or deduct IllicitCoins on kill events, quest completions, and special interactions. Inventory items and equipped cosmetics are readable server-side via `/api/private/inventory/:steamId`.
@@ -62,6 +83,8 @@ The files in `support/garrys_lock` connect a Garry's Mod server to a temporary L
 
 **Counter-Strike (CS:S / CS:GO / CS2)**
 Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
+
+The CS2 game detail also contains **ChasterStrike**. An authenticated adult user uploads a decompressed `.dem` file, selects one player and a consequence preset, reviews kills/deaths/KD/rounds/MVPs, and explicitly approves any Chaster action. The native demo parser runs in an isolated child process, uploads are streamed to temporary disk, results are stored in `chasterstrike_demo_logs`, and a result can claim its remote action only once. Share-code downloading is optional because Valve sharing codes need a Steam/GC-aware resolver; direct `.dem` uploads work without one.
 
 **FiveM / RedM / AltV**
 GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
@@ -86,7 +109,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 |---|---|---|
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
-| `SESSION_SECRET` | Recommended | Express session secret. If unset, the server derives a stable fallback from existing secrets |
+| `SESSION_SECRET` | ✅ Yes in production | A separate random session secret of at least 32 characters. Production refuses to boot without it |
 | `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | Optional | Steam Web API key for profile enrichment. Steam OpenID sign-in does not require it |
 | `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
@@ -100,8 +123,11 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
 | `CHASTER_API_URL` | No | Chaster API origin; defaults to `https://api.chaster.app` |
+| `MAX_CS2_DEMO_BYTES` | No | ChasterStrike upload/download limit in bytes; defaults to 160 MiB |
+| `CS2_DEMO_RESOLVER_URL` | For share codes | HTTPS service receiving `POST { "shareCode": "CSGO-..." }` and returning `{ "demoUrl": "https://...match.dem" }` |
+| `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured share-code resolver |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
-| `ALLOWED_ORIGINS` | No | Comma-separated additional CORS origins to allow |
+| `ALLOWED_ORIGINS` | No | Comma-separated exact CORS origins, including the precise Woolgather/mmm.page publication URL when used. Wildcard tenant access is intentionally not allowed |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
 
 ### OAuth dashboard callback URLs
@@ -137,6 +163,9 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/auth/config` | Public, secret-safe auth provider status and missing Railway env var names |
+| POST | `/api/auth/link-ticket` | Issue a two-minute, one-use account-linking ticket; login tokens are never placed in OAuth URLs |
+| POST | `/api/me/adult-session` | Validate an adult birthdate and issue a signed, login-bound 18+ browser-session proof |
+| DELETE | `/api/me/adult-session` | End the current browser's 18+ session |
 | GET | `/auth/steam` | Redirect to Steam OpenID login |
 | GET | `/auth/steam/callback` | Steam redirects here after login |
 | GET | `/auth/google` | Redirect to Google OAuth2 login |
@@ -196,9 +225,14 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/inventory` | Get the authenticated player's full inventory |
+| GET | `/api/inventory/overview` | Get material balances, deterministic recipes, workshop progress, and Codex discovery totals |
+| PATCH | `/api/inventory/:instanceId/preferences` | Favorite, protect, or nickname one owned item instance |
 | POST | `/api/inventory/equip` | Equip or unequip an inventory item |
 | POST | `/api/inventory/repair` | Repair a worn Arcade item with coins or a Repair Kit |
 | POST | `/api/inventory/use` | Use a consumable item (applies effects, deducts uses) |
+| POST | `/api/inventory/salvage/quote` | Validate selected instances and return an exact, signed five-minute material quote |
+| POST | `/api/inventory/salvage/commit` | Revalidate and commit a quoted salvage operation |
+| POST | `/api/inventory/workshop/craft` | Spend materials on a deterministic workshop recipe |
 | GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
 | GET | `/api/shop/items` | List all active shop items with prices |
 | POST | `/api/shop/buy` | Purchase a shop item; deducts balance and adds to inventory |
@@ -216,6 +250,16 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
 | GET | `/api/locked-launch/bridge/:id` | Authenticated Garry's Mod timer endpoint |
 | POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
+
+**ChasterStrike**
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/chasterstrike/analyze` | Stream and parse a `.dem` upload, or resolve a share code, then save one player's stats and planned consequence |
+| GET | `/api/chasterstrike/history` | List the authenticated user's last 100 analyses and action states |
+| POST | `/api/chasterstrike/:analysisId/apply` | Explicitly claim and apply a pending result to a selected active Chaster lock |
+
+ChasterStrike never mutates a lock during analysis. Adding time is generally available to a wearer; relief and freeze changes require the permissions exposed for the connected Chaster role. Failed, partial, or uncertain results are terminal and are not automatically retried, preventing duplicate remote changes.
 
 **Social**
 
@@ -274,7 +318,7 @@ These endpoints are for game server backends. Do not expose your `API_SECRET` to
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/private/create-item` | Create or update an item definition; send `id`/`item_id`, `name`, `type`, and optional `properties` |
+| POST | `/api/private/create-item` | Create or update a universal item definition; supports domain, category, stack policy, collection, tags, capabilities, and progression metadata |
 | POST | `/api/private/add-shop-item` | Create or update a shop listing with `id`, `item_id`, `name`, `type`, and `price` |
 | POST | `/api/private/add-inventory-item` | Grant an item directly to a player's inventory |
 | GET | `/api/private/inventory/:steamId` | Read active inventory and loadout for a server-side integration |
@@ -316,29 +360,13 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 | `roulette_bet_accepted` | Bet confirmation with new balance |
 | `roulette_error` | Error response |
 
-**Tournaments**
-
-| Message type (send) | Description |
-|---|---|
-| `join_tournament` | Join a tournament room (deducts entry fee) |
-| `leave_tournament` | Leave before it starts |
-| `get_tournaments` | Request current tournament list |
-
-| Message type (receive) | Description |
-|---|---|
-| `tournament_list` | Available tournament rooms |
-| `tournament_joined` | Join confirmation with prize pool |
-| `tournament_update` | Score and standings update during match |
-| `tournament_end` | Final results and prize payouts |
-| `tournament_error` | Error response |
-
 ---
 
 ### Utility
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Health check — returns `{ status: "ok", db: true/false, uptime: ... }` |
+| GET | `/health` | Readiness check. Returns HTTP 200 when Postgres is connected and HTTP 503 with `status: "degraded"` otherwise |
 
 ---
 
@@ -347,11 +375,12 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 1. Fork or push this repo to GitHub.
 2. In Railway, click **New Project → Deploy from GitHub repo** and select the repo.
 3. Railway will detect `package.json` and run `npm start` automatically.
-4. Go to **Variables** and add at minimum `DATABASE_URL` and `API_SECRET`.
-5. Add `SESSION_SECRET` and the relevant OAuth variables for each provider you want enabled.
+4. Go to **Variables** and add `DATABASE_URL`, a 32+ character `API_SECRET`, and a different 32+ character `SESSION_SECRET`.
+5. Add the relevant OAuth variables for each provider you want enabled.
 6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).
 7. Railway will redeploy on every push to the default branch.
-8. Run `supabase-schema.sql` against your database once to initialize all tables.
+8. Run [`support/start-up.sql`](support/start-up.sql) against a new Supabase database once to initialize all tables.
+9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, ChasterStrike rules, route duplication, authentication declarations, age gates, dependency use, and the read-only WEBFISHING public endpoint.
 
 Railway does not create secret variables from code. Add provider secrets in the Railway dashboard:
 `STEAM_API_KEY` (or `STEAM_WEB_API_KEY`), `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
@@ -366,13 +395,13 @@ npm install
 npm start
 ```
 
-The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and fill in your credentials. Only `DATABASE_URL` and `API_SECRET` are strictly required to boot.
+The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and fill in your credentials. Development can use the documented fallbacks; production fails fast unless `DATABASE_URL`, `API_SECRET`, `SESSION_SECRET`, and an HTTPS public API origin are configured safely.
 
 ---
 
 ## Database Schema Summary
 
-For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, inventory, promo schema, Season 0, and milli-coin upgrade in one transaction.
+For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, ChasterStrike history, inventory, promo schema, Season 0, and milli-coin upgrade in one transaction. Existing deployments also create the ChasterStrike table during the normal server schema bootstrap after redeploy.
 
 For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
 
@@ -382,8 +411,12 @@ Key tables:
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials
 - `web_sessions` — 30-day session tokens issued after login
 - `transactions` — full audit log of every balance change
-- `items` — master item definitions with JSONB `properties` and `color_data`
-- `user_inventory` — per-copy Arcade ownership with instance UUID, acquisition/current float, repair count, quality, paint index, and paint seed
+- `items` — universal definitions with domain, category, stack policy, collection key, tags, capabilities, progression, and legacy-compatible JSONB presentation data
+- `user_inventory` — durable per-copy ownership with instance UUID, preferences, binding, mastery, use count, traits, provenance, acquisition/condition history, and legacy paint metadata
+- `inventory_materials` — compact account material balances used by deterministic recipes
+- `inventory_discoveries` — account Codex history, acquisition/craft/salvage totals, and peak mastery by item definition
+- `inventory_events` — append-only acquisition, salvage, and crafting history for item provenance/auditing
+- `inventory_workshop_progress` — account workshop XP, level, and lifetime craft/salvage counters
 - `promo_codes` / `promo_code_redemptions` — transactional coin or Genuine-item rewards with per-account and global redemption limits; add active promo strings privately in Supabase, not in source. For hidden coupons, store a non-secret label in `code` and the SHA-256 hash of the uppercased redeem string in `code_hash`.
 - `shop_items` — items listed for sale with pricing
 - `active_effects` — time- or use-limited item effects currently applied to a player
