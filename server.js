@@ -32,6 +32,19 @@ try {
   console.warn('node-cron not installed; scheduled jobs disabled.');
 }
 
+// Express 4 does not catch rejections thrown by async route handlers, and
+// Node terminates the process on any unhandled rejection/exception by
+// default. With ~100+ async handlers in this file (many calling third-party
+// APIs like Steam), a single transient failure - e.g. a Steam inventory
+// lookup timing out during login - would otherwise take the whole server
+// down for every connected player. Log and keep serving instead of crashing.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection (server staying up):', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception (server staying up):', err);
+});
+
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
@@ -4169,8 +4182,7 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
         ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
         LIMIT 1
       ) linked ON true
-      WHERE p.hide_from_leaderboard = false
-        AND p.deleted_at IS NULL
+      WHERE p.deleted_at IS NULL
         AND (p.b1_last_synced IS NULL OR p.b1_last_synced < NOW() - INTERVAL '4 hours')
         AND COALESCE(
           CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
@@ -5185,7 +5197,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
         repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at, broken_at)
        VALUES ($1, $2, 1, 'active', $3, $4, $5, $6, $7, $8, $9, $10, $11,
                 COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()),
-                CASE WHEN $6 = 'wear' AND $4 >= 1 THEN COALESCE($14::timestamptz, now()) ELSE NULL END)
+                CASE WHEN $6 = 'wear' AND $4::numeric >= 1 THEN COALESCE($14::timestamptz, now()) ELSE NULL END)
        RETURNING instance_id, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, broken_at`,
       [steamId, cleanId, source, wearFloat, acquisitionFloat, wearClass,
         Math.max(0, Number(requested.repairCount) || 0), quality, paintIndex, paintSeed,
@@ -6440,6 +6452,35 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   }
 }
 
+// The account-linking flow needs to hand an identity across a top-level
+// navigation to /auth/:provider, but the real session bearer token must
+// never appear in a URL (browser history, server access logs). Issue a
+// single-use, short-lived nonce instead - it can only ever be exchanged
+// for the linking account id, once, within 5 minutes.
+const linkNonces = new Map();
+const LINK_NONCE_TTL_MS = 5 * 60 * 1000;
+
+function createLinkNonce(accountId) {
+  const nonce = crypto.randomBytes(24).toString('hex');
+  linkNonces.set(nonce, { accountId, expiresAt: Date.now() + LINK_NONCE_TTL_MS });
+  return nonce;
+}
+
+function consumeLinkNonce(nonce) {
+  const key = String(nonce || '');
+  const entry = linkNonces.get(key);
+  if (!entry) return null;
+  linkNonces.delete(key);
+  return entry.expiresAt >= Date.now() ? entry.accountId : null;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [nonce, entry] of linkNonces) {
+    if (entry.expiresAt < now) linkNonces.delete(nonce);
+  }
+}, 60000);
+
 function beginAuth(provider, options = {}) {
   return async (req, res, next) => {
     if (!authProviders.has(provider)) {
@@ -6449,7 +6490,7 @@ function beginAuth(provider, options = {}) {
     req.session.authReturnTo = safeReturnTo;
     req.session.authLinkAccountId = null;
     if (req.query.linkToken) {
-      const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+      const linkAccountId = consumeLinkNonce(req.query.linkToken);
       if (!linkAccountId) {
         return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
       }
@@ -6482,7 +6523,7 @@ async function beginSteamOpenId(req, res) {
 
   if (!req.query.linkToken) return finish();
   try {
-    const linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    const linkAccountId = consumeLinkNonce(req.query.linkToken);
     if (!linkAccountId) {
       return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
     }
@@ -6559,7 +6600,7 @@ async function completeSteamOpenId(req, res) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
-    return res.redirect(redirectWithParams(returnTo, { token, steamId, provider: 'steam' }));
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -6589,7 +6630,7 @@ async function beginDirectOAuth(req, res, provider) {
 
   let linkAccountId = null;
   if (req.query.linkToken) {
-    linkAccountId = await getUserFromToken(String(req.query.linkToken));
+    linkAccountId = consumeLinkNonce(req.query.linkToken);
     if (!linkAccountId) return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
   }
 
@@ -6777,7 +6818,7 @@ async function completeDirectOAuth(req, res, provider) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
     const accountId = await getUserFromToken(token, req);
-    return res.redirect(redirectWithParams(returnTo, { token, accountId, provider: config.provider }));
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider: config.provider }));
   } catch (error) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     console.error(`${provider} oauth login failed:`, error.message);
@@ -6833,7 +6874,7 @@ function completeAuth(provider) {
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         setAuthSessionCookie(res, token);
         const accountId = await getUserFromToken(token, req);
-        return res.redirect(redirectWithParams(returnTo, { token, accountId, provider }));
+        return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -7122,6 +7163,14 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
   }
 });
 
+// Mints a short-lived, single-use nonce (see createLinkNonce) so the client
+// can start an /auth/:provider?linkToken=... navigation without ever putting
+// the real session bearer token in a URL.
+app.post('/api/me/link-session', requireUser, (req, res) => {
+  setNoStore(res);
+  res.json({ linkToken: createLinkNonce(req.steamId) });
+});
+
 app.get('/api/me/identities', requireUser, async (req, res) => {
   setNoStore(res);
   try {
@@ -7247,6 +7296,14 @@ app.get('/api/me', async (req, res) => {
       provider,
       isSteam: !!steamLinkedId
     });
+    // Opportunistically self-heal a stale B1/emote count on the account
+    // owner's own page load, rather than only ever refreshing via explicit
+    // "Refresh" clicks, login, or the 4-hourly background batch (which a
+    // hidden-from-leaderboard account previously never took part in at all).
+    if (isValidSteamId(steamLinkedId)) {
+      const lastSyncedMs = player.rows[0]?.b1_last_synced ? new Date(player.rows[0].b1_last_synced).getTime() : 0;
+      if (Date.now() - lastSyncedMs > 24 * 60 * 60 * 1000) refreshAllEmotes(steamId, steamLinkedId);
+    }
   } catch (err) {
     console.error('/api/me failed:', err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Could not load account', code: classifyAuthError(err) });
@@ -10423,6 +10480,7 @@ app.post('/api/arcade/buy', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    console.error(`/api/arcade/buy failed for ${itemId}:`, err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Purchase failed' });
   } finally {
     client.release();
@@ -11608,6 +11666,7 @@ app.post('/api/shop/buy', async (req, res) => {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
     if (err.message === 'Item not found') return res.status(404).json({ error: 'Item not found' });
+    console.error(`/api/shop/buy failed for ${shop_item_id}:`, err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Purchase failed' });
   } finally {
     client.release();
