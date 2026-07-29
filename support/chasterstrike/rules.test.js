@@ -21,4 +21,4 @@ assert.equal(reward.actions[0].name, 'remove_time');
 const severe = buildPunishmentPlan({ ...base, deaths: 20, kills: 8, kdRatio: 0.4, result: 'loss', roundsWon: 5, roundsLost: 13 }, 'strict');
 assert.ok(severe.actions.some(action => action.name === 'freeze'));
 
-console.log('ChasterStrike rules ok');
+console.log('Chaster-Strike rules ok');

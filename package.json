@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node support/chasterstrike/rules.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
+    "check": "node --check server.js && node support/chasterstrike/rules.test.js && node support/chasterstrike/share-codes.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
+    "check:postgres": "node support/check-postgres-parameter-reuse.js",
     "smoke": "node support/smoke-http.js"
   },
   "engines": {

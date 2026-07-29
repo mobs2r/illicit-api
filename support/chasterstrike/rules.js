@@ -11,7 +11,7 @@ function isPunishmentPreset(value) {
 }
 
 function buildPunishmentPlan(stats, preset = 'balanced') {
-  if (!isPunishmentPreset(preset)) throw new Error('Unknown ChasterStrike preset');
+  if (!isPunishmentPreset(preset)) throw new Error('Unknown Chaster-Strike preset');
   const rules = PRESETS[preset];
   const breakdown = [];
 

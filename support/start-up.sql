@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS players (
   b1_count integer NOT NULL DEFAULT 0,
   b1_last_synced timestamptz,
   b1_sync_status text,
+  sar_level integer NOT NULL DEFAULT 0,
+  sar_level_synced_at timestamptz,
+  sar_level_sync_status text,
+  sar_level_source text,
   pool_elo integer NOT NULL DEFAULT 1000,
   is_admin boolean NOT NULL DEFAULT false,
   vanity_slug text,
@@ -387,6 +391,33 @@ CREATE TABLE IF NOT EXISTS arcade_pool_sessions (
 CREATE INDEX IF NOT EXISTS idx_arcade_pool_player_active
   ON arcade_pool_sessions (steam_id, status, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS arcade_typing_results (
+  id bigserial PRIMARY KEY,
+  challenge_id uuid NOT NULL UNIQUE,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  mode text NOT NULL CHECK (mode IN ('time','sprint','quote')),
+  difficulty text NOT NULL CHECK (difficulty IN ('normal','expert','master')),
+  duration_ms integer NOT NULL CHECK (duration_ms BETWEEN 1000 AND 600000),
+  chars_typed integer NOT NULL DEFAULT 0,
+  correct_chars integer NOT NULL DEFAULT 0,
+  errors integer NOT NULL DEFAULT 0,
+  wpm numeric(8,2) NOT NULL DEFAULT 0,
+  raw_wpm numeric(8,2) NOT NULL DEFAULT 0,
+  accuracy numeric(6,2) NOT NULL DEFAULT 0,
+  consistency numeric(6,2) NOT NULL DEFAULT 0,
+  completed boolean NOT NULL DEFAULT false,
+  ranked boolean NOT NULL DEFAULT false,
+  reward numeric(20,3) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_typing_player_time
+  ON arcade_typing_results (steam_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_arcade_typing_ranked_wpm
+  ON arcade_typing_results (wpm DESC, created_at ASC)
+  WHERE ranked = true;
+
 CREATE TABLE IF NOT EXISTS pool_matches (
   id bigserial PRIMARY KEY,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -513,23 +544,6 @@ ALTER TABLE lottery_draws
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL;
 
-CREATE TABLE IF NOT EXISTS tournaments (
-  id bigserial PRIMARY KEY,
-  name text NOT NULL,
-  prize_pool numeric(20,3) NOT NULL DEFAULT 0,
-  started_at timestamptz,
-  ended_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS tournament_participants (
-  tournament_id bigint NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
-  placement integer,
-  reward numeric(20,3) NOT NULL DEFAULT 0,
-  PRIMARY KEY (tournament_id, steam_id)
-);
-
 CREATE TABLE IF NOT EXISTS weekly_leaderboard (
   week_start date NOT NULL,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -562,6 +576,7 @@ BEGIN
       ('clicker_stats', 'steam_id'),
       ('pool_matches', 'steam_id'),
       ('arcade_pool_sessions', 'steam_id'),
+      ('arcade_typing_results', 'steam_id'),
       ('user_activity_log', 'steam_id'),
       ('trade_offers', 'from_user'),
       ('trade_offers', 'to_user'),
@@ -582,7 +597,6 @@ BEGIN
       ('lottery_tickets', 'steam_id'),
       ('lottery_contributions', 'steam_id'),
       ('weekly_leaderboard', 'steam_id'),
-      ('tournament_participants', 'steam_id'),
       ('locked_launch_configs', 'account_id'),
       ('locked_launch_sessions', 'account_id'),
       ('players', 'steam_id')
@@ -611,6 +625,10 @@ $startup$;
 ALTER TABLE players
   ADD COLUMN IF NOT EXISTS uid bigint,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS sar_level integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS sar_level_synced_at timestamptz,
+  ADD COLUMN IF NOT EXISTS sar_level_sync_status text,
+  ADD COLUMN IF NOT EXISTS sar_level_source text,
   ADD COLUMN IF NOT EXISTS login_username text,
   ADD COLUMN IF NOT EXISTS login_username_normalized text,
   ADD COLUMN IF NOT EXISTS email text,
@@ -955,6 +973,57 @@ CREATE TABLE IF NOT EXISTS chasterstrike_demo_logs (
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_demo_logs_account_time
   ON chasterstrike_demo_logs(account_id, analyzed_at DESC);
 
+CREATE TABLE IF NOT EXISTS chasterstrike_share_codes (
+  id text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
+  share_code_hash text NOT NULL,
+  share_code_cipher text NOT NULL,
+  share_code_hint text NOT NULL,
+  source text NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'steam_history')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'analyzing', 'analyzed', 'expired', 'failed')),
+  analysis_id text REFERENCES chasterstrike_demo_logs(id) ON DELETE SET NULL,
+  discovered_at timestamptz NOT NULL DEFAULT now(),
+  analyzed_at timestamptz,
+  last_attempt_at timestamptz,
+  last_error text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, share_code_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chasterstrike_share_codes_account_status
+  ON chasterstrike_share_codes(account_id, status, discovered_at DESC);
+
+CREATE TABLE IF NOT EXISTS chasterstrike_steam_connections (
+  account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
+  game_auth_code_cipher text NOT NULL,
+  current_share_code_cipher text NOT NULL,
+  current_share_code_hash text NOT NULL,
+  current_share_code_hint text NOT NULL,
+  connection_status text NOT NULL DEFAULT 'ready' CHECK (connection_status IN ('ready', 'needs_attention', 'rate_limited')),
+  last_sync_at timestamptz,
+  next_sync_at timestamptz,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS chasterstrike_lock_profiles (
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  lock_id text NOT NULL,
+  connected_role text NOT NULL DEFAULT 'wearer' CHECK (connected_role IN ('wearer', 'keyholder', 'visitor')),
+  lock_title text,
+  lock_status text,
+  wearer_profile jsonb NOT NULL DEFAULT '{}'::jsonb,
+  keyholder_profile jsonb NOT NULL DEFAULT '{}'::jsonb,
+  synced_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, lock_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chasterstrike_lock_profiles_account_sync
+  ON chasterstrike_lock_profiles(account_id, synced_at DESC);
+
 ALTER TABLE user_inventory
   ADD COLUMN IF NOT EXISTS wear_float numeric(6,5) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS wear_class text NOT NULL DEFAULT 'vintage',
@@ -994,6 +1063,18 @@ SET item_quality = CASE
     END,
     paint_index = CASE WHEN paint_index = 0 THEN 1 + (abs(hashtext(item_id)::bigint) % 999) ELSE paint_index END,
     paint_seed = CASE WHEN paint_seed = 0 THEN abs(hashtext(instance_id::text)::bigint) % 10000 ELSE paint_seed END;
+
+-- Non-repairable WEBFISHING overlays must never acquire site-side durability.
+UPDATE user_inventory
+SET wear_class = 'none',
+    wear_float = 0,
+    acquisition_float = NULL,
+    broken_at = NULL
+WHERE item_id IN (
+  'webfishing:tool:simple_fishing_rod',
+  'webfishing:bait:quality_worms',
+  'webfishing:collectible:tide_title'
+);
 
 ALTER TABLE user_inventory
   DROP CONSTRAINT IF EXISTS user_inventory_wear_float_check;
@@ -1515,7 +1596,7 @@ BEGIN
     ('players','balance'), ('transactions','amount'), ('auction_listings','price'),
     ('buy_orders','price'), ('clicker_stats','pending'), ('pool_matches','stake'),
     ('pool_matches','reward'), ('promo_codes','reward_coins'), ('lottery_draws','ticket_price'),
-    ('lottery_draws','jackpot'), ('tournaments','prize_pool')
+    ('lottery_draws','jackpot')
   ) AS columns_to_convert(table_name, column_name)
   LOOP
     IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN

@@ -9,6 +9,9 @@ const indexPath = path.join(root, 'index.html');
 const packagePath = path.join(root, 'package.json');
 const server = fs.readFileSync(serverPath, 'utf8');
 const index = fs.readFileSync(indexPath, 'utf8');
+const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
+const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
 const lines = server.split(/\r?\n/);
 const failures = [];
@@ -25,6 +28,57 @@ function sourceBlock(startMarker, endMarker) {
     return '';
   }
   return server.slice(start, end);
+}
+
+function contentBlock(source, startMarker, endMarker, label = startMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  if (start < 0 || end < 0) {
+    fail(`Could not inspect source block: ${label}`);
+    return '';
+  }
+  return source.slice(start, end);
+}
+
+function catalogFieldValue(source, field) {
+  const stringMatch = source.match(new RegExp(`\\b${field}:\\s*(['"])(.*?)\\1`));
+  if (stringMatch) return stringMatch[2];
+  const primitiveMatch = source.match(new RegExp(`\\b${field}:\\s*(true|false|-?\\d+(?:\\.\\d+)?|[A-Z][A-Z0-9_]*)\\b`));
+  if (!primitiveMatch) return undefined;
+  if (primitiveMatch[1] === 'true') return true;
+  if (primitiveMatch[1] === 'false') return false;
+  if (/^-?\d/.test(primitiveMatch[1])) return Number(primitiveMatch[1]);
+  return primitiveMatch[1];
+}
+
+function parseCatalog(source) {
+  const items = new Map();
+  for (const line of source.split(/\r?\n/)) {
+    const idMatch = line.match(/\{\s*id:\s*'([^']+)'/);
+    if (!idMatch) continue;
+    const id = idMatch[1];
+    if (items.has(id)) fail(`Duplicate catalog item: ${id}`);
+    items.set(id, {
+      id,
+      type: catalogFieldValue(line, 'type'),
+      price: catalogFieldValue(line, 'price'),
+      rarity: catalogFieldValue(line, 'rarity'),
+      marketable: catalogFieldValue(line, 'marketable'),
+      tradable: catalogFieldValue(line, 'tradable'),
+      repairable: catalogFieldValue(line, 'repairable'),
+      storeHidden: catalogFieldValue(line, 'storeHidden'),
+      spinnerOnly: catalogFieldValue(line, 'spinnerOnly'),
+      retired: catalogFieldValue(line, 'retired'),
+      nightOnly: catalogFieldValue(line, 'nightOnly'),
+      nightShopOnly: catalogFieldValue(line, 'nightShopOnly'),
+      alwaysShop: catalogFieldValue(line, 'alwaysShop'),
+      dailyShopOnly: catalogFieldValue(line, 'dailyShopOnly'),
+      eventShopOnly: catalogFieldValue(line, 'eventShopOnly'),
+      profileUtility: catalogFieldValue(line, 'profileUtility'),
+      cryptoDonationOnly: catalogFieldValue(line, 'cryptoDonationOnly')
+    });
+  }
+  return items;
 }
 
 const routes = [];
@@ -93,8 +147,19 @@ if (!garrysLockRoute || !/\brequireUser\b/.test(garrysLockRoute.handlers) || !/\
   fail('Adult Garry\'s Lock support files must require a signed-in, age-verified account');
 }
 
-if ((server.match(/req\.query\.token/g) || []).length !== 1) {
+if (/req\.query\.token/.test(server)) {
+  fail('Routes must use the shared authentication-token extractor instead of reading req.query.token directly');
+}
+if ((server.match(/allowQuery:\s*true/g) || []).length !== 1) {
   fail('Query-string tokens must be limited to the one-time game bridge compatibility path');
+}
+const requestAuthTokenBlock = sourceBlock('function getRequestAuthToken', 'async function requireUser');
+for (const marker of ['headers?.authorization', 'readCookie(req, cookieName)', 'options.allowQuery === true']) {
+  if (!requestAuthTokenBlock.includes(marker)) fail(`Shared authentication-token extraction is missing: ${marker}`);
+}
+const lockedLaunchBridgeTokenBlock = sourceBlock('function lockedLaunchBridgeToken', 'async function authenticateLockedLaunchBridge');
+if (!/getRequestAuthToken\(req/.test(lockedLaunchBridgeTokenBlock) || !/allowQuery:\s*true/.test(lockedLaunchBridgeTokenBlock)) {
+  fail('The one-time game bridge must use the shared token extractor for its compatibility query token');
 }
 if (/headers\.authorization\?\.split/.test(server)) {
   fail('Routes must use shared authentication middleware instead of parsing Authorization by hand');
@@ -115,6 +180,44 @@ if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
 const adultSessionRoute = sourceBlock("app.post('/api/me/adult-session'", "app.delete('/api/me/adult-session'");
 if (!/signAdultSessionProof/.test(adultSessionRoute) || !/adultBirthdateIs18/.test(adultSessionRoute)) {
   fail('Adult session establishment must validate age and issue a signed session proof');
+}
+
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS chasterstrike_share_codes',
+  'CREATE TABLE IF NOT EXISTS chasterstrike_steam_connections',
+  'CREATE TABLE IF NOT EXISTS chasterstrike_lock_profiles',
+  'game_auth_code_cipher text NOT NULL',
+  'share_code_cipher text NOT NULL'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Chaster-Strike schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+if (!server.includes("scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder'")) {
+  fail('Chaster OAuth must request the wearer and keyholder scopes used by Chaster-Strike');
+}
+const directOAuthBegin = sourceBlock('async function beginDirectOAuth', 'async function exchangeDirectOAuthCode');
+if (!/config\.provider === 'chaster'/.test(directOAuthBegin)
+    || !/if \(!linkAccountId\)/.test(directOAuthBegin)
+    || !/chaster_link_requires_account/.test(directOAuthBegin)) {
+  fail('Chaster OAuth must use the existing authenticated-account linking flow');
+}
+if (server.includes('/api/auth/chaster-strike-config') || index.includes('beginChasterStrikeAuth')) {
+  fail('Chaster-Strike must reuse the full app login and connected-account helpers');
+}
+if (!index.includes("linkAuthProvider(\\'steam\\')")
+    || !index.includes("linkAuthProvider(\\'chaster\\')")) {
+  fail('Chaster-Strike identity actions must use the shared connected-account helper');
+}
+const shareCodeForm = sourceBlock('function receiveChasterStrikeForm', 'function isPrivateCs2Address');
+if (!/shareCodeId/.test(shareCodeForm)) {
+  fail('Chaster-Strike queued codes must be selectable by opaque row id');
+}
+const connectionNormalizer = sourceBlock('function normalizeChasterStrikeConnection', 'function normalizeChasterStrikeLockProfile');
+for (const secretField of ['game_auth_code_cipher', 'current_share_code_cipher', 'current_share_code_hash']) {
+  if (connectionNormalizer.includes(secretField)) {
+    fail(`Chaster-Strike dashboard must not expose stored secret field: ${secretField}`);
+  }
 }
 
 const publicAuthBlock = sourceBlock('function publicAuthConfigSnapshot()', 'const AI_OPINION_SITE_SUMMARY');
@@ -140,6 +243,107 @@ if (!/webfishingProfilePayload/.test(publicWebfishingRoute) || !/catch \(payload
   fail('Public WEBFISHING balance must retain its balance-only fallback');
 }
 
+for (const marker of [
+  'sar_level integer NOT NULL DEFAULT 0',
+  'sar_level_synced_at timestamptz',
+  'sar_level_sync_status text',
+  'sar_level_source text'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Super Animal Royale cache schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS arcade_typing_results',
+  'challenge_id uuid NOT NULL UNIQUE',
+  'idx_arcade_typing_ranked_wpm'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Typing arcade schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+const typingChallengeBlock = sourceBlock('function typingChallengeSignature', 'function calculateTypingResult');
+for (const marker of ['createHmac', 'timingSafeEqual', 'parsed.steamId !== String(steamId)', 'TYPING_CHALLENGE_TTL_MS']) {
+  if (!typingChallengeBlock.includes(marker)) fail(`Typing challenges are missing signed-token protection: ${marker}`);
+}
+const typingRoutesBlock = sourceBlock("app.post('/api/game/typing/start'", "app.post('/api/game/pool-result'");
+for (const marker of [
+  "app.get('/api/game/typing/stats', requireUser",
+  "app.post('/api/game/typing/submit', requireUser",
+  'SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE',
+  "'typing_reward'",
+  'coinGainBonusFields(b1Bonus)'
+]) {
+  if (!typingRoutesBlock.includes(marker)) fail(`Typing arcade route contract is missing: ${marker}`);
+}
+for (const marker of ['id="typingPanel"', 'function startTypingRun', 'function handleTypingInput', 'function renderTypingHistory']) {
+  if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
+}
+const publicProfileRoute = sourceBlock("app.get('/api/public/profile/:steamId'", "app.get('/api/public/weekly-leaderboard'");
+for (const marker of [
+  "optionalRows('typing stats'",
+  'typing_best_wpm',
+  'typing_average_accuracy',
+  'typing_lifetime_reward',
+  'typing_last_run_at'
+]) {
+  if (!publicProfileRoute.includes(marker)) fail(`Typing profile synchronization is missing: ${marker}`);
+}
+for (const marker of ['Typing PB', 'Typing Accuracy', 'Typing Runs', 'Typing Rewards']) {
+  if (!index.includes(marker)) fail(`Typing profile card is missing: ${marker}`);
+}
+const typingCalculatorSource = sourceBlock('function calculateTypingResult', 'function isNightShopItem');
+try {
+  const calculateTypingResult = new Function(
+    'TYPING_MAX_RANKED_WPM',
+    `${typingCalculatorSource}; return calculateTypingResult;`
+  )(240);
+  const now = Date.now();
+  const target = Array.from({ length: 50 }, () => 'clean').join(' ');
+  const verified = calculateTypingResult(
+    { text: target, mode: 'time', length: 60, issuedAt: now - 61000 },
+    { typedText: target, durationMs: 60000, errors: 0, keyCount: target.length, consistency: 92 },
+    now
+  );
+  if (!verified.completed || !verified.ranked || verified.accuracy !== 100 || verified.wpm < 50) {
+    fail('Typing result calculator did not rank a valid accurate run');
+  }
+  let rejectedDrift = false;
+  try {
+    calculateTypingResult(
+      { text: target, mode: 'time', length: 15, issuedAt: now - 30000 },
+      { typedText: target, durationMs: 10000, errors: 0, keyCount: target.length, consistency: 90 },
+      now
+    );
+  } catch (err) {
+    rejectedDrift = /timer/i.test(err.message);
+  }
+  if (!rejectedDrift) fail('Typing result calculator accepted a materially shortened client timer');
+} catch (err) {
+  fail(`Typing result calculator could not be exercised: ${err.message}`);
+}
+
+if (server.includes("require('./support/sar-level')")) {
+  fail('Super Animal Royale parsing must remain consolidated in server.js');
+}
+const sarParserBlock = sourceBlock('function sarLevelFromStatsPayload', 'function sarLevelMultiplier');
+for (const marker of ['AccountLevelNew', 'AccountLevel', 'Number.isFinite(numericLevel)', 'Math.floor(numericLevel) + 1']) {
+  if (!sarParserBlock.includes(marker)) fail(`SAR level parsing is missing: ${marker}`);
+}
+const sarMultiplierBlock = sourceBlock('function sarLevelMultiplier', 'function applyB1BonusAmount');
+for (const marker of ['Math.floor(Number(level)', 'Math.min(safeLevel * safeRate, safeMaximum)']) {
+  if (!sarMultiplierBlock.includes(marker)) fail(`SAR level multiplier is missing: ${marker}`);
+}
+for (const marker of [
+  '/player/${encodeURIComponent(steamInventoryId)}/stats',
+  'const multiplier = b1Multiplier + sarMultiplier - 1',
+  "app.post('/api/me/refresh-sar'",
+  'SAR Lv ${Number(currentUser.sarLevel'
+]) {
+  if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
+}
+
 const salvageQuoteRoute = sourceBlock("app.post('/api/inventory/salvage/quote'", "app.post('/api/inventory/salvage/commit'");
 const salvageCommitRoute = sourceBlock("app.post('/api/inventory/salvage/commit'", "app.post('/api/inventory/workshop/craft'");
 const salvageRowsHelper = sourceBlock('async function inventorySalvageRows', "app.get('/api/inventory/overview'");
@@ -158,9 +362,21 @@ for (const marker of ['inventory_materials', 'inventory_workshop_progress', 'pg_
   if (!workshopRoute.includes(marker)) fail(`Workshop crafting is missing transactional control: ${marker}`);
 }
 for (const marker of ['favorite boolean', 'protected boolean', 'mastery_xp bigint', 'provenance jsonb', 'CREATE TABLE IF NOT EXISTS inventory_materials', 'CREATE TABLE IF NOT EXISTS inventory_discoveries', 'CREATE TABLE IF NOT EXISTS inventory_events']) {
-  if (!server.includes(marker) || !fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8').includes(marker)) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
     fail(`Inventory schema is not mirrored in bootstrap SQL: ${marker}`);
   }
+}
+for (const [marker, name] of [
+  ['$4::numeric >= 1', 'inventory grant float reuse'],
+  ['ui.mastery_xp + $3::bigint', 'inventory mastery reuse'],
+  ["ui.item_quality = 'haunted_standard' THEN $3::numeric / 2", 'inventory wear reuse'],
+  ['pending = pending + $2::numeric, total_earned = total_earned + $2::numeric', 'Idler earnings reuse'],
+  ['clicks = clicks + $2::bigint, pending = pending + $3::numeric', 'Idler click reuse']
+]) {
+  if (!server.includes(marker)) fail(`Server query lost its explicit PostgreSQL cast: ${name}`);
+}
+for (const name of ['inventory grant floats', 'inventory mastery gain', 'inventory wear gain', 'clicker earnings credit']) {
+  if (!postgresParameterCheck.includes(`'${name}'`)) fail(`Live PostgreSQL checker is missing: ${name}`);
 }
 const inventoryMovementBlock = sourceBlock('async function moveInventoryItem', 'function getReginaParts');
 if ((inventoryMovementBlock.match(/AND protected = false/g) || []).length < 2) {
@@ -171,6 +387,130 @@ if ((server.match(/favorite: false, protected: false/g) || []).length < 4) {
 }
 for (const marker of ['id="inventorySearch"', 'id="inventoryMaterials"', 'id="inventoryCollections"', 'id="reviewSalvageBtn"']) {
   if (!index.includes(marker)) fail(`Inventory UI is missing progressive-disclosure surface: ${marker}`);
+}
+
+const serverCatalog = parseCatalog(contentBlock(
+  server,
+  'const ARCADE_CATALOG = [',
+  'const ARCADE_CATALOG_BY_ID',
+  'server arcade catalog'
+));
+const browserCatalog = parseCatalog([
+  contentBlock(index, 'const BALL_CATALOG = [', 'const SPINNER_RARES = [', 'browser ball catalog'),
+  contentBlock(index, 'const SPINNER_RARES = [', 'const LEGACY_UTILITY_ITEMS = [', 'browser spinner catalog')
+].join('\n'));
+for (const id of serverCatalog.keys()) {
+  if (!browserCatalog.has(id)) fail(`Server-only catalog item: ${id}`);
+}
+for (const id of browserCatalog.keys()) {
+  if (!serverCatalog.has(id)) fail(`Browser-only catalog item: ${id}`);
+}
+const comparedCatalogFields = [
+  'type', 'price', 'rarity', 'marketable', 'tradable', 'repairable', 'storeHidden',
+  'spinnerOnly', 'retired', 'nightOnly', 'nightShopOnly', 'alwaysShop',
+  'dailyShopOnly', 'eventShopOnly', 'profileUtility', 'cryptoDonationOnly'
+];
+for (const [id, serverItem] of serverCatalog) {
+  const browserItem = browserCatalog.get(id);
+  if (!browserItem) continue;
+  for (const field of comparedCatalogFields) {
+    if (serverItem[field] !== browserItem[field]) {
+      fail(`${id}.${field} differs: server=${String(serverItem[field])}, browser=${String(browserItem[field])}`);
+    }
+  }
+}
+
+const wormBaitId = 'webfishing:bait:quality_worms';
+const wormBaitServer = serverCatalog.get(wormBaitId);
+const wormBaitBrowser = browserCatalog.get(wormBaitId);
+if (!wormBaitServer || !wormBaitBrowser) fail('Worm Bait must exist under its stable legacy ID in both catalogs');
+if (wormBaitServer?.type !== 'webfishing_bait' || wormBaitServer?.repairable !== false || wormBaitServer?.price !== 55) {
+  fail('Worm Bait must remain a non-repairable WEBFISHING bait item priced at 55');
+}
+const expectedWebfishingIcons = [
+  ['webfishing:bait:quality_worms', 'Bait', 'WormBait.png'],
+  ['webfishing:cosmetic:angler_hat', 'Hats', 'FishBaseball.png'],
+  ['webfishing:cosmetic:raincoat', 'Accessories', 'YellowRainBoots.png'],
+  ['webfishing:cosmetic:star_glasses', 'Accessories', 'GoldenShades.png']
+];
+for (const [itemId, page, file] of expectedWebfishingIcons) {
+  const serverMapping = `webfishingWikiItemSource('${page}', '${file}')`;
+  const browserMapping = `'${itemId}': { page: '${page}', file: '${file}' }`;
+  if (!server.includes(serverMapping)) fail(`${itemId} is not mapped to ${file} on the server`);
+  if (!index.includes(browserMapping)) fail(`${itemId} is not mapped to ${file} in the browser`);
+}
+for (const obsoleteFile of ['Quality_Worms.png', 'Angler_Hat.png', 'Raincoat.png', 'Star_Glasses.png']) {
+  if (server.includes(obsoleteFile) || index.includes(obsoleteFile)) {
+    fail(`Obsolete 404 WEBFISHING icon mapping remains: ${obsoleteFile}`);
+  }
+}
+const iconResolver = contentBlock(
+  index,
+  'function webfishingItemIconUrl',
+  'function webfishingItemWikiUrl',
+  'WEBFISHING icon resolver'
+);
+if (!iconResolver.includes('WEBFISHING_WIKI_ASSETS') || !iconResolver.includes('return asset.iconUrl')) {
+  fail('Canonical WEBFISHING icon mappings must override stale stored definition URLs');
+}
+const thumbnailCss = index.match(/\.inventory-thumb \{\s+align-items:[\s\S]*?\.inventory-thumb \.ball-preview,/i)?.[0] || '';
+if (!thumbnailCss.includes('var(--thumb-felt') || thumbnailCss.includes('--thumb-wood')) {
+  fail('Inventory thumbnails must use uninterrupted felt without a wood surround');
+}
+const previewCss = contentBlock(
+  index,
+  '.inventory-inspect-stage {',
+  '.inventory-preview-zap {',
+  'inventory inspection preview CSS'
+);
+if (!previewCss.includes('var(--preview-felt') || previewCss.includes('--preview-wood')) {
+  fail('Inventory inspection previews must use uninterrupted felt without a wood surround');
+}
+if (/radial-gradient\(circle at (?:0|50%|100%) (?:0|100%)/.test(previewCss)) {
+  fail('Inventory inspection previews still render pool-table pockets');
+}
+const grantInventoryBlock = sourceBlock('async function grantInventoryItem', 'async function applyInventoryWear');
+if (!grantInventoryBlock.includes('item?.repairable === false')) {
+  fail('Generic inventory grants must preserve non-repairable WEBFISHING items without wear');
+}
+const repairRoute = sourceBlock("app.post('/api/inventory/repair'", "app.post('/api/inventory/trade-up'");
+if (!repairRoute.includes('item.repairable === false')) {
+  fail('The repair endpoint must reject non-repairable WEBFISHING items');
+}
+for (const [name, source] of [['runtime migration', server], ['bootstrap migration', startupSql]]) {
+  if (!/SET wear_class = 'none',[\s\S]{0,300}'webfishing:bait:quality_worms'/.test(source)) {
+    fail(`${name} must clear legacy wear from the Worm Bait stable ID`);
+  }
+}
+const recipeBlock = sourceBlock("id: 'quality-worms'", "id: 'crab-bait-tin'");
+if (!recipeBlock.includes(`itemId: '${wormBaitId}'`)) fail('Worm Bait workshop recipe targets a different item ID');
+const rotationBlock = sourceBlock('function currentArcadeShopItems', 'function shopPurchaseQualityForItem');
+for (const marker of ['item.storeHidden !== true', 'item.spinnerOnly !== true', 'item.retired !== true']) {
+  if (!rotationBlock.includes(marker)) fail(`Server shop rotation is missing exclusion: ${marker}`);
+}
+const purchaseBlock = sourceBlock('async function purchaseArcadeShopItem', "app.post('/api/arcade/buy'");
+for (const marker of ['item.storeHidden === true', 'item.spinnerOnly === true', 'item.retired === true', 'inCurrentShop']) {
+  if (!purchaseBlock.includes(marker)) fail(`Shop purchase validation is missing: ${marker}`);
+}
+const browserRotationBlock = contentBlock(
+  index,
+  'function rotatingShopItems()',
+  'function renderShowcaseSelect()',
+  'browser shop rotation'
+);
+for (const marker of ['isLiveCatalogItem(item)', 'item.spinnerOnly !== true', 'item.retired !== true']) {
+  if (!browserRotationBlock.includes(marker)) fail(`Browser shop fallback is missing exclusion: ${marker}`);
+}
+const legacyItemsRoute = sourceBlock("app.get('/api/shop/items'", "app.post('/api/shop/buy'");
+if (!legacyItemsRoute.includes('arcadeShopPayload()') || /\bshop_items\b/.test(legacyItemsRoute)) {
+  fail('Legacy shop item alias must read the canonical in-memory rotation');
+}
+if (!/app\.post\('\/api\/arcade\/buy', requireUser, purchaseArcadeShopItem\)/.test(server)
+    || !/app\.post\('\/api\/shop\/buy', requireUser, purchaseArcadeShopItem\)/.test(server)) {
+  fail('Both shop purchase routes must use the same purchase handler');
+}
+if (/app\.(?:post|put|patch|delete)\('\/api\/private\/add-shop-item'/.test(server)) {
+  fail('The obsolete database-backed private shop writer is still exposed');
 }
 
 const frontendApiReferences = [...new Set(
@@ -186,6 +526,34 @@ for (const reference of frontendApiReferences) {
 
 for (const marker of ['renderWebfishingProfilePanelLegacy', 'const steamGameIds =', 'const connectedGameIds =', 'const tournaments = new Map()']) {
   if (server.includes(marker) || index.includes(marker)) fail(`Dead launch surface returned: ${marker}`);
+}
+for (const [name, source] of [['server', server], ['front end', index], ['README', readme], ['bootstrap SQL', startupSql]]) {
+  if (/\btournaments?\b/i.test(source)) fail(`Removed tournament feature is still advertised or initialized in the ${name}`);
+}
+
+const loggedCatchCount = Math.max(0, (server.match(/logEndpointError\(req,/g) || []).length - 1);
+if (loggedCatchCount < 71) {
+  fail(`Structured endpoint logging covers only ${loggedCatchCount} catches; expected at least 71`);
+}
+for (const [startMarker, endMarker, name] of [
+  ["app.post('/api/game/deduct-coins'", "app.post('/api/game/send'", 'coin deduction'],
+  ['async function purchaseArcadeShopItem', "app.post('/api/arcade/buy'", 'shop purchase'],
+  ["app.get('/api/inventory/overview'", "app.patch('/api/inventory/:instanceId/preferences'", 'inventory overview'],
+  ["app.post('/api/promos/redeem'", "app.get('/api/auction'", 'promo redemption'],
+  ["app.post('/api/integrations/webfishing/shop-purchase'", "app.post('/api/integrations/webfishing/revoke'", 'WEBFISHING shop purchase'],
+  ["app.post('/api/private/deduct'", "app.post('/api/private/set-b1'", 'private balance deduction']
+]) {
+  const block = sourceBlock(startMarker, endMarker);
+  if (!/logEndpointError\(req,/.test(block)) fail(`Money-path errors are still silent for ${name}`);
+}
+
+if (!/http-equiv="Content-Security-Policy"/.test(index)) fail('Front end is missing a Content-Security-Policy meta tag');
+if (!/crypto-js\/4\.2\.0\/crypto-js\.min\.js[\s\S]{0,300}integrity="sha512-[^"]+"/.test(index)
+    || !/crypto-js\/4\.2\.0\/crypto-js\.min\.js[\s\S]{0,400}crossorigin="anonymous"/.test(index)) {
+  fail('CryptoJS must be version-pinned with SRI and anonymous CORS');
+}
+for (const marker of ["object-src 'none'", "base-uri 'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com']) {
+  if (!server.includes(marker)) fail(`HTTP CSP is missing directive/source: ${marker}`);
 }
 
 function walk(directory) {
@@ -214,5 +582,5 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   const apiRoutes = routes.filter(route => route.path.startsWith('/api/')).length;
-  console.log(`Endpoint audit ok: ${apiRoutes} API routes and ${frontendApiReferences.length} front-end references; no duplicates, orphaned references, or unguarded mutations.`);
+  console.log(`Endpoint audit ok: ${apiRoutes} API routes, ${frontendApiReferences.length} front-end references, and ${serverCatalog.size} synchronized catalog items.`);
 }

@@ -90,7 +90,8 @@ async function run() {
   for (const request of [
     { path: '/api/inventory/overview', init: {} },
     { path: '/api/inventory/salvage/quote', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instanceIds: [] }) } },
-    { path: '/api/inventory/workshop/craft', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipeId: 'field-repair-kit' }) } }
+    { path: '/api/inventory/workshop/craft', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipeId: 'field-repair-kit' }) } },
+    { path: '/api/chasterstrike/dashboard', init: {} }
   ]) {
     const response = await fetch(`${baseUrl}${request.path}`, request.init);
     assert(response.status === 503, `Expected disconnected ${request.path} to stop at readiness with 503, received ${response.status}`);
@@ -116,7 +117,12 @@ async function run() {
   assert(embeddedHtml.includes("launchParams.get('embed') === 'mmm'"), 'Served application omitted mmm.page embed mode');
   assert(/frame-ancestors[^;]*https:\/\/\*\.mmm\.page/i.test(embeddedApp.headers.get('content-security-policy') || ''), 'CSP does not allow published mmm.page frames');
 
-  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, inventory readiness, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);
+  const chasterStrikeHtml = await chasterStrikeApp.text();
+  assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
+  assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
+
+  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

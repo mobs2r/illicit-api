@@ -69,6 +69,7 @@ The primary hub. Players earn and spend IllicitCoins directly in the browser thr
 - **Roulette** — server-authoritative 20-second spin cycles with live WebSocket broadcast; supports number, color, and range bets
 - **Daily Spin** — one free spin per day with configurable reward tiers
 - **Clicker** — idle/clicker-style coin accumulation with server-side claim validation
+- **Type Run** — timed, sprint, and original-passage typing modes with live WPM, raw speed, accuracy, consistency, difficulty rules, personal history, and server-verified rewards
 - **Lottery** — jackpot draws with ticket purchases and configurable winning number sets
 
 **Crab Quest (GMod — Custom Gamemode)**
@@ -84,7 +85,9 @@ The files in `support/garrys_lock` connect a Garry's Mod server to a temporary L
 **Counter-Strike (CS:S / CS:GO / CS2)**
 Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
 
-The CS2 game detail also contains **ChasterStrike**. An authenticated adult user uploads a decompressed `.dem` file, selects one player and a consequence preset, reviews kills/deaths/KD/rounds/MVPs, and explicitly approves any Chaster action. The native demo parser runs in an isolated child process, uploads are streamed to temporary disk, results are stored in `chasterstrike_demo_logs`, and a result can claim its remote action only once. Share-code downloading is optional because Valve sharing codes need a Steam/GC-aware resolver; direct `.dem` uploads work without one.
+The CS2 game detail also contains **Chaster-Strike**, with a direct route at `/chaster-strike` that opens the same full application shell. It uses the existing Omerta login and session; after signing in normally, a user completes the existing 18+ check, links Steam and Chaster through Connected Accounts, and connects Steam match history with the revocable Game Authentication Code and Most Recently Completed Match Token from [CS2 Personal Game Data](https://steamcommunity.com/my/gcpd/730/?tab=authcodes). Credentials and sharing codes are AES-GCM encrypted at rest; only masked token hints return to the browser. The API follows Valve's `GetNextMatchSharingCode` chain into a private queue, stores minimal wearer/keyholder snapshots from Chaster, and reuses the existing `auth_identities` rows for linked Steam and Chaster profiles.
+
+An authenticated adult user can analyze a queued token, paste a sharing code, or upload a decompressed `.dem`, select one player and a consequence preset, review kills/deaths/KD/rounds/MVPs, and explicitly approve any Chaster action. The native demo parser runs in an isolated child process, uploads are streamed to temporary disk, results are stored in `chasterstrike_demo_logs`, and a result can claim its remote action only once. Valve's match-history API enumerates sharing codes but does not return demo bytes, so sharing-code analysis still needs `CS2_DEMO_RESOLVER_URL`; direct `.dem` uploads work without one.
 
 **FiveM / RedM / AltV**
 GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
@@ -110,20 +113,25 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
 | `SESSION_SECRET` | ✅ Yes in production | A separate random session secret of at least 32 characters. Production refuses to boot without it |
-| `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | Optional | Steam Web API key for profile enrichment. Steam OpenID sign-in does not require it |
+| `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | For CS2 history | Server-owned Steam Web API key used for profile enrichment and `GetNextMatchSharingCode`. Steam OpenID sign-in itself does not require it |
 | `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
+| `SAR_STATS_API_BASE_URL` | No | Third-party Super Animal Royale stats API; defaults to `https://sar.fisk.cc/api` |
+| `SAR_LEVEL_CACHE_HOURS` | No | SAR level refresh interval; defaults to 6 hours |
+| `SAR_LEVEL_BONUS_PER_LEVEL` | No | Coin bonus per displayed SAR level; defaults to `0.0001` (+0.01%) |
+| `SAR_LEVEL_BONUS_MAX` | No | Maximum additive SAR coin bonus; defaults to `1` (+100%) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_ID` / `OAUTH_GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID |
 | `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_CLIENT_SECRET` / `OAUTH_GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret |
 | `GOOGLE_CALLBACK_URL` / `GOOGLE_CALLBACK` / `GOOGLE_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/google/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
-| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID with `profile` and `locks` scopes |
+| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
+| `CHASTER_OAUTH_SCOPE` | No | Defaults to the minimum Chaster-Strike set: `profile locks keyholder` |
 | `CHASTER_API_URL` | No | Chaster API origin; defaults to `https://api.chaster.app` |
-| `MAX_CS2_DEMO_BYTES` | No | ChasterStrike upload/download limit in bytes; defaults to 160 MiB |
+| `MAX_CS2_DEMO_BYTES` | No | Chaster-Strike upload/download limit in bytes; defaults to 160 MiB |
 | `CS2_DEMO_RESOLVER_URL` | For share codes | HTTPS service receiving `POST { "shareCode": "CSGO-..." }` and returning `{ "demoUrl": "https://...match.dem" }` |
 | `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured share-code resolver |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
@@ -178,10 +186,13 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/credentials` | Set or update local login username, recovery email, display name, and password |
 | GET | `/api/me/identities` | List linked Steam/Google/Discord/local identities |
 | PATCH | `/api/me/identity-display` | Toggle whether a linked identity appears on the public profile |
-| POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count |
+| POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count and cached SAR level |
+| POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
 Steam, Google, Discord, and local credentials are linked to the same player account via the `auth_identities` table. A player can sign in with any linked provider, and OAuth sign-ins can attach to an existing account by exact provider identity, explicit link session, or normalized recovery email match.
+
+Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
 ---
 
@@ -212,6 +223,9 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | GET | `/api/game/daily-spin` | Get the player's daily spin status (availability, history) |
 | POST | `/api/game/daily-spin` | Claim the daily spin reward |
 | POST | `/api/game/clicker-claim` | Claim accumulated clicker coins |
+| POST | `/api/game/typing/start` | Issue a signed, account-bound typing challenge |
+| POST | `/api/game/typing/submit` | Verify and store one typing result, then settle any capped reward |
+| GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, and daily reward usage |
 
 **Lottery**
 
@@ -234,8 +248,8 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | POST | `/api/inventory/salvage/commit` | Revalidate and commit a quoted salvage operation |
 | POST | `/api/inventory/workshop/craft` | Spend materials on a deterministic workshop recipe |
 | GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
-| GET | `/api/shop/items` | List all active shop items with prices |
-| POST | `/api/shop/buy` | Purchase a shop item; deducts balance and adds to inventory |
+| GET | `/api/arcade/shop` | Get the canonical daily, nightly, weekly, and utility shop rotation |
+| POST | `/api/arcade/buy` | Purchase an item from the active canonical rotation; `/api/shop/items` and `/api/shop/buy` remain compatibility aliases |
 
 **Locked Launch**
 
@@ -251,15 +265,19 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | GET | `/api/locked-launch/bridge/:id` | Authenticated Garry's Mod timer endpoint |
 | POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
 
-**ChasterStrike**
+**Chaster-Strike**
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/chasterstrike/analyze` | Stream and parse a `.dem` upload, or resolve a share code, then save one player's stats and planned consequence |
+| GET | `/api/chasterstrike/dashboard` | Return linked identities, masked queue state, OAuth scopes, and minimal lock-profile snapshots |
+| POST | `/api/chasterstrike/steam-connection` | Encrypt and verify the user's Steam game-auth code and latest match token, then queue newer tokens |
+| POST | `/api/chasterstrike/sync` | Continue Valve's next-sharing-code chain with cooldown and backoff handling |
+| DELETE | `/api/chasterstrike/steam-connection` | Delete the encrypted match-history credentials and sharing-code queue while retaining analyses |
+| POST | `/api/chasterstrike/analyze` | Stream and parse a `.dem` upload, resolve a pasted sharing code, or consume an encrypted queued code, then save one player's stats and planned consequence |
 | GET | `/api/chasterstrike/history` | List the authenticated user's last 100 analyses and action states |
 | POST | `/api/chasterstrike/:analysisId/apply` | Explicitly claim and apply a pending result to a selected active Chaster lock |
 
-ChasterStrike never mutates a lock during analysis. Adding time is generally available to a wearer; relief and freeze changes require the permissions exposed for the connected Chaster role. Failed, partial, or uncertain results are terminal and are not automatically retried, preventing duplicate remote changes.
+Chaster-Strike never mutates a lock during sync or analysis. Adding time is generally available to a wearer; relief and freeze changes require the connected account to control that wearer as keyholder. Failed, partial, or uncertain remote actions are terminal and are not automatically retried, preventing duplicate lock changes.
 
 **Social**
 
@@ -319,7 +337,6 @@ These endpoints are for game server backends. Do not expose your `API_SECRET` to
 | Method | Path | Description |
 |---|---|---|
 | POST | `/api/private/create-item` | Create or update a universal item definition; supports domain, category, stack policy, collection, tags, capabilities, and progression metadata |
-| POST | `/api/private/add-shop-item` | Create or update a shop listing with `id`, `item_id`, `name`, `type`, and `price` |
 | POST | `/api/private/add-inventory-item` | Grant an item directly to a player's inventory |
 | GET | `/api/private/inventory/:steamId` | Read active inventory and loadout for a server-side integration |
 
@@ -380,7 +397,8 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).
 7. Railway will redeploy on every push to the default branch.
 8. Run [`support/start-up.sql`](support/start-up.sql) against a new Supabase database once to initialize all tables.
-9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, ChasterStrike rules, route duplication, authentication declarations, age gates, dependency use, and the read-only WEBFISHING public endpoint.
+9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, Chaster-Strike rules and secret-storage schema, route duplication, authentication declarations, age gates, dependency use, the read-only WEBFISHING public endpoint, and server/browser shop-catalog consistency.
+10. With a PostgreSQL connection string loaded, run `npm run check:postgres`. It executes four parameter-reuse query shapes against temporary tables inside a rolled-back transaction, so it verifies PostgreSQL parsing without touching application rows.
 
 Railway does not create secret variables from code. Add provider secrets in the Railway dashboard:
 `STEAM_API_KEY` (or `STEAM_WEB_API_KEY`), `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
@@ -401,15 +419,19 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, ChasterStrike history, inventory, promo schema, Season 0, and milli-coin upgrade in one transaction. Existing deployments also create the ChasterStrike table during the normal server schema bootstrap after redeploy.
+For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, Chaster-Strike, inventory, promo, Season 0, and milli-coin upgrade in one transaction. Existing deployments also create the Chaster-Strike tables during the normal server schema bootstrap after redeploy.
 
 For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
 
 Key tables:
 
-- `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, and password hash
+- `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, password hash, and the cached SAR level snapshot
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials
 - `web_sessions` — 30-day session tokens issued after login
+- `chasterstrike_steam_connections` — one encrypted Steam match-history connection per account; no plaintext credential columns
+- `chasterstrike_share_codes` — encrypted, deduplicated match-token queue with masked hints and analysis state
+- `chasterstrike_lock_profiles` — minimal wearer/keyholder snapshots from locks visible to the connected Chaster account
+- `chasterstrike_demo_logs` — parsed per-player demo results, transparent consequence plans, and one-time action state
 - `transactions` — full audit log of every balance change
 - `items` — universal definitions with domain, category, stack policy, collection key, tags, capabilities, progression, and legacy-compatible JSONB presentation data
 - `user_inventory` — durable per-copy ownership with instance UUID, preferences, binding, mastery, use count, traits, provenance, acquisition/condition history, and legacy paint metadata
@@ -418,13 +440,12 @@ Key tables:
 - `inventory_events` — append-only acquisition, salvage, and crafting history for item provenance/auditing
 - `inventory_workshop_progress` — account workshop XP, level, and lifetime craft/salvage counters
 - `promo_codes` / `promo_code_redemptions` — transactional coin or Genuine-item rewards with per-account and global redemption limits; add active promo strings privately in Supabase, not in source. For hidden coupons, store a non-secret label in `code` and the SHA-256 hash of the uppercased redeem string in `code_hash`.
-- `shop_items` — items listed for sale with pricing
+- `shop_items` — retained only for legacy schema compatibility; live rotations come from the canonical source catalog
 - `active_effects` — time- or use-limited item effects currently applied to a player
 - `daily_spins` — spin history and cooldown tracking
 - `pachinko_scores` — per-ball landing scores
 - `lottery_draws` / `lottery_tickets` — jackpot draw management
 - `webfishing_profiles` / `webfishing_item_definitions` / `webfishing_season_stats` — WEBFISHING profile overlay, synced item definitions, in-game presence, and Season 0 compendium stats
-- `tournaments` / `tournament_participants` — tournament rooms and results
 - `daily_quests` / `user_daily_quests` — per-day quest progress
 - `achievements` / `user_achievements` — persistent achievement tracking
 - `player_emotes` — Steam emote count tracking (used for the B1 bonus multiplier system)

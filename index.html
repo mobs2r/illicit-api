@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="OMERTA is an accessible cross-game arcade, wallet, profile, and community chat.">
   <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1930,6 +1931,90 @@
       grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
     }
 
+    .chasterstrike-connections,
+    .chasterstrike-queue {
+      display: grid;
+      gap: 8px;
+    }
+
+    .chasterstrike-connections {
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    }
+
+    .chasterstrike-card {
+      background: #090909;
+      border: 1px solid #3D0000;
+      border-radius: 8px;
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+      padding: 10px;
+    }
+
+    .chasterstrike-card-head,
+    .chasterstrike-profile,
+    .chasterstrike-queue-row {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+    }
+
+    .chasterstrike-card-head,
+    .chasterstrike-queue-row {
+      justify-content: space-between;
+    }
+
+    .chasterstrike-profile {
+      min-width: 0;
+    }
+
+    .chasterstrike-profile img {
+      border: 1px solid #5A1515;
+      border-radius: 50%;
+      height: 30px;
+      object-fit: cover;
+      width: 30px;
+    }
+
+    .chasterstrike-profile-copy {
+      min-width: 0;
+    }
+
+    .chasterstrike-profile-copy > div {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chasterstrike-secret-grid {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: 1fr;
+    }
+
+    .chasterstrike-card .setting-input {
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .chasterstrike-queue-row {
+      border-top: 1px solid #251010;
+      padding-top: 7px;
+    }
+
+    .chasterstrike-queue-row:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .chasterstrike-queue-copy {
+      min-width: 0;
+    }
+
+    .chasterstrike-queue-copy code {
+      overflow-wrap: anywhere;
+    }
+
     .chasterstrike-source {
       grid-column: 1 / -1;
     }
@@ -2011,11 +2096,18 @@
     }
 
     .chasterstrike-status.pending { background: #4A3000; color: #FFD166; }
+    .chasterstrike-status.ready,
     .chasterstrike-status.applied { background: #0D3A1D; color: #7DE29A; }
     .chasterstrike-status.failed,
-    .chasterstrike-status.partial { background: #4A1010; color: #FF8A8A; }
+    .chasterstrike-status.partial,
+    .chasterstrike-status.needs_attention { background: #4A1010; color: #FF8A8A; }
     .chasterstrike-status.processing { background: #1A2D4A; color: #91BDFF; }
+    .chasterstrike-status.queued { background: #302300; color: #FFD166; }
+    .chasterstrike-status.rate_limited,
+    .chasterstrike-status.analyzing { background: #1A2D4A; color: #91BDFF; }
+    .chasterstrike-status.analyzed,
     .chasterstrike-status.skipped { background: #252525; color: #BBB; }
+    .chasterstrike-status.expired { background: #3A2510; color: #FFC078; }
 
     .chasterstrike-warning {
       background: #2A1C00;
@@ -3805,6 +3897,7 @@
 
     .directory-widget[data-theme="light"] .chasterstrike-result,
     .directory-widget[data-theme="light"] .chasterstrike-history,
+    .directory-widget[data-theme="light"] .chasterstrike-card,
     .directory-widget[data-theme="light"] .chasterstrike-stat {
       background: #FFF;
       border-color: #A5D6A7;
@@ -4483,6 +4576,347 @@
     .game-controls input[type="number"] {
       min-width: 124px;
       padding-right: 16px;
+    }
+
+    #typingPanel {
+      min-width: 0;
+    }
+
+    .typing-shell {
+      background:
+        linear-gradient(135deg, rgba(255, 0, 0, 0.045) 0 1px, transparent 1px 13px),
+        #080808;
+      border: 1px solid #5A0000;
+      border-radius: 16px;
+      box-shadow: inset 0 0 22px rgba(139, 0, 0, 0.12);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .typing-toolbar {
+      align-items: end;
+      background: rgba(20, 0, 0, 0.82);
+      border-bottom: 1px solid #4D0000;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: repeat(3, minmax(100px, 1fr)) repeat(2, auto) minmax(92px, auto);
+      padding: 9px;
+    }
+
+    .typing-control {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .typing-control > span,
+    .typing-toggle > span {
+      color: #A98B8B;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .typing-control .filter-select {
+      min-height: 32px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .typing-toggle {
+      align-items: center;
+      background: #0A0A0A;
+      border: 1px solid #440000;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      gap: 6px;
+      min-height: 30px;
+      padding: 0 9px;
+      user-select: none;
+    }
+
+    .typing-toggle input {
+      accent-color: #D40000;
+      margin: 0;
+    }
+
+    .typing-start {
+      min-height: 32px;
+      white-space: nowrap;
+    }
+
+    .typing-race {
+      align-items: center;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      padding: 10px 11px 4px;
+    }
+
+    .typing-race-label {
+      color: #B88;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .typing-track {
+      background: #151515;
+      border: 1px solid #410000;
+      border-radius: 999px;
+      height: 12px;
+      overflow: visible;
+      position: relative;
+    }
+
+    .typing-track-fill {
+      background: linear-gradient(90deg, #650000, #E00000);
+      border-radius: inherit;
+      height: 100%;
+      transition: width 100ms linear;
+      width: 0;
+    }
+
+    .typing-runner {
+      color: #FFF;
+      filter: drop-shadow(0 0 4px #F00);
+      font-size: 13px;
+      left: 0;
+      position: absolute;
+      top: 50%;
+      transform: translate(-45%, -52%);
+      transition: left 100ms linear;
+    }
+
+    .typing-metrics {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      padding: 7px 10px;
+    }
+
+    .typing-metric {
+      background: rgba(18, 18, 18, 0.92);
+      border: 1px solid #350000;
+      border-radius: 9px;
+      min-width: 0;
+      padding: 6px 7px;
+    }
+
+    .typing-metric span {
+      color: #8E7777;
+      display: block;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .typing-metric strong {
+      color: #FFF;
+      display: block;
+      font-size: 14px;
+      line-height: 1.2;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .typing-prompt {
+      background: #050505;
+      border: 1px solid #4A0000;
+      border-radius: 11px;
+      color: #5F5555;
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 17px;
+      font-variant-ligatures: none;
+      line-height: 1.72;
+      margin: 0 10px;
+      max-height: 154px;
+      min-height: 126px;
+      overflow: auto;
+      padding: 12px;
+      scrollbar-color: #8B0000 #101010;
+      white-space: pre-wrap;
+      word-break: normal;
+    }
+
+    .typing-prompt.is-idle {
+      align-content: center;
+      color: #9B8585;
+      display: grid;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    .typing-char.correct {
+      color: #F4ECEC;
+    }
+
+    .typing-char.incorrect {
+      background: rgba(255, 25, 25, 0.28);
+      color: #FF7070;
+      text-decoration: underline;
+      text-decoration-color: #F00;
+    }
+
+    .typing-char.current {
+      animation: typing-caret-blink 1s steps(1, end) infinite;
+      border-left: 2px solid #FF2A2A;
+      margin-left: -1px;
+    }
+
+    @keyframes typing-caret-blink {
+      50% { border-left-color: transparent; }
+    }
+
+    .typing-input {
+      background: #0D0D0D;
+      border: 1px solid #3C0000;
+      border-radius: 9px;
+      box-sizing: border-box;
+      color: #EDE3E3;
+      display: block;
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 12px;
+      height: 42px;
+      line-height: 1.35;
+      margin: 8px 10px 0;
+      outline: none;
+      padding: 7px 9px;
+      resize: none;
+      width: calc(100% - 20px);
+    }
+
+    .typing-input:focus {
+      border-color: #E00000;
+      box-shadow: 0 0 0 2px rgba(255, 0, 0, 0.12);
+    }
+
+    .typing-input:disabled {
+      color: #705F5F;
+      cursor: not-allowed;
+    }
+
+    .typing-status {
+      align-items: center;
+      color: #AF9292;
+      display: flex;
+      font-size: 10px;
+      justify-content: space-between;
+      min-height: 28px;
+      padding: 3px 11px 8px;
+    }
+
+    .typing-status strong {
+      color: #FF8A8A;
+    }
+
+    .typing-result {
+      border-top: 1px solid #490000;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 9px 10px;
+    }
+
+    .typing-result[hidden] {
+      display: none;
+    }
+
+    .typing-result-card {
+      background: #101010;
+      border: 1px solid #430000;
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+
+    .typing-result-card span {
+      color: #8F7777;
+      display: block;
+      font-size: 8px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .typing-result-card strong {
+      color: #FFF;
+      font-size: 15px;
+    }
+
+    .typing-history {
+      background: #080808;
+      border: 1px solid #380000;
+      border-radius: 12px;
+      min-height: 46px;
+      overflow: hidden;
+    }
+
+    .typing-history-head {
+      align-items: center;
+      border-bottom: 1px solid #2D0000;
+      color: #A98B8B;
+      display: flex;
+      font-size: 9px;
+      font-weight: 800;
+      justify-content: space-between;
+      letter-spacing: 0.08em;
+      padding: 6px 9px;
+      text-transform: uppercase;
+    }
+
+    .typing-history-list {
+      display: flex;
+      gap: 5px;
+      min-height: 30px;
+      overflow-x: auto;
+      padding: 6px;
+      scrollbar-color: #690000 #101010;
+    }
+
+    .typing-history-run {
+      background: #111;
+      border: 1px solid #310000;
+      border-radius: 8px;
+      color: #BDAAAA;
+      flex: 0 0 auto;
+      font-size: 9px;
+      padding: 5px 7px;
+      white-space: nowrap;
+    }
+
+    .typing-history-run strong {
+      color: #FFF;
+    }
+
+    @media (max-width: 760px) {
+      .typing-toolbar {
+        grid-template-columns: repeat(3, minmax(86px, 1fr));
+      }
+
+      .typing-toggle,
+      .typing-start {
+        min-width: 0;
+      }
+
+      .typing-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .typing-prompt {
+        font-size: 15px;
+        min-height: 140px;
+      }
+
+      .typing-result {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .pachinko-social-toggle {
@@ -8070,8 +8504,10 @@
     .inventory-thumb {
       align-items: center;
       background:
-        linear-gradient(135deg, var(--thumb-wood-a, #7A3F19), var(--thumb-wood-b, #3D1B0C)),
-        var(--thumb-bg, #151515);
+        repeating-linear-gradient(112deg, transparent 0 12px, rgba(255,255,255,.06) 13px 14px, transparent 15px 26px),
+        radial-gradient(circle at 28% 24%, rgba(255,255,255,.18), transparent 25%),
+        linear-gradient(135deg, rgba(255,255,255,.04), rgba(0,0,0,.12)),
+        var(--thumb-felt, #176B3A);
       border: 1px solid rgba(255,255,255,.1);
       border-radius: 10px;
       display: flex;
@@ -8086,10 +8522,10 @@
       background:
         repeating-linear-gradient(112deg, transparent 0 12px, rgba(255,255,255,.06) 13px 14px, transparent 15px 26px),
         radial-gradient(circle at 28% 24%, rgba(255,255,255,.18), transparent 25%),
-        var(--thumb-felt, #176B3A);
-      border-radius: 6px;
+        linear-gradient(135deg, rgba(255,255,255,.04), rgba(0,0,0,.12));
+      border-radius: inherit;
       content: '';
-      inset: 6px;
+      inset: 0;
       position: absolute;
     }
 
@@ -8634,13 +9070,13 @@
 
     .inventory-inspect-stage {
       align-items: center;
-      --preview-wood-a: #7A3F19;
-      --preview-wood-b: #3D1B0C;
       background:
-        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
-        radial-gradient(circle at 12% 20%, rgba(255, 214, 138, .22), transparent 18%),
-        linear-gradient(135deg, var(--preview-wood-a), #A55E25 20%, var(--preview-wood-b) 54%, #2B1108);
-      border: 1px solid #4A1B12;
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
+        radial-gradient(circle at 22% 18%, rgba(255,255,255,.13), transparent 22%),
+        radial-gradient(circle at 75% 85%, rgba(0,0,0,.14), transparent 32%),
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
+        var(--preview-felt, #176B3A);
+      border: 1px solid rgba(255,255,255,.14);
       border-radius: 12px;
       display: flex;
       height: 138px;
@@ -8652,22 +9088,14 @@
 
     .inventory-inspect-stage::before {
       background:
-        radial-gradient(circle at 0 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 50% 0, rgba(0,0,0,.92) 0 9px, transparent 10px),
-        radial-gradient(circle at 100% 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 0 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 50% 100%, rgba(0,0,0,.92) 0 9px, transparent 10px),
-        radial-gradient(circle at 100% 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
         repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .13), transparent 22%),
         radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .14), transparent 32%),
-        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
-        var(--preview-felt, #176B3A);
-      border: 1px solid rgba(255,255,255,.14);
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08));
       border-radius: 12px;
-      box-shadow: inset 0 0 18px rgba(0,0,0,.38), inset 0 0 0 3px rgba(255,255,255,.035);
+      box-shadow: inset 0 0 18px rgba(0,0,0,.32);
       content: '';
-      inset: 16px 22px;
+      inset: 0;
       position: absolute;
     }
 
@@ -8692,8 +9120,9 @@
 
     .inventory-inspect-stage.ball-stage {
       background:
-        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
-        linear-gradient(135deg, var(--preview-wood-a), var(--preview-wood-b));
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
+        var(--preview-felt, #176B3A);
     }
 
     .inventory-inspect-stage .inspection-item-icon {
@@ -8724,8 +9153,9 @@
 
     .inventory-inspect-stage.trail-stage {
       background:
-        linear-gradient(90deg, rgba(255, 229, 160, .14) 0 1px, transparent 1px 34px),
-        linear-gradient(135deg, var(--preview-wood-a), var(--preview-wood-b));
+        repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
+        var(--preview-felt, #176B3A);
     }
 
     .inventory-inspect-stage.trail-stage::before {
@@ -8747,23 +9177,15 @@
     .inventory-inspect-stage.trail-stage:has(.trail-preview-live)::before {
       animation: none;
       background:
-        radial-gradient(circle at 0 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 50% 0, rgba(0,0,0,.92) 0 9px, transparent 10px),
-        radial-gradient(circle at 100% 0, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 0 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
-        radial-gradient(circle at 50% 100%, rgba(0,0,0,.92) 0 9px, transparent 10px),
-        radial-gradient(circle at 100% 100%, rgba(0,0,0,.95) 0 11px, transparent 12px),
         repeating-linear-gradient(112deg, transparent 0 22px, rgba(255,255,255,.045) 23px 24px, transparent 25px 47px),
         radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .13), transparent 22%),
         radial-gradient(circle at 75% 85%, rgba(0, 0, 0, .14), transparent 32%),
-        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08)),
-        var(--preview-felt, #176B3A);
-      border: 1px solid rgba(255,255,255,.14);
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(0,0,0,.08));
       border-radius: 12px;
-      box-shadow: inset 0 0 18px rgba(0,0,0,.38), inset 0 0 0 3px rgba(255,255,255,.035);
+      box-shadow: inset 0 0 18px rgba(0,0,0,.32);
       display: block;
       height: auto;
-      inset: 16px 22px;
+      inset: 0;
       opacity: 1;
       transform: none;
       width: auto;
@@ -9827,116 +10249,6 @@
       padding: 0;
     }
 
-    #tabNavigation span,
-    #tabGames span,
-    #tabProfiles span,
-    #tabMarket span,
-    #tabInventory span {
-      display: inline;
-      font-size: 11px;
-    }
-
-    .focus-launchpad {
-      background: linear-gradient(145deg, #220606, #0B0B0B 62%);
-      border: 1px solid #8B0000;
-      border-radius: 18px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
-      color: #FFF;
-      margin-bottom: 12px;
-      overflow: hidden;
-      padding: clamp(16px, 3vw, 28px);
-    }
-
-    .focus-launchpad-kicker {
-      color: #FFB3B3;
-      font-size: 11px;
-      font-weight: 900;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-
-    .focus-launchpad h1 {
-      font-size: clamp(22px, 5vw, 38px);
-      line-height: 1.08;
-      margin: 8px 0;
-      max-width: 760px;
-    }
-
-    .focus-launchpad p {
-      color: #E8DADA;
-      font-size: clamp(13px, 2vw, 16px);
-      line-height: 1.55;
-      margin: 0;
-      max-width: 780px;
-    }
-
-    .focus-launchpad-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 18px;
-    }
-
-    .focus-action {
-      align-items: center;
-      appearance: none;
-      background: #8B0000;
-      border: 1px solid #FF5A5A;
-      border-radius: 999px;
-      color: #FFF;
-      cursor: pointer;
-      display: inline-flex;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 900;
-      justify-content: center;
-      min-height: 44px;
-      padding: 9px 16px;
-    }
-
-    .focus-action.secondary {
-      background: #111;
-      border-color: #7A3D3D;
-      color: #FFDADA;
-    }
-
-    .focus-principles {
-      display: grid;
-      gap: 8px;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin-top: 18px;
-    }
-
-    .focus-principle {
-      background: rgba(255, 255, 255, .045);
-      border: 1px solid rgba(255, 255, 255, .12);
-      border-radius: 10px;
-      display: grid;
-      gap: 3px;
-      padding: 11px;
-    }
-
-    .focus-principle strong {
-      color: #FFF;
-      font-size: 12px;
-    }
-
-    .focus-principle span {
-      color: #C9B7B7;
-      font-size: 11px;
-      line-height: 1.4;
-    }
-
-    #navigationView:not(.directory-expanded) > .section {
-      display: none;
-    }
-
-    .directory-toggle-row {
-      display: flex;
-      justify-content: center;
-      margin: 4px 0 14px;
-    }
-
     .test-lab-intro {
       background: #101010;
       border: 1px solid #4A0000;
@@ -10052,33 +10364,6 @@
       padding-inline: 6px;
     }
 
-    body.omerta-light-mode .focus-launchpad,
-    .directory-widget[data-theme="light"] .focus-launchpad {
-      background: linear-gradient(145deg, #17652A, #F7FFF8 64%);
-      border-color: #2F8F46;
-      color: #123D1C;
-    }
-
-    body.omerta-light-mode .focus-launchpad h1,
-    body.omerta-light-mode .focus-principle strong,
-    .directory-widget[data-theme="light"] .focus-launchpad h1,
-    .directory-widget[data-theme="light"] .focus-principle strong {
-      color: #123D1C;
-    }
-
-    body.omerta-light-mode .focus-launchpad p,
-    body.omerta-light-mode .focus-principle span,
-    .directory-widget[data-theme="light"] .focus-launchpad p,
-    .directory-widget[data-theme="light"] .focus-principle span {
-      color: #355F3E;
-    }
-
-    body.omerta-light-mode .focus-principle,
-    .directory-widget[data-theme="light"] .focus-principle {
-      background: rgba(255,255,255,.7);
-      border-color: #A7D7B2;
-    }
-
     @media (max-width: 700px) {
       .skip-link { left: 6px; top: 6px; }
 
@@ -10086,25 +10371,10 @@
         gap: 4px;
       }
 
-      #tabNavigation span,
-      #tabGames span,
-      #tabProfiles span {
-        display: inline;
-        font-size: 10px;
-      }
-
       #tabNavigation,
       #tabGames,
       #tabProfiles {
         min-width: auto;
-      }
-
-      .focus-principles {
-        grid-template-columns: 1fr;
-      }
-
-      .focus-launchpad-actions .focus-action {
-        flex: 1 1 140px;
       }
 
       .chat-wrapper {
@@ -10194,11 +10464,6 @@
     }
 
     @media (max-width: 430px) {
-      .focus-launchpad {
-        border-radius: 12px;
-        padding: 14px;
-      }
-
       #dynamicContent {
         padding: 8px;
       }
@@ -11548,19 +11813,267 @@
       max-height: 700px !important;
     }
 
-    /* Keep words only on the five primary navigation destinations. */
+    /* Every destination is icon-only; the active name lives in the title bar. */
     .directory-widget .tab span {
       display: none;
-    }
-
-    .directory-widget :is(#tabNavigation, #tabGames, #tabProfiles, #tabMarket, #tabInventory) span {
-      display: inline;
-      font-size: 11px;
     }
 
     .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
       min-width: 34px;
       padding-inline: 8px;
+    }
+
+    /* Compact shell polish.
+       Keep the historical 900 x 700 character while giving the chrome one
+       predictable type scale, enough room for every control, and calmer
+       content spacing. */
+    .directory-widget {
+      --compact-type-xs: 9px;
+      --compact-type-sm: 10px;
+      --compact-type-md: 11px;
+      --compact-type-body: 12px;
+      font-size: var(--compact-type-body);
+      line-height: 1.4;
+    }
+
+    .directory-widget .win-title {
+      font-size: 14px;
+      gap: 7px;
+      letter-spacing: .04em;
+    }
+
+    .directory-widget .current-view-icon {
+      font-size: 16px;
+    }
+
+    .directory-widget .win-btn {
+      line-height: 1;
+    }
+
+    .directory-widget .win-btn.close {
+      font-family: Arial, sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .directory-widget .tab-bar {
+      gap: 1px;
+      min-height: 40px;
+      overflow-x: hidden;
+      padding-inline: 7px;
+    }
+
+    .directory-widget .tab {
+      font-size: 16px;
+      gap: 5px;
+      min-width: 0;
+      padding: 6px 7px;
+    }
+
+    .directory-widget .tab .b1-tab-icon {
+      height: 21px;
+      width: 21px;
+    }
+
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+      min-width: 28px;
+      padding-inline: 5px;
+    }
+
+    .directory-widget .hud-controls {
+      gap: 4px;
+      margin-left: auto;
+      padding-left: 5px;
+    }
+
+    .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle) {
+      flex: 0 0 22px;
+      font-size: var(--compact-type-md);
+      height: 22px;
+      width: 22px;
+    }
+
+    .directory-widget .adult-toggle {
+      flex: 0 0 auto;
+      font-size: var(--compact-type-sm);
+      height: 22px;
+      min-height: 22px;
+      min-width: 37px;
+      padding-inline: 6px;
+    }
+
+    .directory-widget .menu-status {
+      align-items: center;
+      background: #120606;
+      border: 1px solid #5C2525;
+      border-radius: 999px;
+      color: #FF9A9A;
+      display: inline-flex;
+      flex: 0 0 auto;
+      font-size: var(--compact-type-xs);
+      font-weight: 700;
+      gap: 3px;
+      letter-spacing: .025em;
+      line-height: 1;
+      min-height: 22px;
+      opacity: 1;
+      padding-inline: 6px;
+      white-space: nowrap;
+    }
+
+    .directory-widget #dynamicContent {
+      font-size: var(--compact-type-body);
+      padding: 12px;
+    }
+
+    .directory-widget .section {
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+
+    .directory-widget .section-header {
+      min-height: 32px;
+      padding: 6px 12px;
+    }
+
+    .directory-widget .section-title {
+      font-size: var(--compact-type-body);
+      line-height: 1.35;
+    }
+
+    .directory-widget .item-content {
+      gap: 10px;
+      padding: 9px 12px;
+    }
+
+    .directory-widget .item-left {
+      gap: 8px;
+    }
+
+    .directory-widget .item-name {
+      font-size: var(--compact-type-body);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+
+    .directory-widget .item-status {
+      font-size: var(--compact-type-sm);
+      padding: 3px 8px;
+    }
+
+    .directory-widget .item-meta {
+      font-size: var(--compact-type-sm);
+      line-height: 1.4;
+    }
+
+    .directory-widget .section-footer {
+      font-size: var(--compact-type-xs);
+      height: auto;
+      line-height: 1.35;
+      min-height: 24px;
+      padding: 4px 12px;
+    }
+
+    .directory-widget #furryView .commission-item > div {
+      font-size: var(--compact-type-md);
+      gap: 8px !important;
+      line-height: 1.3;
+      padding: 9px 12px !important;
+    }
+
+    .directory-widget .chat-header {
+      min-height: 40px;
+      padding: 5px 10px;
+    }
+
+    .directory-widget .chat-header-title {
+      font-size: var(--compact-type-body);
+      font-weight: 700;
+      gap: 7px;
+      letter-spacing: .035em;
+    }
+
+    .directory-widget .chat-header-title > span:first-child {
+      font-size: 14px;
+    }
+
+    .directory-widget .chat-header-actions {
+      gap: 5px;
+    }
+
+    .directory-widget .chat-header-btn {
+      font-size: var(--compact-type-sm);
+      height: 26px;
+      min-width: 26px;
+      padding-inline: 7px;
+    }
+
+    .directory-widget .chat-status-pill {
+      font-size: var(--compact-type-xs) !important;
+      min-height: 17px;
+      padding-inline: 6px;
+    }
+
+    .directory-widget .chat-status-pill[data-state="idle"] {
+      border-color: #555;
+      color: #CCC;
+    }
+
+    .directory-widget .chat-status-pill[data-state="offline"] {
+      border-color: #8B3A3A;
+      color: #FFAAAA;
+    }
+
+    .directory-widget .chat-context-line {
+      font-size: var(--compact-type-sm);
+    }
+
+    .directory-widget .status-bar {
+      font-size: var(--compact-type-sm);
+    }
+
+    .directory-widget .omerta-assistant {
+      max-width: min(344px, calc(100% - 24px));
+      right: 74px;
+      width: min(344px, calc(100% - 24px));
+    }
+
+    .directory-widget .assistant-bubble-btn {
+      height: 92px;
+      width: 92px;
+    }
+
+    .directory-widget .assistant-title,
+    .directory-widget .assistant-answer strong {
+      font-size: 13px;
+    }
+
+    .directory-widget :is(.assistant-search, .assistant-answer) {
+      font-size: var(--compact-type-md);
+    }
+
+    .directory-widget :is(.assistant-topic, .assistant-action) {
+      font-size: var(--compact-type-sm);
+    }
+
+    @media (max-width: 700px) {
+      .directory-widget .tab-bar {
+        overflow-x: auto;
+        padding-inline: 5px;
+      }
+
+      .directory-widget .hud-controls {
+        background: #1A1A1A;
+        box-shadow: -10px 0 12px #1A1A1A;
+        position: sticky;
+        right: 0;
+      }
+
+      .directory-widget .menu-status span:last-child {
+        display: none;
+      }
     }
 
     /* mmm.page and ?embed=mmm previously forced the widget to fill the whole
@@ -11599,25 +12112,25 @@
         <span id="currentViewTitle">Navigation</span>
       </div>
       <div class="win-controls">
-        <button type="button" class="win-btn maximize" id="fullscreenWindowBtn" title="Fullscreen">◰</button>
-        <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app">-</button>
-        <button type="button" class="win-btn close" id="closeWindowBtn" title="Close">x</button>
+        <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app" aria-label="Open as app">&minus;</button>
+        <button type="button" class="win-btn maximize" id="fullscreenWindowBtn" title="Fullscreen" aria-label="Fullscreen">◰</button>
+        <button type="button" class="win-btn close" id="closeWindowBtn" title="Close" aria-label="Close">&times;</button>
       </div>
     </div>
 
     <div class="tab-bar" id="tabBar" role="tablist" aria-label="Primary navigation">
-      <button type="button" class="tab active" id="tabNavigation" role="tab" aria-controls="dynamicContent" aria-selected="true" tabindex="0">🔎<span>Navigation</span></button>
-      <button type="button" class="tab" id="tabGames" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🎮<span>Games</span></button>
-      <button type="button" class="tab" id="tabProfiles" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">
-        <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" onerror="this.style.display='none';"><span>Profiles</span>
+      <button type="button" class="tab active" id="tabNavigation" role="tab" aria-label="Navigation" aria-controls="dynamicContent" aria-selected="true" tabindex="0">🔎</button>
+      <button type="button" class="tab" id="tabGames" role="tab" aria-label="Games" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🎮</button>
+      <button type="button" class="tab" id="tabProfiles" role="tab" aria-label="Profiles" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">
+        <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="" onerror="this.style.display='none';">
       </button>
-      <button type="button" class="tab" id="tabMarket" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🛒<span>Shop</span></button>
-      <button type="button" class="tab" id="tabInventory" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📦<span>Inventory</span></button>
-      <button type="button" class="tab" id="tabWiki" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚<span>Item Wiki</span></button>
-      <button type="button" class="tab" id="tabAuction" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️<span>Market</span></button>
-      <button type="button" class="tab" id="tabFurry" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊<span>Art</span></button>
-      <button type="button" class="tab" id="tabDonations" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$<span>Donations</span></button>
-      <button type="button" class="tab" id="tabInfo" role="tab" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋<span>Legal</span></button>
+      <button type="button" class="tab" id="tabMarket" role="tab" aria-label="Shop" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🛒</button>
+      <button type="button" class="tab" id="tabInventory" role="tab" aria-label="Inventory" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📦</button>
+      <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
+      <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
+      <button type="button" class="tab" id="tabFurry" role="tab" aria-label="Art" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊</button>
+      <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
+      <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       <div class="hud-controls" aria-label="Widget controls">
         <div class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications">💌</div>
         <div class="notifications-menu" id="notificationsMenu" aria-live="polite"></div>
@@ -11625,7 +12138,7 @@
         <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
         <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
         <div class="adult-toggle" id="adultToggle" title="18+ mode">18+</div>
-        <div class="menu-status">⚡ Early Access</div>
+        <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
     </div>
 
@@ -11633,24 +12146,6 @@
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
         <!-- Navigation View -->
         <div id="navigationView">
-          <section class="focus-launchpad" aria-labelledby="focusLaunchpadTitle">
-            <div class="focus-launchpad-kicker">OMERTA test build</div>
-            <h1 id="focusLaunchpadTitle">One arcade wallet. One game connection at a time.</h1>
-            <p>Earn coins in the browser, chat with your Steam emotes, then test the same account in WEBFISHING or Garry's Mod. Counter-Strike stays optional while its SFW economy bridge is proven.</p>
-            <div class="focus-launchpad-actions" aria-label="Recommended starting points">
-              <button type="button" class="focus-action" onclick="switchTab('games')">Play and test games</button>
-              <button type="button" class="focus-action secondary" onclick="document.getElementById('chatDockBtn')?.click()">Open community chat</button>
-              <button type="button" class="focus-action secondary" onclick="document.getElementById('settingsToggle')?.click()">Connect an account</button>
-            </div>
-            <div class="focus-principles" aria-label="Current product promises">
-              <div class="focus-principle"><strong>Arcade first</strong><span>Coins, inventory, rewards, and trades remain the shared core.</span></div>
-              <div class="focus-principle"><strong>Native saves stay safe</strong><span>Game bridges overlay supported data without deleting the original save.</span></div>
-              <div class="focus-principle"><strong>SFW by default</strong><span>Sensitive integrations remain absent until a verified 18+ session is enabled.</span></div>
-            </div>
-          </section>
-          <div class="directory-toggle-row">
-            <button type="button" class="focus-action secondary" id="directoryLinksToggle" aria-controls="navigationView" aria-expanded="false" onclick="toggleDirectoryLinks()">Browse directory links</button>
-          </div>
           <div class="section">
             <div class="section-header"><span class="section-title">🌐 Domains</span></div>
             <div>
@@ -12006,6 +12501,77 @@
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
                 <button type="button" class="mini-tab" data-mini-tab="clickerPanel">Clicker</button>
+                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
+              </div>
+              <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
+                <div class="typing-shell">
+                  <div class="typing-toolbar">
+                    <label class="typing-control" for="typingMode">
+                      <span>Mode</span>
+                      <select id="typingMode" class="filter-select">
+                        <option value="time">Time</option>
+                        <option value="sprint">Sprint</option>
+                        <option value="quote">Quote</option>
+                      </select>
+                    </label>
+                    <label class="typing-control" for="typingLength">
+                      <span>Length</span>
+                      <select id="typingLength" class="filter-select"></select>
+                    </label>
+                    <label class="typing-control" for="typingDifficulty">
+                      <span>Difficulty</span>
+                      <select id="typingDifficulty" class="filter-select">
+                        <option value="normal">Normal</option>
+                        <option value="expert">Expert</option>
+                        <option value="master">Master</option>
+                      </select>
+                    </label>
+                    <label class="typing-toggle" for="typingPunctuation">
+                      <input type="checkbox" id="typingPunctuation">
+                      <span>Punctuation</span>
+                    </label>
+                    <label class="typing-toggle" for="typingNumbers">
+                      <input type="checkbox" id="typingNumbers">
+                      <span>Numbers</span>
+                    </label>
+                    <button type="button" class="omerta-btn typing-start" id="typingStart">Start run</button>
+                  </div>
+                  <div class="typing-race" aria-hidden="true">
+                    <span class="typing-race-label">Start</span>
+                    <div class="typing-track">
+                      <div class="typing-track-fill" id="typingTrackFill"></div>
+                      <span class="typing-runner" id="typingRunner">&#9889;</span>
+                    </div>
+                    <span class="typing-race-label">Finish</span>
+                  </div>
+                  <div class="typing-metrics" aria-label="Live typing statistics">
+                    <div class="typing-metric"><span>WPM</span><strong id="typingWpm">0</strong></div>
+                    <div class="typing-metric"><span>Raw</span><strong id="typingRawWpm">0</strong></div>
+                    <div class="typing-metric"><span>Accuracy</span><strong id="typingAccuracy">100%</strong></div>
+                    <div class="typing-metric"><span>Consistency</span><strong id="typingConsistency">100%</strong></div>
+                    <div class="typing-metric"><span>Errors</span><strong id="typingErrors">0</strong></div>
+                    <div class="typing-metric"><span>Time</span><strong id="typingTimer">--</strong></div>
+                  </div>
+                  <div class="typing-prompt is-idle" id="typingPrompt" aria-live="polite">Choose a mode, then start a run. Type the highlighted passage in the field below.</div>
+                  <textarea id="typingInput" class="typing-input" rows="2" disabled autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Typing input" placeholder="Start a run to unlock the keyboard."></textarea>
+                  <div class="typing-status" id="typingStatus" role="status" aria-live="polite">
+                    <span>Normal allows corrections. Expert blocks progress on errors. Master ends on the first error.</span>
+                    <strong id="typingShortcut">Ctrl+Enter starts</strong>
+                  </div>
+                  <div class="typing-result" id="typingResult" hidden>
+                    <div class="typing-result-card"><span>Result</span><strong id="typingResultWpm">--</strong></div>
+                    <div class="typing-result-card"><span>Accuracy</span><strong id="typingResultAccuracy">--</strong></div>
+                    <div class="typing-result-card"><span>Personal best</span><strong id="typingPersonalBest">--</strong></div>
+                    <div class="typing-result-card"><span>Coins</span><strong id="typingReward">--</strong></div>
+                  </div>
+                </div>
+                <div class="typing-history" aria-label="Recent typing runs">
+                  <div class="typing-history-head">
+                    <span>Recent runs</span>
+                    <span id="typingDailyReward">Daily: --</span>
+                  </div>
+                  <div class="typing-history-list" id="typingHistory"><span class="item-meta">Sign in and complete a run to build history.</span></div>
+                </div>
               </div>
               <div id="pachinkoPanel" class="game-panel">
                 <div class="pachinko-layout">
@@ -14136,7 +14702,7 @@
                 <p>Account, economy, inventory, chat, and social records are kept while the account exists because they are required for persistent gameplay, ownership, and audit trails. Sessions expire after their configured lifetime and can be cleared from Danger Zone. External provider data may remain cached until replaced, disconnected, deleted, or expired by maintenance. Backups, hosting logs, provider logs, CDN logs, screenshots, exported data, and copies retained by third-party services may remain for the retention periods controlled by those providers.</p>
                 <div class="legal-critical"><strong>Deletion does not erase transferred mints.</strong> UID values are permanent and only scale upward, so your UID remains reserved after account deletion. A deleted-account disclaimer appears anywhere that UID link is opened. Coins and items still inside your own wallet/backpack at deletion are permanently burned from the economy. Coins or items already transferred to another user's wallet or inventory are not deleted, because they now belong to that user.</div>
                 <p>Delete Connections removes linked OAuth/API connections, OAuth token rows, adult integration profile links, and related locked-launch connection state while keeping the account intact. Delete Socials removes friend rows, friend requests, trade follows, follower/following rows, and hidden trade candidates involving the account. Clear Sessions removes active web sessions and signs browsers out.</p>
-                <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, clicker stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, tournament rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
+                <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, clicker stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
                 <p>You can change profile visibility, inventory visibility, game stat visibility, linked account display, and public profile settings inside Settings. You can edit or delete your own chat messages where chat tools allow it. You can disconnect providers, clear sessions, delete socials, or delete the full account from Danger Zone. Do not place passwords, private keys, payment data, home addresses, or sensitive personal details into public profiles, chat, trade notes, usernames, or bios.</p>
                 <div class="legal-note">This is a practical project privacy notice for the current service. If the open-source version or provider stack changes, this policy should be reviewed with the code and database schema.</div>
               </article>
@@ -14192,7 +14758,7 @@
       <div class="chat-wrapper collapsed" id="chatWrapper">
         <div class="chat-header" id="chatHeader">
           <button type="button" class="chat-header-title chat-toggle-btn" id="chatToggleBtn" aria-controls="communityChatPanel" aria-expanded="false">
-            <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="offline">Offline</span>
+            <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
           </button>
           <div class="chat-header-actions">
             <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
@@ -14592,7 +15158,9 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"
+    integrity="sha512-a+SUDuwNzXDvz4XrIcXHuCf089/iJAoN4lmrXJg18XnduKK6YlDHNRalv4yd1N40OKI80tFidF+rqTFKGPoWFQ=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
     (function() {
       function bootOmertaWidgetScript() {
@@ -16495,10 +17063,10 @@
       { id: 'webfishing:tool:simple_fishing_rod', name: 'Simple Fishing Rod', type: 'webfishing_tool', price: 0, color: '#7A5C3A', symbol: '\u{1F3A3}', rarity: 'Common', category: 'WEBFISHING', storeHidden: true, marketable: false, tradable: false, repairable: false, webfishing: true },
       { id: 'webfishing:tool:travelers_fishing_rod', name: "Traveler's Fishing Rod", type: 'webfishing_tool', price: 140, color: '#A8794B', symbol: '\u{1F3A3}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
       { id: 'webfishing:tool:spectral_rod', name: 'Spectral Rod', type: 'webfishing_tool', price: 520, color: '#8DEBFF', symbol: '\u{1F3A3}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, nightOnly: true, nightShopOnly: true, webfishing: true },
-      { id: 'webfishing:bait:quality_worms', name: 'Quality Worms', type: 'webfishing_bait', price: 55, color: '#D97745', symbol: '\u{1FAB1}', rarity: 'Common', category: 'WEBFISHING', repairable: false, webfishing: true },
-      { id: 'webfishing:cosmetic:angler_hat', name: 'Angler Hat', type: 'webfishing_cosmetic', price: 160, color: '#557C55', symbol: '\u{1F9E2}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:raincoat', name: 'Raincoat', type: 'webfishing_cosmetic', price: 260, color: '#F6C84B', symbol: '\u{1F9E5}', rarity: 'Rare', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:star_glasses', name: 'Star Glasses', type: 'webfishing_cosmetic', price: 420, color: '#FCE96A', symbol: '\u2605', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, webfishing: true },
+      { id: 'webfishing:bait:quality_worms', name: 'Worm Bait', type: 'webfishing_bait', price: 55, color: '#D97745', symbol: '\u{1FAB1}', rarity: 'Common', category: 'WEBFISHING', repairable: false, webfishing: true },
+      { id: 'webfishing:cosmetic:angler_hat', name: 'Fish Baseball Cap', type: 'webfishing_cosmetic', price: 160, color: '#557C55', symbol: '\u{1F9E2}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
+      { id: 'webfishing:cosmetic:raincoat', name: 'Yellow Rain Boots', type: 'webfishing_cosmetic', price: 260, color: '#F6C84B', symbol: '\u{1F97E}', rarity: 'Rare', category: 'WEBFISHING', webfishing: true },
+      { id: 'webfishing:cosmetic:star_glasses', name: 'Golden Shades', type: 'webfishing_cosmetic', price: 420, color: '#FCE96A', symbol: '\u{1F576}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, webfishing: true },
       { id: 'webfishing:collectible:tide_title', name: 'Tide Title', type: 'webfishing_collectible', price: 320, color: '#5ED3F3', symbol: '\u224B', rarity: 'Rare', category: 'WEBFISHING', repairable: false, webfishing: true }
     ];
 
@@ -17123,8 +17691,7 @@
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="cue-${id}" cx="32%" cy="28%" r="72%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".54" stop-color="${color}"/><stop offset="1" stop-color="#D8D2C4"/></radialGradient></defs><circle cx="24" cy="24" r="22" fill="url(#cue-${id})"/><circle cx="16" cy="15" r="7" fill="#fff" opacity=".42"/>${mark}<circle cx="24" cy="24" r="22" fill="none" stroke="#111" stroke-opacity=".18"/></svg>`;
       }
       if (item.type === 'felt') {
-        const wood = poolFeltWoodById(item.id);
-        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="felt-wood-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${wood.a}"/><stop offset=".55" stop-color="${wood.b}"/><stop offset="1" stop-color="#1A0D08"/></linearGradient></defs><rect x="5" y="10" width="38" height="28" rx="4" fill="url(#felt-wood-${id})"/><rect x="9" y="14" width="30" height="20" rx="2" fill="${item.felt || color}"/><path d="M25 17 19 27h5l-2 7 8-11h-5l2-6Z" fill="#FFD700" opacity=".58"/></svg>`;
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="felt-lines-${id}" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(22)"><path d="M0 0V11" stroke="#FFF" stroke-opacity=".08"/></pattern></defs><rect x="5" y="8" width="38" height="32" rx="5" fill="${item.felt || color}"/><rect x="5" y="8" width="38" height="32" rx="5" fill="url(#felt-lines-${id})"/><path d="M25 14 19 26h5l-2 9 8-13h-5l2-8Z" fill="#FFD700" opacity=".58"/></svg>`;
       }
       if (item.type === 'cue') {
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="27" width="34" height="5" rx="2.5" transform="rotate(-30 23 29.5)" fill="${color}"/><rect x="10" y="26" width="8" height="7" rx="2" transform="rotate(-30 14 29.5)" fill="#F6E7B8"/><rect x="35" y="26" width="6" height="7" rx="2" transform="rotate(-30 38 29.5)" fill="#111"/><circle cx="12" cy="36" r="7" fill="${color}" opacity=".25"/></svg>`;
@@ -17624,11 +18191,13 @@
       const rotation = shopRotation();
       const canSell = item =>
         isStoreVisibleItem(item)
+        && item.spinnerOnly !== true
+        && item.retired !== true
         && !isCryptoDonationItem(item)
         && item.price > 0
         && (item.alwaysShop === true || (item.marketable !== false && item.tradable !== false))
         && isShopEventItemActive(item, rotation);
-      const shopPool = ALL_ITEMS.filter(item => ['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type));
+      const shopPool = ALL_ITEMS.filter(item => isLiveCatalogItem(item) && !isUtilityShopItem(item));
       const dailyPool = shopPool.filter(item =>
         canSell(item)
         && item.nightShopOnly !== true
@@ -17840,8 +18409,7 @@
     function inventoryThumbnailHtml(item, entry = {}) {
       const feltItem = item.type === 'felt' ? item : getEquippedFeltItem();
       const felt = safePreviewColor(feltItem.felt || feltItem.color, '#176B3A');
-      const wood = item.type === 'felt' ? poolFeltWoodById(item.id) : poolFeltWoodById(getEquippedFeltId());
-      return `<span class="inventory-thumb" style="--thumb-felt:${felt};--thumb-wood-a:${wood.a};--thumb-wood-b:${wood.b}">${renderBallPreview(item, entry)}</span>`;
+      return `<span class="inventory-thumb" style="--thumb-felt:${felt}">${renderBallPreview(item, entry)}</span>`;
     }
 
     function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat, options = {}) {
@@ -17908,20 +18476,18 @@
       const previewColor = safePreviewColor(item.felt || item.color, '#176B3A');
       const equippedFeltItem = getCatalogItem(getEquippedFeltId());
       const equippedFeltColor = safePreviewColor(equippedFeltItem.felt || equippedFeltItem.color, '#176B3A');
-      const previewWood = item.type === 'felt' ? poolFeltWoodById(item.id) : poolFeltWoodById(getEquippedFeltId());
-      const stageVars = `--preview-wood-a:${previewWood.a};--preview-wood-b:${previewWood.b}`;
       const previewZap = '<span class="inventory-preview-zap" aria-hidden="true">&#9889;</span>';
       let stage = `<div class="inventory-inspect-stage">${previewZap}${renderBallPreview(item, entry)}</div>`;
       if (item.type === 'ball' || item.type === 'cue_ball') {
-        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage ball-stage" style="--preview-felt:${equippedFeltColor}">${previewZap}${renderBallPreview(item, entry)}</div>`;
       } else if (item.type === 'trail') {
-        stage = `<div class="inventory-inspect-stage trail-stage trail-${escapeHtml(item.trail || 'smoke')}" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${trailPreviewMarkup(item.trail || 'smoke', item)}</div>`;
+        stage = `<div class="inventory-inspect-stage trail-stage trail-${escapeHtml(item.trail || 'smoke')}" style="--preview-felt:${equippedFeltColor}">${previewZap}${trailPreviewMarkup(item.trail || 'smoke', item)}</div>`;
       } else if (item.type === 'cue') {
-        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}</div>`;
+        stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}">${previewZap}</div>`;
       } else if (item.type === 'felt') {
-        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)};${stageVars}">${previewZap}</div>`;
+        stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)}">${previewZap}</div>`;
       } else if (item.type === 'utility' || item.type === 'idler_utility') {
-        stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor};${stageVars}">${previewZap}${renderBallPreview(item, entry)}</div>`;
+        stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor}">${previewZap}${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       const mastery = inventoryMasteryProgress(entry);
@@ -20161,7 +20727,7 @@
               <div class="steam-user-details">
                 <div class="steam-user-name" style="${escapeHtml(profileNameStyle({ ...currentUser, ...userSettings }))}">${escapeHtml(displayName)}</div>
                 <div class="steam-user-balance">🪙 ${balance}</div>
-                <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} | Arcade bonus ${Number(currentUser.b1BonusPercent || 0).toFixed(2)}%</div>
+                <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} · SAR Lv ${Number(currentUser.sarLevel || 0).toLocaleString()} · Arcade +${Number(currentUser.arcadeBonusPercent ?? currentUser.b1BonusPercent ?? 0).toFixed(2)}%</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${steamPill}</div>
               </div>
               <div class="account-summary-actions">
@@ -20487,6 +21053,12 @@
             b1Count: Math.max(0, Number(data.b1Count) || 0),
             b1BonusPercent: Math.max(0, Number(data.b1BonusPercent) || 0),
             b1LastSynced: data.b1LastSynced || null,
+            sarLevel: Math.max(0, Number(data.sarLevel) || 0),
+            sarBonusPercent: Math.max(0, Number(data.sarBonusPercent) || 0),
+            sarLevelLastSynced: data.sarLevelLastSynced || null,
+            sarLevelStatus: data.sarLevelStatus || 'pending',
+            sarLevelSource: data.sarLevelSource || 'royale.pet',
+            arcadeBonusPercent: Math.max(0, Number(data.arcadeBonusPercent) || 0),
             identities: Array.isArray(data.identities) ? data.identities : [],
             steamLinkedId: data.steamLinkedId || null,
             e621: data.e621 || null,
@@ -21076,11 +21648,14 @@
       const pool9Wins = Number(player.pool_9_wins) || 0;
       const chasterTotal = Number(player.chaster_sessions) || 0;
       const chasterActive = Number(player.chaster_active_sessions) || 0;
+      const typingRuns = Number(player.typing_runs) || 0;
+      const typingBestWpm = Number(player.typing_best_wpm) || 0;
       const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
       chips.push(leaderboardStatChip(renderBallPreview(equippedBall), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-Ball Win / Loss', player.show_8ball === false ? '✱/✱' : `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball Win / Loss', player.show_9ball === false ? '✱/✱' : `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
+      if (typingRuns > 0) chips.push(leaderboardStatChip('<span class="leaderboard-icon">&#9000;</span>', 'Typing personal best', `${formatCompactStat(typingBestWpm)} WPM`));
       if (canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster Active / Total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
       return chips.length ? `<span class="player-stat-row">${chips.join('')}</span>` : '';
     }
@@ -21182,8 +21757,16 @@
       const profileGuns = String(player.profile_guns || '').trim();
       const b1Count = Number(player.b1_count ?? player.b1Count) || 0;
       const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.1;
+      const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
+      const sarBonus = Math.max(0, Number(player.sar_bonus_percent ?? player.sarBonusPercent) || 0);
+      const arcadeBonus = Math.max(0, Number(player.coin_bonus_percent ?? player.arcadeBonusPercent) || b1Bonus + sarBonus);
       const betsWagered = Number(stats.bets_wagered ?? stats.pachinko_wagered) || 0;
       const betsProfit = Number(stats.bets_profit ?? stats.pachinko_profit) || 0;
+      const typingRuns = Math.max(0, Number(stats.typing_runs) || 0);
+      const typingRankedRuns = Math.max(0, Number(stats.typing_ranked_runs) || 0);
+      const typingBestWpm = Math.max(0, Number(stats.typing_best_wpm) || 0);
+      const typingAverageAccuracy = Math.max(0, Number(stats.typing_average_accuracy) || 0);
+      const typingReward = Math.max(0, Number(stats.typing_lifetime_reward) || 0);
       const profileLinks = [
         profileWebsite ? `<a class="b1-steam-link" href="${escapeHtml(profileWebsite)}" target="_blank" rel="noopener noreferrer">Profile link</a>` : '',
         profileGuns ? `<a class="b1-steam-link" href="${escapeHtml(profileGuns)}" target="_blank" rel="noopener noreferrer">guns.lol</a>` : ''
@@ -21192,11 +21775,19 @@
         ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         ['__B1__', `${formatProfileCoins(b1Count)} (${formatProfileCoins(b1Bonus)}% bonus)`],
+        ...(sarLevel > 0 ? [['SAR Level', `${formatProfileCoins(sarLevel)} (${formatProfileCoins(sarBonus)}% bonus)`]] : []),
+        ...(arcadeBonus > 0 ? [['Arcade Bonus', `${formatProfileCoins(arcadeBonus)}%`]] : []),
         ['Joined', joined],
         ['Owned Items', privacy.publicInventory === false ? 'Private' : formatProfileCoins(inventory.reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0))],
         ['Pool', `${poolWins}/${Math.max(0, poolGames - poolWins)} (${winRate}%)`],
         ...(privacy.show8Ball === false ? [] : [['8 Ball', `${pool8Wins}/${Math.max(0, pool8Games - pool8Wins)}`]]),
         ...(privacy.show9Ball === false ? [] : [['9 Ball', `${pool9Wins}/${Math.max(0, pool9Games - pool9Wins)}`]]),
+        ...(typingRuns > 0 ? [
+          ['Typing PB', `${formatProfileCoins(typingBestWpm)} WPM`],
+          ['Typing Accuracy', `${formatProfileCoins(typingAverageAccuracy)}%`],
+          ['Typing Runs', `${formatProfileCoins(typingRankedRuns)}/${formatProfileCoins(typingRuns)} ranked`],
+          ['Typing Rewards', `🪙 ${formatProfileCoins(typingReward)}`]
+        ] : []),
         ['Lifetime Credits', `🪙 ${formatProfileCoins(stats.lifetime_credits)}`],
         ...(privacy.showBets === false ? [] : [['Bets', `🪙 ${formatProfileCoins(betsProfit)} / 🪙 ${formatProfileCoins(betsWagered)}`]]),
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
@@ -22556,15 +23147,6 @@
     let communityChatOwnedEmoteTotal = 0;
     window.omertaCommunityChatReady = true;
 
-    window.toggleDirectoryLinks = function() {
-      const view = document.getElementById('navigationView');
-      const toggle = document.getElementById('directoryLinksToggle');
-      if (!view || !toggle) return;
-      const expanded = view.classList.toggle('directory-expanded');
-      toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.textContent = expanded ? 'Hide directory links' : 'Browse directory links';
-    };
-
     const primaryTabLabels = {
       tabNavigation: 'Home',
       tabGames: 'Games and arcade',
@@ -22605,10 +23187,16 @@
       });
     });
 
-    function setCommunityChatStatus(label, state = 'offline') {
+    function setCommunityChatStatus(label, state = 'idle') {
       if (!chatStatusEl) return;
       chatStatusEl.textContent = label;
       chatStatusEl.dataset.state = state;
+      chatStatusEl.title = {
+        idle: 'Chat is ready and connects when opened.',
+        loading: 'Connecting to community chat.',
+        live: 'Community chat is connected.',
+        offline: 'Community chat is currently unavailable.'
+      }[state] || label;
     }
 
     function updateCommunityChatContext() {
@@ -22969,7 +23557,11 @@
         if (!res.ok) throw new Error(data.error || 'Chat unavailable');
         renderCommunityChatMessages(data.messages || []);
         communityChatLoaded = true;
-        if (communityChatSocket?.readyState !== WebSocket.OPEN) setCommunityChatStatus('Updated', 'live');
+        if (!communityChatSocket
+            || (communityChatSocket.readyState !== WebSocket.OPEN
+              && communityChatSocket.readyState !== WebSocket.CONNECTING)) {
+          setCommunityChatStatus('Ready', 'idle');
+        }
       } catch (err) {
         chatMessagesEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'Chat unavailable.')}</div>`;
         setCommunityChatStatus('Unavailable', 'offline');
@@ -23184,7 +23776,7 @@
     function connectCommunityChat() {
       if (communityChatSocket && (communityChatSocket.readyState === WebSocket.OPEN || communityChatSocket.readyState === WebSocket.CONNECTING)) return;
       if (!('WebSocket' in window)) {
-        setCommunityChatStatus('HTTP mode', 'loading');
+        setCommunityChatStatus('Ready', 'idle');
         return;
       }
       setCommunityChatStatus('Connecting', 'loading');
@@ -23216,7 +23808,7 @@
       communityChatSocket.addEventListener('close', () => {
         communityChatSocket = null;
         if (!chatWrapper || chatWrapper.classList.contains('collapsed')) {
-          setCommunityChatStatus('Offline', 'offline');
+          setCommunityChatStatus('Open', 'idle');
           return;
         }
         setCommunityChatStatus('Reconnecting', 'loading');
@@ -23702,6 +24294,458 @@
     let poolStatusBase = 'Drag from the cue ball to aim.';
     let poolShotDeadline = 0;
     let poolShotClockTimer = null;
+    let typingRun = null;
+    let typingTimer = null;
+    let typingStats = null;
+    let typingInitialized = false;
+    const TYPING_SETTINGS_KEY = 'omerta_typing_settings_v1';
+
+    function readTypingSettings() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(TYPING_SETTINGS_KEY) || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveTypingSettings() {
+      const settings = {
+        mode: document.getElementById('typingMode')?.value || 'time',
+        length: document.getElementById('typingLength')?.value || '30',
+        difficulty: document.getElementById('typingDifficulty')?.value || 'normal',
+        punctuation: document.getElementById('typingPunctuation')?.checked === true,
+        numbers: document.getElementById('typingNumbers')?.checked === true
+      };
+      localStorage.setItem(TYPING_SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+    function updateTypingLengthOptions(preferredValue = '') {
+      const mode = document.getElementById('typingMode')?.value || 'time';
+      const length = document.getElementById('typingLength');
+      if (!length) return;
+      const options = mode === 'time'
+        ? [['15', '15 seconds'], ['30', '30 seconds'], ['60', '60 seconds']]
+        : mode === 'sprint'
+          ? [['25', '25 words'], ['50', '50 words'], ['100', '100 words']]
+          : [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']];
+      const requested = String(preferredValue || length.value || '');
+      length.innerHTML = options.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+      length.value = options.some(([value]) => value === requested)
+        ? requested
+        : options[Math.min(1, options.length - 1)][0];
+      const quoteMode = mode === 'quote';
+      const punctuation = document.getElementById('typingPunctuation');
+      const numbers = document.getElementById('typingNumbers');
+      if (punctuation) punctuation.disabled = quoteMode;
+      if (numbers) numbers.disabled = quoteMode;
+      saveTypingSettings();
+    }
+
+    function setTypingControlsLocked(locked) {
+      ['typingMode', 'typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.disabled = locked || ((id === 'typingPunctuation' || id === 'typingNumbers') && document.getElementById('typingMode')?.value === 'quote');
+      });
+    }
+
+    function setTypingStatus(message, shortcut = '') {
+      const status = document.getElementById('typingStatus');
+      if (!status) return;
+      const messageNode = status.querySelector('span');
+      const shortcutNode = document.getElementById('typingShortcut');
+      if (messageNode) messageNode.textContent = message;
+      if (shortcutNode) shortcutNode.textContent = shortcut;
+    }
+
+    function typingConsistencyScore(intervals = []) {
+      if (intervals.length < 3) return intervals.length ? 100 : 0;
+      const mean = intervals.reduce((sum, value) => sum + value, 0) / intervals.length;
+      if (!Number.isFinite(mean) || mean <= 0) return 0;
+      const variance = intervals.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / intervals.length;
+      return Math.max(0, Math.min(100, 100 - (Math.sqrt(variance) / mean) * 75));
+    }
+
+    function typingSnapshot(now = performance.now()) {
+      const run = typingRun;
+      if (!run) {
+        return { elapsedMs: 0, wpm: 0, rawWpm: 0, accuracy: 100, consistency: 100, errors: 0, progress: 0, correctChars: 0 };
+      }
+      const elapsedMs = Math.max(1, run.finishedDurationMs || now - run.startedAt);
+      const typed = run.typed || '';
+      let correctChars = 0;
+      for (let index = 0; index < typed.length; index += 1) {
+        if (typed[index] === run.text[index]) correctChars += 1;
+      }
+      const minutes = Math.max(1 / 60000, elapsedMs / 60000);
+      const keyCount = Math.max(typed.length, run.keyCount || 0);
+      const accuracy = keyCount
+        ? Math.max(0, Math.min(100, ((keyCount - Math.min(run.errors, keyCount)) / keyCount) * 100))
+        : 100;
+      const progress = run.mode === 'time'
+        ? Math.min(1, elapsedMs / (Number(run.length) * 1000))
+        : Math.min(1, typed.length / Math.max(1, run.text.length));
+      return {
+        elapsedMs,
+        wpm: (correctChars / 5) / minutes,
+        rawWpm: (keyCount / 5) / minutes,
+        accuracy,
+        consistency: typingConsistencyScore(run.intervals),
+        errors: run.errors,
+        progress,
+        correctChars
+      };
+    }
+
+    function renderTypingPrompt() {
+      const prompt = document.getElementById('typingPrompt');
+      if (!prompt || !typingRun) return;
+      prompt.classList.remove('is-idle');
+      const typed = typingRun.typed || '';
+      prompt.innerHTML = Array.from(typingRun.text).map((character, index) => {
+        const classes = ['typing-char'];
+        if (index < typed.length) classes.push(typed[index] === character ? 'correct' : 'incorrect');
+        if (index === typed.length && typingRun.running) classes.push('current');
+        return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? '&nbsp;' : escapeHtml(character)}</span>`;
+      }).join('');
+      const current = prompt.querySelector('.typing-char.current');
+      if (current) {
+        const nextScroll = current.offsetTop - prompt.clientHeight / 2;
+        if (nextScroll > prompt.scrollTop || nextScroll < prompt.scrollTop - 24) {
+          prompt.scrollTop = Math.max(0, nextScroll);
+        }
+      }
+    }
+
+    function updateTypingLiveStats() {
+      const snapshot = typingSnapshot();
+      const run = typingRun;
+      const durationLimit = run?.mode === 'time' ? Number(run.length) * 1000 : 0;
+      const remainingMs = durationLimit ? Math.max(0, durationLimit - snapshot.elapsedMs) : snapshot.elapsedMs;
+      const values = {
+        typingWpm: Math.round(snapshot.wpm),
+        typingRawWpm: Math.round(snapshot.rawWpm),
+        typingAccuracy: `${snapshot.accuracy.toFixed(1)}%`,
+        typingConsistency: `${snapshot.consistency.toFixed(0)}%`,
+        typingErrors: snapshot.errors,
+        typingTimer: run ? `${(remainingMs / 1000).toFixed(1)}s` : '--'
+      };
+      Object.entries(values).forEach(([id, value]) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = value;
+      });
+      const progress = Math.max(0, Math.min(100, snapshot.progress * 100));
+      const fill = document.getElementById('typingTrackFill');
+      const runner = document.getElementById('typingRunner');
+      if (fill) fill.style.width = `${progress}%`;
+      if (runner) runner.style.left = `${progress}%`;
+      if (run?.running && run.mode === 'time' && snapshot.elapsedMs >= Number(run.length) * 1000) {
+        finishTypingRun('time');
+      }
+    }
+
+    function typingResultLabel(result = {}) {
+      if (result.ranked) return 'Ranked';
+      if (!result.completed) return 'Incomplete';
+      if (Number(result.accuracy) < 85) return 'Practice';
+      if (Number(result.wpm) > 240) return 'Review';
+      return 'Unranked';
+    }
+
+    function renderTypingResult(result, fallback = {}) {
+      const merged = { ...fallback, ...(result || {}) };
+      const resultPanel = document.getElementById('typingResult');
+      if (resultPanel) resultPanel.hidden = false;
+      const values = {
+        typingResultWpm: `${Number(merged.wpm || 0).toFixed(0)} WPM`,
+        typingResultAccuracy: `${Number(merged.accuracy || 0).toFixed(1)}%`,
+        typingPersonalBest: `${Number(merged.personalBest ?? typingStats?.bestWpm ?? 0).toFixed(0)} WPM`,
+        typingReward: `+${Number(merged.reward || 0).toFixed(3)}`
+      };
+      Object.entries(values).forEach(([id, value]) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = value;
+      });
+      return typingResultLabel(merged);
+    }
+
+    function renderTypingHistory(stats = typingStats) {
+      const history = document.getElementById('typingHistory');
+      const daily = document.getElementById('typingDailyReward');
+      if (daily) {
+        daily.textContent = stats
+          ? `Daily: ${Number(stats.dailyReward || 0).toFixed(3)} / ${Number(stats.dailyCap || 250).toFixed(0)}`
+          : 'Daily: --';
+      }
+      if (!history) return;
+      if (!currentUser || !getSessionToken()) {
+        history.innerHTML = '<span class="item-meta">Sign in and complete a run to build history.</span>';
+        return;
+      }
+      if (!stats?.recent?.length) {
+        history.innerHTML = '<span class="item-meta">No completed runs yet.</span>';
+        return;
+      }
+      history.innerHTML = stats.recent.map(result => `
+        <span class="typing-history-run" title="${escapeHtml(result.ranked ? 'Ranked result' : 'Practice result')}">
+          <strong>${Number(result.wpm || 0).toFixed(0)} WPM</strong>
+          &middot; ${Number(result.accuracy || 0).toFixed(0)}%
+          &middot; ${escapeHtml(result.mode || 'run')}
+        </span>
+      `).join('');
+    }
+
+    async function refreshTypingStats(options = {}) {
+      if (!currentUser || !getSessionToken()) {
+        typingStats = null;
+        renderTypingHistory();
+        return null;
+      }
+      try {
+        const response = await fetch(`${API_BASE}/api/game/typing/stats`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not load typing history');
+        typingStats = data;
+        renderTypingHistory(data);
+        const personalBest = document.getElementById('typingPersonalBest');
+        if (personalBest && document.getElementById('typingResult')?.hidden) {
+          personalBest.textContent = `${Number(data.bestWpm || 0).toFixed(0)} WPM`;
+        }
+        return data;
+      } catch (err) {
+        if (!options.silent) setTypingStatus('Typing history is temporarily unavailable.', 'You can still try again');
+        return null;
+      }
+    }
+
+    function resetTypingView() {
+      if (typingTimer) clearInterval(typingTimer);
+      typingTimer = null;
+      typingRun = null;
+      const input = document.getElementById('typingInput');
+      if (input) {
+        input.value = '';
+        input.disabled = true;
+        input.placeholder = 'Start a run to unlock the keyboard.';
+      }
+      const prompt = document.getElementById('typingPrompt');
+      if (prompt) {
+        prompt.classList.add('is-idle');
+        prompt.textContent = 'Choose a mode, then start a run. Type the highlighted passage in the field below.';
+      }
+      const result = document.getElementById('typingResult');
+      if (result) result.hidden = true;
+      setTypingControlsLocked(false);
+      const start = document.getElementById('typingStart');
+      if (start) {
+        start.disabled = false;
+        start.textContent = 'Start run';
+      }
+      updateTypingLiveStats();
+    }
+
+    async function startTypingRun() {
+      if (!requireSignedIn('Type Run')) return;
+      if (typingTimer) clearInterval(typingTimer);
+      typingTimer = null;
+      if (typingRun) typingRun.running = false;
+      const previousInput = document.getElementById('typingInput');
+      if (previousInput) previousInput.disabled = true;
+      const start = document.getElementById('typingStart');
+      if (start) {
+        start.disabled = true;
+        start.textContent = 'Loading...';
+      }
+      setTypingStatus('Preparing a server-verified passage...', '');
+      saveTypingSettings();
+      const settings = readTypingSettings();
+      try {
+        const response = await fetch(`${API_BASE}/api/game/typing/start`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify(settings)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not start Type Run');
+        const challenge = data.challenge || {};
+        typingRun = {
+          challengeToken: data.challengeToken,
+          mode: challenge.mode,
+          length: challenge.length,
+          difficulty: challenge.difficulty,
+          text: String(challenge.text || ''),
+          typed: '',
+          errors: 0,
+          keyCount: 0,
+          intervals: [],
+          lastKeyAt: 0,
+          startedAt: performance.now(),
+          running: true,
+          submitting: false,
+          finishedDurationMs: 0
+        };
+        const input = document.getElementById('typingInput');
+        if (input) {
+          input.value = '';
+          input.disabled = false;
+          input.placeholder = 'Type here...';
+        }
+        const result = document.getElementById('typingResult');
+        if (result) result.hidden = true;
+        setTypingControlsLocked(true);
+        if (start) {
+          start.disabled = false;
+          start.textContent = 'Restart';
+        }
+        setTypingStatus(
+          challenge.difficulty === 'master'
+            ? 'Master run: the first wrong key ends the run.'
+            : challenge.difficulty === 'expert'
+              ? 'Expert run: correct each error before moving forward.'
+              : 'Run active. Corrections are allowed and mistakes still affect accuracy.',
+          'Esc stops'
+        );
+        renderTypingPrompt();
+        updateTypingLiveStats();
+        typingTimer = setInterval(updateTypingLiveStats, 100);
+        input?.focus({ preventScroll: true });
+      } catch (err) {
+        setTypingControlsLocked(false);
+        if (start) {
+          start.disabled = false;
+          start.textContent = 'Start run';
+        }
+        setTypingStatus(err.message || 'Could not start Type Run.', 'Try again');
+        showToast(err.message || 'Could not start Type Run.', 'warning');
+      }
+    }
+
+    function handleTypingInput(event) {
+      if (!typingRun?.running || event?.isComposing) return;
+      const input = document.getElementById('typingInput');
+      if (!input) return;
+      let next = input.value.replace(/\r?\n/g, ' ').slice(0, typingRun.text.length);
+      const previous = typingRun.typed;
+      const appended = next.startsWith(previous) ? next.slice(previous.length) : '';
+      const now = performance.now();
+      if (appended) {
+        for (let offset = 0; offset < appended.length; offset += 1) {
+          const index = previous.length + offset;
+          typingRun.keyCount += 1;
+          if (appended[offset] !== typingRun.text[index]) typingRun.errors += 1;
+          if (typingRun.lastKeyAt) typingRun.intervals.push(Math.min(2000, now - typingRun.lastKeyAt));
+          typingRun.lastKeyAt = now;
+        }
+      } else if (next.length >= previous.length && next !== previous) {
+        typingRun.keyCount += 1;
+        const changedAt = Array.from(next).findIndex((character, index) => character !== previous[index]);
+        if (changedAt >= 0 && next[changedAt] !== typingRun.text[changedAt]) typingRun.errors += 1;
+      }
+
+      const mismatch = Array.from(next).findIndex((character, index) => character !== typingRun.text[index]);
+      if (typingRun.difficulty === 'expert' && mismatch >= 0 && next.length > mismatch + 1) {
+        next = next.slice(0, mismatch + 1);
+        setTypingStatus('Correct the highlighted key before continuing.', 'Expert');
+      }
+      typingRun.typed = next;
+      input.value = next;
+      renderTypingPrompt();
+      updateTypingLiveStats();
+
+      if (typingRun.difficulty === 'master' && mismatch >= 0) {
+        finishTypingRun('mistake');
+        return;
+      }
+      if (typingRun.mode !== 'time' && next === typingRun.text) finishTypingRun('complete');
+    }
+
+    async function finishTypingRun(reason = 'stopped') {
+      if (!typingRun?.running || typingRun.submitting) return;
+      typingRun.running = false;
+      typingRun.submitting = true;
+      typingRun.finishedDurationMs = Math.max(1000, performance.now() - typingRun.startedAt);
+      if (typingTimer) clearInterval(typingTimer);
+      typingTimer = null;
+      const input = document.getElementById('typingInput');
+      if (input) input.disabled = true;
+      setTypingControlsLocked(false);
+      const start = document.getElementById('typingStart');
+      if (start) start.textContent = 'Start run';
+      renderTypingPrompt();
+      updateTypingLiveStats();
+      const localResult = typingSnapshot();
+      const localPayload = {
+        wpm: localResult.wpm,
+        rawWpm: localResult.rawWpm,
+        accuracy: localResult.accuracy,
+        consistency: localResult.consistency,
+        completed: reason === 'complete' || reason === 'time',
+        ranked: false,
+        reward: 0
+      };
+      renderTypingResult(null, localPayload);
+      setTypingStatus('Verifying timing, accuracy, and reward with the server...', '');
+      try {
+        const response = await fetch(`${API_BASE}/api/game/typing/submit`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({
+            challengeToken: typingRun.challengeToken,
+            typedText: typingRun.typed,
+            durationMs: Math.round(typingRun.finishedDurationMs),
+            errors: typingRun.errors,
+            keyCount: typingRun.keyCount,
+            consistency: localResult.consistency
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not verify typing result');
+        const label = renderTypingResult(data, localPayload);
+        if (currentUser && Number.isFinite(Number(data.new_balance))) {
+          currentUser.balance = Number(data.new_balance);
+          updateStatusBar();
+        }
+        const bonusText = Number(data.coin_bonus_percent || 0) > 0
+          ? ` including ${Number(data.coin_bonus_percent).toFixed(2)}% account bonuses`
+          : '';
+        setTypingStatus(
+          data.ranked
+            ? `${label} result saved. Earned ${Number(data.reward || 0).toFixed(3)} coins${bonusText}.`
+            : `${label} result saved. Finish with at least 85% accuracy for ranked rewards.`,
+          'Ctrl+Enter starts again'
+        );
+        if (Number(data.reward || 0) > 0) playSound('coin');
+        await refreshTypingStats({ silent: true });
+      } catch (err) {
+        setTypingStatus(`${err.message || 'The result could not be saved.'} Local stats are shown.`, 'Start a new run');
+      } finally {
+        if (typingRun) typingRun.submitting = false;
+      }
+    }
+
+    function initTyping() {
+      if (!typingInitialized) {
+        typingInitialized = true;
+        const saved = readTypingSettings();
+        const mode = document.getElementById('typingMode');
+        const difficulty = document.getElementById('typingDifficulty');
+        const punctuation = document.getElementById('typingPunctuation');
+        const numbers = document.getElementById('typingNumbers');
+        if (mode && ['time', 'sprint', 'quote'].includes(saved.mode)) mode.value = saved.mode;
+        if (difficulty && ['normal', 'expert', 'master'].includes(saved.difficulty)) difficulty.value = saved.difficulty;
+        if (punctuation) punctuation.checked = saved.punctuation === true;
+        if (numbers) numbers.checked = saved.numbers === true;
+        updateTypingLengthOptions(saved.length);
+        resetTypingView();
+      }
+      refreshTypingStats({ silent: true });
+    }
 
     function drawZapMark(ctx, radius, color = '#D6A900', alpha = 0.94) {
       const scale = (radius / 22) * 0.62;
@@ -24006,6 +25050,7 @@
       if (rouletteLocalBetActive && rouletteLocalBetExpiresAt <= Date.now()) rouletteLocalBetActive = false;
       if (rouletteLocalBetActive) return { panelId: 'roulettePanel', label: 'Roulette bet' };
       if (pachinkoAutoTimer || pachinkoLiveClientIds.size > 0) return { panelId: 'pachinkoPanel', label: 'Pachinko drop' };
+      if (typingRun?.running) return { panelId: 'typingPanel', label: 'Typing run' };
       return null;
     }
 
@@ -24364,6 +25409,16 @@
     }
 
     function handlePachinkoSocketMessage(data) {
+      if (data.type === 'sar_level_update') {
+        if (currentUser) {
+          currentUser.sarLevel = Math.max(0, Number(data.sar_level) || 0);
+          currentUser.sarBonusPercent = Math.max(0, Number(data.sar_bonus_percent) || 0);
+          currentUser.arcadeBonusPercent = Math.max(0, Number(data.coin_bonus_percent) || 0);
+          currentUser.sarLevelStatus = data.status || 'success';
+          updateSteamUI();
+        }
+        return;
+      }
       if (data.type === 'auth_success') {
         sendPachinkoSocket({ type: 'pachinko_join' });
         sendPachinkoSocket({ type: 'roulette_join' });
@@ -27741,7 +28796,8 @@
         roulettePanel: 'roulette',
         clickerPanel: 'clicker',
         poolPanel: 'pool',
-        crashPanel: 'crash'
+        crashPanel: 'crash',
+        typingPanel: 'typing'
       }[panelId] || '';
     }
 
@@ -27754,7 +28810,9 @@
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
-        crash: 'crashPanel'
+        crash: 'crashPanel',
+        typing: 'typingPanel',
+        typer: 'typingPanel'
       }[normalized] || '';
     }
 
@@ -27765,7 +28823,7 @@
         if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -27782,6 +28840,7 @@
           updateCrashUI();
           runCrashLoop();
         }
+        if (targetPanelId === 'typingPanel') initTyping();
         return true;
       });
     }
@@ -27811,6 +28870,34 @@
       document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
+      document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
+      document.getElementById('typingMode')?.addEventListener('change', () => updateTypingLengthOptions());
+      ['typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', saveTypingSettings);
+      });
+      const typingInput = document.getElementById('typingInput');
+      typingInput?.addEventListener('input', handleTypingInput);
+      typingInput?.addEventListener('compositionend', handleTypingInput);
+      typingInput?.addEventListener('paste', event => {
+        event.preventDefault();
+        setTypingStatus('Paste is disabled during a verified typing run.', 'Type the passage');
+      });
+      typingInput?.addEventListener('drop', event => event.preventDefault());
+      typingInput?.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.ctrlKey) event.preventDefault();
+        if (event.key === 'Escape' && typingRun?.running) {
+          event.preventDefault();
+          finishTypingRun('stopped');
+        }
+      });
+      document.getElementById('typingPrompt')?.addEventListener('click', () => {
+        if (typingRun?.running) typingInput?.focus({ preventScroll: true });
+      });
+      document.addEventListener('keydown', event => {
+        if (!isPanelVisible('typingPanel') || !event.ctrlKey || event.key !== 'Enter') return;
+        event.preventDefault();
+        startTypingRun();
+      });
       document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Rack or Bot.'); });
       document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Rack or Bot.'); });
       document.getElementById('poolBreak')?.addEventListener('click', () => {
@@ -27986,7 +29073,7 @@
         games: 'Games',
         furry: 'Art',
         profiles: 'Profiles',
-        market: 'Arcade Shop',
+        market: 'Shop',
         inventory: 'Inventory',
         wiki: 'Item Wiki',
         auction: 'Market',
@@ -28400,10 +29487,10 @@
       'webfishing:tool:simple_fishing_rod': { page: 'Tools', file: 'Fishing_rod_simple.png' },
       'webfishing:tool:travelers_fishing_rod': { page: 'Tools', file: "Fishing_rod_traveler's.png" },
       'webfishing:tool:spectral_rod': { page: 'Spectral_Rod', file: 'SpectralRod.png' },
-      'webfishing:bait:quality_worms': { page: 'Bait', file: 'Quality_Worms.png' },
-      'webfishing:cosmetic:angler_hat': { page: 'Hats', file: 'Angler_Hat.png' },
-      'webfishing:cosmetic:raincoat': { page: 'Category:Cosmetics', file: 'Raincoat.png' },
-      'webfishing:cosmetic:star_glasses': { page: 'Category:Cosmetics', file: 'Star_Glasses.png' },
+      'webfishing:bait:quality_worms': { page: 'Bait', file: 'WormBait.png' },
+      'webfishing:cosmetic:angler_hat': { page: 'Hats', file: 'FishBaseball.png' },
+      'webfishing:cosmetic:raincoat': { page: 'Accessories', file: 'YellowRainBoots.png' },
+      'webfishing:cosmetic:star_glasses': { page: 'Accessories', file: 'GoldenShades.png' },
       'webfishing:collectible:tide_title': { page: 'Titles', file: 'Title.png' }
     };
     let webfishingProfileCache = null;
@@ -28433,22 +29520,26 @@
     }
 
     function webfishingItemIconUrl(row, fallback = {}, definition = {}) {
+      const itemId = row.item_id || row.itemId || fallback.id || definition.item_id || definition.id;
       const props = {
         ...(fallback.properties || {}),
         ...(definition.properties || {}),
         ...(row.properties || {})
       };
-      const asset = webfishingAssetForItemId(row.item_id || row.itemId || fallback.id || definition.item_id || definition.id);
+      const asset = webfishingAssetForItemId(itemId);
+      if (WEBFISHING_WIKI_ASSETS[String(itemId || '')]?.file) return asset.iconUrl;
       return row.icon_url || row.iconUrl || props.wiki_icon_url || props.icon_url || fallback.iconUrl || asset.iconUrl || '';
     }
 
     function webfishingItemWikiUrl(row, fallback = {}, definition = {}) {
+      const itemId = row.item_id || row.itemId || fallback.id || definition.item_id || definition.id;
       const props = {
         ...(fallback.properties || {}),
         ...(definition.properties || {}),
         ...(row.properties || {})
       };
-      const asset = webfishingAssetForItemId(row.item_id || row.itemId || fallback.id || definition.item_id || definition.id);
+      const asset = webfishingAssetForItemId(itemId);
+      if (WEBFISHING_WIKI_ASSETS[String(itemId || '')]?.page) return asset.wikiPageUrl;
       return row.wiki_page_url || props.wiki_page_url || fallback.wikiPageUrl || asset.wikiPageUrl || '';
     }
 
@@ -28666,7 +29757,7 @@
     function lockedLaunchGameCopy(gameId) {
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
-      if (gameId === 'cs2') return 'ChasterStrike analyzes a CS2 demo for one player, previews the exact consequence, and changes Chaster only after explicit approval.';
+      if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, previews the exact consequence, and changes Chaster only after explicit approval.';
       return 'Read-only Chaster tracking with an audited game bridge.';
     }
 
@@ -28675,13 +29766,16 @@
         <section class="chasterstrike-shell" aria-labelledby="chasterStrikeTitle">
           <div class="chasterstrike-head">
             <div>
-              <div class="chasterstrike-title" id="chasterStrikeTitle">ChasterStrike</div>
-              <div class="item-meta">Upload a current CS2 demo or use a configured share-code resolver. Analysis never changes a lock by itself.</div>
+              <div class="chasterstrike-title" id="chasterStrikeTitle">Chaster-Strike</div>
+              <div class="item-meta">Connect Steam match history, queue share codes, or upload a current CS2 demo. Analysis never changes a lock by itself.</div>
             </div>
             <div class="chasterstrike-source-tabs" role="tablist" aria-label="Demo source">
               <button type="button" id="chasterStrikeUploadTab" class="active" onclick="setChasterStrikeSource('upload')">Upload .dem</button>
               <button type="button" id="chasterStrikeCodeTab" onclick="setChasterStrikeSource('share_code')">Share code</button>
             </div>
+          </div>
+          <div class="chasterstrike-connections" id="chasterStrikeDashboard">
+            <div class="chasterstrike-card"><div class="item-meta">Loading Steam and Chaster connections...</div></div>
           </div>
           <div class="chasterstrike-form">
             <div class="chasterstrike-source" id="chasterStrikeUploadSource">
@@ -28690,7 +29784,8 @@
             </div>
             <div class="chasterstrike-source" id="chasterStrikeCodeSource" hidden>
               <div class="setting-label">CS2 sharing code</div>
-              <input class="setting-input" id="chasterStrikeShareCode" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true">
+              <input class="setting-input" id="chasterStrikeShareCode" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true" oninput="clearChasterStrikeQueuedCode()">
+              <div class="item-meta" id="chasterStrikeQueuedCode"></div>
               <div class="item-meta">Direct share codes require CS2_DEMO_RESOLVER_URL on Railway. File uploads work without it.</div>
             </div>
             <div>
@@ -28761,7 +29856,7 @@
             <button type="button" class="omerta-btn" id="lockedLaunchDisconnect" onclick="disconnectChaster()">Disconnect API</button>
           </div>
           <div class="item-meta" id="lockedLaunchTimer">No active session.</div>
-          <div class="item-meta" id="lockedLaunchStatus">Locked Launch tracking is read-only. ChasterStrike consequences below require a separate confirmation.</div>
+          <div class="item-meta" id="lockedLaunchStatus">Locked Launch tracking is read-only. Chaster-Strike consequences below require a separate confirmation.</div>
           <code class="item-meta" id="lockedLaunchBridge" style="display:none;overflow-wrap:anywhere;"></code>
           ${gameId === 'cs2' ? chasterStrikePanelHtml() : ''}
         </div>
@@ -28775,6 +29870,8 @@
     let chasterStrikeSource = 'upload';
     let chasterStrikeAnalysis = null;
     let chasterStrikePlan = null;
+    let chasterStrikeDashboard = null;
+    let chasterStrikeSelectedShareCodeId = '';
 
     window.openGarrysLockSupportFile = function(relativePath) {
       const cleanPath = String(relativePath || '').replace(/^\/+/, '');
@@ -28871,8 +29968,8 @@
         }
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = data.linked?.chasterToken
-          ? 'Chaster API linked. Locked Launch stays read-only; ChasterStrike requires explicit approval for every consequence.'
-          : 'Link Chaster to verify a lock and apply approved ChasterStrike consequences.';
+          ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
+          : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.';
         if (data.linked?.chasterToken) loadChasterLocks();
       } catch (err) {
         const status = document.getElementById('lockedLaunchStatus');
@@ -28912,6 +30009,7 @@
         if (status) status.textContent = lockedLaunchLocks.length
           ? `${Number(data.activeLockCount) || 0} active Chaster lock(s) found. Select one by title or ID.`
           : 'Chaster linked, but no locks were returned for this account.';
+        if (document.getElementById('chasterStrikeDashboard')) loadChasterStrikeDashboard();
       } catch (err) {
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = err.message || 'Could not load Chaster locks.';
@@ -28944,6 +30042,216 @@
       }
     }
 
+    function chasterStrikeIdentityHtml(identity, label) {
+      if (!identity) return `<div class="item-meta">No ${escapeHtml(label)} profile linked.</div>`;
+      const avatar = identity.avatar
+        ? `<img src="${escapeHtml(identity.avatar)}" alt="" referrerpolicy="no-referrer">`
+        : '';
+      return `<div class="chasterstrike-profile">
+        ${avatar}
+        <div class="chasterstrike-profile-copy">
+          <div class="item-name-small">${escapeHtml(identity.username || `${label} user`)}</div>
+          <div class="item-meta">${escapeHtml(identity.providerUserId || '')}</div>
+        </div>
+      </div>`;
+    }
+
+    function renderChasterStrikeDashboard(data = chasterStrikeDashboard) {
+      const root = document.getElementById('chasterStrikeDashboard');
+      if (!root) return;
+      if (!data) {
+        root.innerHTML = '<div class="chasterstrike-card"><div class="item-meta">Connection dashboard unavailable.</div></div>';
+        return;
+      }
+      const steam = data.steam || {};
+      const chaster = data.chaster || {};
+      const connection = steam.connection || null;
+      const profiles = Array.isArray(data.lockProfiles) ? data.lockProfiles : [];
+      const controlledWearers = profiles
+        .filter(item => item.role === 'keyholder' && item.wearer?.username)
+        .map(item => item.wearer.username);
+      const keyholders = profiles
+        .filter(item => item.keyholder?.username)
+        .map(item => item.keyholder.username);
+      const scopeWarning = chaster.reauthorizeRequired
+        ? '<div class="chasterstrike-warning">Reconnect Chaster once to add the keyholder scope for controlled wearers.</div>'
+        : '';
+      const steamAction = steam.identity
+        ? ''
+        : '<button type="button" class="omerta-btn" onclick="linkAuthProvider(\'steam\')">Link Steam</button>';
+      const chasterAction = chaster.apiConnected && !chaster.reauthorizeRequired
+        ? ''
+        : '<button type="button" class="omerta-btn" onclick="linkAuthProvider(\'chaster\')">Link / Reauthorize</button>';
+      const connectionHtml = connection
+        ? `<div class="item-meta">Steam ${escapeHtml(connection.steamId || '')}</div>
+           <div><span class="chasterstrike-status ${escapeHtml(connection.status || 'ready')}">${escapeHtml(connection.status || 'ready')}</span>
+           <span class="item-meta">${escapeHtml(connection.currentShareCodeHint || '')}</span></div>
+           ${connection.lastError ? `<div class="chasterstrike-warning">${escapeHtml(connection.lastError)}</div>` : ''}
+           <div class="locked-launch-actions">
+             <button type="button" class="omerta-btn" id="chasterStrikeSync" onclick="syncChasterStrikeSteamHistory()">Sync New Matches</button>
+             <button type="button" class="omerta-btn" onclick="disconnectChasterStrikeSteamHistory()">Disconnect</button>
+           </div>
+           <div class="item-meta">${connection.lastSyncAt ? `Last sync ${escapeHtml(new Date(connection.lastSyncAt).toLocaleString())}` : 'Saved; verification has not completed yet.'}</div>`
+        : `<div class="chasterstrike-secret-grid">
+             <div>
+               <div class="setting-label">Game Authentication Code</div>
+               <input class="setting-input" id="chasterStrikeGameAuthCode" type="password" placeholder="AAAA-AAAAA-AAAA" autocomplete="off" data-no-autofill="true">
+             </div>
+             <div>
+               <div class="setting-label">Most Recently Completed Match Token</div>
+               <input class="setting-input" id="chasterStrikeLatestCode" type="password" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true">
+             </div>
+             <button type="button" class="omerta-btn" id="chasterStrikeConnectSteam" onclick="saveChasterStrikeSteamConnection()" ${steam.identity && steam.historyApiConfigured ? '' : 'disabled'}>Save & Verify</button>
+             <a class="item-meta" href="https://steamcommunity.com/my/gcpd/730/?tab=authcodes" target="_blank" rel="noopener noreferrer">Open CS2 Personal Game Data on Steam</a>
+             <div class="item-meta">Both values are encrypted at rest and can be revoked from Steam. Chaster-Strike never sends them to the browser again.</div>
+           </div>`;
+      const codes = Array.isArray(data.shareCodes) ? data.shareCodes : [];
+      const queueHtml = codes.length ? codes.slice(0, 20).map(code => {
+        const canAnalyze = data.resolverConfigured && ['queued', 'failed'].includes(code.status);
+        const buttonLabel = code.status === 'analyzed' ? 'Open Result' : 'Analyze';
+        const canOpen = canAnalyze || code.status === 'analyzed';
+        return `<div class="chasterstrike-queue-row">
+          <div class="chasterstrike-queue-copy">
+            <code>${escapeHtml(code.hint || 'CSGO code')}</code>
+            <div class="item-meta">${escapeHtml(code.source || 'manual')} &middot; ${code.discoveredAt ? escapeHtml(new Date(code.discoveredAt).toLocaleString()) : 'unknown date'}</div>
+          </div>
+          <span class="chasterstrike-status ${escapeHtml(code.status || 'queued')}">${escapeHtml(code.status || 'queued')}</span>
+          <button type="button" class="omerta-btn" onclick="analyzeQueuedChasterStrikeCode('${escapeHtml(code.id)}')" ${canOpen ? '' : 'disabled'}>${buttonLabel}</button>
+        </div>`;
+      }).join('') : '<div class="item-meta">No match tokens queued yet. Saving the Steam connection also queues the latest token.</div>';
+      root.innerHTML = `
+        <div class="chasterstrike-card">
+          <div class="chasterstrike-card-head"><div class="item-name-small">Steam Profile</div>${steamAction}</div>
+          ${chasterStrikeIdentityHtml(steam.identity, 'Steam')}
+          <div class="item-meta">${steam.historyApiConfigured ? 'Match-history API ready.' : 'STEAM_API_KEY is missing on the API.'}</div>
+        </div>
+        <div class="chasterstrike-card">
+          <div class="chasterstrike-card-head"><div class="item-name-small">Chaster Profile</div>${chasterAction}</div>
+          ${chasterStrikeIdentityHtml(chaster.identity, 'Chaster')}
+          <div class="item-meta">${chaster.apiConnected ? `Scopes: ${escapeHtml((chaster.scopes || []).join(', ') || 'unknown')}` : 'Authorize the Public API to load locks.'}</div>
+          ${controlledWearers.length ? `<div class="item-meta">Controlled wearers: ${escapeHtml([...new Set(controlledWearers)].join(', '))}</div>` : ''}
+          ${keyholders.length ? `<div class="item-meta">Keyholders: ${escapeHtml([...new Set(keyholders)].join(', '))}</div>` : ''}
+          ${scopeWarning}
+        </div>
+        <div class="chasterstrike-card">
+          <div class="chasterstrike-card-head"><div class="item-name-small">Steam Match History</div>${connection ? `<span class="chasterstrike-status ${escapeHtml(connection.status || 'ready')}">${escapeHtml(connection.status || 'ready')}</span>` : ''}</div>
+          ${connectionHtml}
+        </div>
+        <div class="chasterstrike-card" style="grid-column:1 / -1;">
+          <div class="chasterstrike-card-head">
+            <div><div class="item-name-small">Private Match Queue</div><div class="item-meta">Only masked tokens are displayed.</div></div>
+            <button type="button" class="omerta-btn" onclick="loadChasterStrikeDashboard()">Refresh</button>
+          </div>
+          <div class="chasterstrike-queue">${queueHtml}</div>
+          ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Queue sync works now, but analyzing a sharing code still needs CS2_DEMO_RESOLVER_URL. Decompressed .dem uploads remain available.</div>'}
+        </div>`;
+      const player = document.getElementById('chasterStrikePlayer');
+      if (player && !player.value && steam.identity?.providerUserId) player.value = steam.identity.providerUserId;
+      hardenAutocomplete(root);
+    }
+
+    window.loadChasterStrikeDashboard = async function() {
+      const root = document.getElementById('chasterStrikeDashboard');
+      if (!root || !currentUser || !getSessionToken()) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/chasterstrike/dashboard`, {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike connections.');
+        chasterStrikeDashboard = data;
+        renderChasterStrikeDashboard(data);
+      } catch (error) {
+        if (root) root.innerHTML = `<div class="chasterstrike-card"><div class="item-meta">${escapeHtml(error.message || 'Connection dashboard unavailable.')}</div></div>`;
+      }
+    };
+
+    window.saveChasterStrikeSteamConnection = async function() {
+      const gameAuthCode = document.getElementById('chasterStrikeGameAuthCode')?.value.trim() || '';
+      const latestShareCode = document.getElementById('chasterStrikeLatestCode')?.value.trim() || '';
+      if (!gameAuthCode || !latestShareCode) return showToast('Enter both values from Steam CS2 Personal Game Data.', 'warning');
+      const button = document.getElementById('chasterStrikeConnectSteam');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/chasterstrike/steam-connection`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ gameAuthCode, latestShareCode })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.dashboard) {
+          chasterStrikeDashboard = data.dashboard;
+          renderChasterStrikeDashboard(data.dashboard);
+        }
+        if (!res.ok) throw new Error(data.error || 'Could not connect Steam match history.');
+        showToast(`Steam match history connected; ${Number(data.discovered) || 0} newer match token(s) queued.`, 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not connect Steam match history.', 'warning');
+        loadChasterStrikeDashboard();
+      } finally {
+        if (button) button.disabled = false;
+      }
+    };
+
+    window.syncChasterStrikeSteamHistory = async function() {
+      const button = document.getElementById('chasterStrikeSync');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/chasterstrike/sync`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.dashboard) {
+          chasterStrikeDashboard = data.dashboard;
+          renderChasterStrikeDashboard(data.dashboard);
+        }
+        if (!res.ok) throw new Error(data.error || 'Could not sync Steam match history.');
+        showToast(`${Number(data.discovered) || 0} new CS2 match token(s) queued.`, 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not sync Steam match history.', 'warning');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    };
+
+    window.disconnectChasterStrikeSteamHistory = async function() {
+      if (!confirm('Disconnect Steam match history and delete its encrypted sharing-code queue? Saved demo analyses will remain.')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/chasterstrike/steam-connection`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not disconnect Steam match history.');
+        chasterStrikeDashboard = null;
+        await loadChasterStrikeDashboard();
+        showToast('Steam match history disconnected; saved analyses were kept.', 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not disconnect Steam match history.', 'warning');
+      }
+    };
+
+    window.analyzeQueuedChasterStrikeCode = function(shareCodeId) {
+      chasterStrikeSelectedShareCodeId = String(shareCodeId || '');
+      setChasterStrikeSource('share_code');
+      const selected = chasterStrikeDashboard?.shareCodes?.find(item => item.id === chasterStrikeSelectedShareCodeId);
+      const queued = document.getElementById('chasterStrikeQueuedCode');
+      if (queued) queued.textContent = selected ? `Queued token selected: ${selected.hint}` : 'Queued token selected.';
+      analyzeChasterStrikeDemo();
+    };
+
+    window.clearChasterStrikeQueuedCode = function() {
+      chasterStrikeSelectedShareCodeId = '';
+      const queued = document.getElementById('chasterStrikeQueuedCode');
+      if (queued) queued.textContent = '';
+    };
+
     function formatChasterStrikeSeconds(value, signed = true) {
       const seconds = Math.round(Number(value) || 0);
       const absolute = Math.abs(seconds);
@@ -28968,6 +30276,7 @@
 
     window.setChasterStrikeSource = function(source) {
       chasterStrikeSource = source === 'share_code' ? 'share_code' : 'upload';
+      if (chasterStrikeSource !== 'share_code') chasterStrikeSelectedShareCodeId = '';
       const upload = document.getElementById('chasterStrikeUploadSource');
       const code = document.getElementById('chasterStrikeCodeSource');
       const uploadTab = document.getElementById('chasterStrikeUploadTab');
@@ -29039,8 +30348,8 @@
     };
 
     window.analyzeChasterStrikeDemo = async function() {
-      if (!requireSignedIn('ChasterStrike')) return;
-      if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using ChasterStrike.', 'warning');
+      if (!requireSignedIn('Chaster-Strike')) return;
+      if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Chaster-Strike.', 'warning');
       const playerQuery = document.getElementById('chasterStrikePlayer')?.value.trim() || '';
       if (!playerQuery) return showToast('Enter the player Steam ID or exact in-game name.', 'warning');
       const form = new FormData();
@@ -29049,9 +30358,13 @@
       form.set('preset', document.getElementById('chasterStrikePreset')?.value || 'balanced');
       form.set('lockId', document.getElementById('chasterStrikeLockId')?.value || '');
       if (chasterStrikeSource === 'share_code') {
-        const shareCode = document.getElementById('chasterStrikeShareCode')?.value.trim() || '';
-        if (!shareCode) return showToast('Paste the complete CS2 sharing code.', 'warning');
-        form.set('shareCode', shareCode);
+        if (chasterStrikeSelectedShareCodeId) {
+          form.set('shareCodeId', chasterStrikeSelectedShareCodeId);
+        } else {
+          const shareCode = document.getElementById('chasterStrikeShareCode')?.value.trim() || '';
+          if (!shareCode) return showToast('Paste the complete CS2 sharing code.', 'warning');
+          form.set('shareCode', shareCode);
+        }
       } else {
         const file = document.getElementById('chasterStrikeDemoFile')?.files?.[0];
         if (!file) return showToast('Choose a decompressed .dem file.', 'warning');
@@ -29073,10 +30386,14 @@
         chasterStrikePlan = data.plan;
         const lockSelect = document.getElementById('chasterStrikeLockId');
         if (lockSelect && data.analysis?.chasterLockId) lockSelect.value = data.analysis.chasterLockId;
+        chasterStrikeSelectedShareCodeId = '';
+        const queued = document.getElementById('chasterStrikeQueuedCode');
+        if (queued) queued.textContent = '';
         renderChasterStrikeResult();
         if (status) status.textContent = data.reused ? 'This demo was already analyzed; the saved result is shown.' : 'Analysis saved. Review every action before applying it.';
         showToast(data.reused ? 'Loaded the existing demo analysis.' : 'CS2 demo analyzed.', 'success');
         loadChasterStrikeHistory();
+        loadChasterStrikeDashboard();
       } catch (err) {
         if (status) status.textContent = err.message || 'Demo analysis failed.';
         showToast(err.message || 'Demo analysis failed.', 'warning');
@@ -29105,9 +30422,9 @@
         renderChasterStrikeResult();
         loadChasterStrikeHistory();
         if (!res.ok) throw new Error(data.error || 'Chaster rejected the consequence.');
-        showToast('ChasterStrike consequence applied.', 'success');
+        showToast('Chaster-Strike consequence applied.', 'success');
       } catch (err) {
-        showToast(err.message || 'Could not apply the ChasterStrike result.', 'warning');
+        showToast(err.message || 'Could not apply the Chaster-Strike result.', 'warning');
       } finally {
         renderChasterStrikeResult();
       }
@@ -29144,7 +30461,7 @@
           credentials: 'include', headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not load ChasterStrike history.');
+        if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike history.');
         renderChasterStrikeHistory(Array.isArray(data.analyses) ? data.analyses : []);
       } catch (err) {
         root.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'History unavailable.')}</div>`;
@@ -29393,6 +30710,7 @@
         loadLockedLaunchStatus(gameId);
         if (gameId === 'cs2') {
           setChasterStrikeSource('upload');
+          loadChasterStrikeDashboard();
           loadChasterStrikeHistory();
         }
       }
@@ -29739,6 +31057,7 @@
       faq: 'info',
       legal: 'info',
       support: 'info',
+      'chaster-strike': 'games',
       info: 'info'
     };
 
@@ -29797,6 +31116,7 @@
     function requestedArcadeGameRoute() {
       try {
         const url = new URL(window.location.href);
+        if (routeWordFromLocation() === 'chaster-strike') return 'cs2';
         const raw = url.searchParams.get('arcade') || url.searchParams.get('games') || '';
         const gameId = raw.replace(/[^a-zA-Z0-9_-]/g, '').trim();
         return gameId && gameDB[gameId] ? gameId : '';
