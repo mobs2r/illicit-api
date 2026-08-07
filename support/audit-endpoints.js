@@ -186,6 +186,17 @@ for (const marker of [
 if (!/app\.post\('\/api\/auth\/link-ticket', requireUser/.test(server) || !/consumeAuthLinkTicket/.test(server)) {
   fail('OAuth account linking must issue and consume authenticated one-time tickets');
 }
+const authInactivityBlock = sourceBlock('async function applyInactivityTaxWithoutBlockingAuth', 'const SCRATCHER_SYMBOLS');
+if (!/withSavepoint/.test(authInactivityBlock) || !/logEndpointError/.test(authInactivityBlock)) {
+  fail('Sign-in inactivity updates must roll back and log without blocking authentication');
+}
+if ((server.match(/applyInactivityTaxWithoutBlockingAuth\(/g) || []).length < 4) {
+  fail('Local, OAuth, and session-cookie authentication must use the non-blocking inactivity wrapper');
+}
+const localLoginBlock = sourceBlock("app.post('/api/auth/local'", "app.post('/api/me/credentials'");
+if (!/failureStage = 'session creation'/.test(localLoginBlock) || !/response\.stage = failureStage/.test(localLoginBlock)) {
+  fail('Local sign-in failures must identify their post-password failure stage');
+}
 const adultMiddlewareBlock = sourceBlock('async function requireAdultAccess', 'async function fetchJsonWithTimeout');
 if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');

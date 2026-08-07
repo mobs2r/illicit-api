@@ -569,6 +569,7 @@ app.use('/api/game/deduct-coins', strictGameLimiter);
 let dbConnected = false;
 let arcadeEconomySchemaStatus = { state: 'pending', checkedAt: null };
 let postgresParameterReuseStatus = { state: 'pending', checks: [], checkedAt: null };
+let authSessionRoundTripStatus = { state: 'pending', checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
   ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
@@ -1534,6 +1535,45 @@ async function verifyPostgresParameterReuseQueries() {
       code: err.code || null
     };
     throw err;
+  }
+}
+
+async function verifyAuthSessionRoundTrip() {
+  const client = await pool.connect();
+  const accountId = `health:${crypto.randomUUID()}`;
+  const syntheticUid = -(parseInt(crypto.randomBytes(6).toString('hex'), 16) + 1);
+  let transactionStarted = false;
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+    await client.query(
+      `INSERT INTO players (steam_id, uid, username, balance, last_login_at)
+       VALUES ($1, $2, 'Auth health check', 0, NOW())`,
+      [accountId, syntheticUid]
+    );
+    const token = await issueSessionToken(accountId, client, null);
+    const session = await client.query(
+      `SELECT steam_id
+       FROM web_sessions
+       WHERE token = $1 AND steam_id = $2
+       LIMIT 1`,
+      [token, accountId]
+    );
+    if (!session.rows.length) throw new Error('Auth session round trip did not persist inside its transaction');
+    await client.query('ROLLBACK');
+    transactionStarted = false;
+    authSessionRoundTripStatus = { state: 'passed', checkedAt: new Date().toISOString() };
+    console.log('Auth session round-trip check ready');
+  } catch (err) {
+    authSessionRoundTripStatus = {
+      state: 'failed',
+      checkedAt: new Date().toISOString(),
+      code: err.code || null
+    };
+    throw err;
+  } finally {
+    if (transactionStarted) await client.query('ROLLBACK').catch(() => {});
+    client.release();
   }
 }
 
@@ -2598,6 +2638,7 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
     await verifyPostgresParameterReuseQueries();
+    await verifyAuthSessionRoundTrip();
     arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     console.log('Arcade economy tables ready');
   } catch (err) {
@@ -6686,6 +6727,19 @@ async function applyInactivityTaxForUser(db, steamId) {
   return { amount: totalTax, newBalance: balance, inactiveDays, taxedDays: taxableDays, rate };
 }
 
+async function applyInactivityTaxWithoutBlockingAuth(db, steamId, req, context = 'sign-in') {
+  try {
+    return await withSavepoint(
+      db,
+      'sp_auth_inactivity_tax',
+      () => applyInactivityTaxForUser(db, steamId)
+    );
+  } catch (err) {
+    logEndpointError(req, err, `Inactivity tax skipped during ${context}`);
+    return null;
+  }
+}
+
 const SCRATCHER_SYMBOLS = [
   '\u{1F980}', '\u26A1', '\u{1F3B1}', '\u{1FA99}', '\u{1F48E}', '\u{1F525}',
   '\u{1F319}', '\u{1F340}', '\u{1F48C}', '\u{1F47B}', '\u{1F384}', '\u{1F386}'
@@ -9058,7 +9112,7 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
   try {
-    await applyInactivityTaxForUser(client, accountId);
+    await applyInactivityTaxWithoutBlockingAuth(client, accountId, options.req || null, `${user.provider} sign-in`);
     await withSavepoint(client, 'sp_oauth_player_profile', () => client.query(
       `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
        VALUES ($1, $2, $3, $4, $5, NOW())
@@ -9450,7 +9504,10 @@ async function saveAuthenticatedUser(user, options = {}) {
   try {
     await client.query('BEGIN');
     const accountId = await resolveOAuthAccountId(client, user, options);
-    await upsertPlayerFromIdentity(client, accountId, user, { preserveProfile: Boolean(options.linkAccountId) });
+    await upsertPlayerFromIdentity(client, accountId, user, {
+      preserveProfile: Boolean(options.linkAccountId),
+      req: options.req || null
+    });
     try {
       await withSavepoint(client, 'sp_oauth_identity', () => saveIdentity(client, accountId, user));
     } catch (identityErr) {
@@ -9782,7 +9839,7 @@ app.get('/api/auth/session-token', async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const tax = await applyInactivityTaxForUser(client, accountId);
+    const tax = await applyInactivityTaxWithoutBlockingAuth(client, accountId, req, 'session refresh');
     await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [accountId]);
     await client.query('COMMIT');
     res.json({ success: true, token, inactivityTax: tax });
@@ -9875,6 +9932,7 @@ app.post('/api/auth/local', async (req, res) => {
   const loginNormalized = normalizeLoginUsername(login);
   const emailNormalized = normalizeEmail(login);
   const client = await pool.connect();
+  let failureStage = 'account lookup';
   try {
     await client.query('BEGIN');
     const result = await client.query(
@@ -9894,16 +9952,25 @@ app.post('/api/auth/local', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(401).json({ error: 'Invalid login or password' });
     }
-    await applyInactivityTaxForUser(client, row.steam_id);
+    failureStage = 'inactivity check';
+    await applyInactivityTaxWithoutBlockingAuth(client, row.steam_id, req, 'local sign-in');
+    failureStage = 'account update';
     await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
+    failureStage = 'session creation';
     const token = await issueSessionToken(row.steam_id, client, req);
+    failureStage = 'commit';
     await client.query('COMMIT');
     setAuthSessionCookie(res, token);
     res.json({ success: true, token });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    logEndpointError(req, err, 'Local sign-in failed');
-    res.status(500).json(authErrorResponse(err));
+    logEndpointError(req, err, `Local sign-in failed during ${failureStage}`);
+    const response = authErrorResponse(err);
+    response.stage = failureStage;
+    if (failureStage !== 'account lookup' && response.code === 'login_failed') {
+      response.error = 'Your credentials were accepted, but the session could not be finished. Please try again.';
+    }
+    res.status(500).json(response);
   } finally {
     client.release();
   }
@@ -19425,7 +19492,8 @@ app.get('/health', (req, res) => {
     && accountIdSchemaRepairStatus.attempted
     && accountIdSchemaRepairStatus.failed.length === 0
     && arcadeEconomySchemaStatus.state === 'ready'
-    && postgresParameterReuseStatus.state === 'passed';
+    && postgresParameterReuseStatus.state === 'passed'
+    && authSessionRoundTripStatus.state === 'passed';
   setNoStore(res);
   res.status(applicationReady ? 200 : 503).json({
     status: applicationReady ? 'ok' : 'degraded',
@@ -19441,7 +19509,8 @@ app.get('/health', (req, res) => {
     },
     database_checks: {
       arcade_economy_schema: arcadeEconomySchemaStatus,
-      postgres_parameter_reuse: postgresParameterReuseStatus
+      postgres_parameter_reuse: postgresParameterReuseStatus,
+      auth_session_round_trip: authSessionRoundTripStatus
     },
     release: {
       branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
