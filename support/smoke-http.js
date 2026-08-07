@@ -20,6 +20,18 @@ const child = spawn(process.execPath, ['server.js'], {
     YANDEX_CLIENT_ID: 'smoke-yandex-client',
     YANDEX_CLIENT_SECRET: 'smoke-yandex-secret',
     VK_CLIENT_ID: '123456',
+    BATTLENET_CLIENT_ID: 'smoke-battlenet-client',
+    BATTLENET_CLIENT_SECRET: 'smoke-battlenet-secret',
+    OSU_CLIENT_ID: '12345',
+    OSU_CLIENT_SECRET: 'smoke-osu-secret',
+    STRAVA_CLIENT_ID: '67890',
+    STRAVA_CLIENT_SECRET: 'smoke-strava-secret',
+    BITBUCKET_CLIENT_ID: 'smoke-bitbucket-client',
+    BITBUCKET_CLIENT_SECRET: 'smoke-bitbucket-secret',
+    PATREON_CLIENT_ID: 'smoke-patreon-client',
+    PATREON_CLIENT_SECRET: 'smoke-patreon-secret',
+    TIKTOK_CLIENT_KEY: 'smoke-tiktok-key',
+    TIKTOK_CLIENT_SECRET: 'smoke-tiktok-secret',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -74,6 +86,10 @@ async function run() {
   assert(authConfig.providers?.yandex?.callbackUrl === `${baseUrl}/auth/yandex/callback`, 'Yandex callback fallback is incorrect');
   assert(authConfig.providers?.vk?.enabled === true, 'VK ID did not enable with its application ID');
   assert(authConfig.providers?.vk?.callbackUrl === `${baseUrl}/auth/vk/callback`, 'VK callback fallback is incorrect');
+  for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
+    assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
+    assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+  }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
 
@@ -85,6 +101,10 @@ async function run() {
   const integrationIds = new Set((integrationCatalog.providers || []).map(provider => provider.id));
   for (const provider of ['monkeytype', 'lastfm', 'listenbrainz', 'yandexmusic', 'youtube', 'battlenet', 'riot', 'mastodon', 'plex', 'trakt', 'strava', 'anilist', 'homeassistant']) {
     assert(integrationIds.has(provider), `Integration catalog omitted ${provider}`);
+  }
+  const integrationMap = new Map((integrationCatalog.providers || []).map(provider => [provider.id, provider]));
+  for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
+    assert(integrationMap.get(provider)?.connectProvider === provider, `${provider} catalog entry is not wired to shared OAuth`);
   }
   assert(!JSON.stringify(integrationCatalog).includes('credential_cipher'), 'Integration catalog exposed a credential field');
 

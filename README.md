@@ -139,8 +139,9 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `RADIO_BROWSER_API_BASE_URL` | No | Radio Browser mirror; defaults to `https://de1.api.radio-browser.info` |
 | `MONKEYTYPE_API_BASE_URL` | No | Official Monkeytype API origin. Each user enters their own ApeKey in Account Settings; ApeKeys are encrypted in Postgres |
 | `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz personal tokens are entered per user |
-| `BATTLENET_*`, `OSU_*`, `STRAVA_*`, `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*` | For those OAuth apps | Provider client/secret/callback settings listed individually in `.env.example` |
-| `TUMBLR_*`, `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those OAuth apps | Social, developer, and creator app credentials listed in `.env.example` |
+| `BATTLENET_*`, `OSU_*`, `STRAVA_*` | For those sign-ins | Provider client/secret/callback settings wired into shared account sign-in and linking |
+| `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those sign-ins | Developer, creator, and social OAuth credentials wired into shared account sign-in and linking |
+| `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*`, `TUMBLR_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
 | `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID |
@@ -168,6 +169,12 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | SoundCloud | Redirect URI | `https://illicit.up.railway.app/auth/soundcloud/callback` |
 | Yandex ID | Redirect URI | `https://illicit.up.railway.app/auth/yandex/callback` |
 | VK ID | Redirect URL | `https://illicit.up.railway.app/auth/vk/callback` |
+| Battle.net | Allowed Callback URL | `https://illicit.up.railway.app/auth/battlenet/callback` |
+| osu! | Application Callback URL | `https://illicit.up.railway.app/auth/osu/callback` |
+| Strava | Authorization Callback Domain / redirect URI | `https://illicit.up.railway.app/auth/strava/callback` |
+| Bitbucket | Callback URL | `https://illicit.up.railway.app/auth/bitbucket/callback` |
+| Patreon | Redirect URI | `https://illicit.up.railway.app/auth/patreon/callback` |
+| TikTok Login Kit | Redirect URI | `https://illicit.up.railway.app/auth/tiktok/callback` |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -205,6 +212,9 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/yandex/callback` | Yandex redirects here after login |
 | GET | `/auth/vk` | Redirect to VK ID OAuth 2.1 login with PKCE |
 | GET | `/auth/vk/callback` | VK redirects here with the authorization code and device ID |
+| GET | `/auth/battlenet`, `/auth/osu`, `/auth/strava` | Start game/activity OAuth sign-in or authenticated account linking |
+| GET | `/auth/bitbucket`, `/auth/patreon`, `/auth/tiktok` | Start developer/creator/social OAuth sign-in or authenticated account linking |
+| GET | `/auth/{provider}/callback` | Finish the corresponding provider flow using the exact registered callback URL |
 | GET | `/auth/spotify` | Link Spotify to an existing signed-in account |
 | GET | `/auth/spotify/callback` | Spotify redirects here after account linking |
 | GET | `/auth/soundcloud` | Link SoundCloud to an existing signed-in account |

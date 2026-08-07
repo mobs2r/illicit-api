@@ -183,6 +183,20 @@ for (const marker of [
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`OAuth resilience marker is missing: ${marker}`);
 }
+const browserAuthUrlBlock = contentBlock(index, 'function authProviderUrl', 'async function steamAuthUrl', 'browser OAuth provider allowlist');
+for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
+  if (!server.includes(`app.get('/auth/${provider}'`)
+      || !server.includes(`app.get('/auth/${provider}/callback'`)
+      || !server.includes(`${provider}: {`)
+      || !index.includes(`${provider}: { name:`)
+      || !browserAuthUrlBlock.includes(`'${provider}'`)) {
+    fail(`${provider} OAuth is not fully registered across server routes and browser metadata`);
+  }
+}
+if (!server.includes("authorizationClientIdParam: 'client_key'")
+    || !server.includes("tokenClientIdParam: 'client_key'")) {
+  fail('TikTok OAuth must use client_key for both authorization and token exchange');
+}
 if (!/app\.post\('\/api\/auth\/link-ticket', requireUser/.test(server) || !/consumeAuthLinkTicket/.test(server)) {
   fail('OAuth account linking must issue and consume authenticated one-time tickets');
 }
@@ -219,6 +233,15 @@ for (const marker of [
 }
 if (!server.includes("scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder'")) {
   fail('Chaster OAuth must request the wearer and keyholder scopes used by Chaster-Strike');
+}
+const chasterLockNormalizer = sourceBlock('function chasterPermissionAllows', 'async function chasterApiJson');
+for (const permission of ['lock.time.add', 'lock.time.remove', 'lock.freeze', 'lock.unfreeze']) {
+  if (!chasterLockNormalizer.includes(permission)) {
+    fail(`Chaster lock normalization is missing resolved permission: ${permission}`);
+  }
+}
+if (/lock\.canRemoveTime = lock\.role/.test(server) || /lock\.canFreeze = lock\.role/.test(server)) {
+  fail('Chaster action eligibility must not overwrite explicit permission grants with role assumptions');
 }
 const directOAuthBegin = sourceBlock('async function beginDirectOAuth', 'async function exchangeDirectOAuthCode');
 if (!/config\.provider === 'chaster'/.test(directOAuthBegin)

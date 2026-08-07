@@ -3334,6 +3334,12 @@
     .auth-login-btn.soundcloud { background: linear-gradient(145deg, #FF5500, #9B2500); border-color: #FFA172; color: #FFF; }
     .auth-login-btn.yandex { background: #FC3F1D; border-color: #FC3F1D; color: #FFF; }
     .auth-login-btn.vk { background: linear-gradient(145deg, #0077FF, #004DA8); border-color: #88BEFF; color: #FFF; }
+    .auth-login-btn.battlenet { background: linear-gradient(145deg, #148EFF, #00529B); border-color: #83C7FF; color: #FFF; }
+    .auth-login-btn.osu { background: linear-gradient(145deg, #FF66AA, #9D205B); border-color: #FFB1D2; color: #FFF; }
+    .auth-login-btn.strava { background: linear-gradient(145deg, #FC4C02, #9A2C00); border-color: #FFAE89; color: #FFF; }
+    .auth-login-btn.bitbucket { background: linear-gradient(145deg, #2684FF, #0747A6); border-color: #91C2FF; color: #FFF; }
+    .auth-login-btn.patreon { background: linear-gradient(145deg, #FF424D, #9D1720); border-color: #FF9DA3; color: #FFF; }
+    .auth-login-btn.tiktok { background: linear-gradient(145deg, #242424, #050505); border-color: #25F4EE; color: #FFF; }
     .auth-login-btn.bsky { background: linear-gradient(145deg, #1185FE, #0456A7); border-color: #8FC7FF; color: #F4EFEA; }
     .auth-login-btn.wallet { background: linear-gradient(145deg, #7C3AED, #0891B2); border-color: #A78BFA; color: #F4EFEA; }
 
@@ -16314,6 +16320,12 @@
         github: { enabled: false },
         yandex: { enabled: false },
         vk: { enabled: false },
+        battlenet: { enabled: false },
+        osu: { enabled: false },
+        strava: { enabled: false },
+        bitbucket: { enabled: false },
+        patreon: { enabled: false },
+        tiktok: { enabled: false },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       }
@@ -16478,6 +16490,12 @@
       soundcloud: { name: 'SoundCloud', domain: 'soundcloud.com', className: 'soundcloud' },
       yandex: { name: 'Yandex', domain: 'yandex.com', className: 'yandex' },
       vk: { name: 'VK', domain: 'vk.com', className: 'vk' },
+      battlenet: { name: 'Battle.net', domain: 'battle.net', className: 'battlenet' },
+      osu: { name: 'osu!', domain: 'osu.ppy.sh', className: 'osu' },
+      strava: { name: 'Strava', domain: 'strava.com', className: 'strava' },
+      bitbucket: { name: 'Bitbucket', domain: 'bitbucket.org', className: 'bitbucket' },
+      patreon: { name: 'Patreon', domain: 'patreon.com', className: 'patreon' },
+      tiktok: { name: 'TikTok', domain: 'tiktok.com', className: 'tiktok' },
       youtube: { name: 'YouTube Music', domain: 'music.youtube.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
       deezer: { name: 'Deezer', domain: 'deezer.com', className: '' },
@@ -16528,6 +16546,12 @@
       if (provider === 'soundcloud') return 'https://soundcloud.com/you/library';
       if (provider === 'yandex') return 'https://id.yandex.com/';
       if (provider === 'vk' && id) return `https://vk.com/id${encodeURIComponent(id)}`;
+      if (provider === 'battlenet') return 'https://account.battle.net/';
+      if (provider === 'osu' && id) return `https://osu.ppy.sh/users/${encodeURIComponent(id)}`;
+      if (provider === 'strava' && id) return `https://www.strava.com/athletes/${encodeURIComponent(id)}`;
+      if (provider === 'bitbucket') return 'https://bitbucket.org/account/settings/';
+      if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+      if (provider === 'tiktok') return 'https://www.tiktok.com/';
       if (provider === 'bsky' && id) return `https://bsky.app/profile/${encodeURIComponent(id)}`;
       if (provider === 'wallet' && id) return `https://etherscan.io/address/${encodeURIComponent(id)}`;
       if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
@@ -21620,8 +21644,10 @@
       }).join('');
     }
 
-    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'psn', 'roblox', 'gog'];
-    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'github', 'bsky', 'wallet'];
+    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'psn', 'roblox', 'gog', 'battlenet', 'osu'];
+    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'bsky', 'wallet'];
+    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon'];
+    const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'bitbucket'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
     const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
     let apiConnectionCatalog = [];
@@ -21673,8 +21699,9 @@
       const profileLink = connection?.profileUrl
         ? `<a class="link-cbox-btn" href="${escapeHtml(connection.profileUrl)}" target="_blank" rel="noopener">Profile</a>`
         : '';
+      const connectReady = provider.connectProvider && authProviderEnabled(provider.connectProvider);
       const connectButton = provider.connectProvider && !hasLinkedProvider(provider.connectProvider)
-        ? `<button type="button" class="settings-save" data-api-oauth="${escapeHtml(provider.connectProvider)}">Connect</button>`
+        ? `<button type="button" class="settings-save" data-api-oauth="${escapeHtml(provider.connectProvider)}" ${connectReady ? '' : 'disabled aria-disabled="true"'}>Connect</button>`
         : '';
       const saveControls = provider.userConfigurable
         ? `<div class="api-connection-form">${formFields.join('')}</div>
@@ -21861,6 +21888,8 @@
       const tabs = [
         { id: 'game', label: 'Game Connections', providers: GAME_CONNECTION_PROVIDERS },
         { id: 'social', label: 'Social Connections', providers: SOCIAL_CONNECTION_PROVIDERS },
+        { id: 'activity', label: 'Activity & Creator', providers: ACTIVITY_CONNECTION_PROVIDERS },
+        { id: 'developer', label: 'Developer Connections', providers: DEVELOPER_CONNECTION_PROVIDERS },
         { id: 'music', label: 'Music Connections', providers: MUSIC_CONNECTION_PROVIDERS },
         { id: 'adult', label: '18+ Connections', providers: ADULT_OAUTH_CONNECTION_PROVIDERS, adult: true }
       ];
@@ -22056,6 +22085,12 @@
               ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
               ${authProviderButton('x', 'id="xLoginModalBtn"', 'X')}
               ${authProviderButton('github', 'id="githubLoginModalBtn"', 'GitHub')}
+              ${authProviderButton('battlenet', 'id="battlenetLoginModalBtn"', 'Battle.net')}
+              ${authProviderButton('osu', 'id="osuLoginModalBtn"', 'osu!')}
+              ${authProviderButton('strava', 'id="stravaLoginModalBtn"', 'Strava')}
+              ${authProviderButton('bitbucket', 'id="bitbucketLoginModalBtn"', 'Bitbucket')}
+              ${authProviderButton('patreon', 'id="patreonLoginModalBtn"', 'Patreon')}
+              ${authProviderButton('tiktok', 'id="tiktokLoginModalBtn"', 'TikTok')}
               ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'Wallet')}
             </div>
             <div style="margin-top:12px;display:grid;gap:8px;">
@@ -22090,6 +22125,12 @@
         document.getElementById('gogLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('gog'));
         document.getElementById('xLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('x'));
         document.getElementById('githubLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('github'));
+        document.getElementById('battlenetLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('battlenet'));
+        document.getElementById('osuLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('osu'));
+        document.getElementById('stravaLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('strava'));
+        document.getElementById('bitbucketLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('bitbucket'));
+        document.getElementById('patreonLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('patreon'));
+        document.getElementById('tiktokLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('tiktok'));
         document.getElementById('walletLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('wallet'));
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
@@ -22117,7 +22158,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -32358,8 +32399,9 @@
       if (selectedLockId && !selectedLock) warnings.push('Refresh Chaster locks; the selected lock is not currently active.');
       if (selectedLock) {
         if (actions.some(action => action.name === 'add_time') && !selectedLock.canAddTime) warnings.push('This Chaster role cannot add time to the selected lock.');
-        if (actions.some(action => action.name === 'remove_time') && !selectedLock.canRemoveTime) warnings.push('Relief requires the connected account to be the lock keyholder.');
-        if (actions.some(action => action.name === 'freeze' || action.name === 'unfreeze') && !selectedLock.canFreeze) warnings.push('Changing frozen state requires the connected account to be the lock keyholder.');
+        if (actions.some(action => action.name === 'remove_time') && !selectedLock.canRemoveTime) warnings.push('The connected Chaster account does not have permission to remove time from this lock.');
+        if (actions.some(action => action.name === 'freeze') && !selectedLock.canFreeze) warnings.push('The connected Chaster account does not have permission to freeze this lock.');
+        if (actions.some(action => action.name === 'unfreeze') && !selectedLock.canUnfreeze) warnings.push('The connected Chaster account does not have permission to unfreeze this lock.');
       }
       const status = String(analysis.actionStatus || 'pending');
       const canApply = status === 'pending' && actions.length > 0 && selectedLock && warnings.length === 0;

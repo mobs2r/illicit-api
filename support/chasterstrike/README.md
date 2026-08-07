@@ -9,6 +9,8 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 
 The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
 
+Lock actions follow Chaster's current resolved `permissions.grants` contract. The connected role is only a legacy fallback when an older lock response has no permission block; custom and full-trust locks use their explicit `lock.time.add`, `lock.time.remove`, `lock.freeze`, and `lock.unfreeze` grants.
+
 The authenticated API routes live in `server.js`:
 
 - `GET /api/chasterstrike/dashboard`

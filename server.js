@@ -255,6 +255,24 @@ const {
   YANDEX_CALLBACK_URL: YANDEX_CALLBACK_URL_ENV,
   VK_CLIENT_ID,
   VK_CALLBACK_URL: VK_CALLBACK_URL_ENV,
+  BATTLENET_CLIENT_ID,
+  BATTLENET_CLIENT_SECRET,
+  BATTLENET_CALLBACK_URL: BATTLENET_CALLBACK_URL_ENV,
+  OSU_CLIENT_ID,
+  OSU_CLIENT_SECRET,
+  OSU_CALLBACK_URL: OSU_CALLBACK_URL_ENV,
+  STRAVA_CLIENT_ID,
+  STRAVA_CLIENT_SECRET,
+  STRAVA_CALLBACK_URL: STRAVA_CALLBACK_URL_ENV,
+  BITBUCKET_CLIENT_ID,
+  BITBUCKET_CLIENT_SECRET,
+  BITBUCKET_CALLBACK_URL: BITBUCKET_CALLBACK_URL_ENV,
+  PATREON_CLIENT_ID,
+  PATREON_CLIENT_SECRET,
+  PATREON_CALLBACK_URL: PATREON_CALLBACK_URL_ENV,
+  TIKTOK_CLIENT_KEY,
+  TIKTOK_CLIENT_SECRET,
+  TIKTOK_CALLBACK_URL: TIKTOK_CALLBACK_URL_ENV,
   RADIO_BROWSER_API_BASE_URL,
   BSKY_CLIENT_ID,
   BSKY_CLIENT_SECRET,
@@ -386,6 +404,12 @@ const SPOTIFY_CALLBACK_URL = resolveOAuthCallbackUrl('spotify', SPOTIFY_CALLBACK
 const SOUNDCLOUD_CALLBACK_URL = resolveOAuthCallbackUrl('soundcloud', SOUNDCLOUD_CALLBACK_URL_ENV);
 const YANDEX_CALLBACK_URL = resolveOAuthCallbackUrl('yandex', YANDEX_CALLBACK_URL_ENV);
 const VK_CALLBACK_URL = resolveOAuthCallbackUrl('vk', VK_CALLBACK_URL_ENV);
+const BATTLENET_CALLBACK_URL = resolveOAuthCallbackUrl('battlenet', BATTLENET_CALLBACK_URL_ENV);
+const OSU_CALLBACK_URL = resolveOAuthCallbackUrl('osu', OSU_CALLBACK_URL_ENV);
+const STRAVA_CALLBACK_URL = resolveOAuthCallbackUrl('strava', STRAVA_CALLBACK_URL_ENV);
+const BITBUCKET_CALLBACK_URL = resolveOAuthCallbackUrl('bitbucket', BITBUCKET_CALLBACK_URL_ENV);
+const PATREON_CALLBACK_URL = resolveOAuthCallbackUrl('patreon', PATREON_CALLBACK_URL_ENV);
+const TIKTOK_CALLBACK_URL = resolveOAuthCallbackUrl('tiktok', TIKTOK_CALLBACK_URL_ENV);
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
 const BSKY_CALLBACK_URL = resolveOAuthCallbackUrl('bsky', BSKY_CALLBACK_URL_ENV, BSKY_CALLBACK, BSKY_REDIRECT_URI);
@@ -2687,7 +2711,8 @@ const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'local'
+  'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'battlenet',
+  'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
 const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud']);
@@ -2903,6 +2928,42 @@ function authConfigSnapshot() {
   const vkMissing = missingAuthEnv([
     { name: 'VK_CLIENT_ID', value: VK_CLIENT_ID }
   ]);
+  const battlenetMissing = oauthMissing(
+    'BATTLENET_CLIENT_ID',
+    'BATTLENET_CLIENT_SECRET',
+    [{ name: 'BATTLENET_CLIENT_ID', value: BATTLENET_CLIENT_ID }],
+    [{ name: 'BATTLENET_CLIENT_SECRET', value: BATTLENET_CLIENT_SECRET }]
+  );
+  const osuMissing = oauthMissing(
+    'OSU_CLIENT_ID',
+    'OSU_CLIENT_SECRET',
+    [{ name: 'OSU_CLIENT_ID', value: OSU_CLIENT_ID }],
+    [{ name: 'OSU_CLIENT_SECRET', value: OSU_CLIENT_SECRET }]
+  );
+  const stravaMissing = oauthMissing(
+    'STRAVA_CLIENT_ID',
+    'STRAVA_CLIENT_SECRET',
+    [{ name: 'STRAVA_CLIENT_ID', value: STRAVA_CLIENT_ID }],
+    [{ name: 'STRAVA_CLIENT_SECRET', value: STRAVA_CLIENT_SECRET }]
+  );
+  const bitbucketMissing = oauthMissing(
+    'BITBUCKET_CLIENT_ID',
+    'BITBUCKET_CLIENT_SECRET',
+    [{ name: 'BITBUCKET_CLIENT_ID', value: BITBUCKET_CLIENT_ID }],
+    [{ name: 'BITBUCKET_CLIENT_SECRET', value: BITBUCKET_CLIENT_SECRET }]
+  );
+  const patreonMissing = oauthMissing(
+    'PATREON_CLIENT_ID',
+    'PATREON_CLIENT_SECRET',
+    [{ name: 'PATREON_CLIENT_ID', value: PATREON_CLIENT_ID }],
+    [{ name: 'PATREON_CLIENT_SECRET', value: PATREON_CLIENT_SECRET }]
+  );
+  const tiktokMissing = oauthMissing(
+    'TIKTOK_CLIENT_KEY',
+    'TIKTOK_CLIENT_SECRET',
+    [{ name: 'TIKTOK_CLIENT_KEY', value: TIKTOK_CLIENT_KEY }],
+    [{ name: 'TIKTOK_CLIENT_SECRET', value: TIKTOK_CLIENT_SECRET }]
+  );
   const bskyMissing = oauthMissing(
     'BSKY_CLIENT_ID',
     'BSKY_CLIENT_SECRET',
@@ -3037,6 +3098,42 @@ function authConfigSnapshot() {
         scope: 'email',
         missing: vkMissing
       },
+      battlenet: {
+        enabled: battlenetMissing.length === 0,
+        callbackUrl: BATTLENET_CALLBACK_URL,
+        scope: 'openid',
+        missing: battlenetMissing
+      },
+      osu: {
+        enabled: osuMissing.length === 0,
+        callbackUrl: OSU_CALLBACK_URL,
+        scope: 'public identify',
+        missing: osuMissing
+      },
+      strava: {
+        enabled: stravaMissing.length === 0,
+        callbackUrl: STRAVA_CALLBACK_URL,
+        scope: 'read',
+        missing: stravaMissing
+      },
+      bitbucket: {
+        enabled: bitbucketMissing.length === 0,
+        callbackUrl: BITBUCKET_CALLBACK_URL,
+        scope: 'account email',
+        missing: bitbucketMissing
+      },
+      patreon: {
+        enabled: patreonMissing.length === 0,
+        callbackUrl: PATREON_CALLBACK_URL,
+        scope: 'identity identity[email]',
+        missing: patreonMissing
+      },
+      tiktok: {
+        enabled: tiktokMissing.length === 0,
+        callbackUrl: TIKTOK_CALLBACK_URL,
+        scope: 'user.info.basic',
+        missing: tiktokMissing
+      },
       bsky: {
         enabled: false,
         callbackUrl: BSKY_CALLBACK_URL,
@@ -3149,6 +3246,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Games',
     method: 'app_oauth',
     appEnv: ['BATTLENET_CLIENT_ID', 'BATTLENET_CLIENT_SECRET', 'BATTLENET_CALLBACK_URL'],
+    connectProvider: 'battlenet',
     docsUrl: 'https://develop.battle.net/documentation/guides/using-oauth',
     summary: 'Battle.net profile and supported Blizzard game data.'
   },
@@ -3185,8 +3283,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Games',
     method: 'app_oauth',
     appEnv: ['OSU_CLIENT_ID', 'OSU_CLIENT_SECRET', 'OSU_CALLBACK_URL'],
-    needsUsername: true,
-    userConfigurable: true,
+    connectProvider: 'osu',
     profileUrl: username => `https://osu.ppy.sh/users/${encodeURIComponent(username)}`,
     docsUrl: 'https://osu.ppy.sh/docs/index.html',
     summary: 'Public player profile now, OAuth-backed scores when the app is configured.'
@@ -3217,6 +3314,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Activity',
     method: 'app_oauth',
     appEnv: ['STRAVA_CLIENT_ID', 'STRAVA_CLIENT_SECRET', 'STRAVA_CALLBACK_URL'],
+    connectProvider: 'strava',
     docsUrl: 'https://developers.strava.com/docs/',
     summary: 'Fitness activity through a separately configured Strava OAuth app.'
   },
@@ -3299,8 +3397,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Developer',
     method: 'app_oauth',
     appEnv: ['BITBUCKET_CLIENT_ID', 'BITBUCKET_CLIENT_SECRET', 'BITBUCKET_CALLBACK_URL'],
-    needsUsername: true,
-    userConfigurable: true,
+    connectProvider: 'bitbucket',
     profileUrl: username => `https://bitbucket.org/${encodeURIComponent(username)}/`,
     docsUrl: 'https://developer.atlassian.com/cloud/bitbucket/rest/',
     summary: 'Bitbucket profile now, OAuth-backed activity when configured.'
@@ -3343,8 +3440,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Social',
     method: 'app_oauth',
     appEnv: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_CALLBACK_URL'],
-    needsUsername: true,
-    userConfigurable: true,
+    connectProvider: 'tiktok',
     profileUrl: username => `https://www.tiktok.com/@${encodeURIComponent(username.replace(/^@/, ''))}`,
     docsUrl: 'https://developers.tiktok.com/doc/login-kit-web/',
     summary: 'Public profile now, Login Kit connection when approved and configured.'
@@ -3354,8 +3450,7 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     category: 'Creator',
     method: 'app_oauth',
     appEnv: ['PATREON_CLIENT_ID', 'PATREON_CLIENT_SECRET', 'PATREON_CALLBACK_URL'],
-    needsUsername: true,
-    userConfigurable: true,
+    connectProvider: 'patreon',
     profileUrl: username => `https://www.patreon.com/${encodeURIComponent(username)}`,
     docsUrl: 'https://docs.patreon.com/',
     summary: 'Creator profile and membership data after Patreon OAuth setup.'
@@ -4033,6 +4128,65 @@ const DIRECT_OAUTH_PROVIDERS = {
     scope: 'email',
     pkce: true,
     pkceMethod: 's256'
+  },
+  battlenet: {
+    clientId: BATTLENET_CLIENT_ID,
+    clientSecret: BATTLENET_CLIENT_SECRET,
+    callbackUrl: BATTLENET_CALLBACK_URL,
+    authorizationUrl: 'https://oauth.battle.net/authorize',
+    tokenUrl: 'https://oauth.battle.net/token',
+    userInfoUrl: 'https://oauth.battle.net/userinfo',
+    scope: 'openid',
+    basicAuth: true
+  },
+  osu: {
+    clientId: OSU_CLIENT_ID,
+    clientSecret: OSU_CLIENT_SECRET,
+    callbackUrl: OSU_CALLBACK_URL,
+    authorizationUrl: 'https://osu.ppy.sh/oauth/authorize',
+    tokenUrl: 'https://osu.ppy.sh/oauth/token',
+    userInfoUrl: 'https://osu.ppy.sh/api/v2/me',
+    scope: 'public identify'
+  },
+  strava: {
+    clientId: STRAVA_CLIENT_ID,
+    clientSecret: STRAVA_CLIENT_SECRET,
+    callbackUrl: STRAVA_CALLBACK_URL,
+    authorizationUrl: 'https://www.strava.com/oauth/authorize',
+    tokenUrl: 'https://www.strava.com/api/v3/oauth/token',
+    userInfoUrl: 'https://www.strava.com/api/v3/athlete',
+    scope: 'read',
+    authParams: { approval_prompt: 'auto' }
+  },
+  bitbucket: {
+    clientId: BITBUCKET_CLIENT_ID,
+    clientSecret: BITBUCKET_CLIENT_SECRET,
+    callbackUrl: BITBUCKET_CALLBACK_URL,
+    authorizationUrl: 'https://bitbucket.org/site/oauth2/authorize',
+    tokenUrl: 'https://bitbucket.org/site/oauth2/access_token',
+    userInfoUrl: 'https://api.bitbucket.org/2.0/user',
+    scope: 'account email',
+    basicAuth: true
+  },
+  patreon: {
+    clientId: PATREON_CLIENT_ID,
+    clientSecret: PATREON_CLIENT_SECRET,
+    callbackUrl: PATREON_CALLBACK_URL,
+    authorizationUrl: 'https://www.patreon.com/oauth2/authorize',
+    tokenUrl: 'https://www.patreon.com/api/oauth2/token',
+    userInfoUrl: 'https://www.patreon.com/api/oauth2/v2/identity?fields%5Buser%5D=full_name,image_url,email',
+    scope: 'identity identity[email]'
+  },
+  tiktok: {
+    clientId: TIKTOK_CLIENT_KEY,
+    clientSecret: TIKTOK_CLIENT_SECRET,
+    callbackUrl: TIKTOK_CALLBACK_URL,
+    authorizationUrl: 'https://www.tiktok.com/v2/auth/authorize/',
+    tokenUrl: 'https://open.tiktokapis.com/v2/oauth/token/',
+    userInfoUrl: 'https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name',
+    scope: 'user.info.basic',
+    authorizationClientIdParam: 'client_key',
+    tokenClientIdParam: 'client_key'
   }
 };
 
@@ -4893,6 +5047,12 @@ function publicIdentityUrl(identity) {
   if (provider === 'gog') return 'https://www.gog.com/account';
   if (provider === 'x' && id) return username ? `https://x.com/${encodeURIComponent(username.replace(/^@+/, ''))}` : `https://x.com/i/user/${encodeURIComponent(id)}`;
   if (provider === 'github') return username ? `https://github.com/${encodeURIComponent(username)}` : 'https://github.com/settings/profile';
+  if (provider === 'battlenet') return 'https://account.battle.net/';
+  if (provider === 'osu') return id ? `https://osu.ppy.sh/users/${encodeURIComponent(id)}` : 'https://osu.ppy.sh/';
+  if (provider === 'strava') return id ? `https://www.strava.com/athletes/${encodeURIComponent(id)}` : 'https://www.strava.com/dashboard';
+  if (provider === 'bitbucket') return username ? `https://bitbucket.org/${encodeURIComponent(username)}/` : 'https://bitbucket.org/account/settings/';
+  if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+  if (provider === 'tiktok') return 'https://www.tiktok.com/';
   if (provider === 'bsky') return username ? `https://bsky.app/profile/${encodeURIComponent(username.replace(/^@+/, ''))}` : 'https://bsky.app/';
   if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
   if (provider === 'lovense') return 'https://www.lovense.com/';
@@ -8414,7 +8574,15 @@ function normalizeChasterPublicProfile(value) {
   };
 }
 
-function normalizeChasterLock(lock, fallbackLockId) {
+function chasterPermissionAllows(source, role, resource, fallback) {
+  const grants = source?.permissions?.grants;
+  if (!Array.isArray(grants)) return fallback;
+  const grant = grants.find(item => item?.resource === resource);
+  const verbs = grant?.subjects?.[role];
+  return Array.isArray(verbs) && verbs.includes('edit');
+}
+
+function normalizeChasterLock(lock, fallbackLockId, forcedRole = null) {
   const source = lock?.lock || lock?.data || lock || {};
   const endsAt = chasterDateValue(source, [
     'endDate', 'endAt', 'endsAt', 'end_date', 'end_time',
@@ -8429,8 +8597,10 @@ function normalizeChasterLock(lock, fallbackLockId) {
   const elapsed = Boolean(endsAt && endsAt.getTime() <= Date.now());
   const inactive = explicitlyInactive;
   const active = explicitlyActive && !inactive;
-  const role = String(source.role || lock?.role || source.userRole || lock?.userRole || (source.isKeyholder || lock?.isKeyholder ? 'keyholder' : 'wearer')).slice(0, 40).toLowerCase();
+  const role = String(forcedRole || source.role || lock?.role || source.userRole || lock?.userRole || (source.isKeyholder || lock?.isKeyholder ? 'keyholder' : 'wearer')).slice(0, 40).toLowerCase();
   const connectedRole = ['wearer', 'keyholder', 'visitor'].includes(role) ? role : 'wearer';
+  const legacyCanAddTime = connectedRole === 'wearer' || connectedRole === 'keyholder';
+  const legacyCanControl = connectedRole === 'keyholder';
   return {
     id: String(source._id || source.id || fallbackLockId || ''),
     title: String(source.title || source.name || 'Chaster lock').slice(0, 120),
@@ -8443,9 +8613,10 @@ function normalizeChasterLock(lock, fallbackLockId) {
     wearerProfile: normalizeChasterPublicProfile(source.user || source.wearer),
     keyholderProfile: normalizeChasterPublicProfile(source.keyholder),
     isFrozen: Boolean(source.isFrozen || source.frozen || status === 'frozen'),
-    canAddTime: connectedRole === 'wearer' || connectedRole === 'keyholder',
-    canRemoveTime: connectedRole === 'keyholder',
-    canFreeze: connectedRole === 'keyholder',
+    canAddTime: chasterPermissionAllows(source, connectedRole, 'lock.time.add', legacyCanAddTime),
+    canRemoveTime: chasterPermissionAllows(source, connectedRole, 'lock.time.remove', legacyCanControl),
+    canFreeze: chasterPermissionAllows(source, connectedRole, 'lock.freeze', legacyCanControl),
+    canUnfreeze: chasterPermissionAllows(source, connectedRole, 'lock.unfreeze', legacyCanControl),
     indefinite: active && !endsAt,
     endsAt: endsAt?.toISOString() || null,
     remainingSeconds: endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 1000)) : null
@@ -8552,12 +8723,9 @@ async function fetchChasterLocks(accountId) {
   }
   const merged = new Map();
   for (const rawLock of [...personalRows, ...keyholderRows]) {
-    const lock = normalizeChasterLock(rawLock);
+    const isKeyholderLock = keyholderRows.includes(rawLock);
+    const lock = normalizeChasterLock(rawLock, null, isKeyholderLock ? 'keyholder' : null);
     if (!lock.id) continue;
-    if (keyholderRows.includes(rawLock)) lock.role = 'keyholder';
-    lock.canAddTime = lock.role === 'wearer' || lock.role === 'keyholder';
-    lock.canRemoveTime = lock.role === 'keyholder';
-    lock.canFreeze = lock.role === 'keyholder';
     merged.set(lock.id, lock);
   }
   const locks = [...merged.values()];
@@ -9366,7 +9534,7 @@ async function beginDirectOAuth(req, res, provider) {
   res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
 
   const url = new URL(config.authorizationUrl);
-  url.searchParams.set('client_id', config.clientId);
+  url.searchParams.set(config.authorizationClientIdParam || 'client_id', config.clientId);
   url.searchParams.set('redirect_uri', config.callbackUrl);
   url.searchParams.set('response_type', 'code');
   if (config.scope) url.searchParams.set('scope', config.scope);
@@ -9399,7 +9567,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
     body.delete('redirect_uri');
     body.delete('code_verifier');
   } else if (!config.basicAuth) {
-    body.set('client_id', config.clientId);
+    body.set(config.tokenClientIdParam || 'client_id', config.clientId);
     body.set('client_secret', config.clientSecret);
   }
   if (codeVerifier && config.provider !== 'vk') body.set('code_verifier', codeVerifier);
@@ -9462,7 +9630,12 @@ async function fetchOAuthUserInfo(config, tokenSet) {
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error_description || data.error || data.message || `OAuth profile HTTP ${response.status}`);
+  const providerError = typeof data.error === 'object'
+    ? data.error.message || data.error.code
+    : data.error;
+  if (!response.ok || (providerError && providerError !== 'ok' && providerError !== 0)) {
+    throw new Error(data.error_description || providerError || data.message || `OAuth profile HTTP ${response.status}`);
+  }
   return data;
 }
 
@@ -9489,6 +9662,12 @@ function providerDisplayName(provider) {
     soundcloud: 'SoundCloud',
     yandex: 'Yandex',
     vk: 'VK',
+    battlenet: 'Battle.net',
+    osu: 'osu!',
+    strava: 'Strava',
+    bitbucket: 'Bitbucket',
+    patreon: 'Patreon',
+    tiktok: 'TikTok',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -9499,18 +9678,25 @@ function providerDisplayName(provider) {
 function normalizeDirectOAuthProfile(provider, profile) {
   const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
-  const userPayload = profile?.user && typeof profile.user === 'object' ? profile.user : {};
-  const payload = { ...(profile || {}), ...nested, ...userPayload };
+  const userPayload = profile?.user && typeof profile.user === 'object'
+    ? profile.user
+    : nested?.user && typeof nested.user === 'object' ? nested.user : {};
+  const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
+  const payload = { ...(profile || {}), ...nested, ...attributes, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
+  const id = payload.sub || payload.id || payload.uuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
   if (!id) throw new Error('OAuth provider did not return a user id');
-  const username = payload.preferred_username
+  const username = (provider === 'bitbucket' ? payload.nickname : null)
+    || payload.preferred_username
     || payload.display_name
     || payload.username
+    || payload.nickname
+    || payload.battletag
     || payload.login
     || payload.name
     || payload.displayName
     || payload.display_name
+    || payload.full_name
     || [payload.first_name, payload.last_name].filter(Boolean).join(' ')
     || payload.email?.split('@')[0]
     || `${providerDisplayName(provider)} User`;
@@ -9520,6 +9706,10 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.avatar
     || payload.icon_img
     || payload.avatar_url
+    || payload.image_url
+    || payload.profile_medium
+    || (provider === 'strava' ? payload.profile : null)
+    || payload.links?.avatar?.href
     || payload.profile_image_url
     || payload.profile_picture
     || (provider === 'yandex' && payload.default_avatar_id
@@ -10251,6 +10441,18 @@ app.get('/auth/yandex', (req, res) => beginDirectOAuth(req, res, 'yandex'));
 app.get('/auth/yandex/callback', (req, res) => completeDirectOAuth(req, res, 'yandex'));
 app.get('/auth/vk', (req, res) => beginDirectOAuth(req, res, 'vk'));
 app.get('/auth/vk/callback', (req, res) => completeDirectOAuth(req, res, 'vk'));
+app.get('/auth/battlenet', (req, res) => beginDirectOAuth(req, res, 'battlenet'));
+app.get('/auth/battlenet/callback', (req, res) => completeDirectOAuth(req, res, 'battlenet'));
+app.get('/auth/osu', (req, res) => beginDirectOAuth(req, res, 'osu'));
+app.get('/auth/osu/callback', (req, res) => completeDirectOAuth(req, res, 'osu'));
+app.get('/auth/strava', (req, res) => beginDirectOAuth(req, res, 'strava'));
+app.get('/auth/strava/callback', (req, res) => completeDirectOAuth(req, res, 'strava'));
+app.get('/auth/bitbucket', (req, res) => beginDirectOAuth(req, res, 'bitbucket'));
+app.get('/auth/bitbucket/callback', (req, res) => completeDirectOAuth(req, res, 'bitbucket'));
+app.get('/auth/patreon', (req, res) => beginDirectOAuth(req, res, 'patreon'));
+app.get('/auth/patreon/callback', (req, res) => completeDirectOAuth(req, res, 'patreon'));
+app.get('/auth/tiktok', (req, res) => beginDirectOAuth(req, res, 'tiktok'));
+app.get('/auth/tiktok/callback', (req, res) => completeDirectOAuth(req, res, 'tiktok'));
 
 app.get('/api/me', requireUser, async (req, res) => {
   setNoStore(res);
@@ -10990,10 +11192,9 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
     if (!lock) return res.status(404).json({ error: 'The selected Chaster lock is no longer active or accessible.' });
     for (const action of actions) {
       if (action.name === 'add_time' && !lock.canAddTime) return res.status(403).json({ error: 'This Chaster account cannot add time to the selected lock.' });
-      if (action.name === 'remove_time' && !lock.canRemoveTime) return res.status(403).json({ error: 'Only the lock keyholder can apply relief by removing time.' });
-      if ((action.name === 'freeze' || action.name === 'unfreeze') && !lock.canFreeze) {
-        return res.status(403).json({ error: 'Only the lock keyholder can change its frozen state through the Chaster Public API.' });
-      }
+      if (action.name === 'remove_time' && !lock.canRemoveTime) return res.status(403).json({ error: 'This Chaster account does not have permission to remove time from the selected lock.' });
+      if (action.name === 'freeze' && !lock.canFreeze) return res.status(403).json({ error: 'This Chaster account does not have permission to freeze the selected lock.' });
+      if (action.name === 'unfreeze' && !lock.canUnfreeze) return res.status(403).json({ error: 'This Chaster account does not have permission to unfreeze the selected lock.' });
     }
 
     // Claim before contacting Chaster. Any uncertain network result becomes a
