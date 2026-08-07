@@ -132,6 +132,8 @@ async function run() {
   assert(healthBody.release?.branch === 'smoke-check', 'Readiness payload omitted the release branch');
   assert(healthBody.release?.commit === '0123456789ab', 'Readiness payload omitted the release commit');
   assert(healthBody.release?.capabilities?.typing === true && healthBody.release?.capabilities?.music === true, 'Readiness payload omitted release capabilities');
+  assert(healthBody.database_checks?.arcade_economy_schema?.state === 'failed', 'Readiness payload omitted the failed local schema check');
+  assert(healthBody.database_checks?.postgres_parameter_reuse?.state === 'pending', 'Readiness payload did not preserve the pending PostgreSQL query checks');
   assert(Array.isArray(healthBody.configuration?.oauth_callback_fallbacks) && healthBody.configuration.oauth_callback_fallbacks.includes('google'), 'Readiness payload omitted repaired OAuth callbacks');
 
   const embeddedApp = await fetch(`${baseUrl}/?embed=mmm`, {

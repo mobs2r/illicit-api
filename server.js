@@ -567,6 +567,8 @@ app.use('/api/game/send', strictGameLimiter);
 app.use('/api/game/deduct-coins', strictGameLimiter);
 
 let dbConnected = false;
+let arcadeEconomySchemaStatus = { state: 'pending', checkedAt: null };
+let postgresParameterReuseStatus = { state: 'pending', checks: [], checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
   ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
@@ -587,6 +589,7 @@ function scheduleDbReconnect() {
       dbConnected = true;
       dbReconnectAttempts = 0;
       console.log('Database connection recovered');
+      ensureArcadeEconomyTables();
     } catch (err) {
       console.error(`Database reconnect attempt ${dbReconnectAttempts} failed:`, err.message);
       scheduleDbReconnect();
@@ -1477,7 +1480,65 @@ async function ensureAuthSchemaReady() {
 
 ensureAuthSchemaReady().catch(() => {});
 
+async function verifyPostgresParameterReuseQueries() {
+  const checks = [
+    {
+      name: 'inventory grant floats',
+      sql: `SELECT $1::numeric AS wear_float,
+                   CASE WHEN $2::text = 'wear' AND $1::numeric >= 1
+                     THEN COALESCE($3::timestamptz, now()) ELSE NULL END AS broken_at`,
+      values: [1, 'wear', null]
+    },
+    {
+      name: 'inventory mastery gain',
+      sql: `SELECT $1::bigint AS mastery_delta,
+                   LEAST(100, 1 + FLOOR(SQRT(($2::bigint + $1::bigint) / 10.0)))::integer AS mastery_level`,
+      values: [4, 0]
+    },
+    {
+      name: 'inventory wear gain',
+      sql: `SELECT LEAST(1::numeric, $1::numeric + CASE
+                     WHEN $2::text = 'haunted_standard' THEN $3::numeric / 2
+                     ELSE $3::numeric
+                   END) AS wear_float,
+                   CASE WHEN LEAST(1::numeric, $1::numeric + CASE
+                     WHEN $2::text = 'haunted_standard' THEN $3::numeric / 2
+                     ELSE $3::numeric
+                   END) >= 1 THEN now() ELSE NULL END AS broken_at`,
+      values: [0.95, 'standard', 0.05]
+    },
+    {
+      name: 'clicker earnings credit',
+      sql: `SELECT $1::numeric + $2::numeric AS pending,
+                   $3::numeric + $2::numeric AS total_earned`,
+      values: [0, 12.345, 0]
+    }
+  ];
+  const passed = [];
+  try {
+    for (const check of checks) {
+      await pool.query(check.sql, check.values);
+      passed.push(check.name);
+    }
+    postgresParameterReuseStatus = {
+      state: 'passed',
+      checks: passed,
+      checkedAt: new Date().toISOString()
+    };
+    console.log(`PostgreSQL parameter checks ready: ${passed.join(', ')}`);
+  } catch (err) {
+    postgresParameterReuseStatus = {
+      state: 'failed',
+      checks: passed,
+      checkedAt: new Date().toISOString(),
+      code: err.code || null
+    };
+    throw err;
+  }
+}
+
 async function ensureArcadeEconomyTables() {
+  arcadeEconomySchemaStatus = { state: 'preparing', checkedAt: null };
   try {
     await pool.query(`
       CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
@@ -2536,8 +2597,15 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
+    await verifyPostgresParameterReuseQueries();
+    arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     console.log('Arcade economy tables ready');
   } catch (err) {
+    arcadeEconomySchemaStatus = {
+      state: 'failed',
+      checkedAt: new Date().toISOString(),
+      code: err.code || null
+    };
     console.error('Failed to prepare arcade economy tables:', err.message);
   }
 }
@@ -19353,9 +19421,14 @@ app.post('/api/private/create-item', requireApiKey, async (req, res) => {
 
 app.get('/health', (req, res) => {
   const authConfig = publicAuthConfigSnapshot();
+  const applicationReady = dbConnected
+    && accountIdSchemaRepairStatus.attempted
+    && accountIdSchemaRepairStatus.failed.length === 0
+    && arcadeEconomySchemaStatus.state === 'ready'
+    && postgresParameterReuseStatus.state === 'passed';
   setNoStore(res);
-  res.status(dbConnected ? 200 : 503).json({
-    status: dbConnected ? 'ok' : 'degraded',
+  res.status(applicationReady ? 200 : 503).json({
+    status: applicationReady ? 'ok' : 'degraded',
     db: dbConnected ? 'connected' : 'disconnected',
     websocket_clients: wss.clients.size,
     uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
@@ -19365,6 +19438,10 @@ app.get('/health', (req, res) => {
     account_id_schema_repair: {
       attempted: accountIdSchemaRepairStatus.attempted,
       failed_columns: accountIdSchemaRepairStatus.failed.length
+    },
+    database_checks: {
+      arcade_economy_schema: arcadeEconomySchemaStatus,
+      postgres_parameter_reuse: postgresParameterReuseStatus
     },
     release: {
       branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
