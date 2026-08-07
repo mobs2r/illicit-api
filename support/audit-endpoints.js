@@ -170,6 +170,19 @@ if (/\/api\/me\?token=/.test(index)) {
 if (/linkToken/.test(server) || /linkToken/.test(index)) {
   fail('OAuth account linking must use one-time tickets instead of login tokens in URLs');
 }
+if (/redirectWithParams\([^\n]+\{\s*token\b/.test(server)) {
+  fail('OAuth completion must not place session tokens in redirect URLs');
+}
+for (const marker of [
+  "resolveOAuthCallbackUrl('google'",
+  "resolveOAuthCallbackUrl('chaster'",
+  '{ signedIn: 1, steamId',
+  '{ signedIn: 1, accountId',
+  "params.get('signedIn')",
+  'await recoverApiSessionToken()'
+]) {
+  if (!server.includes(marker) && !index.includes(marker)) fail(`OAuth resilience marker is missing: ${marker}`);
+}
 if (!/app\.post\('\/api\/auth\/link-ticket', requireUser/.test(server) || !/consumeAuthLinkTicket/.test(server)) {
   fail('OAuth account linking must issue and consume authenticated one-time tickets');
 }
@@ -226,6 +239,10 @@ if (!/ADULT_AUTH_PROVIDER_NAMES/.test(publicAuthBlock) || !/delete snapshot\.pro
 }
 const authConfigRoute = sourceBlock("app.get('/api/auth/config'", "app.get('/api/ai-opinion/config'");
 if (!/publicAuthConfigSnapshot\(\)/.test(authConfigRoute)) fail('Public auth endpoint must use the SFW provider snapshot');
+const aiOpinionRoute = sourceBlock("app.post('/api/ai-opinion'", "app.post('/api/me/adult-session'");
+for (const marker of ['aiOpinionFailure(provider, error)', 'provider_billing_required', 'provider_request_rejected']) {
+  if (!server.includes(marker) && !aiOpinionRoute.includes(marker)) fail(`AI opinion diagnostics are missing: ${marker}`);
+}
 const accountRoute = sourceBlock("app.get('/api/me'", "app.post('/api/me/refresh-b1'");
 if (!/requestHasAdultAccess/.test(accountRoute) || !/\.\.\.\(hasAdultAccess \?/.test(accountRoute)) {
   fail('Account payload must omit adult connection fields without verified access');
@@ -277,7 +294,17 @@ for (const marker of [
 ]) {
   if (!typingRoutesBlock.includes(marker)) fail(`Typing arcade route contract is missing: ${marker}`);
 }
-for (const marker of ['id="typingPanel"', 'function startTypingRun', 'function handleTypingInput', 'function renderTypingHistory']) {
+for (const marker of [
+  'id="typingPanel"',
+  'id="typingCountdown"',
+  'id="typingFocusToggle"',
+  'data-typing-preset',
+  'function startTypingRun',
+  'function handleTypingInput',
+  'function typingRaceState',
+  'function drawTypingPaceChart',
+  'function renderTypingHistory'
+]) {
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
 }
 const publicProfileRoute = sourceBlock("app.get('/api/public/profile/:steamId'", "app.get('/api/public/weekly-leaderboard'");
@@ -387,6 +414,18 @@ if ((server.match(/favorite: false, protected: false/g) || []).length < 4) {
 }
 for (const marker of ['id="inventorySearch"', 'id="inventoryMaterials"', 'id="inventoryCollections"', 'id="reviewSalvageBtn"']) {
   if (!index.includes(marker)) fail(`Inventory UI is missing progressive-disclosure surface: ${marker}`);
+}
+for (const marker of [
+  'id="accountLoginUsername"',
+  'id="accountRecoveryEmail"',
+  'id="accountNewPassword"',
+  'id="saveAccountCredentialsBtn"',
+  'id="profileShowcaseInput"',
+  'id="adultConnectionsSection"',
+  'id="statusBalance"',
+  'id="lockedLaunchShareCode"'
+]) {
+  if (!index.includes(marker)) fail(`Account or integration control is not rendered: ${marker}`);
 }
 
 const serverCatalog = parseCatalog(contentBlock(
@@ -524,6 +563,13 @@ for (const reference of frontendApiReferences) {
   if (!hasRoute) fail(`Front-end API reference has no server route: ${reference}`);
 }
 
+const browserElementReferences = [...new Set(
+  [...index.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1])
+)];
+for (const id of browserElementReferences) {
+  if (!index.includes(`id="${id}"`)) fail(`Browser code references an element that is never rendered: #${id}`);
+}
+
 for (const marker of ['renderWebfishingProfilePanelLegacy', 'const steamGameIds =', 'const connectedGameIds =', 'const tournaments = new Map()']) {
   if (server.includes(marker) || index.includes(marker)) fail(`Dead launch surface returned: ${marker}`);
 }
@@ -554,6 +600,53 @@ if (!/crypto-js\/4\.2\.0\/crypto-js\.min\.js[\s\S]{0,300}integrity="sha512-[^"]+
 }
 for (const marker of ["object-src 'none'", "base-uri 'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com']) {
   if (!server.includes(marker)) fail(`HTTP CSP is missing directive/source: ${marker}`);
+}
+for (const marker of [
+  "app.post('/api/music/resolve'",
+  "app.get('/api/music/spotify/current'",
+  "app.get('/api/radio/stations'",
+  "app.put('/api/game/presence'",
+  'CREATE TABLE IF NOT EXISTS user_presence'
+]) {
+  if (!server.includes(marker)) fail(`Presence integration is missing: ${marker}`);
+}
+if (!startupSql.includes('CREATE TABLE IF NOT EXISTS user_presence')) {
+  fail('Bootstrap SQL is missing user_presence');
+}
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS external_api_connections',
+  'credential_cipher text',
+  'external_api_connections_provider_idx'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`External API connection schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+for (const marker of [
+  "app.get('/api/integrations/catalog'",
+  "app.get('/api/me/api-connections', requireUser",
+  "app.put('/api/me/api-connections/:provider', requireUser",
+  "app.post('/api/me/api-connections/:provider/refresh', requireUser",
+  "app.delete('/api/me/api-connections/:provider', requireUser",
+  'Authorization: `ApeKey ${apeKey}`',
+  'verifyMonkeytypeApeKey'
+]) {
+  if (!server.includes(marker)) fail(`External API connection contract is missing: ${marker}`);
+}
+for (const marker of [
+  'id="apiConnectionsSection"',
+  'function renderApiConnections',
+  'function saveApiConnection',
+  'id="typingExternalStats"',
+  'function publicApiConnectionsHtml'
+]) {
+  if (!index.includes(marker)) fail(`External API connection browser feature is missing: ${marker}`);
+}
+if (index.includes('syncChatEmotesBtn') || index.includes('?refresh=true')) {
+  fail('Manual Steam emote sync returned; emotes must refresh only during Steam authentication');
+}
+if (!server.includes('await refreshSteamLoginData(accountId, user.providerUserId)')) {
+  fail('Steam authentication no longer waits for the automatic emote/profile refresh');
 }
 
 function walk(directory) {

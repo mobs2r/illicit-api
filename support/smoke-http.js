@@ -14,6 +14,11 @@ const child = spawn(process.execPath, ['server.js'], {
     PORT: String(port),
     API_BASE_URL: baseUrl,
     FRONTEND_URL: baseUrl,
+    GOOGLE_CLIENT_ID: 'smoke-google-client',
+    GOOGLE_CLIENT_SECRET: 'smoke-google-secret',
+    GOOGLE_CALLBACK_URL: baseUrl,
+    RAILWAY_GIT_BRANCH: 'smoke-check',
+    RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
     DATABASE_URL: 'postgresql://invalid:invalid@127.0.0.1:1/invalid',
     SUPABASE_DB_URL: '',
@@ -60,8 +65,21 @@ async function run() {
   const allowedBody = await allowed.text();
   assert(allowed.status === 200, `Expected public auth config 200, received ${allowed.status}`);
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
+  const authConfig = JSON.parse(allowedBody);
+  assert(authConfig.providers?.google?.callbackUrl === `${baseUrl}/auth/google/callback`, 'OAuth callback fallback did not repair a homepage callback');
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
+
+  const integrationCatalogResponse = await fetch(`${baseUrl}/api/integrations/catalog`, {
+    headers: { Origin: 'https://allowed-smoke.example' }
+  });
+  const integrationCatalog = await integrationCatalogResponse.json();
+  assert(integrationCatalogResponse.status === 200, `Expected integration catalog 200, received ${integrationCatalogResponse.status}`);
+  const integrationIds = new Set((integrationCatalog.providers || []).map(provider => provider.id));
+  for (const provider of ['monkeytype', 'lastfm', 'listenbrainz', 'battlenet', 'riot', 'mastodon', 'plex', 'trakt', 'strava', 'anilist', 'homeassistant']) {
+    assert(integrationIds.has(provider), `Integration catalog omitted ${provider}`);
+  }
+  assert(!JSON.stringify(integrationCatalog).includes('credential_cipher'), 'Integration catalog exposed a credential field');
 
   const adultProofPreflight = await fetch(`${baseUrl}/api/chat/history`, {
     method: 'OPTIONS',
@@ -91,6 +109,8 @@ async function run() {
     { path: '/api/inventory/overview', init: {} },
     { path: '/api/inventory/salvage/quote', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instanceIds: [] }) } },
     { path: '/api/inventory/workshop/craft', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipeId: 'field-repair-kit' }) } },
+    { path: '/api/game/typing/start', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } },
+    { path: '/api/game/typing/stats', init: {} },
     { path: '/api/chasterstrike/dashboard', init: {} }
   ]) {
     const response = await fetch(`${baseUrl}${request.path}`, request.init);
@@ -107,6 +127,10 @@ async function run() {
   const healthBody = await health.json();
   assert(health.status === 503, `Expected disconnected readiness 503, received ${health.status}`);
   assert(healthBody.status === 'degraded' && healthBody.db === 'disconnected', 'Readiness payload did not report degraded database state');
+  assert(healthBody.release?.branch === 'smoke-check', 'Readiness payload omitted the release branch');
+  assert(healthBody.release?.commit === '0123456789ab', 'Readiness payload omitted the release commit');
+  assert(healthBody.release?.capabilities?.typing === true && healthBody.release?.capabilities?.music === true, 'Readiness payload omitted release capabilities');
+  assert(Array.isArray(healthBody.configuration?.oauth_callback_fallbacks) && healthBody.configuration.oauth_callback_fallbacks.includes('google'), 'Readiness payload omitted repaired OAuth callbacks');
 
   const embeddedApp = await fetch(`${baseUrl}/?embed=mmm`, {
     headers: { 'Accept-Encoding': 'gzip' }
@@ -122,7 +146,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration catalog, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

@@ -878,6 +878,54 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
   PRIMARY KEY (provider, account_id)
 );
 
+CREATE TABLE IF NOT EXISTS external_api_connections (
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider text NOT NULL,
+  username text,
+  base_url text,
+  credential_cipher text,
+  settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+  display_on_profile boolean NOT NULL DEFAULT true,
+  sync_status text NOT NULL DEFAULT 'saved',
+  last_verified_at timestamptz,
+  last_sync_error text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, provider)
+);
+
+CREATE INDEX IF NOT EXISTS external_api_connections_provider_idx
+  ON external_api_connections (provider, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_presence (
+  account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  game_provider text,
+  game_id text,
+  game_name text,
+  game_url text,
+  game_updated_at timestamptz,
+  music_provider text,
+  music_media_id text,
+  music_title text,
+  music_artist text,
+  music_album text,
+  music_artwork_url text,
+  music_external_url text,
+  music_embed_url text,
+  music_duration_ms integer,
+  music_position_ms integer,
+  music_is_playing boolean NOT NULL DEFAULT false,
+  radio_station_uuid text,
+  radio_station_name text,
+  radio_stream_url text,
+  radio_homepage_url text,
+  radio_favicon_url text,
+  music_updated_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence (game_updated_at DESC);
+CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence (music_updated_at DESC);
+
 CREATE TABLE IF NOT EXISTS locked_launch_configs (
   account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   game_id text NOT NULL,

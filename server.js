@@ -231,6 +231,13 @@ const {
   GITHUB_CALLBACK,
   GITHUB_REDIRECT_URI,
   GITHUB_CALLBACK_URL: GITHUB_CALLBACK_URL_ENV,
+  SPOTIFY_CLIENT_ID,
+  SPOTIFY_CLIENT_SECRET,
+  SPOTIFY_CALLBACK_URL: SPOTIFY_CALLBACK_URL_ENV,
+  SOUNDCLOUD_CLIENT_ID,
+  SOUNDCLOUD_CLIENT_SECRET,
+  SOUNDCLOUD_CALLBACK_URL: SOUNDCLOUD_CALLBACK_URL_ENV,
+  RADIO_BROWSER_API_BASE_URL,
   BSKY_CLIENT_ID,
   BSKY_CLIENT_SECRET,
   BSKY_CALLBACK,
@@ -310,11 +317,33 @@ const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
 const XAI_OPINION_API_KEY = XAI_API_KEY || GROK_API_KEY || '';
 const XAI_OPINION_MODEL = XAI_MODEL || GROK_MODEL || 'grok-4.5';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
-const STEAM_CALLBACK_URL = STEAM_CALLBACK_URL_ENV || `${API_ORIGIN}/auth/steam/callback`;
+
+const oauthCallbackConfigurationWarnings = [];
+function resolveOAuthCallbackUrl(provider, ...candidates) {
+  const expectedPath = `/auth/${provider}/callback`;
+  const fallback = `${API_ORIGIN}${expectedPath}`;
+  const configured = candidates.map(value => String(value || '').trim()).find(Boolean);
+  if (!configured) return fallback;
+  try {
+    const parsed = new URL(configured);
+    const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
+    if (['http:', 'https:'].includes(parsed.protocol) && pathname === expectedPath) {
+      parsed.hash = '';
+      return parsed.toString();
+    }
+  } catch (err) {
+    // The warning below is intentionally provider-only so configuration secrets never enter logs or health output.
+  }
+  oauthCallbackConfigurationWarnings.push(provider);
+  console.warn(`${provider} OAuth callback is not a callback route; using ${fallback}.`);
+  return fallback;
+}
+
+const STEAM_CALLBACK_URL = resolveOAuthCallbackUrl('steam', STEAM_CALLBACK_URL_ENV);
 const STEAM_REALM = (STEAM_REALM_ENV || API_ORIGIN).replace(/\/?$/, '/');
-const GOOGLE_CALLBACK_URL = GOOGLE_CALLBACK_URL_ENV || GOOGLE_CALLBACK || GOOGLE_REDIRECT_URI || `${API_ORIGIN}/auth/google/callback`;
-const DISCORD_CALLBACK_URL = DISCORD_CALLBACK_URL_ENV || DISCORD_CALLBACK || DISCORD_REDIRECT_URI || `${API_ORIGIN}/auth/discord/callback`;
-const CHASTER_CALLBACK_URL = CHASTER_CALLBACK_URL_ENV || CHASTER_CALLBACK || CHASTER_REDIRECT_URI || `${API_ORIGIN}/auth/chaster/callback`;
+const GOOGLE_CALLBACK_URL = resolveOAuthCallbackUrl('google', GOOGLE_CALLBACK_URL_ENV, GOOGLE_CALLBACK, GOOGLE_REDIRECT_URI);
+const DISCORD_CALLBACK_URL = resolveOAuthCallbackUrl('discord', DISCORD_CALLBACK_URL_ENV, DISCORD_CALLBACK, DISCORD_REDIRECT_URI);
+const CHASTER_CALLBACK_URL = resolveOAuthCallbackUrl('chaster', CHASTER_CALLBACK_URL_ENV, CHASTER_CALLBACK, CHASTER_REDIRECT_URI);
 const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').replace(/\/+$/, '');
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
@@ -322,20 +351,24 @@ const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 160 * 1024 * 1024)
 );
 let activeCs2DemoParsers = 0;
-const REDDIT_CALLBACK_URL = REDDIT_CALLBACK_URL_ENV || REDDIT_CALLBACK || REDDIT_REDIRECT_URI || `${API_ORIGIN}/auth/reddit/callback`;
-const TWITCH_CALLBACK_URL = TWITCH_CALLBACK_URL_ENV || TWITCH_CALLBACK || TWITCH_REDIRECT_URI || `${API_ORIGIN}/auth/twitch/callback`;
-const KICK_CALLBACK_URL = KICK_CALLBACK_URL_ENV || KICK_CALLBACK || KICK_REDIRECT_URI || `${API_ORIGIN}/auth/kick/callback`;
-const XBOX_CALLBACK_URL = XBOX_CALLBACK_URL_ENV || XBOX_CALLBACK || XBOX_REDIRECT_URI || `${API_ORIGIN}/auth/xbox/callback`;
-const EPIC_CALLBACK_URL = EPIC_CALLBACK_URL_ENV || EPIC_CALLBACK || EPIC_REDIRECT_URI || `${API_ORIGIN}/auth/epic/callback`;
-const ROBLOX_CALLBACK_URL = ROBLOX_CALLBACK_URL_ENV || ROBLOX_CALLBACK || ROBLOX_REDIRECT_URI || `${API_ORIGIN}/auth/roblox/callback`;
-const FACEBOOK_CALLBACK_URL = FACEBOOK_CALLBACK_URL_ENV || FACEBOOK_CALLBACK || FACEBOOK_REDIRECT_URI || `${API_ORIGIN}/auth/facebook/callback`;
-const GOG_CALLBACK_URL = GOG_CALLBACK_URL_ENV || GOG_CALLBACK || GOG_REDIRECT_URI || `${API_ORIGIN}/auth/gog/callback`;
+const REDDIT_CALLBACK_URL = resolveOAuthCallbackUrl('reddit', REDDIT_CALLBACK_URL_ENV, REDDIT_CALLBACK, REDDIT_REDIRECT_URI);
+const TWITCH_CALLBACK_URL = resolveOAuthCallbackUrl('twitch', TWITCH_CALLBACK_URL_ENV, TWITCH_CALLBACK, TWITCH_REDIRECT_URI);
+const KICK_CALLBACK_URL = resolveOAuthCallbackUrl('kick', KICK_CALLBACK_URL_ENV, KICK_CALLBACK, KICK_REDIRECT_URI);
+const XBOX_CALLBACK_URL = resolveOAuthCallbackUrl('xbox', XBOX_CALLBACK_URL_ENV, XBOX_CALLBACK, XBOX_REDIRECT_URI);
+const EPIC_CALLBACK_URL = resolveOAuthCallbackUrl('epic', EPIC_CALLBACK_URL_ENV, EPIC_CALLBACK, EPIC_REDIRECT_URI);
+const ROBLOX_CALLBACK_URL = resolveOAuthCallbackUrl('roblox', ROBLOX_CALLBACK_URL_ENV, ROBLOX_CALLBACK, ROBLOX_REDIRECT_URI);
+const FACEBOOK_CALLBACK_URL = resolveOAuthCallbackUrl('facebook', FACEBOOK_CALLBACK_URL_ENV, FACEBOOK_CALLBACK, FACEBOOK_REDIRECT_URI);
+const GOG_CALLBACK_URL = resolveOAuthCallbackUrl('gog', GOG_CALLBACK_URL_ENV, GOG_CALLBACK, GOG_REDIRECT_URI);
 const GOG_AUTHORIZATION_ENDPOINT = String(GOG_AUTHORIZATION_URL || '').trim();
 const GOG_TOKEN_ENDPOINT = String(GOG_TOKEN_URL || '').trim();
 const GOG_USERINFO_ENDPOINT = String(GOG_USERINFO_URL || '').trim();
-const X_CALLBACK_URL = X_CALLBACK_URL_ENV || X_CALLBACK || X_REDIRECT_URI || `${API_ORIGIN}/auth/x/callback`;
-const GITHUB_CALLBACK_URL = GITHUB_CALLBACK_URL_ENV || GITHUB_CALLBACK || GITHUB_REDIRECT_URI || `${API_ORIGIN}/auth/github/callback`;
-const BSKY_CALLBACK_URL = BSKY_CALLBACK_URL_ENV || BSKY_CALLBACK || BSKY_REDIRECT_URI || `${API_ORIGIN}/auth/bsky/callback`;
+const X_CALLBACK_URL = resolveOAuthCallbackUrl('x', X_CALLBACK_URL_ENV, X_CALLBACK, X_REDIRECT_URI);
+const GITHUB_CALLBACK_URL = resolveOAuthCallbackUrl('github', GITHUB_CALLBACK_URL_ENV, GITHUB_CALLBACK, GITHUB_REDIRECT_URI);
+const SPOTIFY_CALLBACK_URL = resolveOAuthCallbackUrl('spotify', SPOTIFY_CALLBACK_URL_ENV);
+const SOUNDCLOUD_CALLBACK_URL = resolveOAuthCallbackUrl('soundcloud', SOUNDCLOUD_CALLBACK_URL_ENV);
+const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
+const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
+const BSKY_CALLBACK_URL = resolveOAuthCallbackUrl('bsky', BSKY_CALLBACK_URL_ENV, BSKY_CALLBACK, BSKY_REDIRECT_URI);
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -442,6 +475,8 @@ app.use((req, res, next) => {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
+    "media-src 'self' blob: https:",
+    "frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -725,6 +760,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['auth_identities', 'account_id'],
   ['web_sessions', 'steam_id'],
   ['oauth_tokens', 'account_id'],
+  ['external_api_connections', 'account_id'],
   ['user_settings', 'steam_id'],
   ['user_inventory', 'steam_id'],
   ['user_loadout', 'steam_id'],
@@ -1034,6 +1070,51 @@ async function prepareAuthSchema() {
       updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (provider, account_id)
     );
+    CREATE TABLE IF NOT EXISTS external_api_connections (
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      username text,
+      base_url text,
+      credential_cipher text,
+      settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+      display_on_profile boolean NOT NULL DEFAULT true,
+      sync_status text NOT NULL DEFAULT 'saved',
+      last_verified_at timestamptz,
+      last_sync_error text,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (account_id, provider)
+    );
+    CREATE INDEX IF NOT EXISTS external_api_connections_provider_idx
+      ON external_api_connections(provider, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS user_presence (
+      account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+      game_provider text,
+      game_id text,
+      game_name text,
+      game_url text,
+      game_updated_at timestamptz,
+      music_provider text,
+      music_media_id text,
+      music_title text,
+      music_artist text,
+      music_album text,
+      music_artwork_url text,
+      music_external_url text,
+      music_embed_url text,
+      music_duration_ms integer,
+      music_position_ms integer,
+      music_is_playing boolean NOT NULL DEFAULT false,
+      radio_station_uuid text,
+      radio_station_name text,
+      radio_stream_url text,
+      radio_homepage_url text,
+      radio_favicon_url text,
+      music_updated_at timestamptz,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
+    CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
     CREATE TABLE IF NOT EXISTS locked_launch_configs (
       account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
       game_id text NOT NULL,
@@ -1556,6 +1637,51 @@ async function ensureArcadeEconomyTables() {
         updated_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (provider, account_id)
       );
+      CREATE TABLE IF NOT EXISTS external_api_connections (
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        provider text NOT NULL,
+        username text,
+        base_url text,
+        credential_cipher text,
+        settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+        display_on_profile boolean NOT NULL DEFAULT true,
+        sync_status text NOT NULL DEFAULT 'saved',
+        last_verified_at timestamptz,
+        last_sync_error text,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (account_id, provider)
+      );
+      CREATE INDEX IF NOT EXISTS external_api_connections_provider_idx
+        ON external_api_connections(provider, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS user_presence (
+        account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+        game_provider text,
+        game_id text,
+        game_name text,
+        game_url text,
+        game_updated_at timestamptz,
+        music_provider text,
+        music_media_id text,
+        music_title text,
+        music_artist text,
+        music_album text,
+        music_artwork_url text,
+        music_external_url text,
+        music_embed_url text,
+        music_duration_ms integer,
+        music_position_ms integer,
+        music_is_playing boolean NOT NULL DEFAULT false,
+        radio_station_uuid text,
+        radio_station_name text,
+        radio_stream_url text,
+        radio_homepage_url text,
+        radio_favicon_url text,
+        music_updated_at timestamptz,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
+      CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
       CREATE TABLE IF NOT EXISTS locked_launch_configs (
         account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
         game_id text NOT NULL,
@@ -2420,9 +2546,10 @@ const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'local'
+  'twitch', 'kick', 'spotify', 'soundcloud', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
+const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud']);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
   e621: 'e621_display_on_profile',
@@ -2614,6 +2741,18 @@ function authConfigSnapshot() {
       { name: 'GITHUB_OAUTH_CLIENT_SECRET', value: GITHUB_OAUTH_CLIENT_SECRET }
     ]
   );
+  const spotifyMissing = oauthMissing(
+    'SPOTIFY_CLIENT_ID',
+    'SPOTIFY_CLIENT_SECRET',
+    [{ name: 'SPOTIFY_CLIENT_ID', value: SPOTIFY_CLIENT_ID }],
+    [{ name: 'SPOTIFY_CLIENT_SECRET', value: SPOTIFY_CLIENT_SECRET }]
+  );
+  const soundcloudMissing = oauthMissing(
+    'SOUNDCLOUD_CLIENT_ID',
+    'SOUNDCLOUD_CLIENT_SECRET',
+    [{ name: 'SOUNDCLOUD_CLIENT_ID', value: SOUNDCLOUD_CLIENT_ID }],
+    [{ name: 'SOUNDCLOUD_CLIENT_SECRET', value: SOUNDCLOUD_CLIENT_SECRET }]
+  );
   const bskyMissing = oauthMissing(
     'BSKY_CLIENT_ID',
     'BSKY_CLIENT_SECRET',
@@ -2723,6 +2862,19 @@ function authConfigSnapshot() {
         scope: 'read:user user:email',
         missing: githubMissing
       },
+      spotify: {
+        enabled: spotifyMissing.length === 0,
+        callbackUrl: SPOTIFY_CALLBACK_URL,
+        scope: 'user-read-private user-read-email user-read-currently-playing user-read-playback-state',
+        linkOnly: true,
+        missing: spotifyMissing
+      },
+      soundcloud: {
+        enabled: soundcloudMissing.length === 0,
+        callbackUrl: SOUNDCLOUD_CALLBACK_URL,
+        linkOnly: true,
+        missing: soundcloudMissing
+      },
       bsky: {
         enabled: false,
         callbackUrl: BSKY_CALLBACK_URL,
@@ -2748,6 +2900,527 @@ function publicAuthConfigSnapshot() {
   const snapshot = authConfigSnapshot();
   for (const provider of ADULT_AUTH_PROVIDER_NAMES) delete snapshot.providers[provider];
   return snapshot;
+}
+
+const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
+  monkeytype: {
+    label: 'Monkeytype',
+    category: 'Typing',
+    method: 'ape_key',
+    credentialLabel: 'ApeKey',
+    userConfigurable: true,
+    optionalUsername: true,
+    verify: 'monkeytype',
+    profileUrl: username => `https://monkeytype.com/profile/${encodeURIComponent(username)}`,
+    docsUrl: 'https://api.monkeytype.com/docs/',
+    summary: 'Imports completed tests, time typing, streak, and a 60-second personal best.'
+  },
+  lastfm: {
+    label: 'Last.fm',
+    category: 'Music',
+    method: 'app_oauth',
+    appEnv: ['LASTFM_API_KEY', 'LASTFM_SHARED_SECRET'],
+    credentialLabel: 'User session key',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://www.last.fm/user/${encodeURIComponent(username)}`,
+    docsUrl: 'https://www.last.fm/api',
+    summary: 'Scrobbles and recent listening; full write access needs a Last.fm app session.'
+  },
+  listenbrainz: {
+    label: 'ListenBrainz',
+    category: 'Music',
+    method: 'user_token',
+    credentialLabel: 'User token',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://listenbrainz.org/user/${encodeURIComponent(username)}/`,
+    docsUrl: 'https://listenbrainz.readthedocs.io/',
+    summary: 'Open listening history and now-playing data.'
+  },
+  yandexmusic: {
+    label: 'Yandex Music',
+    category: 'Music',
+    method: 'unofficial_token',
+    credentialLabel: 'Personal token',
+    needsUsername: true,
+    userConfigurable: true,
+    docsUrl: 'https://music.yandex.com/',
+    summary: 'Stored as an experimental personal connection; no official public OAuth is advertised.'
+  },
+  youtube: {
+    label: 'YouTube / YouTube Music',
+    category: 'Music',
+    method: 'app_oauth',
+    appEnv: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'YOUTUBE_API_KEY'],
+    docsUrl: 'https://developers.google.com/youtube/v3',
+    summary: 'YouTube account activity through Google OAuth and the YouTube Data API.'
+  },
+  spotify: {
+    label: 'Spotify',
+    category: 'Music',
+    method: 'oauth',
+    appEnv: ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET'],
+    connectProvider: 'spotify',
+    docsUrl: 'https://developer.spotify.com/documentation/web-api',
+    summary: 'Currently-playing presence through the existing linked-account flow.'
+  },
+  soundcloud: {
+    label: 'SoundCloud',
+    category: 'Music',
+    method: 'oauth',
+    appEnv: ['SOUNDCLOUD_CLIENT_ID', 'SOUNDCLOUD_CLIENT_SECRET'],
+    connectProvider: 'soundcloud',
+    docsUrl: 'https://developers.soundcloud.com/docs/api/guide',
+    summary: 'Profile and playback embeds through the existing linked-account flow.'
+  },
+  radiobrowser: {
+    label: 'Radio Browser',
+    category: 'Music',
+    method: 'public_api',
+    appEnv: ['RADIO_BROWSER_API_BASE_URL'],
+    defaultConfigured: true,
+    docsUrl: 'https://api.radio-browser.info/',
+    summary: 'Community-maintained local and worldwide internet-radio directory.'
+  },
+  battlenet: {
+    label: 'Battle.net',
+    category: 'Games',
+    method: 'app_oauth',
+    appEnv: ['BATTLENET_CLIENT_ID', 'BATTLENET_CLIENT_SECRET', 'BATTLENET_CALLBACK_URL'],
+    docsUrl: 'https://develop.battle.net/documentation/guides/using-oauth',
+    summary: 'Battle.net profile and supported Blizzard game data.'
+  },
+  riot: {
+    label: 'Riot Games',
+    category: 'Games',
+    method: 'partner_api',
+    appEnv: ['RIOT_API_KEY'],
+    needsUsername: true,
+    userConfigurable: true,
+    docsUrl: 'https://developer.riotgames.com/',
+    summary: 'Riot ID can be saved now; production RSO access is approval-gated.'
+  },
+  playstation: {
+    label: 'PlayStation Network',
+    category: 'Games',
+    method: 'partner_gated',
+    needsUsername: true,
+    userConfigurable: true,
+    docsUrl: 'https://partners.playstation.net/',
+    summary: 'Manual profile only until Sony grants partner API access.'
+  },
+  nintendo: {
+    label: 'Nintendo',
+    category: 'Games',
+    method: 'unavailable',
+    needsUsername: true,
+    userConfigurable: true,
+    docsUrl: 'https://developer.nintendo.com/',
+    summary: 'Manual profile only; no public consumer account API is advertised.'
+  },
+  osu: {
+    label: 'osu!',
+    category: 'Games',
+    method: 'app_oauth',
+    appEnv: ['OSU_CLIENT_ID', 'OSU_CLIENT_SECRET', 'OSU_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://osu.ppy.sh/users/${encodeURIComponent(username)}`,
+    docsUrl: 'https://osu.ppy.sh/docs/index.html',
+    summary: 'Public player profile now, OAuth-backed scores when the app is configured.'
+  },
+  chesscom: {
+    label: 'Chess.com',
+    category: 'Games',
+    method: 'public_username',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://www.chess.com/member/${encodeURIComponent(username)}`,
+    docsUrl: 'https://www.chess.com/news/view/published-data-api',
+    summary: 'Public ratings and recent game activity.'
+  },
+  lichess: {
+    label: 'Lichess',
+    category: 'Games',
+    method: 'user_token',
+    credentialLabel: 'Personal API token',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://lichess.org/@/${encodeURIComponent(username)}`,
+    docsUrl: 'https://lichess.org/api',
+    summary: 'Ratings and game activity; a token is optional for private data.'
+  },
+  strava: {
+    label: 'Strava',
+    category: 'Activity',
+    method: 'app_oauth',
+    appEnv: ['STRAVA_CLIENT_ID', 'STRAVA_CLIENT_SECRET', 'STRAVA_CALLBACK_URL'],
+    docsUrl: 'https://developers.strava.com/docs/',
+    summary: 'Fitness activity through a separately configured Strava OAuth app.'
+  },
+  trakt: {
+    label: 'Trakt',
+    category: 'Activity',
+    method: 'app_oauth',
+    appEnv: ['TRAKT_CLIENT_ID', 'TRAKT_CLIENT_SECRET', 'TRAKT_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://trakt.tv/users/${encodeURIComponent(username)}`,
+    docsUrl: 'https://trakt.docs.apiary.io/',
+    summary: 'TV and movie watching history.'
+  },
+  letterboxd: {
+    label: 'Letterboxd',
+    category: 'Activity',
+    method: 'partner_gated',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://letterboxd.com/${encodeURIComponent(username)}/`,
+    docsUrl: 'https://letterboxd.com/api-beta/',
+    summary: 'Manual public profile until API access is approved.'
+  },
+  duolingo: {
+    label: 'Duolingo',
+    category: 'Activity',
+    method: 'unofficial_public',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://www.duolingo.com/profile/${encodeURIComponent(username)}`,
+    docsUrl: 'https://www.duolingo.com/',
+    summary: 'Manual public profile; no unsupported private endpoint is called.'
+  },
+  anilist: {
+    label: 'AniList',
+    category: 'Activity',
+    method: 'app_oauth',
+    appEnv: ['ANILIST_CLIENT_ID', 'ANILIST_CLIENT_SECRET', 'ANILIST_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://anilist.co/user/${encodeURIComponent(username)}/`,
+    docsUrl: 'https://docs.anilist.co/',
+    summary: 'Anime and manga activity through AniList GraphQL.'
+  },
+  myanimelist: {
+    label: 'MyAnimeList',
+    category: 'Activity',
+    method: 'app_oauth',
+    appEnv: ['MYANIMELIST_CLIENT_ID', 'MYANIMELIST_CLIENT_SECRET', 'MYANIMELIST_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://myanimelist.net/profile/${encodeURIComponent(username)}`,
+    docsUrl: 'https://myanimelist.net/apiconfig/references/api/v2',
+    summary: 'Anime and manga activity after configuring a MAL OAuth client.'
+  },
+  githubactivity: {
+    label: 'GitHub Activity',
+    category: 'Developer',
+    method: 'oauth',
+    appEnv: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
+    connectProvider: 'github',
+    docsUrl: 'https://docs.github.com/en/rest',
+    summary: 'Public developer activity through the existing GitHub connection.'
+  },
+  gitlab: {
+    label: 'GitLab',
+    category: 'Developer',
+    method: 'user_token',
+    credentialLabel: 'Personal access token',
+    needsUsername: true,
+    needsBaseUrl: true,
+    defaultBaseUrl: 'https://gitlab.com',
+    userConfigurable: true,
+    docsUrl: 'https://docs.gitlab.com/api/',
+    summary: 'GitLab.com or self-managed profile and contribution activity.'
+  },
+  bitbucket: {
+    label: 'Bitbucket',
+    category: 'Developer',
+    method: 'app_oauth',
+    appEnv: ['BITBUCKET_CLIENT_ID', 'BITBUCKET_CLIENT_SECRET', 'BITBUCKET_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://bitbucket.org/${encodeURIComponent(username)}/`,
+    docsUrl: 'https://developer.atlassian.com/cloud/bitbucket/rest/',
+    summary: 'Bitbucket profile now, OAuth-backed activity when configured.'
+  },
+  bluesky: {
+    label: 'Bluesky',
+    category: 'Social',
+    method: 'oauth_pending',
+    appEnv: ['BSKY_CLIENT_ID', 'BSKY_CLIENT_SECRET', 'BSKY_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://bsky.app/profile/${encodeURIComponent(username)}`,
+    docsUrl: 'https://docs.bsky.app/docs/advanced-guides/oauth-client',
+    summary: 'Profile can be saved now; the existing placeholder OAuth flow remains disabled.'
+  },
+  mastodon: {
+    label: 'Mastodon',
+    category: 'Social',
+    method: 'user_token',
+    credentialLabel: 'Access token',
+    needsUsername: true,
+    needsBaseUrl: true,
+    userConfigurable: true,
+    docsUrl: 'https://docs.joinmastodon.org/api/',
+    summary: 'Per-instance profile connection.'
+  },
+  tumblr: {
+    label: 'Tumblr',
+    category: 'Social',
+    method: 'app_oauth',
+    appEnv: ['TUMBLR_CONSUMER_KEY', 'TUMBLR_CONSUMER_SECRET', 'TUMBLR_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://${encodeURIComponent(username)}.tumblr.com/`,
+    docsUrl: 'https://www.tumblr.com/docs/en/api/v2',
+    summary: 'Tumblr profile now, API activity when the app is configured.'
+  },
+  tiktok: {
+    label: 'TikTok',
+    category: 'Social',
+    method: 'app_oauth',
+    appEnv: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://www.tiktok.com/@${encodeURIComponent(username.replace(/^@/, ''))}`,
+    docsUrl: 'https://developers.tiktok.com/doc/login-kit-web/',
+    summary: 'Public profile now, Login Kit connection when approved and configured.'
+  },
+  patreon: {
+    label: 'Patreon',
+    category: 'Creator',
+    method: 'app_oauth',
+    appEnv: ['PATREON_CLIENT_ID', 'PATREON_CLIENT_SECRET', 'PATREON_CALLBACK_URL'],
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://www.patreon.com/${encodeURIComponent(username)}`,
+    docsUrl: 'https://docs.patreon.com/',
+    summary: 'Creator profile and membership data after Patreon OAuth setup.'
+  },
+  kofi: {
+    label: 'Ko-fi',
+    category: 'Creator',
+    method: 'webhook_token',
+    credentialLabel: 'Webhook verification token',
+    needsUsername: true,
+    userConfigurable: true,
+    profileUrl: username => `https://ko-fi.com/${encodeURIComponent(username)}`,
+    docsUrl: 'https://ko-fi.com/manage/webhooks',
+    summary: 'Creator profile and webhook verification setting.'
+  },
+  plex: {
+    label: 'Plex',
+    category: 'Self-hosted',
+    method: 'user_token',
+    credentialLabel: 'Plex token',
+    needsUsername: true,
+    needsBaseUrl: true,
+    userConfigurable: true,
+    defaultDisplayOnProfile: false,
+    docsUrl: 'https://www.plex.tv/',
+    summary: 'Personal media presence from a server you control.'
+  },
+  jellyfin: {
+    label: 'Jellyfin',
+    category: 'Self-hosted',
+    method: 'user_token',
+    credentialLabel: 'API key',
+    needsUsername: true,
+    needsBaseUrl: true,
+    userConfigurable: true,
+    defaultDisplayOnProfile: false,
+    docsUrl: 'https://api.jellyfin.org/',
+    summary: 'Personal media presence from a Jellyfin server.'
+  },
+  navidrome: {
+    label: 'Navidrome',
+    category: 'Self-hosted',
+    method: 'user_token',
+    credentialLabel: 'Subsonic token',
+    needsUsername: true,
+    needsBaseUrl: true,
+    userConfigurable: true,
+    defaultDisplayOnProfile: false,
+    docsUrl: 'https://www.navidrome.org/docs/developers/subsonic-api/',
+    summary: 'Self-hosted music profile and playback presence.'
+  },
+  openweather: {
+    label: 'Weather',
+    category: 'Utility',
+    method: 'app_api_key',
+    appEnv: ['OPENWEATHER_API_KEY'],
+    userConfigurable: true,
+    settingsFields: ['location'],
+    docsUrl: 'https://openweathermap.org/api',
+    summary: 'Optional profile weather using a shared Railway API key and a user-selected location.'
+  },
+  homeassistant: {
+    label: 'Home Assistant',
+    category: 'Utility',
+    method: 'user_token',
+    credentialLabel: 'Long-lived access token',
+    needsBaseUrl: true,
+    userConfigurable: true,
+    defaultDisplayOnProfile: false,
+    settingsFields: ['entityId'],
+    docsUrl: 'https://developers.home-assistant.io/docs/api/rest/',
+    summary: 'Opt-in smart-home presence from a Home Assistant instance.'
+  }
+});
+
+function externalApiProvider(provider) {
+  const normalized = String(provider || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return EXTERNAL_API_CONNECTION_CATALOG[normalized] ? normalized : null;
+}
+
+function externalAppSettingStatus(config) {
+  const names = Array.isArray(config.appEnv) ? config.appEnv : [];
+  const missing = names.filter(name => !String(process.env[name] || '').trim());
+  const usesDefault = config.defaultConfigured === true;
+  return {
+    configured: usesDefault || (names.length > 0 && missing.length === 0),
+    missing: usesDefault ? [] : missing
+  };
+}
+
+function publicExternalApiCatalog() {
+  return Object.entries(EXTERNAL_API_CONNECTION_CATALOG).map(([id, config]) => ({
+    id,
+    label: config.label,
+    category: config.category,
+    method: config.method,
+    credentialLabel: config.credentialLabel || null,
+    userConfigurable: config.userConfigurable === true,
+    needsUsername: config.needsUsername === true,
+    optionalUsername: config.optionalUsername === true,
+    needsBaseUrl: config.needsBaseUrl === true,
+    defaultBaseUrl: config.defaultBaseUrl || null,
+    settingsFields: config.settingsFields || [],
+    defaultDisplayOnProfile: config.defaultDisplayOnProfile !== false,
+    connectProvider: config.connectProvider || null,
+    docsUrl: config.docsUrl || null,
+    summary: config.summary,
+    app: externalAppSettingStatus(config)
+  }));
+}
+
+function sanitizeExternalApiUsername(value) {
+  return String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 160);
+}
+
+function sanitizeExternalApiBaseUrl(value, fallback = '') {
+  const raw = String(value || fallback || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && url.protocol === 'http:')) return '';
+    url.username = '';
+    url.password = '';
+    url.hash = '';
+    return url.toString().replace(/\/+$/, '');
+  } catch (err) {
+    return '';
+  }
+}
+
+function sanitizeExternalApiSettings(value, allowedFields = []) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const output = {};
+  for (const key of allowedFields) {
+    const raw = value[key];
+    if (typeof raw === 'boolean') output[key] = raw;
+    else if (Number.isFinite(raw)) output[key] = Math.max(-1000000, Math.min(1000000, raw));
+    else if (typeof raw === 'string') output[key] = raw.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 240);
+  }
+  return output;
+}
+
+function externalApiProfileUrl(provider, username, baseUrl = '') {
+  const config = EXTERNAL_API_CONNECTION_CATALOG[provider];
+  if (!config || !username) return null;
+  if (typeof config.profileUrl === 'function') return config.profileUrl(username);
+  if (provider === 'gitlab' && baseUrl) return `${baseUrl}/${encodeURIComponent(username)}`;
+  if (provider === 'mastodon' && baseUrl) return `${baseUrl}/@${encodeURIComponent(username.replace(/^@/, '').split('@')[0])}`;
+  return null;
+}
+
+function publicExternalConnectionRow(row, { includePrivate = true } = {}) {
+  const provider = externalApiProvider(row?.provider);
+  if (!provider) return null;
+  const config = EXTERNAL_API_CONNECTION_CATALOG[provider];
+  const username = sanitizeExternalApiUsername(row.username);
+  const baseUrl = sanitizeExternalApiBaseUrl(row.base_url);
+  return {
+    provider,
+    label: config.label,
+    category: config.category,
+    method: config.method,
+    username: username || null,
+    baseUrl: includePrivate ? baseUrl || null : null,
+    profileUrl: externalApiProfileUrl(provider, username, baseUrl),
+    configured: Boolean(row.credential_cipher || username || baseUrl || Object.keys(row.settings || {}).length),
+    credentialConfigured: includePrivate && Boolean(row.credential_cipher),
+    displayOnProfile: row.display_on_profile !== false,
+    syncStatus: row.sync_status || 'saved',
+    lastVerifiedAt: row.last_verified_at || null,
+    lastSyncError: includePrivate ? row.last_sync_error || null : null,
+    metadata: row.metadata && typeof row.metadata === 'object' ? row.metadata : {},
+    settings: includePrivate && row.settings && typeof row.settings === 'object' ? row.settings : {},
+    updatedAt: row.updated_at || null
+  };
+}
+
+function unwrapExternalApiData(payload) {
+  return payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+}
+
+async function fetchMonkeytypeApi(pathname, apeKey) {
+  const response = await fetch(`${MONKEYTYPE_API_ORIGIN}${pathname}`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `ApeKey ${apeKey}`,
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = payload?.message || payload?.error || `Monkeytype HTTP ${response.status}`;
+    throw new Error(String(message).slice(0, 240));
+  }
+  return unwrapExternalApiData(payload) || {};
+}
+
+function bestMonkeytypeResult(payload) {
+  const candidates = [];
+  const visit = value => {
+    if (!value || typeof value !== 'object') return;
+    if (Number.isFinite(Number(value.wpm))) candidates.push(value);
+    if (Array.isArray(value)) value.forEach(visit);
+    else Object.values(value).forEach(visit);
+  };
+  visit(payload);
+  return candidates.sort((a, b) => Number(b.wpm) - Number(a.wpm))[0] || null;
+}
+
+async function verifyMonkeytypeApeKey(apeKey) {
+  const stats = await fetchMonkeytypeApi('/users/stats', apeKey);
+  const [personalBests, streak] = await Promise.all([
+    fetchMonkeytypeApi('/users/personalBests?mode=time&mode2=60', apeKey).catch(err => ({ syncWarning: err.message })),
+    fetchMonkeytypeApi('/users/streak', apeKey).catch(err => ({ syncWarning: err.message }))
+  ]);
+  const best = bestMonkeytypeResult(personalBests);
+  return {
+    completedTests: Math.max(0, Number(stats.completedTests) || 0),
+    startedTests: Math.max(0, Number(stats.startedTests) || 0),
+    timeTyping: Math.max(0, Number(stats.timeTyping) || 0),
+    bestWpm60: best ? Math.max(0, Number(best.wpm) || 0) : null,
+    bestAccuracy60: best ? Math.max(0, Number(best.acc) || Number(best.accuracy) || 0) : null,
+    streak: Math.max(0, Number(streak.length ?? streak.current ?? streak.streak) || 0),
+    maxStreak: Math.max(0, Number(streak.maxLength ?? streak.max ?? streak.longest) || 0)
+  };
 }
 
 const AI_OPINION_SITE_SUMMARY = [
@@ -2861,6 +3534,33 @@ function extractChatCompletionText(data) {
     return message.content.map(part => part?.text || part?.content || '').join('\n').trim();
   }
   return String(data?.choices?.[0]?.text || '').trim();
+}
+
+function aiOpinionFailure(provider, error) {
+  const status = Number(error?.status) || 0;
+  let upstreamType = '';
+  let upstreamMessage = '';
+  try {
+    const body = JSON.parse(String(error?.body || '{}'));
+    upstreamType = String(body?.error?.type || body?.type || body?.error?.code || body?.code || '').toLowerCase();
+    upstreamMessage = String(body?.error?.message || body?.message || body?.error_description || '').toLowerCase();
+  } catch (parseErr) {
+    upstreamMessage = String(error?.body || '').toLowerCase();
+  }
+  const billingProblem = status === 402 || /billing|credit|balance|payment/.test(`${upstreamType} ${upstreamMessage}`);
+  if (billingProblem) {
+    return { status: 402, code: 'provider_billing_required', error: `${provider.label} is connected, but its API account needs billing or credits.` };
+  }
+  if (status === 401) return { status: 502, code: 'provider_key_rejected', error: `${provider.label} rejected its API key. Replace the key in Railway.` };
+  if (status === 403) return { status: 502, code: 'provider_permission_denied', error: `${provider.label} accepted the key but it lacks access to the configured model.` };
+  if (status === 404 || /model.*(?:not found|unknown|invalid)/.test(upstreamMessage)) {
+    return { status: 502, code: 'provider_model_unavailable', error: `${provider.label} cannot access the configured model (${provider.model}).` };
+  }
+  if (status === 429) return { status: 429, code: 'provider_rate_limited', error: `${provider.label} is rate-limited right now. Try again shortly.` };
+  if (status === 400) {
+    return { status: 502, code: 'provider_request_rejected', error: `${provider.label} rejected the configured request. Check ${provider.id === 'anthropic' ? 'ANTHROPIC_MODEL' : `${provider.id.toUpperCase()}_MODEL`} and model access.` };
+  }
+  return { status: 502, code: 'provider_unavailable', error: `${provider.label} could not answer right now.` };
 }
 
 async function callResponsesOpinion(provider) {
@@ -3124,6 +3824,29 @@ const DIRECT_OAUTH_PROVIDERS = {
     tokenUrl: 'https://github.com/login/oauth/access_token',
     userInfoUrl: 'https://api.github.com/user',
     scope: 'read:user user:email'
+  },
+  spotify: {
+    clientId: SPOTIFY_CLIENT_ID,
+    clientSecret: SPOTIFY_CLIENT_SECRET,
+    callbackUrl: SPOTIFY_CALLBACK_URL,
+    authorizationUrl: 'https://accounts.spotify.com/authorize',
+    tokenUrl: 'https://accounts.spotify.com/api/token',
+    userInfoUrl: 'https://api.spotify.com/v1/me',
+    scope: 'user-read-private user-read-email user-read-currently-playing user-read-playback-state',
+    basicAuth: true,
+    linkOnly: true
+  },
+  soundcloud: {
+    clientId: SOUNDCLOUD_CLIENT_ID,
+    clientSecret: SOUNDCLOUD_CLIENT_SECRET,
+    callbackUrl: SOUNDCLOUD_CALLBACK_URL,
+    authorizationUrl: 'https://secure.soundcloud.com/authorize',
+    tokenUrl: 'https://secure.soundcloud.com/oauth/token',
+    userInfoUrl: 'https://api.soundcloud.com/me',
+    scope: '',
+    pkce: true,
+    accessTokenScheme: 'OAuth',
+    linkOnly: true
   }
 };
 
@@ -4811,7 +5534,7 @@ async function persistB1CountForSteamInventory(accountId, steamInventoryId, coun
            sync_status = 'success',
            updated_at = NOW()`,
     [steamInventoryId, accountId, safeCount]
-  ).catch(() => {});
+  );
   await client.query(
     `UPDATE players
      SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = 'success'
@@ -4830,6 +5553,20 @@ async function persistB1CountForSteamInventory(accountId, steamInventoryId, coun
 async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
   if (!dbConnected) return null;
   if (!isValidSteamId(steamInventoryId)) return null;
+  await Promise.all([
+    pool.query(`UPDATE players SET b1_sync_status = 'pending' WHERE steam_id = $1`, [accountId]),
+    pool.query(
+      `INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, sync_status, updated_at)
+       VALUES ($1, $2, 'pending', NOW())
+       ON CONFLICT (steam_inventory_id) DO UPDATE
+       SET account_id = COALESCE(EXCLUDED.account_id, b1_inventory_cache.account_id),
+           sync_status = 'pending',
+           updated_at = NOW()`,
+      [steamInventoryId, accountId]
+    )
+  ]).catch(err => {
+    console.error(`Steam emote pending status failed for ${steamInventoryId}:`, err.message || err);
+  });
   try {
     const detailedEmotes = await getDetailedSteamEmotesFromInventory(steamInventoryId);
     const countMap = new Map(Array.from(detailedEmotes.entries()).map(([name, entry]) => [name, entry.count]));
@@ -4838,30 +5575,50 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
     const onlyB1Synced = detailedEmotes.size === 1 && detailedEmotes.has('b1');
     if ((detailedEmotes.size === 0 || onlyB1Synced) && cachedRows.length > (onlyB1Synced ? 1 : 0)) {
       await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
+      broadcastToUser(accountId, { type: 'emotes_update', ownedCount: cachedRows.length, retainedCache: true });
       return { emotesMap: countMap, detailedEmotes, b1Count, retainedCache: true };
     }
-    
-    await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count);
-    await pool.query(
-      `UPDATE b1_inventory_cache
-       SET emotes = $2::jsonb, updated_at = NOW()
-       WHERE steam_inventory_id = $1`,
-      [steamInventoryId, JSON.stringify(Object.fromEntries(countMap))]
-    ).catch(() => {});
-    
-    await pool.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
-    
-    for (const [emoteName, emote] of detailedEmotes.entries()) {
-      await pool.query(
-        `INSERT INTO player_emotes (steam_id, emote_name, count, icon_url, market_hash_name, updated_at)
-         VALUES ($1, $2, $3, $4, $5, NOW())`,
-        [accountId, emoteName, emote.count, emote.icon_url || '', emote.market_hash_name || '']
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count, client);
+      await client.query(
+        `UPDATE b1_inventory_cache
+         SET emotes = $2::jsonb, synced_at = NOW(), sync_status = 'success', updated_at = NOW()
+         WHERE steam_inventory_id = $1`,
+        [steamInventoryId, JSON.stringify(Object.fromEntries(countMap))]
       );
+      await client.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
+      for (const [emoteName, emote] of detailedEmotes.entries()) {
+        await client.query(
+          `INSERT INTO player_emotes (steam_id, emote_name, count, icon_url, market_hash_name, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW())`,
+          [accountId, emoteName, emote.count, emote.icon_url || '', emote.market_hash_name || '']
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(rollbackErr => {
+        console.error(`Steam emote rollback failed for ${steamInventoryId}:`, rollbackErr.message || rollbackErr);
+      });
+      throw err;
+    } finally {
+      client.release();
     }
-    
+    broadcastToUser(accountId, { type: 'emotes_update', ownedCount: detailedEmotes.size, retainedCache: false });
     return { emotesMap: countMap, detailedEmotes, b1Count };
   } catch (err) {
-    console.warn(`Steam emote refresh failed for ${steamInventoryId}:`, err.message || err);
+    console.error(`Steam emote refresh failed for ${steamInventoryId}:`, err.message || err);
+    await Promise.all([
+      pool.query(`UPDATE players SET b1_sync_status = 'error' WHERE steam_id = $1`, [accountId]),
+      pool.query(
+        `UPDATE b1_inventory_cache SET sync_status = 'error', updated_at = NOW() WHERE steam_inventory_id = $1`,
+        [steamInventoryId]
+      )
+    ]).catch(statusErr => {
+      console.error(`Steam emote failure status update failed for ${steamInventoryId}:`, statusErr.message || statusErr);
+    });
     return null;
   }
 }
@@ -7388,7 +8145,7 @@ async function getProviderAccessToken(accountId, provider) {
      FROM oauth_tokens WHERE provider = $1 AND account_id = $2`,
     [normalizedProvider, accountId]
   );
-  if (!result.rows.length) throw new Error(`${providerName(normalizedProvider)} is not linked with API access`);
+  if (!result.rows.length) throw new Error(`${providerDisplayName(normalizedProvider)} is not linked with API access`);
   const row = result.rows[0];
   const accessToken = decryptOAuthToken(row.access_token_cipher);
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0;
@@ -7397,21 +8154,26 @@ async function getProviderAccessToken(accountId, provider) {
   if (providerTokenRefreshes.has(refreshKey)) return providerTokenRefreshes.get(refreshKey);
   const refreshPromise = (async () => {
     const refreshToken = decryptOAuthToken(row.refresh_token_cipher);
-    if (!refreshToken) throw new Error(`${providerName(normalizedProvider)} authorization expired; link it again`);
+    if (!refreshToken) throw new Error(`${providerDisplayName(normalizedProvider)} authorization expired; link it again`);
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: config.clientId,
-      client_secret: config.clientSecret
+      refresh_token: refreshToken
     });
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+    if (config.basicAuth) {
+      headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
+    } else {
+      body.set('client_id', config.clientId);
+      body.set('client_secret', config.clientSecret);
+    }
     const response = await fetch(config.tokenUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      headers,
       body,
       signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
     });
     const tokenSet = await response.json().catch(() => ({}));
-    if (!response.ok || !tokenSet.access_token) throw new Error(`${providerName(normalizedProvider)} authorization refresh failed`);
+    if (!response.ok || !tokenSet.access_token) throw new Error(`${providerDisplayName(normalizedProvider)} authorization refresh failed`);
     if (!tokenSet.refresh_token) tokenSet.refresh_token = refreshToken;
     await saveOAuthTokenSet(pool, accountId, normalizedProvider, tokenSet);
     return tokenSet.access_token;
@@ -8338,9 +9100,9 @@ async function completeSteamOpenId(req, res) {
     }, { linkAccountId: req.session.authLinkAccountId || null, req });
     req.session.authReturnTo = null;
     req.session.authLinkAccountId = null;
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
-    setAuthSessionCookie(res, token);
-    return res.redirect(redirectWithParams(returnTo, { token, steamId, provider: 'steam' }));
+      res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+      setAuthSessionCookie(res, token);
+      return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -8375,6 +9137,10 @@ async function beginDirectOAuth(req, res, provider) {
   }
   const linkAccountId = linkContext?.accountId || null;
 
+  if (config.linkOnly && !linkAccountId) {
+    return res.redirect(redirectWithParams(safeReturnTo, { error: `${config.provider}_link_requires_account` }));
+  }
+
   if (config.provider === 'chaster') {
     if (!linkAccountId) {
       return res.redirect(redirectWithParams(safeReturnTo, { error: 'chaster_link_requires_account' }));
@@ -8400,7 +9166,7 @@ async function beginDirectOAuth(req, res, provider) {
   url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('redirect_uri', config.callbackUrl);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', config.scope);
+  if (config.scope) url.searchParams.set('scope', config.scope);
   url.searchParams.set('state', state);
   if (codeVerifier) {
     url.searchParams.set('code_challenge_method', 'S256');
@@ -8454,7 +9220,7 @@ async function fetchOAuthUserInfo(config, tokenSet) {
     : config.userInfoHeaders || {};
   const response = await fetch(config.userInfoUrl, {
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `${config.accessTokenScheme || 'Bearer'} ${accessToken}`,
       Accept: 'application/json',
       'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
       ...extraHeaders
@@ -8484,7 +9250,9 @@ function providerDisplayName(provider) {
     bsky: 'Bluesky',
     wallet: 'Wallet',
     twitch: 'Twitch',
-    kick: 'Kick'
+    kick: 'Kick',
+    spotify: 'Spotify',
+    soundcloud: 'SoundCloud'
   }[provider] || 'OAuth';
 }
 
@@ -8506,6 +9274,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || `${providerDisplayName(provider)} User`;
   const avatar = payload.picture?.data?.url
     || payload.picture
+    || payload.images?.[0]?.url
     || payload.avatar
     || payload.icon_img
     || payload.avatar_url
@@ -8560,7 +9329,7 @@ async function completeDirectOAuth(req, res, provider) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     setAuthSessionCookie(res, token);
     const accountId = await getUserFromToken(token, req);
-    return res.redirect(redirectWithParams(returnTo, { token, accountId, provider: config.provider }));
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider: config.provider }));
   } catch (error) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     console.error(`${provider} oauth login failed:`, error.message);
@@ -8587,8 +9356,7 @@ async function saveAuthenticatedUser(user, options = {}) {
     const token = await issueSessionToken(accountId, client, options.req || null);
     await client.query('COMMIT');
     if (user.provider === 'steam') {
-      refreshAllEmotes(accountId, user.providerUserId);
-      refreshSarLevel(accountId, user.providerUserId).catch(() => {});
+      await refreshSteamLoginData(accountId, user.providerUserId);
     }
     return token;
   } catch (err) {
@@ -8619,7 +9387,7 @@ function completeAuth(provider) {
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
         setAuthSessionCookie(res, token);
         const accountId = await getUserFromToken(token, req);
-        return res.redirect(redirectWithParams(returnTo, { token, accountId, provider }));
+        return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -8633,6 +9401,180 @@ function completeAuth(provider) {
 app.get('/api/auth/config', (req, res) => {
   setNoStore(res);
   res.json(publicAuthConfigSnapshot());
+});
+
+app.get('/api/integrations/catalog', (req, res) => {
+  setPublicCache(res, 300);
+  res.json({ providers: publicExternalApiCatalog() });
+});
+
+app.get('/api/me/api-connections', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await pool.query(
+      `SELECT provider, username, base_url, credential_cipher, settings, display_on_profile,
+              sync_status, last_verified_at, last_sync_error, metadata, updated_at
+       FROM external_api_connections
+       WHERE account_id = $1
+       ORDER BY provider ASC`,
+      [req.steamId]
+    );
+    res.json({
+      providers: publicExternalApiCatalog(),
+      connections: result.rows.map(row => publicExternalConnectionRow(row)).filter(Boolean)
+    });
+  } catch (err) {
+    console.error('API connection list failed:', err.message);
+    res.status(500).json({ error: 'Could not load API connections' });
+  }
+});
+
+app.put('/api/me/api-connections/:provider', requireUser, async (req, res) => {
+  setNoStore(res);
+  const provider = externalApiProvider(req.params.provider);
+  const config = provider ? EXTERNAL_API_CONNECTION_CATALOG[provider] : null;
+  if (!config) return res.status(404).json({ error: 'Unknown API provider' });
+  if (!config.userConfigurable) return res.status(400).json({ error: `${config.label} is configured by the site operator` });
+  if (!rateLimit(`api-connection:save:${req.steamId}`, 60 * 1000, 20)) {
+    return res.status(429).json({ error: 'Too many API connection changes. Try again shortly.' });
+  }
+
+  const username = sanitizeExternalApiUsername(req.body?.username);
+  const requestedBaseUrl = String(req.body?.baseUrl || '').trim();
+  const baseUrl = sanitizeExternalApiBaseUrl(requestedBaseUrl, config.defaultBaseUrl);
+  const credential = String(req.body?.credential || '').trim();
+  const settings = sanitizeExternalApiSettings(req.body?.settings, config.settingsFields || []);
+  const displayOnProfile = typeof req.body?.displayOnProfile === 'boolean'
+    ? req.body.displayOnProfile
+    : config.defaultDisplayOnProfile !== false;
+
+  if (config.needsUsername && !username) return res.status(400).json({ error: `${config.label} username is required` });
+  if (config.needsBaseUrl && !baseUrl) return res.status(400).json({ error: `Enter a valid HTTPS ${config.label} server URL` });
+  if (credential.length > 4096) return res.status(400).json({ error: `${config.credentialLabel || 'Credential'} is too long` });
+  if (!username && !baseUrl && !credential && Object.keys(settings).length === 0) {
+    return res.status(400).json({ error: 'Enter at least one connection setting' });
+  }
+
+  try {
+    const existing = await pool.query(
+      `SELECT credential_cipher, metadata, last_verified_at
+       FROM external_api_connections
+       WHERE account_id = $1 AND provider = $2`,
+      [req.steamId, provider]
+    );
+    const existingRow = existing.rows[0] || {};
+    const effectiveCredential = credential || decryptOAuthToken(existingRow.credential_cipher);
+    let metadata = existingRow.metadata && typeof existingRow.metadata === 'object' ? existingRow.metadata : {};
+    let syncStatus = effectiveCredential || config.method === 'public_username' ? 'saved' : 'profile_only';
+    let lastVerifiedAt = existingRow.last_verified_at || null;
+    let lastSyncError = null;
+
+    if (config.verify === 'monkeytype') {
+      if (!effectiveCredential) return res.status(400).json({ error: 'Monkeytype ApeKey is required' });
+      metadata = await verifyMonkeytypeApeKey(effectiveCredential);
+      syncStatus = 'verified';
+      lastVerifiedAt = new Date();
+    }
+
+    const result = await pool.query(
+      `INSERT INTO external_api_connections (
+         account_id, provider, username, base_url, credential_cipher, settings,
+         display_on_profile, sync_status, last_verified_at, last_sync_error, metadata, updated_at
+       )
+       VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, $6::jsonb, $7, $8, $9, $10, $11::jsonb, NOW())
+       ON CONFLICT (account_id, provider) DO UPDATE
+       SET username = EXCLUDED.username,
+           base_url = EXCLUDED.base_url,
+           credential_cipher = COALESCE(EXCLUDED.credential_cipher, external_api_connections.credential_cipher),
+           settings = EXCLUDED.settings,
+           display_on_profile = EXCLUDED.display_on_profile,
+           sync_status = EXCLUDED.sync_status,
+           last_verified_at = EXCLUDED.last_verified_at,
+           last_sync_error = EXCLUDED.last_sync_error,
+           metadata = EXCLUDED.metadata,
+           updated_at = NOW()
+       RETURNING provider, username, base_url, credential_cipher, settings, display_on_profile,
+                 sync_status, last_verified_at, last_sync_error, metadata, updated_at`,
+      [
+        req.steamId,
+        provider,
+        username,
+        baseUrl,
+        credential ? encryptOAuthToken(credential) : null,
+        JSON.stringify(settings),
+        displayOnProfile,
+        syncStatus,
+        lastVerifiedAt,
+        lastSyncError,
+        JSON.stringify(metadata)
+      ]
+    );
+    res.json({ connection: publicExternalConnectionRow(result.rows[0]) });
+  } catch (err) {
+    console.error(`${provider} API connection save failed:`, err.message);
+    const message = config.verify === 'monkeytype'
+      ? `Monkeytype rejected that ApeKey: ${String(err.message || 'verification failed').slice(0, 180)}`
+      : 'Could not save API connection';
+    res.status(config.verify === 'monkeytype' ? 400 : 500).json({ error: message });
+  }
+});
+
+app.post('/api/me/api-connections/:provider/refresh', requireUser, async (req, res) => {
+  setNoStore(res);
+  const provider = externalApiProvider(req.params.provider);
+  const config = provider ? EXTERNAL_API_CONNECTION_CATALOG[provider] : null;
+  if (!config?.verify) return res.status(400).json({ error: 'This provider does not have automatic verification yet' });
+  if (!rateLimit(`api-connection:refresh:${req.steamId}:${provider}`, 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'That connection was refreshed recently. Try again shortly.' });
+  }
+
+  try {
+    const existing = await pool.query(
+      `SELECT credential_cipher
+       FROM external_api_connections
+       WHERE account_id = $1 AND provider = $2`,
+      [req.steamId, provider]
+    );
+    if (!existing.rows.length) return res.status(404).json({ error: `${config.label} is not connected` });
+    const credential = decryptOAuthToken(existing.rows[0].credential_cipher);
+    if (!credential) return res.status(400).json({ error: `${config.credentialLabel || 'Credential'} is missing` });
+    const metadata = provider === 'monkeytype' ? await verifyMonkeytypeApeKey(credential) : {};
+    const result = await pool.query(
+      `UPDATE external_api_connections
+       SET metadata = $3::jsonb, sync_status = 'verified', last_verified_at = NOW(),
+           last_sync_error = NULL, updated_at = NOW()
+       WHERE account_id = $1 AND provider = $2
+       RETURNING provider, username, base_url, credential_cipher, settings, display_on_profile,
+                 sync_status, last_verified_at, last_sync_error, metadata, updated_at`,
+      [req.steamId, provider, JSON.stringify(metadata)]
+    );
+    res.json({ connection: publicExternalConnectionRow(result.rows[0]) });
+  } catch (err) {
+    console.error(`${provider} API connection refresh failed:`, err.message);
+    await pool.query(
+      `UPDATE external_api_connections
+       SET sync_status = 'error', last_sync_error = $3, updated_at = NOW()
+       WHERE account_id = $1 AND provider = $2`,
+      [req.steamId, provider, String(err.message || 'Refresh failed').slice(0, 240)]
+    ).catch(updateErr => console.error(`${provider} API connection error-state save failed:`, updateErr.message));
+    res.status(400).json({ error: `${config.label} refresh failed: ${String(err.message || '').slice(0, 180)}` });
+  }
+});
+
+app.delete('/api/me/api-connections/:provider', requireUser, async (req, res) => {
+  setNoStore(res);
+  const provider = externalApiProvider(req.params.provider);
+  if (!provider) return res.status(404).json({ error: 'Unknown API provider' });
+  try {
+    const result = await pool.query(
+      'DELETE FROM external_api_connections WHERE account_id = $1 AND provider = $2',
+      [req.steamId, provider]
+    );
+    res.json({ ok: true, removed: result.rowCount > 0 });
+  } catch (err) {
+    console.error(`${provider} API connection removal failed:`, err.message);
+    res.status(500).json({ error: 'Could not remove API connection' });
+  }
 });
 
 app.get('/api/ai-opinion/config', (req, res) => {
@@ -8665,7 +9607,8 @@ app.post('/api/ai-opinion', async (req, res) => {
     });
   } catch (error) {
     console.error(`AI opinion failed for ${provider.id}:`, error.message, error.body || '');
-    res.status(error.status && error.status < 500 ? error.status : 502).json({ error: `${provider.label} could not answer right now` });
+    const failure = aiOpinionFailure(provider, error);
+    res.status(failure.status).json(failure);
   }
 });
 
@@ -9033,6 +9976,10 @@ app.get('/auth/x', (req, res) => beginDirectOAuth(req, res, 'x'));
 app.get('/auth/x/callback', (req, res) => completeDirectOAuth(req, res, 'x'));
 app.get('/auth/github', (req, res) => beginDirectOAuth(req, res, 'github'));
 app.get('/auth/github/callback', (req, res) => completeDirectOAuth(req, res, 'github'));
+app.get('/auth/spotify', (req, res) => beginDirectOAuth(req, res, 'spotify'));
+app.get('/auth/spotify/callback', (req, res) => completeDirectOAuth(req, res, 'spotify'));
+app.get('/auth/soundcloud', (req, res) => beginDirectOAuth(req, res, 'soundcloud'));
+app.get('/auth/soundcloud/callback', (req, res) => completeDirectOAuth(req, res, 'soundcloud'));
 
 app.get('/api/me', requireUser, async (req, res) => {
   setNoStore(res);
@@ -9827,8 +10774,10 @@ app.delete('/api/me/identity', requireUser, async (req, res) => {
     if (!identity.rows.length) throw new Error('Linked account not found');
     const remaining = await client.query(
       `SELECT count(*)::int AS count FROM auth_identities
-       WHERE account_id = $1 AND NOT (provider = $2 AND provider_user_id = $3)`,
-      [req.steamId, provider, providerUserId]
+       WHERE account_id = $1
+         AND NOT (provider = $2 AND provider_user_id = $3)
+         AND NOT (provider = ANY($4::text[]))`,
+      [req.steamId, provider, providerUserId, Array.from(LINK_ONLY_AUTH_PROVIDER_NAMES)]
     );
     if ((Number(remaining.rows[0]?.count) || 0) === 0 && !account.rows[0]?.password_hash) {
       throw new Error('Add another sign-in method or password before unlinking your only login');
@@ -10624,6 +11573,371 @@ app.post('/api/logout-all', requireUser, async (req, res) => {
   }
 });
 
+function cleanPresenceText(value, maxLength = 160) {
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+function cleanHttpUrl(value, maxLength = 1000) {
+  const raw = String(value || '').trim().slice(0, maxLength);
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function resolveMusicMediaUrl(value) {
+  const externalUrl = cleanHttpUrl(value);
+  if (!externalUrl) return null;
+  const parsed = new URL(externalUrl);
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const parts = parsed.pathname.split('/').filter(Boolean);
+  if (host === 'open.spotify.com' && ['track', 'album', 'playlist', 'episode', 'show'].includes(parts[0]) && /^[A-Za-z0-9]+$/.test(parts[1] || '')) {
+    const type = parts[0];
+    const id = parts[1];
+    return {
+      provider: 'spotify',
+      mediaId: `${type}:${id}`,
+      externalUrl: `https://open.spotify.com/${type}/${id}`,
+      embedUrl: `https://open.spotify.com/embed/${type}/${id}?utm_source=generator`
+    };
+  }
+  if (host === 'soundcloud.com' && parts.length >= 2) {
+    parsed.search = '';
+    parsed.hash = '';
+    parsed.hostname = 'soundcloud.com';
+    return {
+      provider: 'soundcloud',
+      mediaId: parsed.pathname.slice(0, 240),
+      externalUrl: parsed.toString(),
+      embedUrl: `https://w.soundcloud.com/player/?url=${encodeURIComponent(parsed.toString())}&color=%23ff0000&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false`
+    };
+  }
+  if ((host === 'music.yandex.ru' || host === 'music.yandex.com') && parts[0] === 'album' && /^\d+$/.test(parts[1] || '')) {
+    const albumId = parts[1];
+    const trackIndex = parts.indexOf('track');
+    const trackId = trackIndex >= 0 && /^\d+$/.test(parts[trackIndex + 1] || '') ? parts[trackIndex + 1] : '';
+    return {
+      provider: 'yandex',
+      mediaId: trackId ? `track:${trackId}:${albumId}` : `album:${albumId}`,
+      externalUrl: `https://${host}/album/${albumId}${trackId ? `/track/${trackId}` : ''}`,
+      embedUrl: trackId
+        ? `https://music.yandex.ru/iframe/#track/${trackId}/${albumId}`
+        : `https://music.yandex.ru/iframe/#album/${albumId}`
+    };
+  }
+  return null;
+}
+
+function publicPresencePayload(row, { includePrivate = false } = {}) {
+  if (!row) return { game: null, music: null };
+  const gameFresh = row.game_updated_at && Date.now() - new Date(row.game_updated_at).getTime() < 3 * 60 * 1000;
+  const musicFresh = row.music_updated_at && Date.now() - new Date(row.music_updated_at).getTime() < 3 * 60 * 1000;
+  const game = gameFresh && row.game_name ? {
+    provider: row.game_provider || 'steam',
+    id: row.game_id || null,
+    name: row.game_name,
+    url: cleanHttpUrl(row.game_url),
+    isPlaying: true,
+    updatedAt: row.game_updated_at
+  } : null;
+  const music = musicFresh && row.music_provider && (row.music_title || row.radio_station_name) ? {
+    provider: row.music_provider,
+    mediaId: row.music_media_id || null,
+    title: row.music_title || row.radio_station_name || 'Live radio',
+    artist: row.music_artist || '',
+    album: row.music_album || '',
+    artworkUrl: cleanHttpUrl(row.music_artwork_url || row.radio_favicon_url),
+    externalUrl: cleanHttpUrl(row.music_external_url || row.radio_homepage_url),
+    embedUrl: includePrivate ? cleanHttpUrl(row.music_embed_url) : '',
+    durationMs: Math.max(0, Number(row.music_duration_ms) || 0),
+    positionMs: Math.max(0, Number(row.music_position_ms) || 0),
+    isPlaying: row.music_is_playing === true,
+    stationUuid: row.radio_station_uuid || null,
+    stationName: row.radio_station_name || null,
+    streamUrl: includePrivate ? cleanHttpUrl(row.radio_stream_url) : '',
+    updatedAt: row.music_updated_at
+  } : null;
+  return { game, music };
+}
+
+async function loadUserPresence(accountId, options = {}) {
+  try {
+    const result = await pool.query('SELECT * FROM user_presence WHERE account_id = $1 LIMIT 1', [accountId]);
+    return publicPresencePayload(result.rows[0], options);
+  } catch (err) {
+    console.error(`Presence load failed for ${accountId}:`, err.message || err);
+    return { game: null, music: null };
+  }
+}
+
+async function writeMusicPresence(accountId, input = {}) {
+  const provider = cleanPresenceText(input.provider, 20).toLowerCase();
+  if (!['spotify', 'soundcloud', 'yandex', 'radio'].includes(provider)) {
+    const err = new Error('Unsupported music provider');
+    err.statusCode = 400;
+    throw err;
+  }
+  let resolved = null;
+  if (provider !== 'radio') {
+    resolved = resolveMusicMediaUrl(input.externalUrl || input.url);
+    if (!resolved || resolved.provider !== provider) {
+      const err = new Error(`Enter a valid ${providerDisplayName(provider)} URL`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  const stationStreamUrl = provider === 'radio' ? cleanHttpUrl(input.streamUrl) : '';
+  if (provider === 'radio' && !stationStreamUrl.startsWith('https://')) {
+    const err = new Error('This radio stream is not available over HTTPS');
+    err.statusCode = 400;
+    throw err;
+  }
+  const durationMs = Math.min(24 * 60 * 60 * 1000, Math.max(0, Math.round(Number(input.durationMs) || 0)));
+  const positionMs = Math.min(durationMs || 24 * 60 * 60 * 1000, Math.max(0, Math.round(Number(input.positionMs) || 0)));
+  const title = cleanPresenceText(input.title || input.stationName || (provider === 'radio' ? 'Live radio' : providerDisplayName(provider)), 180);
+  const artist = cleanPresenceText(input.artist, 160);
+  const album = cleanPresenceText(input.album, 160);
+  const artworkUrl = cleanHttpUrl(input.artworkUrl);
+  const externalUrl = provider === 'radio' ? cleanHttpUrl(input.homepageUrl) : resolved.externalUrl;
+  const embedUrl = provider === 'radio' ? '' : resolved.embedUrl;
+  const mediaId = provider === 'radio'
+    ? cleanPresenceText(input.stationUuid, 80)
+    : resolved.mediaId;
+  await pool.query(
+    `INSERT INTO user_presence (
+       account_id, music_provider, music_media_id, music_title, music_artist, music_album,
+       music_artwork_url, music_external_url, music_embed_url, music_duration_ms,
+       music_position_ms, music_is_playing, radio_station_uuid, radio_station_name,
+       radio_stream_url, radio_homepage_url, radio_favicon_url, music_updated_at, updated_at
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW(),NOW())
+     ON CONFLICT (account_id) DO UPDATE SET
+       music_provider = EXCLUDED.music_provider,
+       music_media_id = EXCLUDED.music_media_id,
+       music_title = EXCLUDED.music_title,
+       music_artist = EXCLUDED.music_artist,
+       music_album = EXCLUDED.music_album,
+       music_artwork_url = EXCLUDED.music_artwork_url,
+       music_external_url = EXCLUDED.music_external_url,
+       music_embed_url = EXCLUDED.music_embed_url,
+       music_duration_ms = EXCLUDED.music_duration_ms,
+       music_position_ms = EXCLUDED.music_position_ms,
+       music_is_playing = EXCLUDED.music_is_playing,
+       radio_station_uuid = EXCLUDED.radio_station_uuid,
+       radio_station_name = EXCLUDED.radio_station_name,
+       radio_stream_url = EXCLUDED.radio_stream_url,
+       radio_homepage_url = EXCLUDED.radio_homepage_url,
+       radio_favicon_url = EXCLUDED.radio_favicon_url,
+       music_updated_at = NOW(),
+       updated_at = NOW()`,
+    [
+      accountId, provider, mediaId || null, title || null, artist || null, album || null,
+      artworkUrl || null, externalUrl || null, embedUrl || null, durationMs || null,
+      positionMs, input.isPlaying === true, provider === 'radio' ? mediaId || null : null,
+      provider === 'radio' ? cleanPresenceText(input.stationName || title, 180) || null : null,
+      stationStreamUrl || null, provider === 'radio' ? externalUrl || null : null,
+      provider === 'radio' ? artworkUrl || null : null
+    ]
+  );
+  clearPublicProfileCache(accountId);
+  invalidatePublicEconomyCache();
+  const presence = await loadUserPresence(accountId, { includePrivate: true });
+  broadcastToUser(accountId, { type: 'presence_update', presence });
+  return presence;
+}
+
+app.post('/api/music/resolve', requireUser, (req, res) => {
+  setNoStore(res);
+  const resolved = resolveMusicMediaUrl(req.body?.url);
+  if (!resolved) return res.status(400).json({ error: 'Use a Spotify, SoundCloud, or Yandex Music link' });
+  res.json(resolved);
+});
+
+app.get('/api/music/presence', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  res.json(await loadUserPresence(req.steamId, { includePrivate: true }));
+});
+
+app.put('/api/music/presence', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`music-presence:${req.steamId}`, 60 * 1000, 90)) return res.status(429).json({ error: 'Presence updates are cooling down' });
+  try {
+    res.json(await writeMusicPresence(req.steamId, req.body || {}));
+  } catch (err) {
+    logEndpointError(req, err, 'Music presence update failed');
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Could not update music presence' });
+  }
+});
+
+app.delete('/api/music/presence', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await pool.query(
+      `UPDATE user_presence SET
+         music_provider = NULL, music_media_id = NULL, music_title = NULL, music_artist = NULL,
+         music_album = NULL, music_artwork_url = NULL, music_external_url = NULL,
+         music_embed_url = NULL, music_duration_ms = NULL, music_position_ms = NULL,
+         music_is_playing = false, radio_station_uuid = NULL, radio_station_name = NULL,
+         radio_stream_url = NULL, radio_homepage_url = NULL, radio_favicon_url = NULL,
+         music_updated_at = NOW(), updated_at = NOW()
+       WHERE account_id = $1`,
+      [req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    invalidatePublicEconomyCache();
+    broadcastToUser(req.steamId, { type: 'presence_update', presence: { music: null } });
+    res.json({ success: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Music presence clear failed');
+    res.status(500).json({ error: 'Could not clear music presence' });
+  }
+});
+
+app.put('/api/game/presence', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  if (!rateLimit(`game-presence:${req.steamId}`, 60 * 1000, 90)) return res.status(429).json({ error: 'Presence updates are cooling down' });
+  const provider = cleanPresenceText(req.body?.provider || 'arcade', 20).toLowerCase();
+  const gameId = cleanPresenceText(req.body?.gameId, 80);
+  const gameName = cleanPresenceText(req.body?.gameName, 120);
+  const gameUrl = cleanHttpUrl(req.body?.gameUrl);
+  if (provider !== 'arcade' || !gameId || !gameName) return res.status(400).json({ error: 'Invalid Arcade presence' });
+  try {
+    await pool.query(
+      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET game_provider = EXCLUDED.game_provider,
+           game_id = EXCLUDED.game_id,
+           game_name = EXCLUDED.game_name,
+           game_url = EXCLUDED.game_url,
+           game_updated_at = NOW(),
+           updated_at = NOW()`,
+      [req.steamId, provider, gameId, gameName, gameUrl || null]
+    );
+    clearPublicProfileCache(req.steamId);
+    invalidatePublicEconomyCache();
+    const presence = await loadUserPresence(req.steamId, { includePrivate: true });
+    broadcastToUser(req.steamId, { type: 'presence_update', presence });
+    res.json(presence);
+  } catch (err) {
+    logEndpointError(req, err, 'Game presence update failed');
+    res.status(500).json({ error: 'Could not update game presence' });
+  }
+});
+
+app.delete('/api/game/presence', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await pool.query(
+      `UPDATE user_presence
+       SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_updated_at = NOW(), updated_at = NOW()
+       WHERE account_id = $1 AND game_provider = 'arcade'`,
+      [req.steamId]
+    );
+    clearPublicProfileCache(req.steamId);
+    invalidatePublicEconomyCache();
+    broadcastToUser(req.steamId, { type: 'presence_update', presence: { game: null } });
+    res.json({ success: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Game presence clear failed');
+    res.status(500).json({ error: 'Could not clear game presence' });
+  }
+});
+
+app.get('/api/music/spotify/current', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const accessToken = await getProviderAccessToken(req.steamId, 'spotify');
+    const response = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    if (response.status === 204) {
+      const existing = await loadUserPresence(req.steamId, { includePrivate: true });
+      if (existing.music?.provider === 'spotify') {
+        await pool.query(
+          `UPDATE user_presence SET music_is_playing = false, music_updated_at = NOW(), updated_at = NOW() WHERE account_id = $1`,
+          [req.steamId]
+        );
+        existing.music.isPlaying = false;
+      }
+      return res.json({ music: existing.music || null });
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error?.message || `Spotify HTTP ${response.status}`);
+    const item = data.item;
+    if (!item?.external_urls?.spotify) return res.json({ music: null });
+    const artists = Array.isArray(item.artists) ? item.artists.map(artist => artist.name).filter(Boolean).join(', ') : (item.show?.name || '');
+    const presence = await writeMusicPresence(req.steamId, {
+      provider: 'spotify',
+      url: item.external_urls.spotify,
+      title: item.name,
+      artist: artists,
+      album: item.album?.name || item.show?.name || '',
+      artworkUrl: item.album?.images?.[0]?.url || item.images?.[0]?.url || '',
+      durationMs: item.duration_ms,
+      positionMs: data.progress_ms,
+      isPlaying: data.is_playing === true
+    });
+    res.json({ music: presence.music });
+  } catch (err) {
+    logEndpointError(req, err, 'Spotify now-playing refresh failed');
+    res.status(502).json({ error: err.message || 'Spotify now-playing is unavailable' });
+  }
+});
+
+app.get('/api/radio/stations', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`radio-search:${req.steamId}`, 60 * 1000, 30)) return res.status(429).json({ error: 'Radio search is cooling down' });
+  const params = new URLSearchParams({
+    hidebroken: 'true',
+    order: 'clickcount',
+    reverse: 'true',
+    limit: String(parseLimit(req.query.limit, 30, 50))
+  });
+  const name = cleanPresenceText(req.query.q || req.query.name, 80);
+  const state = cleanPresenceText(req.query.state, 80);
+  const countryCode = String(req.query.countrycode || '').trim().toUpperCase();
+  if (name) params.set('name', name);
+  if (state) params.set('state', state);
+  if (/^[A-Z]{2}$/.test(countryCode)) params.set('countrycode', countryCode);
+  try {
+    const data = await fetchJsonWithTimeout(`${RADIO_BROWSER_API_ORIGIN}/json/stations/search?${params}`, 10000);
+    const stations = (Array.isArray(data) ? data : [])
+      .filter(station => station.lastcheckok !== 0 && station.lastcheckok !== false)
+      .map(station => ({
+        uuid: cleanPresenceText(station.stationuuid, 80),
+        name: cleanPresenceText(station.name, 180) || 'Unnamed station',
+        streamUrl: cleanHttpUrl(station.url_resolved || station.url),
+        homepageUrl: cleanHttpUrl(station.homepage),
+        faviconUrl: cleanHttpUrl(station.favicon),
+        country: cleanPresenceText(station.country, 80),
+        countryCode: cleanPresenceText(station.countrycode, 3),
+        state: cleanPresenceText(station.state, 80),
+        language: cleanPresenceText(station.language, 100),
+        tags: cleanPresenceText(station.tags, 180),
+        codec: cleanPresenceText(station.codec, 20),
+        bitrate: Math.max(0, Number(station.bitrate) || 0)
+      }))
+      .filter(station => station.uuid && station.streamUrl.startsWith('https://'))
+      .slice(0, 50);
+    res.json({ stations, httpsOnly: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Radio station search failed');
+    res.status(502).json({ error: 'Radio directory is unavailable right now' });
+  }
+});
+
 app.get('/api/public/leaderboard', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.json([]);
@@ -10668,6 +11982,12 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE(typing_stats.typing_ranked_runs, 0) AS typing_ranked_runs,
              COALESCE(typing_stats.typing_best_wpm, 0) AS typing_best_wpm,
              COALESCE(typing_stats.typing_average_accuracy, 0) AS typing_average_accuracy,
+             presence.game_provider, presence.game_id, presence.game_name, presence.game_url, presence.game_updated_at,
+             presence.music_provider, presence.music_media_id, presence.music_title, presence.music_artist,
+             presence.music_album, presence.music_artwork_url, presence.music_external_url,
+             presence.music_duration_ms, presence.music_position_ms, presence.music_is_playing,
+             presence.radio_station_uuid, presence.radio_station_name, presence.radio_homepage_url,
+             presence.radio_favicon_url, presence.music_updated_at,
              COALESCE((us.settings->>'show8Ball')::boolean, true) AS show_8ball,
              COALESCE((us.settings->>'show9Ball')::boolean, true) AS show_9ball,
              COALESCE((us.settings->>'showBets')::boolean, true) AS show_bets,
@@ -10701,6 +12021,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         LEFT JOIN webfishing_profiles wp ON wp.account_id = p.steam_id
         LEFT JOIN webfishing_season_stats wfs ON wfs.season_id = 'season-0' AND wfs.steam_id = p.steam_id
         LEFT JOIN user_settings us ON us.steam_id = p.steam_id
+        LEFT JOIN user_presence presence ON presence.account_id = p.steam_id
         LEFT JOIN (
           SELECT steam_id, COALESCE(SUM(quantity), 0)::int AS item_count
           FROM user_inventory
@@ -10770,6 +12091,26 @@ app.get('/api/public/leaderboard', async (req, res) => {
                0::bigint AS typing_ranked_runs,
                0::numeric AS typing_best_wpm,
                0::numeric AS typing_average_accuracy,
+               NULL::text AS game_provider,
+               NULL::text AS game_id,
+               NULL::text AS game_name,
+               NULL::text AS game_url,
+               NULL::timestamptz AS game_updated_at,
+               NULL::text AS music_provider,
+               NULL::text AS music_media_id,
+               NULL::text AS music_title,
+               NULL::text AS music_artist,
+               NULL::text AS music_album,
+               NULL::text AS music_artwork_url,
+               NULL::text AS music_external_url,
+               NULL::integer AS music_duration_ms,
+               NULL::integer AS music_position_ms,
+               false AS music_is_playing,
+               NULL::text AS radio_station_uuid,
+               NULL::text AS radio_station_name,
+               NULL::text AS radio_homepage_url,
+               NULL::text AS radio_favicon_url,
+               NULL::timestamptz AS music_updated_at,
                true AS show_8ball,
                true AS show_9ball,
                true AS show_bets,
@@ -10791,6 +12132,18 @@ app.get('/api/public/leaderboard', async (req, res) => {
       const showBets = row.show_bets !== false && String(row.show_bets) !== 'false';
       const publicInventory = row.public_inventory !== false && String(row.public_inventory) !== 'false';
       const publicActivity = row.public_activity !== false && String(row.public_activity) !== 'false';
+      const presence = publicActivity ? publicPresencePayload(row) : { game: null, music: null };
+      if (publicActivity && !presence.game && row.webfishing_last_seen_at
+          && Date.now() - new Date(row.webfishing_last_seen_at).getTime() < 5 * 60 * 1000) {
+        presence.game = {
+          provider: 'steam',
+          id: WEBFISHING_STEAM_APP_ID_VALUE,
+          name: 'WEBFISHING',
+          url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+          isPlaying: true,
+          updatedAt: row.webfishing_last_seen_at
+        };
+      }
       return {
         steam_id: row.steam_id,
         uid: Number(row.uid) || null,
@@ -10845,6 +12198,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         typing_ranked_runs: publicActivity ? Number(row.typing_ranked_runs) || 0 : 0,
         typing_best_wpm: publicActivity ? Number(row.typing_best_wpm) || 0 : 0,
         typing_average_accuracy: publicActivity ? Number(row.typing_average_accuracy) || 0 : 0,
+        presence,
         show_8ball: show8Ball,
         show_9ball: show9Ball,
         show_bets: showBets,
@@ -11012,7 +12366,12 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       }
     };
 
-    let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows, typingRows] = await Promise.all([
+    const linkedSteamId = await getLinkedSteamId(steamId).catch(() => null);
+    if (isValidSteamId(linkedSteamId) && rateLimit(`steam-presence:${steamId}`, 45 * 1000, 1)) {
+      await refreshSteamGamePresence(steamId, linkedSteamId);
+    }
+
+    let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows, typingRows, presenceRows, externalConnectionRows] = await Promise.all([
       optionalRows('inventory', `
         SELECT instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
                wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at,
@@ -11115,7 +12474,20 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         typing_average_accuracy: 0,
         typing_lifetime_reward: 0,
         typing_last_run_at: null
-      }])
+      }]),
+      optionalRows('presence', `
+        SELECT *
+        FROM user_presence
+        WHERE account_id = $1
+        LIMIT 1
+      `, [steamId]),
+      optionalRows('API connections', `
+        SELECT provider, username, base_url, credential_cipher, settings, display_on_profile,
+               sync_status, last_verified_at, last_sync_error, metadata, updated_at
+        FROM external_api_connections
+        WHERE account_id = $1 AND display_on_profile = true
+        ORDER BY provider ASC
+      `, [steamId])
     ]);
     const profileSettings = privacyRows[0]?.settings && typeof privacyRows[0].settings === 'object' ? privacyRows[0].settings : {};
     const privacy = {
@@ -11137,6 +12509,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     if (!privacy.publicActivity && !isSelfRequest) {
       statsRows = [{}];
       typingRows = [{}];
+      presenceRows = [];
     }
 
     let identityPayloads = identityRows
@@ -11200,6 +12573,18 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       ].forEach(key => { statsPayload[key] = 0; });
     }
 
+    const presencePayload = publicPresencePayload(presenceRows[0], { includePrivate: isSelfRequest });
+    if (!presencePayload.game && statsPayload.webfishing_in_game) {
+      presencePayload.game = {
+        provider: 'steam',
+        id: WEBFISHING_STEAM_APP_ID_VALUE,
+        name: 'WEBFISHING',
+        url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+        isPlaying: true,
+        updatedAt: statsPayload.webfishing_last_seen_at
+      };
+    }
+
     const payload = {
       player: {
         steam_id: player.steam_id,
@@ -11239,6 +12624,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         felt_item_id: 'greenFelt'
       },
       stats: statsPayload,
+      presence: presencePayload,
+      apiConnections: externalConnectionRows.map(row => publicExternalConnectionRow(row, { includePrivate: false })).filter(Boolean),
       privacy
     };
     res.json(cacheKey ? setCachedValue(cacheKey, payload, 45 * 1000) : payload);
@@ -11508,43 +12895,43 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamInventoryId = await getLinkedSteamId(req.steamId);
-    const forceRefresh = req.query.refresh === 'true';
-    if (forceRefresh && !rateLimit(`chat:emotes:${req.steamId}`, 60000, 3)) {
-      return res.status(429).json({ error: 'Steam emote sync is cooling down.' });
-    }
     if (!isValidSteamId(steamInventoryId)) {
       return res.json({
         emotes: defaultChatEmotes(),
         needsSteam: true,
-        error: 'Link Steam to use Steam emotes.',
+        error: 'Link Steam, then sign in with Steam to import inventory emotes.',
         emoteProviders: chatEmoteProviderSummary({ steamLinked: false })
       });
     }
 
-    let syncResult = null;
-    let syncError = '';
-    if (forceRefresh) {
-      syncResult = await refreshAllEmotes(req.steamId, steamInventoryId);
-      if (!syncResult) syncError = 'Steam inventory sync failed or returned no data.';
-    }
-    let emotes = await loadChatEmoteRows(req.steamId);
-    const ownedNonB1Count = rows => (rows || []).filter(emote => {
-      const name = normalizeEmoteName(emote.name || emote.emote_name);
-      return name && name !== 'b1' && emote.default !== true;
-    }).length;
-    if ((!emotes.length || ownedNonB1Count(emotes) === 0) && !forceRefresh && rateLimit(`chat:emotes:auto:${req.steamId}`, 10 * 60 * 1000, 1)) {
-      syncResult = await refreshAllEmotes(req.steamId, steamInventoryId);
-      if (!syncResult) syncError = 'Steam inventory sync failed or returned no data.';
-      emotes = await loadChatEmoteRows(req.steamId);
-    }
+    const [emotes, syncResult] = await Promise.all([
+      loadChatEmoteRows(req.steamId),
+      pool.query(
+        `SELECT b1_sync_status, b1_last_synced
+         FROM players
+         WHERE steam_id = $1
+         LIMIT 1`,
+        [req.steamId]
+      )
+    ]);
+    const syncStatus = syncResult.rows[0]?.b1_sync_status || 'pending';
+    const lastSyncedAt = syncResult.rows[0]?.b1_last_synced || null;
     const ownedCount = emotes.filter(emote => emote.default !== true).length;
     res.json({
       emotes: mergeChatEmotes(defaultChatEmotes(), emotes),
       steamId: steamInventoryId,
-      cached: !forceRefresh && !syncResult,
+      cached: true,
       ownedCount,
-      syncError: syncError || null,
-      emoteProviders: chatEmoteProviderSummary({ steamLinked: true, ownedCount, syncError })
+      syncStatus,
+      lastSyncedAt,
+      syncError: syncStatus === 'error'
+        ? 'Steam inventory refresh failed. Make the Steam inventory public, then sign out and back in with Steam.'
+        : null,
+      emoteProviders: chatEmoteProviderSummary({
+        steamLinked: true,
+        ownedCount,
+        syncError: syncStatus === 'error' ? 'Steam sign-in refresh failed.' : ''
+      })
     });
   } catch (err) {
     const emotes = await loadChatEmoteRows(req.steamId).catch(() => []);
@@ -12727,7 +14114,7 @@ app.post('/api/game/typing/start', requireUser, async (req, res) => {
 app.get('/api/game/typing/stats', requireUser, async (req, res) => {
   setNoStore(res);
   try {
-    const [summary, recent] = await Promise.all([
+    const [summary, recent, monkeytype] = await Promise.all([
       pool.query(
         `SELECT
            COUNT(*)::integer AS runs,
@@ -12747,6 +14134,13 @@ app.get('/api/game/typing/stats', requireUser, async (req, res) => {
          ORDER BY created_at DESC
          LIMIT 8`,
         [req.steamId]
+      ),
+      pool.query(
+        `SELECT username, metadata, sync_status, last_verified_at
+         FROM external_api_connections
+         WHERE account_id = $1 AND provider = 'monkeytype'
+         LIMIT 1`,
+        [req.steamId]
       )
     ]);
     const row = summary.rows[0] || {};
@@ -12759,6 +14153,14 @@ app.get('/api/game/typing/stats', requireUser, async (req, res) => {
       dailyReward,
       dailyRemaining: normalizeCoinAmount(TYPING_DAILY_CREDIT_CAP - dailyReward, 0, TYPING_DAILY_CREDIT_CAP),
       dailyCap: TYPING_DAILY_CREDIT_CAP,
+      monkeytype: monkeytype.rows.length ? {
+        username: monkeytype.rows[0].username || null,
+        syncStatus: monkeytype.rows[0].sync_status || 'saved',
+        lastVerifiedAt: monkeytype.rows[0].last_verified_at || null,
+        ...(monkeytype.rows[0].metadata && typeof monkeytype.rows[0].metadata === 'object'
+          ? monkeytype.rows[0].metadata
+          : {})
+      } : null,
       recent: recent.rows.map(result => ({
         mode: result.mode,
         difficulty: result.difficulty,
@@ -16054,12 +17456,76 @@ async function fetchSteamProfileSummary(steamId) {
     return {
       username: cleanPublicUsername(player.personaname) || 'Steam User',
       avatar: player.avatarfull || player.avatarmedium || player.avatar || null,
-      profileUrl: player.profileurl || `https://steamcommunity.com/profiles/${steamId}`
+      profileUrl: player.profileurl || `https://steamcommunity.com/profiles/${steamId}`,
+      gameId: String(player.gameid || '').trim(),
+      gameName: String(player.gameextrainfo || '').trim().slice(0, 120),
+      personaState: Math.max(0, Number(player.personastate) || 0),
+      lastLogoff: Number(player.lastlogoff) || null
     };
   } catch (err) {
-    console.warn(`Could not fetch Steam profile summary for ${steamId}: ${err.message}`);
+    console.error(`Could not fetch Steam profile summary for ${steamId}: ${err.message}`);
     return null;
   }
+}
+
+async function refreshSteamGamePresence(accountId, steamId) {
+  if (!dbConnected || !accountId || !isValidSteamId(steamId)) return null;
+  const summary = await fetchSteamProfileSummary(steamId);
+  if (!summary) return null;
+  const gameId = String(summary.gameId || '').slice(0, 40);
+  const gameName = String(summary.gameName || '').slice(0, 120);
+  const gameUrl = gameId ? `https://store.steampowered.com/app/${encodeURIComponent(gameId)}/` : null;
+  if (gameId && gameName) {
+    await pool.query(
+      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
+       VALUES ($1, 'steam', $2, $3, $4, NOW(), NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET game_provider = 'steam',
+           game_id = EXCLUDED.game_id,
+           game_name = EXCLUDED.game_name,
+           game_url = EXCLUDED.game_url,
+           game_updated_at = NOW(),
+           updated_at = NOW()`,
+      [accountId, gameId, gameName, gameUrl]
+    );
+  } else {
+    await pool.query(
+      `UPDATE user_presence
+       SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_updated_at = NOW(), updated_at = NOW()
+       WHERE account_id = $1
+         AND (game_provider = 'steam' OR game_updated_at < NOW() - INTERVAL '3 minutes')`,
+      [accountId]
+    );
+  }
+  clearPublicProfileCache(accountId);
+  invalidatePublicEconomyCache();
+  const presence = {
+    provider: 'steam',
+    id: gameId || null,
+    name: gameName || null,
+    url: gameUrl,
+    isPlaying: Boolean(gameId && gameName),
+    updatedAt: new Date().toISOString()
+  };
+  broadcastToUser(accountId, { type: 'presence_update', presence: { game: presence } });
+  return presence;
+}
+
+async function refreshSteamLoginData(accountId, steamId) {
+  const jobs = [
+    ['emotes', () => refreshAllEmotes(accountId, steamId)],
+    ['SAR level', () => refreshSarLevel(accountId, steamId)],
+    ['game presence', () => refreshSteamGamePresence(accountId, steamId)]
+  ];
+  const results = await Promise.allSettled(jobs.map(([, job]) => job()));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected' || result.value === null) {
+      const detail = result.status === 'rejected' ? result.reason?.message || result.reason : 'no data returned';
+      console.error(`Steam sign-in ${jobs[index][0]} refresh failed for ${steamId}:`, detail);
+    }
+  });
+  return results;
 }
 
 async function findAccountBySteamProfile(client, steamId) {
@@ -17833,6 +19299,7 @@ app.post('/api/private/create-item', requireApiKey, async (req, res) => {
 
 app.get('/health', (req, res) => {
   const authConfig = publicAuthConfigSnapshot();
+  setNoStore(res);
   res.status(dbConnected ? 200 : 503).json({
     status: dbConnected ? 'ok' : 'degraded',
     db: dbConnected ? 'connected' : 'disconnected',
@@ -17844,6 +19311,20 @@ app.get('/health', (req, res) => {
     account_id_schema_repair: {
       attempted: accountIdSchemaRepairStatus.attempted,
       failed_columns: accountIdSchemaRepairStatus.failed.length
+    },
+    release: {
+      branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
+      commit: String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_COMMIT || '').slice(0, 12) || null,
+      capabilities: {
+        typing: true,
+        music: true,
+        chaster_strike: true,
+        inventory_workshop: true,
+        external_api_connections: true
+      }
+    },
+    configuration: {
+      oauth_callback_fallbacks: [...new Set(oauthCallbackConfigurationWarnings)]
     },
     auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
     integrations: {

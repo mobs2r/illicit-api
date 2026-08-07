@@ -69,7 +69,7 @@ The primary hub. Players earn and spend IllicitCoins directly in the browser thr
 - **Roulette** — server-authoritative 20-second spin cycles with live WebSocket broadcast; supports number, color, and range bets
 - **Daily Spin** — one free spin per day with configurable reward tiers
 - **Clicker** — idle/clicker-style coin accumulation with server-side claim validation
-- **Type Run** — timed, sprint, and original-passage typing modes with live WPM, raw speed, accuracy, consistency, difficulty rules, personal history, and server-verified rewards
+- **Type Run** — timed, sprint, and original-passage typing modes with live WPM, raw speed, accuracy, consistency, difficulty rules, personal history, server-verified rewards, and optional Monkeytype ApeKey comparison stats
 - **Lottery** — jackpot draws with ticket purchases and configurable winning number sets
 
 **Crab Quest (GMod — Custom Gamemode)**
@@ -126,6 +126,17 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | For automatic Spotify presence | Link-only Spotify OAuth credentials. Spotify cannot create an Illicit account |
+| `SPOTIFY_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/spotify/callback` |
+| `SOUNDCLOUD_CLIENT_ID` / `SOUNDCLOUD_CLIENT_SECRET` | For SoundCloud identity linking | Link-only SoundCloud OAuth credentials. Public embeds do not require them |
+| `SOUNDCLOUD_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/soundcloud/callback` |
+| `RADIO_BROWSER_API_BASE_URL` | No | Radio Browser mirror; defaults to `https://de1.api.radio-browser.info` |
+| `MONKEYTYPE_API_BASE_URL` | No | Official Monkeytype API origin. Each user enters their own ApeKey in Account Settings; ApeKeys are encrypted in Postgres |
+| `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz and Yandex Music personal tokens are entered per user |
+| `BATTLENET_*`, `OSU_*`, `STRAVA_*`, `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*` | For those OAuth apps | Provider client/secret/callback settings listed individually in `.env.example` |
+| `TUMBLR_*`, `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those OAuth apps | Social, developer, and creator app credentials listed in `.env.example` |
+| `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
+| `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
 | `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
@@ -147,6 +158,8 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Steam | OpenID return URL / callback | `https://illicit.up.railway.app/auth/steam/callback` |
 | Google | Authorized redirect URI | `https://illicit.up.railway.app/auth/google/callback` |
 | Discord | OAuth2 Redirects | `https://illicit.up.railway.app/auth/discord/callback` |
+| Spotify | Redirect URI | `https://illicit.up.railway.app/auth/spotify/callback` |
+| SoundCloud | Redirect URI | `https://illicit.up.railway.app/auth/soundcloud/callback` |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -180,6 +193,10 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/google/callback` | Google redirects here after login |
 | GET | `/auth/discord` | Redirect to Discord OAuth2 login |
 | GET | `/auth/discord/callback` | Discord redirects here after login |
+| GET | `/auth/spotify` | Link Spotify to an existing signed-in account |
+| GET | `/auth/spotify/callback` | Spotify redirects here after account linking |
+| GET | `/auth/soundcloud` | Link SoundCloud to an existing signed-in account |
+| GET | `/auth/soundcloud/callback` | SoundCloud redirects here after account linking |
 | POST | `/api/auth/register` | Create a local Illicit account with login username, recovery email, and hashed password |
 | POST | `/api/auth/local` | Sign in with local username/email and password |
 | GET | `/api/me` | Get current user profile. Requires `Authorization: Bearer <token>` |
@@ -190,13 +207,43 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
-Steam, Google, Discord, and local credentials are linked to the same player account via the `auth_identities` table. A player can sign in with any linked provider, and OAuth sign-ins can attach to an existing account by exact provider identity, explicit link session, or normalized recovery email match.
+Steam, Google, Discord, and local credentials are linked to the same player account via the `auth_identities` table. Spotify and SoundCloud are deliberately link-only and cannot become login methods. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
 
 Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
 ---
 
-### Public — website origin required (`Origin` header checked against allowlist)
+### Music, radio, and game presence
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/music/resolve` | Validate a Spotify, SoundCloud, or Yandex Music URL and return its safe embed URL |
+| GET / PUT / DELETE | `/api/music/presence` | Read, update, or clear the signed-in user's listening presence |
+| GET | `/api/music/spotify/current` | Refresh official Spotify currently-playing state for a linked account |
+| GET | `/api/radio/stations` | Search healthy HTTPS Radio Browser streams by name, state, and country code |
+| PUT / DELETE | `/api/game/presence` | Publish or clear the active built-in Arcade game |
+
+Public profiles and the leaderboard expose fresh music/game metadata only when Profile Activity is public. Steam game state is refreshed through `GetPlayerSummaries`; recent WEBFISHING activity and the active browser Arcade game provide fallbacks. Audio bytes are never stored in Postgres.
+
+---
+
+### External API connections
+
+Account Settings contains one catalog for Monkeytype, Last.fm, ListenBrainz, YouTube, Battle.net, Riot, Bluesky, Mastodon, Tumblr, GitLab, Bitbucket, Patreon, Ko-fi, Plex, Jellyfin, Navidrome, TikTok, osu!, Trakt, Strava, Letterboxd, Duolingo, Chess.com, Lichess, AniList, MyAnimeList, GitHub activity, weather, Home Assistant, Nintendo, PlayStation, Spotify, SoundCloud, Yandex Music, and Radio Browser. The catalog distinguishes working linked accounts, per-user tokens, Railway app credentials, public-profile-only connections, and partner-gated/unavailable APIs.
+
+Monkeytype is the first fully verified personal-key adapter. It sends the saved secret only as the official `Authorization: ApeKey ...` header, imports stats/personal-best/streak data, and exposes the normalized result in Type Run and public profiles when the user enables display. Other personal tokens are encrypted and stored for their named provider but are not claimed as live-synced until a provider adapter exists.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/integrations/catalog` | Public provider capabilities and missing Railway variable names; never returns values |
+| GET | `/api/me/api-connections` | Current user's connection state with credentials reduced to a boolean |
+| PUT | `/api/me/api-connections/:provider` | Save a profile/token connection; verifies Monkeytype ApeKeys immediately |
+| POST | `/api/me/api-connections/:provider/refresh` | Refresh a provider with a live verifier (currently Monkeytype) |
+| DELETE | `/api/me/api-connections/:provider` | Remove the connection and its encrypted credential |
+
+---
+
+### Public — website origin required (`Origin` header checked against allowlist`)
 
 | Method | Path | Description |
 |---|---|---|
@@ -225,7 +272,7 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | POST | `/api/game/clicker-claim` | Claim accumulated clicker coins |
 | POST | `/api/game/typing/start` | Issue a signed, account-bound typing challenge |
 | POST | `/api/game/typing/submit` | Verify and store one typing result, then settle any capped reward |
-| GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, and daily reward usage |
+| GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, daily rewards, and optional Monkeytype comparison stats |
 
 **Lottery**
 
