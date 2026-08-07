@@ -250,6 +250,11 @@ const {
   SOUNDCLOUD_CLIENT_ID,
   SOUNDCLOUD_CLIENT_SECRET,
   SOUNDCLOUD_CALLBACK_URL: SOUNDCLOUD_CALLBACK_URL_ENV,
+  YANDEX_CLIENT_ID,
+  YANDEX_CLIENT_SECRET,
+  YANDEX_CALLBACK_URL: YANDEX_CALLBACK_URL_ENV,
+  VK_CLIENT_ID,
+  VK_CALLBACK_URL: VK_CALLBACK_URL_ENV,
   RADIO_BROWSER_API_BASE_URL,
   BSKY_CLIENT_ID,
   BSKY_CLIENT_SECRET,
@@ -379,6 +384,8 @@ const X_CALLBACK_URL = resolveOAuthCallbackUrl('x', X_CALLBACK_URL_ENV, X_CALLBA
 const GITHUB_CALLBACK_URL = resolveOAuthCallbackUrl('github', GITHUB_CALLBACK_URL_ENV, GITHUB_CALLBACK, GITHUB_REDIRECT_URI);
 const SPOTIFY_CALLBACK_URL = resolveOAuthCallbackUrl('spotify', SPOTIFY_CALLBACK_URL_ENV);
 const SOUNDCLOUD_CALLBACK_URL = resolveOAuthCallbackUrl('soundcloud', SOUNDCLOUD_CALLBACK_URL_ENV);
+const YANDEX_CALLBACK_URL = resolveOAuthCallbackUrl('yandex', YANDEX_CALLBACK_URL_ENV);
+const VK_CALLBACK_URL = resolveOAuthCallbackUrl('vk', VK_CALLBACK_URL_ENV);
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
 const BSKY_CALLBACK_URL = resolveOAuthCallbackUrl('bsky', BSKY_CALLBACK_URL_ENV, BSKY_CALLBACK, BSKY_REDIRECT_URI);
@@ -501,7 +508,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com",
+    "frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -2680,7 +2687,7 @@ const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'spotify', 'soundcloud', 'local'
+  'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
 const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud']);
@@ -2887,6 +2894,15 @@ function authConfigSnapshot() {
     [{ name: 'SOUNDCLOUD_CLIENT_ID', value: SOUNDCLOUD_CLIENT_ID }],
     [{ name: 'SOUNDCLOUD_CLIENT_SECRET', value: SOUNDCLOUD_CLIENT_SECRET }]
   );
+  const yandexMissing = oauthMissing(
+    'YANDEX_CLIENT_ID',
+    'YANDEX_CLIENT_SECRET',
+    [{ name: 'YANDEX_CLIENT_ID', value: YANDEX_CLIENT_ID }],
+    [{ name: 'YANDEX_CLIENT_SECRET', value: YANDEX_CLIENT_SECRET }]
+  );
+  const vkMissing = missingAuthEnv([
+    { name: 'VK_CLIENT_ID', value: VK_CLIENT_ID }
+  ]);
   const bskyMissing = oauthMissing(
     'BSKY_CLIENT_ID',
     'BSKY_CLIENT_SECRET',
@@ -3009,6 +3025,18 @@ function authConfigSnapshot() {
         linkOnly: true,
         missing: soundcloudMissing
       },
+      yandex: {
+        enabled: yandexMissing.length === 0,
+        callbackUrl: YANDEX_CALLBACK_URL,
+        scope: 'login:info login:email login:avatar',
+        missing: yandexMissing
+      },
+      vk: {
+        enabled: vkMissing.length === 0,
+        callbackUrl: VK_CALLBACK_URL,
+        scope: 'email',
+        missing: vkMissing
+      },
       bsky: {
         enabled: false,
         callbackUrl: BSKY_CALLBACK_URL,
@@ -3075,12 +3103,11 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
   yandexmusic: {
     label: 'Yandex Music',
     category: 'Music',
-    method: 'unofficial_token',
-    credentialLabel: 'Personal token',
-    needsUsername: true,
-    userConfigurable: true,
+    method: 'oauth',
+    appEnv: ['YANDEX_CLIENT_ID', 'YANDEX_CLIENT_SECRET'],
+    connectProvider: 'yandex',
     docsUrl: 'https://music.yandex.com/',
-    summary: 'Stored as an experimental personal connection; no official public OAuth is advertised.'
+    summary: 'Yandex ID links the profile; public album and track links play through the Yandex Music embed.'
   },
   youtube: {
     label: 'YouTube / YouTube Music',
@@ -3985,11 +4012,32 @@ const DIRECT_OAUTH_PROVIDERS = {
     pkce: true,
     accessTokenScheme: 'OAuth',
     linkOnly: true
+  },
+  yandex: {
+    clientId: YANDEX_CLIENT_ID,
+    clientSecret: YANDEX_CLIENT_SECRET,
+    callbackUrl: YANDEX_CALLBACK_URL,
+    authorizationUrl: 'https://oauth.yandex.com/authorize',
+    tokenUrl: 'https://oauth.yandex.com/token',
+    userInfoUrl: 'https://login.yandex.ru/info?format=json',
+    scope: 'login:info login:email login:avatar'
+  },
+  vk: {
+    clientId: VK_CLIENT_ID,
+    clientSecret: '',
+    clientSecretOptional: true,
+    callbackUrl: VK_CALLBACK_URL,
+    authorizationUrl: 'https://id.vk.ru/authorize',
+    tokenUrl: 'https://id.vk.ru/oauth2/auth',
+    userInfoUrl: 'https://id.vk.ru/oauth2/user_info',
+    scope: 'email',
+    pkce: true,
+    pkceMethod: 's256'
   }
 };
 
 for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
-  if (config.clientId && config.clientSecret) authProviders.add(provider);
+  if (config.clientId && (config.clientSecret || config.clientSecretOptional)) authProviders.add(provider);
 }
 
 const rateLimits = new Map();
@@ -9269,7 +9317,7 @@ async function completeSteamOpenId(req, res) {
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalized];
-  if (!normalized || !config || !config.clientId || !config.clientSecret || !config.authorizationUrl || !config.tokenUrl || !config.userInfoUrl) return null;
+  if (!normalized || !config || !config.clientId || (!config.clientSecret && !config.clientSecretOptional) || !config.authorizationUrl || !config.tokenUrl || !config.userInfoUrl) return null;
   return { provider: normalized, ...config };
 }
 
@@ -9324,24 +9372,37 @@ async function beginDirectOAuth(req, res, provider) {
   if (config.scope) url.searchParams.set('scope', config.scope);
   url.searchParams.set('state', state);
   if (codeVerifier) {
-    url.searchParams.set('code_challenge_method', 'S256');
+    url.searchParams.set('code_challenge_method', config.pkceMethod || 'S256');
     url.searchParams.set('code_challenge', crypto.createHash('sha256').update(codeVerifier).digest('base64url'));
   }
   for (const [key, value] of Object.entries(config.authParams || {})) url.searchParams.set(key, value);
   return res.redirect(url.toString());
 }
 
-async function exchangeDirectOAuthCode(config, code, codeVerifier = null) {
+async function exchangeDirectOAuthCode(config, code, codeVerifier = null, context = {}) {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
     redirect_uri: config.callbackUrl
   });
-  if (!config.basicAuth) {
+  let tokenUrl = new URL(config.tokenUrl);
+  if (config.provider === 'vk') {
+    const deviceId = String(context.deviceId || '').trim();
+    if (!deviceId) throw new Error('VK ID did not return a device id');
+    tokenUrl.searchParams.set('grant_type', 'authorization_code');
+    tokenUrl.searchParams.set('redirect_uri', config.callbackUrl);
+    tokenUrl.searchParams.set('client_id', config.clientId);
+    tokenUrl.searchParams.set('code_verifier', codeVerifier || '');
+    tokenUrl.searchParams.set('state', String(context.state || ''));
+    tokenUrl.searchParams.set('device_id', deviceId);
+    body.delete('grant_type');
+    body.delete('redirect_uri');
+    body.delete('code_verifier');
+  } else if (!config.basicAuth) {
     body.set('client_id', config.clientId);
     body.set('client_secret', config.clientSecret);
   }
-  if (codeVerifier) body.set('code_verifier', codeVerifier);
+  if (codeVerifier && config.provider !== 'vk') body.set('code_verifier', codeVerifier);
   const headers = {
     'Content-Type': 'application/x-www-form-urlencoded',
     'Accept': 'application/json',
@@ -9353,7 +9414,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(config.tokenUrl, {
+    const response = await fetch(tokenUrl, {
       method: 'POST',
       headers,
       body,
@@ -9361,6 +9422,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error_description || data.error || data.message || `OAuth token HTTP ${response.status}`);
+    if (config.provider === 'vk' && data.state && data.state !== context.state) throw new Error('VK ID state validation failed');
     return data;
   } finally {
     clearTimeout(timeout);
@@ -9373,6 +9435,23 @@ async function fetchOAuthUserInfo(config, tokenSet) {
   const extraHeaders = typeof config.userInfoHeaders === 'function'
     ? config.userInfoHeaders(config, tokenSet) || {}
     : config.userInfoHeaders || {};
+  if (config.provider === 'vk') {
+    const userInfoUrl = new URL(config.userInfoUrl);
+    userInfoUrl.searchParams.set('client_id', config.clientId);
+    const response = await fetch(userInfoUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+      },
+      body: new URLSearchParams({ access_token: accessToken }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) throw new Error(data.error_description || data.error || data.message || `OAuth profile HTTP ${response.status}`);
+    return data;
+  }
   const response = await fetch(config.userInfoUrl, {
     headers: {
       Authorization: `${config.accessTokenScheme || 'Bearer'} ${accessToken}`,
@@ -9407,14 +9486,21 @@ function providerDisplayName(provider) {
     twitch: 'Twitch',
     kick: 'Kick',
     spotify: 'Spotify',
-    soundcloud: 'SoundCloud'
+    soundcloud: 'SoundCloud',
+    yandex: 'Yandex',
+    vk: 'VK',
+    youtube: 'YouTube Music',
+    applemusic: 'Apple Music',
+    deezer: 'Deezer',
+    mixcloud: 'Mixcloud'
   }[provider] || 'OAuth';
 }
 
 function normalizeDirectOAuthProfile(provider, profile) {
   const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
-  const payload = { ...(profile || {}), ...nested };
+  const userPayload = profile?.user && typeof profile.user === 'object' ? profile.user : {};
+  const payload = { ...(profile || {}), ...nested, ...userPayload };
   Object.assign(payload, arrayPayload);
   const id = payload.sub || payload.id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
   if (!id) throw new Error('OAuth provider did not return a user id');
@@ -9425,6 +9511,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.name
     || payload.displayName
     || payload.display_name
+    || [payload.first_name, payload.last_name].filter(Boolean).join(' ')
     || payload.email?.split('@')[0]
     || `${providerDisplayName(provider)} User`;
   const avatar = payload.picture?.data?.url
@@ -9435,6 +9522,9 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.avatar_url
     || payload.profile_image_url
     || payload.profile_picture
+    || (provider === 'yandex' && payload.default_avatar_id
+      ? `https://avatars.yandex.net/get-yapic/${encodeURIComponent(payload.default_avatar_id)}/islands-200`
+      : null)
     || null;
   // Only providers exposing a standard OIDC `email_verified` claim (or Reddit's
   // `has_verified_email`) get their email trusted for account auto-linking below;
@@ -9478,7 +9568,10 @@ async function completeDirectOAuth(req, res, provider) {
         || !await accountHasAdultAccess(savedState.linkAccountId))) {
       throw new Error('Verified 18+ access is required to finish linking Chaster');
     }
-    const tokenSet = await exchangeDirectOAuthCode(config, code, savedState.codeVerifier || null);
+    const tokenSet = await exchangeDirectOAuthCode(config, code, savedState.codeVerifier || null, {
+      state,
+      deviceId: firstQueryValue(req.query.device_id)
+    });
     if (!tokenSet.scope && config.scope) tokenSet.scope = config.scope;
     const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
     const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
@@ -10154,6 +10247,10 @@ app.get('/auth/spotify', (req, res) => beginDirectOAuth(req, res, 'spotify'));
 app.get('/auth/spotify/callback', (req, res) => completeDirectOAuth(req, res, 'spotify'));
 app.get('/auth/soundcloud', (req, res) => beginDirectOAuth(req, res, 'soundcloud'));
 app.get('/auth/soundcloud/callback', (req, res) => completeDirectOAuth(req, res, 'soundcloud'));
+app.get('/auth/yandex', (req, res) => beginDirectOAuth(req, res, 'yandex'));
+app.get('/auth/yandex/callback', (req, res) => completeDirectOAuth(req, res, 'yandex'));
+app.get('/auth/vk', (req, res) => beginDirectOAuth(req, res, 'vk'));
+app.get('/auth/vk/callback', (req, res) => completeDirectOAuth(req, res, 'vk'));
 
 app.get('/api/me', requireUser, async (req, res) => {
   setNoStore(res);
@@ -11810,6 +11907,61 @@ function resolveMusicMediaUrl(value) {
         : `https://music.yandex.ru/iframe/#album/${albumId}`
     };
   }
+  if (['youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) {
+    const candidateVideoId = host === 'youtu.be'
+      ? parts[0]
+      : (parts[0] === 'shorts' || parts[0] === 'embed') ? parts[1] : parsed.searchParams.get('v');
+    const videoId = /^[A-Za-z0-9_-]{11}$/.test(candidateVideoId || '') ? candidateVideoId : '';
+    const listId = /^[A-Za-z0-9_-]{8,80}$/.test(parsed.searchParams.get('list') || '') ? parsed.searchParams.get('list') : '';
+    if (videoId || listId) {
+      const embed = videoId
+        ? new URL(`https://www.youtube-nocookie.com/embed/${videoId}`)
+        : new URL('https://www.youtube-nocookie.com/embed/videoseries');
+      if (listId) embed.searchParams.set('list', listId);
+      embed.searchParams.set('playsinline', '1');
+      const external = videoId
+        ? `https://www.youtube.com/watch?v=${videoId}${listId ? `&list=${encodeURIComponent(listId)}` : ''}`
+        : `https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}`;
+      return {
+        provider: 'youtube',
+        mediaId: videoId ? `video:${videoId}` : `playlist:${listId}`,
+        externalUrl: external,
+        embedUrl: embed.toString()
+      };
+    }
+  }
+  if (host === 'music.apple.com' && parts.length >= 3) {
+    parsed.hash = '';
+    const trackId = /^\d+$/.test(parsed.searchParams.get('i') || '') ? parsed.searchParams.get('i') : '';
+    return {
+      provider: 'applemusic',
+      mediaId: trackId ? `track:${trackId}` : parsed.pathname.slice(0, 240),
+      externalUrl: `https://music.apple.com${parsed.pathname}${trackId ? `?i=${trackId}` : ''}`,
+      embedUrl: `https://embed.music.apple.com${parsed.pathname}${trackId ? `?i=${trackId}` : ''}`
+    };
+  }
+  if (host === 'deezer.com') {
+    const typeIndex = ['track', 'album', 'playlist'].includes(parts[0]) ? 0 : 1;
+    const type = parts[typeIndex];
+    const id = parts[typeIndex + 1];
+    if (['track', 'album', 'playlist'].includes(type) && /^\d+$/.test(id || '')) {
+      return {
+        provider: 'deezer',
+        mediaId: `${type}:${id}`,
+        externalUrl: `https://www.deezer.com/${type}/${id}`,
+        embedUrl: `https://widget.deezer.com/widget/dark/${type}/${id}`
+      };
+    }
+  }
+  if (host === 'mixcloud.com' && parts.length >= 2 && parts[0] !== 'live') {
+    const feed = `/${parts.map(part => encodeURIComponent(part)).join('/')}/`;
+    return {
+      provider: 'mixcloud',
+      mediaId: feed.slice(0, 240),
+      externalUrl: `https://www.mixcloud.com${feed}`,
+      embedUrl: `https://www.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&feed=${encodeURIComponent(feed)}`
+    };
+  }
   return null;
 }
 
@@ -11857,7 +12009,7 @@ async function loadUserPresence(accountId, options = {}) {
 
 async function writeMusicPresence(accountId, input = {}) {
   const provider = cleanPresenceText(input.provider, 20).toLowerCase();
-  if (!['spotify', 'soundcloud', 'yandex', 'radio'].includes(provider)) {
+  if (!['spotify', 'soundcloud', 'yandex', 'youtube', 'applemusic', 'deezer', 'mixcloud', 'radio'].includes(provider)) {
     const err = new Error('Unsupported music provider');
     err.statusCode = 400;
     throw err;
@@ -11934,7 +12086,7 @@ async function writeMusicPresence(accountId, input = {}) {
 app.post('/api/music/resolve', requireUser, (req, res) => {
   setNoStore(res);
   const resolved = resolveMusicMediaUrl(req.body?.url);
-  if (!resolved) return res.status(400).json({ error: 'Use a Spotify, SoundCloud, or Yandex Music link' });
+  if (!resolved) return res.status(400).json({ error: 'That music link is not supported yet' });
   res.json(resolved);
 });
 

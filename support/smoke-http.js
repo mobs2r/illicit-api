@@ -17,6 +17,9 @@ const child = spawn(process.execPath, ['server.js'], {
     GOOGLE_CLIENT_ID: 'smoke-google-client',
     GOOGLE_CLIENT_SECRET: 'smoke-google-secret',
     GOOGLE_CALLBACK_URL: baseUrl,
+    YANDEX_CLIENT_ID: 'smoke-yandex-client',
+    YANDEX_CLIENT_SECRET: 'smoke-yandex-secret',
+    VK_CLIENT_ID: '123456',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -67,6 +70,10 @@ async function run() {
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
   const authConfig = JSON.parse(allowedBody);
   assert(authConfig.providers?.google?.callbackUrl === `${baseUrl}/auth/google/callback`, 'OAuth callback fallback did not repair a homepage callback');
+  assert(authConfig.providers?.yandex?.enabled === true, 'Yandex OAuth did not enable with its app credentials');
+  assert(authConfig.providers?.yandex?.callbackUrl === `${baseUrl}/auth/yandex/callback`, 'Yandex callback fallback is incorrect');
+  assert(authConfig.providers?.vk?.enabled === true, 'VK ID did not enable with its application ID');
+  assert(authConfig.providers?.vk?.callbackUrl === `${baseUrl}/auth/vk/callback`, 'VK callback fallback is incorrect');
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
 
@@ -76,7 +83,7 @@ async function run() {
   const integrationCatalog = await integrationCatalogResponse.json();
   assert(integrationCatalogResponse.status === 200, `Expected integration catalog 200, received ${integrationCatalogResponse.status}`);
   const integrationIds = new Set((integrationCatalog.providers || []).map(provider => provider.id));
-  for (const provider of ['monkeytype', 'lastfm', 'listenbrainz', 'battlenet', 'riot', 'mastodon', 'plex', 'trakt', 'strava', 'anilist', 'homeassistant']) {
+  for (const provider of ['monkeytype', 'lastfm', 'listenbrainz', 'yandexmusic', 'youtube', 'battlenet', 'riot', 'mastodon', 'plex', 'trakt', 'strava', 'anilist', 'homeassistant']) {
     assert(integrationIds.has(provider), `Integration catalog omitted ${provider}`);
   }
   assert(!JSON.stringify(integrationCatalog).includes('credential_cipher'), 'Integration catalog exposed a credential field');
@@ -145,6 +152,14 @@ async function run() {
   assert(embeddedApp.headers.get('content-encoding') === 'gzip', 'Large application document was not gzip compressed');
   assert(embeddedHtml.includes("launchParams.get('embed') === 'mmm'"), 'Served application omitted mmm.page embed mode');
   assert(/frame-ancestors[^;]*https:\/\/\*\.mmm\.page/i.test(embeddedApp.headers.get('content-security-policy') || ''), 'CSP does not allow published mmm.page frames');
+  for (const origin of ['www.youtube-nocookie.com', 'embed.music.apple.com', 'widget.deezer.com', 'www.mixcloud.com']) {
+    assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted music player origin ${origin}`);
+  }
+
+  const artRoute = await fetch(`${baseUrl}/?art`);
+  const artHtml = await artRoute.text();
+  assert(artRoute.status === 200, `Expected naked art query route 200, received ${artRoute.status}`);
+  assert(artHtml.includes("art: 'furry'"), 'Served application omitted the art route alias');
 
   const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);
   const chasterStrikeHtml = await chasterStrikeApp.text();

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="OMERTA is an accessible cross-game arcade, wallet, profile, and community chat.">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3304,6 +3304,8 @@
       gap: 6px;
     }
 
+    .auth-login-btn.steam { background: linear-gradient(145deg, #1B2838, #101820); border-color: #66C0F4; color: #FFF; }
+
     .auth-login-btn.discord {
       background: linear-gradient(145deg, #5865F2, #26307A);
       border-color: #9EA7FF;
@@ -3316,7 +3318,10 @@
       color: #1F1F1F;
     }
 
+    .auth-login-btn.chaster { background: linear-gradient(145deg, #EF476F, #871A38); border-color: #FF9BB2; color: #FFF; }
     .auth-login-btn.reddit { background: linear-gradient(145deg, #FF4500, #8A2300); border-color: #FF9D77; color: #F4EFEA; }
+    .auth-login-btn.twitch { background: linear-gradient(145deg, #9146FF, #4B218B); border-color: #C8A8FF; color: #FFF; }
+    .auth-login-btn.kick { background: linear-gradient(145deg, #53FC18, #1D8A00); border-color: #B5FF9C; color: #071A00; }
     .auth-login-btn.epic { background: linear-gradient(145deg, #313131, #0B0908); border-color: #777; color: #F4EFEA; }
     .auth-login-btn.psn { background: linear-gradient(145deg, #0070CC, #003A75); border-color: #67B7FF; color: #F4EFEA; }
     .auth-login-btn.xbox { background: linear-gradient(145deg, #107C10, #064D06); border-color: #7ED77E; color: #F4EFEA; }
@@ -3325,8 +3330,20 @@
     .auth-login-btn.gog { background: linear-gradient(145deg, #7B2CBF, #2E1065); border-color: #C084FC; color: #F4EFEA; }
     .auth-login-btn.x { background: linear-gradient(145deg, #1C1917, #0B0908); border-color: #555; color: #F4EFEA; }
     .auth-login-btn.github { background: linear-gradient(145deg, #24292F, #080A0D); border-color: #8B949E; color: #F4EFEA; }
+    .auth-login-btn.spotify { background: linear-gradient(145deg, #1DB954, #0B6B2B); border-color: #8CF0AF; color: #071A0D; }
+    .auth-login-btn.soundcloud { background: linear-gradient(145deg, #FF5500, #9B2500); border-color: #FFA172; color: #FFF; }
+    .auth-login-btn.yandex { background: #FC3F1D; border-color: #FC3F1D; color: #FFF; }
+    .auth-login-btn.vk { background: linear-gradient(145deg, #0077FF, #004DA8); border-color: #88BEFF; color: #FFF; }
     .auth-login-btn.bsky { background: linear-gradient(145deg, #1185FE, #0456A7); border-color: #8FC7FF; color: #F4EFEA; }
     .auth-login-btn.wallet { background: linear-gradient(145deg, #7C3AED, #0891B2); border-color: #A78BFA; color: #F4EFEA; }
+
+    .auth-login-btn:disabled,
+    .auth-login-btn:disabled:hover {
+      cursor: not-allowed;
+      filter: grayscale(1);
+      opacity: .34;
+      transform: none;
+    }
 
     .logout-btn {
       background: linear-gradient(145deg, #660000, #341311);
@@ -5117,9 +5134,9 @@
 
     .game-library-grid {
       display: grid;
-      gap: 12px;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      margin-top: 16px;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      margin-top: 10px;
     }
 
     .game-library-card {
@@ -5132,7 +5149,7 @@
       cursor: pointer;
       display: block;
       font-family: inherit;
-      min-height: 98px;
+      min-height: 76px;
       overflow: hidden;
       padding: 0;
       position: relative;
@@ -5195,25 +5212,7 @@
       white-space: nowrap;
     }
 
-    .integration-endpoints {
-      display: grid;
-      gap: 8px;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      width: 100%;
-    }
-
-    .integration-endpoint {
-      background: #131110;
-      border: 1px solid #341311;
-      border-radius: 8px;
-      color: #EDC4BC;
-      font-size: 11px;
-      line-height: 1.35;
-      padding: 10px;
-    }
-
-    body.omerta-light-mode .game-library-card,
-    body.omerta-light-mode .integration-endpoint {
+    body.omerta-light-mode .game-library-card {
       background: #F4EFEA;
       border-color: #8AC998;
       color: #174B25;
@@ -7260,6 +7259,13 @@
       padding: 6px 12px;
       text-decoration: none;
       cursor: pointer;
+    }
+
+    .donation-link:disabled,
+    .copy-wallet-btn:disabled {
+      cursor: not-allowed;
+      filter: grayscale(1);
+      opacity: .34;
     }
 
     .crypto-wallet-row {
@@ -10352,48 +10358,11 @@
       padding: 0;
     }
 
-    .test-lab-intro {
-      background: #101010;
-      border: 1px solid #4A0000;
-      border-radius: 14px;
-      display: grid;
-      gap: 8px;
-      margin: 12px 0;
-      padding: 14px;
-    }
-
-    .test-lab-intro h2 {
-      color: #FFF;
-      font-size: 17px;
-      margin: 0;
-    }
-
-    .test-lab-intro p {
-      color: #BEBEBE;
-      font-size: 12px;
-      line-height: 1.5;
-      margin: 0;
-    }
-
-    .game-library-status {
-      border: 1px solid currentColor;
-      border-radius: 999px;
-      font-size: 9px;
-      font-weight: 900;
-      letter-spacing: .04em;
-      margin-left: auto;
-      padding: 3px 7px;
-      text-transform: uppercase;
-    }
-
     .game-library-title-row {
       align-items: center;
       display: flex;
       gap: 8px;
     }
-
-    .game-library-status.testing { color: #70D6FF; }
-    .game-library-status.optional { color: #FFD166; }
 
     .chat-toggle-btn {
       appearance: none;
@@ -12245,7 +12214,7 @@
     .music-player-frame iframe {
       border: 0;
       display: block;
-      height: 152px;
+      height: 200px;
       width: 100%;
     }
 
@@ -13473,15 +13442,15 @@
             <div class="item-content" style="display:block;">
               <div class="music-grid">
                 <section class="music-card">
-                  <div class="music-card-title">Spotify, SoundCloud, or Yandex Music</div>
+                  <div class="music-card-title">Music player</div>
                   <div class="music-form-grid">
-                    <input id="musicUrlInput" class="setting-input wide" maxlength="500" placeholder="Paste a track, album, playlist, or show link">
+                    <input id="musicUrlInput" class="setting-input wide" maxlength="500" placeholder="Paste a music link">
                     <input id="musicTitleInput" class="setting-input" maxlength="180" placeholder="Track title">
                     <input id="musicArtistInput" class="setting-input" maxlength="160" placeholder="Artist">
                     <button type="button" class="omerta-btn" id="musicLoadBtn">Load</button>
                     <button type="button" class="omerta-btn" id="musicStopBtn">Stop</button>
                   </div>
-                  <div class="item-meta" id="musicConnectionNote" style="margin-top:7px;">Link Spotify for automatic now-playing. Embedded selections and radio activity are shared from this player.</div>
+                  <div class="item-meta" id="musicConnectionNote" style="margin-top:7px;">Spotify can update automatically. Spotify, SoundCloud, Yandex, YouTube, Apple Music, Deezer, and Mixcloud links play here.</div>
                   <div class="music-player-frame" id="musicPlayerFrame"><div class="chat-empty" style="padding:26px 10px;">Nothing loaded.</div></div>
                 </section>
                 <section class="music-card">
@@ -13744,10 +13713,6 @@
                 </div>
                 <div class="pool-status" id="crashStatus">Next round soon.</div>
               </div>
-              <section class="test-lab-intro" aria-labelledby="testLabTitle">
-                <h2 id="testLabTitle">Connected game test lab</h2>
-                <p>Test only these three targets for now. WEBFISHING and Garry's Mod are the primary paths; Counter-Strike is an optional SFW wallet and inventory experiment. More game adapters stay parked until these are dependable.</p>
-              </section>
               <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
             </div>
           </div>
@@ -15646,36 +15611,36 @@
                 <div class="donation-title">$BTC Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="bitcoin"></div>
                 <div class="item-meta">Pay-what-you-want donation unlock. Removed from shop and wheel pools.</div>
-                <button type="button" class="donation-link" onclick="showToast('BTC wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$ETH Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="ethereum"></div>
                 <div class="item-meta">Pay-what-you-want donation unlock. EVM wallet support can be added with Privy.</div>
-                <button type="button" class="donation-link" onclick="showToast('ETH wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$SOL Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="solana"></div>
                 <div class="item-meta">Pay-what-you-want donation unlock. Removed from nightly, daily, and weekly rotations.</div>
-                <button type="button" class="donation-link" onclick="showToast('SOL wallet unlocks are not configured yet.', 'warning')">Coming Soon</button>
+                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Wallets</div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">BTC</div>
-              <code class="crypto-wallet-value">Not configured</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+              <code class="crypto-wallet-value">&mdash;</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
             </div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">ETH</div>
-              <code class="crypto-wallet-value">Not configured</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+              <code class="crypto-wallet-value">&mdash;</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
             </div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">SOL</div>
-              <code class="crypto-wallet-value">Not configured</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" onclick="copyDonationWallet(this)">Copy</button>
+              <code class="crypto-wallet-value">&mdash;</code>
+              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
             </div>
           </div>
         </div>
@@ -15687,7 +15652,6 @@
               <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="omerta"><span class="legal-nav-icon">&#128172;</span><span>What is Omerta Chat?</span></button>
-              <button type="button" class="legal-nav-item" data-legal-topic="api"><span class="legal-nav-icon">&#9889;</span><span>What is Illicit API?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="ai-opinion"><span class="legal-nav-icon">&#129302;</span><span>What does AI think?</span></button>
               <div class="legal-kicker" style="margin-top:14px;">Legal</div>
               <button type="button" class="legal-nav-item" data-legal-topic="privacy"><span class="legal-nav-icon">&#128274;</span><span>Privacy Policy</span></button>
@@ -15717,13 +15681,6 @@
                 <p>Messages may be filtered, removed, rate-limited, edited, deleted, or moderated to keep the service usable and compliant with site rules.</p>
               </article>
 
-              <article class="legal-topic" data-legal-panel="api">
-                <h2>What is Illicit API?</h2>
-                <p>Illicit API is the back-end that holds everything together and syncs account data across Omerta Chat, Resupply Locker, and connected third-party game integrations.</p>
-                <p>It is built primarily with Steam API and Twitch API use cases in mind, especially robust social features, emote ownership, profile linking, and stream-adjacent chat tools. The service currently runs through Railway and Supabase: Railway hosts the Node/Express API, while Supabase/Postgres stores account, economy, inventory, chat, and session data.</p>
-                <p>The end goal is to make Illicit API completely open-source next to boilerplate versions of the Resupply Locker suite and Omerta Chat front-end, with illicit.page, Omerta, and server-specific branding removed for clean forks.</p>
-              </article>
-
               <article class="legal-topic" data-legal-panel="ai-opinion">
                 <h2>What does an AI bot think of this website?</h2>
                 <p>This button asks one configured AI provider for a short outside-style opinion of Omerta Chat, Resupply Locker, and Illicit API. The response is generated from a fixed project summary, not from private user data or a live crawl of the site.</p>
@@ -15744,7 +15701,7 @@
                 <p>This policy explains what Illicit collects, why it is used, how it is stored, and what happens when account data is removed. The short version is that Omerta Chat, Resupply Locker, and Illicit API need account, economy, inventory, chat, social, session, and integration data to keep persistent profiles, Steam emotes, Arcade games, trades, leaderboards, and connected game servers working.</p>
                 <p>Account data may include your internal account ID, permanent UID, username, avatar, profile settings, privacy choices, linked-provider identities, session records, recovery email where provided, password hash for local login, OAuth connection state, and display preferences. Economy and Arcade data may include coins, B1 counts, item ownership, loadouts, repair state, scratchers, utility items, trades, market listings, lottery records, tips, transfers, promo redemptions, daily spins, game results, achievements, quests, active effects, and audit reasons for balance or inventory changes.</p>
                 <p>Chat and social data may include public channel messages, direct messages, trade messages, reactions, edits, deleted-message state, emote metadata, GIF metadata, moderation state, bans, blocked-term matches, friends, friend requests, followers, following, hidden trade candidates, and trade notifications. Connected integrations may include Steam profile data, Steam backpack and emote cache, current Steam game, selected or currently playing music and radio station metadata, Google profile or email data where linked, Spotify or SoundCloud identity and encrypted OAuth tokens where linked, external API usernames, encrypted personal API credentials, normalized activity statistics, Discord or other provider IDs where configured, and adult-only profile links only when a user explicitly connects them inside adult-enabled areas.</p>
-                <p>Illicit uses this data to sign users in, keep sessions persistent, sync eligible emotes, run the economy, protect balances and item ownership, prevent spam or exploits, moderate harmful content, and let Resupply Locker mirror selected coins, ranks, stats, or profile data inside third-party game servers. Primary data is stored in Supabase/Postgres and read or written by the Railway-hosted Node/Express API. Passwords are stored as hashes, OAuth tokens are encrypted when token storage is required, and public profile or economy responses may be cached briefly for performance.</p>
+                <p>Illicit uses this data to sign users in, keep sessions persistent, sync eligible emotes, run the economy, protect balances and item ownership, prevent spam or exploits, moderate harmful content, and let Resupply Locker mirror selected coins, ranks, stats, or profile data inside third-party games. Passwords are hashed, sensitive connection tokens are encrypted when storage is required, and public data may be cached briefly.</p>
                 <p>Public profile data may show your username, avatar, linked public accounts, bio, style choices, leaderboard position, public stats, public inventory, loadout, and chat name styling depending on your settings. Public chat is visible to users who can access that channel. Direct messages and trade DMs are intended for the participants, site operators, and moderation tools needed to enforce rules and debug abuse. Adult-only channels, links, and dependencies are hidden unless 18+ mode is enabled and allowed by the current session.</p>
                 <p>Account, economy, inventory, chat, and social records are kept while the account exists because they are required for persistent gameplay, ownership, and audit trails. Sessions expire after their configured lifetime and can be cleared from Danger Zone. External provider data may remain cached until replaced, disconnected, deleted, or expired by maintenance. Backups, hosting logs, provider logs, CDN logs, screenshots, exported data, and copies retained by third-party services may remain for the retention periods controlled by those providers.</p>
                 <div class="legal-critical"><strong>Deletion does not erase transferred mints.</strong> UID values are permanent and only scale upward, so your UID remains reserved after account deletion. A deleted-account disclaimer appears anywhere that UID link is opened. Coins and items still inside your own wallet/backpack at deletion are permanently burned from the economy. Coins or items already transferred to another user's wallet or inventory are not deleted, because they now belong to that user.</div>
@@ -15768,10 +15725,10 @@
                 <h2>Credits, Thanks, &amp; Licenses</h2>
                 <p>Thanks to the players, testers, artists, modders, partners, open-source maintainers, platform communities, and server operators who make this project possible. illicit.page is the primary Omerta Chat front-end for Arcade games, profiles, inventory, market, shop, wiki, donations, legal notices, and community chat. crab.quest is reserved for CrabCoin and Arcade ecosystem use. resupply.locker is used for Resupply Locker integration identity and third-party game server examples. vandambash.com and vandamebash.com are active linked project domains in the Illicit navigation network.</p>
                 <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
-                <p>Kinguin is credited as the game server host provider for Resupply Locker. Hover is used for domain registration and DNS management. GitHub is used for source control, planning, and future open-source release hosting. MMM.page is referenced as the browser-facing page/design layer. Railway hosts the Node/Express Illicit API and environment configuration. Supabase hosts the Postgres database for accounts, economy, inventory, chat, sessions, and audit tables.</p>
+                <p>Kinguin is credited as a game-server host provider for Resupply Locker. Hover, GitHub, MMM.page, Railway, and Supabase help the project stay online and continue development.</p>
                 <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
                 <p>OpenAI/ChatGPT, Anthropic/Claude, DeepSeek, and xAI/Grok may be used for the optional AI opinion button in Legal when their server-side API keys are configured. That feature sends a fixed project summary, not private user profile data, to the selected AI provider.</p>
-                <p>Adult-only integrations are isolated from the default experience and only appear inside a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search when API keys are configured. SteamDB and Steam store assets may be used for game metadata, detail references, and game header images in the Arcade library. Node.js, Express, Passport, Passport-Steam, PostgreSQL client libraries, WebSockets, bcrypt, CryptoJS, and other package dependencies retain their original licenses.</p>
+                <p>Adult-only integrations are isolated from the default experience and only appear inside a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search. SteamDB and Steam store assets may be used for game references and Arcade artwork. Open-source dependencies retain their original licenses; the complete dependency and implementation notes live in the GitHub README.</p>
                 <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
                 <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA</div>
               </article>
@@ -16001,8 +15958,8 @@
         <div id="steamAccountSection"></div>
 
         <div class="settings-section" data-account-required id="apiConnectionsSection">
-          <div class="settings-section-title">API Connections</div>
-          <div class="setting-description">Connect profile and activity APIs. Personal tokens are encrypted and never shown again; app credentials stay in Railway.</div>
+          <div class="settings-section-title">Connections</div>
+          <div class="setting-description">Bring your music, games, profiles, and activity into one account. Saved private credentials are encrypted.</div>
           <div class="api-connections-toolbar">
             <select id="apiConnectionCategory" class="setting-select api-connection-filter" aria-label="Filter API connections">
               <option value="connected">Connected</option>
@@ -16017,7 +15974,7 @@
               <option value="Utility">Utility</option>
               <option value="all">All</option>
             </select>
-            <button type="button" class="settings-save" id="refreshApiConnections">Refresh list</button>
+            <button type="button" class="settings-save" id="refreshApiConnections">Refresh</button>
           </div>
           <div id="apiConnectionsList" class="api-connection-list">
             <div class="api-connection-empty">Sign in to load API connections.</div>
@@ -16343,20 +16300,22 @@
       providers: {
         steam: { enabled: true },
         local: { enabled: true },
-        discord: { enabled: false, missing: ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET'] },
-        google: { enabled: false, missing: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] },
-        chaster: { enabled: false, missing: ['CHASTER_CLIENT_ID', 'CHASTER_CLIENT_SECRET'] },
-        reddit: { enabled: false, missing: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'] },
-        xbox: { enabled: false, missing: ['XBOX_CLIENT_ID', 'XBOX_CLIENT_SECRET'] },
-        epic: { enabled: false, missing: ['EPIC_CLIENT_ID', 'EPIC_CLIENT_SECRET'] },
-        psn: { enabled: false, manualOnly: true, missing: ['PlayStation OAuth is partner-gated; use a manual profile link for now.'] },
-        roblox: { enabled: false, missing: ['ROBLOX_CLIENT_ID', 'ROBLOX_CLIENT_SECRET'] },
-        facebook: { enabled: false, missing: ['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET'] },
-        gog: { enabled: false, missing: ['GOG_CLIENT_ID', 'GOG_CLIENT_SECRET'] },
-        x: { enabled: false, missing: ['X_CLIENT_ID', 'X_CLIENT_SECRET'] },
-        github: { enabled: false, missing: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'] },
-        bsky: { enabled: false, manualOnly: true, missing: ['Bluesky OAuth is not wired yet.'] },
-        wallet: { enabled: false, manualOnly: true, missing: ['PRIVY_APP_ID and wallet auth backend are not configured yet.'] }
+        discord: { enabled: false },
+        google: { enabled: false },
+        chaster: { enabled: false },
+        reddit: { enabled: false },
+        xbox: { enabled: false },
+        epic: { enabled: false },
+        psn: { enabled: false, manualOnly: true },
+        roblox: { enabled: false },
+        facebook: { enabled: false },
+        gog: { enabled: false },
+        x: { enabled: false },
+        github: { enabled: false },
+        yandex: { enabled: false },
+        vk: { enabled: false },
+        bsky: { enabled: false, manualOnly: true },
+        wallet: { enabled: false, manualOnly: true }
       }
     };
     let aiOpinionConfig = null;
@@ -16499,7 +16458,7 @@
     }
 
     const AUTH_PROVIDER_META = {
-      steam: { name: 'Steam', domain: 'steamcommunity.com', className: '' },
+      steam: { name: 'Steam', domain: 'steamcommunity.com', className: 'steam' },
       discord: { name: 'Discord', domain: 'discord.com', className: 'discord', favicon: 'https://cdn.discordapp.com/embed/avatars/0.png' },
       google: { name: 'Google', domain: 'google.com', className: 'google' },
       local: { name: 'Illicit', domain: 'illicit.page', className: '' },
@@ -16517,6 +16476,12 @@
       github: { name: 'GitHub', domain: 'github.com', className: 'github' },
       spotify: { name: 'Spotify', domain: 'spotify.com', className: 'spotify' },
       soundcloud: { name: 'SoundCloud', domain: 'soundcloud.com', className: 'soundcloud' },
+      yandex: { name: 'Yandex', domain: 'yandex.com', className: 'yandex' },
+      vk: { name: 'VK', domain: 'vk.com', className: 'vk' },
+      youtube: { name: 'YouTube Music', domain: 'music.youtube.com', className: '' },
+      applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
+      deezer: { name: 'Deezer', domain: 'deezer.com', className: '' },
+      mixcloud: { name: 'Mixcloud', domain: 'mixcloud.com', className: '' },
       bsky: { name: 'Bluesky', domain: 'bsky.app', className: 'bsky' },
       wallet: { name: 'Wallet', domain: 'privy.io', className: 'wallet' },
       e621: { name: 'e621', domain: 'e621.net', className: '', adult: true },
@@ -16561,6 +16526,8 @@
       if (provider === 'github' && id) return `https://github.com/${encodeURIComponent(id)}`;
       if (provider === 'spotify' && id) return `https://open.spotify.com/user/${encodeURIComponent(id)}`;
       if (provider === 'soundcloud') return 'https://soundcloud.com/you/library';
+      if (provider === 'yandex') return 'https://id.yandex.com/';
+      if (provider === 'vk' && id) return `https://vk.com/id${encodeURIComponent(id)}`;
       if (provider === 'bsky' && id) return `https://bsky.app/profile/${encodeURIComponent(id)}`;
       if (provider === 'wallet' && id) return `https://etherscan.io/address/${encodeURIComponent(id)}`;
       if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
@@ -17238,10 +17205,7 @@
     }
 
     function authProviderDisabledReason(provider) {
-      const config = authConfig?.providers?.[provider] || {};
-      const missing = Array.isArray(config.missing) ? config.missing.filter(Boolean) : [];
-      if (missing.length) return `Railway is missing ${missing.join(', ')}`;
-      return `${providerName(provider)} sign-in is not configured yet`;
+      return `${providerName(provider)} is unavailable`;
     }
 
     function authProviderClass(provider) {
@@ -17252,9 +17216,8 @@
     function authProviderButton(provider, attributes, label, options = {}) {
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
-      const text = !configured && !options.disabled ? `${providerName(provider)} Not Configured` : label;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
-      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(text)}</span></button>`;
+      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(label)}</span></button>`;
     }
 
     async function loadAuthConfig() {
@@ -17284,16 +17247,15 @@
       if (!select || !askBtn) return;
       const providers = aiOpinionConfig?.providers || [];
       if (!providers.length) {
-        select.innerHTML = '<option value="">No providers configured</option>';
+        select.innerHTML = '<option value="">AI unavailable</option>';
         select.disabled = true;
         askBtn.disabled = true;
         askBtn.textContent = 'Ask AI';
-        if (output) output.textContent = 'No AI provider has been configured on the API server yet.';
+        if (output) output.textContent = 'AI opinion is unavailable right now.';
         return;
       }
       select.innerHTML = providers.map(provider => {
-        const label = `${provider.label}${provider.enabled ? '' : ' (not configured)'}`;
-        return `<option value="${escapeHtml(provider.id)}" ${provider.enabled ? '' : 'disabled'}>${escapeHtml(label)}</option>`;
+        return `<option value="${escapeHtml(provider.id)}" ${provider.enabled ? '' : 'disabled'}>${escapeHtml(provider.label)}</option>`;
       }).join('');
       const preferred = aiOpinionConfig.defaultProvider || providers.find(provider => provider.enabled)?.id || providers[0]?.id || '';
       select.value = providers.some(provider => provider.id === preferred && provider.enabled) ? preferred : providers.find(provider => provider.enabled)?.id || '';
@@ -17301,7 +17263,7 @@
       select.disabled = !hasEnabledProvider;
       askBtn.disabled = !select.value;
       askBtn.textContent = select.value ? `What does ${aiOpinionProviderLabel(select.value)} think?` : 'Ask AI';
-      if (!hasEnabledProvider && output) output.textContent = 'Add an AI provider key on the API server to enable this button.';
+      if (!hasEnabledProvider && output) output.textContent = 'AI opinion is unavailable right now.';
     }
 
     async function loadAiOpinionConfig() {
@@ -17380,33 +17342,35 @@
     function describeAuthError(errorCode) {
       const code = String(errorCode || 'login_failed');
       const messages = {
-        account_id_schema_too_short: 'the database account ID columns are still too short. Run support/start-up.sql, then redeploy.',
+        account_id_schema_too_short: 'this account cannot be opened right now.',
         account_deleted: 'this account was deleted. Its UID is retained as a tombstone and cannot be used for sign-in.',
         auth_failed: 'the OAuth provider did not return a usable account.',
         auth_reference_failed: 'the linked login could not attach to a player account.',
-        auth_schema_failed: 'the auth tables are not ready yet.',
-        database_not_connected: 'the API cannot reach the database right now.',
-        discord_not_configured: 'Discord OAuth is missing Railway variables.',
-        google_not_configured: 'Google OAuth is missing Railway variables.',
-        chaster_not_configured: 'Chaster OAuth is missing CHASTER_CLIENT_ID and CHASTER_CLIENT_SECRET on Railway.',
+        auth_schema_failed: 'sign-in is temporarily unavailable.',
+        database_not_connected: 'sign-in is temporarily unavailable.',
+        discord_not_configured: 'Discord sign-in is unavailable.',
+        google_not_configured: 'Google sign-in is unavailable.',
+        yandex_not_configured: 'Yandex sign-in is unavailable.',
+        vk_not_configured: 'VK sign-in is unavailable.',
+        chaster_not_configured: 'Chaster is unavailable.',
         chaster_link_requires_account: 'Sign in to Illicit first, then link Chaster from the 18+ integration panel.',
         adult_verification_required: 'Verify that you are 18+ in Settings before linking Chaster.',
-        reddit_not_configured: 'Reddit OAuth is missing REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET on Railway.',
-        twitch_not_configured: 'Twitch OAuth is missing TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET on Railway.',
-        kick_not_configured: 'Kick OAuth is missing KICK_CLIENT_ID and KICK_CLIENT_SECRET on Railway.',
-        xbox_not_configured: 'Xbox/Microsoft OAuth is missing XBOX_CLIENT_ID and XBOX_CLIENT_SECRET on Railway.',
-        epic_not_configured: 'Epic OAuth is missing EPIC_CLIENT_ID and EPIC_CLIENT_SECRET on Railway.',
-        roblox_not_configured: 'Roblox OAuth is missing ROBLOX_CLIENT_ID and ROBLOX_CLIENT_SECRET on Railway.',
-        facebook_not_configured: 'Facebook OAuth is missing FACEBOOK_CLIENT_ID and FACEBOOK_CLIENT_SECRET on Railway.',
-        gog_not_configured: 'GOG OAuth is missing GOG_CLIENT_ID and GOG_CLIENT_SECRET on Railway.',
-        x_not_configured: 'X OAuth is missing X_CLIENT_ID and X_CLIENT_SECRET on Railway.',
-        github_not_configured: 'GitHub OAuth is missing GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET on Railway.',
-        bsky_not_configured: 'Bluesky OAuth is not wired on this backend yet.',
-        wallet_not_configured: 'Wallet sign-in needs Privy or another wallet auth backend configured first.',
+        reddit_not_configured: 'Reddit sign-in is unavailable.',
+        twitch_not_configured: 'Twitch sign-in is unavailable.',
+        kick_not_configured: 'Kick sign-in is unavailable.',
+        xbox_not_configured: 'Xbox/Microsoft sign-in is unavailable.',
+        epic_not_configured: 'Epic sign-in is unavailable.',
+        roblox_not_configured: 'Roblox sign-in is unavailable.',
+        facebook_not_configured: 'Facebook sign-in is unavailable.',
+        gog_not_configured: 'GOG sign-in is unavailable.',
+        x_not_configured: 'X sign-in is unavailable.',
+        github_not_configured: 'GitHub sign-in is unavailable.',
+        bsky_not_configured: 'Bluesky sign-in is unavailable.',
+        wallet_not_configured: 'Wallet sign-in is unavailable.',
         identity_already_linked: 'that external account is already linked to another account.',
         link_session_expired: 'the account-link session expired. Sign in and try linking again.',
         login_failed: 'the login could not be completed.',
-        steam_not_configured: 'Steam callback URL or realm is not configured on Railway.',
+        steam_not_configured: 'Steam sign-in is unavailable.',
         steam_validation_failed: 'Steam did not validate the OpenID response. Try again from the main illicit.page tab.'
       };
       return messages[code] || code.replace(/_/g, ' ');
@@ -21657,7 +21621,7 @@
     }
 
     const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'psn', 'roblox', 'gog'];
-    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'github', 'bsky', 'wallet'];
+    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'github', 'bsky', 'wallet'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
     const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
     let apiConnectionCatalog = [];
@@ -21667,32 +21631,13 @@
       return new Map(apiConnections.map(connection => [connection.provider, connection]));
     }
 
-    function apiConnectionMethodLabel(method) {
-      return {
-        ape_key: 'ApeKey',
-        user_token: 'Personal token',
-        unofficial_token: 'Experimental token',
-        app_oauth: 'Railway OAuth app',
-        oauth: 'Linked account',
-        public_api: 'Public API',
-        public_username: 'Public profile',
-        partner_api: 'Partner API',
-        partner_gated: 'Partner gated',
-        unavailable: 'Manual only',
-        unofficial_public: 'Manual profile',
-        oauth_pending: 'OAuth pending',
-        webhook_token: 'Webhook token',
-        app_api_key: 'Railway API key'
-      }[method] || 'API';
-    }
-
     function apiConnectionStatusBadge(provider, connection) {
       if (connection?.syncStatus === 'verified') return '<span class="api-connection-badge good">Verified</span>';
       if (connection?.syncStatus === 'error') return '<span class="api-connection-badge warn">Needs attention</span>';
       if (connection?.configured) return '<span class="api-connection-badge good">Saved</span>';
       if (provider.connectProvider && hasLinkedProvider(provider.connectProvider)) return '<span class="api-connection-badge good">Linked</span>';
       if (provider.app?.configured) return '<span class="api-connection-badge good">App ready</span>';
-      if (provider.app?.missing?.length) return '<span class="api-connection-badge warn">Railway setup needed</span>';
+      if (provider.app?.missing?.length) return '<span class="api-connection-badge">Unavailable</span>';
       return '<span class="api-connection-badge">Optional</span>';
     }
 
@@ -21715,9 +21660,6 @@
         formFields.push(`<input class="setting-input wide" type="password" data-api-field="credential" autocomplete="new-password" placeholder="${escapeHtml(connection?.credentialConfigured ? `${provider.credentialLabel} saved — leave blank to keep it` : provider.credentialLabel)}">`);
       }
 
-      const appSetup = provider.app?.missing?.length
-        ? `<div class="linked-account-meta">Railway: ${provider.app.missing.map(escapeHtml).join(', ')}</div>`
-        : '';
       const lastVerified = connection?.lastVerifiedAt
         ? `<div class="linked-account-meta">Verified ${escapeHtml(formatRelativeTime(connection.lastVerifiedAt))}</div>`
         : '';
@@ -21730,9 +21672,6 @@
         : '';
       const profileLink = connection?.profileUrl
         ? `<a class="link-cbox-btn" href="${escapeHtml(connection.profileUrl)}" target="_blank" rel="noopener">Profile</a>`
-        : '';
-      const docsLink = provider.docsUrl
-        ? `<a class="link-cbox-btn" href="${escapeHtml(provider.docsUrl)}" target="_blank" rel="noopener">Docs</a>`
         : '';
       const connectButton = provider.connectProvider && !hasLinkedProvider(provider.connectProvider)
         ? `<button type="button" class="settings-save" data-api-oauth="${escapeHtml(provider.connectProvider)}">Connect</button>`
@@ -21756,20 +21695,17 @@
           <div class="api-connection-head">
             <div>
               <div class="api-connection-title">${escapeHtml(provider.label)}</div>
-              <div class="linked-account-meta">${escapeHtml(provider.summary || '')}</div>
               <div class="api-connection-badges">
-                <span class="api-connection-badge">${escapeHtml(apiConnectionMethodLabel(provider.method))}</span>
                 ${apiConnectionStatusBadge(provider, connection)}
               </div>
             </div>
             <span class="api-connection-badge">${escapeHtml(provider.category)}</span>
           </div>
-          ${appSetup}
           ${lastVerified}
-          ${connection?.lastSyncError ? `<div class="linked-account-meta" style="color:#FF8888;">${escapeHtml(connection.lastSyncError)}</div>` : ''}
+          ${connection?.lastSyncError ? '<div class="linked-account-meta" style="color:#FF8888;">Could not refresh. Try again later.</div>' : ''}
           ${monkeytype}
           ${saveControls}
-          <div class="api-connection-actions">${saveButton}${refreshButton}${connectButton}${profileLink}${docsLink}${removeButton}</div>
+          <div class="api-connection-actions">${saveButton}${refreshButton}${connectButton}${profileLink}${removeButton}</div>
         </div>
       `;
     }
@@ -21787,7 +21723,7 @@
       }
       const selected = document.getElementById('apiConnectionCategory')?.value || 'connected';
       const connections = apiConnectionMap();
-      const featured = new Set(['monkeytype', 'lastfm', 'listenbrainz', 'spotify', 'soundcloud']);
+      const featured = new Set(['monkeytype', 'lastfm', 'listenbrainz', 'spotify', 'soundcloud', 'yandexmusic', 'youtube']);
       const visible = apiConnectionCatalog.filter(provider => {
         if (selected === 'all') return true;
         if (selected === 'connected') return featured.has(provider.id) || connections.has(provider.id) || (provider.connectProvider && hasLinkedProvider(provider.connectProvider));
@@ -22108,6 +22044,8 @@
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
+              ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
+              ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
               ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
               ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
               ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
@@ -22140,6 +22078,8 @@
         });
         document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
         document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
+        document.getElementById('yandexLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('yandex'));
+        document.getElementById('vkLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('vk'));
         document.getElementById('twitchLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('twitch'));
         document.getElementById('kickLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('kick'));
         document.getElementById('redditLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('reddit'));
@@ -22177,7 +22117,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -24659,7 +24599,7 @@
     async function loadMusicUrl() {
       if (!requireSignedIn('syncing music')) return;
       const url = document.getElementById('musicUrlInput')?.value.trim() || '';
-      if (!url) return showToast('Paste a Spotify, SoundCloud, or Yandex Music link.', 'warning');
+      if (!url) return showToast('Paste a music link.', 'warning');
       try {
         const res = await fetch(`${API_BASE}/api/music/resolve`, {
           method: 'POST',
@@ -25439,7 +25379,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'GIF search unavailable');
-        if (data.needsKey) showToast('GIF search needs a server API key.', 'warning');
+        if (data.needsKey) showToast('GIF search is unavailable right now.', 'warning');
         renderCommunityChatGifs(Array.isArray(data.gifs) ? data.gifs : []);
       } catch (err) {
         if (chatGifResultsEl) chatGifResultsEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'GIF search unavailable.')}</div>`;
@@ -31123,6 +31063,9 @@
         const next = queryRoutePath(key, value);
         const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
         if (current !== next) window.history.replaceState({}, document.title, next);
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'omerta:route', path: next }, '*');
+        }
       } catch (e) {}
     }
 
@@ -31325,8 +31268,6 @@
         releaseDate: '2006-11-29',
         steamId: '4000',
         integration: true,
-        supportPath: 'generic_http/README.md',
-        endpoints: ['GET /api/private/balance/:steamId', 'POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId'],
         lockedLaunch: true,
         lockedLaunchSource: 'garrys_lock',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4000/header.jpg',
@@ -31410,8 +31351,6 @@
         releaseDate: '2023-09-27',
         steamId: '730',
         integration: true,
-        supportPath: 'counter_strike/README.md',
-        endpoints: ['GET /api/private/balance/:steamId', 'POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId'],
         lockedLaunch: true,
         lockedLaunchSource: 'steam_demo_share_code',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/header.jpg',
@@ -31430,8 +31369,6 @@
         steam: 'https://store.steampowered.com/app/271590/Grand_Theft_Auto_V_Legacy/',
         steamdb: 'https://steamdb.info/app/271590/',
         official: 'https://www.rockstargames.com/gta-v',
-        supportPath: 'fivem_redm_altv/README.md',
-        endpoints: ['POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId']
       },
       red_dead_redemption_2: {
         name: 'Red Dead Redemption 2',
@@ -31444,8 +31381,6 @@
         steam: 'https://store.steampowered.com/app/1174180/Red_Dead_Redemption_2/',
         steamdb: 'https://steamdb.info/app/1174180/',
         official: 'https://www.rockstargames.com/reddeadredemption2',
-        supportPath: 'fivem_redm_altv/README.md',
-        endpoints: ['POST /api/private/add', 'POST /api/private/deduct', 'GET /api/private/inventory/:steamId']
       },
       webfishing_lure: {
         name: 'WEBFISHING',
@@ -31459,8 +31394,6 @@
         steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         steamdb: 'https://steamdb.info/app/3146520/',
         official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
-        supportPath: 'webfishing_lure/README.md',
-        endpoints: ['POST /api/integrations/webfishing/steam-auth', 'POST /api/integrations/webfishing/profile/init', 'GET /api/integrations/webfishing/balance', 'GET /api/integrations/webfishing/inventory', 'GET /api/integrations/webfishing/avatar', 'PATCH /api/integrations/webfishing/avatar', 'POST /api/integrations/webfishing/server/check', 'POST /api/integrations/webfishing/trades/create']
       },
       project_zomboid: {
         name: 'Project Zomboid',
@@ -31473,22 +31406,14 @@
         steam: 'https://store.steampowered.com/app/108600/Project_Zomboid/',
         steamdb: 'https://steamdb.info/app/108600/',
         official: 'https://projectzomboid.com/',
-        supportPath: 'project_zomboid/README.md',
-        endpoints: ['POST /api/private/add', 'POST /api/private/add-inventory-item', 'GET /api/private/inventory/:steamId']
       }
     };
 
-    const gameLibraryIds = ['webfishing_lure', 'gmod', 'cs2'];
-    const gameLibraryStatuses = {
-      webfishing_lure: { label: 'Primary test', className: 'testing' },
-      gmod: { label: 'Primary test', className: 'testing' },
-      cs2: { label: 'Optional', className: 'optional' }
-    };
-
-    function supportIntegrationUrl(relativePath = '') {
-      const cleanPath = String(relativePath || '').replace(/^\/+/, '');
-      return `${API_BASE}/support/integrations/${cleanPath}`;
-    }
+    const gameLibraryIds = [
+      'webfishing_lure', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
+      'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
+      'project_zomboid'
+    ];
 
     function renderGameLibraryTiles() {
       const root = document.getElementById('gameLibraryTiles');
@@ -31499,12 +31424,11 @@
         const art = game.headerImage || gameIcons[gameId] || '';
         const tagLabel = Array.isArray(game.tags) ? game.tags.slice(0, 2).join(' / ') : 'Game';
         const metaParts = [game.developer, tagLabel].filter(Boolean);
-        const status = gameLibraryStatuses[gameId] || { label: 'Later', className: 'optional' };
         return `
           <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
             <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
             <span class="game-library-info">
-              <span class="game-library-title-row"><span class="game-library-title">${escapeHtml(game.name)}</span><span class="game-library-status ${escapeHtml(status.className)}">${escapeHtml(status.label)}</span></span>
+              <span class="game-library-title-row"><span class="game-library-title">${escapeHtml(game.name)}</span></span>
               <span class="game-library-meta">${escapeHtml(metaParts.join(' - '))}</span>
             </span>
           </button>
@@ -31914,7 +31838,7 @@
               <div class="setting-label">CS2 sharing code</div>
               <input class="setting-input" id="chasterStrikeShareCode" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true" oninput="clearChasterStrikeQueuedCode()">
               <div class="item-meta" id="chasterStrikeQueuedCode"></div>
-              <div class="item-meta">Direct share codes require CS2_DEMO_RESOLVER_URL on Railway. File uploads work without it.</div>
+              <div class="item-meta">Sharing codes may be unavailable during early access. Demo-file uploads work independently.</div>
             </div>
             <div>
               <div class="setting-label">Player Steam ID or exact name</div>
@@ -32252,7 +32176,7 @@
         <div class="chasterstrike-card">
           <div class="chasterstrike-card-head"><div class="item-name-small">Steam Profile</div>${steamAction}</div>
           ${chasterStrikeIdentityHtml(steam.identity, 'Steam')}
-          <div class="item-meta">${steam.historyApiConfigured ? 'Match-history API ready.' : 'STEAM_API_KEY is missing on the API.'}</div>
+          <div class="item-meta">${steam.historyApiConfigured ? 'Match history ready.' : 'Match history unavailable.'}</div>
         </div>
         <div class="chasterstrike-card">
           <div class="chasterstrike-card-head"><div class="item-name-small">Chaster Profile</div>${chasterAction}</div>
@@ -32272,7 +32196,7 @@
             <button type="button" class="omerta-btn" onclick="loadChasterStrikeDashboard()">Refresh</button>
           </div>
           <div class="chasterstrike-queue">${queueHtml}</div>
-          ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Queue sync works now, but analyzing a sharing code still needs CS2_DEMO_RESOLVER_URL. Decompressed .dem uploads remain available.</div>'}
+          ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Sharing-code analysis is unavailable. Decompressed .dem uploads remain available.</div>'}
         </div>`;
       const player = document.getElementById('chasterStrikePlayer');
       if (player && !player.value && steam.identity?.providerUserId) player.value = steam.identity.providerUserId;
@@ -32795,7 +32719,7 @@
       if (gameId === 'webfishing_lure') loadWebfishingProfileEditor(false);
 
       const quickLaunchBtn = document.getElementById('quickLaunchBtn');
-      const primaryUrl = game.supportPath ? supportIntegrationUrl(game.supportPath) : (game.official || game.steam || '');
+      const primaryUrl = game.official || game.steam || game.store || game.download || '';
       if (game.steamId) {
         quickLaunchBtn.style.display = '';
         quickLaunchBtn.textContent = 'QUICK LAUNCH';
@@ -32808,7 +32732,7 @@
         };
       } else if (primaryUrl) {
         quickLaunchBtn.style.display = '';
-        quickLaunchBtn.textContent = 'OPEN DOCS';
+        quickLaunchBtn.textContent = 'OPEN GAME';
         quickLaunchBtn.onclick = () => window.open(primaryUrl, '_blank', 'noopener');
       } else {
         quickLaunchBtn.style.display = 'none';
@@ -32820,24 +32744,21 @@
       if (game.store) detailLinks.push(`<a href="${escapeHtml(game.store)}" target="_blank" rel="noopener">Store</a>`);
       if (game.download) detailLinks.push(`<a href="${escapeHtml(game.download)}" target="_blank" rel="noopener">Download</a>`);
       if (game.official) detailLinks.push(`<a href="${escapeHtml(game.official)}" target="_blank" rel="noopener">Official</a>`);
-      if (game.supportPath) detailLinks.push(`<a href="${escapeHtml(supportIntegrationUrl(game.supportPath))}" target="_blank" rel="noopener">Support</a>`);
       let linksHtml = detailLinks.join('');
       if (game.lockedLaunch && canViewAdultContent()) linksHtml += `<button type="button" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Locked Launch</button>`;
       document.getElementById('detailLinks').innerHTML = linksHtml;
 
       const serverList = document.getElementById('serverList');
+      const serverSection = document.getElementById('serverSection');
       const serverSectionTitle = document.getElementById('serverSectionTitle');
-      if (serverSectionTitle) serverSectionTitle.textContent = game.integration ? 'Integration Endpoints' : 'Community Servers';
-      if (game.integration) {
-        const endpoints = Array.isArray(game.endpoints) ? game.endpoints : ['POST /api/private/add', 'POST /api/private/deduct'];
-        serverList.innerHTML = `<div class="integration-endpoints">${endpoints.map(endpoint => `<div class="integration-endpoint">${escapeHtml(endpoint)}</div>`).join('')}</div>`;
-      } else {
-        serverList.innerHTML = `<div class="coming-soon" style="padding:20px;">Coming soon<div class="coming-soon-sub">Community servers are under development...</div></div>`;
-      }
+      if (serverSection) serverSection.style.display = 'none';
+      if (serverSectionTitle) serverSectionTitle.textContent = 'Locked Launch';
+      serverList.innerHTML = '';
 
       const iconContainer = document.getElementById('currentViewIcon');
       if (game.lockedLaunch && canViewAdultContent()) {
-        serverList.innerHTML = `${lockedLaunchPanelHtml(gameId, game)}${serverList.innerHTML || ''}`;
+        if (serverSection) serverSection.style.display = '';
+        serverList.innerHTML = lockedLaunchPanelHtml(gameId, game);
         loadLockedLaunchStatus(gameId);
         if (gameId === 'cs2') {
           setChasterStrikeSource('upload');
@@ -33214,6 +33135,16 @@
       }
     }
 
+    function routeAlias(value) {
+      try {
+        const decoded = decodeURIComponent(String(value || '')).trim().toLowerCase();
+        const word = decoded.replace(/^[?#/]+|[?#/]+$/g, '').split(/[=&/:]/)[0].replace(/[^a-z0-9_-]/g, '');
+        return ROUTE_ALIASES[word] || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function requestedProfileUsername() {
       try {
         const url = new URL(window.location.href);
@@ -33306,18 +33237,38 @@
 
     function requestedWidgetTab() {
       const pathWord = routeWordFromLocation();
-      if (pathWord && ROUTE_ALIASES[pathWord]) return ROUTE_ALIASES[pathWord];
+      const pathTab = routeAlias(pathWord);
+      if (pathTab) return pathTab;
       try {
         const params = new URLSearchParams(window.location.search);
         const direct = params.get('tab') || params.get('view') || params.get('nav');
-        if (direct && ROUTE_ALIASES[direct.toLowerCase()]) return ROUTE_ALIASES[direct.toLowerCase()];
-        for (const key of params.keys()) {
-          const normalized = key.toLowerCase();
-          if (ROUTE_ALIASES[normalized]) return ROUTE_ALIASES[normalized];
+        const directTab = routeAlias(direct);
+        if (directTab) return directTab;
+        for (const [key, value] of params.entries()) {
+          const keyTab = routeAlias(key);
+          if (keyTab) return keyTab;
+          const valueTab = routeAlias(value);
+          if (valueTab) return valueTab;
         }
       } catch (e) {}
-      const hash = window.location.hash.replace('#', '').toLowerCase();
-      return ROUTE_ALIASES[hash] || hash;
+      return routeAlias(window.location.hash);
+    }
+
+    function syncWidgetRouteFromLocation() {
+      const requestedGame = requestedArcadeGameRoute();
+      const requestedArcadePanel = requestedArcadePanelRoute();
+      const requestedTab = requestedWidgetTab();
+      if (requestedGame) {
+        switchTab('games', { updateRoute: false });
+        showGameDetail(requestedGame);
+        return;
+      }
+      if (requestedArcadePanel) {
+        switchTab('games', { updateRoute: false });
+        activateArcadePanel(requestedArcadePanel, { updateRoute: false });
+        return;
+      }
+      if (requestedTab) switchTab(requestedTab, { updateRoute: false });
     }
 
     function navigationLinkSortUrl(link) {
@@ -33382,6 +33333,10 @@
       const requestedTab = requestedProfile || requestedGame || requestedLeaderboardSort || requestedWidgetTab();
       const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
       safeStartupStep('initial tab', () => switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
+      safeStartupStep('route history', () => {
+        window.addEventListener('popstate', syncWidgetRouteFromLocation);
+        window.addEventListener('hashchange', syncWidgetRouteFromLocation);
+      });
       if (requestedProfile) setTimeout(() => openPublicProfileByUsername(requestedProfile), 600);
       if (requestedGame) setTimeout(() => showGameDetail(requestedGame), 650);
       if (!requestedGame && requestedArcadePanel) setTimeout(() => activateArcadePanel(requestedArcadePanel, { updateRoute: false }), 650);

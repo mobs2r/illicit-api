@@ -6,6 +6,7 @@
 -->
 <section id="omerta-mmm-app" role="region" aria-label="OMERTA arcade and community application">
   <iframe
+    id="omerta-mmm-frame"
     src="https://illicit.up.railway.app/?embed=mmm"
     title="OMERTA arcade, inventory, profiles, and community chat"
     loading="eager"
@@ -17,6 +18,34 @@
     <a href="https://illicit.up.railway.app/" target="_blank" rel="noopener">Open OMERTA</a>
   </noscript>
 </section>
+
+<script>
+  (() => {
+    const frame = document.getElementById('omerta-mmm-frame');
+    if (!frame) return;
+
+    const syncRoute = () => {
+      const outer = new URL(window.location.href);
+      const app = new URL('https://illicit.up.railway.app/');
+      outer.searchParams.forEach((value, key) => {
+        if (key.toLowerCase() !== 'embed') app.searchParams.append(key, value);
+      });
+      app.searchParams.set('embed', 'mmm');
+      app.hash = outer.hash;
+      if (frame.src !== app.toString()) frame.src = app.toString();
+    };
+
+    syncRoute();
+    window.addEventListener('message', event => {
+      if (event.origin !== 'https://illicit.up.railway.app') return;
+      if (event.data?.type !== 'omerta:route' || typeof event.data.path !== 'string') return;
+      if (!/^\/?[?#]/.test(event.data.path)) return;
+      window.history.replaceState({}, document.title, event.data.path);
+    });
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+  })();
+</script>
 
 <style>
   #omerta-mmm-app {

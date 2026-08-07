@@ -27,6 +27,8 @@ Deployment scope is intentionally simple:
 
 Do not paste the full 1 MB+ `index.html` document into mmm.page. Full document tags, global `html`/`body` styles, and mmm.page's desktop-sized canvas block conflict on portrait screens. Paste the contents of [`support/mmm-page-embed.html`](support/mmm-page-embed.html) into the mmm.page Code Embed instead. It is a small responsive iframe shell; `index.html` remains the compressed Railway-hosted app and activates its host-safe layout through `?embed=mmm`. Embedded OAuth uses an origin-checked popup handoff so sign-in does not replace the mmm.page canvas. The legacy direct-paste path also has a viewport escape rule so an existing block can be updated before it is replaced.
 
+The iframe shell forwards the published page's query string and hash to Railway and mirrors in-app route changes back into the outer URL. Naked route links such as `/?art`, `/?arcade`, `/?music`, `/?stats`, `/?shop`, and `/?loadout` therefore work on both the Railway document and the published illicit.page wrapper. Keep the shell's origin check when changing the Railway domain.
+
 ---
 
 ## Current Test Lane
@@ -126,13 +128,17 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `YANDEX_CLIENT_ID` / `YANDEX_CLIENT_SECRET` | For Yandex | Yandex ID OAuth application credentials |
+| `YANDEX_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/yandex/callback` |
+| `VK_CLIENT_ID` | For VK | Numeric VK ID application ID. The OAuth 2.1 PKCE flow does not use a client secret |
+| `VK_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/vk/callback` |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | For automatic Spotify presence | Link-only Spotify OAuth credentials. Spotify cannot create an Illicit account |
 | `SPOTIFY_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/spotify/callback` |
 | `SOUNDCLOUD_CLIENT_ID` / `SOUNDCLOUD_CLIENT_SECRET` | For SoundCloud identity linking | Link-only SoundCloud OAuth credentials. Public embeds do not require them |
 | `SOUNDCLOUD_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/soundcloud/callback` |
 | `RADIO_BROWSER_API_BASE_URL` | No | Radio Browser mirror; defaults to `https://de1.api.radio-browser.info` |
 | `MONKEYTYPE_API_BASE_URL` | No | Official Monkeytype API origin. Each user enters their own ApeKey in Account Settings; ApeKeys are encrypted in Postgres |
-| `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz and Yandex Music personal tokens are entered per user |
+| `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz personal tokens are entered per user |
 | `BATTLENET_*`, `OSU_*`, `STRAVA_*`, `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*` | For those OAuth apps | Provider client/secret/callback settings listed individually in `.env.example` |
 | `TUMBLR_*`, `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those OAuth apps | Social, developer, and creator app credentials listed in `.env.example` |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
@@ -160,6 +166,8 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Discord | OAuth2 Redirects | `https://illicit.up.railway.app/auth/discord/callback` |
 | Spotify | Redirect URI | `https://illicit.up.railway.app/auth/spotify/callback` |
 | SoundCloud | Redirect URI | `https://illicit.up.railway.app/auth/soundcloud/callback` |
+| Yandex ID | Redirect URI | `https://illicit.up.railway.app/auth/yandex/callback` |
+| VK ID | Redirect URL | `https://illicit.up.railway.app/auth/vk/callback` |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -193,6 +201,10 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/google/callback` | Google redirects here after login |
 | GET | `/auth/discord` | Redirect to Discord OAuth2 login |
 | GET | `/auth/discord/callback` | Discord redirects here after login |
+| GET | `/auth/yandex` | Redirect to Yandex ID login |
+| GET | `/auth/yandex/callback` | Yandex redirects here after login |
+| GET | `/auth/vk` | Redirect to VK ID OAuth 2.1 login with PKCE |
+| GET | `/auth/vk/callback` | VK redirects here with the authorization code and device ID |
 | GET | `/auth/spotify` | Link Spotify to an existing signed-in account |
 | GET | `/auth/spotify/callback` | Spotify redirects here after account linking |
 | GET | `/auth/soundcloud` | Link SoundCloud to an existing signed-in account |
@@ -207,7 +219,7 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
-Steam, Google, Discord, and local credentials are linked to the same player account via the `auth_identities` table. Spotify and SoundCloud are deliberately link-only and cannot become login methods. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
+Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify and SoundCloud are deliberately link-only and cannot become login methods. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
 
 Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
@@ -217,13 +229,15 @@ Linked Steam accounts also receive a cached Super Animal Royale level lookup. Th
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/music/resolve` | Validate a Spotify, SoundCloud, or Yandex Music URL and return its safe embed URL |
+| POST | `/api/music/resolve` | Validate a Spotify, SoundCloud, Yandex Music, YouTube/YouTube Music, Apple Music, Deezer, or Mixcloud URL and return its allowlisted embed URL |
 | GET / PUT / DELETE | `/api/music/presence` | Read, update, or clear the signed-in user's listening presence |
 | GET | `/api/music/spotify/current` | Refresh official Spotify currently-playing state for a linked account |
 | GET | `/api/radio/stations` | Search healthy HTTPS Radio Browser streams by name, state, and country code |
 | PUT / DELETE | `/api/game/presence` | Publish or clear the active built-in Arcade game |
 
 Public profiles and the leaderboard expose fresh music/game metadata only when Profile Activity is public. Steam game state is refreshed through `GetPlayerSummaries`; recent WEBFISHING activity and the active browser Arcade game provide fallbacks. Audio bytes are never stored in Postgres.
+
+Yandex ID is used only for account identity. Yandex Music playback uses the public album/track iframe format; the app does not claim an undocumented consumer playback API. YouTube uses the privacy-enhanced iframe player, while Apple Music, Deezer, and Mixcloud use their public web widgets. Provider iframe origins must remain synchronized in both the HTML meta CSP and the server CSP header.
 
 ---
 
