@@ -48,6 +48,19 @@ try {
   console.warn('node-cron not installed; scheduled jobs disabled.');
 }
 
+// Express 4 does not catch rejections thrown by async route handlers, and
+// Node terminates the process on any unhandled rejection/exception by
+// default. With ~100+ async handlers in this file (many calling third-party
+// APIs like Steam), a single transient failure - e.g. a Steam inventory
+// lookup timing out during login - would otherwise take the whole server
+// down for every connected player. Log and keep serving instead of crashing.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection (server staying up):', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception (server staying up):', err);
+});
+
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
@@ -425,7 +438,21 @@ function isAllowedOrigin(origin) {
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    return allowedOrigins.has(parsed.origin);
+    const host = parsed.hostname.toLowerCase();
+    return allowedOrigins.has(parsed.origin) || host === 'mmm.page' || host.endsWith('.mmm.page');
+  } catch (err) {
+    return false;
+  }
+}
+
+// Any *.mmm.page tenant may fetch public data cross-origin (profile widget embeds),
+// but only our own known frontends may carry session cookies/credentials.
+// mmm.page is a public multi-tenant site host, so trusting every subdomain with
+// credentials would let any tenant page ride a visitor's session cookie (CSRF).
+function isTrustedCredentialOrigin(origin) {
+  if (!origin) return true;
+  try {
+    return allowedOrigins.has(new URL(origin).origin);
   } catch (err) {
     return false;
   }
@@ -455,14 +482,12 @@ if (!SESSION_SECRET) {
 console.log(`Auth origin ${API_ORIGIN}`);
 
 app.use(compression({ threshold: 1024 }));
-app.use(cors({
-  origin(origin, callback) {
-    if (isAllowedOrigin(origin)) return callback(null, true);
-    const error = new Error('Origin is not allowed');
-    error.statusCode = 403;
-    return callback(error);
-  },
-  credentials: true
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  if (!isAllowedOrigin(origin)) {
+    return callback(new Error(`CORS blocked for origin ${origin}`));
+  }
+  callback(null, { origin: true, credentials: isTrustedCredentialOrigin(origin) });
 }));
 
 app.use((req, res, next) => {
@@ -3671,7 +3696,8 @@ if (STEAM_API_KEY) {
       accountId: steamId,
       username: profile.displayName || 'Steam User',
       avatar,
-      email: null
+      email: null,
+      emailVerified: false
     });
   }));
 }
@@ -3683,6 +3709,7 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
     callbackURL: GOOGLE_CALLBACK_URL
   }, (accessToken, refreshToken, profile, done) => {
     const email = profile.emails?.[0]?.value || null;
+    const emailVerified = profile.emails?.[0]?.verified === true;
     return done(null, {
       provider: 'google',
       providerUserId: profile.id,
@@ -3690,7 +3717,8 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
       username: 'Google User',
       identityUsername: 'Google Account',
       avatar: null,
-      email
+      email,
+      emailVerified
     });
   }));
   authProviders.add('google');
@@ -3709,7 +3737,8 @@ if (DISCORD_CLIENT_ID && DISCORD_CLIENT_SECRET) {
       accountId: cleanAccountId('discord', profile.id),
       username: profile.global_name || profile.username || 'Discord User',
       avatar: getDiscordAvatar(profile),
-      email: profile.email || null
+      email: profile.email || null,
+      emailVerified: profile.verified === true
     });
   }));
   authProviders.add('discord');
@@ -5690,8 +5719,7 @@ async function refreshStaleLeaderboardB1Batch(limit = 12) {
         ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
         LIMIT 1
       ) linked ON true
-      WHERE p.hide_from_leaderboard = false
-        AND p.deleted_at IS NULL
+      WHERE p.deleted_at IS NULL
         AND (p.b1_last_synced IS NULL OR p.b1_last_synced < NOW() - INTERVAL '4 hours')
         AND COALESCE(
           CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
@@ -8026,8 +8054,13 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     if (linkedAccount.rows.length > 0) return options.linkAccountId;
   }
 
-  const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
-  if (emailAccount) return emailAccount;
+  // An unverified email claim must never silently sign a visitor into someone
+  // else's existing account (account takeover) - only trust it when the
+  // provider itself asserts the email is verified.
+  if (user.emailVerified) {
+    const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
+    if (emailAccount) return emailAccount;
+  }
 
   const candidateAccountId = user.accountId || cleanAccountId(provider, providerUserId);
   const candidate = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [candidateAccountId]);
@@ -9281,13 +9314,19 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.profile_image_url
     || payload.profile_picture
     || null;
+  // Only providers exposing a standard OIDC `email_verified` claim (or Reddit's
+  // `has_verified_email`) get their email trusted for account auto-linking below;
+  // everything else defaults to unverified so a claimed-but-unproven email can't
+  // be used to sign into an existing, unrelated account.
+  const emailVerified = payload.email_verified === true || payload.has_verified_email === true;
   return {
     provider,
     providerUserId: String(id),
     accountId: cleanAccountId(provider, id),
     username,
     avatar,
-    email: payload.email || null
+    email: payload.email || null,
+    emailVerified
   };
 }
 
@@ -10057,6 +10096,14 @@ app.get('/api/me', requireUser, async (req, res) => {
       provider,
       isSteam: !!steamLinkedId
     });
+    // Opportunistically self-heal a stale B1/emote count on the account
+    // owner's own page load, rather than only ever refreshing via explicit
+    // "Refresh" clicks, login, or the 4-hourly background batch (which a
+    // hidden-from-leaderboard account previously never took part in at all).
+    if (isValidSteamId(steamLinkedId)) {
+      const lastSyncedMs = player.rows[0]?.b1_last_synced ? new Date(player.rows[0].b1_last_synced).getTime() : 0;
+      if (Date.now() - lastSyncedMs > 24 * 60 * 60 * 1000) refreshAllEmotes(steamId, steamLinkedId);
+    }
   } catch (err) {
     console.error('/api/me failed:', err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Could not load account', code: classifyAuthError(err) });
@@ -16372,6 +16419,13 @@ function hashPachinkoSeed(value) {
   return hash >>> 0 || 1;
 }
 
+// Physics-affecting randomness must never be derived from client-supplied input
+// (clientId/id are attacker-controlled and use a public, non-cryptographic hash),
+// or a player could precompute a seed that always lands the max payout slot.
+function securePachinkoRandomState() {
+  return crypto.randomBytes(4).readUInt32BE(0) >>> 0 || 1;
+}
+
 function pachinkoRandom(ball) {
   let state = ball.randomState >>> 0 || 1;
   state ^= state << 13;
@@ -16880,7 +16934,7 @@ async function createPachinkoBall(ws, data) {
       vy: 0.18,
       r: PACHINKO_BALL_RADIUS,
       rot: 0,
-      randomState: hashPachinkoSeed(clientId || id),
+      randomState: securePachinkoRandomState(),
       scored: false,
       createdAt: Date.now(),
       maxY: 16,

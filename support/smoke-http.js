@@ -92,10 +92,12 @@ async function run() {
   assert(adultProofPreflight.status === 204, `Expected adult-session preflight 204, received ${adultProofPreflight.status}`);
   assert(/x-adult-session/i.test(adultProofPreflight.headers.get('access-control-allow-headers') || ''), 'CORS preflight rejected the adult-session header');
 
-  const blocked = await fetch(`${baseUrl}/api/auth/config`, {
+  const publicTenant = await fetch(`${baseUrl}/api/auth/config`, {
     headers: { Origin: 'https://attacker.mmm.page' }
   });
-  assert(blocked.status === 403, `Expected unlisted mmm.page tenant 403, received ${blocked.status}`);
+  assert(publicTenant.status === 200, `Expected public mmm.page tenant access 200, received ${publicTenant.status}`);
+  assert(publicTenant.headers.get('access-control-allow-origin') === 'https://attacker.mmm.page', 'Public mmm.page tenant origin was not reflected');
+  assert(!publicTenant.headers.get('access-control-allow-credentials'), 'Untrusted mmm.page tenant was allowed credentialed CORS');
 
   const malformed = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
