@@ -291,6 +291,7 @@ async function run() {
   assert(healthBody.database_checks?.arcade_economy_schema?.state === 'failed', 'Readiness payload omitted the failed local schema check');
   assert(healthBody.database_checks?.postgres_parameter_reuse?.state === 'pending', 'Readiness payload did not preserve the pending PostgreSQL query checks');
   assert(healthBody.database_checks?.auth_session_round_trip?.state === 'pending', 'Readiness payload did not preserve the pending auth-session check');
+  assert(healthBody.database_checks?.webfishing_item_withdrawal?.state === 'pending', 'Readiness payload omitted the WEBFISHING withdrawal state');
   assert(Array.isArray(healthBody.configuration?.oauth_callback_fallbacks) && healthBody.configuration.oauth_callback_fallbacks.includes('google'), 'Readiness payload omitted repaired OAuth callbacks');
 
   const embeddedApp = await fetch(`${baseUrl}/?embed=mmm`, {

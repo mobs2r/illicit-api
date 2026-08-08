@@ -695,6 +695,7 @@ let dbConnected = false;
 let arcadeEconomySchemaStatus = { state: 'pending', checkedAt: null };
 let postgresParameterReuseStatus = { state: 'pending', checks: [], checkedAt: null };
 let authSessionRoundTripStatus = { state: 'pending', checkedAt: null };
+let webfishingItemWithdrawalStatus = { state: 'pending', checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
   ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
@@ -1716,8 +1717,11 @@ async function verifyAuthSessionRoundTrip() {
 
 async function withdrawWebfishingItems() {
   const client = await pool.connect();
+  webfishingItemWithdrawalStatus = { state: 'preparing', checkedAt: null };
   try {
     await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '10s'");
+    await client.query("SET LOCAL statement_timeout = '45s'");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('omerta:webfishing-item-withdrawal'))");
     const activeOrders = await client.query(
       `SELECT id, buyer_steam_id, price
@@ -1763,6 +1767,7 @@ async function withdrawWebfishingItems() {
        WHERE avatar_loadout <> '{}'::jsonb`
     );
     await client.query('COMMIT');
+    webfishingItemWithdrawalStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     if (removed.rowCount || activeOrders.rowCount) {
       console.log(`WEBFISHING item withdrawal ready: removed ${removed.rowCount} inventory rows and refunded ${activeOrders.rowCount} buy orders`);
     } else {
@@ -1770,6 +1775,11 @@ async function withdrawWebfishingItems() {
     }
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    webfishingItemWithdrawalStatus = {
+      state: 'deferred',
+      checkedAt: new Date().toISOString(),
+      code: err.code || null
+    };
     throw err;
   } finally {
     client.release();
@@ -2843,11 +2853,18 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
-    await withdrawWebfishingItems();
     await verifyPostgresParameterReuseQueries();
     await verifyAuthSessionRoundTrip();
     arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     console.log('Arcade economy tables ready');
+    // WEBFISHING items are disabled in every public/runtime path already. Keep
+    // the one-time data withdrawal observable, but never let marketplace row
+    // locks prevent Railway from promoting an otherwise healthy release.
+    try {
+      await withdrawWebfishingItems();
+    } catch (err) {
+      console.error('WEBFISHING item withdrawal deferred:', err.message);
+    }
   } catch (err) {
     arcadeEconomySchemaStatus = {
       state: 'failed',
@@ -20496,7 +20513,8 @@ app.get('/health', (req, res) => {
     database_checks: {
       arcade_economy_schema: arcadeEconomySchemaStatus,
       postgres_parameter_reuse: postgresParameterReuseStatus,
-      auth_session_round_trip: authSessionRoundTripStatus
+      auth_session_round_trip: authSessionRoundTripStatus,
+      webfishing_item_withdrawal: webfishingItemWithdrawalStatus
     },
     release: {
       branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),

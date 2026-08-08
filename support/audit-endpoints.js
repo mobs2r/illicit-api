@@ -648,8 +648,10 @@ for (const [id, item] of browserCatalog) {
 for (const marker of [
   'const WEBFISHING_ITEMS_ENABLED = false',
   'async function withdrawWebfishingItems()',
+  "SET LOCAL lock_timeout = '10s'",
   "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
+  'WEBFISHING item withdrawal deferred:',
   'requireWebfishingItemsEnabled'
 ]) {
   if (!server.includes(marker)) fail(`WEBFISHING withdrawal runtime is missing: ${marker}`);
