@@ -450,6 +450,34 @@
     .recovery-key-list code { color: #FFE4A3; overflow-wrap: anywhere; }
     .recovery-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
     .recovery-phone-grid { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+    .two-factor-login-panel {
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      padding: 10px;
+    }
+    .two-factor-pending-hide { display: none !important; }
+    .two-factor-login-grid,
+    .two-factor-disable-grid {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      margin-top: 8px;
+    }
+    .two-factor-disable-grid { grid-template-columns: minmax(0, 1fr) auto; }
+    .two-factor-status { align-items: center; color: #AAA; display: flex; font-size: 12px; font-weight: 700; gap: 7px; margin: 7px 0; }
+    .two-factor-status.enabled { color: #44FF00; }
+    .two-factor-setup-grid { align-items: start; display: grid; gap: 12px; grid-template-columns: 150px minmax(0, 1fr); margin-top: 8px; }
+    .two-factor-qr { background: #FFFAF6; border: 1px solid #7A2318; border-radius: 8px; display: block; height: 150px; padding: 5px; width: 150px; }
+    .two-factor-manual-key { display: grid; font-size: 10px; gap: 3px; margin: 8px 0; }
+    .two-factor-manual-key span { color: #888; }
+    .two-factor-manual-key code { color: #FFE4A3; overflow-wrap: anywhere; user-select: all; }
+    @media (max-width: 560px) {
+      .two-factor-login-grid,
+      .two-factor-disable-grid,
+      .two-factor-setup-grid { grid-template-columns: 1fr; }
+    }
 
     .logout-btn-modal {
       background: #341311;
@@ -11922,14 +11950,22 @@
       width: 19px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       font-size: 17px;
       min-width: 34px;
       padding-inline: 7px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) span {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) span {
       display: none;
+    }
+
+    .directory-widget #tabDonations {
+      align-items: center;
+      display: inline-flex;
+      justify-content: center;
+      line-height: 1;
+      text-align: center;
     }
 
     .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle) {
@@ -12216,7 +12252,7 @@
       display: none;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       min-width: 34px;
       padding-inline: 8px;
     }
@@ -12274,9 +12310,15 @@
       width: 21px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       min-width: 28px;
       padding-inline: 5px;
+    }
+
+    .directory-widget #tabDonations {
+      align-items: center;
+      justify-content: center !important;
+      text-align: center;
     }
 
     .directory-widget .hud-controls {
@@ -13042,6 +13084,31 @@
       white-space: nowrap;
     }
 
+    .domain-cost-panel {
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 9px;
+      margin: 0 10px 12px;
+      overflow: hidden;
+    }
+
+    .domain-cost-row {
+      align-items: center;
+      border-bottom: 1px solid #341311;
+      display: grid;
+      font-size: 11px;
+      gap: 10px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 7px 10px;
+    }
+
+    .domain-cost-row:last-of-type { border-bottom: 0; }
+    .domain-cost-row code { color: #F4EFEA; }
+    .domain-cost-row span { color: #E08578; font-variant-numeric: tabular-nums; }
+    .domain-cost-total { background: #0B0908; color: #44FF00; font-weight: 700; }
+    .domain-cost-note { color: #888; font-size: 9px; line-height: 1.45; padding: 8px 10px 10px; }
+    .domain-cost-note a { color: #E08578; }
+
     .profile-presence-meta,
     .profile-presence-session {
       display: block;
@@ -13545,6 +13612,7 @@
       <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-label="Art" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊</button>
+      <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">⇩</button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       <div class="hud-controls" aria-label="Widget controls">
@@ -13571,13 +13639,6 @@
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://illicit.page/</div>
-              </a>
-              <a href="/?downloads" class="section-item" id="downloadsDirectoryLink">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">Integration Downloads</span></div>
-                  <span class="item-status">Install</span>
-                </div>
-                <div class="item-hover-url">/?downloads</div>
               </a>
               <a href="https://crab.quest/" class="section-item" target="_blank">
                 <div class="item-content">
@@ -13862,6 +13923,7 @@
                 </div>
                 <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
               </a>
+              <div id="expandedDependencyList"></div>
               <a href="https://chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
                 <div class="item-content">
                   <div class="item-left">
@@ -16056,6 +16118,18 @@
                 <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
               </div>
             </div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Annual Project Costs</div>
+            <div class="domain-cost-panel" aria-label="Estimated annual domain renewal costs">
+              <div class="domain-cost-row"><code>resupply.locker</code><span>$49.99 / year</span></div>
+              <div class="domain-cost-row"><code>illicit.page</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>vandambash.com</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>vandamebash.com</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>faked.cc</code><span>$29.99 / year</span></div>
+              <div class="domain-cost-row"><code>prkr.fun</code><span>$44.99 / year</span></div>
+              <div class="domain-cost-row"><code>crab.quest</code><span>$19.99 / year</span></div>
+              <div class="domain-cost-row domain-cost-total"><strong>Estimated renewals</strong><span>$201.93 USD / year</span></div>
+              <div class="domain-cost-note">Uses Hover's public annual renewal list checked August 2026. Taxes, premium-domain pricing, discounts, hosting, email, SMS, and optional API usage are excluded. <a href="https://www.hover.com/domain-pricing" target="_blank" rel="noopener">Check current pricing</a>.</div>
+            </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Ball Unlocks</div>
             <div class="donation-grid">
               <div class="donation-card">
@@ -16766,6 +16840,8 @@
     const ADULT_SESSION_PROOF_KEY = 'omerta_adult_session_proof';
     const ADULT_SESSION_EXPIRY_KEY = 'omerta_adult_session_expires_at';
     let currentUser = null;
+    let pendingTwoFactorChallenge = '';
+    try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
     let authConfig = {
       providers: {
         steam: { enabled: true },
@@ -16821,7 +16897,7 @@
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       },
-      recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false }
+      recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false, authenticatorApps: true }
     };
     let aiOpinionConfig = null;
     let aiOpinionConfigPromise = null;
@@ -17153,7 +17229,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'info']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -18304,7 +18380,94 @@
       return canViewAdultContent() ? '?adult=true' : '';
     }
 
+    const DIRECTORY_DEPENDENCIES = Object.freeze([
+      { name: 'Node.js', url: 'https://nodejs.org/', status: 'Runtime' },
+      { name: 'npm / qrcode', url: 'https://www.npmjs.com/package/qrcode', status: 'Package' },
+      { name: 'TOTP / RFC 6238', url: 'https://www.rfc-editor.org/rfc/rfc6238', status: 'Security' },
+      { name: 'Resend', url: 'https://resend.com/', status: 'Email API' },
+      { name: 'Twilio', url: 'https://www.twilio.com/', status: 'SMS API' },
+      { name: 'Super Animal Royale', url: 'https://animalroyale.com/', status: 'Game' },
+      { name: 'Pixile Studios', url: 'https://pixilestudios.com/', status: 'Studio' },
+      { name: 'royale.pet', url: 'https://royale.pet/', status: 'SAR stats' },
+      { name: 'Monkeytype', url: 'https://monkeytype.com/', status: 'Typing API' },
+      { name: 'Last.fm', url: 'https://www.last.fm/api', status: 'Music API' },
+      { name: 'ListenBrainz', url: 'https://listenbrainz.org/', status: 'Music API' },
+      { name: 'MusicBrainz', url: 'https://musicbrainz.org/', status: 'Metadata' },
+      { name: 'Radio Browser', url: 'https://www.radio-browser.info/', status: 'Radio API' },
+      { name: 'Spotify', url: 'https://developer.spotify.com/', status: 'Music API' },
+      { name: 'SoundCloud', url: 'https://developers.soundcloud.com/', status: 'Music API' },
+      { name: 'Yandex Music', url: 'https://music.yandex.com/', status: 'Music' },
+      { name: 'YouTube', url: 'https://developers.google.com/youtube', status: 'Media API' },
+      { name: 'Apple Music', url: 'https://developer.apple.com/musickit/', status: 'Music API' },
+      { name: 'Deezer', url: 'https://developers.deezer.com/', status: 'Music API' },
+      { name: 'Valve', url: 'https://www.valvesoftware.com/', status: 'Studio' },
+      { name: 'Facepunch Studios', url: 'https://facepunch.com/', status: 'Studio' },
+      { name: 'Rockstar Games', url: 'https://www.rockstargames.com/', status: 'Studio' },
+      { name: 'The Indie Stone', url: 'https://theindiestone.com/', status: 'Studio' },
+      { name: 'WEBFISHING', url: 'https://store.steampowered.com/app/3146520/WEBFISHING/', status: 'Game' },
+      { name: 'Twitch', url: 'https://dev.twitch.tv/', status: 'OAuth API' },
+      { name: 'Kick', url: 'https://docs.kick.com/', status: 'OAuth API' },
+      { name: 'Roblox', url: 'https://create.roblox.com/docs/cloud/open-cloud/oauth2-overview', status: 'OAuth API' },
+      { name: 'Facebook', url: 'https://developers.facebook.com/', status: 'OAuth API' },
+      { name: 'GOG', url: 'https://www.gog.com/', status: 'Games' },
+      { name: 'X', url: 'https://developer.x.com/', status: 'OAuth API' },
+      { name: 'Battle.net', url: 'https://develop.battle.net/', status: 'Games API' },
+      { name: 'osu!', url: 'https://osu.ppy.sh/docs/', status: 'Games API' },
+      { name: 'Strava', url: 'https://developers.strava.com/', status: 'Activity API' },
+      { name: 'Bitbucket', url: 'https://developer.atlassian.com/cloud/bitbucket/', status: 'Developer API' },
+      { name: 'Patreon', url: 'https://docs.patreon.com/', status: 'Creator API' },
+      { name: 'TikTok', url: 'https://developers.tiktok.com/', status: 'OAuth API' },
+      { name: 'Riot Games', url: 'https://developer.riotgames.com/', status: 'Games API' },
+      { name: 'GitLab', url: 'https://docs.gitlab.com/api/oauth2/', status: 'Developer API' },
+      { name: 'DigitalOcean', url: 'https://docs.digitalocean.com/reference/api/oauth/', status: 'Cloud API' },
+      { name: 'Heroku', url: 'https://devcenter.heroku.com/articles/oauth', status: 'Cloud API' },
+      { name: 'LinkedIn', url: 'https://learn.microsoft.com/linkedin/shared/authentication/authentication', status: 'OAuth API' },
+      { name: 'Microsoft Entra', url: 'https://learn.microsoft.com/entra/identity-platform/', status: 'OAuth API' },
+      { name: 'Slack', url: 'https://api.slack.com/authentication/oauth-v2', status: 'Workspace API' },
+      { name: 'Atlassian', url: 'https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/', status: 'Workspace API' },
+      { name: 'Stripe', url: 'https://docs.stripe.com/connect/oauth-reference', status: 'Finance API' },
+      { name: 'PayPal', url: 'https://developer.paypal.com/', status: 'Finance API' },
+      { name: 'Coinbase', url: 'https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/oauth2', status: 'Finance API' },
+      { name: 'Pinterest', url: 'https://developers.pinterest.com/', status: 'OAuth API' },
+      { name: 'LINE', url: 'https://developers.line.biz/en/docs/line-login/', status: 'OAuth API' },
+      { name: 'Apple', url: 'https://developer.apple.com/sign-in-with-apple/', status: 'OAuth API' },
+      { name: 'Bungie.net', url: 'https://bungie-net.github.io/', status: 'Games API' },
+      { name: 'EVE Online', url: 'https://developers.eveonline.com/', status: 'Games API' },
+      { name: 'Hugging Face', url: 'https://huggingface.co/docs/hub/oauth', status: 'Developer API' },
+      { name: 'Netlify', url: 'https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/', status: 'Cloud API' },
+      { name: 'Linear', url: 'https://linear.app/developers/oauth-2-0-authentication', status: 'Developer API' },
+      { name: '42 School', url: 'https://api.intra.42.fr/apidoc', status: 'Developer API' },
+      { name: 'Naver', url: 'https://developers.naver.com/docs/login/api/', status: 'OAuth API' },
+      { name: 'Kakao', url: 'https://developers.kakao.com/docs/latest/en/kakaologin/common', status: 'OAuth API' },
+      { name: 'Salesforce', url: 'https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_flows.htm', status: 'Enterprise API' },
+      { name: 'Notion', url: 'https://developers.notion.com/docs/authorization', status: 'Workspace API' },
+      { name: 'Box', url: 'https://developer.box.com/guides/authentication/oauth2/', status: 'Storage API' },
+      { name: 'Dropbox', url: 'https://developers.dropbox.com/oauth-guide', status: 'Storage API' },
+      { name: 'Etsy', url: 'https://developers.etsy.com/documentation/essentials/authentication/', status: 'Commerce API' },
+      { name: 'OpenAI', url: 'https://platform.openai.com/docs/', status: 'AI API' },
+      { name: 'Anthropic', url: 'https://docs.anthropic.com/', status: 'AI API' },
+      { name: 'DeepSeek', url: 'https://api-docs.deepseek.com/', status: 'AI API' },
+      { name: 'xAI', url: 'https://docs.x.ai/', status: 'AI API' }
+    ]);
+
+    function renderExpandedDependencies() {
+      const container = document.getElementById('expandedDependencyList');
+      if (!container || container.dataset.rendered === '1') return;
+      container.dataset.rendered = '1';
+      container.innerHTML = DIRECTORY_DEPENDENCIES.map(dependency => {
+        let domain = '';
+        try { domain = new URL(dependency.url).hostname; } catch (e) {}
+        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
+          <div class="item-content"><div class="item-left">
+            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.name)}</span>
+          </div><span class="item-status">${escapeHtml(dependency.status)}</span></div>
+          <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
+        </a>`;
+      }).join('');
+    }
+
     function updateDirectoryDependencies() {
+      renderExpandedDependencies();
       const showAdult = canViewAdultContent();
       document.querySelectorAll('[data-adult-dependency]').forEach(row => {
         row.hidden = !showAdult;
@@ -22669,6 +22832,64 @@
       `;
     }
 
+    function rememberTwoFactorChallenge(challenge) {
+      pendingTwoFactorChallenge = String(challenge || '').trim();
+      try {
+        if (pendingTwoFactorChallenge) sessionStorage.setItem('omerta_two_factor_challenge', pendingTwoFactorChallenge);
+        else sessionStorage.removeItem('omerta_two_factor_challenge');
+      } catch (e) {}
+    }
+
+    function twoFactorLoginPanelHtml() {
+      if (!pendingTwoFactorChallenge) return '';
+      return `<div class="two-factor-login-panel">
+        <div class="profile-label">Two-Factor Authentication</div>
+        <div class="item-meta">Open your authenticator app and enter its six-digit code. A one-time recovery key also works.</div>
+        <div class="two-factor-login-grid">
+          <input id="twoFactorLoginCode" class="cbox-input" autocomplete="one-time-code" inputmode="numeric" placeholder="6-digit code or recovery key">
+          <button type="button" class="link-cbox-btn" id="twoFactorLoginBtn">Verify &amp; Sign In</button>
+          <button type="button" class="link-cbox-btn" id="twoFactorCancelBtn">Cancel</button>
+        </div>
+        <div class="item-meta" id="twoFactorLoginStatus">This challenge expires in five minutes.</div>
+      </div>`;
+    }
+
+    function showTwoFactorLogin(challenge, options = {}) {
+      rememberTwoFactorChallenge(challenge);
+      updateSteamUI();
+      if (options.openSettings !== false) openAccountSettings();
+      document.getElementById('twoFactorLoginCode')?.focus({ preventScroll: true });
+    }
+
+    async function verifyTwoFactorLogin() {
+      const input = document.getElementById('twoFactorLoginCode');
+      const status = document.getElementById('twoFactorLoginStatus');
+      const button = document.getElementById('twoFactorLoginBtn');
+      const code = input?.value.trim() || '';
+      if (!pendingTwoFactorChallenge || !code) return showToast('Enter your authenticator code or recovery key.', 'warning');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/2fa/verify`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ challenge: pendingTwoFactorChallenge, code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) throw new Error(data.error || 'Could not finish sign-in');
+        localStorage.setItem('crabcoin_token', data.token);
+        sessionStorage.setItem('omerta_just_signed_in', '1');
+        rememberTwoFactorChallenge('');
+        await checkLoginStatus();
+        if (data.recoveryKeyUsed) showToast('Signed in with a recovery key. That key is now used.', 'success');
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not finish sign-in.';
+        showToast(err.message || 'Could not finish sign-in.', 'warning');
+      } finally {
+        if (button && document.body.contains(button)) button.disabled = false;
+      }
+    }
+
     async function loginWithLocalAccount() {
       const login = document.getElementById('localLoginInput')?.value.trim();
       const password = document.getElementById('localPasswordInput')?.value || '';
@@ -22681,6 +22902,10 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not sign in');
+        if (data.requiresTwoFactor && data.challenge) {
+          showTwoFactorLogin(data.challenge, { openSettings: false });
+          return;
+        }
         localStorage.setItem('crabcoin_token', data.token);
         sessionStorage.setItem('omerta_just_signed_in', '1');
         await checkLoginStatus();
@@ -22836,6 +23061,131 @@
         <div class="profile-label">Account Recovery</div>
         <div class="item-meta">Loading recovery status…</div>
       </div>`;
+    }
+
+    function profileTwoFactorCardHtml() {
+      return `<div class="profile-info-card profile-recovery-card" id="profileTwoFactorCard">
+        <div class="profile-label">Two-Factor Authentication</div>
+        <div class="item-meta">Loading authenticator settings…</div>
+      </div>`;
+    }
+
+    async function loadProfileTwoFactor() {
+      const card = document.getElementById('profileTwoFactorCard');
+      if (!card || !currentUser) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load two-factor settings');
+        currentUser.twoFactorEnabled = data.enabled === true;
+        if (data.enabled) {
+          card.innerHTML = `
+            <div class="profile-label">Two-Factor Authentication</div>
+            <div class="two-factor-status enabled"><span aria-hidden="true">✓</span><span>Authenticator app is on</span></div>
+            <div class="item-meta">Google Authenticator, Authy, Microsoft Authenticator, 1Password, and other TOTP apps work. Recovery keys are the backup.</div>
+            <div class="two-factor-disable-grid">
+              <input id="twoFactorDisableCode" class="setting-input" autocomplete="one-time-code" placeholder="6-digit code or recovery key">
+              <button type="button" class="omerta-btn" id="disableTwoFactorBtn">Disable 2FA</button>
+            </div>
+            <div class="item-meta" id="profileTwoFactorStatus">${Number(data.unusedRecoveryKeys) || 0} unused recovery keys.</div>`;
+          document.getElementById('disableTwoFactorBtn')?.addEventListener('click', disableProfileTwoFactor);
+        } else {
+          card.innerHTML = `
+            <div class="profile-label">Two-Factor Authentication</div>
+            <div class="two-factor-status"><span aria-hidden="true">○</span><span>Authenticator app is off</span></div>
+            <div class="item-meta">Adds a six-digit app code after password, Steam, Google, Discord, or another sign-in. No Authy API or subscription is required.</div>
+            <div class="recovery-actions"><button type="button" class="omerta-btn" id="setupTwoFactorBtn">Set Up Authenticator</button></div>
+            <div class="item-meta" id="profileTwoFactorStatus">${Number(data.unusedRecoveryKeys) ? `${Number(data.unusedRecoveryKeys)} recovery keys ready.` : 'Generate recovery keys above before enabling 2FA.'}</div>`;
+          document.getElementById('setupTwoFactorBtn')?.addEventListener('click', startProfileTwoFactorSetup);
+        }
+      } catch (err) {
+        card.innerHTML = `<div class="profile-label">Two-Factor Authentication</div><div class="item-meta">${escapeHtml(err.message || 'Two-factor settings unavailable.')}</div>`;
+      }
+    }
+
+    async function startProfileTwoFactorSetup() {
+      const card = document.getElementById('profileTwoFactorCard');
+      const status = document.getElementById('profileTwoFactorStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa/setup`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.qrDataUrl || !data.secret) throw new Error(data.error || 'Could not start two-factor setup');
+        card.innerHTML = `
+          <div class="profile-label">Scan Authenticator Code</div>
+          <div class="two-factor-setup-grid">
+            <img class="two-factor-qr" src="${escapeHtml(data.qrDataUrl)}" alt="Authenticator QR code">
+            <div>
+              <div class="item-meta">Scan with Google Authenticator, Authy, Microsoft Authenticator, 1Password, or another TOTP app.</div>
+              <div class="two-factor-manual-key"><span>Manual key</span><code>${escapeHtml(data.secret)}</code></div>
+              <input id="twoFactorEnableCode" class="setting-input" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="Enter the 6-digit code">
+              <div class="recovery-actions">
+                <button type="button" class="omerta-btn" id="enableTwoFactorBtn">Enable 2FA</button>
+                <button type="button" class="omerta-btn" id="cancelTwoFactorSetupBtn">Cancel</button>
+              </div>
+              <div class="item-meta" id="profileTwoFactorStatus">Setup expires in ${Number(data.expiresInMinutes) || 10} minutes.</div>
+            </div>
+          </div>`;
+        document.getElementById('enableTwoFactorBtn')?.addEventListener('click', enableProfileTwoFactor);
+        document.getElementById('cancelTwoFactorSetupBtn')?.addEventListener('click', loadProfileTwoFactor);
+        document.getElementById('twoFactorEnableCode')?.focus({ preventScroll: true });
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not start two-factor setup.';
+        showToast(err.message || 'Could not start two-factor setup.', 'warning');
+      }
+    }
+
+    async function enableProfileTwoFactor() {
+      const code = document.getElementById('twoFactorEnableCode')?.value.trim() || '';
+      const status = document.getElementById('profileTwoFactorStatus');
+      if (!/^\d{6}$/.test(code)) return showToast('Enter the six-digit authenticator code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa/enable`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not enable two-factor authentication');
+        currentUser.twoFactorEnabled = true;
+        showToast('Two-factor authentication is on.', 'success');
+        await loadProfileTwoFactor();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not enable two-factor authentication.';
+        showToast(err.message || 'Could not enable two-factor authentication.', 'warning');
+      }
+    }
+
+    async function disableProfileTwoFactor() {
+      const code = document.getElementById('twoFactorDisableCode')?.value.trim() || '';
+      const status = document.getElementById('profileTwoFactorStatus');
+      if (!code) return showToast('Enter an authenticator code or recovery key.', 'warning');
+      if (!window.confirm('Disable two-factor authentication for this account?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not disable two-factor authentication');
+        currentUser.twoFactorEnabled = false;
+        showToast('Two-factor authentication is off.', 'success');
+        await loadProfileTwoFactor();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not disable two-factor authentication.';
+        showToast(err.message || 'Could not disable two-factor authentication.', 'warning');
+      }
     }
 
     async function loadProfileRecovery() {
@@ -23062,7 +23412,8 @@
         enhanceSettingsSections();
       } else {
         container.innerHTML = `
-          <div class="steam-setting-item">
+          ${twoFactorLoginPanelHtml()}
+          <div class="steam-setting-item ${pendingTwoFactorChallenge ? 'two-factor-pending-hide' : ''}">
             <div class="steam-setting-header">
               <span>Sign in</span>
             </div>
@@ -23165,6 +23516,14 @@
           button.addEventListener('click', () => beginAuthProvider(button.getAttribute('data-auth-provider')));
         });
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
+        document.getElementById('twoFactorLoginBtn')?.addEventListener('click', verifyTwoFactorLogin);
+        document.getElementById('twoFactorLoginCode')?.addEventListener('keydown', event => {
+          if (event.key === 'Enter') verifyTwoFactorLogin();
+        });
+        document.getElementById('twoFactorCancelBtn')?.addEventListener('click', () => {
+          rememberTwoFactorChallenge('');
+          updateSteamUI();
+        });
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
         document.getElementById('forgotRecoveryMethod')?.addEventListener('change', renderForgotRecoveryFields);
         document.getElementById('forgotRecoveryRequestBtn')?.addEventListener('click', requestForgotRecovery);
@@ -23176,7 +23535,7 @@
       }
     }
 
-    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'signedIn', 'provider', 'accountId', 'steamId', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
+    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'signedIn', 'twoFactor', 'provider', 'accountId', 'steamId', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
 
     function stripAuthCallbackParams(url) {
       AUTH_CALLBACK_CLEAN_PARAMS.forEach(param => url.searchParams.delete(param));
@@ -23315,7 +23674,7 @@
       for (const href of hrefs) {
         try {
           const params = new URL(href).searchParams;
-          if (params.get('token') || params.get('signedIn') || params.get('error') || isGoogleOAuthLanding(params)) return params;
+          if (params.get('token') || params.get('signedIn') || params.get('twoFactor') || params.get('error') || isGoogleOAuthLanding(params)) return params;
         } catch (e) {}
       }
       return new URLSearchParams(window.location.search);
@@ -23336,8 +23695,9 @@
       const params = authCallbackParams();
       const token = params.get('token');
       const signedIn = params.get('signedIn') === '1';
+      const twoFactor = params.get('twoFactor');
       const error = params.get('error');
-      if (!token && !signedIn && !error && forwardGoogleOAuthLanding(params)) return;
+      if (!token && !signedIn && !twoFactor && !error && forwardGoogleOAuthLanding(params)) return;
       if (token) {
         // Compatibility with callbacks from the pre-cookie deployment. New releases never put tokens in URLs.
         localStorage.setItem('crabcoin_token', token);
@@ -23354,6 +23714,9 @@
           return;
         }
         if (!notifyEmbeddedAuthOpener({ token: recoveredToken })) await checkLoginStatus();
+      } else if (twoFactor) {
+        window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
+        if (!notifyEmbeddedAuthOpener({ twoFactor })) showTwoFactorLogin(twoFactor);
       } else if (error) {
         const detail = describeAuthError(params.get('detail') || error);
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
@@ -23432,6 +23795,7 @@
             vanityUrl: data.vanityUrl || '',
             email: data.email || '',
             hasPassword: !!data.hasPassword,
+            twoFactorEnabled: !!data.twoFactorEnabled,
             b1Count: Math.max(0, Number(data.b1Count) || 0),
             b1BonusPercent: Math.max(0, Number(data.b1BonusPercent) || 0),
             b1LastSynced: data.b1LastSynced || null,
@@ -23706,6 +24070,7 @@
               <div class="item-meta" style="margin-top:8px;">Steam inventory and emotes refresh automatically when you sign in with Steam.</div>
             </div>
             ${profileRecoveryCardHtml()}
+            ${profileTwoFactorCardHtml()}
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
               <div class="item-meta" style="margin:5px 0 8px;">Redeem private codes.</div>
@@ -23747,6 +24112,7 @@
         if (event.key === 'Enter') redeemProfilePromoCode();
       });
       loadProfileRecovery();
+      loadProfileTwoFactor();
       loadLeaderboard();
     }
 
@@ -25136,6 +25502,10 @@
         clearSendRecipientSelection('No matching player found.');
         return;
       }
+      if (event.data.twoFactor) {
+        showTwoFactorLogin(String(event.data.twoFactor));
+        return;
+      }
       sendRecipientSuggestions.innerHTML = sendRecipientResults.map((player, index) => {
         const uid = player.uid;
         const username = player.username;
@@ -26158,6 +26528,7 @@
       tabWiki: 'Item wiki',
       tabAuction: 'Player market',
       tabFurry: 'Art gallery',
+      tabDownloads: 'Integration downloads',
       tabDonations: 'Donations',
       tabInfo: 'Legal and information'
     };
@@ -32430,7 +32801,7 @@
         wiki: 'Item Wiki',
         auction: 'Market',
         donations: 'Donations',
-        downloads: 'Downloads',
+        downloads: 'Integration Downloads',
         info: 'Legal',
         profile: 'Profile'
       }[tabName];
@@ -32479,11 +32850,8 @@
     safeOn('tabInventory', 'click', () => switchTab('inventory'));
     safeOn('tabWiki', 'click', () => switchTab('wiki'));
     safeOn('tabAuction', 'click', () => switchTab('auction'));
+    safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
-    safeOn('downloadsDirectoryLink', 'click', event => {
-      event.preventDefault();
-      switchTab('downloads');
-    });
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
@@ -32504,9 +32872,9 @@
 
     function setupPrimaryTabKeyboard() {
       const entries = [
-        ['tabNavigation', 'navigation'], ['tabGames', 'games'], ['tabProfiles', 'profiles'],
+        ['tabNavigation', 'navigation'], ['tabGames', 'games'], ['tabMusic', 'music'], ['tabProfiles', 'profiles'],
         ['tabMarket', 'market'], ['tabInventory', 'inventory'], ['tabWiki', 'wiki'],
-        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDonations', 'donations'],
+        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDownloads', 'downloads'], ['tabDonations', 'donations'],
         ['tabInfo', 'info']
       ].map(([id, tabName]) => ({ button: document.getElementById(id), tabName })).filter(entry => entry.button);
       entries.forEach(entry => {

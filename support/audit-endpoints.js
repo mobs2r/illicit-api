@@ -113,6 +113,7 @@ const intentionallyPublicMutations = new Set([
   'POST /api/ai-opinion',
   'POST /api/auth/register',
   'POST /api/auth/local',
+  'POST /api/auth/2fa/verify',
   'POST /api/auth/recovery/request',
   'POST /api/auth/recovery/reset',
   'POST /api/locked-launch/bridge/:id/events',
@@ -392,6 +393,38 @@ for (const marker of [
   if (!server.includes(marker) || !startupSql.includes(marker)) {
     fail(`Account recovery schema is not mirrored in bootstrap SQL: ${marker}`);
   }
+}
+for (const marker of [
+  'totp_secret_cipher text',
+  'CREATE TABLE IF NOT EXISTS auth_totp_setups',
+  'CREATE TABLE IF NOT EXISTS auth_two_factor_challenges',
+  'auth_two_factor_challenges_account_idx'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Two-factor schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+const twoFactorLoginRoute = sourceBlock("app.post('/api/auth/2fa/verify'", "app.post('/api/auth/recovery/request'");
+for (const marker of [
+  'twoFactorChallengeHash(challenge)',
+  'TWO_FACTOR_MAX_ATTEMPTS',
+  'verifyTotpCode',
+  'consumeRecoveryKeyForAccount',
+  'totp_last_counter',
+  'issueSessionToken'
+]) {
+  if (!twoFactorLoginRoute.includes(marker)) fail(`Two-factor login protection is missing: ${marker}`);
+}
+const twoFactorManagementRoutes = sourceBlock("app.get('/api/me/2fa'", "app.get('/api/me/recovery'");
+for (const marker of [
+  "app.post('/api/me/2fa/setup', requireUser",
+  "app.post('/api/me/2fa/enable', requireUser",
+  "app.delete('/api/me/2fa', requireUser",
+  'QRCode.toDataURL',
+  'encryptTotpSecret',
+  'decryptTotpSecret'
+]) {
+  if (!twoFactorManagementRoutes.includes(marker)) fail(`Two-factor account management is missing: ${marker}`);
 }
 const recoveryRoutes = sourceBlock("app.post('/api/auth/recovery/request'", "app.post('/api/me/credentials'");
 for (const marker of [
@@ -894,9 +927,10 @@ for (const marker of [
 ]) {
   if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
 }
-for (const marker of ['id="downloadsDirectoryLink"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
+for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
   if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
 }
+if (index.includes('id="downloadsDirectoryLink"')) fail('Integration Downloads must live in the header, not the Navigation directory');
 for (const marker of [
   "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
   '? window.location.origin',

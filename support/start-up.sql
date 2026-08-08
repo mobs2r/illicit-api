@@ -638,6 +638,9 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
   ADD COLUMN IF NOT EXISTS phone_e164 text,
   ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS totp_secret_cipher text,
+  ADD COLUMN IF NOT EXISTS totp_enabled_at timestamptz,
+  ADD COLUMN IF NOT EXISTS totp_last_counter bigint,
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
@@ -733,10 +736,30 @@ CREATE TABLE IF NOT EXISTS account_recovery_challenges (
   used_at timestamptz
 );
 
+CREATE TABLE IF NOT EXISTS auth_totp_setups (
+  account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  secret_cipher text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_two_factor_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider text NOT NULL,
+  challenge_hash text NOT NULL UNIQUE,
+  attempts integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+
 CREATE INDEX IF NOT EXISTS idx_recovery_codes_account_unused
   ON account_recovery_codes(account_id, created_at DESC) WHERE used_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_recovery_challenges_account_method
   ON account_recovery_challenges(account_id, method, created_at DESC);
+CREATE INDEX IF NOT EXISTS auth_two_factor_challenges_account_idx
+  ON auth_two_factor_challenges(account_id, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_phone_verified_unique
   ON players(phone_e164) WHERE phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL;
 
