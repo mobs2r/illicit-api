@@ -211,6 +211,9 @@ const localLoginBlock = sourceBlock("app.post('/api/auth/local'", "app.post('/ap
 if (!/failureStage = 'session creation'/.test(localLoginBlock) || !/response\.stage = failureStage/.test(localLoginBlock)) {
   fail('Local sign-in failures must identify their post-password failure stage');
 }
+if (!/lower\(login_username\) = \$1/.test(localLoginBlock)) {
+  fail('Local sign-in must retain a legacy username fallback when the normalized column is empty');
+}
 const adultMiddlewareBlock = sourceBlock('async function requireAdultAccess', 'async function fetchJsonWithTimeout');
 if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');
