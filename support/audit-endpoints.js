@@ -10,6 +10,7 @@ const packagePath = path.join(root, 'package.json');
 const server = fs.readFileSync(serverPath, 'utf8');
 const index = fs.readFileSync(indexPath, 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
@@ -345,7 +346,8 @@ for (const marker of [
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
 }
 const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
-if (!/data-mini-tab="poolPanel">Pool<\/button>[\s\S]*data-mini-tab="typingPanel">Typing<\/button>[\s\S]*data-mini-tab="pachinkoPanel">Pachinko<\/button>/.test(arcadeTabsBlock)) {
+const arcadeTabOrder = ['poolPanel', 'typingPanel', 'pachinkoPanel'].map(panelId => arcadeTabsBlock.indexOf(`data-mini-tab="${panelId}"`));
+if (arcadeTabOrder.some(indexValue => indexValue < 0) || !(arcadeTabOrder[0] < arcadeTabOrder[1] && arcadeTabOrder[1] < arcadeTabOrder[2])) {
   fail('Arcade tabs must begin Pool, Typing, Pachinko');
 }
 for (const marker of [
@@ -695,6 +697,22 @@ for (const [name, source] of [['server', server], ['front end', index], ['README
   if (/\btournaments?\b/i.test(source)) fail(`Removed tournament feature is still advertised or initialized in the ${name}`);
 }
 
+const restrictedReadmeTerms = /18\+|NSFW|adult-session|Chaster|Lovense|PiShock|e621|keyholder|wearer|Locked Launch|chasterstrike/i;
+if (restrictedReadmeTerms.test(readme)) {
+  fail('The public README contains restricted integration details that belong in READEM.md');
+}
+for (const marker of [
+  '/api/me/adult-session',
+  '/api/locked-launch/status',
+  '/api/chasterstrike/dashboard',
+  'CHASTER_CLIENT_ID',
+  'CS2_DEMO_RESOLVER_URL',
+  'chasterstrike_demo_logs',
+  'Apply Consequence'
+]) {
+  if (!restrictedReadme.includes(marker)) fail(`READEM.md is missing restricted integration documentation: ${marker}`);
+}
+
 const loggedCatchCount = Math.max(0, (server.match(/logEndpointError\(req,/g) || []).length - 1);
 if (loggedCatchCount < 71) {
   fail(`Structured endpoint logging covers only ${loggedCatchCount} catches; expected at least 71`);
@@ -730,6 +748,20 @@ for (const marker of [
 }
 if (!startupSql.includes('CREATE TABLE IF NOT EXISTS user_presence')) {
   fail('Bootstrap SQL is missing user_presence');
+}
+for (const marker of ['game_icon_url', 'game_started_at', 'game_earnings_enabled']) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Game presence schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+for (const marker of [
+  "gameId === 'webfishing_lure' ? 'webfishing' : gameId",
+  "normalized === 'webfishing' ? 'webfishing_lure' : normalized",
+  'data-game-presence-started',
+  'profile-presence-session',
+  'mini-tab-icon'
+]) {
+  if (!index.includes(marker)) fail(`Game presence UI or route compatibility is missing: ${marker}`);
 }
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS external_api_connections',

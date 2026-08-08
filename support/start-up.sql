@@ -903,6 +903,9 @@ CREATE TABLE IF NOT EXISTS user_presence (
   game_id text,
   game_name text,
   game_url text,
+  game_icon_url text,
+  game_started_at timestamptz,
+  game_earnings_enabled boolean NOT NULL DEFAULT false,
   game_updated_at timestamptz,
   music_provider text,
   music_media_id text,
@@ -923,6 +926,10 @@ CREATE TABLE IF NOT EXISTS user_presence (
   music_updated_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE user_presence
+  ADD COLUMN IF NOT EXISTS game_icon_url text,
+  ADD COLUMN IF NOT EXISTS game_started_at timestamptz,
+  ADD COLUMN IF NOT EXISTS game_earnings_enabled boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence (game_updated_at DESC);
 CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence (music_updated_at DESC);
 

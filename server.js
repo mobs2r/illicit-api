@@ -1169,6 +1169,9 @@ async function prepareAuthSchema() {
       game_id text,
       game_name text,
       game_url text,
+      game_icon_url text,
+      game_started_at timestamptz,
+      game_earnings_enabled boolean NOT NULL DEFAULT false,
       game_updated_at timestamptz,
       music_provider text,
       music_media_id text,
@@ -1189,6 +1192,10 @@ async function prepareAuthSchema() {
       music_updated_at timestamptz,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE user_presence
+      ADD COLUMN IF NOT EXISTS game_icon_url text,
+      ADD COLUMN IF NOT EXISTS game_started_at timestamptz,
+      ADD COLUMN IF NOT EXISTS game_earnings_enabled boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
     CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
     CREATE TABLE IF NOT EXISTS locked_launch_configs (
@@ -1895,6 +1902,9 @@ async function ensureArcadeEconomyTables() {
         game_id text,
         game_name text,
         game_url text,
+        game_icon_url text,
+        game_started_at timestamptz,
+        game_earnings_enabled boolean NOT NULL DEFAULT false,
         game_updated_at timestamptz,
         music_provider text,
         music_media_id text,
@@ -1915,6 +1925,10 @@ async function ensureArcadeEconomyTables() {
         music_updated_at timestamptz,
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE user_presence
+        ADD COLUMN IF NOT EXISTS game_icon_url text,
+        ADD COLUMN IF NOT EXISTS game_started_at timestamptz,
+        ADD COLUMN IF NOT EXISTS game_earnings_enabled boolean NOT NULL DEFAULT false;
       CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
       CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
       CREATE TABLE IF NOT EXISTS locked_launch_configs (
@@ -12215,15 +12229,31 @@ function resolveMusicMediaUrl(value) {
   return null;
 }
 
+const ARCADE_COIN_PRESENCE_IDS = new Set(['pool', 'typing', 'pachinko', 'roulette', 'crash']);
+const STEAM_COIN_PRESENCE_APP_IDS = new Set(['4000', '730', '271590', '1174180', '3146520', '108600']);
+
+function steamGameIconUrl(gameId) {
+  const normalized = String(gameId || '').trim();
+  return /^\d{1,12}$/.test(normalized)
+    ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${normalized}/header.jpg`
+    : '';
+}
+
 function publicPresencePayload(row, { includePrivate = false } = {}) {
   if (!row) return { game: null, music: null };
   const gameFresh = row.game_updated_at && Date.now() - new Date(row.game_updated_at).getTime() < 3 * 60 * 1000;
   const musicFresh = row.music_updated_at && Date.now() - new Date(row.music_updated_at).getTime() < 3 * 60 * 1000;
+  const gameStartedAt = row.game_started_at || row.game_updated_at || null;
   const game = gameFresh && row.game_name ? {
     provider: row.game_provider || 'steam',
     id: row.game_id || null,
     name: row.game_name,
     url: cleanHttpUrl(row.game_url),
+    iconUrl: cleanHttpUrl(row.game_icon_url) || (row.game_provider === 'steam' ? steamGameIconUrl(row.game_id) : ''),
+    startedAt: gameStartedAt,
+    elapsedSeconds: gameStartedAt ? Math.max(0, Math.floor((Date.now() - new Date(gameStartedAt).getTime()) / 1000)) : 0,
+    canEarnCoins: row.game_earnings_enabled === true,
+    sessionCoinDelta: row.game_earnings_enabled === true ? Number(row.game_session_coin_delta) || 0 : null,
     isPlaying: true,
     updatedAt: row.game_updated_at
   } : null;
@@ -12249,7 +12279,23 @@ function publicPresencePayload(row, { includePrivate = false } = {}) {
 
 async function loadUserPresence(accountId, options = {}) {
   try {
-    const result = await pool.query('SELECT * FROM user_presence WHERE account_id = $1 LIMIT 1', [accountId]);
+    const result = await pool.query(
+      `SELECT presence.*,
+              CASE
+                WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                  THEN COALESCE((
+                    SELECT SUM(t.amount)
+                    FROM transactions t
+                    WHERE t.steam_id = presence.account_id
+                      AND t.created_at >= presence.game_started_at
+                  ), 0)
+                ELSE NULL
+              END AS game_session_coin_delta
+       FROM user_presence presence
+       WHERE presence.account_id = $1
+       LIMIT 1`,
+      [accountId]
+    );
     return publicPresencePayload(result.rows[0], options);
   } catch (err) {
     console.error(`Presence load failed for ${accountId}:`, err.message || err);
@@ -12391,19 +12437,32 @@ app.put('/api/game/presence', requireUser, async (req, res) => {
   const gameId = cleanPresenceText(req.body?.gameId, 80);
   const gameName = cleanPresenceText(req.body?.gameName, 120);
   const gameUrl = cleanHttpUrl(req.body?.gameUrl);
+  const gameIconUrl = cleanHttpUrl(req.body?.gameIconUrl);
+  const earningsEnabled = ARCADE_COIN_PRESENCE_IDS.has(gameId);
   if (provider !== 'arcade' || !gameId || !gameName) return res.status(400).json({ error: 'Invalid Arcade presence' });
   try {
     await pool.query(
-      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+      `INSERT INTO user_presence (
+         account_id, game_provider, game_id, game_name, game_url, game_icon_url,
+         game_started_at, game_earnings_enabled, game_updated_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7, NOW(), NOW())
        ON CONFLICT (account_id) DO UPDATE
        SET game_provider = EXCLUDED.game_provider,
            game_id = EXCLUDED.game_id,
            game_name = EXCLUDED.game_name,
            game_url = EXCLUDED.game_url,
+           game_icon_url = EXCLUDED.game_icon_url,
+           game_started_at = CASE
+             WHEN user_presence.game_provider IS DISTINCT FROM EXCLUDED.game_provider
+               OR user_presence.game_id IS DISTINCT FROM EXCLUDED.game_id
+             THEN NOW()
+             ELSE COALESCE(user_presence.game_started_at, NOW())
+           END,
+           game_earnings_enabled = EXCLUDED.game_earnings_enabled,
            game_updated_at = NOW(),
            updated_at = NOW()`,
-      [req.steamId, provider, gameId, gameName, gameUrl || null]
+      [req.steamId, provider, gameId, gameName, gameUrl || null, gameIconUrl || null, earningsEnabled]
     );
     clearPublicProfileCache(req.steamId);
     invalidatePublicEconomyCache();
@@ -12423,6 +12482,7 @@ app.delete('/api/game/presence', requireUser, async (req, res) => {
     await pool.query(
       `UPDATE user_presence
        SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_icon_url = NULL, game_started_at = NULL, game_earnings_enabled = false,
            game_updated_at = NOW(), updated_at = NOW()
        WHERE account_id = $1 AND game_provider = 'arcade'`,
       [req.steamId]
@@ -12566,7 +12626,19 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE(typing_stats.typing_ranked_runs, 0) AS typing_ranked_runs,
              COALESCE(typing_stats.typing_best_wpm, 0) AS typing_best_wpm,
              COALESCE(typing_stats.typing_average_accuracy, 0) AS typing_average_accuracy,
-             presence.game_provider, presence.game_id, presence.game_name, presence.game_url, presence.game_updated_at,
+             presence.game_provider, presence.game_id, presence.game_name, presence.game_url,
+             presence.game_icon_url, presence.game_started_at, presence.game_earnings_enabled,
+             CASE
+               WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                 THEN COALESCE((
+                   SELECT SUM(presence_tx.amount)
+                   FROM transactions presence_tx
+                   WHERE presence_tx.steam_id = presence.account_id
+                     AND presence_tx.created_at >= presence.game_started_at
+                 ), 0)
+               ELSE NULL
+             END AS game_session_coin_delta,
+             presence.game_updated_at,
              presence.music_provider, presence.music_media_id, presence.music_title, presence.music_artist,
              presence.music_album, presence.music_artwork_url, presence.music_external_url,
              presence.music_duration_ms, presence.music_position_ms, presence.music_is_playing,
@@ -12679,6 +12751,10 @@ app.get('/api/public/leaderboard', async (req, res) => {
                NULL::text AS game_id,
                NULL::text AS game_name,
                NULL::text AS game_url,
+               NULL::text AS game_icon_url,
+               NULL::timestamptz AS game_started_at,
+               false AS game_earnings_enabled,
+               NULL::numeric AS game_session_coin_delta,
                NULL::timestamptz AS game_updated_at,
                NULL::text AS music_provider,
                NULL::text AS music_media_id,
@@ -12724,6 +12800,11 @@ app.get('/api/public/leaderboard', async (req, res) => {
           id: WEBFISHING_STEAM_APP_ID_VALUE,
           name: 'WEBFISHING',
           url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+          iconUrl: steamGameIconUrl(WEBFISHING_STEAM_APP_ID_VALUE),
+          startedAt: row.webfishing_last_seen_at,
+          elapsedSeconds: Math.max(0, Math.floor((Date.now() - new Date(row.webfishing_last_seen_at).getTime()) / 1000)),
+          canEarnCoins: false,
+          sessionCoinDelta: null,
           isPlaying: true,
           updatedAt: row.webfishing_last_seen_at
         };
@@ -13057,9 +13138,19 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         typing_last_run_at: null
       }]),
       optionalRows('presence', `
-        SELECT *
-        FROM user_presence
-        WHERE account_id = $1
+        SELECT presence.*,
+               CASE
+                 WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                   THEN COALESCE((
+                     SELECT SUM(t.amount)
+                     FROM transactions t
+                     WHERE t.steam_id = presence.account_id
+                       AND t.created_at >= presence.game_started_at
+                   ), 0)
+                 ELSE NULL
+               END AS game_session_coin_delta
+        FROM user_presence presence
+        WHERE presence.account_id = $1
         LIMIT 1
       `, [steamId]),
       optionalRows('API connections', `
@@ -13161,6 +13252,11 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         id: WEBFISHING_STEAM_APP_ID_VALUE,
         name: 'WEBFISHING',
         url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+        iconUrl: steamGameIconUrl(WEBFISHING_STEAM_APP_ID_VALUE),
+        startedAt: statsPayload.webfishing_last_seen_at,
+        elapsedSeconds: Math.max(0, Math.floor((Date.now() - new Date(statsPayload.webfishing_last_seen_at).getTime()) / 1000)),
+        canEarnCoins: false,
+        sessionCoinDelta: null,
         isPlaying: true,
         updatedAt: statsPayload.webfishing_last_seen_at
       };
@@ -17849,23 +17945,37 @@ async function refreshSteamGamePresence(accountId, steamId) {
   const gameId = String(summary.gameId || '').slice(0, 40);
   const gameName = String(summary.gameName || '').slice(0, 120);
   const gameUrl = gameId ? `https://store.steampowered.com/app/${encodeURIComponent(gameId)}/` : null;
+  const gameIconUrl = steamGameIconUrl(gameId) || null;
+  const earningsEnabled = STEAM_COIN_PRESENCE_APP_IDS.has(gameId);
   if (gameId && gameName) {
     await pool.query(
-      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
-       VALUES ($1, 'steam', $2, $3, $4, NOW(), NOW())
+      `INSERT INTO user_presence (
+         account_id, game_provider, game_id, game_name, game_url, game_icon_url,
+         game_started_at, game_earnings_enabled, game_updated_at, updated_at
+       )
+       VALUES ($1, 'steam', $2, $3, $4, $5, NOW(), $6, NOW(), NOW())
        ON CONFLICT (account_id) DO UPDATE
        SET game_provider = 'steam',
            game_id = EXCLUDED.game_id,
            game_name = EXCLUDED.game_name,
            game_url = EXCLUDED.game_url,
+           game_icon_url = EXCLUDED.game_icon_url,
+           game_started_at = CASE
+             WHEN user_presence.game_provider IS DISTINCT FROM 'steam'
+               OR user_presence.game_id IS DISTINCT FROM EXCLUDED.game_id
+             THEN NOW()
+             ELSE COALESCE(user_presence.game_started_at, NOW())
+           END,
+           game_earnings_enabled = EXCLUDED.game_earnings_enabled,
            game_updated_at = NOW(),
            updated_at = NOW()`,
-      [accountId, gameId, gameName, gameUrl]
+      [accountId, gameId, gameName, gameUrl, gameIconUrl, earningsEnabled]
     );
   } else {
     await pool.query(
       `UPDATE user_presence
        SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_icon_url = NULL, game_started_at = NULL, game_earnings_enabled = false,
            game_updated_at = NOW(), updated_at = NOW()
        WHERE account_id = $1
          AND (game_provider = 'steam' OR game_updated_at < NOW() - INTERVAL '3 minutes')`,
@@ -17874,16 +17984,21 @@ async function refreshSteamGamePresence(accountId, steamId) {
   }
   clearPublicProfileCache(accountId);
   invalidatePublicEconomyCache();
-  const presence = {
+  const presence = await loadUserPresence(accountId, { includePrivate: true });
+  broadcastToUser(accountId, { type: 'presence_update', presence });
+  return presence.game || {
     provider: 'steam',
-    id: gameId || null,
-    name: gameName || null,
-    url: gameUrl,
-    isPlaying: Boolean(gameId && gameName),
+    id: null,
+    name: null,
+    url: null,
+    iconUrl: '',
+    startedAt: null,
+    elapsedSeconds: 0,
+    canEarnCoins: false,
+    sessionCoinDelta: null,
+    isPlaying: false,
     updatedAt: new Date().toISOString()
   };
-  broadcastToUser(accountId, { type: 'presence_update', presence: { game: presence } });
-  return presence;
 }
 
 async function refreshSteamLoginData(accountId, steamId) {

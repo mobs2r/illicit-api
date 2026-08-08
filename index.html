@@ -4637,6 +4637,7 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      gap: 6px;
       justify-content: center;
       font-family: inherit;
       font-size: 11px;
@@ -4647,6 +4648,17 @@
       text-align: center;
       transition: 0.15s ease;
       white-space: normal;
+    }
+
+    .mini-tab-icon {
+      align-items: center;
+      display: inline-flex;
+      flex: 0 0 18px;
+      font-size: 13px;
+      height: 18px;
+      justify-content: center;
+      line-height: 1;
+      width: 18px;
     }
 
     .mini-tab:hover,
@@ -12297,8 +12309,8 @@
       display: grid;
       gap: 8px;
       grid-template-columns: 36px minmax(0, 1fr);
-      min-height: 50px;
-      padding: 7px;
+      min-height: 58px;
+      padding: 8px;
       text-decoration: none;
     }
 
@@ -12324,7 +12336,15 @@
       width: 100%;
     }
 
+    .profile-presence-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
     .profile-presence-title {
+      display: block;
       font-size: 11px;
       font-weight: 700;
       overflow: hidden;
@@ -12681,6 +12701,31 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .profile-presence-meta,
+    .profile-presence-session {
+      display: block;
+    }
+
+    .profile-presence-session {
+      color: #B7B7B7;
+      font-size: 9px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-presence-session.positive { color: #72D98A; }
+    .profile-presence-session.negative { color: #FF7777; }
+
+    .player-presence-game-icon {
+      border-radius: 2px;
+      height: 12px;
+      object-fit: cover;
+      vertical-align: -2px;
+      width: 12px;
     }
 
     .typing-racer-row .typing-track { height: 11px; min-width: 0; }
@@ -13563,11 +13608,11 @@
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
-                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">Pool</button>
-                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
-                <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
-                <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
-                <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
+                <button type="button" class="mini-tab active" data-mini-tab="poolPanel"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="typingPanel"><span class="mini-tab-icon" aria-hidden="true">&#9000;</span><span>Typing</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel"><span class="mini-tab-icon" aria-hidden="true">&#9679;</span><span>Pachinko</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="roulettePanel"><span class="mini-tab-icon" aria-hidden="true">&#9678;</span><span>Roulette</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="crashPanel"><span class="mini-tab-icon" aria-hidden="true">&#8599;</span><span>Crash</span></button>
               </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
                 <div class="typing-shell" id="typingShell">
@@ -23074,7 +23119,12 @@
       const game = presence?.game;
       const music = presence?.music;
       const parts = [];
-      if (game?.name) parts.push(`🎮 ${escapeHtml(game.name)}`);
+      if (game?.name) {
+        const icon = game.iconUrl
+          ? `<img class="player-presence-game-icon" src="${escapeHtml(game.iconUrl)}" alt="" onerror="this.style.display='none'">`
+          : '&#127918;';
+        parts.push(`${icon} ${escapeHtml(game.name)}`);
+      }
       if (music?.title) {
         const byline = music.artist ? ` — ${escapeHtml(music.artist)}` : '';
         parts.push(`${music.isPlaying ? '♫' : '♪'} ${escapeHtml(music.title)}${byline}`);
@@ -23082,12 +23132,71 @@
       return parts.length ? `<span class="player-presence-line">${parts.join(' · ')}</span>` : '';
     }
 
+    function formatPresenceDuration(totalSeconds) {
+      const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+
+    function presenceElapsedSeconds(game = {}) {
+      const startedAt = Date.parse(game.startedAt || '');
+      if (Number.isFinite(startedAt)) return Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      return Math.max(0, Math.floor(Number(game.elapsedSeconds) || 0));
+    }
+
+    function presenceFallbackIcon(game = {}) {
+      if (game.provider !== 'arcade') return '&#127918;';
+      return ({
+        pool: '&#127921;',
+        typing: '&#9000;',
+        pachinko: '&#9679;',
+        roulette: '&#9678;',
+        crash: '&#8599;'
+      })[game.id] || '&#127918;';
+    }
+
+    function presenceGameIconHtml(game = {}) {
+      const fallback = presenceFallbackIcon(game);
+      if (!game.iconUrl) return fallback;
+      return `<img src="${escapeHtml(game.iconUrl)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="display:none">${fallback}</span>`;
+    }
+
+    function presenceSessionCoinsHtml(game = {}) {
+      if (game.canEarnCoins !== true) return '';
+      const delta = Number(game.sessionCoinDelta) || 0;
+      const amount = Math.abs(delta).toFixed(3);
+      const className = delta > 0 ? 'positive' : delta < 0 ? 'negative' : '';
+      const label = delta > 0
+        ? `Earned +${amount} coins this session`
+        : delta < 0
+          ? `Lost ${amount} coins this session`
+          : 'Session coins ±0.000';
+      return `<span class="profile-presence-session ${className}">${escapeHtml(label)}</span>`;
+    }
+
+    function refreshProfilePresenceClocks(root = document) {
+      root.querySelectorAll('[data-game-presence-started]').forEach(element => {
+        const startedAt = Date.parse(element.dataset.gamePresenceStarted || '');
+        const fallbackSeconds = Number(element.dataset.gamePresenceElapsed) || 0;
+        const elapsed = Number.isFinite(startedAt)
+          ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+          : fallbackSeconds;
+        const provider = element.dataset.gamePresenceProvider || 'Steam';
+        element.textContent = `Playing for ${formatPresenceDuration(elapsed)} on ${provider}`;
+      });
+    }
+
+    setInterval(refreshProfilePresenceClocks, 1000);
+
     function profilePresenceHtml(presence = {}) {
       const cards = [];
       const game = presence?.game;
       if (game?.name) {
         const gameProviderName = game.provider === 'arcade' ? 'Illicit Arcade' : providerName(game.provider || 'steam');
-        const content = `<span class="profile-presence-icon">🎮</span><span><span class="profile-presence-title">${escapeHtml(game.name)}</span><span class="profile-presence-meta">Playing now on ${escapeHtml(gameProviderName)}</span></span>`;
+        const startedAt = game.startedAt || '';
+        const elapsed = presenceElapsedSeconds(game);
+        const content = `<span class="profile-presence-icon">${presenceGameIconHtml(game)}</span><span class="profile-presence-copy"><span class="profile-presence-title">${escapeHtml(game.name)}</span><span class="profile-presence-meta" data-game-presence-started="${escapeHtml(startedAt)}" data-game-presence-elapsed="${elapsed}" data-game-presence-provider="${escapeHtml(gameProviderName)}">Playing for ${formatPresenceDuration(elapsed)} on ${escapeHtml(gameProviderName)}</span>${presenceSessionCoinsHtml(game)}</span>`;
         cards.push(game.url
           ? `<a class="profile-presence-card" href="${escapeHtml(game.url)}" target="_blank" rel="noopener noreferrer">${content}</a>`
           : `<div class="profile-presence-card">${content}</div>`);
@@ -23099,7 +23208,7 @@
           : '♫';
         const sourceLabel = music.provider === 'radio' ? 'Radio' : providerName(music.provider);
         const meta = [music.artist, sourceLabel, music.isPlaying ? 'Listening now' : 'Recently selected'].filter(Boolean).join(' · ');
-        const content = `<span class="profile-presence-icon">${art}</span><span><span class="profile-presence-title">${escapeHtml(music.title)}</span><span class="profile-presence-meta">${escapeHtml(meta || 'Listening now')}</span></span>`;
+        const content = `<span class="profile-presence-icon">${art}</span><span class="profile-presence-copy"><span class="profile-presence-title">${escapeHtml(music.title)}</span><span class="profile-presence-meta">${escapeHtml(meta || 'Listening now')}</span></span>`;
         cards.push(music.externalUrl
           ? `<a class="profile-presence-card" href="${escapeHtml(music.externalUrl)}" target="_blank" rel="noopener noreferrer">${content}</a>`
           : `<div class="profile-presence-card">${content}</div>`);
@@ -30813,6 +30922,16 @@
       }[panelId] || '';
     }
 
+    function arcadeGameRouteValue(gameId) {
+      return gameId === 'webfishing_lure' ? 'webfishing' : gameId;
+    }
+
+    function arcadeGameIdFromRoute(routeValue) {
+      const normalized = String(routeValue || '').replace(/[^a-zA-Z0-9_-]/g, '').trim();
+      const gameId = normalized === 'webfishing' ? 'webfishing_lure' : normalized;
+      return gameId && gameDB[gameId] ? gameId : '';
+    }
+
     function arcadePanelIdFromRoute(value) {
       const normalized = String(value || '').trim().toLowerCase();
       return {
@@ -32689,8 +32808,7 @@
       playSound('click');
       const game = gameDB[gameId];
       if (!game) return;
-      replaceQueryRoute('arcade', gameId);
-      saveArcadeGamePresence(`directory:${gameId}`, game.name, queryRouteAbsolute('arcade', gameId));
+      replaceQueryRoute('arcade', arcadeGameRouteValue(gameId));
 
       document.getElementById('navigationView').style.display = 'none';
       document.getElementById('gamesView').style.display = 'none';
@@ -33205,8 +33323,7 @@
         const url = new URL(window.location.href);
         if (routeWordFromLocation() === 'chaster-strike') return 'cs2';
         const raw = url.searchParams.get('arcade') || url.searchParams.get('games') || '';
-        const gameId = raw.replace(/[^a-zA-Z0-9_-]/g, '').trim();
-        return gameId && gameDB[gameId] ? gameId : '';
+        return arcadeGameIdFromRoute(raw);
       } catch (e) {
         return '';
       }
