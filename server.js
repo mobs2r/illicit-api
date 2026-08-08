@@ -14271,7 +14271,10 @@ function typingRaceSnapshot(lobby, viewerId) {
     .sort((left, right) => {
       if (left.status === 'finished' && right.status !== 'finished') return -1;
       if (right.status === 'finished' && left.status !== 'finished') return 1;
-      if (left.finishedAt && right.finishedAt) return left.finishedAt - right.finishedAt;
+      if (left.finishedAt && right.finishedAt) {
+        if (lobby.config.mode === 'time') return right.wpm - left.wpm || right.accuracy - left.accuracy || left.finishedAt - right.finishedAt;
+        return left.finishedAt - right.finishedAt || right.accuracy - left.accuracy;
+      }
       return right.progress - left.progress || right.wpm - left.wpm || left.joinedAt - right.joinedAt;
     })
     .map((participant, index) => ({
