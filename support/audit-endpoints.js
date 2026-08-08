@@ -344,6 +344,34 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
 }
+const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
+if (!/data-mini-tab="poolPanel">Pool<\/button>[\s\S]*data-mini-tab="typingPanel">Typing<\/button>[\s\S]*data-mini-tab="pachinkoPanel">Pachinko<\/button>/.test(arcadeTabsBlock)) {
+  fail('Arcade tabs must begin Pool, Typing, Pachinko');
+}
+for (const marker of [
+  "app.post('/api/game/typing/races/quickplay', requireUser",
+  "app.post('/api/game/typing/races/:code/join', requireUser",
+  "app.post('/api/game/typing/races/:code/start', requireUser",
+  "app.post('/api/game/typing/races/:code/progress', requireUser",
+  'ball_item_id, ul.trail_item_id',
+  'TYPING_RACE_MAX_PLAYERS'
+]) {
+  if (!server.includes(marker)) fail(`Typing multiplayer race contract is missing: ${marker}`);
+}
+for (const marker of [
+  'id="typingQuickplay"',
+  'id="typingCreateLobby"',
+  'id="typingJoinLobby"',
+  'function renderTypingRaceSession',
+  'function syncTypingRaceProgress',
+  'applyTypingRunnerLoadout()',
+  "character === ' ' ? '<wbr>'"
+]) {
+  if (!index.includes(marker)) fail(`Typing multiplayer browser feature is missing: ${marker}`);
+}
+if (!/overflow-x:\s*hidden;[\s\S]{0,120}overflow-y:\s*auto;[\s\S]{0,120}overflow-wrap:\s*anywhere/.test(index)) {
+  fail('Typing prompt must wrap inside the play area without a horizontal scrollbar');
+}
 const publicProfileRoute = sourceBlock("app.get('/api/public/profile/:steamId'", "app.get('/api/public/weekly-leaderboard'");
 for (const marker of [
   "optionalRows('typing stats'",
@@ -354,8 +382,9 @@ for (const marker of [
 ]) {
   if (!publicProfileRoute.includes(marker)) fail(`Typing profile synchronization is missing: ${marker}`);
 }
-for (const marker of ['Typing PB', 'Typing Accuracy', 'Typing Runs', 'Typing Rewards']) {
-  if (!index.includes(marker)) fail(`Typing profile card is missing: ${marker}`);
+const profileStatsBlock = contentBlock(index, 'function publicProfileStatsGrid', 'function publicInventoryGrid', 'public profile stats');
+for (const marker of ['profile-bonus-summary', 'Coin earnings bonus', 'profile-bonus-breakdown', 'profile-typing-summary', 'typing_last_run_at', 'Ranked / total']) {
+  if (!profileStatsBlock.includes(marker)) fail(`Profile bonus or typing summary is missing: ${marker}`);
 }
 const typingCalculatorSource = sourceBlock('function calculateTypingResult', 'function isNightShopItem');
 try {
@@ -408,6 +437,18 @@ for (const marker of [
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
 }
 
+const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
+for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBonus: 'sar'"]) {
+  if (!gameDatabaseBlock.includes(marker)) fail(`Super Animal Royale game entry is missing: ${marker}`);
+}
+const gameLibraryBlock = contentBlock(index, 'const gameLibraryIds = [', 'const csgoOnlyServers = []', 'game library');
+for (const marker of ["'super_animal_royale'", 'title="${escapeHtml(game.name)}"', 'alt="${escapeHtml(game.name)}"']) {
+  if (!gameLibraryBlock.includes(marker)) fail(`Game library artwork tile is missing: ${marker}`);
+}
+for (const marker of ['game-library-info', 'game-library-title', 'game-library-meta']) {
+  if (gameLibraryBlock.includes(marker)) fail(`Game library tiles must remain image-only: ${marker}`);
+}
+
 const salvageQuoteRoute = sourceBlock("app.post('/api/inventory/salvage/quote'", "app.post('/api/inventory/salvage/commit'");
 const salvageCommitRoute = sourceBlock("app.post('/api/inventory/salvage/commit'", "app.post('/api/inventory/workshop/craft'");
 const salvageRowsHelper = sourceBlock('async function inventorySalvageRows', "app.get('/api/inventory/overview'");
@@ -433,9 +474,7 @@ for (const marker of ['favorite boolean', 'protected boolean', 'mastery_xp bigin
 for (const [marker, name] of [
   ['$4::numeric >= 1', 'inventory grant float reuse'],
   ['ui.mastery_xp + $3::bigint', 'inventory mastery reuse'],
-  ["ui.item_quality = 'haunted_standard' THEN $3::numeric / 2", 'inventory wear reuse'],
-  ['pending = pending + $2::numeric, total_earned = total_earned + $2::numeric', 'Idler earnings reuse'],
-  ['clicks = clicks + $2::bigint, pending = pending + $3::numeric', 'Idler click reuse']
+  ["ui.item_quality = 'haunted_standard' THEN $3::numeric / 2", 'inventory wear reuse']
 ]) {
   if (!server.includes(marker)) fail(`Server query lost its explicit PostgreSQL cast: ${name}`);
 }
@@ -496,38 +535,42 @@ for (const [id, serverItem] of serverCatalog) {
   }
 }
 
-const wormBaitId = 'webfishing:bait:quality_worms';
-const wormBaitServer = serverCatalog.get(wormBaitId);
-const wormBaitBrowser = browserCatalog.get(wormBaitId);
-if (!wormBaitServer || !wormBaitBrowser) fail('Worm Bait must exist under its stable legacy ID in both catalogs');
-if (wormBaitServer?.type !== 'webfishing_bait' || wormBaitServer?.repairable !== false || wormBaitServer?.price !== 55) {
-  fail('Worm Bait must remain a non-repairable WEBFISHING bait item priced at 55');
-}
-const expectedWebfishingIcons = [
-  ['webfishing:bait:quality_worms', 'Bait', 'WormBait.png'],
-  ['webfishing:cosmetic:angler_hat', 'Hats', 'FishBaseball.png'],
-  ['webfishing:cosmetic:raincoat', 'Accessories', 'YellowRainBoots.png'],
-  ['webfishing:cosmetic:star_glasses', 'Accessories', 'GoldenShades.png']
-];
-for (const [itemId, page, file] of expectedWebfishingIcons) {
-  const serverMapping = `webfishingWikiItemSource('${page}', '${file}')`;
-  const browserMapping = `'${itemId}': { page: '${page}', file: '${file}' }`;
-  if (!server.includes(serverMapping)) fail(`${itemId} is not mapped to ${file} on the server`);
-  if (!index.includes(browserMapping)) fail(`${itemId} is not mapped to ${file} in the browser`);
-}
-for (const obsoleteFile of ['Quality_Worms.png', 'Angler_Hat.png', 'Raincoat.png', 'Star_Glasses.png']) {
-  if (server.includes(obsoleteFile) || index.includes(obsoleteFile)) {
-    fail(`Obsolete 404 WEBFISHING icon mapping remains: ${obsoleteFile}`);
+for (const [id, item] of serverCatalog) {
+  if (id.startsWith('webfishing:') || String(item.type || '').startsWith('webfishing_')) {
+    fail(`Withdrawn WEBFISHING server catalog item remains: ${id}`);
   }
+  if (item.type === 'idler_utility') fail(`Withdrawn Idler catalog item remains: ${id}`);
 }
-const iconResolver = contentBlock(
-  index,
-  'function webfishingItemIconUrl',
-  'function webfishingItemWikiUrl',
-  'WEBFISHING icon resolver'
-);
-if (!iconResolver.includes('WEBFISHING_WIKI_ASSETS') || !iconResolver.includes('return asset.iconUrl')) {
-  fail('Canonical WEBFISHING icon mappings must override stale stored definition URLs');
+for (const [id, item] of browserCatalog) {
+  if (id.startsWith('webfishing:') || String(item.type || '').startsWith('webfishing_')) {
+    fail(`Withdrawn WEBFISHING browser catalog item remains: ${id}`);
+  }
+  if (item.type === 'idler_utility') fail(`Withdrawn Idler browser item remains: ${id}`);
+}
+for (const marker of [
+  'const WEBFISHING_ITEMS_ENABLED = false',
+  'async function withdrawWebfishingItems()',
+  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  'webfishing_catalog_withdrawal_refund',
+  'requireWebfishingItemsEnabled'
+]) {
+  if (!server.includes(marker)) fail(`WEBFISHING withdrawal runtime is missing: ${marker}`);
+}
+for (const marker of [
+  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  'webfishing_catalog_withdrawal_refund',
+  "DELETE FROM webfishing_item_definitions"
+]) {
+  if (!startupSql.includes(marker)) fail(`WEBFISHING bootstrap cleanup is missing: ${marker}`);
+}
+const prizeBlock = sourceBlock('function choosePrize', 'async function ensurePlayer');
+if (prizeBlock.includes('webfishing:')) fail('WEBFISHING items remain in server prize drops');
+const recipesBlock = sourceBlock('const INVENTORY_RECIPES', 'const INVENTORY_RARITY_VALUE');
+if (recipesBlock.includes('webfishing:') || recipesBlock.includes('idler_utility') || recipesBlock.includes('crabBaitTin')) {
+  fail('Withdrawn WEBFISHING or Idler items remain in workshop recipes');
+}
+if (index.includes('data-mini-tab="clickerPanel"') || index.includes('id="clickerPanel"')) {
+  fail('Idler remains visible in the Arcade browser');
 }
 const thumbnailCss = index.match(/\.inventory-thumb \{\s+align-items:[\s\S]*?\.inventory-thumb \.ball-preview,/i)?.[0] || '';
 if (!thumbnailCss.includes('var(--thumb-felt') || thumbnailCss.includes('--thumb-wood')) {
@@ -545,21 +588,6 @@ if (!previewCss.includes('var(--preview-felt') || previewCss.includes('--preview
 if (/radial-gradient\(circle at (?:0|50%|100%) (?:0|100%)/.test(previewCss)) {
   fail('Inventory inspection previews still render pool-table pockets');
 }
-const grantInventoryBlock = sourceBlock('async function grantInventoryItem', 'async function applyInventoryWear');
-if (!grantInventoryBlock.includes('item?.repairable === false')) {
-  fail('Generic inventory grants must preserve non-repairable WEBFISHING items without wear');
-}
-const repairRoute = sourceBlock("app.post('/api/inventory/repair'", "app.post('/api/inventory/trade-up'");
-if (!repairRoute.includes('item.repairable === false')) {
-  fail('The repair endpoint must reject non-repairable WEBFISHING items');
-}
-for (const [name, source] of [['runtime migration', server], ['bootstrap migration', startupSql]]) {
-  if (!/SET wear_class = 'none',[\s\S]{0,300}'webfishing:bait:quality_worms'/.test(source)) {
-    fail(`${name} must clear legacy wear from the Worm Bait stable ID`);
-  }
-}
-const recipeBlock = sourceBlock("id: 'quality-worms'", "id: 'crab-bait-tin'");
-if (!recipeBlock.includes(`itemId: '${wormBaitId}'`)) fail('Worm Bait workshop recipe targets a different item ID');
 const rotationBlock = sourceBlock('function currentArcadeShopItems', 'function shopPurchaseQualityForItem');
 for (const marker of ['item.storeHidden !== true', 'item.spinnerOnly !== true', 'item.retired !== true']) {
   if (!rotationBlock.includes(marker)) fail(`Server shop rotation is missing exclusion: ${marker}`);

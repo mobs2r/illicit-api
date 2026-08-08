@@ -4275,8 +4275,7 @@
     .directory-widget[data-theme="light"] .win-title,
     .directory-widget[data-theme="light"] .pool-status,
     .directory-widget[data-theme="light"] .roulette-terminal-row,
-    .directory-widget[data-theme="light"] .adult-integration-card,
-    .directory-widget[data-theme="light"] .clicker-meter {
+    .directory-widget[data-theme="light"] .adult-integration-card {
       color: #1B5E20;
       text-shadow: none;
     }
@@ -5215,13 +5214,6 @@
       transform: translateY(-1px);
     }
 
-    .game-library-card::after {
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.03) 22%, rgba(0, 0, 0, 0.74) 100%);
-      content: "";
-      inset: 0;
-      position: absolute;
-    }
-
     .game-library-art {
       height: 100%;
       inset: 0;
@@ -5230,55 +5222,10 @@
       width: 100%;
     }
 
-    .game-library-info {
-      bottom: 0;
-      left: 0;
-      padding: 10px;
-      position: absolute;
-      right: 0;
-      z-index: 1;
-    }
-
-    .game-library-title {
-      color: #F4EFEA;
-      display: block;
-      font-size: 13px;
-      font-weight: 800;
-      line-height: 1.15;
-      overflow-wrap: anywhere;
-      text-shadow: 0 1px 2px #0B0908;
-    }
-
-    .game-library-meta {
-      color: #EDC4BC;
-      display: block;
-      font-size: 10px;
-      line-height: 1.25;
-      margin-top: 4px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: 0 1px 2px #0B0908;
-      white-space: nowrap;
-    }
-
     body.omerta-light-mode .game-library-card {
       background: #F4EFEA;
       border-color: #8AC998;
       color: #174B25;
-    }
-
-    body.omerta-light-mode .game-library-title {
-      color: #174B25;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-    }
-
-    body.omerta-light-mode .game-library-meta {
-      color: #4D7657;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-    }
-
-    body.omerta-light-mode .game-library-card::after {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 18%, rgba(255, 255, 255, 0.78) 100%);
     }
 
     .ball-card.active {
@@ -6171,6 +6118,192 @@
       font-size: 11px;
     }
 
+    .profile-bonus-summary {
+      align-items: stretch;
+      background: linear-gradient(135deg, rgba(201, 64, 46, .2), rgba(19, 17, 16, .96) 62%);
+      border: 1px solid #C9402E;
+      border-radius: 10px;
+      box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 6px 18px rgba(0, 0, 0, .2);
+      display: grid;
+      gap: 10px;
+      grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.2fr);
+      margin: 10px 10px 0;
+      padding: 11px;
+    }
+
+    .profile-bonus-total {
+      align-items: flex-start;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .profile-summary-kicker {
+      color: #E08578;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .profile-bonus-value {
+      color: #FFD166;
+      font-size: clamp(25px, 4vw, 34px);
+      font-weight: 900;
+      letter-spacing: -.035em;
+      line-height: 1;
+      margin: 4px 0;
+    }
+
+    .profile-bonus-caption,
+    .profile-typing-recent {
+      color: #BFA6A0;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .profile-bonus-breakdown {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .profile-bonus-source {
+      background: rgba(5, 5, 5, .42);
+      border: 1px solid #341311;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding: 8px;
+    }
+
+    .profile-bonus-source span {
+      align-items: center;
+      color: #D8C1C1;
+      display: flex;
+      font-size: 10px;
+      gap: 5px;
+    }
+
+    .profile-bonus-source strong {
+      color: #F4EFEA;
+      font-size: 15px;
+      margin-top: 3px;
+    }
+
+    .profile-typing-summary {
+      background: #151211;
+      border: 1px solid #4A1717;
+      border-radius: 10px;
+      margin: 10px 10px 0;
+      overflow: hidden;
+    }
+
+    .profile-typing-head {
+      align-items: center;
+      background: linear-gradient(90deg, #280606, #110909 72%, #080808);
+      border-bottom: 1px solid #4A1717;
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px;
+    }
+
+    .profile-typing-icon {
+      color: #FFD166;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .profile-typing-head strong {
+      color: #F4EFEA;
+      display: block;
+      font-size: 12px;
+    }
+
+    .profile-typing-head span:last-child {
+      color: #BFA6A0;
+      display: block;
+      font-size: 9px;
+      margin-top: 1px;
+    }
+
+    .profile-typing-grid {
+      display: grid;
+      gap: 1px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .profile-typing-stat {
+      background: rgba(255, 255, 255, .018);
+      min-width: 0;
+      padding: 9px 10px;
+    }
+
+    .profile-typing-stat span {
+      color: #BFA6A0;
+      display: block;
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .profile-typing-stat strong {
+      color: #F4EFEA;
+      display: block;
+      font-size: 14px;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-typing-recent {
+      border-top: 1px solid #341311;
+      padding: 7px 10px;
+    }
+
+    body.omerta-light-mode .profile-bonus-summary,
+    body.omerta-light-mode .profile-typing-summary,
+    .directory-widget[data-theme="light"] .profile-bonus-summary,
+    .directory-widget[data-theme="light"] .profile-typing-summary {
+      background: #F4EFEA;
+      border-color: #2F8F46;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .profile-bonus-source,
+    body.omerta-light-mode .profile-typing-stat,
+    .directory-widget[data-theme="light"] .profile-bonus-source,
+    .directory-widget[data-theme="light"] .profile-typing-stat {
+      background: #FFF;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .profile-bonus-source :is(span, strong),
+    body.omerta-light-mode .profile-typing-stat strong,
+    body.omerta-light-mode .profile-typing-head strong,
+    .directory-widget[data-theme="light"] .profile-bonus-source :is(span, strong),
+    .directory-widget[data-theme="light"] .profile-typing-stat strong,
+    .directory-widget[data-theme="light"] .profile-typing-head strong {
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .profile-typing-head,
+    .directory-widget[data-theme="light"] .profile-typing-head {
+      background: #EAF5E8;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode :is(.profile-bonus-caption, .profile-typing-recent, .profile-typing-stat span, .profile-typing-head span:last-child),
+    .directory-widget[data-theme="light"] :is(.profile-bonus-caption, .profile-typing-recent, .profile-typing-stat span, .profile-typing-head span:last-child) {
+      color: #4D7657;
+    }
+
+    @media (max-width: 620px) {
+      .profile-bonus-summary { grid-template-columns: 1fr; }
+      .profile-typing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     .public-profile-panel.deleted-account .public-profile-head {
       grid-template-columns: minmax(0, 1fr) auto;
       background: linear-gradient(145deg, #1A0A0A, #341311);
@@ -6674,193 +6807,6 @@
       display: block;
       width: 100%;
       height: auto;
-    }
-
-    .clicker-button {
-      align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: center;
-      width: 100%;
-      min-height: 120px;
-      font-size: 28px;
-      letter-spacing: 0;
-      transition: transform 80ms ease, filter 120ms ease;
-      background:
-        radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 24%),
-        radial-gradient(circle at center, #D9A94A, #9C7A2E 70%);
-      border-color: #D9A94A;
-      color: #1A0900;
-      box-shadow: inset 0 -10px 20px rgba(85, 32, 0, .35), 0 10px 22px rgba(0, 0, 0, .25);
-    }
-
-    .clicker-button.clicker-pop {
-      animation: clickerPop 180ms ease;
-    }
-
-    .clicker-crab-emoji {
-      display: inline-flex;
-      filter: drop-shadow(0 3px 4px rgba(90, 30, 0, .35));
-      flex: 0 0 auto;
-      font-size: 1.35em;
-      line-height: 1;
-      transform: translateY(1px);
-    }
-
-    .clicker-stage {
-      display: grid;
-      grid-template-columns: minmax(180px, 1fr) minmax(160px, .8fr);
-      gap: 10px;
-      align-items: stretch;
-      margin: 10px auto 0;
-      max-width: var(--arcade-stage-width);
-      min-height: 340px;
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    .clicker-stat-row {
-      justify-content: center;
-    }
-
-    .clicker-harbor-card {
-      background: linear-gradient(135deg, rgba(14, 116, 144, .24), rgba(127, 29, 29, .16)), #070707;
-      border: 1px solid #7A2318;
-      border-radius: 10px;
-      display: grid;
-      gap: 7px;
-      padding: 10px;
-    }
-
-    .clicker-harbor-card .item-name-small {
-      color: #FEE2E2;
-    }
-
-    .clicker-utility-strip {
-      display: grid;
-      gap: 7px;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      margin: 10px auto 0;
-      max-width: var(--arcade-stage-width);
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    #clickerUpgradeGrid {
-      max-height: min(320px, 42dvh);
-      max-width: var(--arcade-stage-width);
-      overflow: auto;
-      padding-right: 4px;
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    .clicker-utility-chip,
-    .clicker-upgrade-card {
-      background: #100E0D;
-      border: 1px solid #331111;
-      border-radius: 8px;
-      min-width: 0;
-      overflow-wrap: anywhere;
-      padding: 8px;
-    }
-
-    .clicker-upgrade-card {
-      display: grid;
-      gap: 7px;
-    }
-
-    .clicker-upgrade-card .item-name-small {
-      align-items: center;
-      display: flex;
-      gap: 6px;
-    }
-
-    .clicker-utility-chip .item-name-small {
-      align-items: center;
-      display: flex;
-      gap: 7px;
-    }
-
-    .clicker-utility-chip .ball-preview {
-      flex: 0 0 28px;
-      height: 28px;
-      margin: 0;
-      width: 28px;
-    }
-
-    .clicker-upgrade-icon {
-      align-items: center;
-      background: #2A0A0A;
-      border: 1px solid #7A2318;
-      border-radius: 999px;
-      color: #D9A94A;
-      display: inline-flex;
-      flex: 0 0 26px;
-      font-size: 10px;
-      height: 26px;
-      justify-content: center;
-      width: 26px;
-    }
-
-    body.omerta-light-mode .clicker-harbor-card,
-    body.omerta-light-mode .clicker-utility-chip,
-    body.omerta-light-mode .clicker-upgrade-card {
-      background: #F4EFEA;
-      border-color: #7DBF8A;
-      color: #174B25;
-    }
-
-    body.omerta-light-mode .clicker-upgrade-icon {
-      background: #E7F4EA;
-      border-color: #2F8F46;
-      color: #17652A;
-    }
-
-    .clicker-dashboard {
-      display: grid;
-      gap: 8px;
-    }
-
-    .clicker-meter {
-      background: #131110;
-      border: 1px solid #7A2318;
-      border-radius: 10px;
-      color: #EDC4BC;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-height: 54px;
-      padding: 10px;
-    }
-
-    .clicker-meter span {
-      color: #E08578;
-      font-size: 10px;
-      text-transform: uppercase;
-    }
-
-    .clicker-meter strong {
-      color: #D9A94A;
-      font-size: 16px;
-      margin-top: 4px;
-    }
-
-    @keyframes clickerPop {
-      0% {
-        transform: scale(1) rotate(0deg);
-      }
-
-      35% {
-        transform: scale(1.08) rotate(-4deg);
-        filter: brightness(1.25);
-      }
-
-      70% {
-        transform: scale(.98) rotate(3deg);
-      }
-
-      100% {
-        transform: scale(1) rotate(0deg);
-      }
     }
 
     .loadout-card {
@@ -7388,7 +7334,6 @@
       color: #1B5E20;
     }
 
-    .directory-widget[data-theme="light"] .clicker-meter,
     .directory-widget[data-theme="light"] .roulette-bet-terminal,
     .directory-widget[data-theme="light"] .pool-ball-tray,
     .directory-widget[data-theme="light"] .adult-integration-card {
@@ -7402,7 +7347,6 @@
       color: #1B5E20;
     }
 
-    .directory-widget[data-theme="light"] .clicker-meter span,
     .directory-widget[data-theme="light"] .roulette-terminal-empty,
     .directory-widget[data-theme="light"] .mines-status-note {
       color: #386C3B;
@@ -7412,7 +7356,6 @@
       color: #1B5E20;
     }
 
-    .directory-widget[data-theme="light"] .clicker-meter strong,
     .directory-widget[data-theme="light"] .leaderboard-rank,
     .directory-widget[data-theme="light"] .player-rank {
       color: #8A5A00;
@@ -9997,16 +9940,6 @@
         flex-wrap: wrap;
       }
 
-      .clicker-stage {
-        grid-template-columns: 1fr;
-        min-height: 0;
-        width: 100%;
-      }
-
-      .clicker-utility-strip {
-        width: 100%;
-      }
-
       .crash-stage {
         height: min(var(--arcade-stage-height), 44vh);
         min-height: 260px;
@@ -10259,13 +10192,6 @@
         max-width: var(--arcade-stage-width);
       }
 
-      .clicker-stage {
-        min-height: 280px;
-      }
-
-      .clicker-button {
-        min-height: 104px;
-      }
     }
 
     .arcade-loadout-chip {
@@ -10405,12 +10331,6 @@
       appearance: none;
       font: inherit;
       padding: 0;
-    }
-
-    .game-library-title-row {
-      align-items: center;
-      display: flex;
-      gap: 8px;
     }
 
     .chat-toggle-btn {
@@ -12697,6 +12617,111 @@
       padding: 9px 11px 4px;
     }
 
+    #typingPanel,
+    #typingPanel .typing-shell,
+    #typingPanel .typing-prompt-wrap {
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    .typing-match-controls {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px 0;
+    }
+
+    .typing-match-controls .typing-preset { min-width: 62px; }
+    .typing-match-controls .setting-input {
+      height: 27px;
+      min-width: 88px;
+      text-transform: uppercase;
+      width: 96px;
+    }
+
+    .typing-lobby-panel {
+      background: #090909;
+      border: 1px solid #4B2020;
+      border-radius: 7px;
+      margin: 7px 10px 0;
+      padding: 7px;
+    }
+
+    .typing-lobby-head {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .typing-lobby-head strong { color: #F1DADA; font-size: 10px; }
+    .typing-lobby-head span { color: #D55; font-size: 9px; }
+    .typing-lobby-actions { display: flex; gap: 5px; }
+
+    .typing-race-roster {
+      display: grid;
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .typing-racer-row {
+      align-items: center;
+      display: grid;
+      gap: 6px;
+      grid-template-columns: minmax(62px, 112px) minmax(0, 1fr) 54px;
+      min-width: 0;
+    }
+
+    .typing-racer-name {
+      color: #D9C7C7;
+      font-size: 9px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .typing-racer-row .typing-track { height: 11px; min-width: 0; }
+    .typing-racer-stat { color: #E36B6B; font-size: 8px; text-align: right; }
+
+    #typingPanel .typing-runner.has-equipped-ball,
+    #typingPanel .typing-racer-ball {
+      background: transparent;
+      border: 0;
+      filter: drop-shadow(0 0 5px rgba(255,0,0,.72));
+      height: 25px;
+      width: 25px;
+    }
+
+    #typingPanel .typing-racer-ball {
+      left: 0;
+      position: absolute;
+      top: 50%;
+      transform: translate(-45%, -52%);
+      transition: left 100ms linear;
+      z-index: 4;
+    }
+
+    #typingPanel .typing-runner svg,
+    #typingPanel .typing-racer-ball svg { display: block; height: 25px; width: 25px; }
+
+    #typingPanel .typing-runner.has-trail::before,
+    #typingPanel .typing-racer-ball.has-trail::before {
+      background: linear-gradient(90deg, transparent, var(--typing-trail-a, #D33), var(--typing-trail-b, #F99));
+      border-radius: 999px;
+      content: '';
+      height: 5px;
+      opacity: .82;
+      position: absolute;
+      right: 54%;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      z-index: -1;
+    }
+
     #typingPanel .typing-race-label {
       display: grid;
       gap: 1px;
@@ -12827,10 +12852,15 @@
       scroll-behavior: smooth;
       width: 100%;
       box-sizing: border-box;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     #typingPanel .typing-char {
       border-radius: 2px;
+      white-space: pre-wrap;
       transition: color .08s linear, background .08s linear;
     }
 
@@ -13533,12 +13563,11 @@
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
-                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">8/9 Ball</button>
+                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">Pool</button>
+                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
-                <button type="button" class="mini-tab" data-mini-tab="clickerPanel">Clicker</button>
-                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
               </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
                 <div class="typing-shell" id="typingShell">
@@ -13558,6 +13587,23 @@
                     <button type="button" class="typing-preset" data-typing-preset="sprint">Sprint 25</button>
                     <button type="button" class="typing-preset" data-typing-preset="precision">Precision</button>
                     <button type="button" class="typing-preset" data-typing-preset="endurance">Endurance 60</button>
+                  </div>
+                  <div class="typing-match-controls" aria-label="Typing race mode">
+                    <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
+                    <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
+                    <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
+                    <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
+                    <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
+                  </div>
+                  <div class="typing-lobby-panel" id="typingLobbyPanel" hidden>
+                    <div class="typing-lobby-head">
+                      <div><strong id="typingLobbyTitle">Typing race</strong> <span id="typingLobbyState">Waiting</span></div>
+                      <div class="typing-lobby-actions">
+                        <button type="button" class="typing-preset" id="typingLobbyStart" hidden>Start race</button>
+                        <button type="button" class="typing-preset" id="typingLobbyLeave">Leave</button>
+                      </div>
+                    </div>
+                    <div class="typing-race-roster" id="typingRaceRoster"></div>
                   </div>
                   <div class="typing-toolbar">
                     <label class="typing-control" for="typingMode">
@@ -13596,7 +13642,7 @@
                       <span class="typing-track-grid"></span>
                       <div class="typing-track-fill" id="typingTrackFill"></div>
                       <span class="typing-ghost" id="typingGhostRunner" title="Personal-best pace"><span>PB</span></span>
-                      <span class="typing-runner" id="typingRunner">&#9889;</span>
+                      <span class="typing-runner" id="typingRunner" aria-label="Equipped race ball"></span>
                     </div>
                     <span class="typing-race-label"><strong>Pace</strong><small id="typingPaceDelta">--</small></span>
                   </div>
@@ -13687,47 +13733,6 @@
                 <div class="pool-status" id="rouletteStatus">Next window soon.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
-              </div>
-              <div id="clickerPanel" class="game-panel">
-                <div class="game-controls clicker-stat-row">
-                  <div class="game-stat">Clicks: <span id="clickerClicks">0</span></div>
-                  <div class="game-stat">Pending: <span id="clickerPending">0</span></div>
-                  <div class="game-stat">CPS: <span id="clickerCps">0</span></div>
-                  <div class="game-stat">Prestige: <span id="clickerPrestigeLevel">0</span></div>
-                  <div class="game-stat">Mastery: <span id="clickerMasteryLevel">0</span></div>
-                  <button type="button" class="omerta-btn" id="clickerHarbor">Harbor Check-In</button>
-                  <button type="button" class="omerta-btn" id="clickerClaim">Claim</button>
-                </div>
-                <div class="clicker-stage">
-                  <button type="button" id="clickerButton" class="omerta-btn clicker-button"><span class="clicker-crab-emoji">&#129408;</span><span>CRABCOIN</span></button>
-                  <div class="clicker-dashboard">
-                    <div class="clicker-meter">
-                      <span>Next Prestige</span>
-                      <strong id="clickerPrestigeProgress">0 / 5000</strong>
-                    </div>
-                    <div class="clicker-meter">
-                      <span>Click Power</span>
-                      <strong id="clickerPower">1</strong>
-                    </div>
-                    <div class="clicker-harbor-card">
-                      <div class="item-name-small">Harbor</div>
-                      <div class="clicker-meter">
-                        <span>Check-In</span>
-                        <strong id="clickerHarborStatus">Ready</strong>
-                      </div>
-                    </div>
-                    <div class="clicker-meter">
-                      <span>Active Boost</span>
-                      <strong id="clickerEffects">None</strong>
-                    </div>
-                  </div>
-                </div>
-                <div class="game-controls">
-                  <button type="button" class="omerta-btn" id="clickerPrestige">Prestige</button>
-                  <button type="button" class="omerta-btn" id="clickerMastery">Buy Mastery</button>
-                </div>
-                <div class="clicker-utility-strip" id="clickerUtilityShelf"></div>
-                <div class="item-grid" id="clickerUpgradeGrid"></div>
               </div>
               <div id="poolPanel" class="game-panel active">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
@@ -15456,7 +15461,7 @@
                 <div class="settings-section-title" id="inventoryItemsTitle">Backpack</div>
                 <div class="inventory-filter-bar" role="search" aria-label="Filter Backpack">
                   <input class="setting-input" id="inventorySearch" type="search" placeholder="Search name, nickname, source, or ID" autocomplete="off">
-                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option><option value="WEBFISHING">WEBFISHING</option><option value="Idler">Idler</option></select>
+                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option></select>
                   <select class="filter-select" id="inventoryCategoryFilter" aria-label="Category"><option value="all">All categories</option><option value="Style">Style</option><option value="Equipment">Equipment</option><option value="Utility">Utility</option><option value="Collectible">Collectible</option></select>
                   <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option></select>
                   <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option></select>
@@ -15761,7 +15766,7 @@
                 <p>Account, economy, inventory, chat, and social records are kept while the account exists because they are required for persistent gameplay, ownership, and audit trails. Sessions expire after their configured lifetime and can be cleared from Danger Zone. External provider data may remain cached until replaced, disconnected, deleted, or expired by maintenance. Backups, hosting logs, provider logs, CDN logs, screenshots, exported data, and copies retained by third-party services may remain for the retention periods controlled by those providers.</p>
                 <div class="legal-critical"><strong>Deletion does not erase transferred mints.</strong> UID values are permanent and only scale upward, so your UID remains reserved after account deletion. A deleted-account disclaimer appears anywhere that UID link is opened. Coins and items still inside your own wallet/backpack at deletion are permanently burned from the economy. Coins or items already transferred to another user's wallet or inventory are not deleted, because they now belong to that user.</div>
                 <p>Delete Connections removes linked OAuth/API connections, OAuth token rows, adult integration profile links, and related locked-launch connection state while keeping the account intact. Delete Socials removes friend rows, friend requests, trade follows, follower/following rows, and hidden trade candidates involving the account. Clear Sessions removes active web sessions and signs browsers out.</p>
-                <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, clicker stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
+                <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, retired arcade stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
                 <p>You can change profile visibility, inventory visibility, game stat visibility, linked account display, and public profile settings inside Settings. You can edit or delete your own chat messages where chat tools allow it. You can disconnect providers, clear sessions, delete socials, or delete the full account from Danger Zone. Do not place passwords, private keys, payment data, home addresses, or sensitive personal details into public profiles, chat, trade notes, usernames, or bios.</p>
                 <div class="legal-note">This is a practical project privacy notice for the current service. If the open-source version or provider stack changes, this policy should be reviewed with the code and database schema.</div>
               </article>
@@ -18204,11 +18209,6 @@
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameColorChange', name: 'Name Color Change', type: 'utility', price: 350, color: '#F472B6', symbol: 'CLR', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameFontChange', name: 'Name Font Change', type: 'utility', price: 450, color: '#A78BFA', symbol: 'Aa', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
-      { id: 'crabBaitTin', name: 'Crab Bait Tin', type: 'idler_utility', price: 85, color: '#0EA5A4', symbol: 'CB', rarity: 'Common' },
-      { id: 'tideLedger', name: 'Tide Ledger', type: 'idler_utility', price: 140, color: '#38BDF8', symbol: 'TL', rarity: 'Uncommon' },
-      { id: 'moltingShell', name: 'Molting Shell', type: 'idler_utility', price: 120, color: '#F97316', symbol: 'MS', rarity: 'Uncommon' },
-      { id: 'pearlClawCharm', name: 'Pearl Claw Charm', type: 'idler_utility', price: 260, color: '#F8F0DD', symbol: 'PC', rarity: 'Rare' },
-      { id: 'kingCrabContract', name: 'King Crab Contract', type: 'idler_utility', price: 420, color: '#D9A94A', symbol: 'KC', rarity: 'Epic' },
       { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
       { id: 'dailyScratcher', name: 'Daily Scratcher', type: 'scratcher', price: 25, color: '#F59E0B', symbol: '\u{1F39F}', rarity: 'Common', dailyShopOnly: true },
       { id: 'nightlyScratcher', name: 'Nightly Scratcher', type: 'scratcher', price: 35, color: '#7C3AED', symbol: '\u{1F319}', rarity: 'Uncommon', nightShopOnly: true },
@@ -18228,15 +18228,7 @@
       { id: 'freakyBall', name: 'Freaky Glow Ball', type: 'ball', price: 0, color: '#64FF64', symbol: '', rarity: 'Freaky', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'xeniumBall', name: 'Xenium Ball', type: 'ball', price: 0, color: '#FF9632', symbol: '', rarity: 'Xenium', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
-      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#D9A94A', symbol: '', rarity: 'Legendary', spinnerOnly: true },
-      { id: 'webfishing:tool:simple_fishing_rod', name: 'Simple Fishing Rod', type: 'webfishing_tool', price: 0, color: '#7A5C3A', symbol: '\u{1F3A3}', rarity: 'Common', category: 'WEBFISHING', storeHidden: true, marketable: false, tradable: false, repairable: false, webfishing: true },
-      { id: 'webfishing:tool:travelers_fishing_rod', name: "Traveler's Fishing Rod", type: 'webfishing_tool', price: 140, color: '#A8794B', symbol: '\u{1F3A3}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:tool:spectral_rod', name: 'Spectral Rod', type: 'webfishing_tool', price: 520, color: '#8DEBFF', symbol: '\u{1F3A3}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, nightOnly: true, nightShopOnly: true, webfishing: true },
-      { id: 'webfishing:bait:quality_worms', name: 'Worm Bait', type: 'webfishing_bait', price: 55, color: '#D97745', symbol: '\u{1FAB1}', rarity: 'Common', category: 'WEBFISHING', repairable: false, webfishing: true },
-      { id: 'webfishing:cosmetic:angler_hat', name: 'Fish Baseball Cap', type: 'webfishing_cosmetic', price: 160, color: '#557C55', symbol: '\u{1F9E2}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:raincoat', name: 'Yellow Rain Boots', type: 'webfishing_cosmetic', price: 260, color: '#F6C84B', symbol: '\u{1F97E}', rarity: 'Rare', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:star_glasses', name: 'Golden Shades', type: 'webfishing_cosmetic', price: 420, color: '#FCE96A', symbol: '\u{1F576}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, webfishing: true },
-      { id: 'webfishing:collectible:tide_title', name: 'Tide Title', type: 'webfishing_collectible', price: 320, color: '#5ED3F3', symbol: '\u224B', rarity: 'Rare', category: 'WEBFISHING', repairable: false, webfishing: true }
+      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#D9A94A', symbol: '', rarity: 'Legendary', spinnerOnly: true }
     ];
 
     const LEGACY_UTILITY_ITEMS = [
@@ -18352,7 +18344,16 @@
       Null: { color: '#646464', chance: '0%' }
     };
 
+    const WEBFISHING_ITEMS_ENABLED = false;
+    const WITHDRAWN_IDLER_ITEM_IDS = new Set(['crabBaitTin', 'tideLedger', 'moltingShell', 'pearlClawCharm', 'kingCrabContract']);
+
+    function isWithdrawnInventoryItem(id) {
+      const cleanId = String(id || '');
+      return cleanId.startsWith('webfishing:') || WITHDRAWN_IDLER_ITEM_IDS.has(cleanId);
+    }
+
     function webfishingCatalogFallback(id) {
+      if (!WEBFISHING_ITEMS_ENABLED) return null;
       const raw = String(id || '');
       if (!raw.startsWith('webfishing:')) return null;
       const parts = raw.split(':');
@@ -18525,6 +18526,7 @@
       ];
       if (currentUser && Array.isArray(serverInventoryCache)) {
         const rows = serverInventoryCache
+          .filter(item => !isWithdrawnInventoryItem(item.id || item.item_id))
           .filter(item => !defaults.some(defaultItem => defaultItem.id === (item.id || item.item_id)))
           .map(item => ({
             id: item.id || item.item_id,
@@ -18846,7 +18848,7 @@
         const ticketSymbol = symbol || '\u{1F39F}';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ticket-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF7AD"/><stop offset=".52" stop-color="${color}"/><stop offset="1" stop-color="#7A1D1D"/></linearGradient><filter id="ticket-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M8 14a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4v-5a5 5 0 0 0 0-10Z" fill="url(#ticket-${id})" stroke="#2A0505" stroke-width="2"/><path d="M16 13v22" stroke="#2A0505" stroke-opacity=".42" stroke-dasharray="2 3"/><text x="28" y="30" text-anchor="middle" font-family="Questrial, Arial" font-size="16" font-weight="900" fill="#F4EFEA" filter="url(#ticket-glow-${id})">${ticketSymbol}</text></svg>`;
       }
-      if (item.id === 'repairKit' || item.type === 'utility' || item.type === 'idler_utility') {
+      if (item.id === 'repairKit' || item.type === 'utility') {
         const utilitySymbol = symbol || '+';
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="utility-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F4EFEA"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="#123A2D"/></linearGradient><linearGradient id="utility-lid-${id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE7A3"/><stop offset="1" stop-color="#D99722"/></linearGradient><filter id="utility-glow-${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="24" cy="25" r="20" fill="#062B22"/><circle cx="24" cy="25" r="18" fill="#0D3E32" opacity=".78"/><path d="M17 17v-3c0-2 1.6-3.6 3.6-3.6h6.8c2 0 3.6 1.6 3.6 3.6v3" fill="none" stroke="#D99722" stroke-width="3" stroke-linecap="round"/><rect x="10" y="17" width="28" height="22" rx="5" fill="url(#utility-${id})" stroke="#06382C" stroke-width="2"/><path d="M10 23h28" stroke="url(#utility-lid-${id})" stroke-width="4"/><text x="24" y="34" text-anchor="middle" font-family="Questrial, Arial" font-size="${utilitySymbol.length > 1 ? 10 : 19}" font-weight="900" fill="#F8FFFB" filter="url(#utility-glow-${id})">${utilitySymbol}</text><circle cx="15" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/><circle cx="33" cy="19" r="1.5" fill="#F8FFFB" opacity=".75"/></svg>`;
       }
@@ -18942,7 +18944,7 @@
       if (item.category) return item.category;
       if (item.type === 'legacy_csgo') return 'Legacy CS:GO';
       if (item.type === 'gmod_item' || item.type === 'gmod_rarity') return 'Crab Quest (GMod)';
-      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type)) return 'Arcade';
+      if (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'utility', 'lottery_ticket', 'scratcher'].includes(item.type)) return 'Arcade';
       return 'Steam/Network';
     }
 
@@ -19426,8 +19428,7 @@
         cue: 'Pool cue-stick cosmetic',
         cue_ball: 'Shared ball cosmetic',
         felt: 'Unified Pool/Roulette felt',
-        utility: 'Arcade consumable',
-        idler_utility: 'Idler utility'
+        utility: 'Arcade consumable'
       }[item.type] || 'Arcade cosmetic';
     }
 
@@ -19439,7 +19440,6 @@
         cue: 'Pool equipment',
         felt: 'Arcade environment style',
         utility: 'Consumable utility',
-        idler_utility: 'Idler utility',
         webfishing_tool: 'Connected-game equipment',
         webfishing_bait: 'Connected-game utility',
         webfishing_cosmetic: 'Connected-game style',
@@ -19455,7 +19455,6 @@
         cue: 'Pool Cue',
         felt: 'Environment',
         utility: 'Utility',
-        idler_utility: 'Idler Utility',
         webfishing_tool: 'Tool',
         webfishing_bait: 'Bait',
         webfishing_cosmetic: 'Cosmetic',
@@ -19484,7 +19483,7 @@
       if (Number(entry.repairCount || entry.repair_count) > 0) badges.push(traitBadge('Repaired', 'repaired'));
       const sourceTrait = sourceTraitLabel(entry.source);
       if (sourceTrait) badges.push(traitBadge(sourceTrait[0], sourceTrait[1]));
-      if (item?.type === 'utility' || item?.type === 'idler_utility') badges.push(traitBadge('Consumable', 'utility'));
+      if (item?.type === 'utility') badges.push(traitBadge('Consumable', 'utility'));
       const pattern = paintPatternLabel(item, entry);
       if (pattern && !options.compact) badges.push(traitBadge(pattern, 'utility'));
       if (entry.acquisitionSeason && String(entry.acquisitionSeason).toLowerCase().includes('season 0')) badges.push(traitBadge('Season 0', 'utility'));
@@ -19506,12 +19505,11 @@
       if (String(item.id || '').startsWith('webfishing:') || String(item.type || '').startsWith('webfishing_')) return 'WEBFISHING';
       if (item.type === 'cue') return 'Pool';
       if (item.type === 'cue_ball' || item.type === 'felt') return 'Pool';
-      if (item.type === 'idler_utility') return 'Idler';
       return 'Arcade';
     }
 
     function inventoryCategoryLabel(item = {}) {
-      if (['utility', 'idler_utility', 'scratcher', 'lottery_ticket', 'webfishing_bait'].includes(item.type)) return 'Utility';
+      if (['utility', 'scratcher', 'lottery_ticket', 'webfishing_bait'].includes(item.type)) return 'Utility';
       if (['cue', 'webfishing_tool'].includes(item.type)) return 'Equipment';
       if (['ball', 'cue_ball', 'trail', 'felt', 'webfishing_cosmetic'].includes(item.type)) return 'Style';
       return 'Collectible';
@@ -19655,7 +19653,7 @@
         stage = `<div class="inventory-inspect-stage cue-stage" style="--cue-color:${previewColor};--preview-felt:${equippedFeltColor}">${previewZap}</div>`;
       } else if (item.type === 'felt') {
         stage = `<div class="inventory-inspect-stage felt-stage ${escapeHtml(mode)}" style="--preview-felt:${previewColor};--table-mark:${tableZapMarkColor(previewColor)}">${previewZap}</div>`;
-      } else if (item.type === 'utility' || item.type === 'idler_utility') {
+      } else if (item.type === 'utility') {
         stage = `<div class="inventory-inspect-stage utility-stage" style="--preview-felt:${equippedFeltColor}">${previewZap}${renderBallPreview(item, entry)}</div>`;
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
@@ -19667,7 +19665,7 @@
         <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}</div>
         <div class="item-meta">Mastery ${mastery.level} · ${Number(entry.useCount) || 0} recorded uses</div>
         ${wearClass === 'wear' ? `<div class="item-meta">Condition index ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
-        ${!['utility', 'idler_utility'].includes(item.type) ? `<div class="item-meta">Pattern ${Number(entry.paintIndex) || 0} | Variant ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
+        ${item.type !== 'utility' ? `<div class="item-meta">Pattern ${Number(entry.paintIndex) || 0} | Variant ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
         ${entry.provenance?.origin ? `<div class="item-meta">Origin ${escapeHtml(entry.provenance.origin)}</div>` : ''}
         ${options.hideAcquisitionLabel ? '' : `<div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>`}
       </div>`;
@@ -20087,7 +20085,7 @@
     function tradeUpEligibleInventory() {
       const inventory = getLocalInventory().filter(entry => {
         const item = getCatalogItem(entry.id);
-        return entry.instanceId && entry.status === 'active' && !item.locked && !['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type)
+        return entry.instanceId && entry.status === 'active' && !item.locked && !['utility', 'scratcher', 'lottery_ticket'].includes(item.type)
           && TRADE_UP_TIERS.has(item.rarity) && item.rarity !== 'Twilight' && availableInventoryQuantity(item.id) > 0;
       });
       const selected = inventory.filter(entry => tradeUpSelection.has(entry.instanceId));
@@ -20476,7 +20474,7 @@
       grid.innerHTML = inventory.length ? inventory.map(entry => {
         const item = getCatalogItem(entry.id);
         const availableQty = availableInventoryQuantity(item.id);
-        const consumableType = ['utility', 'idler_utility', 'scratcher', 'lottery_ticket'].includes(item.type);
+        const consumableType = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
         const poolCompatibleBall = isPoolCueBallCompatible(item);
         const betEquipped = betCompatible && equippedBall === item.id;
@@ -20492,7 +20490,7 @@
         const broken = repairable && wearFloat >= 1;
         const condition = item.type === 'scratcher' ? 'Unopened'
           : item.type === 'lottery_ticket' ? 'Ticket'
-          : (item.type === 'utility' || item.type === 'idler_utility') ? 'Consumable'
+          : item.type === 'utility' ? 'Consumable'
           : universalConditionLabel(itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality));
         const pattern = paintPatternLabel(item, entry);
         const disabled = broken || (availableQty <= 0 && !item.locked) ? 'disabled' : '';
@@ -20503,8 +20501,6 @@
           ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}" ${entry.protected ? 'disabled' : ''}>Use</button>`
           : item.type === 'scratcher'
             ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}" ${entry.protected ? 'disabled' : ''}>Scratch</button>`
-          : item.type === 'idler_utility'
-            ? `<button type="button" class="omerta-btn" data-use-idler-utility="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}" ${entry.protected ? 'disabled' : ''}>Use</button>`
           : item.id === 'repairKit'
             ? '<button type="button" class="omerta-btn" data-combine-repair-kit>Combine With</button>'
             : '';
@@ -20589,7 +20585,6 @@
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-combine-repair-kit]').forEach(btn => btn.addEventListener('click', () => openRepairKitCombine()));
       grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
-      grid.querySelectorAll('[data-use-idler-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-use-idler-utility'), btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
       installInventoryInspector();
       updateTradeUpBar();
@@ -20973,32 +20968,6 @@
       }
     }
 
-    async function useInventoryIdlerUtility(itemId, instanceId = null) {
-      if (!requireSignedIn('Idler utilities')) return;
-      const liveSession = getActiveArcadeSession();
-      if (liveSession) return showToast(`${liveSession.label} is live. Use Idler utilities after it finishes.`, 'warning');
-      const item = getCatalogItem(itemId);
-      if (item.type !== 'idler_utility') return showToast('That item is not an Idler utility.', 'warning');
-      if (!confirm(`${item.name} will be consumed. Continue?`)) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/inventory/use`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ itemId, instanceId: instanceId || null })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Idler utility failed');
-        if (data.state) applyClickerServerState(data.state);
-        await refreshServerInventory({ force: true });
-        renderInventory();
-        renderMarket();
-        renderAuction();
-        showToast(data.message || `${item.name} used.`, 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not use Idler utility.', 'warning');
-      }
-    }
-
     function repairKitCompatibleTargets() {
       return getLocalInventory()
         .map(entry => {
@@ -21010,7 +20979,7 @@
             && isStandardWearQuality(entry.quality)
             && wearClass === 'wear'
             && wearFloat > 0
-            && !['utility', 'idler_utility', 'lottery_ticket', 'scratcher'].includes(item.type);
+            && !['utility', 'lottery_ticket', 'scratcher'].includes(item.type);
           return compatible ? { entry, item, wearFloat } : null;
         })
         .filter(Boolean)
@@ -21268,7 +21237,7 @@
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
 
     function isAuctionableItem(item) {
-      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility', 'webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible'].includes(item.type);
+      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher'].includes(item.type);
     }
 
     function auctionRecordId(prefix) {
@@ -23240,6 +23209,14 @@
       const typingBestWpm = Math.max(0, Number(stats.typing_best_wpm) || 0);
       const typingAverageAccuracy = Math.max(0, Number(stats.typing_average_accuracy) || 0);
       const typingReward = Math.max(0, Number(stats.typing_lifetime_reward) || 0);
+      const typingLastRunDate = stats.typing_last_run_at ? new Date(stats.typing_last_run_at) : null;
+      const typingLastRun = typingLastRunDate && !Number.isNaN(typingLastRunDate.getTime())
+        ? `Last run ${typingLastRunDate.toLocaleString()}`
+        : 'No completed typing run yet.';
+      const formatBonus = value => Math.max(0, Number(value) || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
       const profileLinks = [
         profileWebsite ? `<a class="b1-steam-link" href="${escapeHtml(profileWebsite)}" target="_blank" rel="noopener noreferrer">Profile link</a>` : '',
         profileGuns ? `<a class="b1-steam-link" href="${escapeHtml(profileGuns)}" target="_blank" rel="noopener noreferrer">guns.lol</a>` : ''
@@ -23249,24 +23226,15 @@
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         ['__B1__', `${formatProfileCoins(b1Count)} (${formatProfileCoins(b1Bonus)}% bonus)`],
         ...(sarLevel > 0 ? [['SAR Level', `${formatProfileCoins(sarLevel)} (${formatProfileCoins(sarBonus)}% bonus)`]] : []),
-        ...(arcadeBonus > 0 ? [['Arcade Bonus', `${formatProfileCoins(arcadeBonus)}%`]] : []),
         ['Joined', joined],
         ['Owned Items', privacy.publicInventory === false ? 'Private' : formatProfileCoins(inventory.reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0))],
         ['Pool', `${poolWins}/${Math.max(0, poolGames - poolWins)} (${winRate}%)`],
         ...(privacy.show8Ball === false ? [] : [['8 Ball', `${pool8Wins}/${Math.max(0, pool8Games - pool8Wins)}`]]),
         ...(privacy.show9Ball === false ? [] : [['9 Ball', `${pool9Wins}/${Math.max(0, pool9Games - pool9Wins)}`]]),
-        ...(typingRuns > 0 ? [
-          ['Typing PB', `${formatProfileCoins(typingBestWpm)} WPM`],
-          ['Typing Accuracy', `${formatProfileCoins(typingAverageAccuracy)}%`],
-          ['Typing Runs', `${formatProfileCoins(typingRankedRuns)}/${formatProfileCoins(typingRuns)} ranked`],
-          ['Typing Rewards', `🪙 ${formatProfileCoins(typingReward)}`]
-        ] : []),
         ['Lifetime Credits', `🪙 ${formatProfileCoins(stats.lifetime_credits)}`],
         ...(privacy.showBets === false ? [] : [['Bets', `🪙 ${formatProfileCoins(betsProfit)} / 🪙 ${formatProfileCoins(betsWagered)}`]]),
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
         ['Promos Redeemed', formatProfileCoins(stats.season_promo_redemptions)],
-        ['Idler Clicks', formatProfileCoins(stats.idler_clicks)],
-        ['Idler Rank', `P${Number(stats.idler_prestige) || 0} / M${Number(stats.idler_mastery) || 0}`],
         ['Arcade Winnings', `🪙 ${formatProfileCoins(stats.arcade_winnings)}`]
       ];
       const alwaysProfileStats = new Set(['UID', 'Balance', '__B1__', 'Joined', 'Owned Items', 'Bio', 'Links']);
@@ -23283,7 +23251,38 @@
       const statLabelHtml = label => label === '__B1__'
         ? '<span class="profile-stat-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> B1</span>'
         : escapeHtml(label);
-      return `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      const bonusHtml = `<section class="profile-bonus-summary" aria-label="Coin earnings bonus">
+        <div class="profile-bonus-total">
+          <span class="profile-summary-kicker">Coin earnings bonus</span>
+          <strong class="profile-bonus-value">+${formatBonus(arcadeBonus)}%</strong>
+          <span class="profile-bonus-caption">Applied automatically to eligible Arcade coin rewards.</span>
+        </div>
+        <div class="profile-bonus-breakdown" aria-label="Bonus sources">
+          <div class="profile-bonus-source">
+            <span><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt=""> B1 inventory</span>
+            <strong>+${formatBonus(b1Bonus)}%</strong>
+          </div>
+          <div class="profile-bonus-source">
+            <span>Super Animal Royale · Level ${formatProfileCoins(sarLevel)}</span>
+            <strong>+${formatBonus(sarBonus)}%</strong>
+          </div>
+        </div>
+      </section>`;
+      const typingHtml = `<section class="profile-typing-summary" aria-label="Typing statistics">
+        <div class="profile-typing-head">
+          <span class="profile-typing-icon" aria-hidden="true">&#9000;</span>
+          <div><strong>Typing</strong><span>Verified Arcade record</span></div>
+        </div>
+        <div class="profile-typing-grid">
+          <div class="profile-typing-stat"><span>Personal best</span><strong>${formatProfileCoins(typingBestWpm)} WPM</strong></div>
+          <div class="profile-typing-stat"><span>Average accuracy</span><strong>${formatProfileCoins(typingAverageAccuracy)}%</strong></div>
+          <div class="profile-typing-stat"><span>Ranked / total</span><strong>${formatProfileCoins(typingRankedRuns)} / ${formatProfileCoins(typingRuns)}</strong></div>
+          <div class="profile-typing-stat"><span>Coins earned</span><strong>${formatProfileCoins(typingReward)}</strong></div>
+        </div>
+        <div class="profile-typing-recent">${escapeHtml(typingLastRun)}</div>
+      </section>`;
+      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      return bonusHtml + typingHtml + statsGridHtml;
     }
 
     function publicInventoryGrid(inventory = []) {
@@ -24090,7 +24089,7 @@
       { type: 'coin', value: 75, color: '#00BCD4', label: '75' },
       { type: 'item', itemId: 'nonbinaryTrail', color: '#FCF434', label: 'NB' },
       { type: 'coin', value: 150, color: '#FFC107', label: '150' },
-      { type: 'item', itemId: 'webfishing:cosmetic:raincoat', color: '#F6C84B', label: 'WF' },
+      { type: 'item', itemId: 'bubbleTrail', color: '#78D7FF', label: 'BUBBLE' },
       { type: 'item', itemId: 'lesbianTrail', color: '#D52D00', label: 'LESBIAN' },
       { type: 'item', itemId: 'goldZapTrail', color: '#D9A94A', label: 'GOLD ZAP' }
     ];
@@ -24200,7 +24199,7 @@
         { type: 'coin', value: 90, color: '#552277', label: '90' },
         { type: 'ball_pool', pool: 'nightly', color: '#180018', label: 'BALL' },
         { type: 'coin', value: 180, color: '#703399', label: '180' },
-        { type: 'item', itemId: 'webfishing:tool:spectral_rod', color: '#8DEBFF', label: 'WF' },
+        { type: 'item', itemId: 'voidball', color: '#180018', label: 'VOID' },
         { type: 'item', itemId: 'goldZapTrail', color: '#D9A94A', label: 'TRAIL' },
         { type: 'coin', value: 350, color: '#8E44AD', label: '350' }
       ];
@@ -26021,12 +26020,6 @@
     let rouletteSpinUntil = 0;
     let rouletteHitRegions = [];
     let rouletteSelectedBets = [];
-    let clickerClicks = 0;
-    let clickerPending = 0;
-    let clickerPassiveTimer = null;
-    let lastClickerSyncAt = 0;
-    let clickerActiveEffects = [];
-    let clickerHarborNextAt = null;
     let crashState = null;
     let crashAnim = null;
     let crashVisualStartedAt = 0;
@@ -26074,6 +26067,11 @@
     let typingInitialized = false;
     let typingCountdownToken = 0;
     let typingStartPending = false;
+    let typingRaceSession = null;
+    let typingRacePollTimer = null;
+    let typingRaceLaunchTimer = null;
+    let typingRaceLaunchCode = '';
+    let typingRaceProgressAt = 0;
     let typingFocusMode = localStorage.getItem('omerta_typing_focus') === 'true';
     const TYPING_SETTINGS_KEY = 'omerta_typing_settings_v1';
     const TYPING_PRESETS = Object.freeze({
@@ -26094,6 +26092,199 @@
       if (meta) meta.textContent = typingStats
         ? `${Number(typingStats.rankedRuns || 0).toLocaleString()} ranked runs · ${Number(typingStats.averageAccuracy || 0).toFixed(1)}% average accuracy · server verified`
         : 'Server-signed passages · personal history · account bonuses';
+    }
+
+    function typingTrailAppearance(trailItemId) {
+      if (!trailItemId || trailItemId === 'none') return { enabled: false, first: '#D33', second: '#F99' };
+      const item = getCatalogItem(trailItemId);
+      const colors = trailPalette(item?.trail || 'smoke');
+      return {
+        enabled: true,
+        first: colors[0] || item?.color || '#D33',
+        second: colors[1] || colors[0] || item?.color || '#F99'
+      };
+    }
+
+    function typingBallMarkup(ballItemId, size = 25, local = false) {
+      const item = getCatalogItem(ballItemId || DEFAULT_LOADOUT.ball);
+      const paintState = local ? inventoryEntryFor(item.id) : null;
+      return ballSvg(item, size, paintState);
+    }
+
+    function applyTypingRunnerLoadout() {
+      const runner = document.getElementById('typingRunner');
+      if (!runner) return;
+      const ballItemId = getEquippedBallId();
+      const trailItemId = getEquippedTrailId();
+      const trail = typingTrailAppearance(trailItemId);
+      runner.innerHTML = typingBallMarkup(ballItemId, 25, true);
+      runner.classList.add('has-equipped-ball');
+      runner.classList.toggle('has-trail', trail.enabled);
+      runner.style.setProperty('--typing-trail-a', trail.first);
+      runner.style.setProperty('--typing-trail-b', trail.second);
+      runner.title = `${getCatalogItem(ballItemId).name}${trail.enabled ? ` + ${getCatalogItem(trailItemId).name}` : ''}`;
+    }
+
+    function renderTypingRaceSession(race = typingRaceSession) {
+      typingRaceSession = race || null;
+      const panel = document.getElementById('typingLobbyPanel');
+      const title = document.getElementById('typingLobbyTitle');
+      const state = document.getElementById('typingLobbyState');
+      const start = document.getElementById('typingLobbyStart');
+      const roster = document.getElementById('typingRaceRoster');
+      const solo = document.getElementById('typingSoloMode');
+      const quick = document.getElementById('typingQuickplay');
+      const create = document.getElementById('typingCreateLobby');
+      if (solo) solo.classList.toggle('active', !race);
+      if (quick) quick.classList.toggle('active', race?.visibility === 'quickplay');
+      if (create) create.classList.toggle('active', race?.visibility === 'private');
+      if (!panel) return;
+      panel.hidden = !race;
+      if (!race) {
+        if (roster) roster.innerHTML = '';
+        return;
+      }
+      if (title) title.textContent = `${race.visibility === 'quickplay' ? 'Quickplay' : 'Private'} race ${race.code}`;
+      const startsIn = race.startsAt ? Math.max(0, new Date(race.startsAt).getTime() - Date.now()) : 0;
+      if (state) state.textContent = race.status === 'countdown'
+        ? `Starting in ${(startsIn / 1000).toFixed(1)}s`
+        : race.status === 'waiting'
+          ? `${race.participants?.length || 0}/${race.maxPlayers || 8} waiting`
+          : race.status;
+      if (start) start.hidden = race.canStart !== true;
+      if (roster) {
+        roster.innerHTML = (race.participants || []).map(participant => {
+          const progress = Math.max(0, Math.min(100, Number(participant.progress || 0) * 100));
+          const trail = typingTrailAppearance(participant.trailItemId);
+          return `<div class="typing-racer-row${participant.isSelf ? ' is-self' : ''}">
+            <span class="typing-racer-name">${participant.place ? `${participant.place}. ` : ''}${escapeHtml(participant.username || 'Player')}${participant.isHost ? ' *' : ''}</span>
+            <div class="typing-track">
+              <span class="typing-track-grid"></span>
+              <span class="typing-racer-ball has-equipped-ball${trail.enabled ? ' has-trail' : ''}" style="left:${progress}%;--typing-trail-a:${escapeHtml(trail.first)};--typing-trail-b:${escapeHtml(trail.second)}">${typingBallMarkup(participant.ballItemId, 25)}</span>
+            </div>
+            <span class="typing-racer-stat">${participant.status === 'finished' ? `#${participant.place}` : `${Math.round(Number(participant.wpm) || 0)} WPM`}</span>
+          </div>`;
+        }).join('') || '<div class="item-meta">Waiting for racers...</div>';
+      }
+      if (['countdown', 'running'].includes(race.status)) queueTypingRaceLaunch(race);
+    }
+
+    function clearTypingRaceTimers() {
+      if (typingRacePollTimer) clearInterval(typingRacePollTimer);
+      if (typingRaceLaunchTimer) clearTimeout(typingRaceLaunchTimer);
+      typingRacePollTimer = null;
+      typingRaceLaunchTimer = null;
+      typingRaceLaunchCode = '';
+    }
+
+    function beginTypingRacePolling() {
+      if (typingRacePollTimer) return;
+      typingRacePollTimer = setInterval(() => refreshTypingRaceSession({ silent: true }), 800);
+    }
+
+    function queueTypingRaceLaunch(race) {
+      if (!race?.code || typingRaceLaunchCode === race.code || typingRun?.running || typingRun?.countdown) return;
+      typingRaceLaunchCode = race.code;
+      if (typingRaceLaunchTimer) clearTimeout(typingRaceLaunchTimer);
+      const startsAt = race.startsAt ? new Date(race.startsAt).getTime() : Date.now();
+      const delay = race.status === 'running' ? 0 : Math.max(0, startsAt - Date.now() - 2250);
+      typingRaceLaunchTimer = setTimeout(() => {
+        typingRaceLaunchTimer = null;
+        startTypingRun({ raceCode: race.code, raceLaunch: true });
+      }, delay);
+    }
+
+    async function refreshTypingRaceSession(options = {}) {
+      if (!typingRaceSession?.code) return null;
+      try {
+        const response = await fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(typingRaceSession.code)}`, {
+          credentials: 'include', headers: getSessionAuthHeaders(), cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Typing race is unavailable');
+        renderTypingRaceSession(data.race);
+        if (data.race?.status === 'finished' && !typingRun?.submitting) {
+          if (typingRacePollTimer) clearInterval(typingRacePollTimer);
+          typingRacePollTimer = null;
+        }
+        return data.race;
+      } catch (err) {
+        if (!options.silent) showToast(err.message || 'Typing race is unavailable.', 'warning');
+        return null;
+      }
+    }
+
+    async function enterTypingRace(path, body, pendingMessage) {
+      if (!requireSignedIn('Typing races')) return;
+      if (typingRun?.running || typingRun?.countdown) return showToast('Finish the current run first.', 'warning');
+      setTypingStatus(pendingMessage, 'Matchmaking');
+      try {
+        const response = await fetch(`${API_BASE}${path}`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify(body || {})
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not enter the typing race');
+        renderTypingRaceSession(data.race);
+        beginTypingRacePolling();
+        setTypingStatus(data.race?.status === 'waiting' ? 'Race lobby ready. Waiting for another player.' : 'Race found. Get ready.', data.race?.code || '');
+      } catch (err) {
+        showToast(err.message || 'Could not enter the typing race.', 'warning');
+        setTypingStatus(err.message || 'Could not enter the typing race.', 'Try again');
+      }
+    }
+
+    async function joinTypingQuickplay() {
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace('/api/game/typing/races/quickplay', readTypingSettings(), 'Finding racers with the same settings...');
+    }
+
+    async function createTypingLobby() {
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace('/api/game/typing/races', readTypingSettings(), 'Creating a private typing lobby...');
+    }
+
+    async function joinTypingLobby() {
+      const code = String(document.getElementById('typingLobbyCode')?.value || '').trim().toUpperCase();
+      if (code.length !== 6) return showToast('Enter the six-character lobby code.', 'warning');
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace(`/api/game/typing/races/${encodeURIComponent(code)}/join`, {}, 'Joining the private typing lobby...');
+    }
+
+    async function startTypingLobbyRace() {
+      if (!typingRaceSession?.code) return;
+      await enterTypingRace(`/api/game/typing/races/${encodeURIComponent(typingRaceSession.code)}/start`, {}, 'Starting the race...');
+    }
+
+    async function leaveTypingRace(options = {}) {
+      const code = typingRaceSession?.code;
+      clearTypingRaceTimers();
+      renderTypingRaceSession(null);
+      if (code && getSessionToken()) {
+        await fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(code)}/leave`, {
+          method: 'POST', credentials: 'include', headers: getSessionAuthHeaders()
+        }).catch(() => {});
+      }
+      if (!options.silent) setTypingStatus('Solo mode ready.', 'Ctrl+Enter starts');
+    }
+
+    function syncTypingRaceProgress(snapshot, force = false) {
+      const code = typingRun?.raceCode;
+      if (!code || !typingRun?.running) return;
+      const now = Date.now();
+      if (!force && now - typingRaceProgressAt < 550) return;
+      typingRaceProgressAt = now;
+      const progress = typingRun.mode === 'time'
+        ? Math.min(1, (typingRun.typed || '').length / Math.max(40, Math.min(typingRun.text.length, Number(typingRun.length) * 5)))
+        : snapshot.progress;
+      fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(code)}/progress`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+        body: JSON.stringify({ progress, wpm: snapshot.wpm, accuracy: snapshot.accuracy })
+      }).catch(() => {});
     }
 
     function typingPresetMatches(preset, settings) {
@@ -26193,6 +26384,10 @@
       ['typingMode', 'typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
         const control = document.getElementById(id);
         if (control) control.disabled = locked || ((id === 'typingPunctuation' || id === 'typingNumbers') && document.getElementById('typingMode')?.value === 'quote');
+      });
+      ['typingSoloMode', 'typingQuickplay', 'typingCreateLobby', 'typingLobbyCode', 'typingJoinLobby', 'typingLobbyStart', 'typingLobbyLeave'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.disabled = locked;
       });
       document.querySelectorAll('[data-typing-preset]').forEach(button => { button.disabled = locked; });
     }
@@ -26354,8 +26549,9 @@
         const classes = ['typing-char'];
         if (index < typed.length) classes.push(typed[index] === character ? 'correct' : 'incorrect');
         if (index === typed.length && typingRun.running) classes.push('current');
-        return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? '&nbsp;' : escapeHtml(character)}</span>`;
+        return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? ' ' : escapeHtml(character)}</span>${character === ' ' ? '<wbr>' : ''}`;
       }).join('');
+      prompt.scrollLeft = 0;
       const current = prompt.querySelector('.typing-char.current');
       if (current) {
         const nextScroll = current.offsetTop - prompt.clientHeight / 2;
@@ -26420,6 +26616,7 @@
         });
         if (run.samples.length > 140) run.samples.shift();
       }
+      if (run?.running) syncTypingRaceProgress(snapshot);
       if (run?.running && run.mode === 'time' && snapshot.elapsedMs >= Number(run.length) * 1000) {
         finishTypingRun('time');
       }
@@ -26661,14 +26858,19 @@
       }
       const racePosition = document.getElementById('typingRacePosition');
       if (racePosition) racePosition.textContent = '0%';
+      applyTypingRunnerLoadout();
       syncTypingPresetUI();
       updateTypingLobbySummary();
       updateTypingLiveStats();
     }
 
-    async function startTypingRun() {
+    async function startTypingRun(options = {}) {
       if (!requireSignedIn('Type Run')) return;
+      if (typingRaceSession && !options.raceLaunch && !options.raceCode) {
+        return showToast('Leave the race lobby to start a solo run.', 'warning');
+      }
       if (typingRun?.countdown) {
+        if (typingRun.raceCode) return showToast('The race countdown is locked in.', 'warning');
         resetTypingView();
         setTypingStatus('Countdown cancelled. Your next passage is ready when you are.', 'Ctrl+Enter starts');
         return;
@@ -26694,13 +26896,14 @@
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify(settings)
+          body: JSON.stringify({ ...settings, ...(options.raceCode ? { raceCode: options.raceCode } : {}) })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Could not start Type Run');
         const challenge = data.challenge || {};
         typingRun = {
           challengeToken: data.challengeToken,
+          raceCode: challenge.raceCode || options.raceCode || null,
           mode: challenge.mode,
           length: challenge.length,
           difficulty: challenge.difficulty,
@@ -26729,6 +26932,7 @@
         const result = document.getElementById('typingResult');
         if (result) result.hidden = true;
         setTypingControlsLocked(true);
+        applyTypingRunnerLoadout();
         if (start) {
           start.disabled = false;
           start.textContent = 'Cancel';
@@ -26740,6 +26944,7 @@
         updateTypingLiveStats();
         await runTypingCountdown(typingRun);
       } catch (err) {
+        if (options.raceCode) typingRaceLaunchCode = '';
         cancelTypingCountdown();
         typingRun = null;
         setTypingControlsLocked(false);
@@ -26809,6 +27014,7 @@
 
     async function finishTypingRun(reason = 'stopped') {
       if (!typingRun?.running || typingRun.submitting) return;
+      syncTypingRaceProgress(typingSnapshot(), true);
       typingRun.running = false;
       typingRun.submitting = true;
       typingRun.finishedDurationMs = Math.max(1000, performance.now() - typingRun.startedAt);
@@ -26875,6 +27081,7 @@
         setTypingStatus(`${err.message || 'The result could not be saved.'} Local stats are shown.`, 'Start a new run');
       } finally {
         if (typingRun) typingRun.submitting = false;
+        if (typingRun?.raceCode) refreshTypingRaceSession({ silent: true });
       }
     }
 
@@ -27095,29 +27302,6 @@
       }
       return data;
     }
-
-    async function persistClickerClaim(amount) {
-      const token = getSessionToken();
-      if (!token || !currentUser) throw new Error('Sign in before claiming coins.');
-      const res = await fetch(`${API_BASE}/api/game/clicker-claim`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ amount })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not claim clicker coins');
-      if (Number.isFinite(Number(data.new_balance))) {
-        setPachinkoBalance(Number(data.new_balance));
-        if (currentUser) currentUser.balance = Number(data.new_balance);
-        updateStatusBar();
-      }
-      return data;
-    }
-
-    let publicEconomyRefreshTimer = null;
 
     function schedulePublicEconomyRefresh() {
       if (!currentUser) return;
@@ -28792,328 +28976,6 @@
       const point = rouletteCanvasPoint(event);
       if (!point?.canvas) return;
       point.canvas.style.cursor = rouletteRegionAt(point) ? 'pointer' : 'default';
-    }
-
-    function clickerUpgradeState() {
-      try { return JSON.parse(localStorage.getItem('omerta_clicker_upgrades') || '{}'); } catch (e) { return {}; }
-    }
-
-    function saveClickerUpgradeState(state) { localStorage.setItem('omerta_clicker_upgrades', JSON.stringify(state)); }
-
-    function clickerMetaState() {
-      try {
-        const meta = JSON.parse(localStorage.getItem('omerta_clicker_meta') || '{}');
-        return {
-          prestige: Math.max(0, Number(meta.prestige) || 0),
-          mastery: Math.max(0, Number(meta.mastery) || 0),
-          totalEarned: Math.max(0, Number(meta.totalEarned) || 0),
-          lifetimeClicks: Math.max(0, Number(meta.lifetimeClicks) || 0)
-        };
-      } catch (e) {
-        return { prestige: 0, mastery: 0, totalEarned: 0, lifetimeClicks: 0 };
-      }
-    }
-
-    function saveClickerMetaState(meta) {
-      localStorage.setItem('omerta_clicker_meta', JSON.stringify(meta));
-    }
-
-    function applyClickerServerState(state = {}) {
-      if (!state || typeof state !== 'object') return;
-      clickerClicks = Math.max(0, Number(state.clicks) || 0);
-      clickerPending = Math.max(0, Number(state.pending) || 0);
-      clickerActiveEffects = Array.isArray(state.effects) ? state.effects : [];
-      saveClickerUpgradeState(state.upgrades && typeof state.upgrades === 'object' ? state.upgrades : {});
-      saveClickerMetaState({
-        prestige: Math.max(0, Number(state.prestige) || 0),
-        mastery: Math.max(0, Number(state.mastery) || 0),
-        totalEarned: Math.max(0, Number(state.totalEarned) || 0),
-        lifetimeClicks: clickerClicks
-      });
-      lastClickerSyncAt = Date.now();
-      updateClickerUI();
-    }
-
-    async function syncClickerState() {
-      if (!currentUser || !getSessionToken()) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-state`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Idler state unavailable');
-        applyClickerServerState(data.state);
-      } catch (err) {
-        console.warn('Idler sync delayed:', err.message || err);
-      }
-    }
-
-    function clickerMultiplier() {
-      const meta = clickerMetaState();
-      return 1 + meta.prestige * 0.28 + meta.mastery * 0.12;
-    }
-
-    function clickerSpeedMultiplier() {
-      return clickerActiveEffects
-        .filter(effect => effect?.type === 'clicker_speed' && (!effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now()))
-        .reduce((max, effect) => Math.max(max, Number(effect.multiplier) || 1), 1);
-    }
-
-    function clickerClickPower() {
-      const meta = clickerMetaState();
-      return Math.max(1, Math.floor((1 + meta.mastery * 0.65) * clickerMultiplier()));
-    }
-
-    function clickerPrestigeThreshold() {
-      const meta = clickerMetaState();
-      return Math.round(5000 * Math.pow(meta.prestige + 1, 1.7));
-    }
-
-    function clickerMasteryCost() {
-      const meta = clickerMetaState();
-      return Math.round(1200 * Math.pow(meta.mastery + 1, 2.08));
-    }
-
-    function clickerUpgradeDefs() {
-      return [
-        { id: 'hermit', name: 'Hermit Tapper', cost: 50, cps: 0.2, icon: 'HT' },
-        { id: 'shrimp', name: 'Shrimp Sorter', cost: 180, cps: 0.8, icon: 'SS' },
-        { id: 'snackCart', name: 'Dock Snack Cart', cost: 520, cps: 2.3, icon: 'SC' },
-        { id: 'crabFishery', name: 'Crab Fishery', cost: 650, cps: 3, icon: 'CF' },
-        { id: 'arcadeCab', name: 'Pier Cabinet', cost: 1250, cps: 5.7, icon: 'PC' },
-        { id: 'lobsterUnion', name: 'Lobster Union', cost: 2200, cps: 9, icon: 'LU' },
-        { id: 'neonPier', name: 'Neon Pier', cost: 5200, cps: 19, icon: 'NP' },
-        { id: 'kingCrabFleet', name: 'King Crab Fleet', cost: 9000, cps: 32, icon: 'KF' },
-        { id: 'vaultFloor', name: 'Vault Floor', cost: 22000, cps: 88, icon: 'VF' },
-        { id: 'prestigeEngine', name: 'Prestige Engine', cost: 65000, cps: 210, icon: 'PE' },
-        { id: 'tidalNursery', name: 'Tidal Nursery', cost: 145000, cps: 420, icon: 'TN' },
-        { id: 'pearlDiver', name: 'Pearl Diver Crew', cost: 320000, cps: 980, icon: 'PD' },
-        { id: 'reefAccountant', name: 'Reef Accountant', cost: 820000, cps: 2400, icon: 'RA' },
-        { id: 'stormHarbor', name: 'Storm Harbor', cost: 1800000, cps: 5200, icon: 'SH' },
-        { id: 'abyssalMint', name: 'Abyssal Mint', cost: 4500000, cps: 12500, icon: 'AM' }
-      ];
-    }
-
-    function clickerCps() {
-      const state = clickerUpgradeState();
-      return clickerUpgradeDefs().reduce((sum, upgrade) => sum + (state[upgrade.id] || 0) * upgrade.cps, 0) * clickerMultiplier() * clickerSpeedMultiplier();
-    }
-
-    function renderClickerUpgrades() {
-      const grid = document.getElementById('clickerUpgradeGrid');
-      if (!grid) return;
-      const state = clickerUpgradeState();
-      grid.innerHTML = clickerUpgradeDefs().map(upgrade => {
-        const level = state[upgrade.id] || 0;
-        const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
-        const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
-        return `<div class="clicker-upgrade-card">
-          <div class="item-name-small"><span class="clicker-upgrade-icon">${escapeHtml(upgrade.icon)}</span>${escapeHtml(upgrade.name)}</div>
-          <div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div>
-          <button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button>
-        </div>`;
-        return `<div class="item-card"><div class="item-name-small">${escapeHtml(upgrade.name)}</div><div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div><button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button></div>`;
-      }).join('');
-      grid.querySelectorAll('[data-clicker-upgrade]').forEach(btn => btn.addEventListener('click', () => buyClickerUpgrade(btn.getAttribute('data-clicker-upgrade'))));
-    }
-
-    async function buyClickerUpgrade(id) {
-      if (!requireSignedIn('Clicker upgrades')) return;
-      const upgrade = clickerUpgradeDefs().find(item => item.id === id);
-      if (!upgrade) return;
-      const state = clickerUpgradeState();
-      const level = state[id] || 0;
-      const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
-      const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
-      if (accountBalanceSnapshot() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-upgrade`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ id })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not buy Idler utility');
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        applyClickerServerState(data.state);
-      } catch (err) {
-        showToast(err.message || 'Could not buy upgrade.', 'warning');
-        return;
-      }
-      showToast(`${upgrade.name} upgraded.`, 'success');
-    }
-
-    function formatIdlerCountdown(target) {
-      const time = target ? new Date(target).getTime() : 0;
-      const ms = Math.max(0, time - Date.now());
-      if (!ms) return 'Ready';
-      const hours = Math.floor(ms / 3600000);
-      const minutes = Math.floor((ms % 3600000) / 60000);
-      return hours > 0 ? `${hours}h ${String(minutes).padStart(2, '0')}m` : `${minutes}m`;
-    }
-
-    function clickerEffectLabel(effect = {}) {
-      const multiplier = Number(effect.multiplier) || 1;
-      const until = effect.expiresAt ? formatIdlerCountdown(effect.expiresAt) : '';
-      if (effect.type === 'clicker_speed') return `${multiplier.toFixed(2)}x CPS${until ? ` | ${until}` : ''}`;
-      if (effect.type === 'coin_boost') {
-        const uses = effect.remainingUses === null || effect.remainingUses === undefined ? '' : ` | ${effect.remainingUses} use${Number(effect.remainingUses) === 1 ? '' : 's'}`;
-        return `${multiplier.toFixed(2)}x claim${uses}${until ? ` | ${until}` : ''}`;
-      }
-      return '';
-    }
-
-    function renderClickerUtilityShelf() {
-      const shelf = document.getElementById('clickerUtilityShelf');
-      if (!shelf) return;
-      const utilities = SPINNER_RARES.filter(item => item.type === 'idler_utility');
-      shelf.innerHTML = utilities.map(item => {
-        const owned = ownedQuantity(item.id);
-        return `<div class="clicker-utility-chip">
-          <div class="item-name-small">${renderBallPreview(item)} ${escapeHtml(item.name)}</div>
-          <div class="item-meta">Owned ${owned} | ${escapeHtml(displayRarity(item))}</div>
-          ${owned > 0 ? `<button type="button" class="omerta-btn" data-clicker-use-idler="${escapeHtml(item.id)}">Use</button>` : `<button type="button" class="omerta-btn" data-clicker-shop-idler="${escapeHtml(item.id)}">Find</button>`}
-        </div>`;
-      }).join('');
-      shelf.querySelectorAll('[data-clicker-use-idler]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-clicker-use-idler'))));
-      shelf.querySelectorAll('[data-clicker-shop-idler]').forEach(btn => btn.addEventListener('click', () => {
-        selectedMarketItem = btn.getAttribute('data-clicker-shop-idler') || selectedMarketItem;
-        switchTab('market', { updateRoute: false });
-        replaceQueryRoute('shop', selectedMarketItem);
-      }));
-    }
-
-    function updateClickerUI() {
-      const clicks = document.getElementById('clickerClicks');
-      const pending = document.getElementById('clickerPending');
-      const cps = document.getElementById('clickerCps');
-      const prestige = document.getElementById('clickerPrestigeLevel');
-      const mastery = document.getElementById('clickerMasteryLevel');
-      const progress = document.getElementById('clickerPrestigeProgress');
-      const power = document.getElementById('clickerPower');
-      const prestigeBtn = document.getElementById('clickerPrestige');
-      const masteryBtn = document.getElementById('clickerMastery');
-      const effects = document.getElementById('clickerEffects');
-      const harbor = document.getElementById('clickerHarborStatus');
-      const meta = clickerMetaState();
-      if (clicks) clicks.textContent = clickerClicks;
-      if (pending) pending.textContent = Math.floor(clickerPending);
-      if (cps) cps.textContent = clickerCps().toFixed(1);
-      if (prestige) prestige.textContent = meta.prestige;
-      if (mastery) mastery.textContent = meta.mastery;
-      if (progress) progress.textContent = `${Math.floor(meta.totalEarned)} / ${clickerPrestigeThreshold()}`;
-      if (power) power.textContent = `${clickerClickPower()} per click`;
-      if (prestigeBtn) prestigeBtn.textContent = `Prestige (${clickerPrestigeThreshold()})`;
-      if (masteryBtn) masteryBtn.textContent = `Buy Mastery (${clickerMasteryCost()})`;
-      if (effects) {
-        clickerActiveEffects = clickerActiveEffects.filter(effect => !effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now());
-        const labels = clickerActiveEffects.map(clickerEffectLabel).filter(Boolean);
-        effects.textContent = labels.length ? labels.join(' / ') : 'None';
-      }
-      if (harbor) harbor.textContent = clickerHarborNextAt && new Date(clickerHarborNextAt).getTime() > Date.now() ? formatIdlerCountdown(clickerHarborNextAt) : 'Ready';
-      renderClickerUtilityShelf();
-      renderClickerUpgrades();
-    }
-
-    async function clickCrab() {
-      if (!requireSignedIn('Clicker')) return;
-      const power = clickerClickPower();
-      const meta = clickerMetaState();
-      clickerClicks += 1;
-      meta.totalEarned += power;
-      meta.lifetimeClicks += 1;
-      saveClickerMetaState(meta);
-      const btn = document.getElementById('clickerButton');
-      if (btn) { btn.classList.remove('clicker-pop'); void btn.offsetWidth; btn.classList.add('clicker-pop'); }
-      playSound('hover');
-      updateClickerUI();
-      if (currentUser) {
-        const token = getSessionToken();
-        fetch(`${API_BASE}/api/game/click`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ clicks: 1 })
-        }).then(res => res.ok ? res.json() : null).then(data => {
-          if (data?.state) applyClickerServerState(data.state);
-        }).catch(() => {});
-      }
-    }
-
-    async function claimClicker() {
-      if (!requireSignedIn('Clicker claims')) return;
-      if (clickerPending < 0.001) return showToast('Nothing to claim.', 'warning');
-      const claimed = clickerPending;
-      let result = null;
-      try {
-        result = await persistClickerClaim(claimed);
-        applyClickerServerState(result.state || { ...clickerMetaState(), pending: 0, clicks: clickerClicks, upgrades: clickerUpgradeState() });
-      } catch (err) {
-        showToast(err.message || 'Could not claim clicker coins.', 'warning');
-        return;
-      }
-      updateClickerUI();
-      showToast(`Claimed ${Number(result.earned || claimed).toFixed(3)} Idler coins.`, 'success');
-      confettiBurst();
-    }
-
-    async function checkInClickerHarbor() {
-      if (!requireSignedIn('Idler Harbor')) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-harbor`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${getSessionToken()}` }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (data.nextAt) {
-            clickerHarborNextAt = data.nextAt;
-            updateClickerUI();
-          }
-          throw new Error(data.error || 'Harbor check-in failed');
-        }
-        clickerHarborNextAt = data.nextAt || null;
-        if (data.state) applyClickerServerState(data.state);
-        if (data.itemReward?.itemId) {
-          await refreshServerInventory({ force: true });
-          renderInventory();
-          renderMarket();
-          renderAuction();
-        }
-        const reward = Number(data.reward?.coins || 0);
-        const itemText = data.itemReward?.itemId ? ` and ${getCatalogItem(data.itemReward.itemId).name}` : '';
-        showToast(`Harbor paid ${reward.toFixed(3)} pending coins${itemText}.`, 'success');
-        confettiBurst();
-      } catch (err) {
-        showToast(err.message || 'Could not check in at Harbor.', 'warning');
-      }
-    }
-
-    async function prestigeClicker() {
-      if (!requireSignedIn('Clicker prestige')) return;
-      const meta = clickerMetaState();
-      const threshold = clickerPrestigeThreshold();
-      if (meta.totalEarned < threshold) return showToast(`Prestige needs ${threshold} lifetime clicker coins.`, 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-prestige`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not prestige');
-        applyClickerServerState(data.state);
-        showToast(`Prestige ${data.state.prestige} reached. Production multiplier increased.`, 'success');
-        confettiBurst();
-      } catch (err) { showToast(err.message || 'Could not prestige Idler.', 'warning'); }
-    }
-
-    async function buyClickerMastery() {
-      if (!requireSignedIn('Clicker mastery')) return;
-      const cost = clickerMasteryCost();
-      if (accountBalanceSnapshot() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-mastery`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not buy mastery');
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        applyClickerServerState(data.state);
-        showToast(`Mastery ${data.state.mastery} unlocked.`, 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not buy mastery.', 'warning');
-        return;
-      }
     }
 
     function poolFeltItemById(id) {
@@ -30945,7 +30807,6 @@
       return {
         pachinkoPanel: 'pachinko',
         roulettePanel: 'roulette',
-        clickerPanel: 'clicker',
         poolPanel: 'pool',
         crashPanel: 'crash',
         typingPanel: 'typing'
@@ -30957,7 +30818,6 @@
       return {
         pachinko: 'pachinkoPanel',
         roulette: 'roulettePanel',
-        clicker: 'clickerPanel',
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
@@ -30974,7 +30834,7 @@
         if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -30997,7 +30857,6 @@
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
           crashPanel: 'Omerta Crash',
-          clickerPanel: 'Crab Clicker',
           typingPanel: 'Type Run'
         };
         saveArcadeGamePresence(
@@ -31027,16 +30886,12 @@
         const slider = document.getElementById('rouletteBetSlider');
         if (slider) slider.value = String(Math.max(Number(slider.min) || ECONOMY_MIN_AMOUNT, Math.min(Number(slider.max) || GAME_MAX_BET, Number(e.target.value) || ECONOMY_MIN_AMOUNT)));
       });
-      document.getElementById('clickerButton')?.addEventListener('click', clickCrab);
-      document.getElementById('clickerClaim')?.addEventListener('click', claimClicker);
-      document.getElementById('clickerHarbor')?.addEventListener('click', checkInClickerHarbor);
-      document.getElementById('clickerPrestige')?.addEventListener('click', prestigeClicker);
-      document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
+          if (typingRun.raceCode) return showToast('The race countdown is locked in.', 'warning');
           resetTypingView();
           setTypingStatus('Countdown cancelled.', 'Start when ready');
           return;
@@ -31044,6 +30899,15 @@
         startTypingRun();
       });
       document.getElementById('typingFocusToggle')?.addEventListener('click', () => applyTypingFocusMode(!typingFocusMode));
+      document.getElementById('typingSoloMode')?.addEventListener('click', () => leaveTypingRace());
+      document.getElementById('typingQuickplay')?.addEventListener('click', joinTypingQuickplay);
+      document.getElementById('typingCreateLobby')?.addEventListener('click', createTypingLobby);
+      document.getElementById('typingJoinLobby')?.addEventListener('click', joinTypingLobby);
+      document.getElementById('typingLobbyStart')?.addEventListener('click', startTypingLobbyRace);
+      document.getElementById('typingLobbyLeave')?.addEventListener('click', () => leaveTypingRace());
+      document.getElementById('typingLobbyCode')?.addEventListener('input', event => {
+        event.target.value = String(event.target.value || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+      });
       document.querySelectorAll('[data-typing-preset]').forEach(button => {
         button.addEventListener('click', () => applyTypingPreset(button.getAttribute('data-typing-preset')));
       });
@@ -31059,6 +30923,11 @@
         setTypingStatus('Paste is disabled during a verified typing run.', 'Type the passage');
       });
       typingInput?.addEventListener('drop', event => event.preventDefault());
+      typingInput?.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (typingRun?.running && !typingRun?.submitting) typingInput.focus({ preventScroll: true });
+        }, 0);
+      });
       typingInput?.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.ctrlKey) event.preventDefault();
         if (event.key === 'Escape' && typingRun?.countdown) {
@@ -31077,6 +30946,21 @@
         if (!isPanelVisible('typingPanel') || !event.ctrlKey || event.key !== 'Enter' || event.repeat) return;
         event.preventDefault();
         startTypingRun();
+      });
+      document.addEventListener('keydown', event => {
+        if (!isPanelVisible('typingPanel') || !typingRun?.running || event.isComposing || event.target === typingInput) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          finishTypingRun('stopped');
+          return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey || (event.key !== 'Backspace' && event.key.length !== 1)) return;
+        event.preventDefault();
+        typingInput.focus({ preventScroll: true });
+        typingInput.value = event.key === 'Backspace'
+          ? typingInput.value.slice(0, -1)
+          : `${typingInput.value}${event.key}`;
+        handleTypingInput({ isComposing: false });
       });
       document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Rack or Bot.'); });
       document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Rack or Bot.'); });
@@ -31120,20 +31004,6 @@
       });
       document.getElementById('auctionListBtn')?.addEventListener('click', listAuctionItem);
       document.getElementById('buyOrderBtn')?.addEventListener('click', createBuyOrder);
-      if (!clickerPassiveTimer) {
-        clickerPassiveTimer = setInterval(() => {
-          if (!currentUser) return;
-          const cps = clickerCps();
-          if (cps > 0) {
-            clickerPending += cps;
-            const meta = clickerMetaState();
-            meta.totalEarned += cps;
-            saveClickerMetaState(meta);
-            updateClickerUI();
-          }
-          if (Date.now() - lastClickerSyncAt > 15000) syncClickerState();
-        }, 1000);
-      }
       if (!marketCountdownTimer) {
         marketCountdownTimer = setInterval(() => {
           document.querySelectorAll('[data-shop-countdown]').forEach(el => {
@@ -31143,8 +31013,6 @@
           });
         }, 1000);
       }
-      updateClickerUI();
-      syncClickerState();
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Rack or Bot to start Pool.');
       else renderPoolTable();
@@ -31514,6 +31382,20 @@
         steamdb: 'https://steamdb.info/app/3146520/',
         official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
       },
+      super_animal_royale: {
+        name: 'Super Animal Royale',
+        developer: 'Pixile',
+        tags: ['Battle Royale', 'Action'],
+        description: 'Your linked Steam profile automatically syncs its Super Animal Royale level. Each displayed level adds 0.01% to coin earnings, up to the configured account bonus cap.',
+        releaseDate: '2021-08-26',
+        steamId: '843380',
+        integration: true,
+        profileBonus: 'sar',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/843380/header.jpg',
+        steam: 'https://store.steampowered.com/app/843380/Super_Animal_Royale/',
+        steamdb: 'https://steamdb.info/app/843380/',
+        official: 'https://animalroyale.com/',
+      },
       project_zomboid: {
         name: 'Project Zomboid',
         developer: 'The Indie Stone',
@@ -31529,7 +31411,7 @@
     };
 
     const gameLibraryIds = [
-      'webfishing_lure', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
+      'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
       'project_zomboid'
     ];
@@ -31541,15 +31423,9 @@
         const game = gameDB[gameId];
         if (!game) return '';
         const art = game.headerImage || gameIcons[gameId] || '';
-        const tagLabel = Array.isArray(game.tags) ? game.tags.slice(0, 2).join(' / ') : 'Game';
-        const metaParts = [game.developer, tagLabel].filter(Boolean);
         return `
-          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
-            <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
-            <span class="game-library-info">
-              <span class="game-library-title-row"><span class="game-library-title">${escapeHtml(game.name)}</span></span>
-              <span class="game-library-meta">${escapeHtml(metaParts.join(' - '))}</span>
-            </span>
+          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}" title="${escapeHtml(game.name)}">
+            <img class="game-library-art" src="${escapeHtml(art)}" alt="${escapeHtml(game.name)}" loading="lazy">
           </button>
         `;
       }).join('');
@@ -31730,6 +31606,7 @@
     }
 
     function webfishingInventoryChoices(profileData) {
+      if (!WEBFISHING_ITEMS_ENABLED) return [];
       const rows = Array.isArray(profileData?.inventory) ? profileData.inventory : [];
       const definitions = webfishingDefinitionMap(profileData);
       const choices = rows
@@ -32834,7 +32711,16 @@
       const detailImg = document.getElementById('detailGameImage');
       detailImg.src = game.headerImage || gameIconUrl;
       setupSteamImage(detailImg);
-      document.getElementById('detailDescription').textContent = game.description || '';
+      let detailDescription = game.description || '';
+      if (game.profileBonus === 'sar') {
+        const sarLevel = Math.max(0, Number(currentUser?.sarLevel) || 0);
+        const sarBonus = Math.max(0, Number(currentUser?.sarBonusPercent) || 0);
+        const profileSummary = currentUser
+          ? ` Your profile currently shows SAR level ${sarLevel.toLocaleString()} and +${sarBonus.toFixed(2)}% SAR earnings.`
+          : ' Sign in with Steam to sync your level and activate the bonus.';
+        detailDescription += profileSummary;
+      }
+      document.getElementById('detailDescription').textContent = detailDescription;
       renderWebfishingProfilePanel(gameId, webfishingProfileCache);
       if (gameId === 'webfishing_lure') loadWebfishingProfileEditor(false);
 
