@@ -3461,6 +3461,19 @@
     .auth-login-btn.line { background: linear-gradient(145deg, #06C755, #057E39); border-color: #7BE6A8; color: #FFF; }
     .auth-login-btn.wechat { background: linear-gradient(145deg, #07C160, #057B40); border-color: #81E5AF; color: #FFF; }
     .auth-login-btn.apple { background: linear-gradient(145deg, #303030, #050505); border-color: #999; color: #FFF; }
+    .auth-login-btn.bungie { background: linear-gradient(145deg, #2B2D31, #101114); border-color: #D9DDE4; color: #FFF; }
+    .auth-login-btn.eve { background: linear-gradient(145deg, #273B50, #07111C); border-color: #7CC9FF; color: #FFF; }
+    .auth-login-btn.huggingface { background: linear-gradient(145deg, #FFD21E, #B57900); border-color: #FFF0A6; color: #251B00; }
+    .auth-login-btn.netlify { background: linear-gradient(145deg, #05BDBA, #006B69); border-color: #82FFF9; color: #062A2A; }
+    .auth-login-btn.linear { background: linear-gradient(145deg, #5E6AD2, #30366E); border-color: #AFB7FF; color: #FFF; }
+    .auth-login-btn.school42 { background: linear-gradient(145deg, #00BABC, #006D70); border-color: #84FFFF; color: #031F20; }
+    .auth-login-btn.naver { background: linear-gradient(145deg, #03C75A, #087637); border-color: #86ECAE; color: #FFF; }
+    .auth-login-btn.kakao { background: linear-gradient(145deg, #FEE500, #B7A600); border-color: #FFF59C; color: #241F00; }
+    .auth-login-btn.salesforce { background: linear-gradient(145deg, #00A1E0, #006A94); border-color: #8BDEFF; color: #FFF; }
+    .auth-login-btn.notion { background: linear-gradient(145deg, #F7F7F5, #B9B9B5); border-color: #FFF; color: #191919; }
+    .auth-login-btn.box { background: linear-gradient(145deg, #0061D5, #003F8C); border-color: #80B8FF; color: #FFF; }
+    .auth-login-btn.dropbox { background: linear-gradient(145deg, #0061FF, #003C9F); border-color: #8AB6FF; color: #FFF; }
+    .auth-login-btn.etsy { background: linear-gradient(145deg, #F1641E, #9D3500); border-color: #FFAD83; color: #FFF; }
 
     .auth-login-btn:disabled,
     .auth-login-btn:disabled:hover {
@@ -3782,6 +3795,88 @@
       box-sizing: border-box;
       color: #E08578;
       margin-bottom: 12px;
+    }
+
+    .send-recipient-picker {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .send-recipient-picker .send-input {
+      margin-bottom: 4px;
+    }
+
+    .send-recipient-status {
+      min-height: 16px;
+      padding: 0 8px;
+      color: #A97B74;
+      font-size: 10px;
+      line-height: 16px;
+    }
+
+    .send-recipient-status.is-selected {
+      color: #7EDC8B;
+    }
+
+    .send-recipient-suggestions {
+      position: absolute;
+      z-index: 4;
+      top: calc(100% - 16px);
+      left: 0;
+      right: 0;
+      max-height: 196px;
+      overflow-y: auto;
+      padding: 4px;
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 10px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .send-recipient-option {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 36px;
+      padding: 4px 7px;
+      background: transparent;
+      border: 0;
+      border-radius: 7px;
+      color: #F0D7D2;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .send-recipient-option:hover,
+    .send-recipient-option.is-active {
+      background: rgba(192, 42, 28, 0.24);
+      outline: 1px solid rgba(224, 133, 120, 0.45);
+    }
+
+    .send-recipient-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #2D2422;
+    }
+
+    .send-recipient-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .send-recipient-uid {
+      color: #A97B74;
+      font-size: 9px;
+      white-space: nowrap;
     }
 
     .send-btn {
@@ -4371,6 +4466,27 @@
       background: #F6FFF6;
       border-color: #A5D6A7;
       color: #1B5E20;
+    }
+
+    body.omerta-light-mode .send-recipient-suggestions {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      box-shadow: 0 12px 24px rgba(27, 94, 32, 0.18);
+    }
+
+    body.omerta-light-mode .send-recipient-option {
+      color: #16391B;
+    }
+
+    body.omerta-light-mode .send-recipient-option:hover,
+    body.omerta-light-mode .send-recipient-option.is-active {
+      background: rgba(46, 125, 50, 0.12);
+      outline-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .send-recipient-status,
+    body.omerta-light-mode .send-recipient-uid {
+      color: #527458;
     }
 
     .directory-widget[data-theme="light"] .theme-toggle,
@@ -16122,9 +16238,13 @@
   <div id="sendModal" class="send-modal">
     <div class="send-panel">
       <div class="send-header">Send Coins</div>
-      <input type="text" id="recipientSteamId" class="send-input" placeholder="Recipient username" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="send-recipient-picker">
+        <input type="text" id="recipientSteamId" class="send-input" placeholder="Username or UID" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="sendRecipientSuggestions" aria-expanded="false">
+        <div id="sendRecipientSuggestions" class="send-recipient-suggestions" role="listbox" hidden></div>
+        <div id="sendRecipientStatus" class="send-recipient-status" aria-live="polite">Search by username or UID.</div>
+      </div>
       <input type="number" id="sendAmountInput" class="send-input" placeholder="Amount" min="0.1" step="0.1">
-      <button id="sendCoinsModalBtn" class="send-btn">Send</button>
+      <button id="sendCoinsModalBtn" class="send-btn" disabled>Send</button>
       <button id="closeSendModal" class="send-close">Cancel</button>
     </div>
   </div>
@@ -16602,6 +16722,19 @@
         line: { enabled: false },
         wechat: { enabled: false, manualOnly: true },
         apple: { enabled: false },
+        bungie: { enabled: false },
+        eve: { enabled: false },
+        huggingface: { enabled: false },
+        netlify: { enabled: false },
+        linear: { enabled: false, linkOnly: true },
+        school42: { enabled: false },
+        naver: { enabled: false },
+        kakao: { enabled: false },
+        salesforce: { enabled: false },
+        notion: { enabled: false, linkOnly: true },
+        box: { enabled: false },
+        dropbox: { enabled: false, linkOnly: true },
+        etsy: { enabled: false, linkOnly: true },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       }
@@ -16787,6 +16920,19 @@
       line: { name: 'LINE', domain: 'line.me', className: 'line' },
       wechat: { name: 'WeChat', domain: 'wechat.com', className: 'wechat' },
       apple: { name: 'Apple', domain: 'apple.com', className: 'apple' },
+      bungie: { name: 'Bungie.net', domain: 'bungie.net', className: 'bungie' },
+      eve: { name: 'EVE Online', domain: 'eveonline.com', className: 'eve' },
+      huggingface: { name: 'Hugging Face', domain: 'huggingface.co', className: 'huggingface' },
+      netlify: { name: 'Netlify', domain: 'netlify.com', className: 'netlify' },
+      linear: { name: 'Linear', domain: 'linear.app', className: 'linear' },
+      school42: { name: '42 School', domain: '42.fr', className: 'school42' },
+      naver: { name: 'Naver', domain: 'naver.com', className: 'naver' },
+      kakao: { name: 'Kakao', domain: 'kakao.com', className: 'kakao' },
+      salesforce: { name: 'Salesforce', domain: 'salesforce.com', className: 'salesforce' },
+      notion: { name: 'Notion', domain: 'notion.so', className: 'notion' },
+      box: { name: 'Box', domain: 'box.com', className: 'box' },
+      dropbox: { name: 'Dropbox', domain: 'dropbox.com', className: 'dropbox' },
+      etsy: { name: 'Etsy', domain: 'etsy.com', className: 'etsy' },
       youtube: { name: 'YouTube Music', domain: 'music.youtube.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
       deezer: { name: 'Deezer', domain: 'deezer.com', className: '' },
@@ -16858,6 +17004,19 @@
       if (provider === 'line') return 'https://account.line.biz/';
       if (provider === 'wechat') return 'https://www.wechat.com/';
       if (provider === 'apple') return 'https://account.apple.com/';
+      if (provider === 'bungie') return 'https://www.bungie.net/7/en/User/Account/IdentitySettings';
+      if (provider === 'eve') return 'https://www.eveonline.com/';
+      if (provider === 'huggingface' && id) return `https://huggingface.co/${encodeURIComponent(id)}`;
+      if (provider === 'netlify') return 'https://app.netlify.com/user/settings';
+      if (provider === 'linear') return 'https://linear.app/';
+      if (provider === 'school42') return 'https://profile.intra.42.fr/';
+      if (provider === 'naver') return 'https://nid.naver.com/user2/help/myInfo';
+      if (provider === 'kakao') return 'https://accounts.kakao.com/';
+      if (provider === 'salesforce') return 'https://login.salesforce.com/';
+      if (provider === 'notion') return 'https://www.notion.so/';
+      if (provider === 'box') return 'https://app.box.com/';
+      if (provider === 'dropbox') return 'https://www.dropbox.com/account';
+      if (provider === 'etsy') return 'https://www.etsy.com/your/account';
       if (provider === 'bsky' && id) return `https://bsky.app/profile/${encodeURIComponent(id)}`;
       if (provider === 'wallet' && id) return `https://etherscan.io/address/${encodeURIComponent(id)}`;
       if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
@@ -22137,11 +22296,11 @@
       }).join('');
     }
 
-    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'riot', 'psn', 'roblox', 'gog', 'battlenet', 'osu'];
-    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'pinterest', 'line', 'wechat', 'apple', 'bsky', 'wallet'];
-    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon'];
-    const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'gitlab', 'bitbucket', 'digitalocean', 'heroku'];
-    const ENTERPRISE_CONNECTION_PROVIDERS = ['linkedin', 'entra', 'slack', 'atlassian'];
+    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'riot', 'psn', 'roblox', 'gog', 'battlenet', 'osu', 'bungie', 'eve'];
+    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'pinterest', 'line', 'wechat', 'naver', 'kakao', 'apple', 'bsky', 'wallet'];
+    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon', 'etsy'];
+    const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'gitlab', 'bitbucket', 'digitalocean', 'heroku', 'huggingface', 'netlify', 'linear', 'school42'];
+    const ENTERPRISE_CONNECTION_PROVIDERS = ['linkedin', 'entra', 'slack', 'atlassian', 'salesforce', 'notion', 'box', 'dropbox'];
     const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
     const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
@@ -22602,6 +22761,15 @@
                 ${authProviderButton('atlassian', 'data-auth-provider="atlassian"', 'Atlassian')}
                 ${authProviderButton('pinterest', 'data-auth-provider="pinterest"', 'Pinterest')}
                 ${authProviderButton('line', 'data-auth-provider="line"', 'LINE')}
+                ${authProviderButton('bungie', 'data-auth-provider="bungie"', 'Bungie.net')}
+                ${authProviderButton('eve', 'data-auth-provider="eve"', 'EVE Online')}
+                ${authProviderButton('huggingface', 'data-auth-provider="huggingface"', 'Hugging Face')}
+                ${authProviderButton('netlify', 'data-auth-provider="netlify"', 'Netlify')}
+                ${authProviderButton('school42', 'data-auth-provider="school42"', '42 School')}
+                ${authProviderButton('naver', 'data-auth-provider="naver"', 'Naver')}
+                ${authProviderButton('kakao', 'data-auth-provider="kakao"', 'Kakao')}
+                ${authProviderButton('salesforce', 'data-auth-provider="salesforce"', 'Salesforce')}
+                ${authProviderButton('box', 'data-auth-provider="box"', 'Box')}
                 ${authProviderButton('apple', 'data-auth-provider="apple"', 'Apple')}
                 ${authProviderButton('psn', 'data-auth-provider="psn"', 'PlayStation')}
                 ${authProviderButton('wechat', 'data-auth-provider="wechat"', 'WeChat')}
@@ -22680,7 +22848,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -23059,9 +23227,10 @@
       }
     }
 
-    function openSendCoinsModal() {
+    function openSendCoinsModal(recipient = null) {
       if (!requireSignedIn('sending coins')) return;
       document.getElementById('sendModal')?.classList.add('active');
+      prepareSendRecipientPicker(recipient);
     }
 
     function openSpinModal() {
@@ -24359,9 +24528,10 @@
       panel.querySelector('[data-trade-player]')?.addEventListener('click', (e) => createTradeOffer(e.currentTarget.getAttribute('data-trade-player')));
       panel.querySelector('[data-send-player]')?.addEventListener('click', (e) => {
         if (!requireSignedIn('sending coins')) return;
-        openSendCoinsModal();
-        const input = document.getElementById('recipientSteamId');
-        if (input) input.value = profilePlayer.profile_username || profilePlayer.login_username || e.currentTarget.getAttribute('data-send-player') || profilePlayer.username || '';
+        openSendCoinsModal({
+          uid: profilePlayer.uid,
+          username: profilePlayer.profile_username || profilePlayer.login_username || e.currentTarget.getAttribute('data-send-player') || profilePlayer.username || ''
+        });
       });
       restoreScroll();
       scrollWidgetToElement(panel);
@@ -24544,12 +24714,181 @@
     const sendModal = document.getElementById('sendModal');
     const sendCoinsBtn = document.getElementById('sendCoinsModalBtn');
     const closeSendModal = document.getElementById('closeSendModal');
+    const sendRecipientInput = document.getElementById('recipientSteamId');
+    const sendRecipientSuggestions = document.getElementById('sendRecipientSuggestions');
+    const sendRecipientStatus = document.getElementById('sendRecipientStatus');
     const tradeModal = document.getElementById('tradeModal');
     const tradeSubmitBtn = document.getElementById('tradeSubmitBtn');
     const closeTradeModal = document.getElementById('closeTradeModal');
+    let sendRecipientSelection = null;
+    let sendRecipientResults = [];
+    let sendRecipientActiveIndex = -1;
+    let sendRecipientSearchTimer = null;
+    let sendRecipientSearchController = null;
+
+    function setSendRecipientStatus(message, selected = false) {
+      if (!sendRecipientStatus) return;
+      sendRecipientStatus.textContent = message;
+      sendRecipientStatus.classList.toggle('is-selected', selected);
+    }
+
+    function hideSendRecipientSuggestions() {
+      if (!sendRecipientSuggestions || !sendRecipientInput) return;
+      sendRecipientSuggestions.hidden = true;
+      sendRecipientInput.setAttribute('aria-expanded', 'false');
+      sendRecipientInput.removeAttribute('aria-activedescendant');
+      sendRecipientActiveIndex = -1;
+    }
+
+    function updateSendRecipientActiveOption() {
+      if (!sendRecipientSuggestions || !sendRecipientInput) return;
+      const options = Array.from(sendRecipientSuggestions.querySelectorAll('[data-send-recipient-index]'));
+      options.forEach((option, index) => {
+        const active = index === sendRecipientActiveIndex;
+        option.classList.toggle('is-active', active);
+        option.setAttribute('aria-selected', String(active));
+      });
+      const active = options[sendRecipientActiveIndex];
+      if (active) {
+        sendRecipientInput.setAttribute('aria-activedescendant', active.id);
+        active.scrollIntoView({ block: 'nearest' });
+      } else {
+        sendRecipientInput.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function selectSendRecipient(player, { focus = true } = {}) {
+      const uid = Number(player?.uid);
+      const username = String(player?.username || '').trim();
+      if (!Number.isSafeInteger(uid) || uid < 1 || !username || !sendRecipientInput) return false;
+      sendRecipientSelection = { uid, username };
+      sendRecipientInput.value = username;
+      sendCoinsBtn.disabled = false;
+      setSendRecipientStatus(`${username} · UID ${uid}`, true);
+      hideSendRecipientSuggestions();
+      if (focus) sendRecipientInput.focus();
+      return true;
+    }
+
+    function clearSendRecipientSelection(message = 'Choose a matching player below.') {
+      sendRecipientSelection = null;
+      if (sendCoinsBtn) sendCoinsBtn.disabled = true;
+      setSendRecipientStatus(message, false);
+    }
+
+    function renderSendRecipientSuggestions(players) {
+      if (!sendRecipientSuggestions || !sendRecipientInput) return;
+      sendRecipientResults = (Array.isArray(players) ? players : [])
+        .map(player => ({ ...player, uid: Number(player?.uid), username: String(player?.username || '').trim() }))
+        .filter(player => Number.isSafeInteger(player.uid) && player.uid > 0 && player.username);
+      sendRecipientActiveIndex = sendRecipientResults.length ? 0 : -1;
+      if (!sendRecipientResults.length) {
+        sendRecipientSuggestions.innerHTML = '';
+        hideSendRecipientSuggestions();
+        clearSendRecipientSelection('No matching player found.');
+        return;
+      }
+      sendRecipientSuggestions.innerHTML = sendRecipientResults.map((player, index) => {
+        const uid = player.uid;
+        const username = player.username;
+        const avatar = player.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
+        return `<button type="button" id="sendRecipientOption${index}" class="send-recipient-option" role="option" data-send-recipient-index="${index}"><img class="send-recipient-avatar" src="${escapeHtml(avatar)}" alt=""><span class="send-recipient-name">${escapeHtml(username)}</span><span class="send-recipient-uid">UID ${uid}</span></button>`;
+      }).join('');
+      sendRecipientSuggestions.hidden = false;
+      sendRecipientInput.setAttribute('aria-expanded', 'true');
+      updateSendRecipientActiveOption();
+      setSendRecipientStatus(`${sendRecipientResults.length} matching ${sendRecipientResults.length === 1 ? 'player' : 'players'} · choose one.`);
+    }
+
+    async function searchSendRecipients(query) {
+      if (sendRecipientSearchController) sendRecipientSearchController.abort();
+      sendRecipientSearchController = new AbortController();
+      setSendRecipientStatus('Searching players...');
+      try {
+        const token = localStorage.getItem('crabcoin_token');
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const response = await fetch(`${API_BASE}/api/public/players/search?q=${encodeURIComponent(query)}`, {
+          credentials: 'include',
+          cache: 'no-store',
+          headers,
+          signal: sendRecipientSearchController.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not search players.');
+        renderSendRecipientSuggestions(data.players || []);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        sendRecipientResults = [];
+        hideSendRecipientSuggestions();
+        clearSendRecipientSelection(err.message || 'Could not search players.');
+      }
+    }
+
+    function prepareSendRecipientPicker(recipient = null) {
+      clearTimeout(sendRecipientSearchTimer);
+      if (sendRecipientSearchController) sendRecipientSearchController.abort();
+      sendRecipientResults = [];
+      hideSendRecipientSuggestions();
+      if (recipient && selectSendRecipient(recipient, { focus: false })) {
+        document.getElementById('sendAmountInput')?.focus();
+        return;
+      }
+      if (sendRecipientInput) sendRecipientInput.value = '';
+      clearSendRecipientSelection('Search by username or UID.');
+      sendRecipientInput?.focus();
+    }
+
+    safeOn(sendRecipientInput, 'input', () => {
+      const query = sendRecipientInput.value.trim();
+      const selectedStillMatches = sendRecipientSelection && (
+        query.toLocaleLowerCase('en-US') === sendRecipientSelection.username.toLocaleLowerCase('en-US')
+        || query === String(sendRecipientSelection.uid)
+      );
+      if (selectedStillMatches) return;
+      clearTimeout(sendRecipientSearchTimer);
+      if (sendRecipientSearchController) sendRecipientSearchController.abort();
+      sendRecipientResults = [];
+      hideSendRecipientSuggestions();
+      if (!query) {
+        clearSendRecipientSelection('Search by username or UID.');
+        return;
+      }
+      clearSendRecipientSelection('Choose a matching player below.');
+      sendRecipientSearchTimer = setTimeout(() => searchSendRecipients(query), 180);
+    });
+
+    safeOn(sendRecipientInput, 'keydown', event => {
+      if (!sendRecipientResults.length || sendRecipientSuggestions?.hidden) return;
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        sendRecipientActiveIndex = (sendRecipientActiveIndex + 1) % sendRecipientResults.length;
+        updateSendRecipientActiveOption();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        sendRecipientActiveIndex = (sendRecipientActiveIndex - 1 + sendRecipientResults.length) % sendRecipientResults.length;
+        updateSendRecipientActiveOption();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        selectSendRecipient(sendRecipientResults[Math.max(0, sendRecipientActiveIndex)]);
+      } else if (event.key === 'Escape') {
+        hideSendRecipientSuggestions();
+      }
+    });
+
+    safeOn(sendRecipientSuggestions, 'mousedown', event => {
+      const option = event.target.closest('[data-send-recipient-index]');
+      if (!option) return;
+      event.preventDefault();
+      selectSendRecipient(sendRecipientResults[Number(option.dataset.sendRecipientIndex)]);
+    });
+
+    safeOn(sendRecipientInput, 'blur', () => {
+      setTimeout(hideSendRecipientSuggestions, 120);
+    });
 
     safeOn(closeSendModal, 'click', () => {
       sendModal.classList.remove('active');
+      prepareSendRecipientPicker();
     });
 
     closeTradeModal?.addEventListener('click', () => {
@@ -24561,44 +24900,43 @@
     safeOn(sendCoinsBtn, 'click', async () => {
       const recipient = document.getElementById('recipientSteamId').value.trim();
       const amount = parseCoinInput(document.getElementById('sendAmountInput').value);
+      if (!sendRecipientSelection) {
+        showToast('Choose a player from the username and UID matches.', 'warning');
+        sendRecipientInput?.focus();
+        return;
+      }
       if (!recipient || amount === null) {
-        showToast(`Enter a recipient and at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
+        showToast(`Enter at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins.`, 'warning');
         return;
       }
       if (!hasSpendableBalance(amount)) {
         showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after sending.`, 'warning');
         return;
       }
-      const selfUsernames = [currentUser?.profileUsername, currentUser?.loginUsername, currentUser?.username]
-        .filter(Boolean)
-        .map(value => String(value).trim().toLowerCase());
-      if (selfUsernames.includes(recipient.toLowerCase())) {
+      if (Number(currentUser?.uid) === sendRecipientSelection.uid) {
         showToast('You cannot send coins to yourself.', 'warning');
         return;
       }
       const token = localStorage.getItem('crabcoin_token');
-      if (!token) {
-        showToast('Sign in before sending coins.', 'warning');
-        return;
-      }
       try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
         const res = await fetch(`${API_BASE}/api/game/send`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ username: recipient, amount })
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ recipientUid: sendRecipientSelection.uid, username: recipient, amount })
         });
         const data = await res.json();
       if (res.ok) {
-          showToast(`Sent ${amount} coins.`, 'success');
+          showToast(`Sent ${amount} coins to ${data.recipient?.username || sendRecipientSelection.username} · UID ${data.recipient?.uid || sendRecipientSelection.uid}.`, 'success');
           if (Number.isFinite(Number(data.new_balance))) {
             setPachinkoBalance(Number(data.new_balance));
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
           checkLoginStatus();
           sendModal.classList.remove('active');
+          prepareSendRecipientPicker();
           loadAllPlayers();
         } else {
           showToast(data.error || 'Could not send coins.', 'warning');

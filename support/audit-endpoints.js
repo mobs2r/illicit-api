@@ -197,7 +197,12 @@ for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 't
     fail(`${provider} OAuth is not fully registered across server routes and browser metadata`);
   }
 }
-const expandedOAuthProviders = ['riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'];
+const expandedOAuthProviders = [
+  'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
+];
 const expandedOAuthRouteBlock = sourceBlock('for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS)', "app.get('/api/me'");
 for (const provider of expandedOAuthProviders) {
   if (!server.includes(`'${provider}'`)
@@ -211,7 +216,8 @@ for (const marker of ['beginDirectOAuth(req, res, provider)', 'completeDirectOAu
   if (!expandedOAuthRouteBlock.includes(marker)) fail(`Expanded OAuth route loop is missing: ${marker}`);
 }
 for (const marker of [
-  "new Set(['spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase'])",
+  'const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([',
+  "'linear', 'notion', 'dropbox', 'etsy'",
   'profileFromToken: verifyAppleIdentityToken',
   'crypto.createPublicKey',
   "tokenRequestJson: true",
@@ -219,12 +225,52 @@ for (const marker of [
 ]) {
   if (!server.includes(marker)) fail(`Expanded OAuth safety marker is missing: ${marker}`);
 }
+for (const marker of [
+  'profileFromToken: eveProfileFromToken',
+  'profileFromToken: linearProfileFromToken',
+  'profileFromToken: notionProfileFromToken',
+  'profileFromToken: dropboxProfileFromToken',
+  "omitTokenClientSecret: true",
+  "authParams: { owner: 'user' }",
+  "userInfoHeaders: config => ({ 'x-api-key':"
+]) {
+  if (!server.includes(marker)) fail(`Expanded OAuth provider-specific behavior is missing: ${marker}`);
+}
 if (!index.includes("const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase']")) {
   fail('Finance providers must remain in the account-link UI instead of primary sign-in');
 }
 if (!server.includes("authorizationClientIdParam: 'client_key'")
     || !server.includes("tokenClientIdParam: 'client_key'")) {
   fail('TikTok OAuth must use client_key for both authorization and token exchange');
+}
+
+const recipientSearchBlock = sourceBlock("app.get('/api/public/players/search'", "app.get('/api/public/leaderboard'");
+for (const marker of [
+  'requireUser',
+  'lower(username)',
+  'uid = $2::bigint',
+  'LIMIT 8',
+  'steam_id <> $1'
+]) {
+  if (!recipientSearchBlock.includes(marker)) fail(`Coin-recipient search is missing: ${marker}`);
+}
+const coinTransferBlock = sourceBlock("app.post('/api/game/send'", "app.get('/api/game/daily-spin'");
+for (const marker of [
+  'recipientUid',
+  'resolvePublicPlayerIdByUid',
+  'resolvePublicPlayerIdByUsername',
+  'deleted_at IS NULL FOR UPDATE',
+  'recipient: {'
+]) {
+  if (!coinTransferBlock.includes(marker)) fail(`UID-aware coin transfer is missing: ${marker}`);
+}
+for (const marker of [
+  'role="combobox"',
+  'sendRecipientSuggestions',
+  'sendRecipientSelection.uid',
+  'Choose a player from the username and UID matches.'
+]) {
+  if (!index.includes(marker)) fail(`Coin-recipient picker is missing: ${marker}`);
 }
 
 const chaoticSanitizerBlock = sourceBlock('const CHAOTIC_PROFILE_WIDGET_PROVIDERS', 'async function applyInactivityTaxWithoutBlockingAuth');

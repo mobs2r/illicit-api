@@ -144,6 +144,9 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `LINKEDIN_*`, `ENTRA_*`, `SLACK_*`, `ATLASSIAN_*` | For professional sign-ins | Client ID/secret pairs. Entra also accepts the `AZURE_AD_*` aliases |
 | `STRIPE_CONNECT_*`, `PAYPAL_*`, `COINBASE_*` | For account linking | Finance-provider credentials. These providers are link-only and can never create or sign into an Illicit account |
 | `PINTEREST_*`, `LINE_*`, `APPLE_*` | For lifestyle sign-ins | Client ID/secret pairs. `APPLE_CLIENT_SECRET` must be Apple's signed client-secret JWT, not the downloaded private key |
+| `BUNGIE_*`, `EVE_*`, `HUGGINGFACE_*`, `NETLIFY_*`, `SCHOOL42_*` | For game/developer sign-ins | Official OAuth application credentials and optional callback overrides |
+| `NAVER_*`, `KAKAO_*`, `SALESFORCE_*`, `BOX_*` | For regional/enterprise sign-ins | Official OAuth application credentials and optional callback overrides |
+| `LINEAR_*`, `NOTION_*`, `DROPBOX_*`, `ETSY_*` | For account linking | Official workspace/shop OAuth credentials. These are link-only and cannot create or sign into an Illicit account |
 | `WALLETCONNECT_PROJECT_ID` | Reserved | Identifies a future WalletConnect AppKit/SIWE client. The button stays disabled until the browser SDK and signed-message verification are implemented |
 | `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*`, `TUMBLR_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
@@ -171,7 +174,7 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Bitbucket | Callback URL | `https://illicit.up.railway.app/auth/bitbucket/callback` |
 | Patreon | Redirect URI | `https://illicit.up.railway.app/auth/patreon/callback` |
 | TikTok Login Kit | Redirect URI | `https://illicit.up.railway.app/auth/tiktok/callback` |
-| Expanded providers | Redirect URI | `https://illicit.up.railway.app/auth/<provider>/callback`, where `<provider>` is `riot`, `gitlab`, `digitalocean`, `heroku`, `linkedin`, `entra`, `slack`, `atlassian`, `stripe`, `paypal`, `coinbase`, `pinterest`, `line`, or `apple` |
+| Expanded providers | Redirect URI | `https://illicit.up.railway.app/auth/<provider>/callback`, where `<provider>` is one of the configured names in `.env.example` (for example `bungie`, `eve`, `huggingface`, `netlify`, `linear`, `school42`, `naver`, `kakao`, `salesforce`, `notion`, `box`, `dropbox`, or `etsy`) |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -212,6 +215,9 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/riot`, `/auth/gitlab`, `/auth/digitalocean`, `/auth/heroku` | Start approved game/developer OAuth sign-in or account linking |
 | GET | `/auth/linkedin`, `/auth/entra`, `/auth/slack`, `/auth/atlassian` | Start professional/workspace OAuth sign-in or account linking |
 | GET | `/auth/pinterest`, `/auth/line`, `/auth/apple` | Start lifestyle OAuth sign-in or account linking |
+| GET | `/auth/bungie`, `/auth/eve`, `/auth/huggingface`, `/auth/netlify`, `/auth/school42` | Start game/developer OAuth sign-in or authenticated account linking |
+| GET | `/auth/naver`, `/auth/kakao`, `/auth/salesforce`, `/auth/box` | Start regional/enterprise OAuth sign-in or authenticated account linking |
+| GET | `/auth/linear`, `/auth/notion`, `/auth/dropbox`, `/auth/etsy` | Link a workspace or shop to an existing account; never primary sign-in |
 | GET | `/auth/stripe`, `/auth/paypal`, `/auth/coinbase` | Link a finance account to an already signed-in Illicit account; never primary sign-in |
 | GET | `/auth/{provider}/callback` | Finish the corresponding provider flow using the exact registered callback URL |
 | GET | `/auth/spotify` | Link Spotify to an existing signed-in account |

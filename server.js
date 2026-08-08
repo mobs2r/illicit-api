@@ -376,6 +376,32 @@ const LINE_CLIENT_ID = String(process.env.LINE_CLIENT_ID || '').trim();
 const LINE_CLIENT_SECRET = String(process.env.LINE_CLIENT_SECRET || '').trim();
 const APPLE_CLIENT_ID = String(process.env.APPLE_CLIENT_ID || '').trim();
 const APPLE_CLIENT_SECRET = String(process.env.APPLE_CLIENT_SECRET || '').trim();
+const BUNGIE_CLIENT_ID = String(process.env.BUNGIE_CLIENT_ID || '').trim();
+const BUNGIE_CLIENT_SECRET = String(process.env.BUNGIE_CLIENT_SECRET || '').trim();
+const EVE_CLIENT_ID = String(process.env.EVE_CLIENT_ID || '').trim();
+const EVE_CLIENT_SECRET = String(process.env.EVE_CLIENT_SECRET || '').trim();
+const HUGGINGFACE_CLIENT_ID = String(process.env.HUGGINGFACE_CLIENT_ID || '').trim();
+const HUGGINGFACE_CLIENT_SECRET = String(process.env.HUGGINGFACE_CLIENT_SECRET || '').trim();
+const NETLIFY_CLIENT_ID = String(process.env.NETLIFY_CLIENT_ID || '').trim();
+const NETLIFY_CLIENT_SECRET = String(process.env.NETLIFY_CLIENT_SECRET || '').trim();
+const LINEAR_CLIENT_ID = String(process.env.LINEAR_CLIENT_ID || '').trim();
+const LINEAR_CLIENT_SECRET = String(process.env.LINEAR_CLIENT_SECRET || '').trim();
+const SCHOOL42_CLIENT_ID = String(process.env.SCHOOL42_CLIENT_ID || process.env.FORTYTWO_CLIENT_ID || '').trim();
+const SCHOOL42_CLIENT_SECRET = String(process.env.SCHOOL42_CLIENT_SECRET || process.env.FORTYTWO_CLIENT_SECRET || '').trim();
+const NAVER_CLIENT_ID = String(process.env.NAVER_CLIENT_ID || '').trim();
+const NAVER_CLIENT_SECRET = String(process.env.NAVER_CLIENT_SECRET || '').trim();
+const KAKAO_CLIENT_ID = String(process.env.KAKAO_CLIENT_ID || '').trim();
+const KAKAO_CLIENT_SECRET = String(process.env.KAKAO_CLIENT_SECRET || '').trim();
+const SALESFORCE_CLIENT_ID = String(process.env.SALESFORCE_CLIENT_ID || '').trim();
+const SALESFORCE_CLIENT_SECRET = String(process.env.SALESFORCE_CLIENT_SECRET || '').trim();
+const NOTION_CLIENT_ID = String(process.env.NOTION_CLIENT_ID || '').trim();
+const NOTION_CLIENT_SECRET = String(process.env.NOTION_CLIENT_SECRET || '').trim();
+const BOX_CLIENT_ID = String(process.env.BOX_CLIENT_ID || '').trim();
+const BOX_CLIENT_SECRET = String(process.env.BOX_CLIENT_SECRET || '').trim();
+const DROPBOX_CLIENT_ID = String(process.env.DROPBOX_CLIENT_ID || '').trim();
+const DROPBOX_CLIENT_SECRET = String(process.env.DROPBOX_CLIENT_SECRET || '').trim();
+const ETSY_CLIENT_ID = String(process.env.ETSY_CLIENT_ID || process.env.ETSY_KEYSTRING || '').trim();
+const ETSY_CLIENT_SECRET = String(process.env.ETSY_CLIENT_SECRET || process.env.ETSY_SHARED_SECRET || '').trim();
 const OPENAI_OPINION_MODEL = OPENAI_MODEL || 'gpt-5-mini';
 const ANTHROPIC_OPINION_MODEL = ANTHROPIC_MODEL || 'claude-sonnet-5';
 const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
@@ -456,6 +482,19 @@ const COINBASE_CALLBACK_URL = resolveOAuthCallbackUrl('coinbase', process.env.CO
 const PINTEREST_CALLBACK_URL = resolveOAuthCallbackUrl('pinterest', process.env.PINTEREST_CALLBACK_URL);
 const LINE_CALLBACK_URL = resolveOAuthCallbackUrl('line', process.env.LINE_CALLBACK_URL);
 const APPLE_CALLBACK_URL = resolveOAuthCallbackUrl('apple', process.env.APPLE_CALLBACK_URL);
+const BUNGIE_CALLBACK_URL = resolveOAuthCallbackUrl('bungie', process.env.BUNGIE_CALLBACK_URL);
+const EVE_CALLBACK_URL = resolveOAuthCallbackUrl('eve', process.env.EVE_CALLBACK_URL);
+const HUGGINGFACE_CALLBACK_URL = resolveOAuthCallbackUrl('huggingface', process.env.HUGGINGFACE_CALLBACK_URL);
+const NETLIFY_CALLBACK_URL = resolveOAuthCallbackUrl('netlify', process.env.NETLIFY_CALLBACK_URL);
+const LINEAR_CALLBACK_URL = resolveOAuthCallbackUrl('linear', process.env.LINEAR_CALLBACK_URL);
+const SCHOOL42_CALLBACK_URL = resolveOAuthCallbackUrl('school42', process.env.SCHOOL42_CALLBACK_URL || process.env.FORTYTWO_CALLBACK_URL);
+const NAVER_CALLBACK_URL = resolveOAuthCallbackUrl('naver', process.env.NAVER_CALLBACK_URL);
+const KAKAO_CALLBACK_URL = resolveOAuthCallbackUrl('kakao', process.env.KAKAO_CALLBACK_URL);
+const SALESFORCE_CALLBACK_URL = resolveOAuthCallbackUrl('salesforce', process.env.SALESFORCE_CALLBACK_URL);
+const NOTION_CALLBACK_URL = resolveOAuthCallbackUrl('notion', process.env.NOTION_CALLBACK_URL);
+const BOX_CALLBACK_URL = resolveOAuthCallbackUrl('box', process.env.BOX_CALLBACK_URL);
+const DROPBOX_CALLBACK_URL = resolveOAuthCallbackUrl('dropbox', process.env.DROPBOX_CALLBACK_URL);
+const ETSY_CALLBACK_URL = resolveOAuthCallbackUrl('etsy', process.env.ETSY_CALLBACK_URL);
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -2851,10 +2890,15 @@ const AUTH_PROVIDER_NAMES = new Set([
   'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'battlenet',
   'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
-  'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'local'
+  'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
-const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase']);
+const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([
+  'spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase',
+  'linear', 'notion', 'dropbox', 'etsy'
+]);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
   e621: 'e621_display_on_profile',
@@ -2872,7 +2916,9 @@ function missingAnyAuthEnv(label, entries) {
 
 const EXPANDED_DIRECT_OAUTH_PROVIDERS = [
   'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
-  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'
+  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
 ];
 
 function expandedOAuthConfigSnapshot() {
@@ -4502,6 +4548,144 @@ const DIRECT_OAUTH_PROVIDERS = {
     tokenUrl: 'https://appleid.apple.com/auth/token',
     scope: '',
     profileFromToken: verifyAppleIdentityToken
+  },
+  bungie: {
+    clientId: BUNGIE_CLIENT_ID,
+    clientSecret: BUNGIE_CLIENT_SECRET,
+    callbackUrl: BUNGIE_CALLBACK_URL,
+    authorizationUrl: 'https://www.bungie.net/en/oauth/authorize',
+    tokenUrl: 'https://www.bungie.net/platform/app/oauth/token/',
+    scope: '',
+    basicAuth: true,
+    profileFromToken: tokenSet => ({
+      membership_id: tokenSet.membership_id,
+      name: 'Bungie.net User'
+    })
+  },
+  eve: {
+    clientId: EVE_CLIENT_ID,
+    clientSecret: EVE_CLIENT_SECRET,
+    callbackUrl: EVE_CALLBACK_URL,
+    authorizationUrl: 'https://login.eveonline.com/v2/oauth/authorize',
+    tokenUrl: 'https://login.eveonline.com/v2/oauth/token',
+    scope: '',
+    basicAuth: true,
+    profileFromToken: eveProfileFromToken
+  },
+  huggingface: {
+    clientId: HUGGINGFACE_CLIENT_ID,
+    clientSecret: HUGGINGFACE_CLIENT_SECRET,
+    callbackUrl: HUGGINGFACE_CALLBACK_URL,
+    authorizationUrl: 'https://huggingface.co/oauth/authorize',
+    tokenUrl: 'https://huggingface.co/oauth/token',
+    userInfoUrl: 'https://huggingface.co/oauth/userinfo',
+    scope: 'openid profile',
+    basicAuth: true
+  },
+  netlify: {
+    clientId: NETLIFY_CLIENT_ID,
+    clientSecret: NETLIFY_CLIENT_SECRET,
+    callbackUrl: NETLIFY_CALLBACK_URL,
+    authorizationUrl: 'https://app.netlify.com/authorize',
+    tokenUrl: 'https://api.netlify.com/oauth/token',
+    userInfoUrl: 'https://api.netlify.com/api/v1/user',
+    scope: ''
+  },
+  linear: {
+    clientId: LINEAR_CLIENT_ID,
+    clientSecret: LINEAR_CLIENT_SECRET,
+    callbackUrl: LINEAR_CALLBACK_URL,
+    authorizationUrl: 'https://linear.app/oauth/authorize',
+    tokenUrl: 'https://api.linear.app/oauth/token',
+    scope: 'read',
+    linkOnly: true,
+    profileFromToken: linearProfileFromToken
+  },
+  school42: {
+    clientId: SCHOOL42_CLIENT_ID,
+    clientSecret: SCHOOL42_CLIENT_SECRET,
+    clientIdEnv: 'SCHOOL42_CLIENT_ID or FORTYTWO_CLIENT_ID',
+    clientSecretEnv: 'SCHOOL42_CLIENT_SECRET or FORTYTWO_CLIENT_SECRET',
+    callbackUrl: SCHOOL42_CALLBACK_URL,
+    authorizationUrl: 'https://api.intra.42.fr/oauth/authorize',
+    tokenUrl: 'https://api.intra.42.fr/oauth/token',
+    userInfoUrl: 'https://api.intra.42.fr/v2/me',
+    scope: 'public'
+  },
+  naver: {
+    clientId: NAVER_CLIENT_ID,
+    clientSecret: NAVER_CLIENT_SECRET,
+    callbackUrl: NAVER_CALLBACK_URL,
+    authorizationUrl: 'https://nid.naver.com/oauth2.0/authorize',
+    tokenUrl: 'https://nid.naver.com/oauth2.0/token',
+    userInfoUrl: 'https://openapi.naver.com/v1/nid/me',
+    scope: ''
+  },
+  kakao: {
+    clientId: KAKAO_CLIENT_ID,
+    clientSecret: KAKAO_CLIENT_SECRET,
+    callbackUrl: KAKAO_CALLBACK_URL,
+    authorizationUrl: 'https://kauth.kakao.com/oauth/authorize',
+    tokenUrl: 'https://kauth.kakao.com/oauth/token',
+    userInfoUrl: 'https://kapi.kakao.com/v2/user/me',
+    scope: ''
+  },
+  salesforce: {
+    clientId: SALESFORCE_CLIENT_ID,
+    clientSecret: SALESFORCE_CLIENT_SECRET,
+    callbackUrl: SALESFORCE_CALLBACK_URL,
+    authorizationUrl: 'https://login.salesforce.com/services/oauth2/authorize',
+    tokenUrl: 'https://login.salesforce.com/services/oauth2/token',
+    userInfoUrl: 'https://login.salesforce.com/services/oauth2/userinfo',
+    scope: 'openid profile email'
+  },
+  notion: {
+    clientId: NOTION_CLIENT_ID,
+    clientSecret: NOTION_CLIENT_SECRET,
+    callbackUrl: NOTION_CALLBACK_URL,
+    authorizationUrl: 'https://api.notion.com/v1/oauth/authorize',
+    tokenUrl: 'https://api.notion.com/v1/oauth/token',
+    scope: '',
+    basicAuth: true,
+    tokenRequestJson: true,
+    linkOnly: true,
+    authParams: { owner: 'user' },
+    profileFromToken: notionProfileFromToken
+  },
+  box: {
+    clientId: BOX_CLIENT_ID,
+    clientSecret: BOX_CLIENT_SECRET,
+    callbackUrl: BOX_CALLBACK_URL,
+    authorizationUrl: 'https://account.box.com/api/oauth2/authorize',
+    tokenUrl: 'https://api.box.com/oauth2/token',
+    userInfoUrl: 'https://api.box.com/2.0/users/me',
+    scope: ''
+  },
+  dropbox: {
+    clientId: DROPBOX_CLIENT_ID,
+    clientSecret: DROPBOX_CLIENT_SECRET,
+    callbackUrl: DROPBOX_CALLBACK_URL,
+    authorizationUrl: 'https://www.dropbox.com/oauth2/authorize',
+    tokenUrl: 'https://api.dropboxapi.com/oauth2/token',
+    scope: 'account_info.read',
+    linkOnly: true,
+    authParams: { token_access_type: 'offline' },
+    profileFromToken: dropboxProfileFromToken
+  },
+  etsy: {
+    clientId: ETSY_CLIENT_ID,
+    clientSecret: ETSY_CLIENT_SECRET,
+    clientIdEnv: 'ETSY_CLIENT_ID or ETSY_KEYSTRING',
+    clientSecretEnv: 'ETSY_CLIENT_SECRET or ETSY_SHARED_SECRET',
+    callbackUrl: ETSY_CALLBACK_URL,
+    authorizationUrl: 'https://www.etsy.com/oauth/connect',
+    tokenUrl: 'https://openapi.etsy.com/v3/public/oauth/token',
+    userInfoUrl: 'https://openapi.etsy.com/v3/application/users/me',
+    scope: 'shops_r',
+    pkce: true,
+    linkOnly: true,
+    omitTokenClientSecret: true,
+    userInfoHeaders: config => ({ 'x-api-key': `${config.clientId}:${config.clientSecret}` })
   }
 };
 
@@ -4537,7 +4721,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -5511,7 +5695,7 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
   const bestPriority = Number(best.match_priority) || 0;
   const samePriorityMatches = result.rows.filter(row => Number(row.match_priority) === bestPriority);
   if (bestPriority > 0 && samePriorityMatches.length > 1) {
-    const err = new Error('That display name is shared. Ask the player to set a login username.');
+    const err = new Error('That display name is shared. Choose the player by UID from the recipient list.');
     err.statusCode = 409;
     throw err;
   }
@@ -5519,8 +5703,9 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
 }
 
 async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
-  const uid = Math.max(1, Math.floor(Number(rawUid) || 0));
-  if (!uid) {
+  const normalizedUid = String(rawUid ?? '').trim();
+  const uid = Number(normalizedUid);
+  if (!/^\d{1,15}$/.test(normalizedUid) || !Number.isSafeInteger(uid) || uid < 1) {
     const err = new Error('Invalid UID');
     err.statusCode = 400;
     throw err;
@@ -5529,7 +5714,7 @@ async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
     `SELECT steam_id
      FROM players
      WHERE uid = $1
-       AND (hide_from_leaderboard = false OR deleted_at IS NOT NULL)
+       AND deleted_at IS NULL
      LIMIT 1`,
     [uid]
   );
@@ -9892,7 +10077,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
     body.delete('code_verifier');
   } else if (!config.basicAuth) {
     if (!config.omitTokenClientId) body.set(config.tokenClientIdParam || 'client_id', config.clientId);
-    body.set('client_secret', config.clientSecret);
+    if (!config.omitTokenClientSecret) body.set('client_secret', config.clientSecret);
   }
   if (codeVerifier && config.provider !== 'vk') body.set('code_verifier', codeVerifier);
   const headers = {
@@ -9964,6 +10149,75 @@ async function verifyAppleIdentityToken(tokenSet, config) {
     throw new Error('Apple identity token validation failed');
   }
   return payload;
+}
+
+function eveProfileFromToken(tokenSet) {
+  const compactToken = String(tokenSet?.access_token || '');
+  const parts = compactToken.split('.');
+  if (parts.length !== 3) throw new Error('EVE SSO did not return a JWT access token');
+  const payload = decodeJwtSection(parts[1]);
+  if (!payload.sub) throw new Error('EVE SSO did not identify a character');
+  return {
+    sub: payload.sub,
+    name: payload.name || payload.character_name || 'EVE Pilot'
+  };
+}
+
+async function linearProfileFromToken(tokenSet) {
+  const accessToken = String(tokenSet?.access_token || '');
+  if (!accessToken) throw new Error('Linear did not return an access token');
+  const response = await fetch('https://api.linear.app/graphql', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    body: JSON.stringify({ query: '{ viewer { id name email avatarUrl } }' }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.errors?.length || !data.data?.viewer) {
+    throw new Error(data.errors?.[0]?.message || `Linear profile HTTP ${response.status}`);
+  }
+  return data.data.viewer;
+}
+
+function notionProfileFromToken(tokenSet) {
+  const owner = tokenSet?.owner?.user || {};
+  const id = owner.id || tokenSet?.bot_id || tokenSet?.workspace_id;
+  if (!id) throw new Error('Notion did not identify the authorized connection');
+  return {
+    id,
+    name: owner.name || tokenSet.workspace_name || 'Notion workspace',
+    avatar_url: owner.avatar_url || tokenSet.workspace_icon || null,
+    email: owner.person?.email || null
+  };
+}
+
+async function dropboxProfileFromToken(tokenSet) {
+  const accessToken = String(tokenSet?.access_token || '');
+  if (!accessToken) throw new Error('Dropbox did not return an access token');
+  const response = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    body: 'null',
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.account_id) throw new Error(data.error_summary || `Dropbox profile HTTP ${response.status}`);
+  return {
+    id: data.account_id,
+    name: data.name?.display_name || data.name?.familiar_name || 'Dropbox User',
+    avatar_url: data.profile_photo_url || null,
+    email: data.email || null
+  };
 }
 
 async function fetchOAuthUserInfo(config, tokenSet) {
@@ -10055,6 +10309,19 @@ function providerDisplayName(provider) {
     line: 'LINE',
     wechat: 'WeChat',
     apple: 'Apple',
+    bungie: 'Bungie.net',
+    eve: 'EVE Online',
+    huggingface: 'Hugging Face',
+    netlify: 'Netlify',
+    linear: 'Linear',
+    school42: '42 School',
+    naver: 'Naver',
+    kakao: 'Kakao',
+    salesforce: 'Salesforce',
+    notion: 'Notion',
+    box: 'Box',
+    dropbox: 'Dropbox',
+    etsy: 'Etsy',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -10066,13 +10333,17 @@ function normalizeDirectOAuthProfile(provider, profile) {
   const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
   const accountPayload = profile?.account && typeof profile.account === 'object' ? profile.account : {};
+  const responsePayload = profile?.response && typeof profile.response === 'object' ? profile.response : {};
+  const kakaoProfile = profile?.kakao_account?.profile && typeof profile.kakao_account.profile === 'object'
+    ? profile.kakao_account.profile
+    : {};
   const userPayload = profile?.user && typeof profile.user === 'object'
     ? profile.user
     : nested?.user && typeof nested.user === 'object' ? nested.user : {};
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
-  const payload = { ...(profile || {}), ...nested, ...accountPayload, ...attributes, ...userPayload };
+  const payload = { ...(profile || {}), ...nested, ...accountPayload, ...responsePayload, ...attributes, ...kakaoProfile, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login || payload.username;
+  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || payload.username;
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = (provider === 'bitbucket' ? payload.nickname : null)
     || (provider === 'riot' && payload.gameName ? `${payload.gameName}${payload.tagLine ? `#${payload.tagLine}` : ''}` : null)
@@ -10086,6 +10357,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.displayName
     || payload.display_name
     || payload.full_name
+    || payload.realname
     || [payload.first_name, payload.last_name].filter(Boolean).join(' ')
     || payload.email?.split('@')[0]
     || `${providerDisplayName(provider)} User`;
@@ -10096,12 +10368,14 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.icon_img
     || payload.avatar_url
     || payload.image_url
+    || payload.image?.link
     || payload.profile_medium
     || (provider === 'strava' ? payload.profile : null)
     || payload.links?.avatar?.href
     || payload.profile_image_url
     || payload.profile_image
     || payload.profile_picture
+    || payload.image_url_75x75
     || (provider === 'yandex' && payload.default_avatar_id
       ? `https://avatars.yandex.net/get-yapic/${encodeURIComponent(payload.default_avatar_id)}/islands-200`
       : null)
@@ -12914,6 +13188,59 @@ app.get('/api/radio/stations', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/public/players/search', requireUser, async (req, res) => {
+  setNoStore(res);
+  const query = String(req.query.q || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80);
+  if (!query) return res.json({ players: [] });
+  if (!rateLimit(`player-search:${req.steamId}`, 60 * 1000, 45)) {
+    return res.status(429).json({ error: 'Player search is cooling down briefly' });
+  }
+  const normalized = query.toLocaleLowerCase('en-US');
+  const uid = /^\d{1,10}$/.test(query) ? Number(query) : null;
+  try {
+    const result = await pool.query(
+      `SELECT uid, username, avatar, vanity_slug, login_username
+       FROM players
+       WHERE deleted_at IS NULL
+         AND hide_from_leaderboard = false
+         AND uid IS NOT NULL
+         AND steam_id <> $1
+         AND (
+           ($2::bigint IS NOT NULL AND uid = $2::bigint)
+           OR lower(username) = $3
+           OR lower(COALESCE(login_username, '')) = $3
+           OR lower(COALESCE(vanity_slug, '')) = $3
+           OR left(lower(username), length($3)) = $3
+           OR left(lower(COALESCE(login_username, '')), length($3)) = $3
+           OR left(lower(COALESCE(vanity_slug, '')), length($3)) = $3
+         )
+       ORDER BY
+         CASE
+           WHEN $2::bigint IS NOT NULL AND uid = $2::bigint THEN 0
+           WHEN lower(COALESCE(vanity_slug, '')) = $3 THEN 1
+           WHEN lower(COALESCE(login_username, '')) = $3 THEN 2
+           WHEN lower(username) = $3 THEN 3
+           ELSE 4
+         END,
+         lower(username) ASC,
+         uid ASC
+       LIMIT 8`,
+      [req.steamId, uid, normalized]
+    );
+    res.json({
+      players: result.rows.map(row => ({
+        uid: Number(row.uid),
+        username: row.username || row.login_username || `UID ${row.uid}`,
+        profileUsername: row.vanity_slug || row.login_username || row.username || '',
+        avatar: row.avatar || null
+      }))
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Player recipient search failed');
+    res.status(500).json({ error: 'Could not search players' });
+  }
+});
+
 app.get('/api/public/leaderboard', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.json([]);
@@ -14189,7 +14516,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
 app.post('/api/game/send', requireUser, async (req, res) => {
   setNoStore(res);
   const senderSteamId = req.steamId;
-  
+
+  const recipientUid = req.body?.recipientUid ?? req.body?.recipient_uid ?? null;
   const recipientInput = String(req.body.username || req.body.recipientUsername || req.body.recipientSteamId || '').trim();
   let amount;
   try {
@@ -14197,14 +14525,16 @@ app.post('/api/game/send', requireUser, async (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Invalid username or amount' });
   }
-  if (!recipientInput) return res.status(400).json({ error: 'Invalid username or amount' });
+  if (!recipientUid && !recipientInput) return res.status(400).json({ error: 'Invalid username or amount' });
   
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const recipientSteamId = isValidPlayerId(recipientInput)
-      ? recipientInput
-      : await resolvePublicPlayerIdByUsername(recipientInput, client);
+    const recipientSteamId = recipientUid
+      ? await resolvePublicPlayerIdByUid(recipientUid, client)
+      : isValidPlayerId(recipientInput)
+        ? recipientInput
+        : await resolvePublicPlayerIdByUsername(recipientInput, client);
     if (recipientSteamId === senderSteamId) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Cannot send coins to yourself' });
@@ -14220,7 +14550,7 @@ app.post('/api/game/send', requireUser, async (req, res) => {
     const senderNewBalance = parseFloat(sender.rows[0].balance) - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [senderNewBalance, senderSteamId]);
     
-    const recipient = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [recipientSteamId]);
+    const recipient = await client.query('SELECT balance, uid, username, login_username FROM players WHERE steam_id = $1 AND deleted_at IS NULL FOR UPDATE', [recipientSteamId]);
     if (recipient.rows.length === 0) throw new Error('Recipient not found');
     const recipientNewBalance = parseFloat(recipient.rows[0].balance) + amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [recipientNewBalance, recipientSteamId]);
@@ -14230,7 +14560,14 @@ app.post('/api/game/send', requireUser, async (req, res) => {
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, new_balance: senderNewBalance });
+    res.json({
+      success: true,
+      new_balance: senderNewBalance,
+      recipient: {
+        uid: Number(recipient.rows[0].uid),
+        username: recipient.rows[0].username || recipient.rows[0].login_username || `UID ${recipient.rows[0].uid}`
+      }
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });

@@ -60,6 +60,32 @@ const child = spawn(process.execPath, ['server.js'], {
     LINE_CLIENT_SECRET: 'smoke-line-secret',
     APPLE_CLIENT_ID: 'smoke.apple.service',
     APPLE_CLIENT_SECRET: 'smoke-apple-signed-jwt',
+    BUNGIE_CLIENT_ID: 'smoke-bungie-client',
+    BUNGIE_CLIENT_SECRET: 'smoke-bungie-secret',
+    EVE_CLIENT_ID: 'smoke-eve-client',
+    EVE_CLIENT_SECRET: 'smoke-eve-secret',
+    HUGGINGFACE_CLIENT_ID: 'smoke-huggingface-client',
+    HUGGINGFACE_CLIENT_SECRET: 'smoke-huggingface-secret',
+    NETLIFY_CLIENT_ID: 'smoke-netlify-client',
+    NETLIFY_CLIENT_SECRET: 'smoke-netlify-secret',
+    LINEAR_CLIENT_ID: 'smoke-linear-client',
+    LINEAR_CLIENT_SECRET: 'smoke-linear-secret',
+    SCHOOL42_CLIENT_ID: 'smoke-school42-client',
+    SCHOOL42_CLIENT_SECRET: 'smoke-school42-secret',
+    NAVER_CLIENT_ID: 'smoke-naver-client',
+    NAVER_CLIENT_SECRET: 'smoke-naver-secret',
+    KAKAO_CLIENT_ID: 'smoke-kakao-client',
+    KAKAO_CLIENT_SECRET: 'smoke-kakao-secret',
+    SALESFORCE_CLIENT_ID: 'smoke-salesforce-client',
+    SALESFORCE_CLIENT_SECRET: 'smoke-salesforce-secret',
+    NOTION_CLIENT_ID: 'smoke-notion-client',
+    NOTION_CLIENT_SECRET: 'smoke-notion-secret',
+    BOX_CLIENT_ID: 'smoke-box-client',
+    BOX_CLIENT_SECRET: 'smoke-box-secret',
+    DROPBOX_CLIENT_ID: 'smoke-dropbox-client',
+    DROPBOX_CLIENT_SECRET: 'smoke-dropbox-secret',
+    ETSY_CLIENT_ID: 'smoke-etsy-client',
+    ETSY_CLIENT_SECRET: 'smoke-etsy-secret',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -118,12 +144,17 @@ async function run() {
     assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
     assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
   }
-  const expandedOAuthProviders = ['riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'];
+  const expandedOAuthProviders = [
+    'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+    'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+    'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+    'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
+  ];
   for (const provider of expandedOAuthProviders) {
     assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
     assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
   }
-  for (const provider of ['stripe', 'paypal', 'coinbase']) {
+  for (const provider of ['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']) {
     assert(authConfig.providers?.[provider]?.linkOnly === true, `${provider} must stay account-link-only`);
   }
   assert(authConfig.providers?.riot?.approvalRequired === true, 'Riot RSO approval requirement is not surfaced');
@@ -133,6 +164,11 @@ async function run() {
   }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
+
+  const unauthenticatedPlayerSearch = await fetch(`${baseUrl}/api/public/players/search?q=smoke`, {
+    headers: { Origin: 'https://allowed-smoke.example' }
+  });
+  assert([401, 503].includes(unauthenticatedPlayerSearch.status), `Expected recipient search to require authentication or report database readiness, received ${unauthenticatedPlayerSearch.status}`);
 
   const ownOriginLogin = await fetch(`${baseUrl}/api/auth/local`, {
     method: 'POST',
