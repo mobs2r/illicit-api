@@ -344,6 +344,10 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
 }
+const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
+if (!/data-mini-tab="poolPanel">Pool<\/button>[\s\S]*data-mini-tab="typingPanel">Typing<\/button>[\s\S]*data-mini-tab="pachinkoPanel">Pachinko<\/button>/.test(arcadeTabsBlock)) {
+  fail('Arcade tabs must begin Pool, Typing, Pachinko');
+}
 for (const marker of [
   "app.post('/api/game/typing/races/quickplay', requireUser",
   "app.post('/api/game/typing/races/:code/join', requireUser",
@@ -378,8 +382,9 @@ for (const marker of [
 ]) {
   if (!publicProfileRoute.includes(marker)) fail(`Typing profile synchronization is missing: ${marker}`);
 }
-for (const marker of ['Typing PB', 'Typing Accuracy', 'Typing Runs', 'Typing Rewards']) {
-  if (!index.includes(marker)) fail(`Typing profile card is missing: ${marker}`);
+const profileStatsBlock = contentBlock(index, 'function publicProfileStatsGrid', 'function publicInventoryGrid', 'public profile stats');
+for (const marker of ['profile-bonus-summary', 'Coin earnings bonus', 'profile-bonus-breakdown', 'profile-typing-summary', 'typing_last_run_at', 'Ranked / total']) {
+  if (!profileStatsBlock.includes(marker)) fail(`Profile bonus or typing summary is missing: ${marker}`);
 }
 const typingCalculatorSource = sourceBlock('function calculateTypingResult', 'function isNightShopItem');
 try {

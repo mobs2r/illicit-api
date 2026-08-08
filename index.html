@@ -6118,6 +6118,192 @@
       font-size: 11px;
     }
 
+    .profile-bonus-summary {
+      align-items: stretch;
+      background: linear-gradient(135deg, rgba(201, 64, 46, .2), rgba(19, 17, 16, .96) 62%);
+      border: 1px solid #C9402E;
+      border-radius: 10px;
+      box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 6px 18px rgba(0, 0, 0, .2);
+      display: grid;
+      gap: 10px;
+      grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.2fr);
+      margin: 10px 10px 0;
+      padding: 11px;
+    }
+
+    .profile-bonus-total {
+      align-items: flex-start;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .profile-summary-kicker {
+      color: #E08578;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .profile-bonus-value {
+      color: #FFD166;
+      font-size: clamp(25px, 4vw, 34px);
+      font-weight: 900;
+      letter-spacing: -.035em;
+      line-height: 1;
+      margin: 4px 0;
+    }
+
+    .profile-bonus-caption,
+    .profile-typing-recent {
+      color: #BFA6A0;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .profile-bonus-breakdown {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .profile-bonus-source {
+      background: rgba(5, 5, 5, .42);
+      border: 1px solid #341311;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding: 8px;
+    }
+
+    .profile-bonus-source span {
+      align-items: center;
+      color: #D8C1C1;
+      display: flex;
+      font-size: 10px;
+      gap: 5px;
+    }
+
+    .profile-bonus-source strong {
+      color: #F4EFEA;
+      font-size: 15px;
+      margin-top: 3px;
+    }
+
+    .profile-typing-summary {
+      background: #151211;
+      border: 1px solid #4A1717;
+      border-radius: 10px;
+      margin: 10px 10px 0;
+      overflow: hidden;
+    }
+
+    .profile-typing-head {
+      align-items: center;
+      background: linear-gradient(90deg, #280606, #110909 72%, #080808);
+      border-bottom: 1px solid #4A1717;
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px;
+    }
+
+    .profile-typing-icon {
+      color: #FFD166;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .profile-typing-head strong {
+      color: #F4EFEA;
+      display: block;
+      font-size: 12px;
+    }
+
+    .profile-typing-head span:last-child {
+      color: #BFA6A0;
+      display: block;
+      font-size: 9px;
+      margin-top: 1px;
+    }
+
+    .profile-typing-grid {
+      display: grid;
+      gap: 1px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .profile-typing-stat {
+      background: rgba(255, 255, 255, .018);
+      min-width: 0;
+      padding: 9px 10px;
+    }
+
+    .profile-typing-stat span {
+      color: #BFA6A0;
+      display: block;
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .profile-typing-stat strong {
+      color: #F4EFEA;
+      display: block;
+      font-size: 14px;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-typing-recent {
+      border-top: 1px solid #341311;
+      padding: 7px 10px;
+    }
+
+    body.omerta-light-mode .profile-bonus-summary,
+    body.omerta-light-mode .profile-typing-summary,
+    .directory-widget[data-theme="light"] .profile-bonus-summary,
+    .directory-widget[data-theme="light"] .profile-typing-summary {
+      background: #F4EFEA;
+      border-color: #2F8F46;
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .profile-bonus-source,
+    body.omerta-light-mode .profile-typing-stat,
+    .directory-widget[data-theme="light"] .profile-bonus-source,
+    .directory-widget[data-theme="light"] .profile-typing-stat {
+      background: #FFF;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode .profile-bonus-source :is(span, strong),
+    body.omerta-light-mode .profile-typing-stat strong,
+    body.omerta-light-mode .profile-typing-head strong,
+    .directory-widget[data-theme="light"] .profile-bonus-source :is(span, strong),
+    .directory-widget[data-theme="light"] .profile-typing-stat strong,
+    .directory-widget[data-theme="light"] .profile-typing-head strong {
+      color: #174B25;
+    }
+
+    body.omerta-light-mode .profile-typing-head,
+    .directory-widget[data-theme="light"] .profile-typing-head {
+      background: #EAF5E8;
+      border-color: #A5D6A7;
+    }
+
+    body.omerta-light-mode :is(.profile-bonus-caption, .profile-typing-recent, .profile-typing-stat span, .profile-typing-head span:last-child),
+    .directory-widget[data-theme="light"] :is(.profile-bonus-caption, .profile-typing-recent, .profile-typing-stat span, .profile-typing-head span:last-child) {
+      color: #4D7657;
+    }
+
+    @media (max-width: 620px) {
+      .profile-bonus-summary { grid-template-columns: 1fr; }
+      .profile-typing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     .public-profile-panel.deleted-account .public-profile-head {
       grid-template-columns: minmax(0, 1fr) auto;
       background: linear-gradient(145deg, #1A0A0A, #341311);
@@ -13377,11 +13563,11 @@
             </div>
             <div class="tool-body">
               <div class="mini-tabs">
-                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">8/9 Ball</button>
+                <button type="button" class="mini-tab active" data-mini-tab="poolPanel">Pool</button>
+                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
-                <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
               </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
                 <div class="typing-shell" id="typingShell">
@@ -23023,6 +23209,14 @@
       const typingBestWpm = Math.max(0, Number(stats.typing_best_wpm) || 0);
       const typingAverageAccuracy = Math.max(0, Number(stats.typing_average_accuracy) || 0);
       const typingReward = Math.max(0, Number(stats.typing_lifetime_reward) || 0);
+      const typingLastRunDate = stats.typing_last_run_at ? new Date(stats.typing_last_run_at) : null;
+      const typingLastRun = typingLastRunDate && !Number.isNaN(typingLastRunDate.getTime())
+        ? `Last run ${typingLastRunDate.toLocaleString()}`
+        : 'No completed typing run yet.';
+      const formatBonus = value => Math.max(0, Number(value) || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
       const profileLinks = [
         profileWebsite ? `<a class="b1-steam-link" href="${escapeHtml(profileWebsite)}" target="_blank" rel="noopener noreferrer">Profile link</a>` : '',
         profileGuns ? `<a class="b1-steam-link" href="${escapeHtml(profileGuns)}" target="_blank" rel="noopener noreferrer">guns.lol</a>` : ''
@@ -23032,18 +23226,11 @@
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         ['__B1__', `${formatProfileCoins(b1Count)} (${formatProfileCoins(b1Bonus)}% bonus)`],
         ...(sarLevel > 0 ? [['SAR Level', `${formatProfileCoins(sarLevel)} (${formatProfileCoins(sarBonus)}% bonus)`]] : []),
-        ...(arcadeBonus > 0 ? [['Arcade Bonus', `${formatProfileCoins(arcadeBonus)}%`]] : []),
         ['Joined', joined],
         ['Owned Items', privacy.publicInventory === false ? 'Private' : formatProfileCoins(inventory.reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0))],
         ['Pool', `${poolWins}/${Math.max(0, poolGames - poolWins)} (${winRate}%)`],
         ...(privacy.show8Ball === false ? [] : [['8 Ball', `${pool8Wins}/${Math.max(0, pool8Games - pool8Wins)}`]]),
         ...(privacy.show9Ball === false ? [] : [['9 Ball', `${pool9Wins}/${Math.max(0, pool9Games - pool9Wins)}`]]),
-        ...(typingRuns > 0 ? [
-          ['Typing PB', `${formatProfileCoins(typingBestWpm)} WPM`],
-          ['Typing Accuracy', `${formatProfileCoins(typingAverageAccuracy)}%`],
-          ['Typing Runs', `${formatProfileCoins(typingRankedRuns)}/${formatProfileCoins(typingRuns)} ranked`],
-          ['Typing Rewards', `🪙 ${formatProfileCoins(typingReward)}`]
-        ] : []),
         ['Lifetime Credits', `🪙 ${formatProfileCoins(stats.lifetime_credits)}`],
         ...(privacy.showBets === false ? [] : [['Bets', `🪙 ${formatProfileCoins(betsProfit)} / 🪙 ${formatProfileCoins(betsWagered)}`]]),
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
@@ -23064,7 +23251,38 @@
       const statLabelHtml = label => label === '__B1__'
         ? '<span class="profile-stat-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> B1</span>'
         : escapeHtml(label);
-      return `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      const bonusHtml = `<section class="profile-bonus-summary" aria-label="Coin earnings bonus">
+        <div class="profile-bonus-total">
+          <span class="profile-summary-kicker">Coin earnings bonus</span>
+          <strong class="profile-bonus-value">+${formatBonus(arcadeBonus)}%</strong>
+          <span class="profile-bonus-caption">Applied automatically to eligible Arcade coin rewards.</span>
+        </div>
+        <div class="profile-bonus-breakdown" aria-label="Bonus sources">
+          <div class="profile-bonus-source">
+            <span><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt=""> B1 inventory</span>
+            <strong>+${formatBonus(b1Bonus)}%</strong>
+          </div>
+          <div class="profile-bonus-source">
+            <span>Super Animal Royale · Level ${formatProfileCoins(sarLevel)}</span>
+            <strong>+${formatBonus(sarBonus)}%</strong>
+          </div>
+        </div>
+      </section>`;
+      const typingHtml = `<section class="profile-typing-summary" aria-label="Typing statistics">
+        <div class="profile-typing-head">
+          <span class="profile-typing-icon" aria-hidden="true">&#9000;</span>
+          <div><strong>Typing</strong><span>Verified Arcade record</span></div>
+        </div>
+        <div class="profile-typing-grid">
+          <div class="profile-typing-stat"><span>Personal best</span><strong>${formatProfileCoins(typingBestWpm)} WPM</strong></div>
+          <div class="profile-typing-stat"><span>Average accuracy</span><strong>${formatProfileCoins(typingAverageAccuracy)}%</strong></div>
+          <div class="profile-typing-stat"><span>Ranked / total</span><strong>${formatProfileCoins(typingRankedRuns)} / ${formatProfileCoins(typingRuns)}</strong></div>
+          <div class="profile-typing-stat"><span>Coins earned</span><strong>${formatProfileCoins(typingReward)}</strong></div>
+        </div>
+        <div class="profile-typing-recent">${escapeHtml(typingLastRun)}</div>
+      </section>`;
+      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      return bonusHtml + typingHtml + statsGridHtml;
     }
 
     function publicInventoryGrid(inventory = []) {
