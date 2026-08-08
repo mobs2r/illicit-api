@@ -5214,13 +5214,6 @@
       transform: translateY(-1px);
     }
 
-    .game-library-card::after {
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.03) 22%, rgba(0, 0, 0, 0.74) 100%);
-      content: "";
-      inset: 0;
-      position: absolute;
-    }
-
     .game-library-art {
       height: 100%;
       inset: 0;
@@ -5229,55 +5222,10 @@
       width: 100%;
     }
 
-    .game-library-info {
-      bottom: 0;
-      left: 0;
-      padding: 10px;
-      position: absolute;
-      right: 0;
-      z-index: 1;
-    }
-
-    .game-library-title {
-      color: #F4EFEA;
-      display: block;
-      font-size: 13px;
-      font-weight: 800;
-      line-height: 1.15;
-      overflow-wrap: anywhere;
-      text-shadow: 0 1px 2px #0B0908;
-    }
-
-    .game-library-meta {
-      color: #EDC4BC;
-      display: block;
-      font-size: 10px;
-      line-height: 1.25;
-      margin-top: 4px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: 0 1px 2px #0B0908;
-      white-space: nowrap;
-    }
-
     body.omerta-light-mode .game-library-card {
       background: #F4EFEA;
       border-color: #8AC998;
       color: #174B25;
-    }
-
-    body.omerta-light-mode .game-library-title {
-      color: #174B25;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-    }
-
-    body.omerta-light-mode .game-library-meta {
-      color: #4D7657;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-    }
-
-    body.omerta-light-mode .game-library-card::after {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 18%, rgba(255, 255, 255, 0.78) 100%);
     }
 
     .ball-card.active {
@@ -10197,12 +10145,6 @@
       appearance: none;
       font: inherit;
       padding: 0;
-    }
-
-    .game-library-title-row {
-      align-items: center;
-      display: flex;
-      gap: 8px;
     }
 
     .chat-toggle-btn {
@@ -31222,6 +31164,20 @@
         steamdb: 'https://steamdb.info/app/3146520/',
         official: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
       },
+      super_animal_royale: {
+        name: 'Super Animal Royale',
+        developer: 'Pixile',
+        tags: ['Battle Royale', 'Action'],
+        description: 'Your linked Steam profile automatically syncs its Super Animal Royale level. Each displayed level adds 0.01% to coin earnings, up to the configured account bonus cap.',
+        releaseDate: '2021-08-26',
+        steamId: '843380',
+        integration: true,
+        profileBonus: 'sar',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/843380/header.jpg',
+        steam: 'https://store.steampowered.com/app/843380/Super_Animal_Royale/',
+        steamdb: 'https://steamdb.info/app/843380/',
+        official: 'https://animalroyale.com/',
+      },
       project_zomboid: {
         name: 'Project Zomboid',
         developer: 'The Indie Stone',
@@ -31237,7 +31193,7 @@
     };
 
     const gameLibraryIds = [
-      'webfishing_lure', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
+      'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
       'project_zomboid'
     ];
@@ -31249,15 +31205,9 @@
         const game = gameDB[gameId];
         if (!game) return '';
         const art = game.headerImage || gameIcons[gameId] || '';
-        const tagLabel = Array.isArray(game.tags) ? game.tags.slice(0, 2).join(' / ') : 'Game';
-        const metaParts = [game.developer, tagLabel].filter(Boolean);
         return `
-          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
-            <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
-            <span class="game-library-info">
-              <span class="game-library-title-row"><span class="game-library-title">${escapeHtml(game.name)}</span></span>
-              <span class="game-library-meta">${escapeHtml(metaParts.join(' - '))}</span>
-            </span>
+          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}" title="${escapeHtml(game.name)}">
+            <img class="game-library-art" src="${escapeHtml(art)}" alt="${escapeHtml(game.name)}" loading="lazy">
           </button>
         `;
       }).join('');
@@ -32543,7 +32493,16 @@
       const detailImg = document.getElementById('detailGameImage');
       detailImg.src = game.headerImage || gameIconUrl;
       setupSteamImage(detailImg);
-      document.getElementById('detailDescription').textContent = game.description || '';
+      let detailDescription = game.description || '';
+      if (game.profileBonus === 'sar') {
+        const sarLevel = Math.max(0, Number(currentUser?.sarLevel) || 0);
+        const sarBonus = Math.max(0, Number(currentUser?.sarBonusPercent) || 0);
+        const profileSummary = currentUser
+          ? ` Your profile currently shows SAR level ${sarLevel.toLocaleString()} and +${sarBonus.toFixed(2)}% SAR earnings.`
+          : ' Sign in with Steam to sync your level and activate the bonus.';
+        detailDescription += profileSummary;
+      }
+      document.getElementById('detailDescription').textContent = detailDescription;
       renderWebfishingProfilePanel(gameId, webfishingProfileCache);
       if (gameId === 'webfishing_lure') loadWebfishingProfileEditor(false);
 

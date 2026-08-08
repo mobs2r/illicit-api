@@ -432,6 +432,18 @@ for (const marker of [
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
 }
 
+const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
+for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBonus: 'sar'"]) {
+  if (!gameDatabaseBlock.includes(marker)) fail(`Super Animal Royale game entry is missing: ${marker}`);
+}
+const gameLibraryBlock = contentBlock(index, 'const gameLibraryIds = [', 'const csgoOnlyServers = []', 'game library');
+for (const marker of ["'super_animal_royale'", 'title="${escapeHtml(game.name)}"', 'alt="${escapeHtml(game.name)}"']) {
+  if (!gameLibraryBlock.includes(marker)) fail(`Game library artwork tile is missing: ${marker}`);
+}
+for (const marker of ['game-library-info', 'game-library-title', 'game-library-meta']) {
+  if (gameLibraryBlock.includes(marker)) fail(`Game library tiles must remain image-only: ${marker}`);
+}
+
 const salvageQuoteRoute = sourceBlock("app.post('/api/inventory/salvage/quote'", "app.post('/api/inventory/salvage/commit'");
 const salvageCommitRoute = sourceBlock("app.post('/api/inventory/salvage/commit'", "app.post('/api/inventory/workshop/craft'");
 const salvageRowsHelper = sourceBlock('async function inventorySalvageRows', "app.get('/api/inventory/overview'");
