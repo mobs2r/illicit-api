@@ -27,7 +27,9 @@ Deployment scope is intentionally simple:
 
 Do not paste the full 1 MB+ `index.html` document into mmm.page. Full document tags, global `html`/`body` styles, and mmm.page's desktop-sized canvas block conflict on portrait screens. Paste the contents of [`support/mmm-page-embed.html`](support/mmm-page-embed.html) into the mmm.page Code Embed instead. It is a small responsive iframe shell; `index.html` remains the compressed Railway-hosted app and activates its host-safe layout through `?embed=mmm`. Embedded OAuth uses an origin-checked popup handoff so sign-in does not replace the mmm.page canvas. The legacy direct-paste path also has a viewport escape rule so an existing block can be updated before it is replaced.
 
-The iframe shell forwards the published page's query string and hash to Railway and mirrors in-app route changes back into the outer URL. Naked route links such as `/?art`, `/?arcade`, `/?music`, `/?stats`, `/?shop`, and `/?loadout` therefore work on both the Railway document and the published illicit.page wrapper. Keep the shell's origin check when changing the Railway domain.
+The iframe shell forwards the published page's query string and hash to Railway and mirrors in-app route changes back into the outer URL. Naked route links such as `/?art`, `/?arcade`, `/?music`, `/?stats`, `/?shop`, and `/?loadout`, plus profile links such as `/?id=1`, therefore work on both the Railway document and the published illicit.page wrapper. Keep the shell's origin check when changing the Railway domain.
+
+The mmm.page Code Embed is a separately published wrapper: pushing this repository or redeploying Railway does not update it. Whenever [`support/mmm-page-embed.html`](support/mmm-page-embed.html) changes, replace the entire live Code Embed with that fragment and publish the mmm.page site. A static iframe containing only `?embed=mmm` will load the app, but it will silently discard `illicit.page` query routes such as `?art` and `?id=1`.
 
 ---
 

@@ -211,6 +211,9 @@ const localLoginBlock = sourceBlock("app.post('/api/auth/local'", "app.post('/ap
 if (!/failureStage = 'session creation'/.test(localLoginBlock) || !/response\.stage = failureStage/.test(localLoginBlock)) {
   fail('Local sign-in failures must identify their post-password failure stage');
 }
+if (!/lower\(login_username\) = \$1/.test(localLoginBlock)) {
+  fail('Local sign-in must retain a legacy username fallback when the normalized column is empty');
+}
 const adultMiddlewareBlock = sourceBlock('async function requireAdultAccess', 'async function fetchJsonWithTimeout');
 if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');
@@ -626,6 +629,35 @@ for (const marker of [
   'id="closeSettings" aria-label="Close settings"'
 ]) {
   if (!index.includes(marker)) fail(`Settings dialog accessibility is missing: ${marker}`);
+}
+const assistantDockCss = contentBlock(
+  index,
+  '/* The mascot is a compact help affordance, never a content obstruction. */',
+  '.directory-widget .assistant-answer {',
+  'compact Alyx dock CSS'
+);
+for (const marker of [
+  'justify-items: end;',
+  'z-index: 0;',
+  '.omerta-assistant:not(.open):not(.cramped):hover .assistant-teaser',
+  '.omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser'
+]) {
+  if (!assistantDockCss.includes(marker)) fail(`Alyx dock layering or hover behavior is missing: ${marker}`);
+}
+const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'birthday modal CSS');
+if (!ageModalCss.includes('z-index: 32000;')) {
+  fail('Birthday verification must stack above the settings modal');
+}
+const settingsEnhancer = contentBlock(
+  index,
+  'function enhanceSettingsSections()',
+  "window.addEventListener('beforeinstallprompt'",
+  'settings accordion enhancer'
+);
+const settingsBoundGuard = settingsEnhancer.indexOf('if (section.dataset.collapsibleBound) return;');
+const settingsInitialCollapse = settingsEnhancer.indexOf("section.classList.add('collapsed');");
+if (settingsBoundGuard < 0 || settingsInitialCollapse < settingsBoundGuard) {
+  fail('Settings refreshes must preserve the open accordion section');
 }
 
 for (const marker of ['renderWebfishingProfilePanelLegacy', 'const steamGameIds =', 'const connectedGameIds =', 'const tournaments = new Map()']) {

@@ -93,6 +93,21 @@ async function run() {
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
 
+  const ownOriginLogin = await fetch(`${baseUrl}/api/auth/local`, {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ login: 'smoke-user', password: 'not-a-real-password' })
+  });
+  assert(ownOriginLogin.status === 503, `Expected same-origin local auth to reach database readiness, received ${ownOriginLogin.status}`);
+  assert(ownOriginLogin.headers.get('access-control-allow-origin') === baseUrl, 'Railway/API origin was not allowed through CORS');
+  assert(ownOriginLogin.headers.get('access-control-allow-credentials') === 'true', 'Railway/API origin was not trusted for credentialed auth');
+
+  const blockedOrigin = await fetch(`${baseUrl}/api/auth/config`, {
+    headers: { Origin: 'https://blocked-smoke.example' }
+  });
+  assert(blockedOrigin.status === 403, `Expected unknown CORS origin 403, received ${blockedOrigin.status}`);
+  assert((await blockedOrigin.json()).error === 'Request blocked', 'Blocked CORS response was not normalized');
+
   const integrationCatalogResponse = await fetch(`${baseUrl}/api/integrations/catalog`, {
     headers: { Origin: 'https://allowed-smoke.example' }
   });

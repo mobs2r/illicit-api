@@ -452,6 +452,15 @@ const RESERVED_ROUTE_SLUGS = new Set([
   'shop', 'market', 'loadout', 'inventory', 'wiki', 'auction', 'art', 'donate',
   'donations', 'faq', 'info', 'settings', 'admin', 'public'
 ]);
+function normalizeHttpOrigin(value) {
+  try {
+    const parsed = new URL(String(value || '').trim());
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.origin : '';
+  } catch (err) {
+    return '';
+  }
+}
+
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
@@ -461,9 +470,10 @@ const allowedOrigins = new Set([
   'https://mmm.page',
   'http://localhost:3000',
   'http://localhost:5500',
-  FRONTEND_URL.replace(/\/+$/, ''),
-  ...ALLOWED_ORIGINS.split(',').map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean)
-]);
+  API_ORIGIN,
+  FRONTEND_URL,
+  ...ALLOWED_ORIGINS.split(',')
+].map(normalizeHttpOrigin).filter(Boolean));
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
@@ -516,7 +526,9 @@ app.use(compression({ threshold: 1024 }));
 app.use(cors((req, callback) => {
   const origin = req.headers.origin;
   if (!isAllowedOrigin(origin)) {
-    return callback(new Error(`CORS blocked for origin ${origin}`));
+    const error = new Error(`CORS blocked for origin ${origin}`);
+    error.status = 403;
+    return callback(error);
   }
   callback(null, { origin: true, credentials: isTrustedCredentialOrigin(origin) });
 }));
@@ -10224,6 +10236,7 @@ app.post('/api/auth/local', async (req, res) => {
        WHERE deleted_at IS NULL
          AND (
            login_username_normalized = $1
+           OR lower(login_username) = $1
            OR email_normalized = $2
            OR lower(email) = $3
          )
