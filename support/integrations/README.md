@@ -22,8 +22,8 @@ Most trusted server-side integrations use the same private API shape:
 - `POST /api/private/refresh-emotes` for Steam emote syncs
 
 WEBFISHING is different because it is distributed as a public client mod. It
-must not ship `API_SECRET`. It deletes local save data, uses the Illicit
-WEBFISHING profile as the source of truth, and calls Steam-authenticated scoped
+must not ship `API_SECRET`. It preserves the native local save, overlays the
+Illicit WEBFISHING profile while enabled, and calls Steam-authenticated scoped
 routes instead:
 
 - `POST /api/integrations/webfishing/steam-auth`
@@ -57,7 +57,6 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 - `counter_strike` - SourceMod, CounterStrikeSharp, and custom HTTP bridge layers
 - `project_zomboid` - Lua helper and Workshop-style packaging files
 - `webfishing_lure` - Lure/GDWeave and BepInEx-style WEBFISHING bridge files
-- `legacy_csgo` - older direct endpoint notes retained for reference
 
 ## Security notes
 

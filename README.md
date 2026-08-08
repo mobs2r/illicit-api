@@ -31,6 +31,8 @@ The iframe shell forwards the published page's query string and hash to Railway 
 
 The mmm.page Code Embed is a separately published wrapper: pushing this repository or redeploying Railway does not update it. Whenever [`support/mmm-page-embed.html`](support/mmm-page-embed.html) changes, replace the entire live Code Embed with that fragment and publish the mmm.page site. A static iframe containing only `?embed=mmm` will load the app, but it will silently discard `illicit.page` query routes such as `?art` and `?id=1`.
 
+The deployed app exposes the current embed fragment and game integration packages at [`https://illicit.page/?downloads`](https://illicit.page/?downloads). Archives are assembled from the exact files deployed on Railway, so they cannot drift behind the source commit. Publishing destinations and install locations are documented in [`support/DISTRIBUTION.md`](support/DISTRIBUTION.md).
+
 ---
 
 ## Current Test Lane
@@ -43,7 +45,7 @@ The public experience is intentionally narrower than the long-term integration c
 4. **Garry's Mod** — confirm server-side balance reads and audited rewards/deductions with no API key in client files.
 5. **Counter-Strike** — test the SFW wallet/inventory bridge only after the first two game paths are dependable.
 
-Twitch and Kick emotes remain a later entitlement layer. Their future adapters must verify account ownership and current subscription access server-side through Railway before returning provider emotes to chat. Adult-only modules remain a separate, verified 18+ session and are not part of this test lane. Signed adult-session proofs expire after 12 hours, are tied to the current login token, remain browser-session scoped, and are rechecked by every adult API/chat surface.
+Twitch and Kick emotes remain a later entitlement layer. Their future adapters must verify account ownership and current subscription access server-side through Railway before returning provider emotes to chat.
 
 ### Universal Inventory Model
 
@@ -58,6 +60,8 @@ Workshop salvage is not a loot box. The API quotes the exact material return, si
 The private API is designed to plug into any game server or runtime. Supported integration targets share the same core contract: server-side code authenticates with `X-Api-Key`, maps game events into balance or inventory changes, and keeps every mutation auditable through `transactions`, `user_inventory`, `items`, and `active_effects`.
 
 Thin integration snippets live in [`support/integrations`](support/integrations/README.md) and can also be served from a running API at `/support/integrations`. They are examples for existing game servers/mods to call the one Railway API, not separate replacement backends.
+
+`GET /api/integrations/downloads` returns the public package manifest. Ready packages, test packages, and source-only developer kits are labeled separately; a generated ZIP does not imply that an adapter has passed live-server validation.
 
 ### Game Status
 
@@ -82,15 +86,8 @@ The original integration. The Lua game server calls `/api/private/add` and `/api
 
 Drop-in integration for DarkRP servers. The private API maps naturally onto DarkRP's job/salary system, prop purchases, and custom entities — servers use the balance endpoints as a cross-server wallet layer, letting players carry coins between DarkRP servers sharing the same API key.
 
-**Garry's Lock / Locked Launch**
-The files in `support/garrys_lock` connect a Garry's Mod server to a temporary Locked Launch tracking session. Chaster OAuth tokens remain encrypted in the API database; the addon receives a per-session bridge token, displays read-only synchronized lock state, and forwards server/player events for auditing. Ending tracking never changes or unlocks the Chaster lock. PiShock is currently a profile/audit-event bridge and Lovense is profile-only; neither integration sends device commands.
-
 **Counter-Strike (CS:S / CS:GO / CS2)**
 Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
-
-The CS2 game detail also contains **Chaster-Strike**, with a direct route at `/chaster-strike` that opens the same full application shell. It uses the existing Omerta login and session; after signing in normally, a user completes the existing 18+ check, links Steam and Chaster through Connected Accounts, and connects Steam match history with the revocable Game Authentication Code and Most Recently Completed Match Token from [CS2 Personal Game Data](https://steamcommunity.com/my/gcpd/730/?tab=authcodes). Credentials and sharing codes are AES-GCM encrypted at rest; only masked token hints return to the browser. The API follows Valve's `GetNextMatchSharingCode` chain into a private queue, stores minimal wearer/keyholder snapshots from Chaster, and reuses the existing `auth_identities` rows for linked Steam and Chaster profiles.
-
-An authenticated adult user can analyze a queued token, paste a sharing code, or upload a decompressed `.dem`, select one player and a consequence preset, review kills/deaths/KD/rounds/MVPs, and explicitly approve any Chaster action. The native demo parser runs in an isolated child process, uploads are streamed to temporary disk, results are stored in `chasterstrike_demo_logs`, and a result can claim its remote action only once. Valve's match-history API enumerates sharing codes but does not return demo bytes, so sharing-code analysis still needs `CS2_DEMO_RESOLVER_URL`; direct `.dem` uploads work without one.
 
 **FiveM / RedM / AltV**
 GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
@@ -142,17 +139,18 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz personal tokens are entered per user |
 | `BATTLENET_*`, `OSU_*`, `STRAVA_*` | For those sign-ins | Provider client/secret/callback settings wired into shared account sign-in and linking |
 | `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those sign-ins | Developer, creator, and social OAuth credentials wired into shared account sign-in and linking |
+| `RIOT_CLIENT_ID` / `RIOT_CLIENT_SECRET` | For Riot RSO | Riot Sign On credentials. A production key and Riot approval are still required before this can be enabled publicly |
+| `GITLAB_*`, `DIGITALOCEAN_*`, `HEROKU_*` | For developer sign-ins | Client ID, client secret, and optional `*_CALLBACK_URL`; each callback defaults to `<API_BASE_URL>/auth/<provider>/callback` |
+| `LINKEDIN_*`, `ENTRA_*`, `SLACK_*`, `ATLASSIAN_*` | For professional sign-ins | Client ID/secret pairs. Entra also accepts the `AZURE_AD_*` aliases |
+| `STRIPE_CONNECT_*`, `PAYPAL_*`, `COINBASE_*` | For account linking | Finance-provider credentials. These providers are link-only and can never create or sign into an Illicit account |
+| `PINTEREST_*`, `LINE_*`, `APPLE_*` | For lifestyle sign-ins | Client ID/secret pairs. `APPLE_CLIENT_SECRET` must be Apple's signed client-secret JWT, not the downloaded private key |
+| `BUNGIE_*`, `EVE_*`, `HUGGINGFACE_*`, `NETLIFY_*`, `SCHOOL42_*` | For game/developer sign-ins | Official OAuth application credentials and optional callback overrides |
+| `NAVER_*`, `KAKAO_*`, `SALESFORCE_*`, `BOX_*` | For regional/enterprise sign-ins | Official OAuth application credentials and optional callback overrides |
+| `LINEAR_*`, `NOTION_*`, `DROPBOX_*`, `ETSY_*` | For account linking | Official workspace/shop OAuth credentials. These are link-only and cannot create or sign into an Illicit account |
+| `WALLETCONNECT_PROJECT_ID` | Reserved | Identifies a future WalletConnect AppKit/SIWE client. The button stays disabled until the browser SDK and signed-message verification are implemented |
 | `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*`, `TUMBLR_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
-| `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | Chaster OAuth client ID |
-| `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | Chaster OAuth client secret |
-| `CHASTER_CALLBACK_URL` | Optional | Chaster OAuth callback; defaults to `<API_BASE_URL>/auth/chaster/callback` |
-| `CHASTER_OAUTH_SCOPE` | No | Defaults to the minimum Chaster-Strike set: `profile locks keyholder` |
-| `CHASTER_API_URL` | No | Chaster API origin; defaults to `https://api.chaster.app` |
-| `MAX_CS2_DEMO_BYTES` | No | Chaster-Strike upload/download limit in bytes; defaults to 160 MiB |
-| `CS2_DEMO_RESOLVER_URL` | For share codes | HTTPS service receiving `POST { "shareCode": "CSGO-..." }` and returning `{ "demoUrl": "https://...match.dem" }` |
-| `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured share-code resolver |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated exact CORS origins, including the precise Woolgather/mmm.page publication URL when used. Wildcard tenant access is intentionally not allowed |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
@@ -176,6 +174,7 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Bitbucket | Callback URL | `https://illicit.up.railway.app/auth/bitbucket/callback` |
 | Patreon | Redirect URI | `https://illicit.up.railway.app/auth/patreon/callback` |
 | TikTok Login Kit | Redirect URI | `https://illicit.up.railway.app/auth/tiktok/callback` |
+| Expanded providers | Redirect URI | `https://illicit.up.railway.app/auth/<provider>/callback`, where `<provider>` is one of the configured names in `.env.example` (for example `bungie`, `eve`, `huggingface`, `netlify`, `linear`, `school42`, `naver`, `kakao`, `salesforce`, `notion`, `box`, `dropbox`, or `etsy`) |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -201,8 +200,6 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 |---|---|---|
 | GET | `/api/auth/config` | Public, secret-safe auth provider status and missing Railway env var names |
 | POST | `/api/auth/link-ticket` | Issue a two-minute, one-use account-linking ticket; login tokens are never placed in OAuth URLs |
-| POST | `/api/me/adult-session` | Validate an adult birthdate and issue a signed, login-bound 18+ browser-session proof |
-| DELETE | `/api/me/adult-session` | End the current browser's 18+ session |
 | GET | `/auth/steam` | Redirect to Steam OpenID login |
 | GET | `/auth/steam/callback` | Steam redirects here after login |
 | GET | `/auth/google` | Redirect to Google OAuth2 login |
@@ -215,6 +212,13 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/vk/callback` | VK redirects here with the authorization code and device ID |
 | GET | `/auth/battlenet`, `/auth/osu`, `/auth/strava` | Start game/activity OAuth sign-in or authenticated account linking |
 | GET | `/auth/bitbucket`, `/auth/patreon`, `/auth/tiktok` | Start developer/creator/social OAuth sign-in or authenticated account linking |
+| GET | `/auth/riot`, `/auth/gitlab`, `/auth/digitalocean`, `/auth/heroku` | Start approved game/developer OAuth sign-in or account linking |
+| GET | `/auth/linkedin`, `/auth/entra`, `/auth/slack`, `/auth/atlassian` | Start professional/workspace OAuth sign-in or account linking |
+| GET | `/auth/pinterest`, `/auth/line`, `/auth/apple` | Start lifestyle OAuth sign-in or account linking |
+| GET | `/auth/bungie`, `/auth/eve`, `/auth/huggingface`, `/auth/netlify`, `/auth/school42` | Start game/developer OAuth sign-in or authenticated account linking |
+| GET | `/auth/naver`, `/auth/kakao`, `/auth/salesforce`, `/auth/box` | Start regional/enterprise OAuth sign-in or authenticated account linking |
+| GET | `/auth/linear`, `/auth/notion`, `/auth/dropbox`, `/auth/etsy` | Link a workspace or shop to an existing account; never primary sign-in |
+| GET | `/auth/stripe`, `/auth/paypal`, `/auth/coinbase` | Link a finance account to an already signed-in Illicit account; never primary sign-in |
 | GET | `/auth/{provider}/callback` | Finish the corresponding provider flow using the exact registered callback URL |
 | GET | `/auth/spotify` | Link Spotify to an existing signed-in account |
 | GET | `/auth/spotify/callback` | Spotify redirects here after account linking |
@@ -230,7 +234,7 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
-Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify and SoundCloud are deliberately link-only and cannot become login methods. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
+Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify, SoundCloud, Stripe, PayPal, and Coinbase are deliberately link-only and cannot become login methods. PSN and WeChat remain visibly disabled until partner-approved login details exist; WalletConnect remains disabled until AppKit/SIWE signature verification is implemented. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
 
 Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
@@ -265,6 +269,25 @@ Monkeytype is the first fully verified personal-key adapter. It sends the saved 
 | PUT | `/api/me/api-connections/:provider` | Save a profile/token connection; verifies Monkeytype ApeKeys immediately |
 | POST | `/api/me/api-connections/:provider/refresh` | Refresh a provider with a live verifier (currently Monkeytype) |
 | DELETE | `/api/me/api-connections/:provider` | Remove the connection and its encrypted credential |
+
+#### Client-fetched profile widgets
+
+The `players.chaotic_integrations` JSONB column contains public handles only. The existing public-profile endpoint reads and allowlists those handles from Supabase/Postgres, then the browser fetches the external metrics on demand. There is no background job, cron task, server-side scraper, or stored API token for these widgets. Direct browser requests are attempted first; `https://allorigins.win` is used only as a fallback when a public API blocks CORS. Results stay in a five-minute in-memory browser cache.
+
+Supported keys are `github`, `gitlab`, `chesscom`, `lichess`, `listenbrainz`, and `codewars`:
+
+```json
+{
+  "github": { "enabled": true, "username": "mobs2r" },
+  "gitlab": { "enabled": true, "username": "example" },
+  "chesscom": { "enabled": true, "username": "example" },
+  "lichess": { "enabled": true, "username": "example" },
+  "listenbrainz": { "enabled": true, "username": "example" },
+  "codewars": { "enabled": true, "username": "example" }
+}
+```
+
+Only those provider names and their fixed official HTTPS API hosts are accepted. Do not place access tokens, email addresses, arbitrary URLs, or private profile data in this object. To configure a profile directly in Supabase, edit the player's `chaotic_integrations` JSON value; `support/start-up.sql` adds the column non-destructively for existing databases.
 
 ---
 
@@ -325,34 +348,6 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | GET | `/api/inventory/effects` | Get active item effects for the authenticated player |
 | GET | `/api/arcade/shop` | Get the canonical daily, nightly, weekly, and utility shop rotation |
 | POST | `/api/arcade/buy` | Purchase an item from the active canonical rotation; `/api/shop/items` and `/api/shop/buy` remain compatibility aliases |
-
-**Locked Launch**
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/locked-launch/status` | Get saved game configs, linked services, and recent sessions |
-| GET | `/api/chaster/locks` | List and normalize the linked user's Chaster locks |
-| DELETE | `/api/chaster/disconnect` | Revoke stored Chaster API access and end local tracking without changing remote locks |
-| POST | `/api/locked-launch/config` | Save Chaster and game-specific settings |
-| POST | `/api/locked-launch/session` | Start read-only lock tracking and issue its bridge token |
-| GET | `/api/locked-launch/session/:id` | Refresh Chaster state, extensions, and sync health |
-| POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
-| GET | `/api/locked-launch/bridge/:id` | Authenticated Garry's Mod timer endpoint |
-| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
-
-**Chaster-Strike**
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/chasterstrike/dashboard` | Return linked identities, masked queue state, OAuth scopes, and minimal lock-profile snapshots |
-| POST | `/api/chasterstrike/steam-connection` | Encrypt and verify the user's Steam game-auth code and latest match token, then queue newer tokens |
-| POST | `/api/chasterstrike/sync` | Continue Valve's next-sharing-code chain with cooldown and backoff handling |
-| DELETE | `/api/chasterstrike/steam-connection` | Delete the encrypted match-history credentials and sharing-code queue while retaining analyses |
-| POST | `/api/chasterstrike/analyze` | Stream and parse a `.dem` upload, resolve a pasted sharing code, or consume an encrypted queued code, then save one player's stats and planned consequence |
-| GET | `/api/chasterstrike/history` | List the authenticated user's last 100 analyses and action states |
-| POST | `/api/chasterstrike/:analysisId/apply` | Explicitly claim and apply a pending result to a selected active Chaster lock |
-
-Chaster-Strike never mutates a lock during sync or analysis. Adding time is generally available to a wearer; relief and freeze changes require the connected account to control that wearer as keyholder. Failed, partial, or uncertain remote actions are terminal and are not automatically retried, preventing duplicate lock changes.
 
 **Social**
 
@@ -472,7 +467,7 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).
 7. Railway will redeploy on every push to the default branch.
 8. Run [`support/start-up.sql`](support/start-up.sql) against a new Supabase database once to initialize all tables.
-9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, Chaster-Strike rules and secret-storage schema, route duplication, authentication declarations, age gates, dependency use, the read-only WEBFISHING public endpoint, and server/browser shop-catalog consistency.
+9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, route duplication, authentication declarations, dependency use, the read-only WEBFISHING public endpoint, and server/browser shop-catalog consistency.
 10. With a PostgreSQL connection string loaded, run `npm run check:postgres`. It executes four parameter-reuse query shapes against temporary tables inside a rolled-back transaction, so it verifies PostgreSQL parsing without touching application rows.
 
 Railway does not create secret variables from code. Add provider secrets in the Railway dashboard:
@@ -494,7 +489,7 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 ## Database Schema Summary
 
-For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current Chaster, Chaster-Strike, inventory, promo, Season 0, and milli-coin upgrade in one transaction. Existing deployments also create the Chaster-Strike tables during the normal server schema bootstrap after redeploy.
+For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current authentication, inventory, promo, Season 0, and milli-coin upgrade in one transaction. Existing deployments also apply compatible schema additions during the normal server bootstrap after redeploy.
 
 For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
 
@@ -503,10 +498,6 @@ Key tables:
 - `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, password hash, and the cached SAR level snapshot
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials
 - `web_sessions` — 30-day session tokens issued after login
-- `chasterstrike_steam_connections` — one encrypted Steam match-history connection per account; no plaintext credential columns
-- `chasterstrike_share_codes` — encrypted, deduplicated match-token queue with masked hints and analysis state
-- `chasterstrike_lock_profiles` — minimal wearer/keyholder snapshots from locks visible to the connected Chaster account
-- `chasterstrike_demo_logs` — parsed per-player demo results, transparent consequence plans, and one-time action state
 - `transactions` — full audit log of every balance change
 - `items` — universal definitions with domain, category, stack policy, collection key, tags, capabilities, progression, and legacy-compatible JSONB presentation data
 - `user_inventory` — durable per-copy ownership with instance UUID, preferences, binding, mastery, use count, traits, provenance, acquisition/condition history, and legacy paint metadata

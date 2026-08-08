@@ -347,6 +347,61 @@ const BSKY_OAUTH_CLIENT_ID = BSKY_CLIENT_ID || '';
 const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
 const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
 const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
+const WALLETCONNECT_PROJECT_ID = String(process.env.WALLETCONNECT_PROJECT_ID || '').trim();
+const RIOT_CLIENT_ID = String(process.env.RIOT_CLIENT_ID || process.env.RIOT_RSO_CLIENT_ID || '').trim();
+const RIOT_CLIENT_SECRET = String(process.env.RIOT_CLIENT_SECRET || process.env.RIOT_RSO_CLIENT_SECRET || '').trim();
+const GITLAB_CLIENT_ID = String(process.env.GITLAB_CLIENT_ID || '').trim();
+const GITLAB_CLIENT_SECRET = String(process.env.GITLAB_CLIENT_SECRET || '').trim();
+const DIGITALOCEAN_CLIENT_ID = String(process.env.DIGITALOCEAN_CLIENT_ID || '').trim();
+const DIGITALOCEAN_CLIENT_SECRET = String(process.env.DIGITALOCEAN_CLIENT_SECRET || '').trim();
+const HEROKU_CLIENT_ID = String(process.env.HEROKU_CLIENT_ID || '').trim();
+const HEROKU_CLIENT_SECRET = String(process.env.HEROKU_CLIENT_SECRET || '').trim();
+const LINKEDIN_CLIENT_ID = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+const LINKEDIN_CLIENT_SECRET = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
+const ENTRA_CLIENT_ID = String(process.env.ENTRA_CLIENT_ID || process.env.AZURE_AD_CLIENT_ID || '').trim();
+const ENTRA_CLIENT_SECRET = String(process.env.ENTRA_CLIENT_SECRET || process.env.AZURE_AD_CLIENT_SECRET || '').trim();
+const SLACK_CLIENT_ID = String(process.env.SLACK_CLIENT_ID || '').trim();
+const SLACK_CLIENT_SECRET = String(process.env.SLACK_CLIENT_SECRET || '').trim();
+const ATLASSIAN_CLIENT_ID = String(process.env.ATLASSIAN_CLIENT_ID || '').trim();
+const ATLASSIAN_CLIENT_SECRET = String(process.env.ATLASSIAN_CLIENT_SECRET || '').trim();
+const STRIPE_CONNECT_CLIENT_ID = String(process.env.STRIPE_CONNECT_CLIENT_ID || '').trim();
+const STRIPE_CONNECT_CLIENT_SECRET = String(process.env.STRIPE_CONNECT_CLIENT_SECRET || process.env.STRIPE_SECRET_KEY || '').trim();
+const PAYPAL_CLIENT_ID = String(process.env.PAYPAL_CLIENT_ID || '').trim();
+const PAYPAL_CLIENT_SECRET = String(process.env.PAYPAL_CLIENT_SECRET || '').trim();
+const COINBASE_CLIENT_ID = String(process.env.COINBASE_CLIENT_ID || '').trim();
+const COINBASE_CLIENT_SECRET = String(process.env.COINBASE_CLIENT_SECRET || '').trim();
+const PINTEREST_CLIENT_ID = String(process.env.PINTEREST_CLIENT_ID || '').trim();
+const PINTEREST_CLIENT_SECRET = String(process.env.PINTEREST_CLIENT_SECRET || '').trim();
+const LINE_CLIENT_ID = String(process.env.LINE_CLIENT_ID || '').trim();
+const LINE_CLIENT_SECRET = String(process.env.LINE_CLIENT_SECRET || '').trim();
+const APPLE_CLIENT_ID = String(process.env.APPLE_CLIENT_ID || '').trim();
+const APPLE_CLIENT_SECRET = String(process.env.APPLE_CLIENT_SECRET || '').trim();
+const BUNGIE_CLIENT_ID = String(process.env.BUNGIE_CLIENT_ID || '').trim();
+const BUNGIE_CLIENT_SECRET = String(process.env.BUNGIE_CLIENT_SECRET || '').trim();
+const EVE_CLIENT_ID = String(process.env.EVE_CLIENT_ID || '').trim();
+const EVE_CLIENT_SECRET = String(process.env.EVE_CLIENT_SECRET || '').trim();
+const HUGGINGFACE_CLIENT_ID = String(process.env.HUGGINGFACE_CLIENT_ID || '').trim();
+const HUGGINGFACE_CLIENT_SECRET = String(process.env.HUGGINGFACE_CLIENT_SECRET || '').trim();
+const NETLIFY_CLIENT_ID = String(process.env.NETLIFY_CLIENT_ID || '').trim();
+const NETLIFY_CLIENT_SECRET = String(process.env.NETLIFY_CLIENT_SECRET || '').trim();
+const LINEAR_CLIENT_ID = String(process.env.LINEAR_CLIENT_ID || '').trim();
+const LINEAR_CLIENT_SECRET = String(process.env.LINEAR_CLIENT_SECRET || '').trim();
+const SCHOOL42_CLIENT_ID = String(process.env.SCHOOL42_CLIENT_ID || process.env.FORTYTWO_CLIENT_ID || '').trim();
+const SCHOOL42_CLIENT_SECRET = String(process.env.SCHOOL42_CLIENT_SECRET || process.env.FORTYTWO_CLIENT_SECRET || '').trim();
+const NAVER_CLIENT_ID = String(process.env.NAVER_CLIENT_ID || '').trim();
+const NAVER_CLIENT_SECRET = String(process.env.NAVER_CLIENT_SECRET || '').trim();
+const KAKAO_CLIENT_ID = String(process.env.KAKAO_CLIENT_ID || '').trim();
+const KAKAO_CLIENT_SECRET = String(process.env.KAKAO_CLIENT_SECRET || '').trim();
+const SALESFORCE_CLIENT_ID = String(process.env.SALESFORCE_CLIENT_ID || '').trim();
+const SALESFORCE_CLIENT_SECRET = String(process.env.SALESFORCE_CLIENT_SECRET || '').trim();
+const NOTION_CLIENT_ID = String(process.env.NOTION_CLIENT_ID || '').trim();
+const NOTION_CLIENT_SECRET = String(process.env.NOTION_CLIENT_SECRET || '').trim();
+const BOX_CLIENT_ID = String(process.env.BOX_CLIENT_ID || '').trim();
+const BOX_CLIENT_SECRET = String(process.env.BOX_CLIENT_SECRET || '').trim();
+const DROPBOX_CLIENT_ID = String(process.env.DROPBOX_CLIENT_ID || '').trim();
+const DROPBOX_CLIENT_SECRET = String(process.env.DROPBOX_CLIENT_SECRET || '').trim();
+const ETSY_CLIENT_ID = String(process.env.ETSY_CLIENT_ID || process.env.ETSY_KEYSTRING || '').trim();
+const ETSY_CLIENT_SECRET = String(process.env.ETSY_CLIENT_SECRET || process.env.ETSY_SHARED_SECRET || '').trim();
 const OPENAI_OPINION_MODEL = OPENAI_MODEL || 'gpt-5-mini';
 const ANTHROPIC_OPINION_MODEL = ANTHROPIC_MODEL || 'claude-sonnet-5';
 const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
@@ -413,6 +468,33 @@ const TIKTOK_CALLBACK_URL = resolveOAuthCallbackUrl('tiktok', TIKTOK_CALLBACK_UR
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
 const BSKY_CALLBACK_URL = resolveOAuthCallbackUrl('bsky', BSKY_CALLBACK_URL_ENV, BSKY_CALLBACK, BSKY_REDIRECT_URI);
+const RIOT_CALLBACK_URL = resolveOAuthCallbackUrl('riot', process.env.RIOT_CALLBACK_URL);
+const GITLAB_CALLBACK_URL = resolveOAuthCallbackUrl('gitlab', process.env.GITLAB_CALLBACK_URL);
+const DIGITALOCEAN_CALLBACK_URL = resolveOAuthCallbackUrl('digitalocean', process.env.DIGITALOCEAN_CALLBACK_URL);
+const HEROKU_CALLBACK_URL = resolveOAuthCallbackUrl('heroku', process.env.HEROKU_CALLBACK_URL);
+const LINKEDIN_CALLBACK_URL = resolveOAuthCallbackUrl('linkedin', process.env.LINKEDIN_CALLBACK_URL);
+const ENTRA_CALLBACK_URL = resolveOAuthCallbackUrl('entra', process.env.ENTRA_CALLBACK_URL || process.env.AZURE_AD_CALLBACK_URL);
+const SLACK_CALLBACK_URL = resolveOAuthCallbackUrl('slack', process.env.SLACK_CALLBACK_URL);
+const ATLASSIAN_CALLBACK_URL = resolveOAuthCallbackUrl('atlassian', process.env.ATLASSIAN_CALLBACK_URL);
+const STRIPE_CALLBACK_URL = resolveOAuthCallbackUrl('stripe', process.env.STRIPE_CALLBACK_URL);
+const PAYPAL_CALLBACK_URL = resolveOAuthCallbackUrl('paypal', process.env.PAYPAL_CALLBACK_URL);
+const COINBASE_CALLBACK_URL = resolveOAuthCallbackUrl('coinbase', process.env.COINBASE_CALLBACK_URL);
+const PINTEREST_CALLBACK_URL = resolveOAuthCallbackUrl('pinterest', process.env.PINTEREST_CALLBACK_URL);
+const LINE_CALLBACK_URL = resolveOAuthCallbackUrl('line', process.env.LINE_CALLBACK_URL);
+const APPLE_CALLBACK_URL = resolveOAuthCallbackUrl('apple', process.env.APPLE_CALLBACK_URL);
+const BUNGIE_CALLBACK_URL = resolveOAuthCallbackUrl('bungie', process.env.BUNGIE_CALLBACK_URL);
+const EVE_CALLBACK_URL = resolveOAuthCallbackUrl('eve', process.env.EVE_CALLBACK_URL);
+const HUGGINGFACE_CALLBACK_URL = resolveOAuthCallbackUrl('huggingface', process.env.HUGGINGFACE_CALLBACK_URL);
+const NETLIFY_CALLBACK_URL = resolveOAuthCallbackUrl('netlify', process.env.NETLIFY_CALLBACK_URL);
+const LINEAR_CALLBACK_URL = resolveOAuthCallbackUrl('linear', process.env.LINEAR_CALLBACK_URL);
+const SCHOOL42_CALLBACK_URL = resolveOAuthCallbackUrl('school42', process.env.SCHOOL42_CALLBACK_URL || process.env.FORTYTWO_CALLBACK_URL);
+const NAVER_CALLBACK_URL = resolveOAuthCallbackUrl('naver', process.env.NAVER_CALLBACK_URL);
+const KAKAO_CALLBACK_URL = resolveOAuthCallbackUrl('kakao', process.env.KAKAO_CALLBACK_URL);
+const SALESFORCE_CALLBACK_URL = resolveOAuthCallbackUrl('salesforce', process.env.SALESFORCE_CALLBACK_URL);
+const NOTION_CALLBACK_URL = resolveOAuthCallbackUrl('notion', process.env.NOTION_CALLBACK_URL);
+const BOX_CALLBACK_URL = resolveOAuthCallbackUrl('box', process.env.BOX_CALLBACK_URL);
+const DROPBOX_CALLBACK_URL = resolveOAuthCallbackUrl('dropbox', process.env.DROPBOX_CALLBACK_URL);
+const ETSY_CALLBACK_URL = resolveOAuthCallbackUrl('etsy', process.env.ETSY_CALLBACK_URL);
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -986,6 +1068,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS vanity_slug text,
       ADD COLUMN IF NOT EXISTS profile_bio text,
       ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+      ADD COLUMN IF NOT EXISTS chaotic_integrations jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
       ADD COLUMN IF NOT EXISTS deletion_notice text,
@@ -1169,6 +1252,9 @@ async function prepareAuthSchema() {
       game_id text,
       game_name text,
       game_url text,
+      game_icon_url text,
+      game_started_at timestamptz,
+      game_earnings_enabled boolean NOT NULL DEFAULT false,
       game_updated_at timestamptz,
       music_provider text,
       music_media_id text,
@@ -1189,6 +1275,10 @@ async function prepareAuthSchema() {
       music_updated_at timestamptz,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE user_presence
+      ADD COLUMN IF NOT EXISTS game_icon_url text,
+      ADD COLUMN IF NOT EXISTS game_started_at timestamptz,
+      ADD COLUMN IF NOT EXISTS game_earnings_enabled boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
     CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
     CREATE TABLE IF NOT EXISTS locked_launch_configs (
@@ -1895,6 +1985,9 @@ async function ensureArcadeEconomyTables() {
         game_id text,
         game_name text,
         game_url text,
+        game_icon_url text,
+        game_started_at timestamptz,
+        game_earnings_enabled boolean NOT NULL DEFAULT false,
         game_updated_at timestamptz,
         music_provider text,
         music_media_id text,
@@ -1915,6 +2008,10 @@ async function ensureArcadeEconomyTables() {
         music_updated_at timestamptz,
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE user_presence
+        ADD COLUMN IF NOT EXISTS game_icon_url text,
+        ADD COLUMN IF NOT EXISTS game_started_at timestamptz,
+        ADD COLUMN IF NOT EXISTS game_earnings_enabled boolean NOT NULL DEFAULT false;
       CREATE INDEX IF NOT EXISTS user_presence_game_updated_idx ON user_presence(game_updated_at DESC);
       CREATE INDEX IF NOT EXISTS user_presence_music_updated_idx ON user_presence(music_updated_at DESC);
       CREATE TABLE IF NOT EXISTS locked_launch_configs (
@@ -2791,10 +2888,17 @@ const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
   'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'battlenet',
-  'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'local'
+  'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
+  'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
+  'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
-const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud']);
+const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([
+  'spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase',
+  'linear', 'notion', 'dropbox', 'etsy'
+]);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
   e621: 'e621_display_on_profile',
@@ -2808,6 +2912,32 @@ function missingAuthEnv(entries) {
 
 function missingAnyAuthEnv(label, entries) {
   return entries.some(entry => entry.value) ? [] : [label];
+}
+
+const EXPANDED_DIRECT_OAUTH_PROVIDERS = [
+  'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
+];
+
+function expandedOAuthConfigSnapshot() {
+  return Object.fromEntries(EXPANDED_DIRECT_OAUTH_PROVIDERS.map(provider => {
+    const config = DIRECT_OAUTH_PROVIDERS[provider] || {};
+    const missing = [];
+    if (!config.clientId) missing.push(config.clientIdEnv || `${provider.toUpperCase()}_CLIENT_ID`);
+    if (!config.clientSecret && !config.clientSecretOptional) {
+      missing.push(config.clientSecretEnv || `${provider.toUpperCase()}_CLIENT_SECRET`);
+    }
+    return [provider, {
+      enabled: missing.length === 0,
+      callbackUrl: config.callbackUrl,
+      scope: config.scope || '',
+      linkOnly: config.linkOnly === true,
+      approvalRequired: config.approvalRequired === true,
+      missing
+    }];
+  }));
 }
 
 function authConfigSnapshot() {
@@ -3050,13 +3180,10 @@ function authConfigSnapshot() {
     [{ name: 'BSKY_CLIENT_SECRET', value: BSKY_OAUTH_CLIENT_SECRET }]
   );
   const walletMissing = [
-    ...missingAnyAuthEnv('PRIVY_APP_ID or PRIVY_CLIENT_ID', [
+    ...missingAnyAuthEnv('WALLETCONNECT_PROJECT_ID or PRIVY_APP_ID', [
+      { name: 'WALLETCONNECT_PROJECT_ID', value: WALLETCONNECT_PROJECT_ID },
       { name: 'PRIVY_APP_ID', value: PRIVY_APP_ID },
       { name: 'PRIVY_CLIENT_ID', value: PRIVY_CLIENT_ID }
-    ]),
-    ...missingAnyAuthEnv('PRIVY_APP_SECRET or PRIVY_CLIENT_SECRET', [
-      { name: 'PRIVY_APP_SECRET', value: PRIVY_APP_SECRET },
-      { name: 'PRIVY_CLIENT_SECRET', value: PRIVY_CLIENT_SECRET }
     ])
   ];
   const steamMissing = missingAnyAuthEnv('STEAM_API_KEY or STEAM_WEB_API_KEY', [
@@ -3213,6 +3340,7 @@ function authConfigSnapshot() {
         scope: 'user.info.basic',
         missing: tiktokMissing
       },
+      ...expandedOAuthConfigSnapshot(),
       bsky: {
         enabled: false,
         callbackUrl: BSKY_CALLBACK_URL,
@@ -3220,13 +3348,18 @@ function authConfigSnapshot() {
       },
       wallet: {
         enabled: false,
-        provider: 'privy',
-        missing: walletMissing.length ? walletMissing : ['Privy wallet sign-in needs the browser SDK flow wired before server auth can accept it.']
+        provider: 'walletconnect',
+        missing: walletMissing.length ? walletMissing : ['WalletConnect AppKit/SIWE must be wired in the browser before wallet sign-in can be enabled.']
       },
       psn: {
         enabled: false,
         manualOnly: true,
         missing: ['PlayStation Network OAuth is partner-gated; add as a manual profile link for now.']
+      },
+      wechat: {
+        enabled: false,
+        manualOnly: true,
+        missing: ['WeChat Login requires an approved Open Platform application; this build does not pretend a generic OAuth flow exists.']
       }
     },
     frontendUrl: FRONTEND_URL,
@@ -4266,6 +4399,293 @@ const DIRECT_OAUTH_PROVIDERS = {
     scope: 'user.info.basic',
     authorizationClientIdParam: 'client_key',
     tokenClientIdParam: 'client_key'
+  },
+  riot: {
+    clientId: RIOT_CLIENT_ID,
+    clientSecret: RIOT_CLIENT_SECRET,
+    clientIdEnv: 'RIOT_CLIENT_ID or RIOT_RSO_CLIENT_ID',
+    clientSecretEnv: 'RIOT_CLIENT_SECRET or RIOT_RSO_CLIENT_SECRET',
+    callbackUrl: RIOT_CALLBACK_URL,
+    authorizationUrl: 'https://auth.riotgames.com/authorize',
+    tokenUrl: 'https://auth.riotgames.com/token',
+    userInfoUrl: 'https://americas.api.riotgames.com/riot/account/v1/accounts/me',
+    scope: 'openid offline_access',
+    basicAuth: true,
+    approvalRequired: true
+  },
+  gitlab: {
+    clientId: GITLAB_CLIENT_ID,
+    clientSecret: GITLAB_CLIENT_SECRET,
+    callbackUrl: GITLAB_CALLBACK_URL,
+    authorizationUrl: 'https://gitlab.com/oauth/authorize',
+    tokenUrl: 'https://gitlab.com/oauth/token',
+    userInfoUrl: 'https://gitlab.com/api/v4/user',
+    scope: 'read_user'
+  },
+  digitalocean: {
+    clientId: DIGITALOCEAN_CLIENT_ID,
+    clientSecret: DIGITALOCEAN_CLIENT_SECRET,
+    callbackUrl: DIGITALOCEAN_CALLBACK_URL,
+    authorizationUrl: 'https://cloud.digitalocean.com/v1/oauth/authorize',
+    tokenUrl: 'https://cloud.digitalocean.com/v1/oauth/token',
+    userInfoUrl: 'https://api.digitalocean.com/v2/account',
+    scope: 'account:read'
+  },
+  heroku: {
+    clientId: HEROKU_CLIENT_ID,
+    clientSecret: HEROKU_CLIENT_SECRET,
+    callbackUrl: HEROKU_CALLBACK_URL,
+    authorizationUrl: 'https://id.heroku.com/oauth/authorize',
+    tokenUrl: 'https://id.heroku.com/oauth/token',
+    userInfoUrl: 'https://api.heroku.com/account',
+    scope: 'identity',
+    userInfoHeaders: { Accept: 'application/vnd.heroku+json; version=3' }
+  },
+  linkedin: {
+    clientId: LINKEDIN_CLIENT_ID,
+    clientSecret: LINKEDIN_CLIENT_SECRET,
+    callbackUrl: LINKEDIN_CALLBACK_URL,
+    authorizationUrl: 'https://www.linkedin.com/oauth/v2/authorization',
+    tokenUrl: 'https://www.linkedin.com/oauth/v2/accessToken',
+    userInfoUrl: 'https://api.linkedin.com/v2/userinfo',
+    scope: 'openid profile email'
+  },
+  entra: {
+    clientId: ENTRA_CLIENT_ID,
+    clientSecret: ENTRA_CLIENT_SECRET,
+    clientIdEnv: 'ENTRA_CLIENT_ID or AZURE_AD_CLIENT_ID',
+    clientSecretEnv: 'ENTRA_CLIENT_SECRET or AZURE_AD_CLIENT_SECRET',
+    callbackUrl: ENTRA_CALLBACK_URL,
+    authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+    scope: 'openid profile email User.Read'
+  },
+  slack: {
+    clientId: SLACK_CLIENT_ID,
+    clientSecret: SLACK_CLIENT_SECRET,
+    callbackUrl: SLACK_CALLBACK_URL,
+    authorizationUrl: 'https://slack.com/openid/connect/authorize',
+    tokenUrl: 'https://slack.com/api/openid.connect.token',
+    userInfoUrl: 'https://slack.com/api/openid.connect.userInfo',
+    scope: 'openid profile email'
+  },
+  atlassian: {
+    clientId: ATLASSIAN_CLIENT_ID,
+    clientSecret: ATLASSIAN_CLIENT_SECRET,
+    callbackUrl: ATLASSIAN_CALLBACK_URL,
+    authorizationUrl: 'https://auth.atlassian.com/authorize',
+    tokenUrl: 'https://auth.atlassian.com/oauth/token',
+    userInfoUrl: 'https://api.atlassian.com/me',
+    scope: 'read:me',
+    tokenRequestJson: true,
+    authParams: { audience: 'api.atlassian.com', prompt: 'consent' }
+  },
+  stripe: {
+    clientId: STRIPE_CONNECT_CLIENT_ID,
+    clientSecret: STRIPE_CONNECT_CLIENT_SECRET,
+    clientIdEnv: 'STRIPE_CONNECT_CLIENT_ID',
+    clientSecretEnv: 'STRIPE_CONNECT_CLIENT_SECRET or STRIPE_SECRET_KEY',
+    callbackUrl: STRIPE_CALLBACK_URL,
+    authorizationUrl: 'https://connect.stripe.com/oauth/authorize',
+    tokenUrl: 'https://connect.stripe.com/oauth/token',
+    scope: 'read_write',
+    omitTokenClientId: true,
+    linkOnly: true,
+    profileFromToken: tokenSet => ({
+      account_id: tokenSet.stripe_user_id,
+      name: 'Stripe account'
+    })
+  },
+  paypal: {
+    clientId: PAYPAL_CLIENT_ID,
+    clientSecret: PAYPAL_CLIENT_SECRET,
+    callbackUrl: PAYPAL_CALLBACK_URL,
+    authorizationUrl: 'https://www.paypal.com/signin/authorize',
+    tokenUrl: 'https://api-m.paypal.com/v1/identity/openidconnect/tokenservice',
+    userInfoUrl: 'https://api-m.paypal.com/v1/identity/openidconnect/userinfo?schema=paypalv1.1',
+    scope: 'openid profile email',
+    basicAuth: true,
+    linkOnly: true
+  },
+  coinbase: {
+    clientId: COINBASE_CLIENT_ID,
+    clientSecret: COINBASE_CLIENT_SECRET,
+    callbackUrl: COINBASE_CALLBACK_URL,
+    authorizationUrl: 'https://login.coinbase.com/oauth2/auth',
+    tokenUrl: 'https://login.coinbase.com/oauth2/token',
+    userInfoUrl: 'https://api.coinbase.com/v2/user',
+    scope: '',
+    pkce: true,
+    linkOnly: true,
+    approvalRequired: true
+  },
+  pinterest: {
+    clientId: PINTEREST_CLIENT_ID,
+    clientSecret: PINTEREST_CLIENT_SECRET,
+    callbackUrl: PINTEREST_CALLBACK_URL,
+    authorizationUrl: 'https://www.pinterest.com/oauth/',
+    tokenUrl: 'https://api.pinterest.com/v5/oauth/token',
+    userInfoUrl: 'https://api.pinterest.com/v5/user_account',
+    scope: 'user_accounts:read',
+    basicAuth: true
+  },
+  line: {
+    clientId: LINE_CLIENT_ID,
+    clientSecret: LINE_CLIENT_SECRET,
+    callbackUrl: LINE_CALLBACK_URL,
+    authorizationUrl: 'https://access.line.me/oauth2/v2.1/authorize',
+    tokenUrl: 'https://api.line.me/oauth2/v2.1/token',
+    userInfoUrl: 'https://api.line.me/oauth2/v2.1/userinfo',
+    scope: 'openid profile email'
+  },
+  apple: {
+    clientId: APPLE_CLIENT_ID,
+    clientSecret: APPLE_CLIENT_SECRET,
+    clientSecretEnv: 'APPLE_CLIENT_SECRET (signed client-secret JWT)',
+    callbackUrl: APPLE_CALLBACK_URL,
+    authorizationUrl: 'https://appleid.apple.com/auth/authorize',
+    tokenUrl: 'https://appleid.apple.com/auth/token',
+    scope: '',
+    profileFromToken: verifyAppleIdentityToken
+  },
+  bungie: {
+    clientId: BUNGIE_CLIENT_ID,
+    clientSecret: BUNGIE_CLIENT_SECRET,
+    callbackUrl: BUNGIE_CALLBACK_URL,
+    authorizationUrl: 'https://www.bungie.net/en/oauth/authorize',
+    tokenUrl: 'https://www.bungie.net/platform/app/oauth/token/',
+    scope: '',
+    basicAuth: true,
+    profileFromToken: tokenSet => ({
+      membership_id: tokenSet.membership_id,
+      name: 'Bungie.net User'
+    })
+  },
+  eve: {
+    clientId: EVE_CLIENT_ID,
+    clientSecret: EVE_CLIENT_SECRET,
+    callbackUrl: EVE_CALLBACK_URL,
+    authorizationUrl: 'https://login.eveonline.com/v2/oauth/authorize',
+    tokenUrl: 'https://login.eveonline.com/v2/oauth/token',
+    scope: '',
+    basicAuth: true,
+    profileFromToken: eveProfileFromToken
+  },
+  huggingface: {
+    clientId: HUGGINGFACE_CLIENT_ID,
+    clientSecret: HUGGINGFACE_CLIENT_SECRET,
+    callbackUrl: HUGGINGFACE_CALLBACK_URL,
+    authorizationUrl: 'https://huggingface.co/oauth/authorize',
+    tokenUrl: 'https://huggingface.co/oauth/token',
+    userInfoUrl: 'https://huggingface.co/oauth/userinfo',
+    scope: 'openid profile',
+    basicAuth: true
+  },
+  netlify: {
+    clientId: NETLIFY_CLIENT_ID,
+    clientSecret: NETLIFY_CLIENT_SECRET,
+    callbackUrl: NETLIFY_CALLBACK_URL,
+    authorizationUrl: 'https://app.netlify.com/authorize',
+    tokenUrl: 'https://api.netlify.com/oauth/token',
+    userInfoUrl: 'https://api.netlify.com/api/v1/user',
+    scope: ''
+  },
+  linear: {
+    clientId: LINEAR_CLIENT_ID,
+    clientSecret: LINEAR_CLIENT_SECRET,
+    callbackUrl: LINEAR_CALLBACK_URL,
+    authorizationUrl: 'https://linear.app/oauth/authorize',
+    tokenUrl: 'https://api.linear.app/oauth/token',
+    scope: 'read',
+    linkOnly: true,
+    profileFromToken: linearProfileFromToken
+  },
+  school42: {
+    clientId: SCHOOL42_CLIENT_ID,
+    clientSecret: SCHOOL42_CLIENT_SECRET,
+    clientIdEnv: 'SCHOOL42_CLIENT_ID or FORTYTWO_CLIENT_ID',
+    clientSecretEnv: 'SCHOOL42_CLIENT_SECRET or FORTYTWO_CLIENT_SECRET',
+    callbackUrl: SCHOOL42_CALLBACK_URL,
+    authorizationUrl: 'https://api.intra.42.fr/oauth/authorize',
+    tokenUrl: 'https://api.intra.42.fr/oauth/token',
+    userInfoUrl: 'https://api.intra.42.fr/v2/me',
+    scope: 'public'
+  },
+  naver: {
+    clientId: NAVER_CLIENT_ID,
+    clientSecret: NAVER_CLIENT_SECRET,
+    callbackUrl: NAVER_CALLBACK_URL,
+    authorizationUrl: 'https://nid.naver.com/oauth2.0/authorize',
+    tokenUrl: 'https://nid.naver.com/oauth2.0/token',
+    userInfoUrl: 'https://openapi.naver.com/v1/nid/me',
+    scope: ''
+  },
+  kakao: {
+    clientId: KAKAO_CLIENT_ID,
+    clientSecret: KAKAO_CLIENT_SECRET,
+    callbackUrl: KAKAO_CALLBACK_URL,
+    authorizationUrl: 'https://kauth.kakao.com/oauth/authorize',
+    tokenUrl: 'https://kauth.kakao.com/oauth/token',
+    userInfoUrl: 'https://kapi.kakao.com/v2/user/me',
+    scope: ''
+  },
+  salesforce: {
+    clientId: SALESFORCE_CLIENT_ID,
+    clientSecret: SALESFORCE_CLIENT_SECRET,
+    callbackUrl: SALESFORCE_CALLBACK_URL,
+    authorizationUrl: 'https://login.salesforce.com/services/oauth2/authorize',
+    tokenUrl: 'https://login.salesforce.com/services/oauth2/token',
+    userInfoUrl: 'https://login.salesforce.com/services/oauth2/userinfo',
+    scope: 'openid profile email'
+  },
+  notion: {
+    clientId: NOTION_CLIENT_ID,
+    clientSecret: NOTION_CLIENT_SECRET,
+    callbackUrl: NOTION_CALLBACK_URL,
+    authorizationUrl: 'https://api.notion.com/v1/oauth/authorize',
+    tokenUrl: 'https://api.notion.com/v1/oauth/token',
+    scope: '',
+    basicAuth: true,
+    tokenRequestJson: true,
+    linkOnly: true,
+    authParams: { owner: 'user' },
+    profileFromToken: notionProfileFromToken
+  },
+  box: {
+    clientId: BOX_CLIENT_ID,
+    clientSecret: BOX_CLIENT_SECRET,
+    callbackUrl: BOX_CALLBACK_URL,
+    authorizationUrl: 'https://account.box.com/api/oauth2/authorize',
+    tokenUrl: 'https://api.box.com/oauth2/token',
+    userInfoUrl: 'https://api.box.com/2.0/users/me',
+    scope: ''
+  },
+  dropbox: {
+    clientId: DROPBOX_CLIENT_ID,
+    clientSecret: DROPBOX_CLIENT_SECRET,
+    callbackUrl: DROPBOX_CALLBACK_URL,
+    authorizationUrl: 'https://www.dropbox.com/oauth2/authorize',
+    tokenUrl: 'https://api.dropboxapi.com/oauth2/token',
+    scope: 'account_info.read',
+    linkOnly: true,
+    authParams: { token_access_type: 'offline' },
+    profileFromToken: dropboxProfileFromToken
+  },
+  etsy: {
+    clientId: ETSY_CLIENT_ID,
+    clientSecret: ETSY_CLIENT_SECRET,
+    clientIdEnv: 'ETSY_CLIENT_ID or ETSY_KEYSTRING',
+    clientSecretEnv: 'ETSY_CLIENT_SECRET or ETSY_SHARED_SECRET',
+    callbackUrl: ETSY_CALLBACK_URL,
+    authorizationUrl: 'https://www.etsy.com/oauth/connect',
+    tokenUrl: 'https://openapi.etsy.com/v3/public/oauth/token',
+    userInfoUrl: 'https://openapi.etsy.com/v3/application/users/me',
+    scope: 'shops_r',
+    pkce: true,
+    linkOnly: true,
+    omitTokenClientSecret: true,
+    userInfoHeaders: config => ({ 'x-api-key': `${config.clientId}:${config.clientSecret}` })
   }
 };
 
@@ -4301,7 +4721,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:-]{3,160})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -5103,6 +5523,21 @@ function publicIdentityUrl(identity) {
   if (provider === 'bitbucket') return username ? `https://bitbucket.org/${encodeURIComponent(username)}/` : 'https://bitbucket.org/account/settings/';
   if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
   if (provider === 'tiktok') return 'https://www.tiktok.com/';
+  if (provider === 'riot') return 'https://account.riotgames.com/';
+  if (provider === 'gitlab') return username ? `https://gitlab.com/${encodeURIComponent(username)}` : 'https://gitlab.com/-/profile';
+  if (provider === 'digitalocean') return 'https://cloud.digitalocean.com/account/profile';
+  if (provider === 'heroku') return 'https://dashboard.heroku.com/account';
+  if (provider === 'linkedin') return 'https://www.linkedin.com/in/me/';
+  if (provider === 'entra') return 'https://myaccount.microsoft.com/';
+  if (provider === 'slack') return 'https://app.slack.com/';
+  if (provider === 'atlassian') return 'https://id.atlassian.com/manage-profile/profile-and-visibility';
+  if (provider === 'stripe') return 'https://dashboard.stripe.com/settings/profile';
+  if (provider === 'paypal') return 'https://www.paypal.com/myaccount/settings/';
+  if (provider === 'coinbase') return 'https://www.coinbase.com/settings/profile';
+  if (provider === 'pinterest') return username ? `https://www.pinterest.com/${encodeURIComponent(username)}/` : 'https://www.pinterest.com/settings/';
+  if (provider === 'line') return 'https://account.line.biz/';
+  if (provider === 'wechat') return 'https://www.wechat.com/';
+  if (provider === 'apple') return 'https://account.apple.com/';
   if (provider === 'bsky') return username ? `https://bsky.app/profile/${encodeURIComponent(username.replace(/^@+/, ''))}` : 'https://bsky.app/';
   if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
   if (provider === 'lovense') return 'https://www.lovense.com/';
@@ -5260,7 +5695,7 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
   const bestPriority = Number(best.match_priority) || 0;
   const samePriorityMatches = result.rows.filter(row => Number(row.match_priority) === bestPriority);
   if (bestPriority > 0 && samePriorityMatches.length > 1) {
-    const err = new Error('That display name is shared. Ask the player to set a login username.');
+    const err = new Error('That display name is shared. Choose the player by UID from the recipient list.');
     err.statusCode = 409;
     throw err;
   }
@@ -5268,8 +5703,9 @@ async function resolvePublicPlayerIdByUsername(rawUsername, client = pool) {
 }
 
 async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
-  const uid = Math.max(1, Math.floor(Number(rawUid) || 0));
-  if (!uid) {
+  const normalizedUid = String(rawUid ?? '').trim();
+  const uid = Number(normalizedUid);
+  if (!/^\d{1,15}$/.test(normalizedUid) || !Number.isSafeInteger(uid) || uid < 1) {
     const err = new Error('Invalid UID');
     err.statusCode = 400;
     throw err;
@@ -5278,7 +5714,7 @@ async function resolvePublicPlayerIdByUid(rawUid, client = pool) {
     `SELECT steam_id
      FROM players
      WHERE uid = $1
-       AND (hide_from_leaderboard = false OR deleted_at IS NOT NULL)
+       AND deleted_at IS NULL
      LIMIT 1`,
     [uid]
   );
@@ -6986,6 +7422,27 @@ async function applyInactivityTaxForUser(db, steamId) {
   return { amount: totalTax, newBalance: balance, inactiveDays, taxedDays: taxableDays, rate };
 }
 
+const CHAOTIC_PROFILE_WIDGET_PROVIDERS = new Set([
+  'github', 'gitlab', 'chesscom', 'lichess', 'listenbrainz', 'codewars'
+]);
+
+function sanitizeChaoticIntegrations(value) {
+  let source = value;
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); } catch (err) { source = {}; }
+  }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return {};
+  const result = {};
+  for (const provider of CHAOTIC_PROFILE_WIDGET_PROVIDERS) {
+    const raw = source[provider];
+    if (!raw || typeof raw !== 'object' || raw.enabled === false || raw.display === false) continue;
+    const username = String(raw.username || raw.handle || raw.user || '').trim().replace(/^@+/, '').slice(0, 80);
+    if (!username || !/^[\p{L}\p{N}_.@#-]+$/u.test(username)) continue;
+    result[provider] = { enabled: true, username };
+  }
+  return result;
+}
+
 async function applyInactivityTaxWithoutBlockingAuth(db, steamId, req, context = 'sign-in') {
   try {
     return await withSavepoint(
@@ -8574,13 +9031,17 @@ async function getProviderAccessToken(accountId, provider) {
     if (config.basicAuth) {
       headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
     } else {
-      body.set('client_id', config.clientId);
+      if (!config.omitTokenClientId) body.set(config.tokenClientIdParam || 'client_id', config.clientId);
       body.set('client_secret', config.clientSecret);
     }
+    const requestBody = config.tokenRequestJson
+      ? JSON.stringify(Object.fromEntries(body.entries()))
+      : body;
+    if (config.tokenRequestJson) headers['Content-Type'] = 'application/json';
     const response = await fetch(config.tokenUrl, {
       method: 'POST',
       headers,
-      body,
+      body: requestBody,
       signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
     });
     const tokenSet = await response.json().catch(() => ({}));
@@ -9533,7 +9994,7 @@ async function completeSteamOpenId(req, res) {
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalized];
-  if (!normalized || !config || !config.clientId || (!config.clientSecret && !config.clientSecretOptional) || !config.authorizationUrl || !config.tokenUrl || !config.userInfoUrl) return null;
+  if (!normalized || !config || !config.clientId || (!config.clientSecret && !config.clientSecretOptional) || !config.authorizationUrl || !config.tokenUrl || (!config.userInfoUrl && !config.profileFromToken)) return null;
   return { provider: normalized, ...config };
 }
 
@@ -9615,8 +10076,8 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
     body.delete('redirect_uri');
     body.delete('code_verifier');
   } else if (!config.basicAuth) {
-    body.set(config.tokenClientIdParam || 'client_id', config.clientId);
-    body.set('client_secret', config.clientSecret);
+    if (!config.omitTokenClientId) body.set(config.tokenClientIdParam || 'client_id', config.clientId);
+    if (!config.omitTokenClientSecret) body.set('client_secret', config.clientSecret);
   }
   if (codeVerifier && config.provider !== 'vk') body.set('code_verifier', codeVerifier);
   const headers = {
@@ -9627,13 +10088,17 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
   if (config.basicAuth) {
     headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
   }
+  const requestBody = config.tokenRequestJson
+    ? JSON.stringify(Object.fromEntries(body.entries()))
+    : body;
+  if (config.tokenRequestJson) headers['Content-Type'] = 'application/json';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(tokenUrl, {
       method: 'POST',
       headers,
-      body,
+      body: requestBody,
       signal: controller.signal
     });
     const data = await response.json().catch(() => ({}));
@@ -9645,7 +10110,120 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
   }
 }
 
+let appleJwksCache = { expiresAt: 0, keys: [] };
+
+function decodeJwtSection(section) {
+  return JSON.parse(Buffer.from(String(section || ''), 'base64url').toString('utf8'));
+}
+
+async function verifyAppleIdentityToken(tokenSet, config) {
+  const compactToken = String(tokenSet?.id_token || '');
+  const parts = compactToken.split('.');
+  if (parts.length !== 3) throw new Error('Apple did not return a valid identity token');
+  const header = decodeJwtSection(parts[0]);
+  const payload = decodeJwtSection(parts[1]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Apple identity token algorithm is invalid');
+  if (appleJwksCache.expiresAt <= Date.now()) {
+    const response = await fetch('https://appleid.apple.com/auth/keys', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(data.keys)) throw new Error('Apple signing keys are unavailable');
+    appleJwksCache = { expiresAt: Date.now() + 60 * 60 * 1000, keys: data.keys };
+  }
+  const jwk = appleJwksCache.keys.find(key => key.kid === header.kid && key.kty === 'RSA');
+  if (!jwk) throw new Error('Apple identity token signing key is unknown');
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    crypto.createPublicKey({ key: jwk, format: 'jwk' }),
+    Buffer.from(parts[2], 'base64url')
+  );
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!verified
+    || payload.iss !== 'https://appleid.apple.com'
+    || !audiences.includes(config.clientId)
+    || Number(payload.exp || 0) * 1000 <= Date.now()
+    || !payload.sub) {
+    throw new Error('Apple identity token validation failed');
+  }
+  return payload;
+}
+
+function eveProfileFromToken(tokenSet) {
+  const compactToken = String(tokenSet?.access_token || '');
+  const parts = compactToken.split('.');
+  if (parts.length !== 3) throw new Error('EVE SSO did not return a JWT access token');
+  const payload = decodeJwtSection(parts[1]);
+  if (!payload.sub) throw new Error('EVE SSO did not identify a character');
+  return {
+    sub: payload.sub,
+    name: payload.name || payload.character_name || 'EVE Pilot'
+  };
+}
+
+async function linearProfileFromToken(tokenSet) {
+  const accessToken = String(tokenSet?.access_token || '');
+  if (!accessToken) throw new Error('Linear did not return an access token');
+  const response = await fetch('https://api.linear.app/graphql', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    body: JSON.stringify({ query: '{ viewer { id name email avatarUrl } }' }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.errors?.length || !data.data?.viewer) {
+    throw new Error(data.errors?.[0]?.message || `Linear profile HTTP ${response.status}`);
+  }
+  return data.data.viewer;
+}
+
+function notionProfileFromToken(tokenSet) {
+  const owner = tokenSet?.owner?.user || {};
+  const id = owner.id || tokenSet?.bot_id || tokenSet?.workspace_id;
+  if (!id) throw new Error('Notion did not identify the authorized connection');
+  return {
+    id,
+    name: owner.name || tokenSet.workspace_name || 'Notion workspace',
+    avatar_url: owner.avatar_url || tokenSet.workspace_icon || null,
+    email: owner.person?.email || null
+  };
+}
+
+async function dropboxProfileFromToken(tokenSet) {
+  const accessToken = String(tokenSet?.access_token || '');
+  if (!accessToken) throw new Error('Dropbox did not return an access token');
+  const response = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    },
+    body: 'null',
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.account_id) throw new Error(data.error_summary || `Dropbox profile HTTP ${response.status}`);
+  return {
+    id: data.account_id,
+    name: data.name?.display_name || data.name?.familiar_name || 'Dropbox User',
+    avatar_url: data.profile_photo_url || null,
+    email: data.email || null
+  };
+}
+
 async function fetchOAuthUserInfo(config, tokenSet) {
+  if (typeof config.profileFromToken === 'function') {
+    return config.profileFromToken(tokenSet, config);
+  }
   const accessToken = tokenSet.access_token || tokenSet.accessToken;
   if (!accessToken) throw new Error('OAuth provider did not return an access token');
   const extraHeaders = typeof config.userInfoHeaders === 'function'
@@ -9716,6 +10294,34 @@ function providerDisplayName(provider) {
     bitbucket: 'Bitbucket',
     patreon: 'Patreon',
     tiktok: 'TikTok',
+    riot: 'Riot Games',
+    gitlab: 'GitLab',
+    digitalocean: 'DigitalOcean',
+    heroku: 'Heroku',
+    linkedin: 'LinkedIn',
+    entra: 'Microsoft Entra ID',
+    slack: 'Slack',
+    atlassian: 'Atlassian',
+    stripe: 'Stripe',
+    paypal: 'PayPal',
+    coinbase: 'Coinbase',
+    pinterest: 'Pinterest',
+    line: 'LINE',
+    wechat: 'WeChat',
+    apple: 'Apple',
+    bungie: 'Bungie.net',
+    eve: 'EVE Online',
+    huggingface: 'Hugging Face',
+    netlify: 'Netlify',
+    linear: 'Linear',
+    school42: '42 School',
+    naver: 'Naver',
+    kakao: 'Kakao',
+    salesforce: 'Salesforce',
+    notion: 'Notion',
+    box: 'Box',
+    dropbox: 'Dropbox',
+    etsy: 'Etsy',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -9726,15 +10332,21 @@ function providerDisplayName(provider) {
 function normalizeDirectOAuthProfile(provider, profile) {
   const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
+  const accountPayload = profile?.account && typeof profile.account === 'object' ? profile.account : {};
+  const responsePayload = profile?.response && typeof profile.response === 'object' ? profile.response : {};
+  const kakaoProfile = profile?.kakao_account?.profile && typeof profile.kakao_account.profile === 'object'
+    ? profile.kakao_account.profile
+    : {};
   const userPayload = profile?.user && typeof profile.user === 'object'
     ? profile.user
     : nested?.user && typeof nested.user === 'object' ? nested.user : {};
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
-  const payload = { ...(profile || {}), ...nested, ...attributes, ...userPayload };
+  const payload = { ...(profile || {}), ...nested, ...accountPayload, ...responsePayload, ...attributes, ...kakaoProfile, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.uuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
+  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || payload.username;
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = (provider === 'bitbucket' ? payload.nickname : null)
+    || (provider === 'riot' && payload.gameName ? `${payload.gameName}${payload.tagLine ? `#${payload.tagLine}` : ''}` : null)
     || payload.preferred_username
     || payload.display_name
     || payload.username
@@ -9745,6 +10357,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.displayName
     || payload.display_name
     || payload.full_name
+    || payload.realname
     || [payload.first_name, payload.last_name].filter(Boolean).join(' ')
     || payload.email?.split('@')[0]
     || `${providerDisplayName(provider)} User`;
@@ -9755,11 +10368,14 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || payload.icon_img
     || payload.avatar_url
     || payload.image_url
+    || payload.image?.link
     || payload.profile_medium
     || (provider === 'strava' ? payload.profile : null)
     || payload.links?.avatar?.href
     || payload.profile_image_url
+    || payload.profile_image
     || payload.profile_picture
+    || payload.image_url_75x75
     || (provider === 'yandex' && payload.default_avatar_id
       ? `https://avatars.yandex.net/get-yapic/${encodeURIComponent(payload.default_avatar_id)}/islands-200`
       : null)
@@ -10502,6 +11118,10 @@ app.get('/auth/patreon', (req, res) => beginDirectOAuth(req, res, 'patreon'));
 app.get('/auth/patreon/callback', (req, res) => completeDirectOAuth(req, res, 'patreon'));
 app.get('/auth/tiktok', (req, res) => beginDirectOAuth(req, res, 'tiktok'));
 app.get('/auth/tiktok/callback', (req, res) => completeDirectOAuth(req, res, 'tiktok'));
+for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS) {
+  app.get(`/auth/${provider}`, (req, res) => beginDirectOAuth(req, res, provider));
+  app.get(`/auth/${provider}/callback`, (req, res) => completeDirectOAuth(req, res, provider));
+}
 
 app.get('/api/me', requireUser, async (req, res) => {
   setNoStore(res);
@@ -12215,15 +12835,31 @@ function resolveMusicMediaUrl(value) {
   return null;
 }
 
+const ARCADE_COIN_PRESENCE_IDS = new Set(['pool', 'typing', 'pachinko', 'roulette', 'crash']);
+const STEAM_COIN_PRESENCE_APP_IDS = new Set(['4000', '730', '271590', '1174180', '3146520', '108600']);
+
+function steamGameIconUrl(gameId) {
+  const normalized = String(gameId || '').trim();
+  return /^\d{1,12}$/.test(normalized)
+    ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${normalized}/header.jpg`
+    : '';
+}
+
 function publicPresencePayload(row, { includePrivate = false } = {}) {
   if (!row) return { game: null, music: null };
   const gameFresh = row.game_updated_at && Date.now() - new Date(row.game_updated_at).getTime() < 3 * 60 * 1000;
   const musicFresh = row.music_updated_at && Date.now() - new Date(row.music_updated_at).getTime() < 3 * 60 * 1000;
+  const gameStartedAt = row.game_started_at || row.game_updated_at || null;
   const game = gameFresh && row.game_name ? {
     provider: row.game_provider || 'steam',
     id: row.game_id || null,
     name: row.game_name,
     url: cleanHttpUrl(row.game_url),
+    iconUrl: cleanHttpUrl(row.game_icon_url) || (row.game_provider === 'steam' ? steamGameIconUrl(row.game_id) : ''),
+    startedAt: gameStartedAt,
+    elapsedSeconds: gameStartedAt ? Math.max(0, Math.floor((Date.now() - new Date(gameStartedAt).getTime()) / 1000)) : 0,
+    canEarnCoins: row.game_earnings_enabled === true,
+    sessionCoinDelta: row.game_earnings_enabled === true ? Number(row.game_session_coin_delta) || 0 : null,
     isPlaying: true,
     updatedAt: row.game_updated_at
   } : null;
@@ -12249,7 +12885,23 @@ function publicPresencePayload(row, { includePrivate = false } = {}) {
 
 async function loadUserPresence(accountId, options = {}) {
   try {
-    const result = await pool.query('SELECT * FROM user_presence WHERE account_id = $1 LIMIT 1', [accountId]);
+    const result = await pool.query(
+      `SELECT presence.*,
+              CASE
+                WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                  THEN COALESCE((
+                    SELECT SUM(t.amount)
+                    FROM transactions t
+                    WHERE t.steam_id = presence.account_id
+                      AND t.created_at >= presence.game_started_at
+                  ), 0)
+                ELSE NULL
+              END AS game_session_coin_delta
+       FROM user_presence presence
+       WHERE presence.account_id = $1
+       LIMIT 1`,
+      [accountId]
+    );
     return publicPresencePayload(result.rows[0], options);
   } catch (err) {
     console.error(`Presence load failed for ${accountId}:`, err.message || err);
@@ -12391,19 +13043,32 @@ app.put('/api/game/presence', requireUser, async (req, res) => {
   const gameId = cleanPresenceText(req.body?.gameId, 80);
   const gameName = cleanPresenceText(req.body?.gameName, 120);
   const gameUrl = cleanHttpUrl(req.body?.gameUrl);
+  const gameIconUrl = cleanHttpUrl(req.body?.gameIconUrl);
+  const earningsEnabled = ARCADE_COIN_PRESENCE_IDS.has(gameId);
   if (provider !== 'arcade' || !gameId || !gameName) return res.status(400).json({ error: 'Invalid Arcade presence' });
   try {
     await pool.query(
-      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+      `INSERT INTO user_presence (
+         account_id, game_provider, game_id, game_name, game_url, game_icon_url,
+         game_started_at, game_earnings_enabled, game_updated_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7, NOW(), NOW())
        ON CONFLICT (account_id) DO UPDATE
        SET game_provider = EXCLUDED.game_provider,
            game_id = EXCLUDED.game_id,
            game_name = EXCLUDED.game_name,
            game_url = EXCLUDED.game_url,
+           game_icon_url = EXCLUDED.game_icon_url,
+           game_started_at = CASE
+             WHEN user_presence.game_provider IS DISTINCT FROM EXCLUDED.game_provider
+               OR user_presence.game_id IS DISTINCT FROM EXCLUDED.game_id
+             THEN NOW()
+             ELSE COALESCE(user_presence.game_started_at, NOW())
+           END,
+           game_earnings_enabled = EXCLUDED.game_earnings_enabled,
            game_updated_at = NOW(),
            updated_at = NOW()`,
-      [req.steamId, provider, gameId, gameName, gameUrl || null]
+      [req.steamId, provider, gameId, gameName, gameUrl || null, gameIconUrl || null, earningsEnabled]
     );
     clearPublicProfileCache(req.steamId);
     invalidatePublicEconomyCache();
@@ -12423,6 +13088,7 @@ app.delete('/api/game/presence', requireUser, async (req, res) => {
     await pool.query(
       `UPDATE user_presence
        SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_icon_url = NULL, game_started_at = NULL, game_earnings_enabled = false,
            game_updated_at = NOW(), updated_at = NOW()
        WHERE account_id = $1 AND game_provider = 'arcade'`,
       [req.steamId]
@@ -12522,6 +13188,59 @@ app.get('/api/radio/stations', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/public/players/search', requireUser, async (req, res) => {
+  setNoStore(res);
+  const query = String(req.query.q || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80);
+  if (!query) return res.json({ players: [] });
+  if (!rateLimit(`player-search:${req.steamId}`, 60 * 1000, 45)) {
+    return res.status(429).json({ error: 'Player search is cooling down briefly' });
+  }
+  const normalized = query.toLocaleLowerCase('en-US');
+  const uid = /^\d{1,10}$/.test(query) ? Number(query) : null;
+  try {
+    const result = await pool.query(
+      `SELECT uid, username, avatar, vanity_slug, login_username
+       FROM players
+       WHERE deleted_at IS NULL
+         AND hide_from_leaderboard = false
+         AND uid IS NOT NULL
+         AND steam_id <> $1
+         AND (
+           ($2::bigint IS NOT NULL AND uid = $2::bigint)
+           OR lower(username) = $3
+           OR lower(COALESCE(login_username, '')) = $3
+           OR lower(COALESCE(vanity_slug, '')) = $3
+           OR left(lower(username), length($3)) = $3
+           OR left(lower(COALESCE(login_username, '')), length($3)) = $3
+           OR left(lower(COALESCE(vanity_slug, '')), length($3)) = $3
+         )
+       ORDER BY
+         CASE
+           WHEN $2::bigint IS NOT NULL AND uid = $2::bigint THEN 0
+           WHEN lower(COALESCE(vanity_slug, '')) = $3 THEN 1
+           WHEN lower(COALESCE(login_username, '')) = $3 THEN 2
+           WHEN lower(username) = $3 THEN 3
+           ELSE 4
+         END,
+         lower(username) ASC,
+         uid ASC
+       LIMIT 8`,
+      [req.steamId, uid, normalized]
+    );
+    res.json({
+      players: result.rows.map(row => ({
+        uid: Number(row.uid),
+        username: row.username || row.login_username || `UID ${row.uid}`,
+        profileUsername: row.vanity_slug || row.login_username || row.username || '',
+        avatar: row.avatar || null
+      }))
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Player recipient search failed');
+    res.status(500).json({ error: 'Could not search players' });
+  }
+});
+
 app.get('/api/public/leaderboard', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.json([]);
@@ -12566,7 +13285,19 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE(typing_stats.typing_ranked_runs, 0) AS typing_ranked_runs,
              COALESCE(typing_stats.typing_best_wpm, 0) AS typing_best_wpm,
              COALESCE(typing_stats.typing_average_accuracy, 0) AS typing_average_accuracy,
-             presence.game_provider, presence.game_id, presence.game_name, presence.game_url, presence.game_updated_at,
+             presence.game_provider, presence.game_id, presence.game_name, presence.game_url,
+             presence.game_icon_url, presence.game_started_at, presence.game_earnings_enabled,
+             CASE
+               WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                 THEN COALESCE((
+                   SELECT SUM(presence_tx.amount)
+                   FROM transactions presence_tx
+                   WHERE presence_tx.steam_id = presence.account_id
+                     AND presence_tx.created_at >= presence.game_started_at
+                 ), 0)
+               ELSE NULL
+             END AS game_session_coin_delta,
+             presence.game_updated_at,
              presence.music_provider, presence.music_media_id, presence.music_title, presence.music_artist,
              presence.music_album, presence.music_artwork_url, presence.music_external_url,
              presence.music_duration_ms, presence.music_position_ms, presence.music_is_playing,
@@ -12679,6 +13410,10 @@ app.get('/api/public/leaderboard', async (req, res) => {
                NULL::text AS game_id,
                NULL::text AS game_name,
                NULL::text AS game_url,
+               NULL::text AS game_icon_url,
+               NULL::timestamptz AS game_started_at,
+               false AS game_earnings_enabled,
+               NULL::numeric AS game_session_coin_delta,
                NULL::timestamptz AS game_updated_at,
                NULL::text AS music_provider,
                NULL::text AS music_media_id,
@@ -12724,6 +13459,11 @@ app.get('/api/public/leaderboard', async (req, res) => {
           id: WEBFISHING_STEAM_APP_ID_VALUE,
           name: 'WEBFISHING',
           url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+          iconUrl: steamGameIconUrl(WEBFISHING_STEAM_APP_ID_VALUE),
+          startedAt: row.webfishing_last_seen_at,
+          elapsedSeconds: Math.max(0, Math.floor((Date.now() - new Date(row.webfishing_last_seen_at).getTime()) / 1000)),
+          canEarnCoins: false,
+          sessionCoinDelta: null,
           isPlaying: true,
           updatedAt: row.webfishing_last_seen_at
         };
@@ -12881,7 +13621,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, b1_count, b1_last_synced,
                sar_level, sar_level_synced_at, pool_elo, created_at,
                deleted_at, deletion_notice,
-               profile_bio, profile_showcase_item
+               profile_bio, profile_showcase_item, chaotic_integrations
         FROM players
         WHERE steam_id = $1
         LIMIT 1
@@ -12927,6 +13667,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         inventory: [],
         loadout: {},
         stats: {},
+        chaoticIntegrations: {},
         privacy: {
           publicProfile: true,
           publicInventory: false,
@@ -13057,9 +13798,19 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         typing_last_run_at: null
       }]),
       optionalRows('presence', `
-        SELECT *
-        FROM user_presence
-        WHERE account_id = $1
+        SELECT presence.*,
+               CASE
+                 WHEN presence.game_earnings_enabled = true AND presence.game_started_at IS NOT NULL
+                   THEN COALESCE((
+                     SELECT SUM(t.amount)
+                     FROM transactions t
+                     WHERE t.steam_id = presence.account_id
+                       AND t.created_at >= presence.game_started_at
+                   ), 0)
+                 ELSE NULL
+               END AS game_session_coin_delta
+        FROM user_presence presence
+        WHERE presence.account_id = $1
         LIMIT 1
       `, [steamId]),
       optionalRows('API connections', `
@@ -13161,6 +13912,11 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         id: WEBFISHING_STEAM_APP_ID_VALUE,
         name: 'WEBFISHING',
         url: `https://store.steampowered.com/app/${WEBFISHING_STEAM_APP_ID_VALUE}/`,
+        iconUrl: steamGameIconUrl(WEBFISHING_STEAM_APP_ID_VALUE),
+        startedAt: statsPayload.webfishing_last_seen_at,
+        elapsedSeconds: Math.max(0, Math.floor((Date.now() - new Date(statsPayload.webfishing_last_seen_at).getTime()) / 1000)),
+        canEarnCoins: false,
+        sessionCoinDelta: null,
         isPlaying: true,
         updatedAt: statsPayload.webfishing_last_seen_at
       };
@@ -13206,6 +13962,9 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       },
       stats: statsPayload,
       presence: presencePayload,
+      chaoticIntegrations: (privacy.publicActivity || isSelfRequest)
+        ? sanitizeChaoticIntegrations(player.chaotic_integrations)
+        : {},
       apiConnections: externalConnectionRows.map(row => publicExternalConnectionRow(row, { includePrivate: false })).filter(Boolean),
       privacy
     };
@@ -13757,7 +14516,8 @@ app.post('/api/game/pachinko-score', async (req, res) => {
 app.post('/api/game/send', requireUser, async (req, res) => {
   setNoStore(res);
   const senderSteamId = req.steamId;
-  
+
+  const recipientUid = req.body?.recipientUid ?? req.body?.recipient_uid ?? null;
   const recipientInput = String(req.body.username || req.body.recipientUsername || req.body.recipientSteamId || '').trim();
   let amount;
   try {
@@ -13765,14 +14525,16 @@ app.post('/api/game/send', requireUser, async (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Invalid username or amount' });
   }
-  if (!recipientInput) return res.status(400).json({ error: 'Invalid username or amount' });
+  if (!recipientUid && !recipientInput) return res.status(400).json({ error: 'Invalid username or amount' });
   
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const recipientSteamId = isValidPlayerId(recipientInput)
-      ? recipientInput
-      : await resolvePublicPlayerIdByUsername(recipientInput, client);
+    const recipientSteamId = recipientUid
+      ? await resolvePublicPlayerIdByUid(recipientUid, client)
+      : isValidPlayerId(recipientInput)
+        ? recipientInput
+        : await resolvePublicPlayerIdByUsername(recipientInput, client);
     if (recipientSteamId === senderSteamId) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Cannot send coins to yourself' });
@@ -13788,7 +14550,7 @@ app.post('/api/game/send', requireUser, async (req, res) => {
     const senderNewBalance = parseFloat(sender.rows[0].balance) - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [senderNewBalance, senderSteamId]);
     
-    const recipient = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [recipientSteamId]);
+    const recipient = await client.query('SELECT balance, uid, username, login_username FROM players WHERE steam_id = $1 AND deleted_at IS NULL FOR UPDATE', [recipientSteamId]);
     if (recipient.rows.length === 0) throw new Error('Recipient not found');
     const recipientNewBalance = parseFloat(recipient.rows[0].balance) + amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [recipientNewBalance, recipientSteamId]);
@@ -13798,7 +14560,14 @@ app.post('/api/game/send', requireUser, async (req, res) => {
     
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, new_balance: senderNewBalance });
+    res.json({
+      success: true,
+      new_balance: senderNewBalance,
+      recipient: {
+        uid: Number(recipient.rows[0].uid),
+        username: recipient.rows[0].username || recipient.rows[0].login_username || `UID ${recipient.rows[0].uid}`
+      }
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
@@ -17849,23 +18618,37 @@ async function refreshSteamGamePresence(accountId, steamId) {
   const gameId = String(summary.gameId || '').slice(0, 40);
   const gameName = String(summary.gameName || '').slice(0, 120);
   const gameUrl = gameId ? `https://store.steampowered.com/app/${encodeURIComponent(gameId)}/` : null;
+  const gameIconUrl = steamGameIconUrl(gameId) || null;
+  const earningsEnabled = STEAM_COIN_PRESENCE_APP_IDS.has(gameId);
   if (gameId && gameName) {
     await pool.query(
-      `INSERT INTO user_presence (account_id, game_provider, game_id, game_name, game_url, game_updated_at, updated_at)
-       VALUES ($1, 'steam', $2, $3, $4, NOW(), NOW())
+      `INSERT INTO user_presence (
+         account_id, game_provider, game_id, game_name, game_url, game_icon_url,
+         game_started_at, game_earnings_enabled, game_updated_at, updated_at
+       )
+       VALUES ($1, 'steam', $2, $3, $4, $5, NOW(), $6, NOW(), NOW())
        ON CONFLICT (account_id) DO UPDATE
        SET game_provider = 'steam',
            game_id = EXCLUDED.game_id,
            game_name = EXCLUDED.game_name,
            game_url = EXCLUDED.game_url,
+           game_icon_url = EXCLUDED.game_icon_url,
+           game_started_at = CASE
+             WHEN user_presence.game_provider IS DISTINCT FROM 'steam'
+               OR user_presence.game_id IS DISTINCT FROM EXCLUDED.game_id
+             THEN NOW()
+             ELSE COALESCE(user_presence.game_started_at, NOW())
+           END,
+           game_earnings_enabled = EXCLUDED.game_earnings_enabled,
            game_updated_at = NOW(),
            updated_at = NOW()`,
-      [accountId, gameId, gameName, gameUrl]
+      [accountId, gameId, gameName, gameUrl, gameIconUrl, earningsEnabled]
     );
   } else {
     await pool.query(
       `UPDATE user_presence
        SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_icon_url = NULL, game_started_at = NULL, game_earnings_enabled = false,
            game_updated_at = NOW(), updated_at = NOW()
        WHERE account_id = $1
          AND (game_provider = 'steam' OR game_updated_at < NOW() - INTERVAL '3 minutes')`,
@@ -17874,16 +18657,21 @@ async function refreshSteamGamePresence(accountId, steamId) {
   }
   clearPublicProfileCache(accountId);
   invalidatePublicEconomyCache();
-  const presence = {
+  const presence = await loadUserPresence(accountId, { includePrivate: true });
+  broadcastToUser(accountId, { type: 'presence_update', presence });
+  return presence.game || {
     provider: 'steam',
-    id: gameId || null,
-    name: gameName || null,
-    url: gameUrl,
-    isPlaying: Boolean(gameId && gameName),
+    id: null,
+    name: null,
+    url: null,
+    iconUrl: '',
+    startedAt: null,
+    elapsedSeconds: 0,
+    canEarnCoins: false,
+    sessionCoinDelta: null,
+    isPlaying: false,
     updatedAt: new Date().toISOString()
   };
-  broadcastToUser(accountId, { type: 'presence_update', presence: { game: presence } });
-  return presence;
 }
 
 async function refreshSteamLoginData(accountId, steamId) {
@@ -19763,6 +20551,318 @@ function sendCustom404(res) {
 </html>`);
 }
 
+const publicIntegrationDownloads = [
+  {
+    id: 'mmm-page-embed',
+    title: 'mmm.page Embed',
+    game: 'illicit.page',
+    summary: 'The responsive iframe shell that forwards illicit.page routes and completes OAuth without replacing the mmm.page canvas.',
+    status: 'ready',
+    format: 'html',
+    installTarget: 'mmm.page editor → Code Embed',
+    steps: [
+      'Open the published illicit.page project in mmm.page.',
+      'Replace the entire existing Code Embed with this downloaded HTML fragment.',
+      'Publish the mmm.page project, then verify ?art, ?arcade, and ?id=1.'
+    ],
+    directFile: path.join(__dirname, 'support', 'mmm-page-embed.html'),
+    downloadFileName: 'illicit-mmm-page-embed.html',
+    guideUrl: '/support/distribution',
+    requiresServerSecret: false
+  },
+  {
+    id: 'webfishing-gdweave',
+    title: 'WEBFISHING GDWeave',
+    game: 'WEBFISHING',
+    summary: 'Public client package with the reviewed bridge DLL, manifest, and optional fork configuration. Native saves remain untouched.',
+    status: 'ready',
+    format: 'zip',
+    installTarget: '<WEBFISHING>/GDWeave/mods/ResupplyLocker/',
+    steps: [
+      'Install GDWeave and its Lure dependency for WEBFISHING.',
+      'Extract the ResupplyLocker folder from this ZIP into GDWeave/mods.',
+      'Start WEBFISHING through Steam and sign in with the same Steam account used on illicit.page.'
+    ],
+    guideUrl: '/support/integrations/webfishing_lure',
+    requiresServerSecret: false,
+    files: [
+      ['support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll', 'ResupplyLocker/IllicitWebfishingBridge.dll'],
+      ['support/integrations/webfishing_lure/gdweave/manifest.json', 'ResupplyLocker/manifest.json'],
+      ['support/integrations/webfishing_lure/gdweave/config.example.json', 'ResupplyLocker/config.example.json'],
+      ['support/integrations/webfishing_lure/README.md', 'README.md']
+    ]
+  },
+  {
+    id: 'counter-strike-server-kit',
+    title: 'Counter-Strike Server Kit',
+    game: 'Counter-Strike',
+    summary: 'SourceMod, CounterStrikeSharp, and trusted Node HTTP adapters for community servers. Choose one framework and compile it server-side.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your trusted Counter-Strike server plugin or bridge directory',
+    steps: [
+      'Choose SourceMod for CS:S/legacy CS:GO, CounterStrikeSharp for CS2, or the Node bridge for a custom server stack.',
+      'Compile or configure only the selected adapter.',
+      'Keep API_SECRET in server configuration and verify rewards on a private test server.'
+    ],
+    guideUrl: '/support/integrations/counter_strike',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/counter_strike/README.md', 'README.md'],
+      ['support/integrations/counter_strike/sourcemod/scripting/illicit_economy.sp', 'sourcemod/scripting/illicit_economy.sp'],
+      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrike.cs', 'counterstrikesharp/IllicitCounterStrike.cs'],
+      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrikeSharp.csproj', 'counterstrikesharp/IllicitCounterStrikeSharp.csproj'],
+      ['support/integrations/counter_strike/http_bridge/illicit-counterstrike-bridge.js', 'http_bridge/illicit-counterstrike-bridge.js']
+    ]
+  },
+  {
+    id: 'fivem-redm-altv-server-kit',
+    title: 'FiveM / RedM / alt:V Kit',
+    game: 'GTA V + Red Dead Redemption 2',
+    summary: 'Server resources for FXServer and alt:V with optional ESX, QBCore, and VORP-style wallet mirroring.',
+    status: 'test',
+    format: 'zip',
+    installTarget: 'Server resources/illicit_economy/',
+    steps: [
+      'Extract the adapter matching FXServer or alt:V into the server resources directory.',
+      'Set the API URL and secret in server configuration, never in client files.',
+      'Enable illicit_economy and test add, deduct, and sync events with a private account.'
+    ],
+    guideUrl: '/support/integrations/fivem_redm_altv',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/fivem_redm_altv/README.md', 'README.md'],
+      ['support/integrations/fivem_redm_altv/fxserver/fxmanifest.lua', 'fxserver/illicit_economy/fxmanifest.lua'],
+      ['support/integrations/fivem_redm_altv/fxserver/server.lua', 'fxserver/illicit_economy/server.lua'],
+      ['support/integrations/fivem_redm_altv/altv/resource.toml', 'altv/illicit_economy/resource.toml'],
+      ['support/integrations/fivem_redm_altv/altv/server.js', 'altv/illicit_economy/server.js']
+    ]
+  },
+  {
+    id: 'project-zomboid-server-kit',
+    title: 'Project Zomboid Server Kit',
+    game: 'Project Zomboid',
+    summary: 'Workshop-shaped Lua server mod for survival milestones, rare loot, factions, challenges, and wallet reads.',
+    status: 'test',
+    format: 'zip',
+    installTarget: '<server>/Zomboid/mods/IllicitEconomy/',
+    steps: [
+      'Extract IllicitEconomy into the server Zomboid/mods directory.',
+      'Set the API URL and secret inside trusted server configuration.',
+      'Enable the mod and wire its helpers to the server events you intend to reward.'
+    ],
+    guideUrl: '/support/integrations/project_zomboid',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/project_zomboid/README.md', 'README.md'],
+      ['support/integrations/project_zomboid/mod.info', 'IllicitEconomy/mod.info'],
+      ['support/integrations/project_zomboid/workshop.txt', 'workshop.txt'],
+      ['support/integrations/project_zomboid/media/lua/server/IllicitZomboid.lua', 'IllicitEconomy/media/lua/server/IllicitZomboid.lua']
+    ]
+  },
+  {
+    id: 'minecraft-server-kit',
+    title: 'Minecraft Server Kit',
+    game: 'Minecraft',
+    summary: 'Paper/Vault source project plus Fabric/Forge and Bedrock server-side helpers. Compilation is required before installation.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your Paper plugins or trusted server-mod project',
+    steps: [
+      'Choose Paper/Vault, Fabric/Forge, or the Bedrock proxy helper.',
+      'Build the selected server-side adapter with your target server API versions.',
+      'Store API_SECRET only in server configuration and test wallet mirroring before enabling rewards.'
+    ],
+    guideUrl: '/support/integrations/minecraft',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/minecraft/README.md', 'README.md'],
+      ['support/integrations/minecraft/paper/pom.xml', 'paper/pom.xml'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java', 'paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java', 'paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java', 'paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java'],
+      ['support/integrations/minecraft/paper/src/main/resources/config.yml', 'paper/src/main/resources/config.yml'],
+      ['support/integrations/minecraft/paper/src/main/resources/plugin.yml', 'paper/src/main/resources/plugin.yml'],
+      ['support/integrations/minecraft/fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java', 'fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java'],
+      ['support/integrations/minecraft/bedrock_proxy/bridge.js', 'bedrock_proxy/bridge.js']
+    ]
+  },
+  {
+    id: 'generic-http-server-kit',
+    title: 'Generic HTTP Server Kit',
+    game: 'Any server runtime',
+    summary: 'Small Lua and Node helpers for trusted servers that can make HTTPS requests.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your trusted server-side script directory',
+    steps: [
+      'Copy the Lua or Node helper into the server runtime.',
+      'Load API URL and API_SECRET from server configuration or environment variables.',
+      'Map trusted game events to normalized add, deduct, balance, and inventory calls.'
+    ],
+    guideUrl: '/support/integrations/generic_http',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/generic_http/README.md', 'README.md'],
+      ['support/integrations/generic_http/lua/illicit_api.lua', 'lua/illicit_api.lua'],
+      ['support/integrations/generic_http/node/illicit-api-client.js', 'node/illicit-api-client.js']
+    ]
+  }
+];
+
+const zipCrcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = (value >>> 1) ^ ((value & 1) ? 0xEDB88320 : 0);
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function zipCrc32(buffer) {
+  let crc = 0xFFFFFFFF;
+  for (const byte of buffer) crc = (crc >>> 8) ^ zipCrcTable[(crc ^ byte) & 0xFF];
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function createStoredZip(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let localOffset = 0;
+  const dosTime = 0;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  for (const entry of entries) {
+    const name = Buffer.from(String(entry.name || '').replace(/\\/g, '/'), 'utf8');
+    const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data || '');
+    const crc = zipCrc32(data);
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034B50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(0, 8);
+    localHeader.writeUInt16LE(dosTime, 10);
+    localHeader.writeUInt16LE(dosDate, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(data.length, 18);
+    localHeader.writeUInt32LE(data.length, 22);
+    localHeader.writeUInt16LE(name.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    localParts.push(localHeader, name, data);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014B50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(0, 10);
+    centralHeader.writeUInt16LE(dosTime, 12);
+    centralHeader.writeUInt16LE(dosDate, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(data.length, 20);
+    centralHeader.writeUInt32LE(data.length, 24);
+    centralHeader.writeUInt16LE(name.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(localOffset, 42);
+    centralParts.push(centralHeader, name);
+    localOffset += localHeader.length + name.length + data.length;
+  }
+  const centralDirectory = Buffer.concat(centralParts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054B50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(localOffset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, centralDirectory, end]);
+}
+
+function integrationInstallReadme(download) {
+  const steps = download.steps.map((step, index) => `${index + 1}. ${step}`).join('\n');
+  const security = download.requiresServerSecret
+    ? 'This is a trusted server-side kit. Never place API_SECRET in a browser, client mod, public resource, screenshot, or source commit.'
+    : 'This public client package does not contain API_SECRET or any Railway/OAuth secret.';
+  return `# ${download.title}\n\n${download.summary}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}\n\n## Security\n\n${security}\n\n## Current status\n\n${download.status === 'ready' ? 'Packaged for direct installation.' : 'Starter integration: validate it on a private test server before public use.'}\n`;
+}
+
+function publicIntegrationDownload(download) {
+  const downloadUrl = download.format === 'html'
+    ? `/downloads/${download.downloadFileName}`
+    : `/downloads/${download.id}.zip`;
+  return {
+    id: download.id,
+    title: download.title,
+    game: download.game,
+    summary: download.summary,
+    status: download.status,
+    format: download.format,
+    installTarget: download.installTarget,
+    steps: download.steps,
+    requiresServerSecret: download.requiresServerSecret,
+    downloadUrl,
+    guideUrl: download.guideUrl,
+    contents: (download.files || []).map(([, archivePath]) => archivePath)
+  };
+}
+
+app.get('/api/integrations/downloads', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.json({
+    packages: publicIntegrationDownloads.map(publicIntegrationDownload),
+    distributionGuide: '/support/distribution',
+    note: 'Packages are assembled from the exact files deployed with this server.'
+  });
+});
+
+app.get('/downloads/illicit-mmm-page-embed.html', (req, res) => {
+  const download = publicIntegrationDownloads.find(entry => entry.id === 'mmm-page-embed');
+  if (!download || !fs.existsSync(download.directFile)) return res.status(404).json({ error: 'Download not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
+  res.type('text/html; charset=utf-8');
+  return res.sendFile(download.directFile);
+});
+
+app.get('/downloads/:packageId.zip', (req, res) => {
+  const packageId = String(req.params.packageId || '').replace(/[^a-z0-9_-]/gi, '').toLowerCase();
+  const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
+  if (!download) return res.status(404).json({ error: 'Download not found' });
+  try {
+    const entries = [{ name: 'INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
+    for (const [sourcePath, archivePath] of download.files) {
+      const absolutePath = path.resolve(__dirname, sourcePath);
+      if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+        throw new Error(`Package source is missing: ${sourcePath}`);
+      }
+      entries.push({ name: archivePath, data: fs.readFileSync(absolutePath) });
+    }
+    const archive = createStoredZip(entries);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="illicit-${download.id}.zip"`);
+    res.setHeader('Content-Length', String(archive.length));
+    return res.send(archive);
+  } catch (err) {
+    console.error(`Integration package build failed for ${packageId}:`, err.message || err);
+    return res.status(500).json({ error: 'Could not build this integration package' });
+  }
+});
+
+app.get('/support/distribution', (req, res) => {
+  const guidePath = path.join(__dirname, 'support', 'DISTRIBUTION.md');
+  if (!fs.existsSync(guidePath)) return res.status(404).json({ error: 'Distribution guide not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('text/markdown; charset=utf-8');
+  return res.sendFile(guidePath);
+});
+
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
@@ -19772,7 +20872,7 @@ app.get('/manifest.webmanifest', (req, res) => {
 app.get([
   '/nav', '/navigation', '/arcade', '/games', '/stats', '/profiles',
   '/shop', '/store', '/market', '/loadout', '/inventory',
-  '/wiki', '/auction', '/art', '/furry', '/donate', '/donations', '/faq', '/support', '/info',
+  '/wiki', '/auction', '/art', '/furry', '/donate', '/donations', '/downloads', '/faq', '/support', '/info',
   '/chaster-strike',
   '/wiki/:itemId', '/item/:itemId', '/shop/:itemId', '/market/:itemId', '/auction/:itemId',
   '/id/:username', '/uid/:uid', '/u/:username', '/profile', '/profile/:username', '/profiles/:identifier'

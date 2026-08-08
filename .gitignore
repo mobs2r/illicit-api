@@ -26,3 +26,7 @@ Thumbs.db
 # Local database continuation; forkable schema belongs in support/start-up.sql.
 support/continued-development.local.sql
 support/continued-dev.sql
+
+# Local .NET build output; the reviewed distributable DLL lives one level above bridge/.
+support/integrations/webfishing_lure/gdweave/bridge/bin/
+support/integrations/webfishing_lure/gdweave/bridge/obj/

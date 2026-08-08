@@ -2,6 +2,10 @@
 
 This package is designed for public Thunderstore-style distribution. It must not include `API_SECRET`, `ILLICIT_API_KEY`, or any other server-wide secret.
 
+## Player install
+
+Download the current `WEBFISHING GDWeave` ZIP from `https://illicit.page/?downloads`, then extract its `ResupplyLocker` folder into `<WEBFISHING>/GDWeave/mods/`. Install GDWeave and the Lure dependency first. The packaged DLL and manifest are the reviewed distributable files; the `gdweave/bridge` project is source for maintainers and is not copied into a player's game.
+
 WEBFISHING links through the player's Steam profile automatically. Inside WEBFISHING, the mod asks Steam for a user auth ticket, sends that ticket to Illicit API, and receives a scoped WEBFISHING token if Steam validates the ticket. If that Steam profile is already connected to an Omerta account, the token uses that account. If it has never been seen before, Illicit API creates a Steam-backed Omerta profile on first launch.
 
 The scoped token can only call WEBFISHING routes for that one linked account. It cannot call admin/private API routes, mint arbitrary non-WEBFISHING inventory, read other users, or use the server master secret.
@@ -88,6 +92,8 @@ The legacy `/api/integrations/webfishing/save` routes intentionally return `410 
 ## Files
 
 - `lure/illicit_lure_bridge.gd` - Godot/Lure helper for Steam-authenticated token sync, native save preservation, wallet calls, profile/avatar sync, and server membership checks.
+- `gdweave/IllicitWebfishingBridge.dll` - Reviewed distributable GDWeave bridge used by the on-site ZIP.
 - `gdweave/manifest.json` - GDWeave package metadata.
 - `gdweave/config.example.json` - Optional fork-name config example. Copy to `config.json` in a local install to override the default `resupply.locker` name.
+- `gdweave/bridge` - C# source project. Local `bin` and `obj` output is intentionally ignored and must not be published.
 - `bepinex/IllicitWebfishingBridge.cs` - C# bridge for BepInEx-style runtimes.

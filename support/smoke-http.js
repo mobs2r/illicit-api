@@ -32,6 +32,60 @@ const child = spawn(process.execPath, ['server.js'], {
     PATREON_CLIENT_SECRET: 'smoke-patreon-secret',
     TIKTOK_CLIENT_KEY: 'smoke-tiktok-key',
     TIKTOK_CLIENT_SECRET: 'smoke-tiktok-secret',
+    RIOT_CLIENT_ID: 'smoke-riot-client',
+    RIOT_CLIENT_SECRET: 'smoke-riot-secret',
+    GITLAB_CLIENT_ID: 'smoke-gitlab-client',
+    GITLAB_CLIENT_SECRET: 'smoke-gitlab-secret',
+    DIGITALOCEAN_CLIENT_ID: 'smoke-digitalocean-client',
+    DIGITALOCEAN_CLIENT_SECRET: 'smoke-digitalocean-secret',
+    HEROKU_CLIENT_ID: 'smoke-heroku-client',
+    HEROKU_CLIENT_SECRET: 'smoke-heroku-secret',
+    LINKEDIN_CLIENT_ID: 'smoke-linkedin-client',
+    LINKEDIN_CLIENT_SECRET: 'smoke-linkedin-secret',
+    ENTRA_CLIENT_ID: 'smoke-entra-client',
+    ENTRA_CLIENT_SECRET: 'smoke-entra-secret',
+    SLACK_CLIENT_ID: 'smoke-slack-client',
+    SLACK_CLIENT_SECRET: 'smoke-slack-secret',
+    ATLASSIAN_CLIENT_ID: 'smoke-atlassian-client',
+    ATLASSIAN_CLIENT_SECRET: 'smoke-atlassian-secret',
+    STRIPE_CONNECT_CLIENT_ID: 'smoke-stripe-client',
+    STRIPE_CONNECT_CLIENT_SECRET: 'smoke-stripe-secret',
+    PAYPAL_CLIENT_ID: 'smoke-paypal-client',
+    PAYPAL_CLIENT_SECRET: 'smoke-paypal-secret',
+    COINBASE_CLIENT_ID: 'smoke-coinbase-client',
+    COINBASE_CLIENT_SECRET: 'smoke-coinbase-secret',
+    PINTEREST_CLIENT_ID: 'smoke-pinterest-client',
+    PINTEREST_CLIENT_SECRET: 'smoke-pinterest-secret',
+    LINE_CLIENT_ID: 'smoke-line-client',
+    LINE_CLIENT_SECRET: 'smoke-line-secret',
+    APPLE_CLIENT_ID: 'smoke.apple.service',
+    APPLE_CLIENT_SECRET: 'smoke-apple-signed-jwt',
+    BUNGIE_CLIENT_ID: 'smoke-bungie-client',
+    BUNGIE_CLIENT_SECRET: 'smoke-bungie-secret',
+    EVE_CLIENT_ID: 'smoke-eve-client',
+    EVE_CLIENT_SECRET: 'smoke-eve-secret',
+    HUGGINGFACE_CLIENT_ID: 'smoke-huggingface-client',
+    HUGGINGFACE_CLIENT_SECRET: 'smoke-huggingface-secret',
+    NETLIFY_CLIENT_ID: 'smoke-netlify-client',
+    NETLIFY_CLIENT_SECRET: 'smoke-netlify-secret',
+    LINEAR_CLIENT_ID: 'smoke-linear-client',
+    LINEAR_CLIENT_SECRET: 'smoke-linear-secret',
+    SCHOOL42_CLIENT_ID: 'smoke-school42-client',
+    SCHOOL42_CLIENT_SECRET: 'smoke-school42-secret',
+    NAVER_CLIENT_ID: 'smoke-naver-client',
+    NAVER_CLIENT_SECRET: 'smoke-naver-secret',
+    KAKAO_CLIENT_ID: 'smoke-kakao-client',
+    KAKAO_CLIENT_SECRET: 'smoke-kakao-secret',
+    SALESFORCE_CLIENT_ID: 'smoke-salesforce-client',
+    SALESFORCE_CLIENT_SECRET: 'smoke-salesforce-secret',
+    NOTION_CLIENT_ID: 'smoke-notion-client',
+    NOTION_CLIENT_SECRET: 'smoke-notion-secret',
+    BOX_CLIENT_ID: 'smoke-box-client',
+    BOX_CLIENT_SECRET: 'smoke-box-secret',
+    DROPBOX_CLIENT_ID: 'smoke-dropbox-client',
+    DROPBOX_CLIENT_SECRET: 'smoke-dropbox-secret',
+    ETSY_CLIENT_ID: 'smoke-etsy-client',
+    ETSY_CLIENT_SECRET: 'smoke-etsy-secret',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -90,8 +144,31 @@ async function run() {
     assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
     assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
   }
+  const expandedOAuthProviders = [
+    'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+    'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+    'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+    'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
+  ];
+  for (const provider of expandedOAuthProviders) {
+    assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
+    assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+  }
+  for (const provider of ['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']) {
+    assert(authConfig.providers?.[provider]?.linkOnly === true, `${provider} must stay account-link-only`);
+  }
+  assert(authConfig.providers?.riot?.approvalRequired === true, 'Riot RSO approval requirement is not surfaced');
+  assert(authConfig.providers?.coinbase?.approvalRequired === true, 'Coinbase client approval requirement is not surfaced');
+  for (const provider of ['psn', 'wechat', 'wallet']) {
+    assert(authConfig.providers?.[provider]?.enabled === false, `${provider} must stay disabled until its partner or SDK flow is real`);
+  }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
+
+  const unauthenticatedPlayerSearch = await fetch(`${baseUrl}/api/public/players/search?q=smoke`, {
+    headers: { Origin: 'https://allowed-smoke.example' }
+  });
+  assert([401, 503].includes(unauthenticatedPlayerSearch.status), `Expected recipient search to require authentication or report database readiness, received ${unauthenticatedPlayerSearch.status}`);
 
   const ownOriginLogin = await fetch(`${baseUrl}/api/auth/local`, {
     method: 'POST',
@@ -122,6 +199,43 @@ async function run() {
     assert(integrationMap.get(provider)?.connectProvider === provider, `${provider} catalog entry is not wired to shared OAuth`);
   }
   assert(!JSON.stringify(integrationCatalog).includes('credential_cipher'), 'Integration catalog exposed a credential field');
+
+  const downloadsResponse = await fetch(`${baseUrl}/api/integrations/downloads`);
+  const downloads = await downloadsResponse.json();
+  assert(downloadsResponse.status === 200, `Expected integration downloads 200, received ${downloadsResponse.status}`);
+  const downloadMap = new Map((downloads.packages || []).map(download => [download.id, download]));
+  for (const packageId of ['mmm-page-embed', 'webfishing-gdweave', 'counter-strike-server-kit', 'fivem-redm-altv-server-kit', 'project-zomboid-server-kit', 'minecraft-server-kit', 'generic-http-server-kit']) {
+    assert(downloadMap.has(packageId), `Download manifest omitted ${packageId}`);
+  }
+  const downloadsText = JSON.stringify(downloads);
+  assert(!downloadsText.includes('directFile') && !downloadsText.includes('sourcePath'), 'Download manifest exposed local source paths');
+  assert((downloads.packages || []).every(download => /^\/support\//.test(download.guideUrl || '')), 'Download manifest omitted a public installation guide');
+  assert(downloadMap.get('webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
+  assert(downloadMap.get('counter-strike-server-kit')?.status === 'developer', 'Unverified Counter-Strike kit was advertised as ready');
+
+  const mmmDownload = await fetch(`${baseUrl}${downloadMap.get('mmm-page-embed').downloadUrl}`);
+  assert(mmmDownload.status === 200, `Expected mmm.page embed download 200, received ${mmmDownload.status}`);
+  assert(/attachment; filename="illicit-mmm-page-embed\.html"/i.test(mmmDownload.headers.get('content-disposition') || ''), 'mmm.page embed did not download with a stable filename');
+  assert((await mmmDownload.text()).includes('omerta:route'), 'mmm.page download omitted deep-link forwarding');
+
+  const distributionGuide = await fetch(`${baseUrl}${downloads.distributionGuide}`);
+  assert(distributionGuide.status === 200, `Expected distribution guide 200, received ${distributionGuide.status}`);
+  assert((await distributionGuide.text()).includes('Best publishing destination'), 'Distribution guide omitted publishing destinations');
+
+  for (const download of downloads.packages.filter(candidate => candidate.format === 'zip')) {
+    const response = await fetch(`${baseUrl}${download.downloadUrl}`);
+    const archive = Buffer.from(await response.arrayBuffer());
+    assert(response.status === 200, `Expected ${download.id} package 200, received ${response.status}`);
+    assert(archive.length > 22 && archive.readUInt32LE(0) === 0x04034B50, `${download.id} is not a ZIP archive`);
+    assert(archive.includes(Buffer.from('INSTALL.md')), `${download.id} omitted installation instructions`);
+  }
+
+  const webfishingDownload = await fetch(`${baseUrl}${downloadMap.get('webfishing-gdweave').downloadUrl}`);
+  const webfishingArchive = Buffer.from(await webfishingDownload.arrayBuffer());
+  assert(webfishingDownload.status === 200, `Expected WEBFISHING package 200, received ${webfishingDownload.status}`);
+  assert(webfishingArchive.readUInt32LE(0) === 0x04034B50, 'WEBFISHING package is not a ZIP archive');
+  assert(webfishingArchive.includes(Buffer.from('ResupplyLocker/IllicitWebfishingBridge.dll')), 'WEBFISHING ZIP omitted the canonical DLL path');
+  assert(webfishingArchive.includes(Buffer.from('INSTALL.md')), 'WEBFISHING ZIP omitted installation instructions');
 
   const adultProofPreflight = await fetch(`${baseUrl}/api/chat/history`, {
     method: 'OPTIONS',
@@ -201,7 +315,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration catalog, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

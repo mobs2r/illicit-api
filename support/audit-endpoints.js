@@ -10,6 +10,10 @@ const packagePath = path.join(root, 'package.json');
 const server = fs.readFileSync(serverPath, 'utf8');
 const index = fs.readFileSync(indexPath, 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
+const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
+const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
+const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
@@ -193,9 +197,102 @@ for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 't
     fail(`${provider} OAuth is not fully registered across server routes and browser metadata`);
   }
 }
+const expandedOAuthProviders = [
+  'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
+  'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
+];
+const expandedOAuthRouteBlock = sourceBlock('for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS)', "app.get('/api/me'");
+for (const provider of expandedOAuthProviders) {
+  if (!server.includes(`'${provider}'`)
+      || !server.includes(`${provider}: {`)
+      || !index.includes(`${provider}: { name:`)
+      || !browserAuthUrlBlock.includes(`'${provider}'`)) {
+    fail(`${provider} OAuth is not fully registered across server and browser metadata`);
+  }
+}
+for (const marker of ['beginDirectOAuth(req, res, provider)', 'completeDirectOAuth(req, res, provider)']) {
+  if (!expandedOAuthRouteBlock.includes(marker)) fail(`Expanded OAuth route loop is missing: ${marker}`);
+}
+for (const marker of [
+  'const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([',
+  "'linear', 'notion', 'dropbox', 'etsy'",
+  'profileFromToken: verifyAppleIdentityToken',
+  'crypto.createPublicKey',
+  "tokenRequestJson: true",
+  "provider: 'walletconnect'"
+]) {
+  if (!server.includes(marker)) fail(`Expanded OAuth safety marker is missing: ${marker}`);
+}
+for (const marker of [
+  'profileFromToken: eveProfileFromToken',
+  'profileFromToken: linearProfileFromToken',
+  'profileFromToken: notionProfileFromToken',
+  'profileFromToken: dropboxProfileFromToken',
+  "omitTokenClientSecret: true",
+  "authParams: { owner: 'user' }",
+  "userInfoHeaders: config => ({ 'x-api-key':"
+]) {
+  if (!server.includes(marker)) fail(`Expanded OAuth provider-specific behavior is missing: ${marker}`);
+}
+if (!index.includes("const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase']")) {
+  fail('Finance providers must remain in the account-link UI instead of primary sign-in');
+}
 if (!server.includes("authorizationClientIdParam: 'client_key'")
     || !server.includes("tokenClientIdParam: 'client_key'")) {
   fail('TikTok OAuth must use client_key for both authorization and token exchange');
+}
+
+const recipientSearchBlock = sourceBlock("app.get('/api/public/players/search'", "app.get('/api/public/leaderboard'");
+for (const marker of [
+  'requireUser',
+  'lower(username)',
+  'uid = $2::bigint',
+  'LIMIT 8',
+  'steam_id <> $1'
+]) {
+  if (!recipientSearchBlock.includes(marker)) fail(`Coin-recipient search is missing: ${marker}`);
+}
+const coinTransferBlock = sourceBlock("app.post('/api/game/send'", "app.get('/api/game/daily-spin'");
+for (const marker of [
+  'recipientUid',
+  'resolvePublicPlayerIdByUid',
+  'resolvePublicPlayerIdByUsername',
+  'deleted_at IS NULL FOR UPDATE',
+  'recipient: {'
+]) {
+  if (!coinTransferBlock.includes(marker)) fail(`UID-aware coin transfer is missing: ${marker}`);
+}
+for (const marker of [
+  'role="combobox"',
+  'sendRecipientSuggestions',
+  'sendRecipientSelection.uid',
+  'Choose a player from the username and UID matches.'
+]) {
+  if (!index.includes(marker)) fail(`Coin-recipient picker is missing: ${marker}`);
+}
+
+const chaoticSanitizerBlock = sourceBlock('const CHAOTIC_PROFILE_WIDGET_PROVIDERS', 'async function applyInactivityTaxWithoutBlockingAuth');
+if (/\bfetch\s*\(/.test(chaoticSanitizerBlock) || /cron/i.test(chaoticSanitizerBlock)) {
+  fail('Chaotic profile integrations must not scrape or schedule work on the server');
+}
+for (const marker of [
+  'chaotic_integrations jsonb',
+  'sanitizeChaoticIntegrations(player.chaotic_integrations)',
+  'const CHAOTIC_PROFILE_WIDGETS',
+  'const CHAOTIC_FETCH_HOSTS',
+  'https://api.allorigins.win/raw?url=',
+  'hydrateChaoticProfileWidgets(panel'
+]) {
+  if (!server.includes(marker) && !index.includes(marker) && !startupSql.includes(marker)) {
+    fail(`Client-side profile widget marker is missing: ${marker}`);
+  }
+}
+if (!index.includes('overflow: visible;')
+    || !index.includes('function poolTrayTurnIndicatorHtml(owner)')
+    || index.includes('class="pool-tray-label"')) {
+  fail('Pool table edges or visual-only turn indicators regressed');
 }
 if (!/app\.post\('\/api\/auth\/link-ticket', requireUser/.test(server) || !/consumeAuthLinkTicket/.test(server)) {
   fail('OAuth account linking must issue and consume authenticated one-time tickets');
@@ -345,7 +442,8 @@ for (const marker of [
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
 }
 const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
-if (!/data-mini-tab="poolPanel">Pool<\/button>[\s\S]*data-mini-tab="typingPanel">Typing<\/button>[\s\S]*data-mini-tab="pachinkoPanel">Pachinko<\/button>/.test(arcadeTabsBlock)) {
+const arcadeTabOrder = ['poolPanel', 'typingPanel', 'pachinkoPanel'].map(panelId => arcadeTabsBlock.indexOf(`data-mini-tab="${panelId}"`));
+if (arcadeTabOrder.some(indexValue => indexValue < 0) || !(arcadeTabOrder[0] < arcadeTabOrder[1] && arcadeTabOrder[1] < arcadeTabOrder[2])) {
   fail('Arcade tabs must begin Pool, Typing, Pachinko');
 }
 for (const marker of [
@@ -695,6 +793,22 @@ for (const [name, source] of [['server', server], ['front end', index], ['README
   if (/\btournaments?\b/i.test(source)) fail(`Removed tournament feature is still advertised or initialized in the ${name}`);
 }
 
+const restrictedReadmeTerms = /18\+|NSFW|adult-session|Chaster|Lovense|PiShock|e621|keyholder|wearer|Locked Launch|chasterstrike/i;
+if (restrictedReadmeTerms.test(readme)) {
+  fail('The public README contains restricted integration details that belong in READEM.md');
+}
+for (const marker of [
+  '/api/me/adult-session',
+  '/api/locked-launch/status',
+  '/api/chasterstrike/dashboard',
+  'CHASTER_CLIENT_ID',
+  'CS2_DEMO_RESOLVER_URL',
+  'chasterstrike_demo_logs',
+  'Apply Consequence'
+]) {
+  if (!restrictedReadme.includes(marker)) fail(`READEM.md is missing restricted integration documentation: ${marker}`);
+}
+
 const loggedCatchCount = Math.max(0, (server.match(/logEndpointError\(req,/g) || []).length - 1);
 if (loggedCatchCount < 71) {
   fail(`Structured endpoint logging covers only ${loggedCatchCount} catches; expected at least 71`);
@@ -730,6 +844,51 @@ for (const marker of [
 }
 if (!startupSql.includes('CREATE TABLE IF NOT EXISTS user_presence')) {
   fail('Bootstrap SQL is missing user_presence');
+}
+for (const marker of ['game_icon_url', 'game_started_at', 'game_earnings_enabled']) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Game presence schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+for (const marker of [
+  "gameId === 'webfishing_lure' ? 'webfishing' : gameId",
+  "normalized === 'webfishing' ? 'webfishing_lure' : normalized",
+  'data-game-presence-started',
+  'profile-presence-session',
+  'mini-tab-icon'
+]) {
+  if (!index.includes(marker)) fail(`Game presence UI or route compatibility is missing: ${marker}`);
+}
+for (const marker of [
+  "app.get('/api/integrations/downloads'",
+  "app.get('/downloads/illicit-mmm-page-embed.html'",
+  "app.get('/downloads/:packageId.zip'",
+  "app.get('/support/distribution'",
+  'function createStoredZip(entries)',
+  "id: 'webfishing-gdweave'",
+  "id: 'generic-http-server-kit'"
+]) {
+  if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
+}
+for (const marker of ['id="downloadsDirectoryLink"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
+  if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
+}
+for (const marker of [
+  "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
+  '? window.location.origin',
+  "!/\\.mmm\\.page$/i.test(window.location.hostname)"
+]) {
+  if (!index.includes(marker)) fail(`Front-end API origin portability is missing: ${marker}`);
+}
+for (const marker of ['mmm.page embed', 'WEBFISHING GDWeave', 'Project Zomboid', 'GitHub Release']) {
+  if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
+}
+if (/deletes? local save/i.test(integrationReadme)) fail('WEBFISHING integration docs still claim that native saves are deleted');
+for (const marker of [
+  'support/integrations/webfishing_lure/gdweave/bridge/bin/',
+  'support/integrations/webfishing_lure/gdweave/bridge/obj/'
+]) {
+  if (!gitignore.includes(marker)) fail(`Local WEBFISHING build output is not ignored: ${marker}`);
 }
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS external_api_connections',
