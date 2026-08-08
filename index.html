@@ -4466,7 +4466,7 @@
       height: 100%;
       background: rgba(0, 0, 0, 0.86);
       backdrop-filter: blur(6px);
-      z-index: 20000;
+      z-index: 32000;
       align-items: center;
       justify-content: center;
     }
@@ -11312,16 +11312,22 @@
     /* The mascot is a compact help affordance, never a content obstruction. */
     .directory-widget .omerta-assistant {
       bottom: 3px;
-      display: block;
+      display: grid;
+      justify-items: end;
       max-width: none;
       pointer-events: none;
       right: 76px;
       width: 44px;
-      z-index: 5;
+      z-index: 0;
     }
 
     .directory-widget .assistant-teaser {
       display: none !important;
+    }
+
+    .directory-widget .omerta-assistant:not(.open):not(.cramped):hover .assistant-teaser,
+    .directory-widget .omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser {
+      display: block !important;
     }
 
     .directory-widget .assistant-bubble-btn {
@@ -16998,8 +17004,8 @@
     function enhanceSettingsSections() {
       document.querySelectorAll('#settingsModal .settings-section').forEach((section, index) => {
         section.classList.toggle('signed-out-hidden', !currentUser && section.hasAttribute('data-account-required'));
-        section.classList.add('collapsed');
         if (section.dataset.collapsibleBound) return;
+        section.classList.add('collapsed');
         section.dataset.collapsibleBound = '1';
         const title = section.querySelector(':scope > .settings-section-title');
         if (!title) return;
@@ -17011,7 +17017,9 @@
         title.setAttribute('tabindex', '0');
         const toggle = () => {
           section.classList.toggle('collapsed');
+          title.setAttribute('aria-expanded', String(!section.classList.contains('collapsed')));
         };
+        title.setAttribute('aria-expanded', 'false');
         title.addEventListener('click', toggle);
         title.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
