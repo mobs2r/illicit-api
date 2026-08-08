@@ -19878,6 +19878,318 @@ function sendCustom404(res) {
 </html>`);
 }
 
+const publicIntegrationDownloads = [
+  {
+    id: 'mmm-page-embed',
+    title: 'mmm.page Embed',
+    game: 'illicit.page',
+    summary: 'The responsive iframe shell that forwards illicit.page routes and completes OAuth without replacing the mmm.page canvas.',
+    status: 'ready',
+    format: 'html',
+    installTarget: 'mmm.page editor → Code Embed',
+    steps: [
+      'Open the published illicit.page project in mmm.page.',
+      'Replace the entire existing Code Embed with this downloaded HTML fragment.',
+      'Publish the mmm.page project, then verify ?art, ?arcade, and ?id=1.'
+    ],
+    directFile: path.join(__dirname, 'support', 'mmm-page-embed.html'),
+    downloadFileName: 'illicit-mmm-page-embed.html',
+    guideUrl: '/support/distribution',
+    requiresServerSecret: false
+  },
+  {
+    id: 'webfishing-gdweave',
+    title: 'WEBFISHING GDWeave',
+    game: 'WEBFISHING',
+    summary: 'Public client package with the reviewed bridge DLL, manifest, and optional fork configuration. Native saves remain untouched.',
+    status: 'ready',
+    format: 'zip',
+    installTarget: '<WEBFISHING>/GDWeave/mods/ResupplyLocker/',
+    steps: [
+      'Install GDWeave and its Lure dependency for WEBFISHING.',
+      'Extract the ResupplyLocker folder from this ZIP into GDWeave/mods.',
+      'Start WEBFISHING through Steam and sign in with the same Steam account used on illicit.page.'
+    ],
+    guideUrl: '/support/integrations/webfishing_lure',
+    requiresServerSecret: false,
+    files: [
+      ['support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll', 'ResupplyLocker/IllicitWebfishingBridge.dll'],
+      ['support/integrations/webfishing_lure/gdweave/manifest.json', 'ResupplyLocker/manifest.json'],
+      ['support/integrations/webfishing_lure/gdweave/config.example.json', 'ResupplyLocker/config.example.json'],
+      ['support/integrations/webfishing_lure/README.md', 'README.md']
+    ]
+  },
+  {
+    id: 'counter-strike-server-kit',
+    title: 'Counter-Strike Server Kit',
+    game: 'Counter-Strike',
+    summary: 'SourceMod, CounterStrikeSharp, and trusted Node HTTP adapters for community servers. Choose one framework and compile it server-side.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your trusted Counter-Strike server plugin or bridge directory',
+    steps: [
+      'Choose SourceMod for CS:S/legacy CS:GO, CounterStrikeSharp for CS2, or the Node bridge for a custom server stack.',
+      'Compile or configure only the selected adapter.',
+      'Keep API_SECRET in server configuration and verify rewards on a private test server.'
+    ],
+    guideUrl: '/support/integrations/counter_strike',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/counter_strike/README.md', 'README.md'],
+      ['support/integrations/counter_strike/sourcemod/scripting/illicit_economy.sp', 'sourcemod/scripting/illicit_economy.sp'],
+      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrike.cs', 'counterstrikesharp/IllicitCounterStrike.cs'],
+      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrikeSharp.csproj', 'counterstrikesharp/IllicitCounterStrikeSharp.csproj'],
+      ['support/integrations/counter_strike/http_bridge/illicit-counterstrike-bridge.js', 'http_bridge/illicit-counterstrike-bridge.js']
+    ]
+  },
+  {
+    id: 'fivem-redm-altv-server-kit',
+    title: 'FiveM / RedM / alt:V Kit',
+    game: 'GTA V + Red Dead Redemption 2',
+    summary: 'Server resources for FXServer and alt:V with optional ESX, QBCore, and VORP-style wallet mirroring.',
+    status: 'test',
+    format: 'zip',
+    installTarget: 'Server resources/illicit_economy/',
+    steps: [
+      'Extract the adapter matching FXServer or alt:V into the server resources directory.',
+      'Set the API URL and secret in server configuration, never in client files.',
+      'Enable illicit_economy and test add, deduct, and sync events with a private account.'
+    ],
+    guideUrl: '/support/integrations/fivem_redm_altv',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/fivem_redm_altv/README.md', 'README.md'],
+      ['support/integrations/fivem_redm_altv/fxserver/fxmanifest.lua', 'fxserver/illicit_economy/fxmanifest.lua'],
+      ['support/integrations/fivem_redm_altv/fxserver/server.lua', 'fxserver/illicit_economy/server.lua'],
+      ['support/integrations/fivem_redm_altv/altv/resource.toml', 'altv/illicit_economy/resource.toml'],
+      ['support/integrations/fivem_redm_altv/altv/server.js', 'altv/illicit_economy/server.js']
+    ]
+  },
+  {
+    id: 'project-zomboid-server-kit',
+    title: 'Project Zomboid Server Kit',
+    game: 'Project Zomboid',
+    summary: 'Workshop-shaped Lua server mod for survival milestones, rare loot, factions, challenges, and wallet reads.',
+    status: 'test',
+    format: 'zip',
+    installTarget: '<server>/Zomboid/mods/IllicitEconomy/',
+    steps: [
+      'Extract IllicitEconomy into the server Zomboid/mods directory.',
+      'Set the API URL and secret inside trusted server configuration.',
+      'Enable the mod and wire its helpers to the server events you intend to reward.'
+    ],
+    guideUrl: '/support/integrations/project_zomboid',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/project_zomboid/README.md', 'README.md'],
+      ['support/integrations/project_zomboid/mod.info', 'IllicitEconomy/mod.info'],
+      ['support/integrations/project_zomboid/workshop.txt', 'workshop.txt'],
+      ['support/integrations/project_zomboid/media/lua/server/IllicitZomboid.lua', 'IllicitEconomy/media/lua/server/IllicitZomboid.lua']
+    ]
+  },
+  {
+    id: 'minecraft-server-kit',
+    title: 'Minecraft Server Kit',
+    game: 'Minecraft',
+    summary: 'Paper/Vault source project plus Fabric/Forge and Bedrock server-side helpers. Compilation is required before installation.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your Paper plugins or trusted server-mod project',
+    steps: [
+      'Choose Paper/Vault, Fabric/Forge, or the Bedrock proxy helper.',
+      'Build the selected server-side adapter with your target server API versions.',
+      'Store API_SECRET only in server configuration and test wallet mirroring before enabling rewards.'
+    ],
+    guideUrl: '/support/integrations/minecraft',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/minecraft/README.md', 'README.md'],
+      ['support/integrations/minecraft/paper/pom.xml', 'paper/pom.xml'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java', 'paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java', 'paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java'],
+      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java', 'paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java'],
+      ['support/integrations/minecraft/paper/src/main/resources/config.yml', 'paper/src/main/resources/config.yml'],
+      ['support/integrations/minecraft/paper/src/main/resources/plugin.yml', 'paper/src/main/resources/plugin.yml'],
+      ['support/integrations/minecraft/fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java', 'fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java'],
+      ['support/integrations/minecraft/bedrock_proxy/bridge.js', 'bedrock_proxy/bridge.js']
+    ]
+  },
+  {
+    id: 'generic-http-server-kit',
+    title: 'Generic HTTP Server Kit',
+    game: 'Any server runtime',
+    summary: 'Small Lua and Node helpers for trusted servers that can make HTTPS requests.',
+    status: 'developer',
+    format: 'zip',
+    installTarget: 'Your trusted server-side script directory',
+    steps: [
+      'Copy the Lua or Node helper into the server runtime.',
+      'Load API URL and API_SECRET from server configuration or environment variables.',
+      'Map trusted game events to normalized add, deduct, balance, and inventory calls.'
+    ],
+    guideUrl: '/support/integrations/generic_http',
+    requiresServerSecret: true,
+    files: [
+      ['support/integrations/generic_http/README.md', 'README.md'],
+      ['support/integrations/generic_http/lua/illicit_api.lua', 'lua/illicit_api.lua'],
+      ['support/integrations/generic_http/node/illicit-api-client.js', 'node/illicit-api-client.js']
+    ]
+  }
+];
+
+const zipCrcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = (value >>> 1) ^ ((value & 1) ? 0xEDB88320 : 0);
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function zipCrc32(buffer) {
+  let crc = 0xFFFFFFFF;
+  for (const byte of buffer) crc = (crc >>> 8) ^ zipCrcTable[(crc ^ byte) & 0xFF];
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function createStoredZip(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let localOffset = 0;
+  const dosTime = 0;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  for (const entry of entries) {
+    const name = Buffer.from(String(entry.name || '').replace(/\\/g, '/'), 'utf8');
+    const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data || '');
+    const crc = zipCrc32(data);
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034B50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(0, 8);
+    localHeader.writeUInt16LE(dosTime, 10);
+    localHeader.writeUInt16LE(dosDate, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(data.length, 18);
+    localHeader.writeUInt32LE(data.length, 22);
+    localHeader.writeUInt16LE(name.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    localParts.push(localHeader, name, data);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014B50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(0, 10);
+    centralHeader.writeUInt16LE(dosTime, 12);
+    centralHeader.writeUInt16LE(dosDate, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(data.length, 20);
+    centralHeader.writeUInt32LE(data.length, 24);
+    centralHeader.writeUInt16LE(name.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(localOffset, 42);
+    centralParts.push(centralHeader, name);
+    localOffset += localHeader.length + name.length + data.length;
+  }
+  const centralDirectory = Buffer.concat(centralParts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054B50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(localOffset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, centralDirectory, end]);
+}
+
+function integrationInstallReadme(download) {
+  const steps = download.steps.map((step, index) => `${index + 1}. ${step}`).join('\n');
+  const security = download.requiresServerSecret
+    ? 'This is a trusted server-side kit. Never place API_SECRET in a browser, client mod, public resource, screenshot, or source commit.'
+    : 'This public client package does not contain API_SECRET or any Railway/OAuth secret.';
+  return `# ${download.title}\n\n${download.summary}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}\n\n## Security\n\n${security}\n\n## Current status\n\n${download.status === 'ready' ? 'Packaged for direct installation.' : 'Starter integration: validate it on a private test server before public use.'}\n`;
+}
+
+function publicIntegrationDownload(download) {
+  const downloadUrl = download.format === 'html'
+    ? `/downloads/${download.downloadFileName}`
+    : `/downloads/${download.id}.zip`;
+  return {
+    id: download.id,
+    title: download.title,
+    game: download.game,
+    summary: download.summary,
+    status: download.status,
+    format: download.format,
+    installTarget: download.installTarget,
+    steps: download.steps,
+    requiresServerSecret: download.requiresServerSecret,
+    downloadUrl,
+    guideUrl: download.guideUrl,
+    contents: (download.files || []).map(([, archivePath]) => archivePath)
+  };
+}
+
+app.get('/api/integrations/downloads', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.json({
+    packages: publicIntegrationDownloads.map(publicIntegrationDownload),
+    distributionGuide: '/support/distribution',
+    note: 'Packages are assembled from the exact files deployed with this server.'
+  });
+});
+
+app.get('/downloads/illicit-mmm-page-embed.html', (req, res) => {
+  const download = publicIntegrationDownloads.find(entry => entry.id === 'mmm-page-embed');
+  if (!download || !fs.existsSync(download.directFile)) return res.status(404).json({ error: 'Download not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
+  res.type('text/html; charset=utf-8');
+  return res.sendFile(download.directFile);
+});
+
+app.get('/downloads/:packageId.zip', (req, res) => {
+  const packageId = String(req.params.packageId || '').replace(/[^a-z0-9_-]/gi, '').toLowerCase();
+  const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
+  if (!download) return res.status(404).json({ error: 'Download not found' });
+  try {
+    const entries = [{ name: 'INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
+    for (const [sourcePath, archivePath] of download.files) {
+      const absolutePath = path.resolve(__dirname, sourcePath);
+      if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+        throw new Error(`Package source is missing: ${sourcePath}`);
+      }
+      entries.push({ name: archivePath, data: fs.readFileSync(absolutePath) });
+    }
+    const archive = createStoredZip(entries);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="illicit-${download.id}.zip"`);
+    res.setHeader('Content-Length', String(archive.length));
+    return res.send(archive);
+  } catch (err) {
+    console.error(`Integration package build failed for ${packageId}:`, err.message || err);
+    return res.status(500).json({ error: 'Could not build this integration package' });
+  }
+});
+
+app.get('/support/distribution', (req, res) => {
+  const guidePath = path.join(__dirname, 'support', 'DISTRIBUTION.md');
+  if (!fs.existsSync(guidePath)) return res.status(404).json({ error: 'Distribution guide not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('text/markdown; charset=utf-8');
+  return res.sendFile(guidePath);
+});
+
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
@@ -19887,7 +20199,7 @@ app.get('/manifest.webmanifest', (req, res) => {
 app.get([
   '/nav', '/navigation', '/arcade', '/games', '/stats', '/profiles',
   '/shop', '/store', '/market', '/loadout', '/inventory',
-  '/wiki', '/auction', '/art', '/furry', '/donate', '/donations', '/faq', '/support', '/info',
+  '/wiki', '/auction', '/art', '/furry', '/donate', '/donations', '/downloads', '/faq', '/support', '/info',
   '/chaster-strike',
   '/wiki/:itemId', '/item/:itemId', '/shop/:itemId', '/market/:itemId', '/auction/:itemId',
   '/id/:username', '/uid/:uid', '/u/:username', '/profile', '/profile/:username', '/profiles/:identifier'

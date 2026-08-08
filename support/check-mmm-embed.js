@@ -56,6 +56,7 @@ for (const route of [
   ['https://illicit.page/?arcade', 'arcade', ''],
   ['https://illicit.page/?music', 'music', ''],
   ['https://illicit.page/?shop', 'shop', ''],
+  ['https://illicit.page/?downloads', 'downloads', ''],
 ]) {
   const [outerHref, key, value] = route;
   const forwarded = new URL(runEmbedRoute(outerHref).frame.src);

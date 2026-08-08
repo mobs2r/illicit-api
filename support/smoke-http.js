@@ -123,6 +123,43 @@ async function run() {
   }
   assert(!JSON.stringify(integrationCatalog).includes('credential_cipher'), 'Integration catalog exposed a credential field');
 
+  const downloadsResponse = await fetch(`${baseUrl}/api/integrations/downloads`);
+  const downloads = await downloadsResponse.json();
+  assert(downloadsResponse.status === 200, `Expected integration downloads 200, received ${downloadsResponse.status}`);
+  const downloadMap = new Map((downloads.packages || []).map(download => [download.id, download]));
+  for (const packageId of ['mmm-page-embed', 'webfishing-gdweave', 'counter-strike-server-kit', 'fivem-redm-altv-server-kit', 'project-zomboid-server-kit', 'minecraft-server-kit', 'generic-http-server-kit']) {
+    assert(downloadMap.has(packageId), `Download manifest omitted ${packageId}`);
+  }
+  const downloadsText = JSON.stringify(downloads);
+  assert(!downloadsText.includes('directFile') && !downloadsText.includes('sourcePath'), 'Download manifest exposed local source paths');
+  assert((downloads.packages || []).every(download => /^\/support\//.test(download.guideUrl || '')), 'Download manifest omitted a public installation guide');
+  assert(downloadMap.get('webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
+  assert(downloadMap.get('counter-strike-server-kit')?.status === 'developer', 'Unverified Counter-Strike kit was advertised as ready');
+
+  const mmmDownload = await fetch(`${baseUrl}${downloadMap.get('mmm-page-embed').downloadUrl}`);
+  assert(mmmDownload.status === 200, `Expected mmm.page embed download 200, received ${mmmDownload.status}`);
+  assert(/attachment; filename="illicit-mmm-page-embed\.html"/i.test(mmmDownload.headers.get('content-disposition') || ''), 'mmm.page embed did not download with a stable filename');
+  assert((await mmmDownload.text()).includes('omerta:route'), 'mmm.page download omitted deep-link forwarding');
+
+  const distributionGuide = await fetch(`${baseUrl}${downloads.distributionGuide}`);
+  assert(distributionGuide.status === 200, `Expected distribution guide 200, received ${distributionGuide.status}`);
+  assert((await distributionGuide.text()).includes('Best publishing destination'), 'Distribution guide omitted publishing destinations');
+
+  for (const download of downloads.packages.filter(candidate => candidate.format === 'zip')) {
+    const response = await fetch(`${baseUrl}${download.downloadUrl}`);
+    const archive = Buffer.from(await response.arrayBuffer());
+    assert(response.status === 200, `Expected ${download.id} package 200, received ${response.status}`);
+    assert(archive.length > 22 && archive.readUInt32LE(0) === 0x04034B50, `${download.id} is not a ZIP archive`);
+    assert(archive.includes(Buffer.from('INSTALL.md')), `${download.id} omitted installation instructions`);
+  }
+
+  const webfishingDownload = await fetch(`${baseUrl}${downloadMap.get('webfishing-gdweave').downloadUrl}`);
+  const webfishingArchive = Buffer.from(await webfishingDownload.arrayBuffer());
+  assert(webfishingDownload.status === 200, `Expected WEBFISHING package 200, received ${webfishingDownload.status}`);
+  assert(webfishingArchive.readUInt32LE(0) === 0x04034B50, 'WEBFISHING package is not a ZIP archive');
+  assert(webfishingArchive.includes(Buffer.from('ResupplyLocker/IllicitWebfishingBridge.dll')), 'WEBFISHING ZIP omitted the canonical DLL path');
+  assert(webfishingArchive.includes(Buffer.from('INSTALL.md')), 'WEBFISHING ZIP omitted installation instructions');
+
   const adultProofPreflight = await fetch(`${baseUrl}/api/chat/history`, {
     method: 'OPTIONS',
     headers: {
@@ -201,7 +238,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration catalog, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

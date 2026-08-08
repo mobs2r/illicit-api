@@ -3027,6 +3027,67 @@
       padding: 12px;
     }
 
+    .downloads-shell { display: grid; gap: 12px; padding: 12px; }
+
+    .downloads-intro {
+      background: linear-gradient(145deg, #211515, #0C0B0B);
+      border: 1px solid #642424;
+      border-radius: 9px;
+      display: grid;
+      gap: 5px;
+      padding: 11px 12px;
+    }
+
+    .downloads-intro strong { color: #FFF; font-size: 13px; }
+    .downloads-intro span { color: #BEA7A7; font-size: 10px; line-height: 1.45; }
+    .download-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+    .download-card {
+      background: #0D0D0D;
+      border: 1px solid #542020;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      padding: 10px;
+    }
+
+    .download-card-head { align-items: start; display: flex; gap: 8px; justify-content: space-between; }
+    .download-card-title { color: #FFF; font-size: 11px; font-weight: 800; }
+    .download-card-game { color: #BF8C8C; display: block; font-size: 8px; margin-top: 2px; }
+    .download-card-summary { color: #B7AAAA; font-size: 9px; line-height: 1.45; }
+    .download-target { color: #E9C1C1; font-size: 9px; overflow-wrap: anywhere; }
+
+    .download-status {
+      border: 1px solid #695525;
+      border-radius: 999px;
+      color: #E8C86A;
+      flex: 0 0 auto;
+      font-size: 7px;
+      font-weight: 900;
+      padding: 3px 6px;
+      text-transform: uppercase;
+    }
+
+    .download-status.ready { border-color: #28683A; color: #7DDE95; }
+    .download-status.developer { border-color: #4C4C4C; color: #AAA; }
+    .download-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .download-actions a { font-size: 9px; padding: 5px 9px; }
+
+    .download-steps { color: #AFA0A0; font-size: 9px; }
+    .download-steps summary { color: #E6A599; cursor: pointer; font-weight: 700; }
+    .download-steps ol { display: grid; gap: 4px; line-height: 1.4; margin: 7px 0 0; padding-left: 19px; }
+
+    .download-empty {
+      border: 1px dashed #542020;
+      color: #A88;
+      font-size: 10px;
+      grid-column: 1 / -1;
+      padding: 18px;
+      text-align: center;
+    }
+
     .ai-opinion-box {
       background: #131110;
       border: 1px solid #7A2318;
@@ -13233,6 +13294,13 @@
                 </div>
                 <div class="item-hover-url">https://illicit.page/</div>
               </a>
+              <a href="/?downloads" class="section-item" id="downloadsDirectoryLink">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">Integration Downloads</span></div>
+                  <span class="item-status">Install</span>
+                </div>
+                <div class="item-hover-url">/?downloads</div>
+              </a>
               <a href="https://crab.quest/" class="section-item" target="_blank">
                 <div class="item-content">
                   <div class="item-left"><span class="item-name">crab.quest</span></div>
@@ -15750,6 +15818,18 @@
           </div>
         </div>
 
+        <div id="downloadsView" style="display: none;">
+          <div class="downloads-shell">
+            <div class="downloads-intro">
+              <strong>Install Resupply Locker integrations</strong>
+              <span>Every download is assembled from the same files running on this deployment. Public client packages contain no server secret. Server kits must keep their API key in trusted server configuration.</span>
+            </div>
+            <div class="download-grid" id="integrationDownloadGrid">
+              <div class="download-empty">Loading current packages…</div>
+            </div>
+          </div>
+        </div>
+
         <div id="infoView" style="display: none;">
           <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
             <aside class="legal-nav">
@@ -16351,7 +16431,10 @@
     // ============================================================================
     // STEAM LOGIN FUNCTIONALITY (updated for avatar)
     // ============================================================================
-    const API_BASE = 'https://illicit.up.railway.app';
+    const CANONICAL_API_BASE = 'https://illicit.up.railway.app';
+    const API_BASE = /^https?:$/.test(window.location.protocol) && !/\.mmm\.page$/i.test(window.location.hostname)
+      ? window.location.origin
+      : CANONICAL_API_BASE;
     function makeSafeStorage(name) {
       try {
         const storage = window[name];
@@ -16703,7 +16786,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'info']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -31148,6 +31231,7 @@
       auction: 'market',
       furry: 'art',
       donations: 'donate',
+      downloads: 'downloads',
       info: 'legal'
     };
 
@@ -31173,6 +31257,44 @@
           window.parent.postMessage({ type: 'omerta:route', path: next }, '*');
         }
       } catch (e) {}
+    }
+
+    let integrationDownloadsLoaded = false;
+
+    async function loadIntegrationDownloads(force = false) {
+      const root = document.getElementById('integrationDownloadGrid');
+      if (!root || (integrationDownloadsLoaded && !force)) return;
+      root.innerHTML = '<div class="download-empty">Loading current packages…</div>';
+      try {
+        const response = await fetch(`${API_BASE}/api/integrations/downloads`, { credentials: 'omit' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !Array.isArray(data.packages)) throw new Error(data.error || 'Download directory is unavailable');
+        root.innerHTML = data.packages.map(download => {
+          const statusLabel = download.status === 'ready' ? 'Ready' : download.status === 'test' ? 'Test build' : 'Developer kit';
+          const formatLabel = download.format === 'html' ? 'Download HTML' : 'Download ZIP';
+          const downloadUrl = `${API_BASE}${download.downloadUrl}`;
+          const guideUrl = `${API_BASE}${download.guideUrl}`;
+          const steps = Array.isArray(download.steps)
+            ? `<ol>${download.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
+            : '';
+          return `<article class="download-card">
+            <div class="download-card-head">
+              <div><span class="download-card-title">${escapeHtml(download.title)}</span><span class="download-card-game">${escapeHtml(download.game)}</span></div>
+              <span class="download-status ${escapeHtml(download.status)}">${escapeHtml(statusLabel)}</span>
+            </div>
+            <div class="download-card-summary">${escapeHtml(download.summary)}</div>
+            <div class="download-target"><strong>Install to:</strong> ${escapeHtml(download.installTarget)}</div>
+            <details class="download-steps"><summary>Installation steps</summary>${steps}</details>
+            <div class="download-actions">
+              <a class="omerta-btn primary" href="${escapeHtml(downloadUrl)}" download>${escapeHtml(formatLabel)}</a>
+              <a class="omerta-btn" href="${escapeHtml(guideUrl)}" target="_blank" rel="noopener noreferrer">Guide</a>
+            </div>
+          </article>`;
+        }).join('') || '<div class="download-empty">No public packages are available in this deployment.</div>';
+        integrationDownloadsLoaded = true;
+      } catch (err) {
+        root.innerHTML = `<div class="download-empty">${escapeHtml(err.message || 'Download directory is unavailable.')}</div>`;
+      }
     }
 
     function updateCleanRouteForTab(tabName) {
@@ -31213,6 +31335,7 @@
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
       document.getElementById('donationsView').style.display = 'none';
+      document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
       document.getElementById('gameDetailContent').style.display = 'none';
@@ -31240,6 +31363,7 @@
         wiki: '📚',
         auction: '🏷️',
         donations: '$',
+        downloads: '⇩',
         info: '📋',
         profile: '👤'
       };
@@ -31254,6 +31378,7 @@
         wiki: 'Item Wiki',
         auction: 'Market',
         donations: 'Donations',
+        downloads: 'Downloads',
         info: 'Legal',
         profile: 'Profile'
       }[tabName];
@@ -31287,6 +31412,7 @@
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
       if (tabName === 'donations') renderDonationPreviews();
+      if (tabName === 'downloads') loadIntegrationDownloads();
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
       resetWidgetScroll();
       restoreScroll();
@@ -31302,6 +31428,10 @@
     safeOn('tabWiki', 'click', () => switchTab('wiki'));
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
+    safeOn('downloadsDirectoryLink', 'click', event => {
+      event.preventDefault();
+      switchTab('downloads');
+    });
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
@@ -31433,6 +31563,7 @@
         tags: ['FPS'],
         releaseDate: '2004-11-01',
         steamId: '240',
+        downloadPackage: 'counter-strike-server-kit',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/240/header.jpg',
         steam: 'https://store.steampowered.com/app/240/',
         steamdb: 'https://steamdb.info/app/240/',
@@ -31444,6 +31575,7 @@
         tags: ['FPS'],
         releaseDate: '2012-08-21',
         steamId: '4465480',
+        downloadPackage: 'counter-strike-server-kit',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4465480/a7ec167096e887d775d775fbb8b7b5efc4186291/header.jpg',
         steam: 'https://store.steampowered.com/app/4465480/',
         steamdb: 'https://steamdb.info/app/4465480/',
@@ -31457,6 +31589,7 @@
         releaseDate: '2023-09-27',
         steamId: '730',
         integration: true,
+        downloadPackage: 'counter-strike-server-kit',
         lockedLaunch: true,
         lockedLaunchSource: 'steam_demo_share_code',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/header.jpg',
@@ -31471,6 +31604,7 @@
         releaseDate: '2015-04-14',
         steamId: '271590',
         integration: true,
+        downloadPackage: 'fivem-redm-altv-server-kit',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/header.jpg',
         steam: 'https://store.steampowered.com/app/271590/Grand_Theft_Auto_V_Legacy/',
         steamdb: 'https://steamdb.info/app/271590/',
@@ -31483,6 +31617,7 @@
         releaseDate: '2019-12-05',
         steamId: '1174180',
         integration: true,
+        downloadPackage: 'fivem-redm-altv-server-kit',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg',
         steam: 'https://store.steampowered.com/app/1174180/Red_Dead_Redemption_2/',
         steamdb: 'https://steamdb.info/app/1174180/',
@@ -31496,6 +31631,7 @@
         releaseDate: '2024-10-11',
         steamId: '3146520',
         integration: true,
+        downloadPackage: 'webfishing-gdweave',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3146520/header.jpg',
         steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         steamdb: 'https://steamdb.info/app/3146520/',
@@ -31522,6 +31658,7 @@
         releaseDate: '2013-11-08',
         steamId: '108600',
         integration: true,
+        downloadPackage: 'project-zomboid-server-kit',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/108600/header.jpg',
         steam: 'https://store.steampowered.com/app/108600/Project_Zomboid/',
         steamdb: 'https://steamdb.info/app/108600/',
@@ -32819,6 +32956,7 @@
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
       document.getElementById('donationsView').style.display = 'none';
+      document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
 
@@ -32863,6 +33001,7 @@
       }
 
       const detailLinks = [];
+      if (game.downloadPackage) detailLinks.push(`<a href="${escapeHtml(`${API_BASE}/downloads/${game.downloadPackage}.zip`)}" download>Install files</a>`);
       if (game.steam) detailLinks.push(`<a href="${escapeHtml(game.steam)}" target="_blank" rel="noopener">Steam</a>`);
       if (game.steamdb) detailLinks.push(`<a href="${escapeHtml(game.steamdb)}" target="_blank" rel="noopener">SteamDB</a>`);
       if (game.store) detailLinks.push(`<a href="${escapeHtml(game.store)}" target="_blank" rel="noopener">Store</a>`);
@@ -33249,6 +33388,9 @@
       art: 'furry',
       donate: 'donations',
       donations: 'donations',
+      downloads: 'downloads',
+      install: 'downloads',
+      integrations: 'downloads',
       faq: 'info',
       legal: 'info',
       support: 'info',
@@ -33461,7 +33603,7 @@
       const requestedLeaderboardSort = leaderboardSortFromRoute();
       if (requestedLeaderboardSort) leaderboardSortMode = requestedLeaderboardSort;
       const requestedTab = requestedProfile || requestedGame || requestedLeaderboardSort || requestedWidgetTab();
-      const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'info'];
+      const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'downloads', 'info'];
       safeStartupStep('initial tab', () => switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
       safeStartupStep('route history', () => {
         window.addEventListener('popstate', syncWidgetRouteFromLocation);

@@ -31,6 +31,8 @@ The iframe shell forwards the published page's query string and hash to Railway 
 
 The mmm.page Code Embed is a separately published wrapper: pushing this repository or redeploying Railway does not update it. Whenever [`support/mmm-page-embed.html`](support/mmm-page-embed.html) changes, replace the entire live Code Embed with that fragment and publish the mmm.page site. A static iframe containing only `?embed=mmm` will load the app, but it will silently discard `illicit.page` query routes such as `?art` and `?id=1`.
 
+The deployed app exposes the current embed fragment and game integration packages at [`https://illicit.page/?downloads`](https://illicit.page/?downloads). Archives are assembled from the exact files deployed on Railway, so they cannot drift behind the source commit. Publishing destinations and install locations are documented in [`support/DISTRIBUTION.md`](support/DISTRIBUTION.md).
+
 ---
 
 ## Current Test Lane
@@ -58,6 +60,8 @@ Workshop salvage is not a loot box. The API quotes the exact material return, si
 The private API is designed to plug into any game server or runtime. Supported integration targets share the same core contract: server-side code authenticates with `X-Api-Key`, maps game events into balance or inventory changes, and keeps every mutation auditable through `transactions`, `user_inventory`, `items`, and `active_effects`.
 
 Thin integration snippets live in [`support/integrations`](support/integrations/README.md) and can also be served from a running API at `/support/integrations`. They are examples for existing game servers/mods to call the one Railway API, not separate replacement backends.
+
+`GET /api/integrations/downloads` returns the public package manifest. Ready packages, test packages, and source-only developer kits are labeled separately; a generated ZIP does not imply that an adapter has passed live-server validation.
 
 ### Game Status
 

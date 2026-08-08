@@ -11,6 +11,9 @@ const server = fs.readFileSync(serverPath, 'utf8');
 const index = fs.readFileSync(indexPath, 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
+const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
+const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
+const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
@@ -762,6 +765,37 @@ for (const marker of [
   'mini-tab-icon'
 ]) {
   if (!index.includes(marker)) fail(`Game presence UI or route compatibility is missing: ${marker}`);
+}
+for (const marker of [
+  "app.get('/api/integrations/downloads'",
+  "app.get('/downloads/illicit-mmm-page-embed.html'",
+  "app.get('/downloads/:packageId.zip'",
+  "app.get('/support/distribution'",
+  'function createStoredZip(entries)',
+  "id: 'webfishing-gdweave'",
+  "id: 'generic-http-server-kit'"
+]) {
+  if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
+}
+for (const marker of ['id="downloadsDirectoryLink"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
+  if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
+}
+for (const marker of [
+  "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
+  '? window.location.origin',
+  "!/\\.mmm\\.page$/i.test(window.location.hostname)"
+]) {
+  if (!index.includes(marker)) fail(`Front-end API origin portability is missing: ${marker}`);
+}
+for (const marker of ['mmm.page embed', 'WEBFISHING GDWeave', 'Project Zomboid', 'GitHub Release']) {
+  if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
+}
+if (/deletes? local save/i.test(integrationReadme)) fail('WEBFISHING integration docs still claim that native saves are deleted');
+for (const marker of [
+  'support/integrations/webfishing_lure/gdweave/bridge/bin/',
+  'support/integrations/webfishing_lure/gdweave/bridge/obj/'
+]) {
+  if (!gitignore.includes(marker)) fail(`Local WEBFISHING build output is not ignored: ${marker}`);
 }
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS external_api_connections',
