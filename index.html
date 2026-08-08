@@ -27600,6 +27600,7 @@
     let pachinkoAutoTimer = null;
     let pachinkoSessionBalance = NaN;
     let pachinkoBalanceRefreshTimer = null;
+    let publicEconomyRefreshTimer = null;
     let pachinkoBalanceGuardUntil = 0;
     let pachinkoBalanceSeq = 0;
     let pachinkoLastBalanceUpdateAt = 0;
@@ -28904,9 +28905,14 @@
     }
 
     function schedulePublicEconomyRefresh() {
-      if (!currentUser) return;
       clearTimeout(publicEconomyRefreshTimer);
+      if (!currentUser) {
+        publicEconomyRefreshTimer = null;
+        return;
+      }
       publicEconomyRefreshTimer = setTimeout(() => {
+        publicEconomyRefreshTimer = null;
+        if (!currentUser) return;
         loadLeaderboard?.();
         if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
       }, 2500);

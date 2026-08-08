@@ -314,6 +314,11 @@ if (!/failureStage = 'session creation'/.test(localLoginBlock) || !/response\.st
 if (!/lower\(login_username\) = \$1/.test(localLoginBlock)) {
   fail('Local sign-in must retain a legacy username fallback when the normalized column is empty');
 }
+if (!/let publicEconomyRefreshTimer = null;/.test(index)
+    || !/clearTimeout\(publicEconomyRefreshTimer\);\s+if \(!currentUser\) \{\s+publicEconomyRefreshTimer = null;/.test(index)
+    || !/publicEconomyRefreshTimer = null;\s+if \(!currentUser\) return;/.test(index)) {
+  fail('Public economy refresh scheduling must declare and retire its timer safely');
+}
 const adultMiddlewareBlock = sourceBlock('async function requireAdultAccess', 'async function fetchJsonWithTimeout');
 if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');
