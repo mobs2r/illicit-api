@@ -504,6 +504,20 @@ const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   ].filter(Boolean).join('|') || 'omerta-session-dev')
   .digest('hex');
 const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
+const RECOVERY_HASH_SECRET = crypto.createHash('sha256')
+  .update(`${SESSION_COOKIE_SECRET}|account-recovery-v1`)
+  .digest();
+const RESEND_API_KEY_VALUE = String(process.env.RESEND_API_KEY || '').trim();
+const PASSWORD_RESET_FROM_EMAIL = String(process.env.PASSWORD_RESET_FROM_EMAIL || '').trim();
+const PASSWORD_RESET_PUBLIC_ORIGIN = normalizeHttpOrigin(process.env.PASSWORD_RESET_PUBLIC_ORIGIN || FRONTEND_URL) || FRONTEND_URL;
+const TWILIO_ACCOUNT_SID_VALUE = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+const TWILIO_AUTH_TOKEN_VALUE = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+const TWILIO_FROM_NUMBER_VALUE = String(process.env.TWILIO_FROM_NUMBER || '').trim();
+const EMAIL_RECOVERY_ENABLED = Boolean(RESEND_API_KEY_VALUE && PASSWORD_RESET_FROM_EMAIL);
+const SMS_RECOVERY_ENABLED = Boolean(TWILIO_ACCOUNT_SID_VALUE && TWILIO_AUTH_TOKEN_VALUE && TWILIO_FROM_NUMBER_VALUE);
+const RECOVERY_CHALLENGE_MINUTES = 30;
+const PHONE_VERIFICATION_MINUTES = 10;
+const RECOVERY_CODE_COUNT = 8;
 
 function productionConfigurationProblems() {
   if (process.env.NODE_ENV !== 'production') return [];
@@ -1200,6 +1214,27 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS phone_e164 text,
+      ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;
+    CREATE TABLE IF NOT EXISTS account_recovery_codes (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      code_hash text NOT NULL UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      used_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS account_recovery_challenges (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      method text NOT NULL CHECK (method IN ('email', 'sms', 'phone_verify')),
+      secret_hash text NOT NULL,
+      delivery_target text,
+      expires_at timestamptz NOT NULL,
+      attempts integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      used_at timestamptz
+    );
     INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
     SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
            COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
@@ -1569,6 +1604,18 @@ async function prepareAuthSchema() {
   await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_auth_identities_email_normalized ON auth_identities(email_normalized) WHERE email_normalized IS NOT NULL',
     'identity email lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_recovery_codes_account_unused ON account_recovery_codes(account_id, created_at DESC) WHERE used_at IS NULL',
+    'recovery code lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_recovery_challenges_account_method ON account_recovery_challenges(account_id, method, created_at DESC)',
+    'recovery challenge lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_players_phone_verified_unique ON players(phone_e164) WHERE phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL',
+    'verified phone uniqueness'
   );
   await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id)',
@@ -3380,7 +3427,12 @@ function authConfigSnapshot() {
       }
     },
     frontendUrl: FRONTEND_URL,
-    apiOrigin: API_ORIGIN
+    apiOrigin: API_ORIGIN,
+    recovery: {
+      recoveryKeys: true,
+      emailEnabled: EMAIL_RECOVERY_ENABLED,
+      smsEnabled: SMS_RECOVERY_ENABLED
+    }
   };
 }
 
@@ -5489,6 +5541,110 @@ function hashPassword(password) {
   const params = { n: 16384, r: 8, p: 1, keylen: 64 };
   const hash = crypto.scryptSync(raw, salt, params.keylen, { N: params.n, r: params.r, p: params.p }).toString('hex');
   return `scrypt$${params.n}$${params.r}$${params.p}$${salt}$${hash}`;
+}
+
+function normalizeRecoveryCode(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function recoverySecretHash(value) {
+  return crypto.createHmac('sha256', RECOVERY_HASH_SECRET)
+    .update(String(value || ''))
+    .digest('hex');
+}
+
+function recoveryCodeHash(value) {
+  return recoverySecretHash(`code:${normalizeRecoveryCode(value)}`);
+}
+
+function generateRecoveryCode() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let value = '';
+  for (let index = 0; index < 20; index += 1) {
+    value += alphabet[crypto.randomInt(0, alphabet.length)];
+  }
+  return `OMR-${value.slice(0, 5)}-${value.slice(5, 10)}-${value.slice(10, 15)}-${value.slice(15)}`;
+}
+
+function cleanPhoneE164(value) {
+  const phone = String(value || '').trim().replace(/[\s().-]/g, '');
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
+}
+
+function maskEmail(value) {
+  const email = String(value || '');
+  const at = email.indexOf('@');
+  if (at < 1) return '';
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  return `${local.slice(0, 1)}${'*'.repeat(Math.min(6, Math.max(1, local.length - 1)))}@${domain}`;
+}
+
+function maskPhone(value) {
+  const phone = String(value || '');
+  if (!phone) return '';
+  return `${phone.slice(0, Math.min(3, phone.length - 4))}${'*'.repeat(Math.max(0, phone.length - 7))}${phone.slice(-4)}`;
+}
+
+function escapeEmailHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function sendRecoveryEmail(to, resetUrl) {
+  if (!EMAIL_RECOVERY_ENABLED) throw new Error('Email recovery is not configured');
+  const safeUrl = escapeEmailHtml(resetUrl);
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY_VALUE}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: PASSWORD_RESET_FROM_EMAIL,
+      to: [to],
+      subject: 'Reset your OMERTA password',
+      text: `A password reset was requested for your OMERTA account. Open this link within ${RECOVERY_CHALLENGE_MINUTES} minutes: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
+      html: `<p>A password reset was requested for your OMERTA account.</p><p><a href="${safeUrl}">Reset your password</a> within ${RECOVERY_CHALLENGE_MINUTES} minutes.</p><p>If you did not request this, ignore this email.</p>`
+    }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Resend returned HTTP ${response.status}${body ? `: ${body.slice(0, 180)}` : ''}`);
+  }
+}
+
+async function sendRecoverySms(to, body) {
+  if (!SMS_RECOVERY_ENABLED) throw new Error('SMS recovery is not configured');
+  const params = new URLSearchParams({ To: to, From: TWILIO_FROM_NUMBER_VALUE, Body: body });
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_ACCOUNT_SID_VALUE)}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${TWILIO_ACCOUNT_SID_VALUE}:${TWILIO_AUTH_TOKEN_VALUE}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: params,
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(`Twilio returned HTTP ${response.status}${result.message ? `: ${String(result.message).slice(0, 180)}` : ''}`);
+  }
+}
+
+async function createRecoveryChallenge(client, accountId, method, secret, deliveryTarget, ttlMinutes) {
+  const result = await client.query(
+    `INSERT INTO account_recovery_challenges (account_id, method, secret_hash, delivery_target, expires_at)
+     VALUES ($1, $2, $3, $4, NOW() + ($5::int * INTERVAL '1 minute'))
+     RETURNING id`,
+    [accountId, method, recoverySecretHash(`${method}:${secret}`), deliveryTarget || null, ttlMinutes]
+  );
+  return result.rows[0].id;
 }
 
 function hashPromoCode(code) {
@@ -8829,7 +8985,7 @@ async function getAccountIdentities(accountId, client = pool, publicOnly = false
     displayOnProfile: row.display_on_profile !== false,
     linkedAt: row.linked_at || null,
     lastLoginAt: row.last_login_at || null,
-    profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id })
+    profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id, username: row.username })
   })).sort((a, b) => {
     const aIndex = orderIndex.get(`${a.provider}:${a.providerUserId}`);
     const bIndex = orderIndex.get(`${b.provider}:${b.providerUserId}`);
@@ -10936,6 +11092,327 @@ app.post('/api/auth/local', async (req, res) => {
       response.error = 'Your credentials were accepted, but the session could not be finished. Please try again.';
     }
     res.status(500).json(response);
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/auth/recovery/request', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`recovery-request:${ip}`, 15 * 60 * 1000, 8)) {
+    return res.status(429).json({ error: 'Too many recovery attempts. Try again later.' });
+  }
+  const method = String(req.body.method || '').trim().toLowerCase();
+  const identifier = String(req.body.identifier || '').trim();
+  const genericMessage = 'If that verified account detail exists, recovery instructions have been sent.';
+  if (!['email', 'sms'].includes(method)) return res.status(400).json({ error: 'Choose email or SMS recovery' });
+  if (method === 'email' && !EMAIL_RECOVERY_ENABLED) return res.status(503).json({ error: 'Email recovery is not configured yet' });
+  if (method === 'sms' && !SMS_RECOVERY_ENABLED) return res.status(503).json({ error: 'SMS recovery is not configured yet' });
+
+  try {
+    let accountId = null;
+    let target = null;
+    if (method === 'email') {
+      const email = cleanEmail(identifier);
+      if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+      accountId = await findAccountByNormalizedEmail(pool, normalizeEmail(email), email);
+      target = email;
+    } else {
+      const phone = cleanPhoneE164(identifier);
+      if (!phone) return res.status(400).json({ error: 'Enter a phone number in international format, such as +13065550123' });
+      const result = await pool.query(
+        `SELECT steam_id FROM players
+         WHERE phone_e164 = $1 AND phone_verified_at IS NOT NULL AND deleted_at IS NULL
+         LIMIT 1`,
+        [phone]
+      );
+      accountId = result.rows[0]?.steam_id || null;
+      target = phone;
+    }
+
+    let publicChallengeId = method === 'sms' ? crypto.randomUUID() : null;
+    if (accountId) {
+      const secret = method === 'email'
+        ? crypto.randomBytes(32).toString('base64url')
+        : String(crypto.randomInt(100000, 1000000));
+      const challengeId = await createRecoveryChallenge(
+        pool,
+        accountId,
+        method,
+        secret,
+        target,
+        RECOVERY_CHALLENGE_MINUTES
+      );
+      publicChallengeId = method === 'sms' ? challengeId : null;
+      try {
+        if (method === 'email') {
+          const token = `${challengeId}.${secret}`;
+          const resetUrl = new URL(PASSWORD_RESET_PUBLIC_ORIGIN);
+          resetUrl.searchParams.set('reset', token);
+          await sendRecoveryEmail(target, resetUrl.toString());
+        } else {
+          await sendRecoverySms(target, `Your OMERTA password reset code is ${secret}. It expires in ${RECOVERY_CHALLENGE_MINUTES} minutes.`);
+        }
+      } catch (deliveryError) {
+        await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
+        logEndpointError(req, deliveryError, `${method.toUpperCase()} recovery delivery failed`);
+      }
+    }
+    res.json({ success: true, message: genericMessage, challengeId: publicChallengeId });
+  } catch (err) {
+    logEndpointError(req, err, 'Recovery request failed');
+    // Do not reveal whether an account exists, even if its lookup or delivery failed.
+    res.json({ success: true, message: genericMessage, challengeId: method === 'sms' ? crypto.randomUUID() : null });
+  }
+});
+
+app.post('/api/auth/recovery/reset', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`recovery-reset:${ip}`, 15 * 60 * 1000, 12)) {
+    return res.status(429).json({ error: 'Too many recovery attempts. Try again later.' });
+  }
+  const method = String(req.body.method || '').trim().toLowerCase();
+  const secret = String(req.body.secret || '').trim();
+  const token = String(req.body.token || '').trim();
+  let passwordHash;
+  try {
+    passwordHash = hashPassword(req.body.password);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  if (!['recovery_key', 'email', 'sms'].includes(method)) return res.status(400).json({ error: 'Invalid recovery method' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let accountId = null;
+    let recoveryCodeId = null;
+    let challengeId = null;
+    if (method === 'recovery_key') {
+      const normalizedCode = normalizeRecoveryCode(secret);
+      if (normalizedCode.length < 20) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid or already-used recovery key' });
+      }
+      const result = await client.query(
+        `SELECT rc.id, rc.account_id
+         FROM account_recovery_codes rc
+         JOIN players p ON p.steam_id = rc.account_id
+         WHERE rc.code_hash = $1 AND rc.used_at IS NULL AND p.deleted_at IS NULL
+         LIMIT 1
+         FOR UPDATE OF rc`,
+        [recoveryCodeHash(normalizedCode)]
+      );
+      recoveryCodeId = result.rows[0]?.id || null;
+      accountId = result.rows[0]?.account_id || null;
+    } else {
+      const suppliedToken = method === 'email' ? token : `${req.body.challengeId || ''}.${secret}`;
+      const separator = suppliedToken.indexOf('.');
+      const id = separator > 0 ? suppliedToken.slice(0, separator) : '';
+      const challengeSecret = separator > 0 ? suppliedToken.slice(separator + 1) : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || !challengeSecret) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid or expired recovery request' });
+      }
+      const result = await client.query(
+        `SELECT id, account_id, secret_hash, attempts
+         FROM account_recovery_challenges
+         WHERE id = $1 AND method = $2 AND used_at IS NULL AND expires_at > NOW()
+         LIMIT 1
+         FOR UPDATE`,
+        [id, method]
+      );
+      const row = result.rows[0];
+      const actualHash = recoverySecretHash(`${method}:${challengeSecret}`);
+      const hashesMatch = row?.secret_hash
+        && Buffer.byteLength(row.secret_hash) === Buffer.byteLength(actualHash)
+        && crypto.timingSafeEqual(Buffer.from(row.secret_hash), Buffer.from(actualHash));
+      if (!row || row.attempts >= 5 || !hashesMatch) {
+        if (row) await client.query('UPDATE account_recovery_challenges SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+        await client.query('COMMIT');
+        return res.status(400).json({ error: 'Invalid or expired recovery request' });
+      }
+      challengeId = row.id;
+      accountId = row.account_id;
+    }
+    if (!accountId) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: method === 'recovery_key' ? 'Invalid or already-used recovery key' : 'Invalid or expired recovery request' });
+    }
+
+    await client.query(
+      'UPDATE players SET password_hash = $1, password_updated_at = NOW(), last_login_at = NOW() WHERE steam_id = $2',
+      [passwordHash, accountId]
+    );
+    if (recoveryCodeId) await client.query('UPDATE account_recovery_codes SET used_at = NOW() WHERE id = $1', [recoveryCodeId]);
+    if (challengeId) await client.query('UPDATE account_recovery_challenges SET used_at = NOW() WHERE id = $1', [challengeId]);
+    await client.query(
+      `UPDATE account_recovery_challenges
+       SET used_at = COALESCE(used_at, NOW())
+       WHERE account_id = $1 AND used_at IS NULL`,
+      [accountId]
+    );
+    await client.query('DELETE FROM web_sessions WHERE steam_id = $1', [accountId]);
+    const sessionToken = await issueSessionToken(accountId, client, req);
+    await client.query('COMMIT');
+    setAuthSessionCookie(res, sessionToken);
+    res.json({ success: true, token: sessionToken });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Password recovery reset failed');
+    res.status(500).json({ error: 'Could not reset the password' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/me/recovery', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT p.email, p.phone_e164, p.phone_verified_at,
+              (SELECT COUNT(*)::int FROM account_recovery_codes rc WHERE rc.account_id = p.steam_id AND rc.used_at IS NULL) AS unused_codes,
+              (SELECT MAX(created_at) FROM account_recovery_codes rc WHERE rc.account_id = p.steam_id) AS codes_created_at
+       FROM players p WHERE p.steam_id = $1 LIMIT 1`,
+      [req.steamId]
+    );
+    const row = result.rows[0] || {};
+    res.json({
+      recoveryKeys: true,
+      unusedCodes: Number(row.unused_codes) || 0,
+      codesCreatedAt: row.codes_created_at || null,
+      emailEnabled: EMAIL_RECOVERY_ENABLED,
+      email: maskEmail(row.email),
+      smsEnabled: SMS_RECOVERY_ENABLED,
+      phone: row.phone_verified_at ? maskPhone(row.phone_e164) : '',
+      phoneVerified: Boolean(row.phone_verified_at)
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Recovery status failed');
+    res.status(500).json({ error: 'Could not load recovery settings' });
+  }
+});
+
+app.post('/api/me/recovery-codes', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`recovery-codes:${req.steamId}`, 60 * 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'Recovery keys were regenerated too recently' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateRecoveryCode);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE account_recovery_codes SET used_at = NOW() WHERE account_id = $1 AND used_at IS NULL',
+      [req.steamId]
+    );
+    for (const code of codes) {
+      await client.query(
+        'INSERT INTO account_recovery_codes (account_id, code_hash) VALUES ($1, $2)',
+        [req.steamId, recoveryCodeHash(code)]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, codes, unusedCodes: codes.length, createdAt: new Date().toISOString() });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Recovery key generation failed');
+    res.status(500).json({ error: 'Could not generate recovery keys' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/me/phone/request', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!SMS_RECOVERY_ENABLED) return res.status(503).json({ error: 'SMS recovery is not configured yet' });
+  if (!rateLimit(`phone-verify:${req.steamId}`, 15 * 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'Too many phone verification requests' });
+  }
+  const phone = cleanPhoneE164(req.body.phone);
+  if (!phone) return res.status(400).json({ error: 'Use international format, such as +13065550123' });
+  try {
+    await ensureAuthSchemaReady();
+    const duplicate = await pool.query(
+      'SELECT steam_id FROM players WHERE phone_e164 = $1 AND phone_verified_at IS NOT NULL AND steam_id <> $2 LIMIT 1',
+      [phone, req.steamId]
+    );
+    if (duplicate.rows.length) return res.status(409).json({ error: 'That verified phone is already used by another account' });
+    const secret = String(crypto.randomInt(100000, 1000000));
+    const challengeId = await createRecoveryChallenge(pool, req.steamId, 'phone_verify', secret, phone, PHONE_VERIFICATION_MINUTES);
+    try {
+      await sendRecoverySms(phone, `Your OMERTA phone verification code is ${secret}. It expires in ${PHONE_VERIFICATION_MINUTES} minutes.`);
+    } catch (deliveryError) {
+      await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
+      throw deliveryError;
+    }
+    res.json({ success: true, challengeId });
+  } catch (err) {
+    logEndpointError(req, err, 'Phone verification request failed');
+    res.status(502).json({ error: 'Could not send the phone verification code' });
+  }
+});
+
+app.post('/api/me/phone/verify', requireUser, async (req, res) => {
+  setNoStore(res);
+  const challengeId = String(req.body.challengeId || '').trim();
+  const secret = String(req.body.code || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(secret)) {
+    return res.status(400).json({ error: 'Enter the six-digit verification code' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT id, secret_hash, delivery_target, attempts
+       FROM account_recovery_challenges
+       WHERE id = $1 AND account_id = $2 AND method = 'phone_verify'
+         AND used_at IS NULL AND expires_at > NOW()
+       LIMIT 1 FOR UPDATE`,
+      [challengeId, req.steamId]
+    );
+    const row = result.rows[0];
+    const actualHash = recoverySecretHash(`phone_verify:${secret}`);
+    const matches = row?.secret_hash
+      && Buffer.byteLength(row.secret_hash) === Buffer.byteLength(actualHash)
+      && crypto.timingSafeEqual(Buffer.from(row.secret_hash), Buffer.from(actualHash));
+    if (!row || row.attempts >= 5 || !matches) {
+      if (row) await client.query('UPDATE account_recovery_challenges SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+      await client.query('COMMIT');
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+    await client.query(
+      'UPDATE players SET phone_e164 = $1, phone_verified_at = NOW() WHERE steam_id = $2',
+      [row.delivery_target, req.steamId]
+    );
+    await client.query('UPDATE account_recovery_challenges SET used_at = NOW() WHERE id = $1', [row.id]);
+    await client.query('COMMIT');
+    res.json({ success: true, phone: maskPhone(row.delivery_target) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'That verified phone is already used by another account' });
+    logEndpointError(req, err, 'Phone verification failed');
+    res.status(500).json({ error: 'Could not verify the phone number' });
   } finally {
     client.release();
   }

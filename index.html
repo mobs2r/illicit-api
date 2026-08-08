@@ -325,6 +325,17 @@
       font-family: inherit;
       flex: 1;
       text-align: center;
+      min-height: 34px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .steam-login-btn-modal > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .steam-login-btn-modal:hover {
@@ -363,6 +374,7 @@
 
     .steam-user-details {
       flex: 1;
+      min-width: 0;
     }
 
     .steam-user-name {
@@ -376,6 +388,68 @@
       font-size: 12px;
       color: #44FF00;
     }
+
+    .account-stat-stack { display: grid; gap: 2px; margin-top: 2px; }
+    .account-stat-line {
+      align-items: center;
+      color: #DDD;
+      display: flex;
+      font-size: 11px;
+      gap: 6px;
+      line-height: 18px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .account-stat-line:first-child { color: #44FF00; }
+    .account-stat-icon,
+    .account-stat-line .b1-emote {
+      flex: 0 0 16px;
+      height: 16px;
+      margin: 0;
+      object-fit: contain;
+      width: 16px;
+    }
+    .sar-level-icon {
+      background: linear-gradient(135deg, var(--sar-gem-hi, #8CE8FF), var(--sar-gem, #2B86D4) 55%, #143B77);
+      border: 1px solid rgba(255,255,255,.75);
+      border-radius: 3px 6px 3px 6px;
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,.25), 0 0 4px color-mix(in srgb, var(--sar-gem, #2B86D4) 70%, transparent);
+      display: inline-block;
+      height: 12px;
+      margin: 2px;
+      transform: rotate(45deg);
+      width: 12px;
+    }
+    .account-identity-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; min-width: 0; }
+    .account-identity-pill {
+      align-items: center;
+      display: inline-flex;
+      gap: 5px;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .account-identity-pill img { flex: 0 0 auto; }
+    .profile-recovery-card { margin-top: 12px; }
+    .recovery-status-grid { display: grid; gap: 5px; margin: 7px 0; }
+    .recovery-status-line { align-items: center; color: #AAA; display: flex; font-size: 11px; gap: 6px; }
+    .recovery-key-list {
+      background: #090807;
+      border: 1px solid #49342F;
+      border-radius: 8px;
+      display: grid;
+      font-family: "Roboto Mono", Consolas, monospace;
+      font-size: 11px;
+      gap: 5px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 8px;
+      padding: 9px;
+    }
+    .recovery-key-list code { color: #FFE4A3; overflow-wrap: anywhere; }
+    .recovery-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .recovery-phone-grid { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
 
     .logout-btn-modal {
       background: #341311;
@@ -3400,12 +3474,21 @@
       gap: 8px;
     }
 
+    .local-auth-fields[hidden],
+    .recovery-phone-grid [hidden] {
+      display: none !important;
+    }
+
     .auth-login-btn {
+      flex: 0 1 142px;
       min-width: 118px;
+      min-height: 34px;
+      width: 142px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      white-space: nowrap;
     }
 
     .auth-login-btn.steam { background: linear-gradient(145deg, #1B2838, #101820); border-color: #66C0F4; color: #FFF; }
@@ -16737,7 +16820,8 @@
         etsy: { enabled: false, linkOnly: true },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
-      }
+      },
+      recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false }
     };
     let aiOpinionConfig = null;
     let aiOpinionConfigPromise = null;
@@ -16887,7 +16971,7 @@
       reddit: { name: 'Reddit', domain: 'reddit.com', className: 'reddit' },
       twitch: { name: 'Twitch', domain: 'twitch.tv', className: 'twitch' },
       kick: { name: 'Kick', domain: 'kick.com', className: 'kick' },
-      xbox: { name: 'Xbox/Microsoft', domain: 'xbox.com', className: 'xbox' },
+      xbox: { name: 'Xbox', domain: 'xbox.com', className: 'xbox' },
       epic: { name: 'Epic', domain: 'epicgames.com', className: 'epic' },
       psn: { name: 'PlayStation', domain: 'playstation.com', className: 'psn' },
       roblox: { name: 'Roblox', domain: 'roblox.com', className: 'roblox' },
@@ -17567,6 +17651,29 @@
       return identity?.username || providerName(identity?.provider);
     }
 
+    function sarLevelIconHtml(level, label = 'Super Animal Royale level') {
+      const palettes = [
+        ['#38A7E8', '#B9F5FF'], ['#54B948', '#C9FF9E'], ['#A45CE8', '#E5BDFF'],
+        ['#F0A529', '#FFF0A0'], ['#E44C5B', '#FFC0C7'], ['#D7DCE8', '#FFFFFF']
+      ];
+      const palette = palettes[Math.floor(Math.max(0, Number(level) || 0) / 100) % palettes.length];
+      return `<span class="account-stat-icon" role="img" aria-label="${escapeHtml(label)}"><span class="sar-level-icon" style="--sar-gem:${palette[0]};--sar-gem-hi:${palette[1]};"></span></span>`;
+    }
+
+    function accountIdentityPillsHtml() {
+      const identities = (currentUser?.identities || [])
+        .filter(identity => identity.provider !== 'local')
+        .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
+      if (!identities.length) return '';
+      return `<div class="account-identity-pills">${identities.map(identity => {
+        const username = identity.username || providerName(identity.provider);
+        const title = identity.providerUserId
+          ? `${providerName(identity.provider)} · ${identity.providerUserId}`
+          : providerName(identity.provider);
+        return `<span class="item-status account-identity-pill" title="${escapeHtml(title)}">${providerFaviconImg(identity.provider, providerName(identity.provider))}<span>${escapeHtml(username)}</span></span>`;
+      }).join('')}</div>`;
+    }
+
     function hardenAutocomplete(root = document) {
       const signInAutocomplete = {
         localLoginInput: 'username',
@@ -18059,7 +18166,7 @@
         reddit_not_configured: 'Reddit sign-in is unavailable.',
         twitch_not_configured: 'Twitch sign-in is unavailable.',
         kick_not_configured: 'Kick sign-in is unavailable.',
-        xbox_not_configured: 'Xbox/Microsoft sign-in is unavailable.',
+        xbox_not_configured: 'Xbox sign-in is unavailable.',
         epic_not_configured: 'Epic sign-in is unavailable.',
         roblox_not_configured: 'Roblox sign-in is unavailable.',
         facebook_not_configured: 'Facebook sign-in is unavailable.',
@@ -22604,6 +22711,237 @@
       }
     }
 
+    function passwordResetTokenFromUrl() {
+      try { return new URL(window.location.href).searchParams.get('reset') || ''; } catch (e) { return ''; }
+    }
+
+    function forgotPasswordPanelHtml() {
+      const emailEnabled = authConfig?.recovery?.emailEnabled === true;
+      const smsEnabled = authConfig?.recovery?.smsEnabled === true;
+      const resetToken = passwordResetTokenFromUrl();
+      const initialMethod = resetToken ? 'email' : 'recovery_key';
+      return `
+        <details class="local-register-panel" id="forgotPasswordPanel" ${resetToken ? 'open' : ''}>
+          <summary>Forgot password?</summary>
+          <div class="local-auth-fields" style="margin-top:8px;">
+            <select id="forgotRecoveryMethod" class="cbox-input" aria-label="Recovery method">
+              <option value="recovery_key" ${initialMethod === 'recovery_key' ? 'selected' : ''}>Recovery key</option>
+              <option value="email" ${initialMethod === 'email' ? 'selected' : ''} ${emailEnabled ? '' : 'disabled'}>Email${emailEnabled ? '' : ' (unavailable)'}</option>
+              <option value="sms" ${smsEnabled ? '' : 'disabled'}>Phone${smsEnabled ? '' : ' (unavailable)'}</option>
+            </select>
+            <div id="forgotRecoveryRequestRow" class="local-auth-fields" hidden>
+              <input id="forgotRecoveryIdentifier" class="cbox-input" placeholder="Recovery email" autocomplete="email">
+              <button type="button" class="link-cbox-btn" id="forgotRecoveryRequestBtn">Send Reset Email</button>
+            </div>
+            <input id="forgotRecoverySecret" class="cbox-input" placeholder="Recovery key" autocomplete="one-time-code">
+            <input id="forgotRecoveryPassword" class="cbox-input" type="password" placeholder="New password (10+ characters)" autocomplete="new-password">
+            <button type="button" class="link-cbox-btn" id="forgotRecoveryResetBtn">Reset Password</button>
+            <div class="item-meta" id="forgotRecoveryStatus">Recovery keys work without email or phone.</div>
+          </div>
+        </details>`;
+    }
+
+    let forgotSmsChallengeId = '';
+
+    function renderForgotRecoveryFields() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value || 'recovery_key';
+      const requestRow = document.getElementById('forgotRecoveryRequestRow');
+      const identifier = document.getElementById('forgotRecoveryIdentifier');
+      const requestBtn = document.getElementById('forgotRecoveryRequestBtn');
+      const secret = document.getElementById('forgotRecoverySecret');
+      const password = document.getElementById('forgotRecoveryPassword');
+      const resetBtn = document.getElementById('forgotRecoveryResetBtn');
+      const emailToken = passwordResetTokenFromUrl();
+      const canResetEmail = method === 'email' && Boolean(emailToken);
+      const canResetSms = method === 'sms' && Boolean(forgotSmsChallengeId);
+      const needsRequest = (method === 'email' && !canResetEmail) || (method === 'sms' && !canResetSms);
+      if (requestRow) requestRow.hidden = !needsRequest;
+      if (identifier) {
+        identifier.type = method === 'email' ? 'email' : 'tel';
+        identifier.placeholder = method === 'email' ? 'Recovery email' : 'Verified phone (+13065550123)';
+        identifier.autocomplete = method === 'email' ? 'email' : 'tel';
+      }
+      if (requestBtn) requestBtn.textContent = method === 'email' ? 'Send Reset Email' : 'Send SMS Code';
+      if (secret) {
+        secret.hidden = method === 'email';
+        secret.placeholder = method === 'sms' ? 'Six-digit SMS code' : 'Recovery key';
+        secret.value = '';
+      }
+      const canReset = method === 'recovery_key' || canResetEmail || canResetSms;
+      if (password) password.hidden = !canReset;
+      if (resetBtn) resetBtn.hidden = !canReset;
+    }
+
+    async function requestForgotRecovery() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value;
+      const identifier = document.getElementById('forgotRecoveryIdentifier')?.value.trim();
+      const status = document.getElementById('forgotRecoveryStatus');
+      if (!identifier || !['email', 'sms'].includes(method)) return showToast('Enter your recovery email or verified phone.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/recovery/request`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ method, identifier })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not request recovery');
+        if (method === 'sms') forgotSmsChallengeId = data.challengeId || '';
+        if (status) status.textContent = data.message || 'If the account detail exists, instructions were sent.';
+        renderForgotRecoveryFields();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not request recovery.';
+        showToast(err.message || 'Could not request recovery.', 'warning');
+      }
+    }
+
+    async function resetForgotPassword() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value || 'recovery_key';
+      const secret = document.getElementById('forgotRecoverySecret')?.value.trim() || '';
+      const password = document.getElementById('forgotRecoveryPassword')?.value || '';
+      const status = document.getElementById('forgotRecoveryStatus');
+      if (password.length < 10) return showToast('Password must be at least 10 characters.', 'warning');
+      const payload = { method, password };
+      if (method === 'recovery_key') payload.secret = secret;
+      if (method === 'email') payload.token = passwordResetTokenFromUrl();
+      if (method === 'sms') {
+        payload.challengeId = forgotSmsChallengeId;
+        payload.secret = secret;
+      }
+      if ((method === 'recovery_key' || method === 'sms') && !secret) return showToast('Enter your recovery key or SMS code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/recovery/reset`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not reset password');
+        localStorage.setItem('crabcoin_token', data.token);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('reset');
+        window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+        if (status) status.textContent = 'Password reset. You are signed in.';
+        showToast('Password reset. You are signed in.', 'success');
+        await checkLoginStatus();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not reset password.';
+        showToast(err.message || 'Could not reset password.', 'warning');
+      }
+    }
+
+    let recoveryPhoneChallengeId = '';
+
+    function profileRecoveryCardHtml() {
+      return `<div class="profile-info-card profile-recovery-card" id="profileRecoveryCard">
+        <div class="profile-label">Account Recovery</div>
+        <div class="item-meta">Loading recovery status…</div>
+      </div>`;
+    }
+
+    async function loadProfileRecovery() {
+      const card = document.getElementById('profileRecoveryCard');
+      if (!card || !currentUser) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/recovery`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load recovery settings');
+        card.innerHTML = `
+          <div class="profile-label">Account Recovery</div>
+          <div class="recovery-status-grid">
+            <div class="recovery-status-line">🔑 <span>${Number(data.unusedCodes) || 0} unused one-time keys</span></div>
+            <div class="recovery-status-line">✉️ <span>${data.emailEnabled ? (data.email || 'Add a recovery email above') : 'Email delivery not configured'}</span></div>
+            <div class="recovery-status-line">📱 <span>${data.smsEnabled ? (data.phone || 'No verified phone') : 'SMS disabled (keeps cost at $0)'}</span></div>
+          </div>
+          <div class="item-meta">Keys are shown once. Generating a new set revokes every unused old key.</div>
+          <div class="recovery-actions">
+            <button type="button" class="omerta-btn" id="generateRecoveryKeysBtn">${data.unusedCodes ? 'Regenerate Recovery Keys' : 'Generate Recovery Keys'}</button>
+          </div>
+          <div id="generatedRecoveryKeys"></div>
+          ${data.smsEnabled ? `<div class="recovery-phone-grid">
+            <input id="recoveryPhoneInput" class="setting-input" type="tel" autocomplete="tel" placeholder="Phone (+13065550123)">
+            <button type="button" class="omerta-btn" id="sendPhoneVerifyBtn">Send Code</button>
+            <input id="recoveryPhoneCode" class="setting-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Six-digit code" hidden>
+            <button type="button" class="omerta-btn" id="verifyRecoveryPhoneBtn" hidden>Verify</button>
+          </div>` : ''}
+          <div class="item-meta" id="profileRecoveryStatus" style="margin-top:6px;">A successful reset signs out every other session.</div>`;
+        document.getElementById('generateRecoveryKeysBtn')?.addEventListener('click', generateRecoveryKeys);
+        document.getElementById('sendPhoneVerifyBtn')?.addEventListener('click', requestRecoveryPhoneVerification);
+        document.getElementById('verifyRecoveryPhoneBtn')?.addEventListener('click', verifyRecoveryPhone);
+      } catch (err) {
+        card.innerHTML = `<div class="profile-label">Account Recovery</div><div class="item-meta">${escapeHtml(err.message || 'Recovery settings unavailable.')}</div>`;
+      }
+    }
+
+    async function generateRecoveryKeys() {
+      if (!window.confirm('Generate a fresh set? Every unused old recovery key will stop working.')) return;
+      const status = document.getElementById('profileRecoveryStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/recovery-codes`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not generate recovery keys');
+        const output = document.getElementById('generatedRecoveryKeys');
+        if (output) output.innerHTML = `<div class="recovery-key-list">${data.codes.map(code => `<code>${escapeHtml(code)}</code>`).join('')}</div><div class="recovery-actions"><button type="button" class="omerta-btn" id="copyRecoveryKeysBtn">Copy All</button></div>`;
+        document.getElementById('copyRecoveryKeysBtn')?.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(data.codes.join('\n'));
+          showToast('Recovery keys copied. Store them somewhere private.', 'success');
+        });
+        if (status) status.textContent = 'Save these now. The server cannot show them again.';
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not generate recovery keys.';
+      }
+    }
+
+    async function requestRecoveryPhoneVerification() {
+      const phone = document.getElementById('recoveryPhoneInput')?.value.trim();
+      const status = document.getElementById('profileRecoveryStatus');
+      if (!phone) return showToast('Enter a phone number in international format.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/phone/request`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not send verification code');
+        recoveryPhoneChallengeId = data.challengeId;
+        document.getElementById('recoveryPhoneCode').hidden = false;
+        document.getElementById('verifyRecoveryPhoneBtn').hidden = false;
+        if (status) status.textContent = 'Verification code sent.';
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not send verification code.';
+      }
+    }
+
+    async function verifyRecoveryPhone() {
+      const code = document.getElementById('recoveryPhoneCode')?.value.trim();
+      const status = document.getElementById('profileRecoveryStatus');
+      if (!/^\d{6}$/.test(code || '')) return showToast('Enter the six-digit code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/phone/verify`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ challengeId: recoveryPhoneChallengeId, code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not verify phone');
+        if (status) status.textContent = `${data.phone} is now verified for recovery.`;
+        await loadProfileRecovery();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not verify phone.';
+      }
+    }
+
     async function saveAccountCredentials() {
       if (!currentUser) return showToast('Sign in before updating credentials.', 'warning');
       const username = document.getElementById('accountLoginUsername')?.value.trim();
@@ -22677,10 +23015,9 @@
         const displayName = currentUser.username || 'Steam User';
         const balance = (currentUser.balance || 0).toFixed(3);
         const avatarShape = userSettings.avatarShape === 'square' ? 'square' : 'circle';
-        const steamIdentity = (currentUser.identities || []).find(identity => identity.provider === 'steam');
-        const steamPill = steamIdentity
-          ? `<span class="item-status" title="${escapeHtml(publicAccountLabel(steamIdentity.providerUserId || currentSteamProfileId() || ''))}">${providerFaviconImg('steam', 'Steam')} ${escapeHtml(publicAccountLabel(steamIdentity.providerUserId || currentSteamProfileId() || ''))}</span>`
-          : '';
+        const identityPills = accountIdentityPillsHtml();
+        const sarLevel = Math.max(0, Number(currentUser.sarLevel || currentUser.sar_level) || 0);
+        const arcadeBonus = Math.max(0, Number(currentUser.arcadeBonusPercent ?? currentUser.coin_bonus_percent ?? currentUser.b1BonusPercent) || 0);
 
         container.innerHTML = `
           <div class="steam-setting-item settings-section" data-account-required>
@@ -22689,9 +23026,13 @@
               <img class="steam-user-avatar ${avatarShape}" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
                 <div class="steam-user-name" style="${escapeHtml(profileNameStyle({ ...currentUser, ...userSettings }))}">${escapeHtml(displayName)}</div>
-                <div class="steam-user-balance">🪙 ${balance}</div>
-                <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} · SAR Lv ${Number(currentUser.sarLevel || 0).toLocaleString()} · Arcade +${Number(currentUser.arcadeBonusPercent ?? currentUser.b1BonusPercent ?? 0).toFixed(2)}%</div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${steamPill}</div>
+                <div class="account-stat-stack" aria-label="Account balance and bonuses">
+                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🪙</span><span>${balance}</span></div>
+                  <div class="account-stat-line"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"><span>${Number(currentUser.b1Count || 0).toLocaleString()}</span></div>
+                  <div class="account-stat-line">${sarLevelIconHtml(sarLevel)}<span>${sarLevel.toLocaleString()}</span></div>
+                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🎮</span><span>+${arcadeBonus.toFixed(2)}%</span></div>
+                </div>
+                ${identityPills}
               </div>
               <div class="account-summary-actions">
                 <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Add Account</button>
@@ -22738,7 +23079,7 @@
                 ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
                 ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
                 ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
-                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
+                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
                 ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
                 ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
                 ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
@@ -22782,6 +23123,7 @@
               <input id="localPasswordInput" class="cbox-input" type="password" placeholder="Password" aria-label="Illicit password" autocomplete="current-password">
               <button type="button" class="link-cbox-btn" id="localLoginBtn">Sign In</button>
             </div>
+            ${forgotPasswordPanelHtml()}
             <details class="local-register-panel">
               <summary>Create an Illicit account</summary>
               <div class="local-auth-fields" style="margin-top:8px;">
@@ -22824,6 +23166,10 @@
         });
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
+        document.getElementById('forgotRecoveryMethod')?.addEventListener('change', renderForgotRecoveryFields);
+        document.getElementById('forgotRecoveryRequestBtn')?.addEventListener('click', requestForgotRecovery);
+        document.getElementById('forgotRecoveryResetBtn')?.addEventListener('click', resetForgotPassword);
+        renderForgotRecoveryFields();
         hardenAutocomplete(container);
         renderLinkedAccountsPrivacy();
         enhanceSettingsSections();
@@ -23359,6 +23705,7 @@
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
               <div class="item-meta" style="margin-top:8px;">Steam inventory and emotes refresh automatically when you sign in with Steam.</div>
             </div>
+            ${profileRecoveryCardHtml()}
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
               <div class="item-meta" style="margin:5px 0 8px;">Redeem private codes.</div>
@@ -23399,6 +23746,7 @@
       document.getElementById('profilePromoCode')?.addEventListener('keydown', event => {
         if (event.key === 'Enter') redeemProfilePromoCode();
       });
+      loadProfileRecovery();
       loadLeaderboard();
     }
 
@@ -34288,6 +34636,9 @@
 
       safeStartupStep('auth callback', handleSteamCallback);
       safeStartupStep('auth config', loadAuthConfig);
+      safeStartupStep('password recovery link', () => {
+        if (passwordResetTokenFromUrl()) setTimeout(() => openAccountSettings(), 350);
+      });
       setTimeout(() => {
         if (!currentUser && localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();

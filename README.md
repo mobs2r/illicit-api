@@ -113,6 +113,10 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
 | `SESSION_SECRET` | ✅ Yes in production | A separate random session secret of at least 32 characters. Production refuses to boot without it |
+| `RESEND_API_KEY` | No | Enables password-reset email through Resend; leave empty to keep email delivery disabled |
+| `PASSWORD_RESET_FROM_EMAIL` | With Resend | Verified sender, e.g. `OMERTA <no-reply@auth.illicit.page>` |
+| `PASSWORD_RESET_PUBLIC_ORIGIN` | No | Public frontend that receives `?reset=` links; defaults to `FRONTEND_URL` |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` | No | Enables verified-phone setup and SMS reset; leave empty for a strictly zero-cost deployment |
 | `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | For CS2 history | Server-owned Steam Web API key used for profile enrichment and `GetNextMatchSharingCode`. Steam OpenID sign-in itself does not require it |
 | `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
@@ -226,8 +230,13 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/soundcloud/callback` | SoundCloud redirects here after account linking |
 | POST | `/api/auth/register` | Create a local Illicit account with login username, recovery email, and hashed password |
 | POST | `/api/auth/local` | Sign in with local username/email and password |
+| POST | `/api/auth/recovery/request` | Request a generic, anti-enumeration email or SMS reset challenge |
+| POST | `/api/auth/recovery/reset` | Consume an email/SMS challenge or one-time recovery key, reset the password, and revoke old sessions |
 | GET | `/api/me` | Get current user profile. Requires `Authorization: Bearer <token>` |
 | POST | `/api/me/credentials` | Set or update local login username, recovery email, display name, and password |
+| GET | `/api/me/recovery` | Read masked recovery status and remaining one-time key count |
+| POST | `/api/me/recovery-codes` | Revoke unused keys and generate eight new one-time recovery keys; plaintext is returned once |
+| POST | `/api/me/phone/request`, `/api/me/phone/verify` | Verify an E.164 phone number when Twilio is configured |
 | GET | `/api/me/identities` | List linked Steam/Google/Discord/local identities |
 | PATCH | `/api/me/identity-display` | Toggle whether a linked identity appears on the public profile |
 | POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count and cached SAR level |

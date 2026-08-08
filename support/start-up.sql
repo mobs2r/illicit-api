@@ -636,6 +636,8 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS email_normalized text,
   ADD COLUMN IF NOT EXISTS password_hash text,
   ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS phone_e164 text,
+  ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
@@ -710,6 +712,33 @@ ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS account_recovery_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  code_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS account_recovery_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  method text NOT NULL CHECK (method IN ('email', 'sms', 'phone_verify')),
+  secret_hash text NOT NULL,
+  delivery_target text,
+  expires_at timestamptz NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_recovery_codes_account_unused
+  ON account_recovery_codes(account_id, created_at DESC) WHERE used_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_recovery_challenges_account_method
+  ON account_recovery_challenges(account_id, method, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_phone_verified_unique
+  ON players(phone_e164) WHERE phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL;
 
 INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
 SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))

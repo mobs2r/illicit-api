@@ -113,6 +113,8 @@ const intentionallyPublicMutations = new Set([
   'POST /api/ai-opinion',
   'POST /api/auth/register',
   'POST /api/auth/local',
+  'POST /api/auth/recovery/request',
+  'POST /api/auth/recovery/reset',
   'POST /api/locked-launch/bridge/:id/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
@@ -381,6 +383,26 @@ const accountRoute = sourceBlock("app.get('/api/me'", "app.post('/api/me/refresh
 if (!/requestHasAdultAccess/.test(accountRoute) || !/\.\.\.\(hasAdultAccess \?/.test(accountRoute)) {
   fail('Account payload must omit adult connection fields without verified access');
 }
+
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS account_recovery_codes',
+  'CREATE TABLE IF NOT EXISTS account_recovery_challenges',
+  'idx_players_phone_verified_unique'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Account recovery schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+const recoveryRoutes = sourceBlock("app.post('/api/auth/recovery/request'", "app.post('/api/me/credentials'");
+for (const marker of [
+  "app.post('/api/auth/recovery/reset'",
+  "app.post('/api/me/recovery-codes', requireUser",
+  'crypto.timingSafeEqual',
+  "DELETE FROM web_sessions WHERE steam_id = $1",
+  'recoveryCodeHash(code)'
+]) {
+  if (!recoveryRoutes.includes(marker)) fail(`Account recovery protection is missing: ${marker}`);
+}
 const leaderboardRoute = sourceBlock("app.get('/api/public/leaderboard'", "app.get('/api/public/pachinko-leaderboard'");
 if (!/\.\.\.\(includeAdultConnections \?/.test(leaderboardRoute)) {
   fail('SFW leaderboard payload must omit adult-only field names');
@@ -530,7 +552,7 @@ for (const marker of [
   '/player/${encodeURIComponent(steamInventoryId)}/stats',
   'const multiplier = b1Multiplier + sarMultiplier - 1',
   "app.post('/api/me/refresh-sar'",
-  'SAR Lv ${Number(currentUser.sarLevel'
+  'sarLevelIconHtml(sarLevel)'
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
 }
