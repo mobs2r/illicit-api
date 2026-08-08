@@ -197,9 +197,56 @@ for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 't
     fail(`${provider} OAuth is not fully registered across server routes and browser metadata`);
   }
 }
+const expandedOAuthProviders = ['riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'];
+const expandedOAuthRouteBlock = sourceBlock('for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS)', "app.get('/api/me'");
+for (const provider of expandedOAuthProviders) {
+  if (!server.includes(`'${provider}'`)
+      || !server.includes(`${provider}: {`)
+      || !index.includes(`${provider}: { name:`)
+      || !browserAuthUrlBlock.includes(`'${provider}'`)) {
+    fail(`${provider} OAuth is not fully registered across server and browser metadata`);
+  }
+}
+for (const marker of ['beginDirectOAuth(req, res, provider)', 'completeDirectOAuth(req, res, provider)']) {
+  if (!expandedOAuthRouteBlock.includes(marker)) fail(`Expanded OAuth route loop is missing: ${marker}`);
+}
+for (const marker of [
+  "new Set(['spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase'])",
+  'profileFromToken: verifyAppleIdentityToken',
+  'crypto.createPublicKey',
+  "tokenRequestJson: true",
+  "provider: 'walletconnect'"
+]) {
+  if (!server.includes(marker)) fail(`Expanded OAuth safety marker is missing: ${marker}`);
+}
+if (!index.includes("const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase']")) {
+  fail('Finance providers must remain in the account-link UI instead of primary sign-in');
+}
 if (!server.includes("authorizationClientIdParam: 'client_key'")
     || !server.includes("tokenClientIdParam: 'client_key'")) {
   fail('TikTok OAuth must use client_key for both authorization and token exchange');
+}
+
+const chaoticSanitizerBlock = sourceBlock('const CHAOTIC_PROFILE_WIDGET_PROVIDERS', 'async function applyInactivityTaxWithoutBlockingAuth');
+if (/\bfetch\s*\(/.test(chaoticSanitizerBlock) || /cron/i.test(chaoticSanitizerBlock)) {
+  fail('Chaotic profile integrations must not scrape or schedule work on the server');
+}
+for (const marker of [
+  'chaotic_integrations jsonb',
+  'sanitizeChaoticIntegrations(player.chaotic_integrations)',
+  'const CHAOTIC_PROFILE_WIDGETS',
+  'const CHAOTIC_FETCH_HOSTS',
+  'https://api.allorigins.win/raw?url=',
+  'hydrateChaoticProfileWidgets(panel'
+]) {
+  if (!server.includes(marker) && !index.includes(marker) && !startupSql.includes(marker)) {
+    fail(`Client-side profile widget marker is missing: ${marker}`);
+  }
+}
+if (!index.includes('overflow: visible;')
+    || !index.includes('function poolTrayTurnIndicatorHtml(owner)')
+    || index.includes('class="pool-tray-label"')) {
+  fail('Pool table edges or visual-only turn indicators regressed');
 }
 if (!/app\.post\('\/api\/auth\/link-ticket', requireUser/.test(server) || !/consumeAuthLinkTicket/.test(server)) {
   fail('OAuth account linking must issue and consume authenticated one-time tickets');

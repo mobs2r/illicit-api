@@ -32,6 +32,34 @@ const child = spawn(process.execPath, ['server.js'], {
     PATREON_CLIENT_SECRET: 'smoke-patreon-secret',
     TIKTOK_CLIENT_KEY: 'smoke-tiktok-key',
     TIKTOK_CLIENT_SECRET: 'smoke-tiktok-secret',
+    RIOT_CLIENT_ID: 'smoke-riot-client',
+    RIOT_CLIENT_SECRET: 'smoke-riot-secret',
+    GITLAB_CLIENT_ID: 'smoke-gitlab-client',
+    GITLAB_CLIENT_SECRET: 'smoke-gitlab-secret',
+    DIGITALOCEAN_CLIENT_ID: 'smoke-digitalocean-client',
+    DIGITALOCEAN_CLIENT_SECRET: 'smoke-digitalocean-secret',
+    HEROKU_CLIENT_ID: 'smoke-heroku-client',
+    HEROKU_CLIENT_SECRET: 'smoke-heroku-secret',
+    LINKEDIN_CLIENT_ID: 'smoke-linkedin-client',
+    LINKEDIN_CLIENT_SECRET: 'smoke-linkedin-secret',
+    ENTRA_CLIENT_ID: 'smoke-entra-client',
+    ENTRA_CLIENT_SECRET: 'smoke-entra-secret',
+    SLACK_CLIENT_ID: 'smoke-slack-client',
+    SLACK_CLIENT_SECRET: 'smoke-slack-secret',
+    ATLASSIAN_CLIENT_ID: 'smoke-atlassian-client',
+    ATLASSIAN_CLIENT_SECRET: 'smoke-atlassian-secret',
+    STRIPE_CONNECT_CLIENT_ID: 'smoke-stripe-client',
+    STRIPE_CONNECT_CLIENT_SECRET: 'smoke-stripe-secret',
+    PAYPAL_CLIENT_ID: 'smoke-paypal-client',
+    PAYPAL_CLIENT_SECRET: 'smoke-paypal-secret',
+    COINBASE_CLIENT_ID: 'smoke-coinbase-client',
+    COINBASE_CLIENT_SECRET: 'smoke-coinbase-secret',
+    PINTEREST_CLIENT_ID: 'smoke-pinterest-client',
+    PINTEREST_CLIENT_SECRET: 'smoke-pinterest-secret',
+    LINE_CLIENT_ID: 'smoke-line-client',
+    LINE_CLIENT_SECRET: 'smoke-line-secret',
+    APPLE_CLIENT_ID: 'smoke.apple.service',
+    APPLE_CLIENT_SECRET: 'smoke-apple-signed-jwt',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -89,6 +117,19 @@ async function run() {
   for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
     assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
     assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+  }
+  const expandedOAuthProviders = ['riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'];
+  for (const provider of expandedOAuthProviders) {
+    assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
+    assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+  }
+  for (const provider of ['stripe', 'paypal', 'coinbase']) {
+    assert(authConfig.providers?.[provider]?.linkOnly === true, `${provider} must stay account-link-only`);
+  }
+  assert(authConfig.providers?.riot?.approvalRequired === true, 'Riot RSO approval requirement is not surfaced');
+  assert(authConfig.providers?.coinbase?.approvalRequired === true, 'Coinbase client approval requirement is not surfaced');
+  for (const provider of ['psn', 'wechat', 'wallet']) {
+    assert(authConfig.providers?.[provider]?.enabled === false, `${provider} must stay disabled until its partner or SDK flow is real`);
   }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');

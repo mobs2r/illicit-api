@@ -347,6 +347,35 @@ const BSKY_OAUTH_CLIENT_ID = BSKY_CLIENT_ID || '';
 const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
 const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
 const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
+const WALLETCONNECT_PROJECT_ID = String(process.env.WALLETCONNECT_PROJECT_ID || '').trim();
+const RIOT_CLIENT_ID = String(process.env.RIOT_CLIENT_ID || process.env.RIOT_RSO_CLIENT_ID || '').trim();
+const RIOT_CLIENT_SECRET = String(process.env.RIOT_CLIENT_SECRET || process.env.RIOT_RSO_CLIENT_SECRET || '').trim();
+const GITLAB_CLIENT_ID = String(process.env.GITLAB_CLIENT_ID || '').trim();
+const GITLAB_CLIENT_SECRET = String(process.env.GITLAB_CLIENT_SECRET || '').trim();
+const DIGITALOCEAN_CLIENT_ID = String(process.env.DIGITALOCEAN_CLIENT_ID || '').trim();
+const DIGITALOCEAN_CLIENT_SECRET = String(process.env.DIGITALOCEAN_CLIENT_SECRET || '').trim();
+const HEROKU_CLIENT_ID = String(process.env.HEROKU_CLIENT_ID || '').trim();
+const HEROKU_CLIENT_SECRET = String(process.env.HEROKU_CLIENT_SECRET || '').trim();
+const LINKEDIN_CLIENT_ID = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+const LINKEDIN_CLIENT_SECRET = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
+const ENTRA_CLIENT_ID = String(process.env.ENTRA_CLIENT_ID || process.env.AZURE_AD_CLIENT_ID || '').trim();
+const ENTRA_CLIENT_SECRET = String(process.env.ENTRA_CLIENT_SECRET || process.env.AZURE_AD_CLIENT_SECRET || '').trim();
+const SLACK_CLIENT_ID = String(process.env.SLACK_CLIENT_ID || '').trim();
+const SLACK_CLIENT_SECRET = String(process.env.SLACK_CLIENT_SECRET || '').trim();
+const ATLASSIAN_CLIENT_ID = String(process.env.ATLASSIAN_CLIENT_ID || '').trim();
+const ATLASSIAN_CLIENT_SECRET = String(process.env.ATLASSIAN_CLIENT_SECRET || '').trim();
+const STRIPE_CONNECT_CLIENT_ID = String(process.env.STRIPE_CONNECT_CLIENT_ID || '').trim();
+const STRIPE_CONNECT_CLIENT_SECRET = String(process.env.STRIPE_CONNECT_CLIENT_SECRET || process.env.STRIPE_SECRET_KEY || '').trim();
+const PAYPAL_CLIENT_ID = String(process.env.PAYPAL_CLIENT_ID || '').trim();
+const PAYPAL_CLIENT_SECRET = String(process.env.PAYPAL_CLIENT_SECRET || '').trim();
+const COINBASE_CLIENT_ID = String(process.env.COINBASE_CLIENT_ID || '').trim();
+const COINBASE_CLIENT_SECRET = String(process.env.COINBASE_CLIENT_SECRET || '').trim();
+const PINTEREST_CLIENT_ID = String(process.env.PINTEREST_CLIENT_ID || '').trim();
+const PINTEREST_CLIENT_SECRET = String(process.env.PINTEREST_CLIENT_SECRET || '').trim();
+const LINE_CLIENT_ID = String(process.env.LINE_CLIENT_ID || '').trim();
+const LINE_CLIENT_SECRET = String(process.env.LINE_CLIENT_SECRET || '').trim();
+const APPLE_CLIENT_ID = String(process.env.APPLE_CLIENT_ID || '').trim();
+const APPLE_CLIENT_SECRET = String(process.env.APPLE_CLIENT_SECRET || '').trim();
 const OPENAI_OPINION_MODEL = OPENAI_MODEL || 'gpt-5-mini';
 const ANTHROPIC_OPINION_MODEL = ANTHROPIC_MODEL || 'claude-sonnet-5';
 const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
@@ -413,6 +442,20 @@ const TIKTOK_CALLBACK_URL = resolveOAuthCallbackUrl('tiktok', TIKTOK_CALLBACK_UR
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
 const BSKY_CALLBACK_URL = resolveOAuthCallbackUrl('bsky', BSKY_CALLBACK_URL_ENV, BSKY_CALLBACK, BSKY_REDIRECT_URI);
+const RIOT_CALLBACK_URL = resolveOAuthCallbackUrl('riot', process.env.RIOT_CALLBACK_URL);
+const GITLAB_CALLBACK_URL = resolveOAuthCallbackUrl('gitlab', process.env.GITLAB_CALLBACK_URL);
+const DIGITALOCEAN_CALLBACK_URL = resolveOAuthCallbackUrl('digitalocean', process.env.DIGITALOCEAN_CALLBACK_URL);
+const HEROKU_CALLBACK_URL = resolveOAuthCallbackUrl('heroku', process.env.HEROKU_CALLBACK_URL);
+const LINKEDIN_CALLBACK_URL = resolveOAuthCallbackUrl('linkedin', process.env.LINKEDIN_CALLBACK_URL);
+const ENTRA_CALLBACK_URL = resolveOAuthCallbackUrl('entra', process.env.ENTRA_CALLBACK_URL || process.env.AZURE_AD_CALLBACK_URL);
+const SLACK_CALLBACK_URL = resolveOAuthCallbackUrl('slack', process.env.SLACK_CALLBACK_URL);
+const ATLASSIAN_CALLBACK_URL = resolveOAuthCallbackUrl('atlassian', process.env.ATLASSIAN_CALLBACK_URL);
+const STRIPE_CALLBACK_URL = resolveOAuthCallbackUrl('stripe', process.env.STRIPE_CALLBACK_URL);
+const PAYPAL_CALLBACK_URL = resolveOAuthCallbackUrl('paypal', process.env.PAYPAL_CALLBACK_URL);
+const COINBASE_CALLBACK_URL = resolveOAuthCallbackUrl('coinbase', process.env.COINBASE_CALLBACK_URL);
+const PINTEREST_CALLBACK_URL = resolveOAuthCallbackUrl('pinterest', process.env.PINTEREST_CALLBACK_URL);
+const LINE_CALLBACK_URL = resolveOAuthCallbackUrl('line', process.env.LINE_CALLBACK_URL);
+const APPLE_CALLBACK_URL = resolveOAuthCallbackUrl('apple', process.env.APPLE_CALLBACK_URL);
 const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   .update([
     API_SECRET,
@@ -986,6 +1029,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS vanity_slug text,
       ADD COLUMN IF NOT EXISTS profile_bio text,
       ADD COLUMN IF NOT EXISTS profile_showcase_item text,
+      ADD COLUMN IF NOT EXISTS chaotic_integrations jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
       ADD COLUMN IF NOT EXISTS deletion_notice text,
@@ -2805,10 +2849,12 @@ const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
   'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'battlenet',
-  'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'local'
+  'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
+  'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
+  'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'local'
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
-const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud']);
+const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set(['spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase']);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
   e621: 'e621_display_on_profile',
@@ -2822,6 +2868,30 @@ function missingAuthEnv(entries) {
 
 function missingAnyAuthEnv(label, entries) {
   return entries.some(entry => entry.value) ? [] : [label];
+}
+
+const EXPANDED_DIRECT_OAUTH_PROVIDERS = [
+  'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
+  'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple'
+];
+
+function expandedOAuthConfigSnapshot() {
+  return Object.fromEntries(EXPANDED_DIRECT_OAUTH_PROVIDERS.map(provider => {
+    const config = DIRECT_OAUTH_PROVIDERS[provider] || {};
+    const missing = [];
+    if (!config.clientId) missing.push(config.clientIdEnv || `${provider.toUpperCase()}_CLIENT_ID`);
+    if (!config.clientSecret && !config.clientSecretOptional) {
+      missing.push(config.clientSecretEnv || `${provider.toUpperCase()}_CLIENT_SECRET`);
+    }
+    return [provider, {
+      enabled: missing.length === 0,
+      callbackUrl: config.callbackUrl,
+      scope: config.scope || '',
+      linkOnly: config.linkOnly === true,
+      approvalRequired: config.approvalRequired === true,
+      missing
+    }];
+  }));
 }
 
 function authConfigSnapshot() {
@@ -3064,13 +3134,10 @@ function authConfigSnapshot() {
     [{ name: 'BSKY_CLIENT_SECRET', value: BSKY_OAUTH_CLIENT_SECRET }]
   );
   const walletMissing = [
-    ...missingAnyAuthEnv('PRIVY_APP_ID or PRIVY_CLIENT_ID', [
+    ...missingAnyAuthEnv('WALLETCONNECT_PROJECT_ID or PRIVY_APP_ID', [
+      { name: 'WALLETCONNECT_PROJECT_ID', value: WALLETCONNECT_PROJECT_ID },
       { name: 'PRIVY_APP_ID', value: PRIVY_APP_ID },
       { name: 'PRIVY_CLIENT_ID', value: PRIVY_CLIENT_ID }
-    ]),
-    ...missingAnyAuthEnv('PRIVY_APP_SECRET or PRIVY_CLIENT_SECRET', [
-      { name: 'PRIVY_APP_SECRET', value: PRIVY_APP_SECRET },
-      { name: 'PRIVY_CLIENT_SECRET', value: PRIVY_CLIENT_SECRET }
     ])
   ];
   const steamMissing = missingAnyAuthEnv('STEAM_API_KEY or STEAM_WEB_API_KEY', [
@@ -3227,6 +3294,7 @@ function authConfigSnapshot() {
         scope: 'user.info.basic',
         missing: tiktokMissing
       },
+      ...expandedOAuthConfigSnapshot(),
       bsky: {
         enabled: false,
         callbackUrl: BSKY_CALLBACK_URL,
@@ -3234,13 +3302,18 @@ function authConfigSnapshot() {
       },
       wallet: {
         enabled: false,
-        provider: 'privy',
-        missing: walletMissing.length ? walletMissing : ['Privy wallet sign-in needs the browser SDK flow wired before server auth can accept it.']
+        provider: 'walletconnect',
+        missing: walletMissing.length ? walletMissing : ['WalletConnect AppKit/SIWE must be wired in the browser before wallet sign-in can be enabled.']
       },
       psn: {
         enabled: false,
         manualOnly: true,
         missing: ['PlayStation Network OAuth is partner-gated; add as a manual profile link for now.']
+      },
+      wechat: {
+        enabled: false,
+        manualOnly: true,
+        missing: ['WeChat Login requires an approved Open Platform application; this build does not pretend a generic OAuth flow exists.']
       }
     },
     frontendUrl: FRONTEND_URL,
@@ -4280,6 +4353,155 @@ const DIRECT_OAUTH_PROVIDERS = {
     scope: 'user.info.basic',
     authorizationClientIdParam: 'client_key',
     tokenClientIdParam: 'client_key'
+  },
+  riot: {
+    clientId: RIOT_CLIENT_ID,
+    clientSecret: RIOT_CLIENT_SECRET,
+    clientIdEnv: 'RIOT_CLIENT_ID or RIOT_RSO_CLIENT_ID',
+    clientSecretEnv: 'RIOT_CLIENT_SECRET or RIOT_RSO_CLIENT_SECRET',
+    callbackUrl: RIOT_CALLBACK_URL,
+    authorizationUrl: 'https://auth.riotgames.com/authorize',
+    tokenUrl: 'https://auth.riotgames.com/token',
+    userInfoUrl: 'https://americas.api.riotgames.com/riot/account/v1/accounts/me',
+    scope: 'openid offline_access',
+    basicAuth: true,
+    approvalRequired: true
+  },
+  gitlab: {
+    clientId: GITLAB_CLIENT_ID,
+    clientSecret: GITLAB_CLIENT_SECRET,
+    callbackUrl: GITLAB_CALLBACK_URL,
+    authorizationUrl: 'https://gitlab.com/oauth/authorize',
+    tokenUrl: 'https://gitlab.com/oauth/token',
+    userInfoUrl: 'https://gitlab.com/api/v4/user',
+    scope: 'read_user'
+  },
+  digitalocean: {
+    clientId: DIGITALOCEAN_CLIENT_ID,
+    clientSecret: DIGITALOCEAN_CLIENT_SECRET,
+    callbackUrl: DIGITALOCEAN_CALLBACK_URL,
+    authorizationUrl: 'https://cloud.digitalocean.com/v1/oauth/authorize',
+    tokenUrl: 'https://cloud.digitalocean.com/v1/oauth/token',
+    userInfoUrl: 'https://api.digitalocean.com/v2/account',
+    scope: 'account:read'
+  },
+  heroku: {
+    clientId: HEROKU_CLIENT_ID,
+    clientSecret: HEROKU_CLIENT_SECRET,
+    callbackUrl: HEROKU_CALLBACK_URL,
+    authorizationUrl: 'https://id.heroku.com/oauth/authorize',
+    tokenUrl: 'https://id.heroku.com/oauth/token',
+    userInfoUrl: 'https://api.heroku.com/account',
+    scope: 'identity',
+    userInfoHeaders: { Accept: 'application/vnd.heroku+json; version=3' }
+  },
+  linkedin: {
+    clientId: LINKEDIN_CLIENT_ID,
+    clientSecret: LINKEDIN_CLIENT_SECRET,
+    callbackUrl: LINKEDIN_CALLBACK_URL,
+    authorizationUrl: 'https://www.linkedin.com/oauth/v2/authorization',
+    tokenUrl: 'https://www.linkedin.com/oauth/v2/accessToken',
+    userInfoUrl: 'https://api.linkedin.com/v2/userinfo',
+    scope: 'openid profile email'
+  },
+  entra: {
+    clientId: ENTRA_CLIENT_ID,
+    clientSecret: ENTRA_CLIENT_SECRET,
+    clientIdEnv: 'ENTRA_CLIENT_ID or AZURE_AD_CLIENT_ID',
+    clientSecretEnv: 'ENTRA_CLIENT_SECRET or AZURE_AD_CLIENT_SECRET',
+    callbackUrl: ENTRA_CALLBACK_URL,
+    authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+    scope: 'openid profile email User.Read'
+  },
+  slack: {
+    clientId: SLACK_CLIENT_ID,
+    clientSecret: SLACK_CLIENT_SECRET,
+    callbackUrl: SLACK_CALLBACK_URL,
+    authorizationUrl: 'https://slack.com/openid/connect/authorize',
+    tokenUrl: 'https://slack.com/api/openid.connect.token',
+    userInfoUrl: 'https://slack.com/api/openid.connect.userInfo',
+    scope: 'openid profile email'
+  },
+  atlassian: {
+    clientId: ATLASSIAN_CLIENT_ID,
+    clientSecret: ATLASSIAN_CLIENT_SECRET,
+    callbackUrl: ATLASSIAN_CALLBACK_URL,
+    authorizationUrl: 'https://auth.atlassian.com/authorize',
+    tokenUrl: 'https://auth.atlassian.com/oauth/token',
+    userInfoUrl: 'https://api.atlassian.com/me',
+    scope: 'read:me',
+    tokenRequestJson: true,
+    authParams: { audience: 'api.atlassian.com', prompt: 'consent' }
+  },
+  stripe: {
+    clientId: STRIPE_CONNECT_CLIENT_ID,
+    clientSecret: STRIPE_CONNECT_CLIENT_SECRET,
+    clientIdEnv: 'STRIPE_CONNECT_CLIENT_ID',
+    clientSecretEnv: 'STRIPE_CONNECT_CLIENT_SECRET or STRIPE_SECRET_KEY',
+    callbackUrl: STRIPE_CALLBACK_URL,
+    authorizationUrl: 'https://connect.stripe.com/oauth/authorize',
+    tokenUrl: 'https://connect.stripe.com/oauth/token',
+    scope: 'read_write',
+    omitTokenClientId: true,
+    linkOnly: true,
+    profileFromToken: tokenSet => ({
+      account_id: tokenSet.stripe_user_id,
+      name: 'Stripe account'
+    })
+  },
+  paypal: {
+    clientId: PAYPAL_CLIENT_ID,
+    clientSecret: PAYPAL_CLIENT_SECRET,
+    callbackUrl: PAYPAL_CALLBACK_URL,
+    authorizationUrl: 'https://www.paypal.com/signin/authorize',
+    tokenUrl: 'https://api-m.paypal.com/v1/identity/openidconnect/tokenservice',
+    userInfoUrl: 'https://api-m.paypal.com/v1/identity/openidconnect/userinfo?schema=paypalv1.1',
+    scope: 'openid profile email',
+    basicAuth: true,
+    linkOnly: true
+  },
+  coinbase: {
+    clientId: COINBASE_CLIENT_ID,
+    clientSecret: COINBASE_CLIENT_SECRET,
+    callbackUrl: COINBASE_CALLBACK_URL,
+    authorizationUrl: 'https://login.coinbase.com/oauth2/auth',
+    tokenUrl: 'https://login.coinbase.com/oauth2/token',
+    userInfoUrl: 'https://api.coinbase.com/v2/user',
+    scope: '',
+    pkce: true,
+    linkOnly: true,
+    approvalRequired: true
+  },
+  pinterest: {
+    clientId: PINTEREST_CLIENT_ID,
+    clientSecret: PINTEREST_CLIENT_SECRET,
+    callbackUrl: PINTEREST_CALLBACK_URL,
+    authorizationUrl: 'https://www.pinterest.com/oauth/',
+    tokenUrl: 'https://api.pinterest.com/v5/oauth/token',
+    userInfoUrl: 'https://api.pinterest.com/v5/user_account',
+    scope: 'user_accounts:read',
+    basicAuth: true
+  },
+  line: {
+    clientId: LINE_CLIENT_ID,
+    clientSecret: LINE_CLIENT_SECRET,
+    callbackUrl: LINE_CALLBACK_URL,
+    authorizationUrl: 'https://access.line.me/oauth2/v2.1/authorize',
+    tokenUrl: 'https://api.line.me/oauth2/v2.1/token',
+    userInfoUrl: 'https://api.line.me/oauth2/v2.1/userinfo',
+    scope: 'openid profile email'
+  },
+  apple: {
+    clientId: APPLE_CLIENT_ID,
+    clientSecret: APPLE_CLIENT_SECRET,
+    clientSecretEnv: 'APPLE_CLIENT_SECRET (signed client-secret JWT)',
+    callbackUrl: APPLE_CALLBACK_URL,
+    authorizationUrl: 'https://appleid.apple.com/auth/authorize',
+    tokenUrl: 'https://appleid.apple.com/auth/token',
+    scope: '',
+    profileFromToken: verifyAppleIdentityToken
   }
 };
 
@@ -4315,7 +4537,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:-]{3,160})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -5117,6 +5339,21 @@ function publicIdentityUrl(identity) {
   if (provider === 'bitbucket') return username ? `https://bitbucket.org/${encodeURIComponent(username)}/` : 'https://bitbucket.org/account/settings/';
   if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
   if (provider === 'tiktok') return 'https://www.tiktok.com/';
+  if (provider === 'riot') return 'https://account.riotgames.com/';
+  if (provider === 'gitlab') return username ? `https://gitlab.com/${encodeURIComponent(username)}` : 'https://gitlab.com/-/profile';
+  if (provider === 'digitalocean') return 'https://cloud.digitalocean.com/account/profile';
+  if (provider === 'heroku') return 'https://dashboard.heroku.com/account';
+  if (provider === 'linkedin') return 'https://www.linkedin.com/in/me/';
+  if (provider === 'entra') return 'https://myaccount.microsoft.com/';
+  if (provider === 'slack') return 'https://app.slack.com/';
+  if (provider === 'atlassian') return 'https://id.atlassian.com/manage-profile/profile-and-visibility';
+  if (provider === 'stripe') return 'https://dashboard.stripe.com/settings/profile';
+  if (provider === 'paypal') return 'https://www.paypal.com/myaccount/settings/';
+  if (provider === 'coinbase') return 'https://www.coinbase.com/settings/profile';
+  if (provider === 'pinterest') return username ? `https://www.pinterest.com/${encodeURIComponent(username)}/` : 'https://www.pinterest.com/settings/';
+  if (provider === 'line') return 'https://account.line.biz/';
+  if (provider === 'wechat') return 'https://www.wechat.com/';
+  if (provider === 'apple') return 'https://account.apple.com/';
   if (provider === 'bsky') return username ? `https://bsky.app/profile/${encodeURIComponent(username.replace(/^@+/, ''))}` : 'https://bsky.app/';
   if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
   if (provider === 'lovense') return 'https://www.lovense.com/';
@@ -7000,6 +7237,27 @@ async function applyInactivityTaxForUser(db, steamId) {
   return { amount: totalTax, newBalance: balance, inactiveDays, taxedDays: taxableDays, rate };
 }
 
+const CHAOTIC_PROFILE_WIDGET_PROVIDERS = new Set([
+  'github', 'gitlab', 'chesscom', 'lichess', 'listenbrainz', 'codewars'
+]);
+
+function sanitizeChaoticIntegrations(value) {
+  let source = value;
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); } catch (err) { source = {}; }
+  }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return {};
+  const result = {};
+  for (const provider of CHAOTIC_PROFILE_WIDGET_PROVIDERS) {
+    const raw = source[provider];
+    if (!raw || typeof raw !== 'object' || raw.enabled === false || raw.display === false) continue;
+    const username = String(raw.username || raw.handle || raw.user || '').trim().replace(/^@+/, '').slice(0, 80);
+    if (!username || !/^[\p{L}\p{N}_.@#-]+$/u.test(username)) continue;
+    result[provider] = { enabled: true, username };
+  }
+  return result;
+}
+
 async function applyInactivityTaxWithoutBlockingAuth(db, steamId, req, context = 'sign-in') {
   try {
     return await withSavepoint(
@@ -8588,13 +8846,17 @@ async function getProviderAccessToken(accountId, provider) {
     if (config.basicAuth) {
       headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
     } else {
-      body.set('client_id', config.clientId);
+      if (!config.omitTokenClientId) body.set(config.tokenClientIdParam || 'client_id', config.clientId);
       body.set('client_secret', config.clientSecret);
     }
+    const requestBody = config.tokenRequestJson
+      ? JSON.stringify(Object.fromEntries(body.entries()))
+      : body;
+    if (config.tokenRequestJson) headers['Content-Type'] = 'application/json';
     const response = await fetch(config.tokenUrl, {
       method: 'POST',
       headers,
-      body,
+      body: requestBody,
       signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
     });
     const tokenSet = await response.json().catch(() => ({}));
@@ -9547,7 +9809,7 @@ async function completeSteamOpenId(req, res) {
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalized];
-  if (!normalized || !config || !config.clientId || (!config.clientSecret && !config.clientSecretOptional) || !config.authorizationUrl || !config.tokenUrl || !config.userInfoUrl) return null;
+  if (!normalized || !config || !config.clientId || (!config.clientSecret && !config.clientSecretOptional) || !config.authorizationUrl || !config.tokenUrl || (!config.userInfoUrl && !config.profileFromToken)) return null;
   return { provider: normalized, ...config };
 }
 
@@ -9629,7 +9891,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
     body.delete('redirect_uri');
     body.delete('code_verifier');
   } else if (!config.basicAuth) {
-    body.set(config.tokenClientIdParam || 'client_id', config.clientId);
+    if (!config.omitTokenClientId) body.set(config.tokenClientIdParam || 'client_id', config.clientId);
     body.set('client_secret', config.clientSecret);
   }
   if (codeVerifier && config.provider !== 'vk') body.set('code_verifier', codeVerifier);
@@ -9641,13 +9903,17 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
   if (config.basicAuth) {
     headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
   }
+  const requestBody = config.tokenRequestJson
+    ? JSON.stringify(Object.fromEntries(body.entries()))
+    : body;
+  if (config.tokenRequestJson) headers['Content-Type'] = 'application/json';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(tokenUrl, {
       method: 'POST',
       headers,
-      body,
+      body: requestBody,
       signal: controller.signal
     });
     const data = await response.json().catch(() => ({}));
@@ -9659,7 +9925,51 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
   }
 }
 
+let appleJwksCache = { expiresAt: 0, keys: [] };
+
+function decodeJwtSection(section) {
+  return JSON.parse(Buffer.from(String(section || ''), 'base64url').toString('utf8'));
+}
+
+async function verifyAppleIdentityToken(tokenSet, config) {
+  const compactToken = String(tokenSet?.id_token || '');
+  const parts = compactToken.split('.');
+  if (parts.length !== 3) throw new Error('Apple did not return a valid identity token');
+  const header = decodeJwtSection(parts[0]);
+  const payload = decodeJwtSection(parts[1]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Apple identity token algorithm is invalid');
+  if (appleJwksCache.expiresAt <= Date.now()) {
+    const response = await fetch('https://appleid.apple.com/auth/keys', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(data.keys)) throw new Error('Apple signing keys are unavailable');
+    appleJwksCache = { expiresAt: Date.now() + 60 * 60 * 1000, keys: data.keys };
+  }
+  const jwk = appleJwksCache.keys.find(key => key.kid === header.kid && key.kty === 'RSA');
+  if (!jwk) throw new Error('Apple identity token signing key is unknown');
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    crypto.createPublicKey({ key: jwk, format: 'jwk' }),
+    Buffer.from(parts[2], 'base64url')
+  );
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!verified
+    || payload.iss !== 'https://appleid.apple.com'
+    || !audiences.includes(config.clientId)
+    || Number(payload.exp || 0) * 1000 <= Date.now()
+    || !payload.sub) {
+    throw new Error('Apple identity token validation failed');
+  }
+  return payload;
+}
+
 async function fetchOAuthUserInfo(config, tokenSet) {
+  if (typeof config.profileFromToken === 'function') {
+    return config.profileFromToken(tokenSet, config);
+  }
   const accessToken = tokenSet.access_token || tokenSet.accessToken;
   if (!accessToken) throw new Error('OAuth provider did not return an access token');
   const extraHeaders = typeof config.userInfoHeaders === 'function'
@@ -9730,6 +10040,21 @@ function providerDisplayName(provider) {
     bitbucket: 'Bitbucket',
     patreon: 'Patreon',
     tiktok: 'TikTok',
+    riot: 'Riot Games',
+    gitlab: 'GitLab',
+    digitalocean: 'DigitalOcean',
+    heroku: 'Heroku',
+    linkedin: 'LinkedIn',
+    entra: 'Microsoft Entra ID',
+    slack: 'Slack',
+    atlassian: 'Atlassian',
+    stripe: 'Stripe',
+    paypal: 'PayPal',
+    coinbase: 'Coinbase',
+    pinterest: 'Pinterest',
+    line: 'LINE',
+    wechat: 'WeChat',
+    apple: 'Apple',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -9740,15 +10065,17 @@ function providerDisplayName(provider) {
 function normalizeDirectOAuthProfile(provider, profile) {
   const arrayPayload = Array.isArray(profile?.data) && profile.data.length ? profile.data[0] : {};
   const nested = profile?.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {};
+  const accountPayload = profile?.account && typeof profile.account === 'object' ? profile.account : {};
   const userPayload = profile?.user && typeof profile.user === 'object'
     ? profile.user
     : nested?.user && typeof nested.user === 'object' ? nested.user : {};
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
-  const payload = { ...(profile || {}), ...nested, ...attributes, ...userPayload };
+  const payload = { ...(profile || {}), ...nested, ...accountPayload, ...attributes, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.uuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login;
+  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.name || payload.preferred_username || payload.login || payload.username;
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = (provider === 'bitbucket' ? payload.nickname : null)
+    || (provider === 'riot' && payload.gameName ? `${payload.gameName}${payload.tagLine ? `#${payload.tagLine}` : ''}` : null)
     || payload.preferred_username
     || payload.display_name
     || payload.username
@@ -9773,6 +10100,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || (provider === 'strava' ? payload.profile : null)
     || payload.links?.avatar?.href
     || payload.profile_image_url
+    || payload.profile_image
     || payload.profile_picture
     || (provider === 'yandex' && payload.default_avatar_id
       ? `https://avatars.yandex.net/get-yapic/${encodeURIComponent(payload.default_avatar_id)}/islands-200`
@@ -10516,6 +10844,10 @@ app.get('/auth/patreon', (req, res) => beginDirectOAuth(req, res, 'patreon'));
 app.get('/auth/patreon/callback', (req, res) => completeDirectOAuth(req, res, 'patreon'));
 app.get('/auth/tiktok', (req, res) => beginDirectOAuth(req, res, 'tiktok'));
 app.get('/auth/tiktok/callback', (req, res) => completeDirectOAuth(req, res, 'tiktok'));
+for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS) {
+  app.get(`/auth/${provider}`, (req, res) => beginDirectOAuth(req, res, provider));
+  app.get(`/auth/${provider}/callback`, (req, res) => completeDirectOAuth(req, res, provider));
+}
 
 app.get('/api/me', requireUser, async (req, res) => {
   setNoStore(res);
@@ -12962,7 +13294,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, b1_count, b1_last_synced,
                sar_level, sar_level_synced_at, pool_elo, created_at,
                deleted_at, deletion_notice,
-               profile_bio, profile_showcase_item
+               profile_bio, profile_showcase_item, chaotic_integrations
         FROM players
         WHERE steam_id = $1
         LIMIT 1
@@ -13008,6 +13340,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         inventory: [],
         loadout: {},
         stats: {},
+        chaoticIntegrations: {},
         privacy: {
           publicProfile: true,
           publicInventory: false,
@@ -13302,6 +13635,9 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       },
       stats: statsPayload,
       presence: presencePayload,
+      chaoticIntegrations: (privacy.publicActivity || isSelfRequest)
+        ? sanitizeChaoticIntegrations(player.chaotic_integrations)
+        : {},
       apiConnections: externalConnectionRows.map(row => publicExternalConnectionRow(row, { includePrivate: false })).filter(Boolean),
       privacy
     };

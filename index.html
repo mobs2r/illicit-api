@@ -3446,6 +3446,21 @@
     .auth-login-btn.tiktok { background: linear-gradient(145deg, #242424, #050505); border-color: #25F4EE; color: #FFF; }
     .auth-login-btn.bsky { background: linear-gradient(145deg, #1185FE, #0456A7); border-color: #8FC7FF; color: #F4EFEA; }
     .auth-login-btn.wallet { background: linear-gradient(145deg, #7C3AED, #0891B2); border-color: #A78BFA; color: #F4EFEA; }
+    .auth-login-btn.riot { background: linear-gradient(145deg, #D32936, #6B111A); border-color: #FF7A83; color: #FFF; }
+    .auth-login-btn.gitlab { background: linear-gradient(145deg, #FC6D26, #8C2C0A); border-color: #FFB18B; color: #FFF; }
+    .auth-login-btn.digitalocean { background: linear-gradient(145deg, #0080FF, #004C99); border-color: #80BFFF; color: #FFF; }
+    .auth-login-btn.heroku { background: linear-gradient(145deg, #79589F, #3C2458); border-color: #B79CD1; color: #FFF; }
+    .auth-login-btn.linkedin { background: linear-gradient(145deg, #0A66C2, #06386B); border-color: #74B7F3; color: #FFF; }
+    .auth-login-btn.entra { background: linear-gradient(145deg, #0078D4, #004578); border-color: #77BDF2; color: #FFF; }
+    .auth-login-btn.slack { background: linear-gradient(145deg, #611F69, #351039); border-color: #D78BDF; color: #FFF; }
+    .auth-login-btn.atlassian { background: linear-gradient(145deg, #0052CC, #003884); border-color: #79AFFF; color: #FFF; }
+    .auth-login-btn.stripe { background: linear-gradient(145deg, #635BFF, #342DB0); border-color: #AAA6FF; color: #FFF; }
+    .auth-login-btn.paypal { background: linear-gradient(145deg, #0070BA, #003087); border-color: #72B8E7; color: #FFF; }
+    .auth-login-btn.coinbase { background: linear-gradient(145deg, #0052FF, #002B8F); border-color: #80A0FF; color: #FFF; }
+    .auth-login-btn.pinterest { background: linear-gradient(145deg, #E60023, #850014); border-color: #FF8295; color: #FFF; }
+    .auth-login-btn.line { background: linear-gradient(145deg, #06C755, #057E39); border-color: #7BE6A8; color: #FFF; }
+    .auth-login-btn.wechat { background: linear-gradient(145deg, #07C160, #057B40); border-color: #81E5AF; color: #FFF; }
+    .auth-login-btn.apple { background: linear-gradient(145deg, #303030, #050505); border-color: #999; color: #FFF; }
 
     .auth-login-btn:disabled,
     .auth-login-btn:disabled:hover {
@@ -6191,6 +6206,73 @@
       font-size: 11px;
     }
 
+    .profile-chaotic-section {
+      margin: 10px 10px 0;
+    }
+
+    .profile-chaotic-grid {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      margin-top: 7px;
+    }
+
+    .profile-chaotic-card {
+      background: linear-gradient(145deg, #1C1917, #131110);
+      border: 1px solid #341311;
+      border-radius: 9px;
+      color: #EDC4BC;
+      min-height: 72px;
+      padding: 9px;
+    }
+
+    .profile-chaotic-head {
+      align-items: center;
+      display: flex;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .profile-chaotic-head .social-favicon {
+      flex: 0 0 auto;
+      height: 18px;
+      width: 18px;
+    }
+
+    .profile-chaotic-head strong {
+      color: #F4EFEA;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-chaotic-status,
+    .profile-chaotic-metrics {
+      color: #A98E88;
+      font-size: 10px;
+      line-height: 1.45;
+      margin-top: 7px;
+    }
+
+    .profile-chaotic-metrics {
+      color: #E6A599;
+    }
+
+    .profile-chaotic-card.is-error .profile-chaotic-status {
+      color: #DB6F5F;
+    }
+
+    .profile-chaotic-card a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .profile-chaotic-card a:hover strong {
+      color: #FFF;
+      text-decoration: underline;
+    }
+
     .profile-bonus-summary {
       align-items: stretch;
       background: linear-gradient(135deg, rgba(201, 64, 46, .2), rgba(19, 17, 16, .96) 62%);
@@ -6589,7 +6671,8 @@
       left: auto;
       margin: 8px auto 0;
       transform: none;
-      overflow: hidden;
+      box-sizing: border-box;
+      overflow: visible;
       touch-action: none;
       transition: background-color 720ms ease;
     }
@@ -6916,8 +6999,8 @@
     }
 
     .pool-playfield .pool-table {
-      margin: 0;
-      width: 100%;
+      margin: 10px;
+      width: calc(100% - 20px);
     }
 
     .pool-controls {
@@ -6965,11 +7048,9 @@
 
     .pool-tray-owner {
       align-items: center;
-      display: inline-grid;
-      gap: 4px;
-      grid-template-columns: 24px auto;
+      display: inline-flex;
       justify-content: center;
-      min-height: 24px;
+      min-height: 30px;
       min-width: 0;
     }
 
@@ -6993,16 +7074,12 @@
       opacity: .62;
     }
 
-    .pool-tray-label {
-      color: #FFC9C9;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0;
-      line-height: 22px;
-      text-transform: uppercase;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    .pool-tray-turn-ball {
+      border-radius: 50%;
+      filter: saturate(1.18) brightness(1.08);
+      height: 28px;
+      object-fit: contain;
+      width: 28px;
     }
 
     .pool-tray-row,
@@ -7425,10 +7502,6 @@
       color: #386C3B;
     }
 
-    .directory-widget[data-theme="light"] .pool-tray-label {
-      color: #1B5E20;
-    }
-
     .directory-widget[data-theme="light"] .leaderboard-rank,
     .directory-widget[data-theme="light"] .player-rank {
       color: #8A5A00;
@@ -7451,6 +7524,7 @@
     .directory-widget[data-theme="light"] .market-listing,
     .directory-widget[data-theme="light"] .public-profile-panel,
     .directory-widget[data-theme="light"] .public-profile-stat,
+    .directory-widget[data-theme="light"] .profile-chaotic-card,
     .directory-widget[data-theme="light"] .steam-setting-item,
     .directory-widget[data-theme="light"] .steam-user-info {
       background: #F4EFEA;
@@ -9980,6 +10054,11 @@
         width: 100%;
         max-width: 100%;
         transform: none;
+      }
+
+      .pool-playfield .pool-table {
+        margin: 10px;
+        width: calc(100% - 20px);
       }
 
       .pool-playfield {
@@ -16508,6 +16587,21 @@
         bitbucket: { enabled: false },
         patreon: { enabled: false },
         tiktok: { enabled: false },
+        riot: { enabled: false },
+        gitlab: { enabled: false },
+        digitalocean: { enabled: false },
+        heroku: { enabled: false },
+        linkedin: { enabled: false },
+        entra: { enabled: false },
+        slack: { enabled: false },
+        atlassian: { enabled: false },
+        stripe: { enabled: false, linkOnly: true },
+        paypal: { enabled: false, linkOnly: true },
+        coinbase: { enabled: false, linkOnly: true },
+        pinterest: { enabled: false },
+        line: { enabled: false },
+        wechat: { enabled: false, manualOnly: true },
+        apple: { enabled: false },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       }
@@ -16678,12 +16772,27 @@
       bitbucket: { name: 'Bitbucket', domain: 'bitbucket.org', className: 'bitbucket' },
       patreon: { name: 'Patreon', domain: 'patreon.com', className: 'patreon' },
       tiktok: { name: 'TikTok', domain: 'tiktok.com', className: 'tiktok' },
+      riot: { name: 'Riot Games', domain: 'riotgames.com', className: 'riot' },
+      gitlab: { name: 'GitLab', domain: 'gitlab.com', className: 'gitlab' },
+      digitalocean: { name: 'DigitalOcean', domain: 'digitalocean.com', className: 'digitalocean' },
+      heroku: { name: 'Heroku', domain: 'heroku.com', className: 'heroku' },
+      linkedin: { name: 'LinkedIn', domain: 'linkedin.com', className: 'linkedin' },
+      entra: { name: 'Microsoft Entra ID', domain: 'microsoft.com', className: 'entra' },
+      slack: { name: 'Slack', domain: 'slack.com', className: 'slack' },
+      atlassian: { name: 'Atlassian', domain: 'atlassian.com', className: 'atlassian' },
+      stripe: { name: 'Stripe', domain: 'stripe.com', className: 'stripe' },
+      paypal: { name: 'PayPal', domain: 'paypal.com', className: 'paypal' },
+      coinbase: { name: 'Coinbase', domain: 'coinbase.com', className: 'coinbase' },
+      pinterest: { name: 'Pinterest', domain: 'pinterest.com', className: 'pinterest' },
+      line: { name: 'LINE', domain: 'line.me', className: 'line' },
+      wechat: { name: 'WeChat', domain: 'wechat.com', className: 'wechat' },
+      apple: { name: 'Apple', domain: 'apple.com', className: 'apple' },
       youtube: { name: 'YouTube Music', domain: 'music.youtube.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
       deezer: { name: 'Deezer', domain: 'deezer.com', className: '' },
       mixcloud: { name: 'Mixcloud', domain: 'mixcloud.com', className: '' },
       bsky: { name: 'Bluesky', domain: 'bsky.app', className: 'bsky' },
-      wallet: { name: 'Wallet', domain: 'privy.io', className: 'wallet' },
+      wallet: { name: 'WalletConnect', domain: 'walletconnect.network', className: 'wallet' },
       e621: { name: 'e621', domain: 'e621.net', className: '', adult: true },
       lovense: { name: 'Lovense', domain: 'lovense.com', className: '', adult: true },
       pishock: { name: 'PiShock', domain: 'pishock.com', className: '', adult: true }
@@ -16734,6 +16843,21 @@
       if (provider === 'bitbucket') return 'https://bitbucket.org/account/settings/';
       if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
       if (provider === 'tiktok') return 'https://www.tiktok.com/';
+      if (provider === 'riot') return 'https://account.riotgames.com/';
+      if (provider === 'gitlab' && id) return `https://gitlab.com/${encodeURIComponent(id)}`;
+      if (provider === 'digitalocean') return 'https://cloud.digitalocean.com/account/profile';
+      if (provider === 'heroku') return 'https://dashboard.heroku.com/account';
+      if (provider === 'linkedin') return 'https://www.linkedin.com/in/me/';
+      if (provider === 'entra') return 'https://myaccount.microsoft.com/';
+      if (provider === 'slack') return 'https://app.slack.com/';
+      if (provider === 'atlassian') return 'https://id.atlassian.com/manage-profile/profile-and-visibility';
+      if (provider === 'stripe') return 'https://dashboard.stripe.com/settings/profile';
+      if (provider === 'paypal') return 'https://www.paypal.com/myaccount/settings/';
+      if (provider === 'coinbase') return 'https://www.coinbase.com/settings/profile';
+      if (provider === 'pinterest' && id) return `https://www.pinterest.com/${encodeURIComponent(id)}/`;
+      if (provider === 'line') return 'https://account.line.biz/';
+      if (provider === 'wechat') return 'https://www.wechat.com/';
+      if (provider === 'apple') return 'https://account.apple.com/';
       if (provider === 'bsky' && id) return `https://bsky.app/profile/${encodeURIComponent(id)}`;
       if (provider === 'wallet' && id) return `https://etherscan.io/address/${encodeURIComponent(id)}`;
       if (provider === 'e621' && id) return `https://e621.net/users/${encodeURIComponent(id)}`;
@@ -17361,6 +17485,204 @@
         </div>`;
     }
 
+    const CHAOTIC_PROFILE_WIDGETS = Object.freeze({
+      github: {
+        label: 'GitHub',
+        domain: 'github.com',
+        endpoint: username => `https://api.github.com/users/${encodeURIComponent(username)}`,
+        profileUrl: username => `https://github.com/${encodeURIComponent(username)}`,
+        parse: data => [
+          `${formatChaoticMetric(data.public_repos)} repositories`,
+          `${formatChaoticMetric(data.followers)} followers`,
+          `${formatChaoticMetric(data.public_gists)} gists`
+        ]
+      },
+      gitlab: {
+        label: 'GitLab',
+        domain: 'gitlab.com',
+        endpoint: username => `https://gitlab.com/api/v4/users?username=${encodeURIComponent(username)}`,
+        profileUrl: username => `https://gitlab.com/${encodeURIComponent(username)}`,
+        normalize: data => Array.isArray(data) ? data[0] : data,
+        parse: data => [
+          data?.state === 'active' ? 'Active account' : (data?.state || 'Public account'),
+          data?.name || data?.username || 'GitLab profile',
+          data?.id ? `User #${formatChaoticMetric(data.id)}` : ''
+        ].filter(Boolean)
+      },
+      chesscom: {
+        label: 'Chess.com',
+        domain: 'chess.com',
+        endpoint: username => `https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`,
+        profileUrl: username => `https://www.chess.com/member/${encodeURIComponent(username)}`,
+        parse: data => {
+          const modes = ['chess_rapid', 'chess_blitz', 'chess_bullet'];
+          const best = modes.map(mode => ({ mode: mode.replace('chess_', ''), rating: Number(data?.[mode]?.last?.rating) || 0 }))
+            .sort((a, b) => b.rating - a.rating)[0];
+          const games = modes.reduce((sum, mode) => {
+            const record = data?.[mode]?.record || {};
+            return sum + (Number(record.win) || 0) + (Number(record.loss) || 0) + (Number(record.draw) || 0);
+          }, 0);
+          return [
+            best?.rating ? `${formatChaoticMetric(best.rating)} ${best.mode}` : 'No rated games yet',
+            `${formatChaoticMetric(games)} public games`,
+            data?.tactics?.highest?.rating ? `${formatChaoticMetric(data.tactics.highest.rating)} puzzle peak` : ''
+          ].filter(Boolean);
+        }
+      },
+      lichess: {
+        label: 'Lichess',
+        domain: 'lichess.org',
+        endpoint: username => `https://lichess.org/api/user/${encodeURIComponent(username)}`,
+        profileUrl: username => `https://lichess.org/@/${encodeURIComponent(username)}`,
+        parse: data => {
+          const ratings = Object.entries(data?.perfs || {})
+            .map(([mode, value]) => ({ mode, rating: Number(value?.rating) || 0 }))
+            .filter(entry => entry.rating > 0)
+            .sort((a, b) => b.rating - a.rating);
+          return [
+            ratings[0] ? `${formatChaoticMetric(ratings[0].rating)} ${ratings[0].mode}` : 'No public rating',
+            `${formatChaoticMetric(data?.count?.all)} games`,
+            `${formatChaoticMetric(data?.count?.win)}W / ${formatChaoticMetric(data?.count?.loss)}L / ${formatChaoticMetric(data?.count?.draw)}D`
+          ];
+        }
+      },
+      listenbrainz: {
+        label: 'ListenBrainz',
+        domain: 'listenbrainz.org',
+        endpoint: username => `https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/listen-count`,
+        profileUrl: username => `https://listenbrainz.org/user/${encodeURIComponent(username)}/`,
+        parse: data => [`${formatChaoticMetric(data?.payload?.count)} public listens`]
+      },
+      codewars: {
+        label: 'Codewars',
+        domain: 'codewars.com',
+        endpoint: username => `https://www.codewars.com/api/v1/users/${encodeURIComponent(username)}`,
+        profileUrl: username => `https://www.codewars.com/users/${encodeURIComponent(username)}`,
+        parse: data => [
+          data?.ranks?.overall?.name || 'Unranked',
+          `${formatChaoticMetric(data?.honor)} honor`,
+          `${formatChaoticMetric(data?.codeChallenges?.totalCompleted)} kata completed`
+        ]
+      }
+    });
+    const CHAOTIC_FETCH_HOSTS = new Set([
+      'api.github.com', 'gitlab.com', 'api.chess.com', 'lichess.org',
+      'api.listenbrainz.org', 'www.codewars.com'
+    ]);
+    const chaoticProfileFetchCache = new Map();
+    let chaoticProfileRenderSequence = 0;
+
+    function formatChaoticMetric(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(0, number).toLocaleString() : '0';
+    }
+
+    async function fetchChaoticJsonOnce(url) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || !CHAOTIC_FETCH_HOSTS.has(parsed.hostname)) {
+        throw new Error('Profile widget endpoint is not allowed');
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(parsed.href, {
+          credentials: 'omit',
+          headers: { Accept: 'application/json' },
+          mode: 'cors',
+          referrerPolicy: 'no-referrer',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`Public API returned HTTP ${response.status}`);
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchChaoticJson(url, options = {}) {
+      const cached = chaoticProfileFetchCache.get(url);
+      if (cached && Date.now() - cached.createdAt < 5 * 60 * 1000) return cached.promise;
+      const promise = fetchChaoticJsonOnce(url).catch(async err => {
+        if (options.proxyFallback === false || /HTTP \d+/.test(String(err?.message || ''))) throw err;
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const response = await fetch(proxyUrl, {
+            credentials: 'omit',
+            headers: { Accept: 'application/json' },
+            mode: 'cors',
+            referrerPolicy: 'no-referrer',
+            signal: controller.signal
+          });
+          if (!response.ok) throw new Error(`CORS proxy returned HTTP ${response.status}`);
+          return await response.json();
+        } finally {
+          clearTimeout(timer);
+        }
+      });
+      chaoticProfileFetchCache.set(url, { createdAt: Date.now(), promise });
+      promise.catch(() => {
+        if (chaoticProfileFetchCache.get(url)?.promise === promise) chaoticProfileFetchCache.delete(url);
+      });
+      return promise;
+    }
+
+    function normalizedChaoticProfileWidgets(config) {
+      if (!config || typeof config !== 'object' || Array.isArray(config)) return [];
+      return Object.entries(CHAOTIC_PROFILE_WIDGETS).map(([provider, adapter]) => {
+        const raw = config[provider];
+        const username = String(raw?.username || raw?.handle || raw?.user || '').trim().replace(/^@+/, '').slice(0, 80);
+        if (!raw || raw.enabled === false || raw.display === false || !username || !/^[\p{L}\p{N}_.@#-]+$/u.test(username)) return null;
+        return { provider, adapter, username };
+      }).filter(Boolean);
+    }
+
+    function chaoticProfileWidgetsHtml(config) {
+      const widgets = normalizedChaoticProfileWidgets(config);
+      if (!widgets.length) return '';
+      return `<section class="profile-chaotic-section" aria-label="Live public profile metrics">
+        <div class="settings-section-title">Live Profile Widgets</div>
+        <div class="profile-chaotic-grid">
+          ${widgets.map(({ provider, adapter, username }) => `<article class="profile-chaotic-card" data-chaotic-widget="${provider}">
+            <div class="profile-chaotic-head">
+              <img class="social-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(adapter.domain)}&sz=32" alt="" loading="lazy">
+              <strong>${escapeHtml(adapter.label)} / ${escapeHtml(username)}</strong>
+            </div>
+            <div class="profile-chaotic-status">Loading public metrics...</div>
+          </article>`).join('')}
+        </div>
+      </section>`;
+    }
+
+    function hydrateChaoticProfileWidgets(panel, config, renderSequence) {
+      const widgets = normalizedChaoticProfileWidgets(config);
+      widgets.forEach(async ({ provider, adapter, username }) => {
+        const card = panel.querySelector(`[data-chaotic-widget="${provider}"]`);
+        if (!card) return;
+        try {
+          let data = await fetchChaoticJson(adapter.endpoint(username), { proxyFallback: true });
+          if (typeof adapter.normalize === 'function') data = adapter.normalize(data);
+          if (!data) throw new Error('Public profile was not found');
+          const metrics = adapter.parse(data).filter(Boolean);
+          if (renderSequence !== chaoticProfileRenderSequence || !card.isConnected) return;
+          card.innerHTML = `<a href="${escapeHtml(adapter.profileUrl(username))}" target="_blank" rel="noopener noreferrer">
+            <div class="profile-chaotic-head">
+              <img class="social-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(adapter.domain)}&sz=32" alt="" loading="lazy">
+              <strong>${escapeHtml(adapter.label)} / ${escapeHtml(username)}</strong>
+            </div>
+            <div class="profile-chaotic-metrics">${metrics.map(escapeHtml).join(' &middot; ') || 'Public profile connected'}</div>
+          </a>`;
+        } catch (err) {
+          if (renderSequence !== chaoticProfileRenderSequence || !card.isConnected) return;
+          card.classList.add('is-error');
+          const status = card.querySelector('.profile-chaotic-status');
+          if (status) status.textContent = 'Public metrics are unavailable right now.';
+          console.error(`${adapter.label} profile widget failed:`, err);
+        }
+      });
+    }
+
     function currentAdultConnectionIdentities() {
       if (!canViewAdultContent() || !currentUser) return [];
       return ['e621', 'lovense', 'pishock'].map(provider => {
@@ -17599,7 +17921,12 @@
         steam_not_configured: 'Steam sign-in is unavailable.',
         steam_validation_failed: 'Steam did not validate the OpenID response. Try again from the main illicit.page tab.'
       };
-      return messages[code] || code.replace(/_/g, ' ');
+      if (messages[code]) return messages[code];
+      const notConfigured = code.match(/^([a-z0-9_-]+)_not_configured$/);
+      if (notConfigured) return `${providerName(notConfigured[1])} sign-in is unavailable.`;
+      const linkOnly = code.match(/^([a-z0-9_-]+)_link_requires_account$/);
+      if (linkOnly) return `Sign in to Illicit first, then link ${providerName(linkOnly[1])} from Add Account.`;
+      return code.replace(/_/g, ' ');
     }
 
     function confettiBurst() {
@@ -21810,10 +22137,12 @@
       }).join('');
     }
 
-    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'psn', 'roblox', 'gog', 'battlenet', 'osu'];
-    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'bsky', 'wallet'];
+    const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'riot', 'psn', 'roblox', 'gog', 'battlenet', 'osu'];
+    const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'pinterest', 'line', 'wechat', 'apple', 'bsky', 'wallet'];
     const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon'];
-    const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'bitbucket'];
+    const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'gitlab', 'bitbucket', 'digitalocean', 'heroku'];
+    const ENTERPRISE_CONNECTION_PROVIDERS = ['linkedin', 'entra', 'slack', 'atlassian'];
+    const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
     const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
     let apiConnectionCatalog = [];
@@ -22056,6 +22385,8 @@
         { id: 'social', label: 'Social Connections', providers: SOCIAL_CONNECTION_PROVIDERS },
         { id: 'activity', label: 'Activity & Creator', providers: ACTIVITY_CONNECTION_PROVIDERS },
         { id: 'developer', label: 'Developer Connections', providers: DEVELOPER_CONNECTION_PROVIDERS },
+        { id: 'enterprise', label: 'Enterprise Connections', providers: ENTERPRISE_CONNECTION_PROVIDERS },
+        { id: 'finance', label: 'Finance Connections', providers: FINANCE_CONNECTION_PROVIDERS },
         { id: 'music', label: 'Music Connections', providers: MUSIC_CONNECTION_PROVIDERS },
         { id: 'adult', label: '18+ Connections', providers: ADULT_OAUTH_CONNECTION_PROVIDERS, adult: true }
       ];
@@ -22261,7 +22592,20 @@
                 ${authProviderButton('bitbucket', 'id="bitbucketLoginModalBtn"', 'Bitbucket')}
                 ${authProviderButton('patreon', 'id="patreonLoginModalBtn"', 'Patreon')}
                 ${authProviderButton('tiktok', 'id="tiktokLoginModalBtn"', 'TikTok')}
-                ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'Wallet')}
+                ${authProviderButton('riot', 'data-auth-provider="riot"', 'Riot Games')}
+                ${authProviderButton('gitlab', 'data-auth-provider="gitlab"', 'GitLab')}
+                ${authProviderButton('digitalocean', 'data-auth-provider="digitalocean"', 'DigitalOcean')}
+                ${authProviderButton('heroku', 'data-auth-provider="heroku"', 'Heroku')}
+                ${authProviderButton('linkedin', 'data-auth-provider="linkedin"', 'LinkedIn')}
+                ${authProviderButton('entra', 'data-auth-provider="entra"', 'Microsoft Entra')}
+                ${authProviderButton('slack', 'data-auth-provider="slack"', 'Slack')}
+                ${authProviderButton('atlassian', 'data-auth-provider="atlassian"', 'Atlassian')}
+                ${authProviderButton('pinterest', 'data-auth-provider="pinterest"', 'Pinterest')}
+                ${authProviderButton('line', 'data-auth-provider="line"', 'LINE')}
+                ${authProviderButton('apple', 'data-auth-provider="apple"', 'Apple')}
+                ${authProviderButton('psn', 'data-auth-provider="psn"', 'PlayStation')}
+                ${authProviderButton('wechat', 'data-auth-provider="wechat"', 'WeChat')}
+                ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'WalletConnect')}
               </div>
             </details>
             <div class="auth-divider"><span>Illicit account</span></div>
@@ -22307,6 +22651,9 @@
         document.getElementById('patreonLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('patreon'));
         document.getElementById('tiktokLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('tiktok'));
         document.getElementById('walletLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('wallet'));
+        container.querySelectorAll('[data-auth-provider]').forEach(button => {
+          button.addEventListener('click', () => beginAuthProvider(button.getAttribute('data-auth-provider')));
+        });
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
         hardenAutocomplete(container);
@@ -22333,7 +22680,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -23927,6 +24274,7 @@
     }
 
     function closePublicProfile(options = {}) {
+      chaoticProfileRenderSequence += 1;
       const panel = document.getElementById('publicProfilePanel');
       if (panel) panel.innerHTML = '';
       if (options.updateRoute !== false && document.getElementById('tabProfiles')?.classList.contains('active')) {
@@ -23936,6 +24284,7 @@
 
     async function openPublicProfile(player){
       const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent'); if (!panel || !player) return;
+      const chaoticRenderSequence = ++chaoticProfileRenderSequence;
       const restoreScroll = capturePageScroll();
       panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Loading stats and items.</div></div></div>';
       restoreScroll();
@@ -23988,6 +24337,7 @@
       const profileStats = profileData.stats || {};
       const linkedIdentityHtml = publicIdentityLinks(profileData.identities || [], profilePlayer.steam_id);
       const externalConnectionsHtml = publicApiConnectionsHtml(profileData.apiConnections || []);
+      const chaoticWidgetsHtml = chaoticProfileWidgetsHtml(profileData.chaoticIntegrations || {});
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
       const privacy = profileData.privacy || {};
       const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
@@ -23996,7 +24346,8 @@
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'circle' ? 'circle' : 'square';
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${chaoticWidgetsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
+      hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
       const profileActions = panel.querySelector('[data-trade-player]')?.parentElement;
       if (!isSelf && profileActions && profilePlayer.steam_id) profileActions.insertAdjacentHTML('afterbegin', `<button type="button" class="omerta-btn" data-dm-player="${escapeHtml(profilePlayer.steam_id)}">Message</button>`);
       if (isSelf) panel.querySelectorAll('[data-trade-player], [data-send-player]').forEach(btn => btn.remove());
@@ -30180,6 +30531,25 @@
       return `<span class="pool-tray-avatar" title="${escapeHtml(poolBotEnabled ? 'Bot' : 'Opponent')}">${label.slice(0, 1)}</span>`;
     }
 
+    function poolTrayActiveBallItem(owner) {
+      if (owner === 'player') return getCatalogItem(getEquippedBallId());
+      const candidates = BALL_CATALOG.filter(item => item.type === 'ball' && isLiveCatalogItem(item));
+      if (!candidates.length) return getCatalogItem(DEFAULT_LOADOUT.ball);
+      const seed = `${poolBotDifficulty}:${poolMode}:${poolOpponentFeltId || 'opponent'}`;
+      const hash = seed.split('').reduce((sum, ch) => ((sum * 31) + ch.charCodeAt(0)) >>> 0, 11);
+      return candidates[hash % candidates.length];
+    }
+
+    function poolTrayTurnIndicatorHtml(owner) {
+      if (!owner) return '<span class="pool-tray-avatar placeholder" aria-hidden="true"></span>';
+      const activeOwner = poolTurn === 'bot' ? 'bot' : 'player';
+      if (poolSessionActive && owner === activeOwner) {
+        const item = poolTrayActiveBallItem(owner);
+        return `<img class="pool-tray-turn-ball" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 34))}" alt="${escapeHtml(owner === 'player' ? 'Your equipped ball' : 'Opponent equipped ball')}" title="${escapeHtml(item.name || 'Equipped ball')}">`;
+      }
+      return poolTrayOwnerHtml(owner);
+    }
+
     function renderPoolBallTray() {
       const tray = document.getElementById('poolBallTray');
       if (!tray) return;
@@ -30193,12 +30563,10 @@
         tray.className = 'pool-ball-tray pool-ball-tray-eight';
         const renderColumn = (group) => {
           const owner = poolTrayOwnerForGroup(group.key);
-          const ownerLabel = owner === 'player' ? 'Player' : owner === 'bot' ? (poolBotEnabled ? 'Bot' : 'Opponent') : '';
           return `
             <div class="pool-tray-column ${owner ? `owned-${owner}` : ''}">
               <div class="pool-tray-owner">
-                ${poolTrayOwnerHtml(owner)}
-                <span class="pool-tray-label">${escapeHtml(ownerLabel ? `${ownerLabel} ${group.label}` : group.label)}</span>
+                ${poolTrayTurnIndicatorHtml(owner)}
               </div>
               <div class="pool-tray-stack">
                 ${group.nums.map(renderTrayBall).join('')}
@@ -30208,23 +30576,21 @@
         };
         tray.innerHTML = `
           <div class="pool-tray-columns">
-            ${renderColumn({ key: 'solids', label: 'Solids', nums: [1,2,3,4,5,6,7] })}
-            ${renderColumn({ key: 'stripes', label: 'Stripes', nums: [9,10,11,12,13,14,15] })}
+            ${renderColumn({ key: 'solids', nums: [1,2,3,4,5,6,7] })}
+            ${renderColumn({ key: 'stripes', nums: [9,10,11,12,13,14,15] })}
           </div>
           <div class="pool-eight-target">${renderTrayBall(8)}</div>
         `;
         return;
       }
       tray.className = 'pool-ball-tray pool-ball-tray-nine';
-      const groups = [{ key: 'nine', label: '9-ball', nums: [1,2,3,4,5,6,7,8,9] }];
+      const groups = [{ key: 'nine', nums: [1,2,3,4,5,6,7,8,9] }];
       tray.innerHTML = groups.map(group => {
         const owner = poolTrayOwnerForGroup(group.key);
-        const ownerLabel = owner === 'player' ? 'Player' : owner === 'bot' ? (poolBotEnabled ? 'Bot' : 'Opponent') : '';
         return `
         <div class="pool-tray-group">
           <div class="pool-tray-owner">
-            ${poolTrayOwnerHtml(owner)}
-            <span class="pool-tray-label">${escapeHtml(ownerLabel ? `${ownerLabel} ${group.label}` : group.label)}</span>
+            ${poolTrayTurnIndicatorHtml(owner)}
           </div>
           <div class="pool-tray-row">
             ${group.nums.map(renderTrayBall).join('')}

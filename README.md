@@ -139,6 +139,12 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `LASTFM_API_KEY` / `LASTFM_SHARED_SECRET` / `YOUTUBE_API_KEY` | For those music APIs | Shared application credentials. ListenBrainz personal tokens are entered per user |
 | `BATTLENET_*`, `OSU_*`, `STRAVA_*` | For those sign-ins | Provider client/secret/callback settings wired into shared account sign-in and linking |
 | `BITBUCKET_*`, `PATREON_*`, `TIKTOK_*` | For those sign-ins | Developer, creator, and social OAuth credentials wired into shared account sign-in and linking |
+| `RIOT_CLIENT_ID` / `RIOT_CLIENT_SECRET` | For Riot RSO | Riot Sign On credentials. A production key and Riot approval are still required before this can be enabled publicly |
+| `GITLAB_*`, `DIGITALOCEAN_*`, `HEROKU_*` | For developer sign-ins | Client ID, client secret, and optional `*_CALLBACK_URL`; each callback defaults to `<API_BASE_URL>/auth/<provider>/callback` |
+| `LINKEDIN_*`, `ENTRA_*`, `SLACK_*`, `ATLASSIAN_*` | For professional sign-ins | Client ID/secret pairs. Entra also accepts the `AZURE_AD_*` aliases |
+| `STRIPE_CONNECT_*`, `PAYPAL_*`, `COINBASE_*` | For account linking | Finance-provider credentials. These providers are link-only and can never create or sign into an Illicit account |
+| `PINTEREST_*`, `LINE_*`, `APPLE_*` | For lifestyle sign-ins | Client ID/secret pairs. `APPLE_CLIENT_SECRET` must be Apple's signed client-secret JWT, not the downloaded private key |
+| `WALLETCONNECT_PROJECT_ID` | Reserved | Identifies a future WalletConnect AppKit/SIWE client. The button stays disabled until the browser SDK and signed-message verification are implemented |
 | `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*`, `TUMBLR_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
@@ -165,6 +171,7 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Bitbucket | Callback URL | `https://illicit.up.railway.app/auth/bitbucket/callback` |
 | Patreon | Redirect URI | `https://illicit.up.railway.app/auth/patreon/callback` |
 | TikTok Login Kit | Redirect URI | `https://illicit.up.railway.app/auth/tiktok/callback` |
+| Expanded providers | Redirect URI | `https://illicit.up.railway.app/auth/<provider>/callback`, where `<provider>` is `riot`, `gitlab`, `digitalocean`, `heroku`, `linkedin`, `entra`, `slack`, `atlassian`, `stripe`, `paypal`, `coinbase`, `pinterest`, `line`, or `apple` |
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
@@ -202,6 +209,10 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/vk/callback` | VK redirects here with the authorization code and device ID |
 | GET | `/auth/battlenet`, `/auth/osu`, `/auth/strava` | Start game/activity OAuth sign-in or authenticated account linking |
 | GET | `/auth/bitbucket`, `/auth/patreon`, `/auth/tiktok` | Start developer/creator/social OAuth sign-in or authenticated account linking |
+| GET | `/auth/riot`, `/auth/gitlab`, `/auth/digitalocean`, `/auth/heroku` | Start approved game/developer OAuth sign-in or account linking |
+| GET | `/auth/linkedin`, `/auth/entra`, `/auth/slack`, `/auth/atlassian` | Start professional/workspace OAuth sign-in or account linking |
+| GET | `/auth/pinterest`, `/auth/line`, `/auth/apple` | Start lifestyle OAuth sign-in or account linking |
+| GET | `/auth/stripe`, `/auth/paypal`, `/auth/coinbase` | Link a finance account to an already signed-in Illicit account; never primary sign-in |
 | GET | `/auth/{provider}/callback` | Finish the corresponding provider flow using the exact registered callback URL |
 | GET | `/auth/spotify` | Link Spotify to an existing signed-in account |
 | GET | `/auth/spotify/callback` | Spotify redirects here after account linking |
@@ -217,7 +228,7 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
-Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify and SoundCloud are deliberately link-only and cannot become login methods. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
+Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify, SoundCloud, Stripe, PayPal, and Coinbase are deliberately link-only and cannot become login methods. PSN and WeChat remain visibly disabled until partner-approved login details exist; WalletConnect remains disabled until AppKit/SIWE signature verification is implemented. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
 
 Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
@@ -252,6 +263,25 @@ Monkeytype is the first fully verified personal-key adapter. It sends the saved 
 | PUT | `/api/me/api-connections/:provider` | Save a profile/token connection; verifies Monkeytype ApeKeys immediately |
 | POST | `/api/me/api-connections/:provider/refresh` | Refresh a provider with a live verifier (currently Monkeytype) |
 | DELETE | `/api/me/api-connections/:provider` | Remove the connection and its encrypted credential |
+
+#### Client-fetched profile widgets
+
+The `players.chaotic_integrations` JSONB column contains public handles only. The existing public-profile endpoint reads and allowlists those handles from Supabase/Postgres, then the browser fetches the external metrics on demand. There is no background job, cron task, server-side scraper, or stored API token for these widgets. Direct browser requests are attempted first; `https://allorigins.win` is used only as a fallback when a public API blocks CORS. Results stay in a five-minute in-memory browser cache.
+
+Supported keys are `github`, `gitlab`, `chesscom`, `lichess`, `listenbrainz`, and `codewars`:
+
+```json
+{
+  "github": { "enabled": true, "username": "mobs2r" },
+  "gitlab": { "enabled": true, "username": "example" },
+  "chesscom": { "enabled": true, "username": "example" },
+  "lichess": { "enabled": true, "username": "example" },
+  "listenbrainz": { "enabled": true, "username": "example" },
+  "codewars": { "enabled": true, "username": "example" }
+}
+```
+
+Only those provider names and their fixed official HTTPS API hosts are accepted. Do not place access tokens, email addresses, arbitrary URLs, or private profile data in this object. To configure a profile directly in Supabase, edit the player's `chaotic_integrations` JSON value; `support/start-up.sql` adds the column non-destructively for existing databases.
 
 ---
 
