@@ -72,8 +72,7 @@ The primary hub. Players earn and spend IllicitCoins directly in the browser thr
 - **Pachinko** — real-time physics-based ball drop game synced over WebSockets; supports per-ball cosmetic trails and items
 - **Roulette** — server-authoritative 20-second spin cycles with live WebSocket broadcast; supports number, color, and range bets
 - **Daily Spin** — one free spin per day with configurable reward tiers
-- **Clicker** — idle/clicker-style coin accumulation with server-side claim validation
-- **Type Run** — timed, sprint, and original-passage typing modes with live WPM, raw speed, accuracy, consistency, difficulty rules, personal history, server-verified rewards, and optional Monkeytype ApeKey comparison stats
+- **Type Run** — solo, quickplay, and private-lobby races with equipped Arcade balls/trails, timed and sprint passages, live WPM/accuracy, personal history, server-verified rewards, and optional Monkeytype ApeKey comparison stats
 - **Lottery** — jackpot draws with ticket purchases and configurable winning number sets
 
 **Crab Quest (GMod — Custom Gamemode)**
@@ -295,10 +294,13 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | POST | `/api/game/pachinko-score` | Submit a pachinko landing score for coin payout |
 | GET | `/api/game/daily-spin` | Get the player's daily spin status (availability, history) |
 | POST | `/api/game/daily-spin` | Claim the daily spin reward |
-| POST | `/api/game/clicker-claim` | Claim accumulated clicker coins |
 | POST | `/api/game/typing/start` | Issue a signed, account-bound typing challenge |
 | POST | `/api/game/typing/submit` | Verify and store one typing result, then settle any capped reward |
 | GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, daily rewards, and optional Monkeytype comparison stats |
+| POST | `/api/game/typing/races/quickplay` | Match racers using identical passage settings |
+| POST | `/api/game/typing/races` | Create a private race lobby and share its six-character code |
+| POST | `/api/game/typing/races/:code/join` | Join a private race lobby |
+| POST | `/api/game/typing/races/:code/start` | Start a host-controlled private race |
 
 **Lottery**
 

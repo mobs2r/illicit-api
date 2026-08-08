@@ -6676,193 +6676,6 @@
       height: auto;
     }
 
-    .clicker-button {
-      align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: center;
-      width: 100%;
-      min-height: 120px;
-      font-size: 28px;
-      letter-spacing: 0;
-      transition: transform 80ms ease, filter 120ms ease;
-      background:
-        radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 24%),
-        radial-gradient(circle at center, #D9A94A, #9C7A2E 70%);
-      border-color: #D9A94A;
-      color: #1A0900;
-      box-shadow: inset 0 -10px 20px rgba(85, 32, 0, .35), 0 10px 22px rgba(0, 0, 0, .25);
-    }
-
-    .clicker-button.clicker-pop {
-      animation: clickerPop 180ms ease;
-    }
-
-    .clicker-crab-emoji {
-      display: inline-flex;
-      filter: drop-shadow(0 3px 4px rgba(90, 30, 0, .35));
-      flex: 0 0 auto;
-      font-size: 1.35em;
-      line-height: 1;
-      transform: translateY(1px);
-    }
-
-    .clicker-stage {
-      display: grid;
-      grid-template-columns: minmax(180px, 1fr) minmax(160px, .8fr);
-      gap: 10px;
-      align-items: stretch;
-      margin: 10px auto 0;
-      max-width: var(--arcade-stage-width);
-      min-height: 340px;
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    .clicker-stat-row {
-      justify-content: center;
-    }
-
-    .clicker-harbor-card {
-      background: linear-gradient(135deg, rgba(14, 116, 144, .24), rgba(127, 29, 29, .16)), #070707;
-      border: 1px solid #7A2318;
-      border-radius: 10px;
-      display: grid;
-      gap: 7px;
-      padding: 10px;
-    }
-
-    .clicker-harbor-card .item-name-small {
-      color: #FEE2E2;
-    }
-
-    .clicker-utility-strip {
-      display: grid;
-      gap: 7px;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      margin: 10px auto 0;
-      max-width: var(--arcade-stage-width);
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    #clickerUpgradeGrid {
-      max-height: min(320px, 42dvh);
-      max-width: var(--arcade-stage-width);
-      overflow: auto;
-      padding-right: 4px;
-      width: min(100%, var(--arcade-stage-width));
-    }
-
-    .clicker-utility-chip,
-    .clicker-upgrade-card {
-      background: #100E0D;
-      border: 1px solid #331111;
-      border-radius: 8px;
-      min-width: 0;
-      overflow-wrap: anywhere;
-      padding: 8px;
-    }
-
-    .clicker-upgrade-card {
-      display: grid;
-      gap: 7px;
-    }
-
-    .clicker-upgrade-card .item-name-small {
-      align-items: center;
-      display: flex;
-      gap: 6px;
-    }
-
-    .clicker-utility-chip .item-name-small {
-      align-items: center;
-      display: flex;
-      gap: 7px;
-    }
-
-    .clicker-utility-chip .ball-preview {
-      flex: 0 0 28px;
-      height: 28px;
-      margin: 0;
-      width: 28px;
-    }
-
-    .clicker-upgrade-icon {
-      align-items: center;
-      background: #2A0A0A;
-      border: 1px solid #7A2318;
-      border-radius: 999px;
-      color: #D9A94A;
-      display: inline-flex;
-      flex: 0 0 26px;
-      font-size: 10px;
-      height: 26px;
-      justify-content: center;
-      width: 26px;
-    }
-
-    body.omerta-light-mode .clicker-harbor-card,
-    body.omerta-light-mode .clicker-utility-chip,
-    body.omerta-light-mode .clicker-upgrade-card {
-      background: #F4EFEA;
-      border-color: #7DBF8A;
-      color: #174B25;
-    }
-
-    body.omerta-light-mode .clicker-upgrade-icon {
-      background: #E7F4EA;
-      border-color: #2F8F46;
-      color: #17652A;
-    }
-
-    .clicker-dashboard {
-      display: grid;
-      gap: 8px;
-    }
-
-    .clicker-meter {
-      background: #131110;
-      border: 1px solid #7A2318;
-      border-radius: 10px;
-      color: #EDC4BC;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-height: 54px;
-      padding: 10px;
-    }
-
-    .clicker-meter span {
-      color: #E08578;
-      font-size: 10px;
-      text-transform: uppercase;
-    }
-
-    .clicker-meter strong {
-      color: #D9A94A;
-      font-size: 16px;
-      margin-top: 4px;
-    }
-
-    @keyframes clickerPop {
-      0% {
-        transform: scale(1) rotate(0deg);
-      }
-
-      35% {
-        transform: scale(1.08) rotate(-4deg);
-        filter: brightness(1.25);
-      }
-
-      70% {
-        transform: scale(.98) rotate(3deg);
-      }
-
-      100% {
-        transform: scale(1) rotate(0deg);
-      }
-    }
-
     .loadout-card {
       border-color: #44FF00;
       box-shadow: 0 0 12px rgba(68, 255, 0, .16);
@@ -9997,16 +9810,6 @@
         flex-wrap: wrap;
       }
 
-      .clicker-stage {
-        grid-template-columns: 1fr;
-        min-height: 0;
-        width: 100%;
-      }
-
-      .clicker-utility-strip {
-        width: 100%;
-      }
-
       .crash-stage {
         height: min(var(--arcade-stage-height), 44vh);
         min-height: 260px;
@@ -10259,13 +10062,6 @@
         max-width: var(--arcade-stage-width);
       }
 
-      .clicker-stage {
-        min-height: 280px;
-      }
-
-      .clicker-button {
-        min-height: 104px;
-      }
     }
 
     .arcade-loadout-chip {
@@ -12697,6 +12493,111 @@
       padding: 9px 11px 4px;
     }
 
+    #typingPanel,
+    #typingPanel .typing-shell,
+    #typingPanel .typing-prompt-wrap {
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    .typing-match-controls {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px 0;
+    }
+
+    .typing-match-controls .typing-preset { min-width: 62px; }
+    .typing-match-controls .setting-input {
+      height: 27px;
+      min-width: 88px;
+      text-transform: uppercase;
+      width: 96px;
+    }
+
+    .typing-lobby-panel {
+      background: #090909;
+      border: 1px solid #4B2020;
+      border-radius: 7px;
+      margin: 7px 10px 0;
+      padding: 7px;
+    }
+
+    .typing-lobby-head {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .typing-lobby-head strong { color: #F1DADA; font-size: 10px; }
+    .typing-lobby-head span { color: #D55; font-size: 9px; }
+    .typing-lobby-actions { display: flex; gap: 5px; }
+
+    .typing-race-roster {
+      display: grid;
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .typing-racer-row {
+      align-items: center;
+      display: grid;
+      gap: 6px;
+      grid-template-columns: minmax(62px, 112px) minmax(0, 1fr) 54px;
+      min-width: 0;
+    }
+
+    .typing-racer-name {
+      color: #D9C7C7;
+      font-size: 9px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .typing-racer-row .typing-track { height: 11px; min-width: 0; }
+    .typing-racer-stat { color: #E36B6B; font-size: 8px; text-align: right; }
+
+    #typingPanel .typing-runner.has-equipped-ball,
+    #typingPanel .typing-racer-ball {
+      background: transparent;
+      border: 0;
+      filter: drop-shadow(0 0 5px rgba(255,0,0,.72));
+      height: 25px;
+      width: 25px;
+    }
+
+    #typingPanel .typing-racer-ball {
+      left: 0;
+      position: absolute;
+      top: 50%;
+      transform: translate(-45%, -52%);
+      transition: left 100ms linear;
+      z-index: 4;
+    }
+
+    #typingPanel .typing-runner svg,
+    #typingPanel .typing-racer-ball svg { display: block; height: 25px; width: 25px; }
+
+    #typingPanel .typing-runner.has-trail::before,
+    #typingPanel .typing-racer-ball.has-trail::before {
+      background: linear-gradient(90deg, transparent, var(--typing-trail-a, #D33), var(--typing-trail-b, #F99));
+      border-radius: 999px;
+      content: '';
+      height: 5px;
+      opacity: .82;
+      position: absolute;
+      right: 54%;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      z-index: -1;
+    }
+
     #typingPanel .typing-race-label {
       display: grid;
       gap: 1px;
@@ -12827,10 +12728,15 @@
       scroll-behavior: smooth;
       width: 100%;
       box-sizing: border-box;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     #typingPanel .typing-char {
       border-radius: 2px;
+      white-space: pre-wrap;
       transition: color .08s linear, background .08s linear;
     }
 
@@ -13537,7 +13443,6 @@
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel">Pachinko</button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel">Roulette</button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel">Crash</button>
-                <button type="button" class="mini-tab" data-mini-tab="clickerPanel">Clicker</button>
                 <button type="button" class="mini-tab" data-mini-tab="typingPanel">Typing</button>
               </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
@@ -13558,6 +13463,23 @@
                     <button type="button" class="typing-preset" data-typing-preset="sprint">Sprint 25</button>
                     <button type="button" class="typing-preset" data-typing-preset="precision">Precision</button>
                     <button type="button" class="typing-preset" data-typing-preset="endurance">Endurance 60</button>
+                  </div>
+                  <div class="typing-match-controls" aria-label="Typing race mode">
+                    <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
+                    <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
+                    <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
+                    <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
+                    <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
+                  </div>
+                  <div class="typing-lobby-panel" id="typingLobbyPanel" hidden>
+                    <div class="typing-lobby-head">
+                      <div><strong id="typingLobbyTitle">Typing race</strong> <span id="typingLobbyState">Waiting</span></div>
+                      <div class="typing-lobby-actions">
+                        <button type="button" class="typing-preset" id="typingLobbyStart" hidden>Start race</button>
+                        <button type="button" class="typing-preset" id="typingLobbyLeave">Leave</button>
+                      </div>
+                    </div>
+                    <div class="typing-race-roster" id="typingRaceRoster"></div>
                   </div>
                   <div class="typing-toolbar">
                     <label class="typing-control" for="typingMode">
@@ -13596,7 +13518,7 @@
                       <span class="typing-track-grid"></span>
                       <div class="typing-track-fill" id="typingTrackFill"></div>
                       <span class="typing-ghost" id="typingGhostRunner" title="Personal-best pace"><span>PB</span></span>
-                      <span class="typing-runner" id="typingRunner">&#9889;</span>
+                      <span class="typing-runner" id="typingRunner" aria-label="Equipped race ball"></span>
                     </div>
                     <span class="typing-race-label"><strong>Pace</strong><small id="typingPaceDelta">--</small></span>
                   </div>
@@ -13687,47 +13609,6 @@
                 <div class="pool-status" id="rouletteStatus">Next window soon.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
-              </div>
-              <div id="clickerPanel" class="game-panel">
-                <div class="game-controls clicker-stat-row">
-                  <div class="game-stat">Clicks: <span id="clickerClicks">0</span></div>
-                  <div class="game-stat">Pending: <span id="clickerPending">0</span></div>
-                  <div class="game-stat">CPS: <span id="clickerCps">0</span></div>
-                  <div class="game-stat">Prestige: <span id="clickerPrestigeLevel">0</span></div>
-                  <div class="game-stat">Mastery: <span id="clickerMasteryLevel">0</span></div>
-                  <button type="button" class="omerta-btn" id="clickerHarbor">Harbor Check-In</button>
-                  <button type="button" class="omerta-btn" id="clickerClaim">Claim</button>
-                </div>
-                <div class="clicker-stage">
-                  <button type="button" id="clickerButton" class="omerta-btn clicker-button"><span class="clicker-crab-emoji">&#129408;</span><span>CRABCOIN</span></button>
-                  <div class="clicker-dashboard">
-                    <div class="clicker-meter">
-                      <span>Next Prestige</span>
-                      <strong id="clickerPrestigeProgress">0 / 5000</strong>
-                    </div>
-                    <div class="clicker-meter">
-                      <span>Click Power</span>
-                      <strong id="clickerPower">1</strong>
-                    </div>
-                    <div class="clicker-harbor-card">
-                      <div class="item-name-small">Harbor</div>
-                      <div class="clicker-meter">
-                        <span>Check-In</span>
-                        <strong id="clickerHarborStatus">Ready</strong>
-                      </div>
-                    </div>
-                    <div class="clicker-meter">
-                      <span>Active Boost</span>
-                      <strong id="clickerEffects">None</strong>
-                    </div>
-                  </div>
-                </div>
-                <div class="game-controls">
-                  <button type="button" class="omerta-btn" id="clickerPrestige">Prestige</button>
-                  <button type="button" class="omerta-btn" id="clickerMastery">Buy Mastery</button>
-                </div>
-                <div class="clicker-utility-strip" id="clickerUtilityShelf"></div>
-                <div class="item-grid" id="clickerUpgradeGrid"></div>
               </div>
               <div id="poolPanel" class="game-panel active">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
@@ -15456,7 +15337,7 @@
                 <div class="settings-section-title" id="inventoryItemsTitle">Backpack</div>
                 <div class="inventory-filter-bar" role="search" aria-label="Filter Backpack">
                   <input class="setting-input" id="inventorySearch" type="search" placeholder="Search name, nickname, source, or ID" autocomplete="off">
-                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option><option value="WEBFISHING">WEBFISHING</option><option value="Idler">Idler</option></select>
+                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option></select>
                   <select class="filter-select" id="inventoryCategoryFilter" aria-label="Category"><option value="all">All categories</option><option value="Style">Style</option><option value="Equipment">Equipment</option><option value="Utility">Utility</option><option value="Collectible">Collectible</option></select>
                   <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option></select>
                   <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option></select>
@@ -18204,11 +18085,6 @@
       { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameColorChange', name: 'Name Color Change', type: 'utility', price: 350, color: '#F472B6', symbol: 'CLR', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameFontChange', name: 'Name Font Change', type: 'utility', price: 450, color: '#A78BFA', symbol: 'Aa', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
-      { id: 'crabBaitTin', name: 'Crab Bait Tin', type: 'idler_utility', price: 85, color: '#0EA5A4', symbol: 'CB', rarity: 'Common' },
-      { id: 'tideLedger', name: 'Tide Ledger', type: 'idler_utility', price: 140, color: '#38BDF8', symbol: 'TL', rarity: 'Uncommon' },
-      { id: 'moltingShell', name: 'Molting Shell', type: 'idler_utility', price: 120, color: '#F97316', symbol: 'MS', rarity: 'Uncommon' },
-      { id: 'pearlClawCharm', name: 'Pearl Claw Charm', type: 'idler_utility', price: 260, color: '#F8F0DD', symbol: 'PC', rarity: 'Rare' },
-      { id: 'kingCrabContract', name: 'King Crab Contract', type: 'idler_utility', price: 420, color: '#D9A94A', symbol: 'KC', rarity: 'Epic' },
       { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
       { id: 'dailyScratcher', name: 'Daily Scratcher', type: 'scratcher', price: 25, color: '#F59E0B', symbol: '\u{1F39F}', rarity: 'Common', dailyShopOnly: true },
       { id: 'nightlyScratcher', name: 'Nightly Scratcher', type: 'scratcher', price: 35, color: '#7C3AED', symbol: '\u{1F319}', rarity: 'Uncommon', nightShopOnly: true },
@@ -18228,15 +18104,7 @@
       { id: 'freakyBall', name: 'Freaky Glow Ball', type: 'ball', price: 0, color: '#64FF64', symbol: '', rarity: 'Freaky', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'xeniumBall', name: 'Xenium Ball', type: 'ball', price: 0, color: '#FF9632', symbol: '', rarity: 'Xenium', spinnerOnly: true, nightOnly: true, animated: true },
       { id: 'twilightBall', name: 'Twilight Ball', type: 'ball', price: 0, color: '#371044', symbol: '', rarity: 'Twilight', spinnerOnly: true, nightOnly: true, animated: true },
-      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#D9A94A', symbol: '', rarity: 'Legendary', spinnerOnly: true },
-      { id: 'webfishing:tool:simple_fishing_rod', name: 'Simple Fishing Rod', type: 'webfishing_tool', price: 0, color: '#7A5C3A', symbol: '\u{1F3A3}', rarity: 'Common', category: 'WEBFISHING', storeHidden: true, marketable: false, tradable: false, repairable: false, webfishing: true },
-      { id: 'webfishing:tool:travelers_fishing_rod', name: "Traveler's Fishing Rod", type: 'webfishing_tool', price: 140, color: '#A8794B', symbol: '\u{1F3A3}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:tool:spectral_rod', name: 'Spectral Rod', type: 'webfishing_tool', price: 520, color: '#8DEBFF', symbol: '\u{1F3A3}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, nightOnly: true, nightShopOnly: true, webfishing: true },
-      { id: 'webfishing:bait:quality_worms', name: 'Worm Bait', type: 'webfishing_bait', price: 55, color: '#D97745', symbol: '\u{1FAB1}', rarity: 'Common', category: 'WEBFISHING', repairable: false, webfishing: true },
-      { id: 'webfishing:cosmetic:angler_hat', name: 'Fish Baseball Cap', type: 'webfishing_cosmetic', price: 160, color: '#557C55', symbol: '\u{1F9E2}', rarity: 'Uncommon', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:raincoat', name: 'Yellow Rain Boots', type: 'webfishing_cosmetic', price: 260, color: '#F6C84B', symbol: '\u{1F97E}', rarity: 'Rare', category: 'WEBFISHING', webfishing: true },
-      { id: 'webfishing:cosmetic:star_glasses', name: 'Golden Shades', type: 'webfishing_cosmetic', price: 420, color: '#FCE96A', symbol: '\u{1F576}', rarity: 'Epic', category: 'WEBFISHING', spinnerOnly: true, webfishing: true },
-      { id: 'webfishing:collectible:tide_title', name: 'Tide Title', type: 'webfishing_collectible', price: 320, color: '#5ED3F3', symbol: '\u224B', rarity: 'Rare', category: 'WEBFISHING', repairable: false, webfishing: true }
+      { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#D9A94A', symbol: '', rarity: 'Legendary', spinnerOnly: true }
     ];
 
     const LEGACY_UTILITY_ITEMS = [
@@ -18352,7 +18220,16 @@
       Null: { color: '#646464', chance: '0%' }
     };
 
+    const WEBFISHING_ITEMS_ENABLED = false;
+    const WITHDRAWN_IDLER_ITEM_IDS = new Set(['crabBaitTin', 'tideLedger', 'moltingShell', 'pearlClawCharm', 'kingCrabContract']);
+
+    function isWithdrawnInventoryItem(id) {
+      const cleanId = String(id || '');
+      return cleanId.startsWith('webfishing:') || WITHDRAWN_IDLER_ITEM_IDS.has(cleanId);
+    }
+
     function webfishingCatalogFallback(id) {
+      if (!WEBFISHING_ITEMS_ENABLED) return null;
       const raw = String(id || '');
       if (!raw.startsWith('webfishing:')) return null;
       const parts = raw.split(':');
@@ -18525,6 +18402,7 @@
       ];
       if (currentUser && Array.isArray(serverInventoryCache)) {
         const rows = serverInventoryCache
+          .filter(item => !isWithdrawnInventoryItem(item.id || item.item_id))
           .filter(item => !defaults.some(defaultItem => defaultItem.id === (item.id || item.item_id)))
           .map(item => ({
             id: item.id || item.item_id,
@@ -20589,7 +20467,6 @@
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-combine-repair-kit]').forEach(btn => btn.addEventListener('click', () => openRepairKitCombine()));
       grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
-      grid.querySelectorAll('[data-use-idler-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-use-idler-utility'), btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
       installInventoryInspector();
       updateTradeUpBar();
@@ -20970,32 +20847,6 @@
         showToast(data.message || `${getCatalogItem(itemId).name} used.`, 'success');
       } catch (err) {
         showToast(err.message || 'Could not use utility.', 'warning');
-      }
-    }
-
-    async function useInventoryIdlerUtility(itemId, instanceId = null) {
-      if (!requireSignedIn('Idler utilities')) return;
-      const liveSession = getActiveArcadeSession();
-      if (liveSession) return showToast(`${liveSession.label} is live. Use Idler utilities after it finishes.`, 'warning');
-      const item = getCatalogItem(itemId);
-      if (item.type !== 'idler_utility') return showToast('That item is not an Idler utility.', 'warning');
-      if (!confirm(`${item.name} will be consumed. Continue?`)) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/inventory/use`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
-          body: JSON.stringify({ itemId, instanceId: instanceId || null })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Idler utility failed');
-        if (data.state) applyClickerServerState(data.state);
-        await refreshServerInventory({ force: true });
-        renderInventory();
-        renderMarket();
-        renderAuction();
-        showToast(data.message || `${item.name} used.`, 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not use Idler utility.', 'warning');
       }
     }
 
@@ -23265,8 +23116,6 @@
         ...(privacy.showBets === false ? [] : [['Bets', `🪙 ${formatProfileCoins(betsProfit)} / 🪙 ${formatProfileCoins(betsWagered)}`]]),
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
         ['Promos Redeemed', formatProfileCoins(stats.season_promo_redemptions)],
-        ['Idler Clicks', formatProfileCoins(stats.idler_clicks)],
-        ['Idler Rank', `P${Number(stats.idler_prestige) || 0} / M${Number(stats.idler_mastery) || 0}`],
         ['Arcade Winnings', `🪙 ${formatProfileCoins(stats.arcade_winnings)}`]
       ];
       const alwaysProfileStats = new Set(['UID', 'Balance', '__B1__', 'Joined', 'Owned Items', 'Bio', 'Links']);
@@ -24090,7 +23939,7 @@
       { type: 'coin', value: 75, color: '#00BCD4', label: '75' },
       { type: 'item', itemId: 'nonbinaryTrail', color: '#FCF434', label: 'NB' },
       { type: 'coin', value: 150, color: '#FFC107', label: '150' },
-      { type: 'item', itemId: 'webfishing:cosmetic:raincoat', color: '#F6C84B', label: 'WF' },
+      { type: 'item', itemId: 'bubbleTrail', color: '#78D7FF', label: 'BUBBLE' },
       { type: 'item', itemId: 'lesbianTrail', color: '#D52D00', label: 'LESBIAN' },
       { type: 'item', itemId: 'goldZapTrail', color: '#D9A94A', label: 'GOLD ZAP' }
     ];
@@ -24200,7 +24049,7 @@
         { type: 'coin', value: 90, color: '#552277', label: '90' },
         { type: 'ball_pool', pool: 'nightly', color: '#180018', label: 'BALL' },
         { type: 'coin', value: 180, color: '#703399', label: '180' },
-        { type: 'item', itemId: 'webfishing:tool:spectral_rod', color: '#8DEBFF', label: 'WF' },
+        { type: 'item', itemId: 'voidball', color: '#180018', label: 'VOID' },
         { type: 'item', itemId: 'goldZapTrail', color: '#D9A94A', label: 'TRAIL' },
         { type: 'coin', value: 350, color: '#8E44AD', label: '350' }
       ];
@@ -26021,12 +25870,6 @@
     let rouletteSpinUntil = 0;
     let rouletteHitRegions = [];
     let rouletteSelectedBets = [];
-    let clickerClicks = 0;
-    let clickerPending = 0;
-    let clickerPassiveTimer = null;
-    let lastClickerSyncAt = 0;
-    let clickerActiveEffects = [];
-    let clickerHarborNextAt = null;
     let crashState = null;
     let crashAnim = null;
     let crashVisualStartedAt = 0;
@@ -26074,6 +25917,11 @@
     let typingInitialized = false;
     let typingCountdownToken = 0;
     let typingStartPending = false;
+    let typingRaceSession = null;
+    let typingRacePollTimer = null;
+    let typingRaceLaunchTimer = null;
+    let typingRaceLaunchCode = '';
+    let typingRaceProgressAt = 0;
     let typingFocusMode = localStorage.getItem('omerta_typing_focus') === 'true';
     const TYPING_SETTINGS_KEY = 'omerta_typing_settings_v1';
     const TYPING_PRESETS = Object.freeze({
@@ -26094,6 +25942,196 @@
       if (meta) meta.textContent = typingStats
         ? `${Number(typingStats.rankedRuns || 0).toLocaleString()} ranked runs · ${Number(typingStats.averageAccuracy || 0).toFixed(1)}% average accuracy · server verified`
         : 'Server-signed passages · personal history · account bonuses';
+    }
+
+    function typingTrailAppearance(trailItemId) {
+      if (!trailItemId || trailItemId === 'none') return { enabled: false, first: '#D33', second: '#F99' };
+      const item = getCatalogItem(trailItemId);
+      const colors = trailPalette(item?.trail || 'smoke');
+      return {
+        enabled: true,
+        first: colors[0] || item?.color || '#D33',
+        second: colors[1] || colors[0] || item?.color || '#F99'
+      };
+    }
+
+    function typingBallMarkup(ballItemId, size = 25, local = false) {
+      const item = getCatalogItem(ballItemId || DEFAULT_LOADOUT.ball);
+      const paintState = local ? inventoryEntryFor(item.id) : null;
+      return ballSvg(item, size, paintState);
+    }
+
+    function applyTypingRunnerLoadout() {
+      const runner = document.getElementById('typingRunner');
+      if (!runner) return;
+      const ballItemId = getEquippedBallId();
+      const trailItemId = getEquippedTrailId();
+      const trail = typingTrailAppearance(trailItemId);
+      runner.innerHTML = typingBallMarkup(ballItemId, 25, true);
+      runner.classList.add('has-equipped-ball');
+      runner.classList.toggle('has-trail', trail.enabled);
+      runner.style.setProperty('--typing-trail-a', trail.first);
+      runner.style.setProperty('--typing-trail-b', trail.second);
+      runner.title = `${getCatalogItem(ballItemId).name}${trail.enabled ? ` + ${getCatalogItem(trailItemId).name}` : ''}`;
+    }
+
+    function renderTypingRaceSession(race = typingRaceSession) {
+      typingRaceSession = race || null;
+      const panel = document.getElementById('typingLobbyPanel');
+      const title = document.getElementById('typingLobbyTitle');
+      const state = document.getElementById('typingLobbyState');
+      const start = document.getElementById('typingLobbyStart');
+      const roster = document.getElementById('typingRaceRoster');
+      const solo = document.getElementById('typingSoloMode');
+      const quick = document.getElementById('typingQuickplay');
+      const create = document.getElementById('typingCreateLobby');
+      if (solo) solo.classList.toggle('active', !race);
+      if (quick) quick.classList.toggle('active', race?.visibility === 'quickplay');
+      if (create) create.classList.toggle('active', race?.visibility === 'private');
+      if (!panel) return;
+      panel.hidden = !race;
+      if (!race) {
+        if (roster) roster.innerHTML = '';
+        return;
+      }
+      if (title) title.textContent = `${race.visibility === 'quickplay' ? 'Quickplay' : 'Private'} race ${race.code}`;
+      const startsIn = race.startsAt ? Math.max(0, new Date(race.startsAt).getTime() - Date.now()) : 0;
+      if (state) state.textContent = race.status === 'countdown'
+        ? `Starting in ${(startsIn / 1000).toFixed(1)}s`
+        : race.status === 'waiting'
+          ? `${race.participants?.length || 0}/${race.maxPlayers || 8} waiting`
+          : race.status;
+      if (start) start.hidden = race.canStart !== true;
+      if (roster) {
+        roster.innerHTML = (race.participants || []).map(participant => {
+          const progress = Math.max(0, Math.min(100, Number(participant.progress || 0) * 100));
+          const trail = typingTrailAppearance(participant.trailItemId);
+          return `<div class="typing-racer-row${participant.isSelf ? ' is-self' : ''}">
+            <span class="typing-racer-name">${participant.place ? `${participant.place}. ` : ''}${escapeHtml(participant.username || 'Player')}${participant.isHost ? ' *' : ''}</span>
+            <div class="typing-track">
+              <span class="typing-track-grid"></span>
+              <span class="typing-racer-ball has-equipped-ball${trail.enabled ? ' has-trail' : ''}" style="left:${progress}%;--typing-trail-a:${escapeHtml(trail.first)};--typing-trail-b:${escapeHtml(trail.second)}">${typingBallMarkup(participant.ballItemId, 25)}</span>
+            </div>
+            <span class="typing-racer-stat">${participant.status === 'finished' ? `#${participant.place}` : `${Math.round(Number(participant.wpm) || 0)} WPM`}</span>
+          </div>`;
+        }).join('') || '<div class="item-meta">Waiting for racers...</div>';
+      }
+      if (['countdown', 'running'].includes(race.status)) queueTypingRaceLaunch(race);
+    }
+
+    function clearTypingRaceTimers() {
+      if (typingRacePollTimer) clearInterval(typingRacePollTimer);
+      if (typingRaceLaunchTimer) clearTimeout(typingRaceLaunchTimer);
+      typingRacePollTimer = null;
+      typingRaceLaunchTimer = null;
+      typingRaceLaunchCode = '';
+    }
+
+    function beginTypingRacePolling() {
+      if (typingRacePollTimer) return;
+      typingRacePollTimer = setInterval(() => refreshTypingRaceSession({ silent: true }), 800);
+    }
+
+    function queueTypingRaceLaunch(race) {
+      if (!race?.code || typingRaceLaunchCode === race.code || typingRun?.running || typingRun?.countdown) return;
+      typingRaceLaunchCode = race.code;
+      if (typingRaceLaunchTimer) clearTimeout(typingRaceLaunchTimer);
+      const startsAt = race.startsAt ? new Date(race.startsAt).getTime() : Date.now();
+      const delay = race.status === 'running' ? 0 : Math.max(0, startsAt - Date.now() - 2250);
+      typingRaceLaunchTimer = setTimeout(() => {
+        typingRaceLaunchTimer = null;
+        startTypingRun({ raceCode: race.code, raceLaunch: true });
+      }, delay);
+    }
+
+    async function refreshTypingRaceSession(options = {}) {
+      if (!typingRaceSession?.code) return null;
+      try {
+        const response = await fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(typingRaceSession.code)}`, {
+          credentials: 'include', headers: getSessionAuthHeaders(), cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Typing race is unavailable');
+        renderTypingRaceSession(data.race);
+        if (data.race?.status === 'finished' && !typingRun?.submitting) {
+          if (typingRacePollTimer) clearInterval(typingRacePollTimer);
+          typingRacePollTimer = null;
+        }
+        return data.race;
+      } catch (err) {
+        if (!options.silent) showToast(err.message || 'Typing race is unavailable.', 'warning');
+        return null;
+      }
+    }
+
+    async function enterTypingRace(path, body, pendingMessage) {
+      if (!requireSignedIn('Typing races')) return;
+      if (typingRun?.running || typingRun?.countdown) return showToast('Finish the current run first.', 'warning');
+      setTypingStatus(pendingMessage, 'Matchmaking');
+      try {
+        const response = await fetch(`${API_BASE}${path}`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify(body || {})
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not enter the typing race');
+        renderTypingRaceSession(data.race);
+        beginTypingRacePolling();
+        setTypingStatus(data.race?.status === 'waiting' ? 'Race lobby ready. Waiting for another player.' : 'Race found. Get ready.', data.race?.code || '');
+      } catch (err) {
+        showToast(err.message || 'Could not enter the typing race.', 'warning');
+        setTypingStatus(err.message || 'Could not enter the typing race.', 'Try again');
+      }
+    }
+
+    async function joinTypingQuickplay() {
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace('/api/game/typing/races/quickplay', readTypingSettings(), 'Finding racers with the same settings...');
+    }
+
+    async function createTypingLobby() {
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace('/api/game/typing/races', readTypingSettings(), 'Creating a private typing lobby...');
+    }
+
+    async function joinTypingLobby() {
+      const code = String(document.getElementById('typingLobbyCode')?.value || '').trim().toUpperCase();
+      if (code.length !== 6) return showToast('Enter the six-character lobby code.', 'warning');
+      await leaveTypingRace({ silent: true });
+      return enterTypingRace(`/api/game/typing/races/${encodeURIComponent(code)}/join`, {}, 'Joining the private typing lobby...');
+    }
+
+    async function startTypingLobbyRace() {
+      if (!typingRaceSession?.code) return;
+      await enterTypingRace(`/api/game/typing/races/${encodeURIComponent(typingRaceSession.code)}/start`, {}, 'Starting the race...');
+    }
+
+    async function leaveTypingRace(options = {}) {
+      const code = typingRaceSession?.code;
+      clearTypingRaceTimers();
+      renderTypingRaceSession(null);
+      if (code && getSessionToken()) {
+        await fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(code)}/leave`, {
+          method: 'POST', credentials: 'include', headers: getSessionAuthHeaders()
+        }).catch(() => {});
+      }
+      if (!options.silent) setTypingStatus('Solo mode ready.', 'Ctrl+Enter starts');
+    }
+
+    function syncTypingRaceProgress(snapshot, force = false) {
+      const code = typingRun?.raceCode;
+      if (!code || !typingRun?.running) return;
+      const now = Date.now();
+      if (!force && now - typingRaceProgressAt < 550) return;
+      typingRaceProgressAt = now;
+      fetch(`${API_BASE}/api/game/typing/races/${encodeURIComponent(code)}/progress`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+        body: JSON.stringify({ progress: snapshot.progress, wpm: snapshot.wpm, accuracy: snapshot.accuracy })
+      }).catch(() => {});
     }
 
     function typingPresetMatches(preset, settings) {
@@ -26193,6 +26231,10 @@
       ['typingMode', 'typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
         const control = document.getElementById(id);
         if (control) control.disabled = locked || ((id === 'typingPunctuation' || id === 'typingNumbers') && document.getElementById('typingMode')?.value === 'quote');
+      });
+      ['typingSoloMode', 'typingQuickplay', 'typingCreateLobby', 'typingLobbyCode', 'typingJoinLobby', 'typingLobbyStart', 'typingLobbyLeave'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.disabled = locked;
       });
       document.querySelectorAll('[data-typing-preset]').forEach(button => { button.disabled = locked; });
     }
@@ -26354,8 +26396,9 @@
         const classes = ['typing-char'];
         if (index < typed.length) classes.push(typed[index] === character ? 'correct' : 'incorrect');
         if (index === typed.length && typingRun.running) classes.push('current');
-        return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? '&nbsp;' : escapeHtml(character)}</span>`;
+        return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? ' ' : escapeHtml(character)}</span>${character === ' ' ? '<wbr>' : ''}`;
       }).join('');
+      prompt.scrollLeft = 0;
       const current = prompt.querySelector('.typing-char.current');
       if (current) {
         const nextScroll = current.offsetTop - prompt.clientHeight / 2;
@@ -26420,6 +26463,7 @@
         });
         if (run.samples.length > 140) run.samples.shift();
       }
+      if (run?.running) syncTypingRaceProgress(snapshot);
       if (run?.running && run.mode === 'time' && snapshot.elapsedMs >= Number(run.length) * 1000) {
         finishTypingRun('time');
       }
@@ -26661,14 +26705,19 @@
       }
       const racePosition = document.getElementById('typingRacePosition');
       if (racePosition) racePosition.textContent = '0%';
+      applyTypingRunnerLoadout();
       syncTypingPresetUI();
       updateTypingLobbySummary();
       updateTypingLiveStats();
     }
 
-    async function startTypingRun() {
+    async function startTypingRun(options = {}) {
       if (!requireSignedIn('Type Run')) return;
+      if (typingRaceSession && !options.raceLaunch && !options.raceCode) {
+        return showToast('Leave the race lobby to start a solo run.', 'warning');
+      }
       if (typingRun?.countdown) {
+        if (typingRun.raceCode) return showToast('The race countdown is locked in.', 'warning');
         resetTypingView();
         setTypingStatus('Countdown cancelled. Your next passage is ready when you are.', 'Ctrl+Enter starts');
         return;
@@ -26694,13 +26743,14 @@
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify(settings)
+          body: JSON.stringify({ ...settings, ...(options.raceCode ? { raceCode: options.raceCode } : {}) })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Could not start Type Run');
         const challenge = data.challenge || {};
         typingRun = {
           challengeToken: data.challengeToken,
+          raceCode: challenge.raceCode || options.raceCode || null,
           mode: challenge.mode,
           length: challenge.length,
           difficulty: challenge.difficulty,
@@ -26729,6 +26779,7 @@
         const result = document.getElementById('typingResult');
         if (result) result.hidden = true;
         setTypingControlsLocked(true);
+        applyTypingRunnerLoadout();
         if (start) {
           start.disabled = false;
           start.textContent = 'Cancel';
@@ -26740,6 +26791,7 @@
         updateTypingLiveStats();
         await runTypingCountdown(typingRun);
       } catch (err) {
+        if (options.raceCode) typingRaceLaunchCode = '';
         cancelTypingCountdown();
         typingRun = null;
         setTypingControlsLocked(false);
@@ -26809,6 +26861,7 @@
 
     async function finishTypingRun(reason = 'stopped') {
       if (!typingRun?.running || typingRun.submitting) return;
+      syncTypingRaceProgress(typingSnapshot(), true);
       typingRun.running = false;
       typingRun.submitting = true;
       typingRun.finishedDurationMs = Math.max(1000, performance.now() - typingRun.startedAt);
@@ -26875,6 +26928,7 @@
         setTypingStatus(`${err.message || 'The result could not be saved.'} Local stats are shown.`, 'Start a new run');
       } finally {
         if (typingRun) typingRun.submitting = false;
+        if (typingRun?.raceCode) refreshTypingRaceSession({ silent: true });
       }
     }
 
@@ -27095,29 +27149,6 @@
       }
       return data;
     }
-
-    async function persistClickerClaim(amount) {
-      const token = getSessionToken();
-      if (!token || !currentUser) throw new Error('Sign in before claiming coins.');
-      const res = await fetch(`${API_BASE}/api/game/clicker-claim`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ amount })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not claim clicker coins');
-      if (Number.isFinite(Number(data.new_balance))) {
-        setPachinkoBalance(Number(data.new_balance));
-        if (currentUser) currentUser.balance = Number(data.new_balance);
-        updateStatusBar();
-      }
-      return data;
-    }
-
-    let publicEconomyRefreshTimer = null;
 
     function schedulePublicEconomyRefresh() {
       if (!currentUser) return;
@@ -28792,328 +28823,6 @@
       const point = rouletteCanvasPoint(event);
       if (!point?.canvas) return;
       point.canvas.style.cursor = rouletteRegionAt(point) ? 'pointer' : 'default';
-    }
-
-    function clickerUpgradeState() {
-      try { return JSON.parse(localStorage.getItem('omerta_clicker_upgrades') || '{}'); } catch (e) { return {}; }
-    }
-
-    function saveClickerUpgradeState(state) { localStorage.setItem('omerta_clicker_upgrades', JSON.stringify(state)); }
-
-    function clickerMetaState() {
-      try {
-        const meta = JSON.parse(localStorage.getItem('omerta_clicker_meta') || '{}');
-        return {
-          prestige: Math.max(0, Number(meta.prestige) || 0),
-          mastery: Math.max(0, Number(meta.mastery) || 0),
-          totalEarned: Math.max(0, Number(meta.totalEarned) || 0),
-          lifetimeClicks: Math.max(0, Number(meta.lifetimeClicks) || 0)
-        };
-      } catch (e) {
-        return { prestige: 0, mastery: 0, totalEarned: 0, lifetimeClicks: 0 };
-      }
-    }
-
-    function saveClickerMetaState(meta) {
-      localStorage.setItem('omerta_clicker_meta', JSON.stringify(meta));
-    }
-
-    function applyClickerServerState(state = {}) {
-      if (!state || typeof state !== 'object') return;
-      clickerClicks = Math.max(0, Number(state.clicks) || 0);
-      clickerPending = Math.max(0, Number(state.pending) || 0);
-      clickerActiveEffects = Array.isArray(state.effects) ? state.effects : [];
-      saveClickerUpgradeState(state.upgrades && typeof state.upgrades === 'object' ? state.upgrades : {});
-      saveClickerMetaState({
-        prestige: Math.max(0, Number(state.prestige) || 0),
-        mastery: Math.max(0, Number(state.mastery) || 0),
-        totalEarned: Math.max(0, Number(state.totalEarned) || 0),
-        lifetimeClicks: clickerClicks
-      });
-      lastClickerSyncAt = Date.now();
-      updateClickerUI();
-    }
-
-    async function syncClickerState() {
-      if (!currentUser || !getSessionToken()) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-state`, { headers: { Authorization: `Bearer ${getSessionToken()}` }, cache: 'no-store' });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Idler state unavailable');
-        applyClickerServerState(data.state);
-      } catch (err) {
-        console.warn('Idler sync delayed:', err.message || err);
-      }
-    }
-
-    function clickerMultiplier() {
-      const meta = clickerMetaState();
-      return 1 + meta.prestige * 0.28 + meta.mastery * 0.12;
-    }
-
-    function clickerSpeedMultiplier() {
-      return clickerActiveEffects
-        .filter(effect => effect?.type === 'clicker_speed' && (!effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now()))
-        .reduce((max, effect) => Math.max(max, Number(effect.multiplier) || 1), 1);
-    }
-
-    function clickerClickPower() {
-      const meta = clickerMetaState();
-      return Math.max(1, Math.floor((1 + meta.mastery * 0.65) * clickerMultiplier()));
-    }
-
-    function clickerPrestigeThreshold() {
-      const meta = clickerMetaState();
-      return Math.round(5000 * Math.pow(meta.prestige + 1, 1.7));
-    }
-
-    function clickerMasteryCost() {
-      const meta = clickerMetaState();
-      return Math.round(1200 * Math.pow(meta.mastery + 1, 2.08));
-    }
-
-    function clickerUpgradeDefs() {
-      return [
-        { id: 'hermit', name: 'Hermit Tapper', cost: 50, cps: 0.2, icon: 'HT' },
-        { id: 'shrimp', name: 'Shrimp Sorter', cost: 180, cps: 0.8, icon: 'SS' },
-        { id: 'snackCart', name: 'Dock Snack Cart', cost: 520, cps: 2.3, icon: 'SC' },
-        { id: 'crabFishery', name: 'Crab Fishery', cost: 650, cps: 3, icon: 'CF' },
-        { id: 'arcadeCab', name: 'Pier Cabinet', cost: 1250, cps: 5.7, icon: 'PC' },
-        { id: 'lobsterUnion', name: 'Lobster Union', cost: 2200, cps: 9, icon: 'LU' },
-        { id: 'neonPier', name: 'Neon Pier', cost: 5200, cps: 19, icon: 'NP' },
-        { id: 'kingCrabFleet', name: 'King Crab Fleet', cost: 9000, cps: 32, icon: 'KF' },
-        { id: 'vaultFloor', name: 'Vault Floor', cost: 22000, cps: 88, icon: 'VF' },
-        { id: 'prestigeEngine', name: 'Prestige Engine', cost: 65000, cps: 210, icon: 'PE' },
-        { id: 'tidalNursery', name: 'Tidal Nursery', cost: 145000, cps: 420, icon: 'TN' },
-        { id: 'pearlDiver', name: 'Pearl Diver Crew', cost: 320000, cps: 980, icon: 'PD' },
-        { id: 'reefAccountant', name: 'Reef Accountant', cost: 820000, cps: 2400, icon: 'RA' },
-        { id: 'stormHarbor', name: 'Storm Harbor', cost: 1800000, cps: 5200, icon: 'SH' },
-        { id: 'abyssalMint', name: 'Abyssal Mint', cost: 4500000, cps: 12500, icon: 'AM' }
-      ];
-    }
-
-    function clickerCps() {
-      const state = clickerUpgradeState();
-      return clickerUpgradeDefs().reduce((sum, upgrade) => sum + (state[upgrade.id] || 0) * upgrade.cps, 0) * clickerMultiplier() * clickerSpeedMultiplier();
-    }
-
-    function renderClickerUpgrades() {
-      const grid = document.getElementById('clickerUpgradeGrid');
-      if (!grid) return;
-      const state = clickerUpgradeState();
-      grid.innerHTML = clickerUpgradeDefs().map(upgrade => {
-        const level = state[upgrade.id] || 0;
-        const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
-        const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
-        return `<div class="clicker-upgrade-card">
-          <div class="item-name-small"><span class="clicker-upgrade-icon">${escapeHtml(upgrade.icon)}</span>${escapeHtml(upgrade.name)}</div>
-          <div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div>
-          <button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button>
-        </div>`;
-        return `<div class="item-card"><div class="item-name-small">${escapeHtml(upgrade.name)}</div><div class="item-meta">Level ${level} | +${upgrade.cps}/sec each<br>${cost} Coins</div><button type="button" class="omerta-btn" data-clicker-upgrade="${upgrade.id}">Buy</button></div>`;
-      }).join('');
-      grid.querySelectorAll('[data-clicker-upgrade]').forEach(btn => btn.addEventListener('click', () => buyClickerUpgrade(btn.getAttribute('data-clicker-upgrade'))));
-    }
-
-    async function buyClickerUpgrade(id) {
-      if (!requireSignedIn('Clicker upgrades')) return;
-      const upgrade = clickerUpgradeDefs().find(item => item.id === id);
-      if (!upgrade) return;
-      const state = clickerUpgradeState();
-      const level = state[id] || 0;
-      const masteryDiscount = Math.max(0.72, 1 - clickerMetaState().mastery * 0.015);
-      const cost = Math.round(upgrade.cost * Math.pow(1.43, level) * masteryDiscount);
-      if (accountBalanceSnapshot() < cost) return showToast('Not enough coins for that upgrade.', 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-upgrade`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` }, body: JSON.stringify({ id })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not buy Idler utility');
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        applyClickerServerState(data.state);
-      } catch (err) {
-        showToast(err.message || 'Could not buy upgrade.', 'warning');
-        return;
-      }
-      showToast(`${upgrade.name} upgraded.`, 'success');
-    }
-
-    function formatIdlerCountdown(target) {
-      const time = target ? new Date(target).getTime() : 0;
-      const ms = Math.max(0, time - Date.now());
-      if (!ms) return 'Ready';
-      const hours = Math.floor(ms / 3600000);
-      const minutes = Math.floor((ms % 3600000) / 60000);
-      return hours > 0 ? `${hours}h ${String(minutes).padStart(2, '0')}m` : `${minutes}m`;
-    }
-
-    function clickerEffectLabel(effect = {}) {
-      const multiplier = Number(effect.multiplier) || 1;
-      const until = effect.expiresAt ? formatIdlerCountdown(effect.expiresAt) : '';
-      if (effect.type === 'clicker_speed') return `${multiplier.toFixed(2)}x CPS${until ? ` | ${until}` : ''}`;
-      if (effect.type === 'coin_boost') {
-        const uses = effect.remainingUses === null || effect.remainingUses === undefined ? '' : ` | ${effect.remainingUses} use${Number(effect.remainingUses) === 1 ? '' : 's'}`;
-        return `${multiplier.toFixed(2)}x claim${uses}${until ? ` | ${until}` : ''}`;
-      }
-      return '';
-    }
-
-    function renderClickerUtilityShelf() {
-      const shelf = document.getElementById('clickerUtilityShelf');
-      if (!shelf) return;
-      const utilities = SPINNER_RARES.filter(item => item.type === 'idler_utility');
-      shelf.innerHTML = utilities.map(item => {
-        const owned = ownedQuantity(item.id);
-        return `<div class="clicker-utility-chip">
-          <div class="item-name-small">${renderBallPreview(item)} ${escapeHtml(item.name)}</div>
-          <div class="item-meta">Owned ${owned} | ${escapeHtml(displayRarity(item))}</div>
-          ${owned > 0 ? `<button type="button" class="omerta-btn" data-clicker-use-idler="${escapeHtml(item.id)}">Use</button>` : `<button type="button" class="omerta-btn" data-clicker-shop-idler="${escapeHtml(item.id)}">Find</button>`}
-        </div>`;
-      }).join('');
-      shelf.querySelectorAll('[data-clicker-use-idler]').forEach(btn => btn.addEventListener('click', () => useInventoryIdlerUtility(btn.getAttribute('data-clicker-use-idler'))));
-      shelf.querySelectorAll('[data-clicker-shop-idler]').forEach(btn => btn.addEventListener('click', () => {
-        selectedMarketItem = btn.getAttribute('data-clicker-shop-idler') || selectedMarketItem;
-        switchTab('market', { updateRoute: false });
-        replaceQueryRoute('shop', selectedMarketItem);
-      }));
-    }
-
-    function updateClickerUI() {
-      const clicks = document.getElementById('clickerClicks');
-      const pending = document.getElementById('clickerPending');
-      const cps = document.getElementById('clickerCps');
-      const prestige = document.getElementById('clickerPrestigeLevel');
-      const mastery = document.getElementById('clickerMasteryLevel');
-      const progress = document.getElementById('clickerPrestigeProgress');
-      const power = document.getElementById('clickerPower');
-      const prestigeBtn = document.getElementById('clickerPrestige');
-      const masteryBtn = document.getElementById('clickerMastery');
-      const effects = document.getElementById('clickerEffects');
-      const harbor = document.getElementById('clickerHarborStatus');
-      const meta = clickerMetaState();
-      if (clicks) clicks.textContent = clickerClicks;
-      if (pending) pending.textContent = Math.floor(clickerPending);
-      if (cps) cps.textContent = clickerCps().toFixed(1);
-      if (prestige) prestige.textContent = meta.prestige;
-      if (mastery) mastery.textContent = meta.mastery;
-      if (progress) progress.textContent = `${Math.floor(meta.totalEarned)} / ${clickerPrestigeThreshold()}`;
-      if (power) power.textContent = `${clickerClickPower()} per click`;
-      if (prestigeBtn) prestigeBtn.textContent = `Prestige (${clickerPrestigeThreshold()})`;
-      if (masteryBtn) masteryBtn.textContent = `Buy Mastery (${clickerMasteryCost()})`;
-      if (effects) {
-        clickerActiveEffects = clickerActiveEffects.filter(effect => !effect.expiresAt || new Date(effect.expiresAt).getTime() > Date.now());
-        const labels = clickerActiveEffects.map(clickerEffectLabel).filter(Boolean);
-        effects.textContent = labels.length ? labels.join(' / ') : 'None';
-      }
-      if (harbor) harbor.textContent = clickerHarborNextAt && new Date(clickerHarborNextAt).getTime() > Date.now() ? formatIdlerCountdown(clickerHarborNextAt) : 'Ready';
-      renderClickerUtilityShelf();
-      renderClickerUpgrades();
-    }
-
-    async function clickCrab() {
-      if (!requireSignedIn('Clicker')) return;
-      const power = clickerClickPower();
-      const meta = clickerMetaState();
-      clickerClicks += 1;
-      meta.totalEarned += power;
-      meta.lifetimeClicks += 1;
-      saveClickerMetaState(meta);
-      const btn = document.getElementById('clickerButton');
-      if (btn) { btn.classList.remove('clicker-pop'); void btn.offsetWidth; btn.classList.add('clicker-pop'); }
-      playSound('hover');
-      updateClickerUI();
-      if (currentUser) {
-        const token = getSessionToken();
-        fetch(`${API_BASE}/api/game/click`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ clicks: 1 })
-        }).then(res => res.ok ? res.json() : null).then(data => {
-          if (data?.state) applyClickerServerState(data.state);
-        }).catch(() => {});
-      }
-    }
-
-    async function claimClicker() {
-      if (!requireSignedIn('Clicker claims')) return;
-      if (clickerPending < 0.001) return showToast('Nothing to claim.', 'warning');
-      const claimed = clickerPending;
-      let result = null;
-      try {
-        result = await persistClickerClaim(claimed);
-        applyClickerServerState(result.state || { ...clickerMetaState(), pending: 0, clicks: clickerClicks, upgrades: clickerUpgradeState() });
-      } catch (err) {
-        showToast(err.message || 'Could not claim clicker coins.', 'warning');
-        return;
-      }
-      updateClickerUI();
-      showToast(`Claimed ${Number(result.earned || claimed).toFixed(3)} Idler coins.`, 'success');
-      confettiBurst();
-    }
-
-    async function checkInClickerHarbor() {
-      if (!requireSignedIn('Idler Harbor')) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-harbor`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${getSessionToken()}` }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (data.nextAt) {
-            clickerHarborNextAt = data.nextAt;
-            updateClickerUI();
-          }
-          throw new Error(data.error || 'Harbor check-in failed');
-        }
-        clickerHarborNextAt = data.nextAt || null;
-        if (data.state) applyClickerServerState(data.state);
-        if (data.itemReward?.itemId) {
-          await refreshServerInventory({ force: true });
-          renderInventory();
-          renderMarket();
-          renderAuction();
-        }
-        const reward = Number(data.reward?.coins || 0);
-        const itemText = data.itemReward?.itemId ? ` and ${getCatalogItem(data.itemReward.itemId).name}` : '';
-        showToast(`Harbor paid ${reward.toFixed(3)} pending coins${itemText}.`, 'success');
-        confettiBurst();
-      } catch (err) {
-        showToast(err.message || 'Could not check in at Harbor.', 'warning');
-      }
-    }
-
-    async function prestigeClicker() {
-      if (!requireSignedIn('Clicker prestige')) return;
-      const meta = clickerMetaState();
-      const threshold = clickerPrestigeThreshold();
-      if (meta.totalEarned < threshold) return showToast(`Prestige needs ${threshold} lifetime clicker coins.`, 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-prestige`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not prestige');
-        applyClickerServerState(data.state);
-        showToast(`Prestige ${data.state.prestige} reached. Production multiplier increased.`, 'success');
-        confettiBurst();
-      } catch (err) { showToast(err.message || 'Could not prestige Idler.', 'warning'); }
-    }
-
-    async function buyClickerMastery() {
-      if (!requireSignedIn('Clicker mastery')) return;
-      const cost = clickerMasteryCost();
-      if (accountBalanceSnapshot() < cost) return showToast(`Mastery costs ${cost} coins.`, 'warning');
-      try {
-        const res = await fetch(`${API_BASE}/api/game/clicker-mastery`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not buy mastery');
-        if (Number.isFinite(Number(data.new_balance))) { setPachinkoBalance(Number(data.new_balance)); currentUser.balance = Number(data.new_balance); updateStatusBar(); }
-        applyClickerServerState(data.state);
-        showToast(`Mastery ${data.state.mastery} unlocked.`, 'success');
-      } catch (err) {
-        showToast(err.message || 'Could not buy mastery.', 'warning');
-        return;
-      }
     }
 
     function poolFeltItemById(id) {
@@ -30945,7 +30654,6 @@
       return {
         pachinkoPanel: 'pachinko',
         roulettePanel: 'roulette',
-        clickerPanel: 'clicker',
         poolPanel: 'pool',
         crashPanel: 'crash',
         typingPanel: 'typing'
@@ -30957,7 +30665,6 @@
       return {
         pachinko: 'pachinkoPanel',
         roulette: 'roulettePanel',
-        clicker: 'clickerPanel',
         pool: 'poolPanel',
         '8ball': 'poolPanel',
         '9ball': 'poolPanel',
@@ -30974,7 +30681,7 @@
         if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#clickerPanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -30997,7 +30704,6 @@
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
           crashPanel: 'Omerta Crash',
-          clickerPanel: 'Crab Clicker',
           typingPanel: 'Type Run'
         };
         saveArcadeGamePresence(
@@ -31027,16 +30733,12 @@
         const slider = document.getElementById('rouletteBetSlider');
         if (slider) slider.value = String(Math.max(Number(slider.min) || ECONOMY_MIN_AMOUNT, Math.min(Number(slider.max) || GAME_MAX_BET, Number(e.target.value) || ECONOMY_MIN_AMOUNT)));
       });
-      document.getElementById('clickerButton')?.addEventListener('click', clickCrab);
-      document.getElementById('clickerClaim')?.addEventListener('click', claimClicker);
-      document.getElementById('clickerHarbor')?.addEventListener('click', checkInClickerHarbor);
-      document.getElementById('clickerPrestige')?.addEventListener('click', prestigeClicker);
-      document.getElementById('clickerMastery')?.addEventListener('click', buyClickerMastery);
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
+          if (typingRun.raceCode) return showToast('The race countdown is locked in.', 'warning');
           resetTypingView();
           setTypingStatus('Countdown cancelled.', 'Start when ready');
           return;
@@ -31044,6 +30746,15 @@
         startTypingRun();
       });
       document.getElementById('typingFocusToggle')?.addEventListener('click', () => applyTypingFocusMode(!typingFocusMode));
+      document.getElementById('typingSoloMode')?.addEventListener('click', () => leaveTypingRace());
+      document.getElementById('typingQuickplay')?.addEventListener('click', joinTypingQuickplay);
+      document.getElementById('typingCreateLobby')?.addEventListener('click', createTypingLobby);
+      document.getElementById('typingJoinLobby')?.addEventListener('click', joinTypingLobby);
+      document.getElementById('typingLobbyStart')?.addEventListener('click', startTypingLobbyRace);
+      document.getElementById('typingLobbyLeave')?.addEventListener('click', () => leaveTypingRace());
+      document.getElementById('typingLobbyCode')?.addEventListener('input', event => {
+        event.target.value = String(event.target.value || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+      });
       document.querySelectorAll('[data-typing-preset]').forEach(button => {
         button.addEventListener('click', () => applyTypingPreset(button.getAttribute('data-typing-preset')));
       });
@@ -31059,6 +30770,11 @@
         setTypingStatus('Paste is disabled during a verified typing run.', 'Type the passage');
       });
       typingInput?.addEventListener('drop', event => event.preventDefault());
+      typingInput?.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (typingRun?.running && !typingRun?.submitting) typingInput.focus({ preventScroll: true });
+        }, 0);
+      });
       typingInput?.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.ctrlKey) event.preventDefault();
         if (event.key === 'Escape' && typingRun?.countdown) {
@@ -31077,6 +30793,21 @@
         if (!isPanelVisible('typingPanel') || !event.ctrlKey || event.key !== 'Enter' || event.repeat) return;
         event.preventDefault();
         startTypingRun();
+      });
+      document.addEventListener('keydown', event => {
+        if (!isPanelVisible('typingPanel') || !typingRun?.running || event.isComposing || event.target === typingInput) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          finishTypingRun('stopped');
+          return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey || (event.key !== 'Backspace' && event.key.length !== 1)) return;
+        event.preventDefault();
+        typingInput.focus({ preventScroll: true });
+        typingInput.value = event.key === 'Backspace'
+          ? typingInput.value.slice(0, -1)
+          : `${typingInput.value}${event.key}`;
+        handleTypingInput({ isComposing: false });
       });
       document.getElementById('poolEightMode')?.addEventListener('click', () => { poolMode = 8; clearPoolTable('8-ball selected. Choose Rack or Bot.'); });
       document.getElementById('poolNineMode')?.addEventListener('click', () => { poolMode = 9; clearPoolTable('9-ball selected. Choose Rack or Bot.'); });
@@ -31120,20 +30851,6 @@
       });
       document.getElementById('auctionListBtn')?.addEventListener('click', listAuctionItem);
       document.getElementById('buyOrderBtn')?.addEventListener('click', createBuyOrder);
-      if (!clickerPassiveTimer) {
-        clickerPassiveTimer = setInterval(() => {
-          if (!currentUser) return;
-          const cps = clickerCps();
-          if (cps > 0) {
-            clickerPending += cps;
-            const meta = clickerMetaState();
-            meta.totalEarned += cps;
-            saveClickerMetaState(meta);
-            updateClickerUI();
-          }
-          if (Date.now() - lastClickerSyncAt > 15000) syncClickerState();
-        }, 1000);
-      }
       if (!marketCountdownTimer) {
         marketCountdownTimer = setInterval(() => {
           document.querySelectorAll('[data-shop-countdown]').forEach(el => {
@@ -31143,8 +30860,6 @@
           });
         }, 1000);
       }
-      updateClickerUI();
-      syncClickerState();
       updateCrashUI();
       if (!poolBallsState.length) clearPoolTable('Choose Rack or Bot to start Pool.');
       else renderPoolTable();
@@ -31730,6 +31445,7 @@
     }
 
     function webfishingInventoryChoices(profileData) {
+      if (!WEBFISHING_ITEMS_ENABLED) return [];
       const rows = Array.isArray(profileData?.inventory) ? profileData.inventory : [];
       const definitions = webfishingDefinitionMap(profileData);
       const choices = rows

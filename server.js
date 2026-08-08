@@ -676,6 +676,10 @@ const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const TYPING_DAILY_CREDIT_CAP = 250;
 const TYPING_MAX_RESULT_REWARD = 25;
 const TYPING_MAX_RANKED_WPM = 240;
+const TYPING_RACE_MAX_PLAYERS = 8;
+const TYPING_RACE_TTL_MS = 20 * 60 * 1000;
+const TYPING_RACE_START_DELAY_MS = 4500;
+const typingRaceLobbies = new Map();
 
 async function ensureSessionTable() {
   try {
@@ -1616,6 +1620,68 @@ async function verifyAuthSessionRoundTrip() {
     throw err;
   } finally {
     if (transactionStarted) await client.query('ROLLBACK').catch(() => {});
+    client.release();
+  }
+}
+
+async function withdrawWebfishingItems() {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('omerta:webfishing-item-withdrawal'))");
+    const activeOrders = await client.query(
+      `SELECT id, buyer_steam_id, price
+       FROM buy_orders
+       WHERE status = 'active'
+         AND escrowed = true
+         AND item_id LIKE 'webfishing:%'
+       FOR UPDATE`
+    );
+    for (const order of activeOrders.rows) {
+      await client.query('UPDATE players SET balance = balance + $1::numeric WHERE steam_id = $2', [order.price, order.buyer_steam_id]);
+      await client.query(
+        'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
+        [order.buyer_steam_id, order.price, 'webfishing_catalog_withdrawal_refund']
+      );
+    }
+    await client.query(
+      `UPDATE buy_orders
+       SET status = 'cancelled', escrowed = false, updated_at = NOW()
+       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+    );
+    await client.query(
+      `UPDATE auction_listings
+       SET status = 'cancelled', updated_at = NOW()
+       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+    );
+    await client.query(
+      `UPDATE trade_offers
+       SET status = 'cancelled', updated_at = NOW()
+       WHERE status = 'pending'
+         AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%')`
+    );
+    const removed = await client.query("DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'");
+    await client.query("DELETE FROM inventory_discoveries WHERE item_id LIKE 'webfishing:%'");
+    await client.query("DELETE FROM shop_items WHERE item_id LIKE 'webfishing:%' OR id LIKE 'webfishing:%'");
+    await client.query("DELETE FROM items WHERE id LIKE 'webfishing:%' OR type LIKE 'webfishing_%'");
+    await client.query('DELETE FROM webfishing_item_definitions');
+    await client.query(
+      `UPDATE webfishing_profiles
+       SET avatar_loadout = '{}'::jsonb,
+           metadata = metadata || '{"items_temporarily_withdrawn":true}'::jsonb,
+           last_synced_at = NOW()
+       WHERE avatar_loadout <> '{}'::jsonb`
+    );
+    await client.query('COMMIT');
+    if (removed.rowCount || activeOrders.rowCount) {
+      console.log(`WEBFISHING item withdrawal ready: removed ${removed.rowCount} inventory rows and refunded ${activeOrders.rowCount} buy orders`);
+    } else {
+      console.log('WEBFISHING item withdrawal ready');
+    }
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
     client.release();
   }
 }
@@ -2680,6 +2746,7 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
+    await withdrawWebfishingItems();
     await verifyPostgresParameterReuseQueries();
     await verifyAuthSessionRoundTrip();
     arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
@@ -4402,26 +4469,11 @@ const ARCADE_CATALOG = [
   { id: 'xeniumBall', type: 'ball', price: 0, rarity: 'Xenium', spinnerOnly: true, nightOnly: true },
   { id: 'twilightBall', type: 'ball', price: 0, rarity: 'Twilight', spinnerOnly: true, nightOnly: true },
   { id: 'goldZapTrail', type: 'trail', price: 0, rarity: 'Legendary', spinnerOnly: true },
-  { id: 'webfishing:tool:simple_fishing_rod', type: 'webfishing_tool', price: 0, rarity: 'Common', storeHidden: true, marketable: false, tradable: false, repairable: false, properties: webfishingWikiItemSource('Tools', 'Fishing_rod_simple.png') },
-  { id: 'webfishing:tool:travelers_fishing_rod', type: 'webfishing_tool', price: 140, rarity: 'Uncommon', properties: webfishingWikiItemSource('Tools', "Fishing_rod_traveler's.png") },
-  { id: 'webfishing:tool:spectral_rod', type: 'webfishing_tool', price: 520, rarity: 'Epic', spinnerOnly: true, nightOnly: true, nightShopOnly: true, properties: webfishingWikiItemSource('Spectral_Rod', 'SpectralRod.png') },
-  // Stable IDs preserve existing inventories while the visible item/icon pair
-  // follows real WEBFISHING catalog assets.
-  { id: 'webfishing:bait:quality_worms', name: 'Worm Bait', type: 'webfishing_bait', price: 55, rarity: 'Common', repairable: false, properties: webfishingWikiItemSource('Bait', 'WormBait.png') },
-  { id: 'webfishing:cosmetic:angler_hat', name: 'Fish Baseball Cap', type: 'webfishing_cosmetic', price: 160, rarity: 'Uncommon', properties: webfishingWikiItemSource('Hats', 'FishBaseball.png') },
-  { id: 'webfishing:cosmetic:raincoat', name: 'Yellow Rain Boots', type: 'webfishing_cosmetic', price: 260, rarity: 'Rare', properties: webfishingWikiItemSource('Accessories', 'YellowRainBoots.png') },
-  { id: 'webfishing:cosmetic:star_glasses', name: 'Golden Shades', type: 'webfishing_cosmetic', price: 420, rarity: 'Epic', spinnerOnly: true, properties: webfishingWikiItemSource('Accessories', 'GoldenShades.png') },
-  { id: 'webfishing:collectible:tide_title', type: 'webfishing_collectible', price: 320, rarity: 'Rare', repairable: false, properties: webfishingWikiItemSource('Titles', 'Title.png') },
   { id: 'repairKit', type: 'utility', price: 100, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
   { id: 'displayNameChange', type: 'utility', price: 250, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'nameColorChange', type: 'utility', price: 350, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'nameFontChange', type: 'utility', price: 450, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
   { id: 'vanityUrlChange', type: 'utility', price: 500, rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
-  { id: 'crabBaitTin', type: 'idler_utility', price: 85, rarity: 'Common' },
-  { id: 'tideLedger', type: 'idler_utility', price: 140, rarity: 'Uncommon' },
-  { id: 'moltingShell', type: 'idler_utility', price: 120, rarity: 'Uncommon' },
-  { id: 'pearlClawCharm', type: 'idler_utility', price: 260, rarity: 'Rare' },
-  { id: 'kingCrabContract', type: 'idler_utility', price: 420, rarity: 'Epic' },
   { id: 'lotteryTicket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
   { id: 'dailyScratcher', type: 'scratcher', price: 25, rarity: 'Common', dailyShopOnly: true },
   { id: 'nightlyScratcher', type: 'scratcher', price: 35, rarity: 'Uncommon', nightShopOnly: true },
@@ -4436,6 +4488,7 @@ const ARCADE_CATALOG = [
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
+const WEBFISHING_ITEMS_ENABLED = false;
 const WEBFISHING_ITEM_PREFIX = 'webfishing:';
 const WEBFISHING_ITEM_TYPES = new Set(['webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible']);
 const WEBFISHING_RARITIES = new Set(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
@@ -4451,7 +4504,7 @@ const TRADE_UP_RARITY_TIERS = new Map([
   ['Common', 0], ['Uncommon', 1], ['Rare', 2], ['Epic', 3], ['Legendary', 4],
   ['Mythical', 5], ['Shiny', 6], ['Freaky', 7], ['Xenium', 8], ['Twilight', 9]
 ]);
-const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', 'idler_utility', ...WEBFISHING_ITEM_TYPES]);
+const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', ...WEBFISHING_ITEM_TYPES]);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
 const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
@@ -4466,21 +4519,6 @@ const INVENTORY_RECIPES = Object.freeze([
     id: 'field-repair-kit', name: 'Field Repair Kit', category: 'Maintenance', level: 1,
     description: 'Build one Repair Kit for any compatible Arcade item.',
     costs: { parts: 12, essence: 2 }, output: { itemId: 'repairKit', quantity: 1 }
-  },
-  {
-    id: 'quality-worms', name: 'Worm Bait', category: 'WEBFISHING', level: 2,
-    description: 'Prepare a useful bait pack without changing a native WEBFISHING save.',
-    costs: { thread: 8, essence: 3 }, output: { itemId: 'webfishing:bait:quality_worms', quantity: 1 }
-  },
-  {
-    id: 'crab-bait-tin', name: 'Crab Bait Tin', category: 'Arcade', level: 3,
-    description: 'Build an Idler utility from common recovered materials.',
-    costs: { parts: 10, thread: 6, essence: 4 }, output: { itemId: 'crabBaitTin', quantity: 1 }
-  },
-  {
-    id: 'travelers-rod', name: 'Traveler\'s Fishing Rod', category: 'WEBFISHING', level: 5,
-    description: 'Assemble a cross-game collectible tool with a deterministic recipe.',
-    costs: { parts: 28, thread: 14, essence: 10, core: 1 }, output: { itemId: 'webfishing:tool:travelers_fishing_rod', quantity: 1 }
   }
 ]);
 const INVENTORY_RARITY_VALUE = new Map([
@@ -6298,6 +6336,7 @@ function makeWebfishingItemId(category, key) {
 }
 
 function webfishingVirtualItem(itemId) {
+  if (!WEBFISHING_ITEMS_ENABLED) return null;
   const cleanId = cleanItemId(itemId);
   if (!cleanId || !isWebfishingItemId(cleanId)) return null;
   const cached = webfishingDefinitionCache.get(cleanId);
@@ -7194,13 +7233,10 @@ function reginaDailyResetSlot(now = new Date()) {
 function choosePrize(spinType, streak = 0) {
   const rareDayBalls = ['eightball', 'eyeball'].filter(itemId => !isCryptoDonationItem(itemId));
   const rareNightBalls = ['xeniumBall', 'xeniumCoreBall', 'voidball', 'freakyBall', 'freakyEyeBall', 'twilightBall', 'twilightPearlBall'].filter(itemId => !isCryptoDonationItem(itemId));
-  const utilityDrops = ['repairKit', 'webfishing:bait:quality_worms', 'webfishing:cosmetic:angler_hat'];
-  const webfishingDrops = spinType === 'night'
-    ? ['webfishing:tool:spectral_rod', 'webfishing:cosmetic:star_glasses', 'webfishing:collectible:tide_title']
-    : ['webfishing:tool:travelers_fishing_rod', 'webfishing:cosmetic:raincoat', 'webfishing:collectible:tide_title'];
+  const utilityDrops = ['repairKit'];
   const roll = Math.random();
   if (streak > 0 && streak % 7 === 6) {
-    const pool = [...(spinType === 'night' ? rareNightBalls : rareDayBalls), ...webfishingDrops];
+    const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
     return { type: 'item', itemId: pool[Math.floor(Math.random() * pool.length)], label: 'Guaranteed rare' };
   }
   if (roll < 0.10) {
@@ -7208,7 +7244,7 @@ function choosePrize(spinType, streak = 0) {
     return { type: 'item', itemId, label: 'UTILITY' };
   }
   if (roll < (spinType === 'night' ? 0.22 : 0.18)) {
-    const pool = [...(spinType === 'night' ? rareNightBalls : rareDayBalls), ...webfishingDrops];
+    const pool = spinType === 'night' ? rareNightBalls : rareDayBalls;
     return { type: 'item', itemId: pool[Math.floor(Math.random() * pool.length)], label: 'BALL' };
   }
   const basePool = spinType === 'night' ? [30, 90, 180, 350] : [10, 25, 50, 75, 100, 150, 250, 500];
@@ -12942,9 +12978,6 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
             - COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_profit,
           COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_wagered,
           COALESCE((SELECT SUM(CASE WHEN reason IN ('mines_win', 'crash_win', 'roulette_win', 'pachinko_win', 'pool_win') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS arcade_winnings,
-          COALESCE((SELECT clicks FROM clicker_stats WHERE steam_id = $1), 0) AS idler_clicks,
-          COALESCE((SELECT prestige FROM clicker_stats WHERE steam_id = $1), 0) AS idler_prestige,
-          COALESCE((SELECT mastery FROM clicker_stats WHERE steam_id = $1), 0) AS idler_mastery,
           COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1), 0) AS pool_games,
           COALESCE((SELECT SUM(CASE WHEN won THEN 1 ELSE 0 END) FROM pool_matches WHERE steam_id = $1), 0) AS pool_wins,
           COALESCE((SELECT COUNT(*) FROM pool_matches WHERE steam_id = $1 AND mode ILIKE '8%'), 0) AS pool_8_games,
@@ -13899,490 +13932,9 @@ app.post('/api/game/nightly-spin', requireUser, async (req, res) => {
   return processSpin(req, res, 'night');
 });
 
-const CLICKER_UPGRADE_DEFS = Object.freeze({
-  hermit: { cost: 50, cps: 0.2 },
-  shrimp: { cost: 180, cps: 0.8 },
-  snackCart: { cost: 520, cps: 2.3 },
-  crabFishery: { cost: 650, cps: 3 },
-  arcadeCab: { cost: 1250, cps: 5.7 },
-  lobsterUnion: { cost: 2200, cps: 9 },
-  neonPier: { cost: 5200, cps: 19 },
-  kingCrabFleet: { cost: 9000, cps: 32 },
-  vaultFloor: { cost: 22000, cps: 88 },
-  prestigeEngine: { cost: 65000, cps: 210 },
-  tidalNursery: { cost: 145000, cps: 420 },
-  pearlDiver: { cost: 320000, cps: 980 },
-  reefAccountant: { cost: 820000, cps: 2400 },
-  stormHarbor: { cost: 1800000, cps: 5200 },
-  abyssalMint: { cost: 4500000, cps: 12500 }
-});
-
-const IDLER_UTILITY_EFFECTS = Object.freeze({
-  crabBaitTin: {
-    effectType: 'clicker_speed',
-    multiplier: 1.35,
-    hours: 3,
-    message: 'Crab Bait Tin is active for 3 hours.'
-  },
-  tideLedger: {
-    effectType: 'coin_boost',
-    multiplier: 1.18,
-    uses: 5,
-    hours: 24,
-    message: 'Tide Ledger will boost your next 5 Idler claims.'
-  },
-  moltingShell: {
-    pending: 250,
-    message: 'Molting Shell added 250 pending Idler coins.'
-  },
-  pearlClawCharm: {
-    effectType: 'clicker_speed',
-    multiplier: 1.75,
-    hours: 4,
-    message: 'Pearl Claw Charm is active for 4 hours.'
-  },
-  kingCrabContract: {
-    effectType: 'coin_boost',
-    multiplier: 1.6,
-    uses: 3,
-    hours: 36,
-    message: 'King Crab Contract will boost your next 3 Idler claims.'
-  }
-});
-
-function cleanClickerUpgrades(value) {
-  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  return Object.fromEntries(Object.keys(CLICKER_UPGRADE_DEFS).map(id => [id, Math.max(0, Math.min(10000, Math.floor(Number(raw[id]) || 0)))]));
-}
-
-function clickerProduction(upgrades, prestige, mastery) {
-  const multiplier = 1 + Math.max(0, prestige) * 0.28 + Math.max(0, mastery) * 0.12;
-  return Number((Object.entries(CLICKER_UPGRADE_DEFS).reduce((sum, [id, def]) => sum + (upgrades[id] || 0) * def.cps, 0) * multiplier).toFixed(3));
-}
-
-function clickerPower(prestige, mastery) {
-  const multiplier = 1 + Math.max(0, prestige) * 0.28 + Math.max(0, mastery) * 0.12;
-  return Math.max(1, Math.floor((1 + Math.max(0, mastery) * 0.65) * multiplier));
-}
-
-async function readClickerEffects(client, steamId) {
-  const result = await client.query(
-    `SELECT effect_type, multiplier, remaining_uses, expires_at
-     FROM active_effects
-     WHERE steam_id = $1
-       AND effect_type IN ('clicker_speed', 'coin_boost')
-       AND expires_at > NOW()
-       AND (remaining_uses IS NULL OR remaining_uses > 0)
-     ORDER BY expires_at ASC`,
-    [steamId]
-  );
-  return result.rows.map(row => ({
-    type: row.effect_type,
-    multiplier: Number(row.multiplier) || 1,
-    remainingUses: row.remaining_uses === null ? null : Number(row.remaining_uses) || 0,
-    expiresAt: row.expires_at
-  }));
-}
-
-async function upsertClickerEffect(client, steamId, definition) {
-  const expiresAt = new Date(Date.now() + Math.max(1, Number(definition.hours) || 1) * 60 * 60 * 1000);
-  const remainingUses = Number.isFinite(Number(definition.uses)) ? Math.max(1, Math.floor(Number(definition.uses))) : null;
-  await client.query(
-    `INSERT INTO active_effects (steam_id, effect_type, multiplier, remaining_uses, expires_at)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (steam_id, effect_type) DO UPDATE SET
-       multiplier = GREATEST(active_effects.multiplier, EXCLUDED.multiplier),
-       remaining_uses = CASE
-         WHEN EXCLUDED.remaining_uses IS NULL THEN active_effects.remaining_uses
-         ELSE COALESCE(active_effects.remaining_uses, 0) + EXCLUDED.remaining_uses
-       END,
-       expires_at = GREATEST(active_effects.expires_at, EXCLUDED.expires_at),
-       created_at = NOW()`,
-    [steamId, definition.effectType, Number(definition.multiplier) || 1, remainingUses, expiresAt]
-  );
-  return {
-    type: definition.effectType,
-    multiplier: Number(definition.multiplier) || 1,
-    remainingUses,
-    expiresAt
-  };
-}
-
-async function accrueClickerState(client, steamId) {
-  await client.query(
-    `INSERT INTO clicker_stats (steam_id) VALUES ($1)
-     ON CONFLICT (steam_id) DO NOTHING`,
-    [steamId]
-  );
-  const result = await client.query(
-    `SELECT clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at
-     FROM clicker_stats WHERE steam_id = $1 FOR UPDATE`,
-    [steamId]
-  );
-  const row = result.rows[0];
-  const upgrades = cleanClickerUpgrades(row.upgrades);
-  const elapsedSeconds = Math.max(0, Math.min(28800, (Date.now() - new Date(row.last_tick_at || Date.now()).getTime()) / 1000));
-  const speedEffect = await client.query(
-    `SELECT multiplier FROM active_effects
-     WHERE steam_id = $1 AND effect_type = 'clicker_speed' AND expires_at > NOW()
-       AND (remaining_uses IS NULL OR remaining_uses > 0)
-     ORDER BY multiplier DESC
-     LIMIT 1`,
-    [steamId]
-  );
-  const speedMultiplier = Math.max(1, Number(speedEffect.rows[0]?.multiplier) || 1);
-  const passive = Number((clickerProduction(upgrades, Number(row.prestige) || 0, Number(row.mastery) || 0) * speedMultiplier * elapsedSeconds).toFixed(3));
-  const updated = await client.query(
-    `UPDATE clicker_stats
-     SET pending = pending + $2::numeric, total_earned = total_earned + $2::numeric, upgrades = $3::jsonb,
-         last_tick_at = now(), updated_at = now()
-     WHERE steam_id = $1
-     RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-    [steamId, passive, JSON.stringify(upgrades)]
-  );
-  return updated.rows[0];
-}
-
-function clickerStatePayload(row, effects = []) {
-  const upgrades = cleanClickerUpgrades(row?.upgrades);
-  const prestige = Math.max(0, Number(row?.prestige) || 0);
-  const mastery = Math.max(0, Number(row?.mastery) || 0);
-  const baseCps = clickerProduction(upgrades, prestige, mastery);
-  const speedMultiplier = effects
-    .filter(effect => effect.type === 'clicker_speed')
-    .reduce((max, effect) => Math.max(max, Number(effect.multiplier) || 1), 1);
-  return {
-    clicks: Math.max(0, Number(row?.clicks) || 0),
-    pending: Math.max(0, Number(row?.pending) || 0),
-    prestige,
-    mastery,
-    upgrades,
-    totalEarned: Math.max(0, Number(row?.total_earned) || 0),
-    cps: Number((baseCps * speedMultiplier).toFixed(3)),
-    baseCps,
-    power: clickerPower(prestige, mastery),
-    lastTickAt: row?.last_tick_at || null,
-    effects
-  };
-}
-
-async function applyIdlerUtilityItem(client, steamId, itemId, instanceId = null) {
-  const definition = IDLER_UTILITY_EFFECTS[itemId];
-  if (!definition) throw new Error('Unknown Idler utility');
-  await consumeInventoryItem(client, steamId, itemId, 'active', instanceId);
-  let state = await accrueClickerState(client, steamId);
-  let effect = null;
-
-  if (definition.effectType) {
-    effect = await upsertClickerEffect(client, steamId, definition);
-  }
-
-  if (Number(definition.pending) > 0) {
-    const pendingBonus = normalizeCoinAmount(definition.pending, ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
-    const updated = await client.query(
-      `UPDATE clicker_stats
-       SET pending = pending + $2::numeric, total_earned = total_earned + $2::numeric, updated_at = NOW()
-       WHERE steam_id = $1
-       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-      [steamId, pendingBonus]
-    );
-    state = updated.rows[0] || state;
-  }
-
-  const effects = await readClickerEffects(client, steamId);
-  return {
-    success: true,
-    used: itemId,
-    idlerUtility: true,
-    message: definition.message || 'Idler utility used.',
-    effect,
-    state: clickerStatePayload(state, effects)
-  };
-}
-
-app.get('/api/game/clicker-state', requireUser, async (req, res) => {
+app.use(/^\/api\/game\/(?:click$|clicker(?:-|$))/, requireUser, (req, res) => {
   setNoStore(res);
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const state = await accrueClickerState(client, req.steamId);
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    res.json({ success: true, state: clickerStatePayload(state, effects) });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler state load failed');
-    res.status(500).json({ error: 'Could not load Idler state' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/clicker-harbor', requireUser, async (req, res) => {
-  setNoStore(res);
-  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  if (!rateLimit(`clicker-harbor:${req.steamId}`, 2000, 1)) return res.status(429).json({ error: 'Harbor is busy' });
-  const slot = reginaDailyResetSlot();
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const spinRecord = await client.query(
-      'SELECT last_spin, spin_count, total_won, streak FROM daily_spins WHERE steam_id = $1 AND spin_type = $2 FOR UPDATE',
-      [req.steamId, 'idler_harbor']
-    );
-    const lastSpin = spinRecord.rows[0]?.last_spin ? new Date(spinRecord.rows[0].last_spin) : null;
-    if (lastSpin && lastSpin >= slot.slotStart) {
-      await client.query('ROLLBACK');
-      return res.status(429).json({
-        error: 'Harbor check-in already claimed',
-        nextAt: slot.nextStart.toISOString()
-      });
-    }
-
-    const prevStreak = parseInt(spinRecord.rows[0]?.streak, 10) || 0;
-    const expectedPreviousSlot = new Date(slot.slotStart.getTime() - 24 * 60 * 60 * 1000);
-    const streak = lastSpin && lastSpin >= expectedPreviousSlot ? prevStreak + 1 : 1;
-    const state = await accrueClickerState(client, req.steamId);
-    const upgrades = cleanClickerUpgrades(state.upgrades);
-    const cps = clickerProduction(upgrades, Number(state.prestige) || 0, Number(state.mastery) || 0);
-    const rewardCoins = normalizeCoinAmount(35 + Math.min(600, cps * 75) + Math.min(220, streak * 8), ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
-    const updated = await client.query(
-      `UPDATE clicker_stats
-       SET pending = pending + $2::numeric, total_earned = total_earned + $2::numeric, updated_at = NOW()
-       WHERE steam_id = $1
-       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-      [req.steamId, rewardCoins]
-    );
-
-    let itemReward = null;
-    const itemRoll = Math.random();
-    if (itemRoll < 0.42 || streak % 7 === 0) {
-      const rewardPool = streak % 7 === 0
-        ? ['pearlClawCharm', 'tideLedger', 'kingCrabContract']
-        : ['crabBaitTin', 'crabBaitTin', 'moltingShell', 'tideLedger'];
-      const itemId = rewardPool[Math.floor(Math.random() * rewardPool.length)];
-      const [granted] = await grantInventoryItem(client, req.steamId, itemId, 1, 'idler_harbor');
-      itemReward = { itemId, instance: granted };
-    }
-
-    const now = new Date();
-    const spinCount = (Number(spinRecord.rows[0]?.spin_count) || 0) + 1;
-    const totalWon = normalizeCoinAmount((Number(spinRecord.rows[0]?.total_won) || 0) + rewardCoins, 0);
-    await client.query(
-      `INSERT INTO daily_spins (steam_id, spin_type, last_spin, spin_count, total_won, streak)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (steam_id, spin_type) DO UPDATE SET
-         last_spin = EXCLUDED.last_spin,
-         spin_count = EXCLUDED.spin_count,
-         total_won = EXCLUDED.total_won,
-         streak = EXCLUDED.streak`,
-      [req.steamId, 'idler_harbor', now, spinCount, totalWon, streak]
-    );
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    clearPublicProfileCache(req.steamId);
-    res.json({
-      success: true,
-      reward: { coins: rewardCoins },
-      itemReward,
-      streak,
-      nextAt: slot.nextStart.toISOString(),
-      state: clickerStatePayload(updated.rows[0], effects)
-    });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler Harbor check-in failed');
-    res.status(500).json({ error: err.message || 'Could not check in at Harbor' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/clicker-upgrade', requireUser, async (req, res) => {
-  setNoStore(res);
-  const id = String(req.body.id || '');
-  const definition = CLICKER_UPGRADE_DEFS[id];
-  if (!definition) return res.status(400).json({ error: 'Unknown Idler utility' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const state = await accrueClickerState(client, req.steamId);
-    const player = await ensurePlayer(client, req.steamId);
-    const upgrades = cleanClickerUpgrades(state.upgrades);
-    const level = upgrades[id] || 0;
-    const discount = Math.max(0.72, 1 - (Number(state.mastery) || 0) * 0.015);
-    const cost = Number((definition.cost * Math.pow(1.43, level) * discount).toFixed(3));
-    ensureBalanceReserve(player.balance, cost);
-    upgrades[id] = level + 1;
-    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [cost, req.steamId]);
-    const updated = await client.query(
-      `UPDATE clicker_stats SET upgrades = $2::jsonb, updated_at = now() WHERE steam_id = $1
-       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-      [req.steamId, JSON.stringify(upgrades)]
-    );
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -cost, `clicker_upgrade:${id}`]);
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    const balance = (Number(player.balance) || 0) - cost;
-    invalidatePublicEconomyCache();
-    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0], effects) });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    if (!/Insufficient balance|Balance cannot/.test(err.message)) logEndpointError(req, err, 'Idler upgrade purchase failed');
-    res.status(/Insufficient balance|Balance cannot/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not buy Idler utility' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/clicker-prestige', requireUser, async (req, res) => {
-  setNoStore(res);
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const state = await accrueClickerState(client, req.steamId);
-    const prestige = Math.max(0, Number(state.prestige) || 0);
-    const threshold = Math.round(5000 * Math.pow(prestige + 1, 1.7));
-    if ((Number(state.total_earned) || 0) < threshold) throw new Error(`Prestige requires ${threshold} lifetime Idler coins`);
-    const updated = await client.query(
-      `UPDATE clicker_stats
-       SET prestige = prestige + 1, clicks = 0, pending = 0, upgrades = '{}'::jsonb,
-           total_earned = 0, last_tick_at = now(), updated_at = now()
-       WHERE steam_id = $1
-       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-      [req.steamId]
-    );
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    res.json({ success: true, state: clickerStatePayload(updated.rows[0], effects) });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler prestige failed');
-    res.status(400).json({ error: err.message || 'Could not prestige Idler' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/clicker-mastery', requireUser, async (req, res) => {
-  setNoStore(res);
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const state = await accrueClickerState(client, req.steamId);
-    const player = await ensurePlayer(client, req.steamId);
-    const mastery = Math.max(0, Number(state.mastery) || 0);
-    const cost = Number((1200 * Math.pow(mastery + 1, 2.08)).toFixed(3));
-    ensureBalanceReserve(player.balance, cost);
-    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [cost, req.steamId]);
-    const updated = await client.query(
-      `UPDATE clicker_stats SET mastery = mastery + 1, updated_at = now() WHERE steam_id = $1
-       RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at`,
-      [req.steamId]
-    );
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -cost, 'clicker_mastery']);
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    const balance = (Number(player.balance) || 0) - cost;
-    invalidatePublicEconomyCache();
-    res.json({ success: true, cost, new_balance: balance, state: clickerStatePayload(updated.rows[0], effects) });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler mastery purchase failed');
-    res.status(400).json({ error: err.message || 'Could not buy Idler mastery' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/clicker-claim', requireUser, async (req, res) => {
-  setNoStore(res);
-  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    
-    const effectResult = await client.query(
-      'SELECT multiplier FROM active_effects WHERE steam_id = $1 AND effect_type = $2 AND expires_at > NOW() AND remaining_uses > 0',
-      [req.steamId, 'coin_boost']
-    );
-    let multiplier = 1.0;
-    if (effectResult.rows.length > 0) {
-      multiplier = parseFloat(effectResult.rows[0].multiplier);
-      await client.query(
-        'UPDATE active_effects SET remaining_uses = remaining_uses - 1 WHERE steam_id = $1 AND effect_type = $2',
-        [req.steamId, 'coin_boost']
-      );
-    }
-    const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
-    const stats = await accrueClickerState(client, req.steamId);
-    const pending = parseFloat(stats.pending) || 0;
-    if (pending <= 0) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'No clicker earnings pending' });
-    }
-    const boostedEarned = applyB1BonusAmount(pending, b1Bonus, multiplier);
-    
-    const player = await ensurePlayer(client, req.steamId);
-    
-    const newBalance = parseFloat(player.balance) + boostedEarned;
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, boostedEarned, 'debt_clicker']);
-    await client.query('UPDATE clicker_stats SET pending = 0, last_claim_at = NOW(), updated_at = NOW() WHERE steam_id = $1', [req.steamId]);
-    await incrementSeasonStats(client, req.steamId, { clicker_claimed: boostedEarned });
-    const effects = await readClickerEffects(client, req.steamId);
-    
-    await client.query('COMMIT');
-    invalidatePublicEconomyCache();
-    res.json({
-      success: true,
-      new_balance: newBalance,
-      earned: boostedEarned,
-      pending: 0,
-      state: clickerStatePayload({ ...stats, pending: 0 }, effects),
-      ...coinGainBonusFields(b1Bonus)
-    });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler claim failed');
-    res.status(500).json({ error: 'Failed to claim earnings' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/game/click', requireUser, async (req, res) => {
-  setNoStore(res);
-  const clicks = Math.max(1, Math.min(25, Math.floor(Number(req.body.clicks) || 1)));
-  if (!rateLimit(`click:${req.steamId}`, 1000, 30)) return res.status(429).json({ error: 'Clicking too fast' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const state = await accrueClickerState(client, req.steamId);
-    const earned = clicks * clickerPower(Number(state.prestige) || 0, Number(state.mastery) || 0);
-    const result = await client.query(`
-      UPDATE clicker_stats
-      SET clicks = clicks + $2::bigint, pending = pending + $3::numeric, total_earned = total_earned + $3::numeric, updated_at = now()
-      WHERE steam_id = $1
-      RETURNING clicks, pending, prestige, mastery, upgrades, total_earned, last_tick_at
-    `, [req.steamId, clicks, earned]);
-    await incrementSeasonStats(client, req.steamId, { clicker_clicks: clicks });
-    const effects = await readClickerEffects(client, req.steamId);
-    await client.query('COMMIT');
-    res.json({
-      success: true,
-      earned,
-      state: clickerStatePayload(result.rows[0], effects),
-      stats: result.rows[0]
-    });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    logEndpointError(req, err, 'Idler click settlement failed');
-    res.status(500).json({ error: 'Failed to record click' });
-  } finally {
-    client.release();
-  }
+  res.status(410).json({ error: 'Idler is temporarily retired.' });
 });
 
 app.post('/api/game/mines/start', requireUser, async (req, res) => {
@@ -14621,20 +14173,287 @@ app.post('/api/game/arcade-credit', requireUser, async (req, res) => {
   res.status(410).json({ error: 'Arcade payouts are server-settled.' });
 });
 
+function normalizeTypingRaceCode(value) {
+  return String(value || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+}
+
+function createTypingRaceCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    let code = '';
+    for (let index = 0; index < 6; index += 1) code += alphabet[crypto.randomInt(0, alphabet.length)];
+    if (!typingRaceLobbies.has(code)) return code;
+  }
+  throw new Error('Could not allocate a race code');
+}
+
+function typingRaceConfigKey(config = {}) {
+  return JSON.stringify([
+    config.mode, String(config.length), config.difficulty,
+    config.punctuation === true, config.numbers === true
+  ]);
+}
+
+function refreshTypingRace(lobby, now = Date.now()) {
+  if (!lobby) return null;
+  if (lobby.status === 'countdown' && now >= lobby.startsAt) {
+    lobby.status = 'running';
+    for (const participant of lobby.participants.values()) {
+      if (participant.status !== 'finished' && participant.status !== 'left') participant.status = 'racing';
+    }
+  }
+  if (lobby.status === 'running') {
+    const active = Array.from(lobby.participants.values()).filter(participant => participant.status !== 'left');
+    if ((active.length && active.every(participant => participant.status === 'finished'))
+        || now > lobby.startsAt + TYPING_CHALLENGE_TTL_MS) {
+      lobby.status = 'finished';
+      lobby.finishedAt = now;
+      lobby.expiresAt = Math.min(lobby.expiresAt, now + 2 * 60 * 1000);
+    }
+  }
+  if (now >= lobby.expiresAt) {
+    typingRaceLobbies.delete(lobby.code);
+    return null;
+  }
+  return lobby;
+}
+
+function getTypingRace(code) {
+  return refreshTypingRace(typingRaceLobbies.get(normalizeTypingRaceCode(code)) || null);
+}
+
+async function typingRaceParticipant(accountId) {
+  const result = await pool.query(
+    `SELECT p.username, ul.ball_item_id, ul.trail_item_id
+     FROM players p
+     LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
+     WHERE p.steam_id = $1 AND p.deleted_at IS NULL
+     LIMIT 1`,
+    [accountId]
+  );
+  if (!result.rows.length) throw new Error('Player not found');
+  const row = result.rows[0];
+  return {
+    accountId,
+    username: String(row.username || 'Player').slice(0, 80),
+    ballItemId: row.ball_item_id || 'clash',
+    trailItemId: row.trail_item_id || 'none',
+    progress: 0,
+    wpm: 0,
+    accuracy: 100,
+    status: 'ready',
+    joinedAt: Date.now(),
+    finishedAt: null
+  };
+}
+
+async function joinTypingRace(lobby, accountId) {
+  const existing = lobby.participants.get(accountId);
+  if (existing) return existing;
+  if (lobby.status !== 'waiting') throw new Error('This race has already started');
+  if (lobby.participants.size >= TYPING_RACE_MAX_PLAYERS) throw new Error('This race is full');
+  const participant = await typingRaceParticipant(accountId);
+  lobby.participants.set(accountId, participant);
+  return participant;
+}
+
+function startTypingRace(lobby) {
+  if (lobby.status !== 'waiting') return lobby;
+  lobby.status = 'countdown';
+  lobby.startsAt = Date.now() + TYPING_RACE_START_DELAY_MS;
+  for (const participant of lobby.participants.values()) participant.status = 'ready';
+  return lobby;
+}
+
+function typingRaceSnapshot(lobby, viewerId) {
+  refreshTypingRace(lobby);
+  const participants = Array.from(lobby.participants.values())
+    .sort((left, right) => {
+      if (left.status === 'finished' && right.status !== 'finished') return -1;
+      if (right.status === 'finished' && left.status !== 'finished') return 1;
+      if (left.finishedAt && right.finishedAt) return left.finishedAt - right.finishedAt;
+      return right.progress - left.progress || right.wpm - left.wpm || left.joinedAt - right.joinedAt;
+    })
+    .map((participant, index) => ({
+      username: participant.username,
+      ballItemId: participant.ballItemId,
+      trailItemId: participant.trailItemId,
+      progress: participant.progress,
+      wpm: participant.wpm,
+      accuracy: participant.accuracy,
+      status: participant.status,
+      place: index + 1,
+      isSelf: participant.accountId === viewerId,
+      isHost: participant.accountId === lobby.hostAccountId
+    }));
+  return {
+    code: lobby.code,
+    visibility: lobby.visibility,
+    status: lobby.status,
+    startsAt: lobby.startsAt ? new Date(lobby.startsAt).toISOString() : null,
+    createdAt: new Date(lobby.createdAt).toISOString(),
+    canStart: viewerId === lobby.hostAccountId && lobby.status === 'waiting' && participants.length >= 2,
+    maxPlayers: TYPING_RACE_MAX_PLAYERS,
+    settings: lobby.config,
+    participants
+  };
+}
+
+function createTypingRaceLobby(accountId, visibility, rawConfig) {
+  const config = cleanTypingChallengeConfig(rawConfig || {});
+  const code = createTypingRaceCode();
+  const now = Date.now();
+  const lobby = {
+    id: crypto.randomUUID(),
+    code,
+    visibility,
+    hostAccountId: accountId,
+    status: 'waiting',
+    config,
+    configKey: typingRaceConfigKey(config),
+    text: createTypingPassage(config),
+    participants: new Map(),
+    createdAt: now,
+    startsAt: null,
+    finishedAt: null,
+    expiresAt: now + TYPING_RACE_TTL_MS
+  };
+  typingRaceLobbies.set(code, lobby);
+  return lobby;
+}
+
+function activeTypingRaceFor(accountId) {
+  for (const lobby of typingRaceLobbies.values()) {
+    if (!refreshTypingRace(lobby)) continue;
+    if (lobby.status !== 'finished' && lobby.participants.has(accountId)) return lobby;
+  }
+  return null;
+}
+
+app.post('/api/game/typing/races', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`typing:race-create:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Too many typing lobbies created' });
+  try {
+    const existing = activeTypingRaceFor(req.steamId);
+    const lobby = existing || createTypingRaceLobby(req.steamId, 'private', req.body || {});
+    await joinTypingRace(lobby, req.steamId);
+    res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
+  } catch (err) {
+    logEndpointError(req, err, 'Typing private race creation failed');
+    res.status(400).json({ error: err.message || 'Could not create a typing lobby' });
+  }
+});
+
+app.post('/api/game/typing/races/quickplay', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`typing:race-quickplay:${req.steamId}`, 60 * 1000, 20)) return res.status(429).json({ error: 'Too many quickplay requests' });
+  try {
+    const existing = activeTypingRaceFor(req.steamId);
+    if (existing) return res.json({ success: true, race: typingRaceSnapshot(existing, req.steamId) });
+    const config = cleanTypingChallengeConfig(req.body || {});
+    const configKey = typingRaceConfigKey(config);
+    let lobby = Array.from(typingRaceLobbies.values()).find(candidate => {
+      return !!refreshTypingRace(candidate)
+        && candidate.visibility === 'quickplay'
+        && candidate.status === 'waiting'
+        && candidate.configKey === configKey
+        && candidate.participants.size < TYPING_RACE_MAX_PLAYERS;
+    });
+    if (!lobby) lobby = createTypingRaceLobby(req.steamId, 'quickplay', config);
+    await joinTypingRace(lobby, req.steamId);
+    if (lobby.participants.size >= 2) startTypingRace(lobby);
+    res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
+  } catch (err) {
+    logEndpointError(req, err, 'Typing quickplay matchmaking failed');
+    res.status(400).json({ error: err.message || 'Could not join quickplay' });
+  }
+});
+
+app.post('/api/game/typing/races/:code/join', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`typing:race-join:${req.steamId}`, 60 * 1000, 20)) return res.status(429).json({ error: 'Too many lobby join attempts' });
+  try {
+    const lobby = getTypingRace(req.params.code);
+    if (!lobby || lobby.visibility !== 'private') return res.status(404).json({ error: 'Typing lobby not found' });
+    const active = activeTypingRaceFor(req.steamId);
+    if (active && active !== lobby) return res.status(409).json({ error: 'Leave your current race first' });
+    await joinTypingRace(lobby, req.steamId);
+    res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Could not join the typing lobby' });
+  }
+});
+
+app.post('/api/game/typing/races/:code/start', requireUser, (req, res) => {
+  setNoStore(res);
+  const lobby = getTypingRace(req.params.code);
+  if (!lobby || !lobby.participants.has(req.steamId)) return res.status(404).json({ error: 'Typing lobby not found' });
+  if (lobby.hostAccountId !== req.steamId) return res.status(403).json({ error: 'Only the lobby host can start the race' });
+  if (lobby.participants.size < 2) return res.status(400).json({ error: 'At least two racers are required' });
+  startTypingRace(lobby);
+  res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
+});
+
+app.get('/api/game/typing/races/:code', requireUser, (req, res) => {
+  setNoStore(res);
+  const lobby = getTypingRace(req.params.code);
+  if (!lobby || !lobby.participants.has(req.steamId)) return res.status(404).json({ error: 'Typing lobby not found' });
+  res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
+});
+
+app.post('/api/game/typing/races/:code/progress', requireUser, (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`typing:race-progress:${req.steamId}`, 1000, 8)) return res.status(429).json({ error: 'Race progress is updating too quickly' });
+  const lobby = getTypingRace(req.params.code);
+  const participant = lobby?.participants.get(req.steamId);
+  if (!lobby || !participant) return res.status(404).json({ error: 'Typing lobby not found' });
+  if (lobby.status !== 'running' && lobby.status !== 'countdown') return res.status(409).json({ error: 'This race is not running' });
+  participant.progress = Math.max(participant.progress, Math.min(1, Number(req.body?.progress) || 0));
+  participant.wpm = Math.max(0, Math.min(TYPING_MAX_RANKED_WPM, Number(req.body?.wpm) || 0));
+  participant.accuracy = Math.max(0, Math.min(100, Number(req.body?.accuracy) || 0));
+  res.json({ success: true });
+});
+
+app.post('/api/game/typing/races/:code/leave', requireUser, (req, res) => {
+  setNoStore(res);
+  const lobby = getTypingRace(req.params.code);
+  const participant = lobby?.participants.get(req.steamId);
+  if (!lobby || !participant) return res.json({ success: true });
+  if (lobby.status === 'waiting' || lobby.status === 'countdown') lobby.participants.delete(req.steamId);
+  else participant.status = 'left';
+  if (!lobby.participants.size) typingRaceLobbies.delete(lobby.code);
+  else if (lobby.hostAccountId === req.steamId) lobby.hostAccountId = lobby.participants.keys().next().value;
+  res.json({ success: true });
+});
+
+const typingRaceCleanupTimer = setInterval(() => {
+  for (const lobby of typingRaceLobbies.values()) refreshTypingRace(lobby);
+}, 60 * 1000);
+typingRaceCleanupTimer.unref?.();
+
 app.post('/api/game/typing/start', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`typing:start:${req.steamId}`, 60 * 1000, 12)) {
     return res.status(429).json({ error: 'Too many typing runs started. Take a short break.' });
   }
   try {
-    const config = cleanTypingChallengeConfig(req.body || {});
+    const raceCode = normalizeTypingRaceCode(req.body?.raceCode);
+    const race = raceCode ? getTypingRace(raceCode) : null;
+    if (raceCode && (!race || !race.participants.has(req.steamId))) {
+      return res.status(404).json({ error: 'Typing race not found' });
+    }
+    if (race && !['countdown', 'running'].includes(race.status)) {
+      return res.status(409).json({ error: 'The typing race has not started yet' });
+    }
+    const config = race ? race.config : cleanTypingChallengeConfig(req.body || {});
     const issuedAt = Date.now();
     const challenge = {
       v: 1,
       id: crypto.randomUUID(),
       steamId: req.steamId,
       ...config,
-      text: createTypingPassage(config),
+      text: race ? race.text : createTypingPassage(config),
+      ...(race ? { raceCode: race.code, raceId: race.id } : {}),
       issuedAt,
       expiresAt: issuedAt + TYPING_CHALLENGE_TTL_MS
     };
@@ -14650,7 +14469,8 @@ app.post('/api/game/typing/start', requireUser, async (req, res) => {
         numbers: challenge.numbers,
         text: challenge.text,
         issuedAt: new Date(challenge.issuedAt).toISOString(),
-        expiresAt: new Date(challenge.expiresAt).toISOString()
+        expiresAt: new Date(challenge.expiresAt).toISOString(),
+        raceCode: challenge.raceCode || null
       }
     });
   } catch (err) {
@@ -14820,6 +14640,18 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
       [req.steamId]
     );
     await client.query('COMMIT');
+    if (challenge.raceCode) {
+      const race = getTypingRace(challenge.raceCode);
+      const participant = race?.participants.get(req.steamId);
+      if (participant) {
+        participant.progress = result.completed ? 1 : Math.max(participant.progress, result.charsTyped / Math.max(1, challenge.text.length));
+        participant.wpm = result.wpm;
+        participant.accuracy = result.accuracy;
+        participant.status = 'finished';
+        participant.finishedAt = Date.now();
+        refreshTypingRace(race);
+      }
+    }
     invalidatePublicEconomyCache();
     clearPublicProfileCache(req.steamId);
     res.json({
@@ -16242,7 +16074,7 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
   const instanceId = req.body.instanceId ? cleanAuctionId(req.body.instanceId) : null;
   if (req.body.instanceId && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   const item = getArcadeItem(itemId);
-  if (!item || !['utility', 'idler_utility', 'scratcher'].includes(item.type)) return res.status(400).json({ error: 'Unknown utility item' });
+  if (!item || !['utility', 'scratcher'].includes(item.type)) return res.status(400).json({ error: 'Unknown utility item' });
   if (item.type === 'scratcher') {
     const client = await pool.connect();
     try {
@@ -16277,22 +16109,6 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await client.query('ROLLBACK');
       logEndpointError(req, err, 'Scratcher settlement failed');
       return res.status(400).json({ error: err.message || 'Scratcher failed' });
-    } finally {
-      client.release();
-    }
-  }
-  if (item.type === 'idler_utility') {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const payload = await applyIdlerUtilityItem(client, req.steamId, itemId, instanceId);
-      await client.query('COMMIT');
-      clearPublicProfileCache(req.steamId);
-      return res.json(payload);
-    } catch (err) {
-      await client.query('ROLLBACK');
-      logEndpointError(req, err, 'Idler utility use failed');
-      return res.status(400).json({ error: err.message || 'Idler utility failed' });
     } finally {
       client.release();
     }
@@ -18501,6 +18317,7 @@ function webfishingStaticDefinition(entry = {}) {
 }
 
 async function seedStaticWebfishingDefinitions(client) {
+  if (!WEBFISHING_ITEMS_ENABLED) return [];
   const definitions = [];
   for (const entry of WEBFISHING_STATIC_CATALOG) {
     definitions.push(await upsertWebfishingDefinition(client, webfishingStaticDefinition(entry)));
@@ -18509,6 +18326,7 @@ async function seedStaticWebfishingDefinitions(client) {
 }
 
 async function ensureWebfishingDefaultItems(client, accountId) {
+  if (!WEBFISHING_ITEMS_ENABLED) return [];
   if (!accountId) return [];
   await seedStaticWebfishingDefinitions(client);
   const existing = await client.query(
@@ -18643,6 +18461,7 @@ function webfishingInventoryRow(row = {}) {
 }
 
 async function webfishingInventoryPayload(accountId, client = pool) {
+  if (!WEBFISHING_ITEMS_ENABLED) return { definitions: [], inventory: [] };
   const definitions = await client.query(
     `SELECT item_id, name, category, rarity, tradable, marketable, repairable, properties
      FROM webfishing_item_definitions
@@ -19238,7 +19057,17 @@ app.post('/api/integrations/webfishing/server/check', requireWebfishingToken, as
   }
 });
 
-app.post('/api/integrations/webfishing/definitions', requireWebfishingToken, async (req, res) => {
+function requireWebfishingItemsEnabled(req, res, next) {
+  if (!WEBFISHING_ITEMS_ENABLED) {
+    return res.status(503).json({
+      error: 'WEBFISHING item sync is temporarily unavailable while the catalog is rebuilt.',
+      items_enabled: false
+    });
+  }
+  next();
+}
+
+app.post('/api/integrations/webfishing/definitions', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const entries = Array.isArray(req.body?.definitions) ? req.body.definitions : [req.body || {}];
   if (!entries.length || entries.length > 200) return res.status(400).json({ error: 'Send 1-200 WEBFISHING item definitions' });
   const client = await pool.connect();
@@ -19258,7 +19087,7 @@ app.post('/api/integrations/webfishing/definitions', requireWebfishingToken, asy
   }
 });
 
-app.post('/api/integrations/webfishing/items/grant', requireWebfishingToken, async (req, res) => {
+app.post('/api/integrations/webfishing/items/grant', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -19285,7 +19114,7 @@ app.post('/api/integrations/webfishing/items/grant', requireWebfishingToken, asy
   }
 });
 
-app.post('/api/integrations/webfishing/items/wear', requireWebfishingToken, async (req, res) => {
+app.post('/api/integrations/webfishing/items/wear', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const amount = Math.max(0, Math.min(0.1, Number(req.body?.amount ?? req.body?.wear ?? 0.005)));
   const itemIds = Array.isArray(req.body?.item_ids || req.body?.itemIds)
     ? (req.body.item_ids || req.body.itemIds)
@@ -19309,7 +19138,7 @@ app.post('/api/integrations/webfishing/items/wear', requireWebfishingToken, asyn
   }
 });
 
-app.post('/api/integrations/webfishing/items/repair', requireWebfishingToken, async (req, res) => {
+app.post('/api/integrations/webfishing/items/repair', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const itemId = cleanItemId(req.body?.item_id || req.body?.itemId);
   const instanceId = req.body?.instance_id || req.body?.instanceId ? cleanAuctionId(req.body.instance_id || req.body.instanceId) : null;
   if (!itemId || !isWebfishingItemId(itemId)) return res.status(400).json({ error: 'Choose a WEBFISHING item to repair' });
@@ -19376,7 +19205,7 @@ app.get('/api/integrations/webfishing/trades', requireWebfishingToken, async (re
   }
 });
 
-app.post('/api/integrations/webfishing/trades/create', requireWebfishingToken, async (req, res) => {
+app.post('/api/integrations/webfishing/trades/create', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const toUser = String(req.body?.to_user || req.body?.toUser || '').trim();
   const itemId = cleanItemId(req.body?.item_id || req.body?.itemId);
   const instanceId = req.body?.instance_id || req.body?.instanceId ? cleanAuctionId(req.body.instance_id || req.body.instanceId) : null;
@@ -19477,7 +19306,7 @@ app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async
   }
 });
 
-app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, async (req, res) => {
+app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
   const accountId = req.integration.accountId;
   if (!rateLimit(`wf-deduct:${accountId}`, 60 * 1000, 60)) return res.status(429).json({ error: 'WEBFISHING purchases are being updated too quickly' });
   let amount;
