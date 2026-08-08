@@ -3296,6 +3296,49 @@
       margin-top: 10px;
     }
 
+    .auth-more-panel,
+    .local-register-panel {
+      background: #131110;
+      border: 1px solid #332F2B;
+      border-radius: 9px;
+      margin-top: 10px;
+      padding: 0 10px 10px;
+    }
+
+    .auth-more-panel > summary,
+    .local-register-panel > summary {
+      color: #D99A90;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      list-style-position: inside;
+      padding: 9px 0 0;
+      text-align: center;
+    }
+
+    .auth-divider {
+      align-items: center;
+      color: #777;
+      display: flex;
+      font-size: 9px;
+      gap: 8px;
+      margin: 12px 0 8px;
+      text-transform: uppercase;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      background: #332F2B;
+      content: '';
+      flex: 1;
+      height: 1px;
+    }
+
+    .local-auth-fields {
+      display: grid;
+      gap: 8px;
+    }
+
     .auth-login-btn {
       min-width: 118px;
       display: inline-flex;
@@ -15954,11 +15997,11 @@
     </div>
   </div>
 
-  <div class="settings-modal" id="settingsModal">
-    <div class="settings-panel">
+  <div class="settings-modal" id="settingsModal" aria-hidden="true">
+    <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="settings-header">
-        <h3>⚙️ Settings</h3>
-        <button class="settings-close" id="closeSettings">×</button>
+        <h3 id="settingsModalTitle">⚙️ Settings</h3>
+        <button type="button" class="settings-close" id="closeSettings" aria-label="Close settings">×</button>
       </div>
       <div class="settings-body">
         <div id="steamAccountSection"></div>
@@ -16614,7 +16657,10 @@
       loadUserSettings();
       updateSteamUI();
       enhanceSettingsSections();
-      document.getElementById('settingsModal')?.classList.add('active');
+      const modal = document.getElementById('settingsModal');
+      modal?.classList.add('active');
+      modal?.setAttribute('aria-hidden', 'false');
+      document.getElementById('closeSettings')?.focus({ preventScroll: true });
     }
 
     const ASSISTANT_IMAGES = {
@@ -17100,7 +17146,16 @@
     function hardenAutocomplete(root = document) {
       const signInAutocomplete = {
         localLoginInput: 'username',
-        localPasswordInput: 'current-password'
+        localPasswordInput: 'current-password',
+        localRegisterUsername: 'username',
+        localRegisterEmail: 'email',
+        localRegisterPassword: 'new-password',
+        accountLoginUsername: 'username',
+        accountRecoveryEmail: 'email',
+        accountCurrentPassword: 'current-password',
+        accountNewPassword: 'new-password',
+        gravatarEmail: 'email',
+        ageBirthdateInput: 'bday'
       };
       root.querySelectorAll?.('input, textarea').forEach(input => {
         const mode = signInAutocomplete[input.id] || 'off';
@@ -17241,7 +17296,7 @@
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
-      return `<button class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(label)}</span></button>`;
+      return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(label)}</span></button>`;
     }
 
     async function loadAuthConfig() {
@@ -17389,6 +17444,12 @@
         gog_not_configured: 'GOG sign-in is unavailable.',
         x_not_configured: 'X sign-in is unavailable.',
         github_not_configured: 'GitHub sign-in is unavailable.',
+        battlenet_not_configured: 'Battle.net sign-in is unavailable.',
+        osu_not_configured: 'osu! sign-in is unavailable.',
+        strava_not_configured: 'Strava sign-in is unavailable.',
+        bitbucket_not_configured: 'Bitbucket sign-in is unavailable.',
+        patreon_not_configured: 'Patreon sign-in is unavailable.',
+        tiktok_not_configured: 'TikTok sign-in is unavailable.',
         bsky_not_configured: 'Bluesky sign-in is unavailable.',
         wallet_not_configured: 'Wallet sign-in is unavailable.',
         identity_already_linked: 'that external account is already linked to another account.',
@@ -22067,43 +22128,52 @@
         container.innerHTML = `
           <div class="steam-setting-item">
             <div class="steam-setting-header">
-              <span>Account</span>
+              <span>Sign in</span>
             </div>
             <div class="auth-provider-row">
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
-              ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
-              ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
-              ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
-              ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
-              ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
-              ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
-              ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
-              ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
-              ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
-              ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
-              ${authProviderButton('x', 'id="xLoginModalBtn"', 'X')}
-              ${authProviderButton('github', 'id="githubLoginModalBtn"', 'GitHub')}
-              ${authProviderButton('battlenet', 'id="battlenetLoginModalBtn"', 'Battle.net')}
-              ${authProviderButton('osu', 'id="osuLoginModalBtn"', 'osu!')}
-              ${authProviderButton('strava', 'id="stravaLoginModalBtn"', 'Strava')}
-              ${authProviderButton('bitbucket', 'id="bitbucketLoginModalBtn"', 'Bitbucket')}
-              ${authProviderButton('patreon', 'id="patreonLoginModalBtn"', 'Patreon')}
-              ${authProviderButton('tiktok', 'id="tiktokLoginModalBtn"', 'TikTok')}
-              ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'Wallet')}
             </div>
-            <div style="margin-top:12px;display:grid;gap:8px;">
-              <input id="localLoginInput" class="cbox-input" placeholder="Username or email">
-              <input id="localPasswordInput" class="cbox-input" type="password" placeholder="Password">
-              <button class="link-cbox-btn" id="localLoginBtn">Sign In</button>
+            <details class="auth-more-panel">
+              <summary>More sign-in options</summary>
+              <div class="auth-provider-row">
+                ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
+                ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
+                ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
+                ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
+                ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
+                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
+                ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
+                ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
+                ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
+                ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
+                ${authProviderButton('x', 'id="xLoginModalBtn"', 'X')}
+                ${authProviderButton('github', 'id="githubLoginModalBtn"', 'GitHub')}
+                ${authProviderButton('battlenet', 'id="battlenetLoginModalBtn"', 'Battle.net')}
+                ${authProviderButton('osu', 'id="osuLoginModalBtn"', 'osu!')}
+                ${authProviderButton('strava', 'id="stravaLoginModalBtn"', 'Strava')}
+                ${authProviderButton('bitbucket', 'id="bitbucketLoginModalBtn"', 'Bitbucket')}
+                ${authProviderButton('patreon', 'id="patreonLoginModalBtn"', 'Patreon')}
+                ${authProviderButton('tiktok', 'id="tiktokLoginModalBtn"', 'TikTok')}
+                ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'Wallet')}
+              </div>
+            </details>
+            <div class="auth-divider"><span>Illicit account</span></div>
+            <div class="local-auth-fields">
+              <input id="localLoginInput" class="cbox-input" placeholder="Username or email" aria-label="Illicit username or email" autocomplete="username">
+              <input id="localPasswordInput" class="cbox-input" type="password" placeholder="Password" aria-label="Illicit password" autocomplete="current-password">
+              <button type="button" class="link-cbox-btn" id="localLoginBtn">Sign In</button>
             </div>
-            <div style="margin-top:12px;display:grid;gap:8px;">
-              <input id="localRegisterUsername" class="cbox-input" placeholder="New username">
-              <input id="localRegisterEmail" class="cbox-input" placeholder="Recovery email">
-              <input id="localRegisterPassword" class="cbox-input" type="password" placeholder="Password">
-              <button class="link-cbox-btn" id="localRegisterBtn">Create Account</button>
-            </div>
+            <details class="local-register-panel">
+              <summary>Create an Illicit account</summary>
+              <div class="local-auth-fields" style="margin-top:8px;">
+                <input id="localRegisterUsername" class="cbox-input" placeholder="New username" aria-label="New Illicit username" autocomplete="username">
+                <input id="localRegisterEmail" class="cbox-input" type="email" placeholder="Recovery email" aria-label="Recovery email" autocomplete="email">
+                <input id="localRegisterPassword" class="cbox-input" type="password" placeholder="Password" aria-label="New password" autocomplete="new-password">
+                <button type="button" class="link-cbox-btn" id="localRegisterBtn">Create Account</button>
+              </div>
+            </details>
           </div>
         `;
         const loginBtn = document.getElementById('steamLoginModalBtn');
@@ -32947,15 +33017,22 @@
       enhanceSettingsSections();
       renderSettingsSessions();
       settingsModal.classList.add('active');
+      settingsModal.setAttribute('aria-hidden', 'false');
+      closeSettings?.focus({ preventScroll: true });
     });
 
     function closeSettingsModal() {
       settingsModal.classList.remove('active');
+      settingsModal.setAttribute('aria-hidden', 'true');
+      if (settingsModal.contains(document.activeElement)) settingsToggle?.focus({ preventScroll: true });
     }
 
     safeOn(closeSettings, 'click', closeSettingsModal);
     safeOn(settingsModal, 'click', (e) => {
       if (e.target === settingsModal) closeSettingsModal();
+    });
+    safeOn(document, 'keydown', (e) => {
+      if (e.key === 'Escape' && settingsModal.classList.contains('active')) closeSettingsModal();
     });
     safeOn(document.getElementById('closeAddAccount'), 'click', closeAddAccountModal);
     safeOn(document.getElementById('addAccountModal'), 'click', (e) => {

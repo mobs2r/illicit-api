@@ -604,6 +604,30 @@ for (const id of browserElementReferences) {
   if (!index.includes(`id="${id}"`)) fail(`Browser code references an element that is never rendered: #${id}`);
 }
 
+for (const marker of ['class="auth-more-panel"', 'class="local-register-panel"', 'class="auth-divider"']) {
+  if (!index.includes(marker)) fail(`Compact account sign-in layout is missing: ${marker}`);
+}
+const authButtonBlock = contentBlock(index, 'function authProviderButton', 'async function loadAuthConfig', 'OAuth button renderer');
+if (!authButtonBlock.includes('<button type="button"')) {
+  fail('OAuth buttons must use type="button" so settings forms cannot submit accidentally');
+}
+const autocompleteBlock = contentBlock(index, 'function hardenAutocomplete', 'function publicAccountLink', 'account autocomplete hardening');
+for (const marker of [
+  "localPasswordInput: 'current-password'",
+  "localRegisterPassword: 'new-password'",
+  "accountCurrentPassword: 'current-password'",
+  "accountNewPassword: 'new-password'"
+]) {
+  if (!autocompleteBlock.includes(marker)) fail(`Account autocomplete semantics are missing: ${marker}`);
+}
+for (const marker of [
+  'id="settingsModal" aria-hidden="true"',
+  'role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle"',
+  'id="closeSettings" aria-label="Close settings"'
+]) {
+  if (!index.includes(marker)) fail(`Settings dialog accessibility is missing: ${marker}`);
+}
+
 for (const marker of ['renderWebfishingProfilePanelLegacy', 'const steamGameIds =', 'const connectedGameIds =', 'const tournaments = new Map()']) {
   if (server.includes(marker) || index.includes(marker)) fail(`Dead launch surface returned: ${marker}`);
 }
