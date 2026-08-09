@@ -586,6 +586,14 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Typing multiplayer browser feature is missing: ${marker}`);
 }
+const typingResultRenderer = contentBlock(index, 'function renderTypingResult', 'function renderTypingHistory', 'typing result renderer');
+const arcadeControlsSetup = contentBlock(index, 'function setupArcadeControls', 'function queryRoutePath', 'arcade control setup');
+for (const marker of ['merged.earnings', "getElementById('typingEarningsBreakdown')", 'typing-earnings-row']) {
+  if (!typingResultRenderer.includes(marker)) fail(`Typing earnings renderer is missing: ${marker}`);
+}
+if (arcadeControlsSetup.includes('merged.earnings')) {
+  fail('Typing result data must not execute while arcade controls are being registered');
+}
 if (!/overflow-x:\s*hidden;[\s\S]{0,120}overflow-y:\s*auto;[\s\S]{0,120}overflow-wrap:\s*anywhere/.test(index)) {
   fail('Typing prompt must wrap inside the play area without a horizontal scrollbar');
 }

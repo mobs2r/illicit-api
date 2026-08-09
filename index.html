@@ -29093,6 +29093,24 @@
         const node = document.getElementById(id);
         if (node) node.textContent = value;
       });
+      const earningsPanel = document.getElementById('typingEarningsBreakdown');
+      const earningsList = document.getElementById('typingEarningsList');
+      const earningsRace = document.getElementById('typingEarningsRace');
+      const earningsTotal = document.getElementById('typingEarningsTotal');
+      const earnings = merged.earnings;
+      if (earningsPanel) earningsPanel.hidden = !Array.isArray(earnings?.items);
+      if (earningsList) {
+        earningsList.innerHTML = Array.isArray(earnings?.items) ? earnings.items.map(item => {
+          const amount = Number(item.amount) || 0;
+          const amountLabel = `${amount >= 0 ? '+' : ''}${amount.toFixed(3)}`;
+          return `<div class="typing-earnings-row${amount < 0 ? ' is-negative' : ''}">
+            <span>${escapeHtml(item.label || 'Earnings')}${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ''}</span>
+            <strong>${amountLabel}</strong>
+          </div>`;
+        }).join('') : '';
+      }
+      if (earningsRace) earningsRace.textContent = merged.race?.label || (merged.ranked ? 'Ranked' : 'Practice');
+      if (earningsTotal) earningsTotal.textContent = `+${Number(earnings?.total ?? merged.reward ?? 0).toFixed(3)}`;
       const label = typingResultLabel(merged);
       const grade = typingResultGrade(merged);
       const gradeNode = document.getElementById('typingResultGrade');
@@ -33446,24 +33464,6 @@
       window.addEventListener('resize', () => {
         if (isPanelVisible('crashPanel')) updateCrashUI();
       });
-      const earningsPanel = document.getElementById('typingEarningsBreakdown');
-      const earningsList = document.getElementById('typingEarningsList');
-      const earningsRace = document.getElementById('typingEarningsRace');
-      const earningsTotal = document.getElementById('typingEarningsTotal');
-      const earnings = merged.earnings;
-      if (earningsPanel) earningsPanel.hidden = !Array.isArray(earnings?.items);
-      if (earningsList) {
-        earningsList.innerHTML = Array.isArray(earnings?.items) ? earnings.items.map(item => {
-          const amount = Number(item.amount) || 0;
-          const amountLabel = `${amount >= 0 ? '+' : ''}${amount.toFixed(3)}`;
-          return `<div class="typing-earnings-row${amount < 0 ? ' is-negative' : ''}">
-            <span>${escapeHtml(item.label || 'Earnings')}${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ''}</span>
-            <strong>${amountLabel}</strong>
-          </div>`;
-        }).join('') : '';
-      }
-      if (earningsRace) earningsRace.textContent = merged.race?.label || (merged.ranked ? 'Ranked' : 'Practice');
-      if (earningsTotal) earningsTotal.textContent = `+${Number(earnings?.total ?? merged.reward ?? 0).toFixed(3)}`;
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
