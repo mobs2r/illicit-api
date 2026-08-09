@@ -13338,21 +13338,26 @@
 
     .typing-race-roster {
       display: grid;
-      gap: 5px;
-      margin-top: 7px;
+      gap: 6px 10px;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      margin-top: 5px;
     }
 
     .typing-racer-row {
       align-items: center;
       display: grid;
-      gap: 6px;
-      grid-template-columns: minmax(62px, 112px) minmax(0, 1fr) 54px;
+      gap: 2px 5px;
+      grid-template-areas:
+        "name stat"
+        "track track";
+      grid-template-columns: minmax(0, 1fr) auto;
       min-width: 0;
     }
 
     .typing-racer-name {
       color: #D9C7C7;
       font-size: 9px;
+      grid-area: name;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -13408,8 +13413,14 @@
       width: 12px;
     }
 
-    .typing-racer-row .typing-track { height: 11px; min-width: 0; }
-    .typing-racer-stat { color: #E36B6B; font-size: 8px; text-align: right; }
+    .typing-racer-row .typing-track { grid-area: track; height: 10px; min-width: 0; }
+    .typing-racer-stat { color: #E36B6B; font-size: 8px; grid-area: stat; text-align: right; }
+
+    #typingPanel .typing-racer-row .typing-racer-ball,
+    #typingPanel .typing-racer-row .typing-racer-ball svg {
+      height: 18px;
+      width: 18px;
+    }
 
     #typingPanel .typing-runner.has-equipped-ball,
     #typingPanel .typing-racer-ball {
@@ -13428,6 +13439,24 @@
       transition: left 100ms linear;
       z-index: 4;
     }
+
+    /* A multiplayer roster must never displace the passage below the shared
+       arcade viewport. Compact non-play information while a lobby is active. */
+    #typingPanel.has-race-lobby .typing-stage-head { padding: 6px 10px 5px; }
+    #typingPanel.has-race-lobby .typing-preset-row { padding-block: 4px; }
+    #typingPanel.has-race-lobby .typing-match-controls { gap: 5px; padding-top: 4px; }
+    #typingPanel.has-race-lobby .typing-lobby-panel { margin-top: 4px; padding: 5px 7px; }
+    #typingPanel.has-race-lobby .typing-lobby-head { min-height: 23px; }
+    #typingPanel.has-race-lobby .typing-lobby-actions .typing-preset { min-height: 21px; padding-block: 2px; }
+    #typingPanel.has-race-lobby .typing-toolbar { padding-block: 5px; }
+    #typingPanel.has-race-lobby .typing-content-tools { padding-block: 4px; }
+    #typingPanel.has-race-lobby .typing-race { padding: 7px 10px 3px; }
+    #typingPanel.has-race-lobby .typing-metrics { padding: 6px 10px 5px; }
+    #typingPanel.has-race-lobby .typing-metric { padding-block: 4px; }
+    #typingPanel.has-race-lobby .typing-prompt { line-height: 1.5; max-height: 110px; min-height: 92px; padding-block: 9px; }
+    #typingPanel.has-race-lobby .typing-input { height: 32px; margin-top: 5px; }
+    #typingPanel.has-race-lobby .typing-status { min-height: 24px; padding-block: 2px 4px; }
+    #typingPanel.has-race-lobby :is(.typing-external-stats, .typing-history) { display: none; }
 
     #typingPanel .typing-runner svg,
     #typingPanel .typing-racer-ball svg { display: block; height: 25px; width: 25px; }
@@ -13920,11 +13949,76 @@
       width: 100%;
     }
 
+    #gamesView .game-panel.active {
+      align-content: start;
+      grid-auto-rows: max-content;
+    }
+
+    #roulettePanel {
+      gap: 6px;
+    }
+
+    #roulettePanel > .roulette-table,
+    #roulettePanel > :is(.game-controls, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+      width: min(100%, 580px);
+    }
+
+    #roulettePanel > .roulette-table {
+      margin-block: 3px 0;
+    }
+
+    #roulettePanel > .game-controls {
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    #roulettePanel > .game-controls :is(.omerta-btn, .setting-input, .filter-select, .game-stat) {
+      min-height: 30px;
+    }
+
+    #roulettePanel > .roulette-bet-terminal {
+      max-height: 54px;
+      padding: 6px;
+    }
+
+    #roulettePanel > .roulette-felt-mark {
+      margin-top: 1px;
+    }
+
+    #poolPanel {
+      gap: 6px;
+    }
+
+    #poolPanel .pool-controls {
+      align-items: center;
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(3, minmax(52px, auto)) minmax(150px, 1fr) repeat(2, minmax(48px, auto));
+      margin-top: 2px;
+    }
+
+    #poolPanel .pool-controls > :is(.omerta-btn, .filter-select) {
+      height: 32px;
+      min-height: 32px;
+      padding-block: 4px;
+      width: 100%;
+    }
+
+    @media (max-width: 700px) {
+      #poolPanel .pool-controls {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
     #typingPanel .typing-shell,
-    #typingPanel .typing-history,
-    #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+    #typingPanel .typing-history {
       margin-inline: auto;
       width: min(100%, var(--arcade-stage-width));
+    }
+
+    #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+      margin-inline: auto;
+      width: min(100%, 580px);
     }
 
     #poolPanel .pool-playfield,
@@ -16924,7 +17018,6 @@
           </div>
         </div>
       </div>
-    </div>
 
     <div class="status-bar">
       <div class="status-left">
@@ -28436,6 +28529,7 @@
 
     function renderTypingRaceSession(race = typingRaceSession) {
       typingRaceSession = race || null;
+      document.getElementById('typingPanel')?.classList.toggle('has-race-lobby', Boolean(race));
       const panel = document.getElementById('typingLobbyPanel');
       const title = document.getElementById('typingLobbyTitle');
       const state = document.getElementById('typingLobbyState');
