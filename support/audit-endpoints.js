@@ -45,6 +45,21 @@ function contentBlock(source, startMarker, endMarker, label = startMarker) {
   return source.slice(start, end);
 }
 
+function openDivClassesAt(source, offset) {
+  const stack = [];
+  const divPattern = /<div\b[^>]*>|<\/div\s*>/gi;
+  const markup = source.slice(0, offset);
+  for (const match of markup.matchAll(divPattern)) {
+    if (/^<\/div/i.test(match[0])) {
+      stack.pop();
+      continue;
+    }
+    const classMatch = match[0].match(/\bclass\s*=\s*["']([^"']*)["']/i);
+    stack.push(classMatch ? classMatch[1].split(/\s+/).filter(Boolean) : []);
+  }
+  return stack.flat();
+}
+
 function catalogFieldValue(source, field) {
   const stringMatch = source.match(new RegExp(`\\b${field}:\\s*(['"])(.*?)\\1`));
   if (stringMatch) return stringMatch[2];
@@ -556,6 +571,20 @@ for (const marker of [
   if (!index.includes(marker)) fail(`Crash arcade polish is missing: ${marker}`);
 }
 for (const marker of [
+  '#gamesView .game-panel.active',
+  'grid-auto-rows: max-content',
+  '#roulettePanel > .roulette-table',
+  'width: min(100%, 580px)',
+  '#poolPanel .pool-controls',
+  'height: 32px'
+]) {
+  if (!index.includes(marker)) fail(`Shared arcade viewport sizing is missing: ${marker}`);
+}
+const statusBarOffset = index.indexOf('<div class="status-bar">');
+if (statusBarOffset < 0 || !openDivClassesAt(index, statusBarOffset).includes('directory-widget')) {
+  fail('The bottom status bar must remain attached inside the directory widget');
+}
+for (const marker of [
   "app.post('/api/game/typing/races/quickplay', requireUser",
   "app.post('/api/game/typing/races/:code/join', requireUser",
   "app.post('/api/game/typing/races/:code/start', requireUser",
@@ -580,6 +609,7 @@ for (const marker of [
   'id="typingLobbyBots"',
   'id="typingEarningsBreakdown"',
   'function renderTypingRaceSession',
+  "classList.toggle('has-race-lobby', Boolean(race))",
   'function syncTypingRaceProgress',
   'applyTypingRunnerLoadout()',
   "character === ' ' ? '<wbr>'"
@@ -593,6 +623,13 @@ for (const marker of ['merged.earnings', "getElementById('typingEarningsBreakdow
 }
 if (arcadeControlsSetup.includes('merged.earnings')) {
   fail('Typing result data must not execute while arcade controls are being registered');
+}
+for (const marker of [
+  'grid-template-columns: repeat(auto-fit, minmax(155px, 1fr))',
+  '#typingPanel.has-race-lobby .typing-prompt',
+  '#typingPanel.has-race-lobby :is(.typing-external-stats, .typing-history)'
+]) {
+  if (!index.includes(marker)) fail(`Typing multiplayer layout guard is missing: ${marker}`);
 }
 if (!/overflow-x:\s*hidden;[\s\S]{0,120}overflow-y:\s*auto;[\s\S]{0,120}overflow-wrap:\s*anywhere/.test(index)) {
   fail('Typing prompt must wrap inside the play area without a horizontal scrollbar');
