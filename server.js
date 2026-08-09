@@ -788,7 +788,7 @@ const SAR_LEVEL_BONUS_MAX_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_MAX, 1, 0, 
 const SAR_LEVEL_CACHE_MS = normalizeEnvNumber(SAR_LEVEL_CACHE_HOURS, 6, 0.25, 168) * 60 * 60 * 1000;
 const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const TYPING_DAILY_CREDIT_CAP = 1500;
-const TYPING_MAX_RESULT_REWARD = 150;
+const TYPING_MAX_BASE_RESULT_REWARD = 150;
 const TYPING_MAX_RANKED_WPM = 240;
 const TYPING_RACE_MAX_PLAYERS = 8;
 const TYPING_RACE_BOT_FIELD_SIZE = 4;
@@ -16781,11 +16781,21 @@ function typingEarningsBase(result, raceContext, runsToday = 0) {
     });
   }
   const rawReward = coin(items.reduce((total, item) => total + item.amount, 0));
-  const baseReward = normalizeCoinAmount(Math.min(rawReward, TYPING_MAX_RESULT_REWARD), 0, TYPING_MAX_RESULT_REWARD);
+  const baseReward = normalizeCoinAmount(Math.min(rawReward, TYPING_MAX_BASE_RESULT_REWARD), 0, TYPING_MAX_BASE_RESULT_REWARD);
   if (rawReward > baseReward) {
-    items.push({ key: 'result_cap', label: 'Per-race cap', detail: `${TYPING_MAX_RESULT_REWARD} maximum`, amount: coin(baseReward - rawReward) });
+    items.push({ key: 'result_cap', label: 'Base earnings cap', detail: `${TYPING_MAX_BASE_RESULT_REWARD} before bonuses`, amount: coin(baseReward - rawReward) });
   }
   return { baseReward, items };
+}
+
+function typingBoostedReward(baseReward, bonus) {
+  // Performance is capped before account multipliers. Capping again after the
+  // multiplier made strong B1/SAR accounts receive the same flat 150 payout.
+  return normalizeCoinAmount(
+    applyB1BonusAmount(baseReward, bonus),
+    0,
+    TYPING_DAILY_CREDIT_CAP
+  );
 }
 
 app.post('/api/game/typing/start', requireUser, async (req, res) => {
@@ -16953,12 +16963,12 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
     const earningsBase = typingEarningsBase(result, raceContext, runsToday);
     const baseReward = earningsBase.baseReward;
     const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
-    const boostedReward = normalizeCoinAmount(
-      Math.min(TYPING_MAX_RESULT_REWARD, applyB1BonusAmount(baseReward, b1Bonus)),
+    const boostedReward = typingBoostedReward(baseReward, b1Bonus);
+    const reward = normalizeCoinAmount(
+      Math.min(boostedReward, dailyRemainingBefore),
       0,
-      TYPING_MAX_RESULT_REWARD
+      TYPING_DAILY_CREDIT_CAP
     );
-    const reward = normalizeCoinAmount(Math.min(boostedReward, dailyRemainingBefore), 0, TYPING_MAX_RESULT_REWARD);
     const earningsItems = [...earningsBase.items];
     const accountBonusReward = Number((boostedReward - baseReward).toFixed(3));
     if (accountBonusReward > 0) {
