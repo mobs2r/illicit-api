@@ -507,6 +507,18 @@ if (arcadeTabOrder.some(indexValue => indexValue < 0) || !(arcadeTabOrder[0] < a
   fail('Arcade tabs must begin Pool, Typing, Pachinko');
 }
 for (const marker of [
+  'class="crash-layout"',
+  'id="crashCashoutMarkers"',
+  'id="crashBets"',
+  'function getCrashDisplayMultiplier',
+  'function renderCrashBets',
+  'function getCrashVisualLoadout',
+  'drawCrashTrail(currentMultiplier, visualLoadout.trailName)',
+  "crashState?.phase === 'running' ? 320 : 650"
+]) {
+  if (!index.includes(marker)) fail(`Crash arcade polish is missing: ${marker}`);
+}
+for (const marker of [
   "app.post('/api/game/typing/races/quickplay', requireUser",
   "app.post('/api/game/typing/races/:code/join', requireUser",
   "app.post('/api/game/typing/races/:code/start', requireUser",

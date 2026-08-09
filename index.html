@@ -13581,6 +13581,171 @@
       #typingPanel .typing-result { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
+    /* Keep every arcade surface inside the same responsive footprint as Pachinko. */
+    #gamesView .tool-body,
+    #gamesView .game-panel,
+    #gamesView .game-panel > * {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #gamesView .game-panel {
+      margin-inline: auto;
+      width: 100%;
+    }
+
+    #typingPanel .typing-shell,
+    #typingPanel .typing-history,
+    #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+      margin-inline: auto;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    #poolPanel .pool-playfield,
+    #poolPanel .pool-controls,
+    .crash-layout,
+    #crashPanel .crash-controls {
+      margin-inline: auto;
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .crash-layout {
+      align-items: stretch;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(520px, var(--arcade-stage-width)) minmax(220px, 1fr);
+      justify-content: center;
+    }
+
+    .crash-stage {
+      aspect-ratio: 26 / 15;
+      height: auto;
+      margin: 0;
+      max-height: none;
+      min-height: 0;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .crash-side {
+      display: grid;
+      gap: 6px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .crash-feed-head {
+      align-items: center;
+      color: #F1DADA;
+      display: flex;
+      font-size: 10px;
+      font-weight: 800;
+      justify-content: space-between;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .crash-feed-head span:last-child {
+      color: #D26B6B;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .crash-bet-feed {
+      max-height: var(--arcade-stage-height);
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .crash-feed-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .crash-feed-row strong {
+      color: #F2C14E;
+      white-space: nowrap;
+    }
+
+    .crash-feed-row.is-cashed strong { color: #72E36D; }
+    .crash-feed-row.is-crashed strong { color: #FF6171; }
+
+    .crash-stage-multiplier {
+      font-size: clamp(16px, 3vw, 25px);
+      left: 72px;
+      line-height: 1;
+      pointer-events: none;
+      top: calc(100% - 42px);
+      transform: translate(-50%, -100%);
+      transition: color .14s ease, text-shadow .14s ease;
+      white-space: nowrap;
+      will-change: left, top, transform;
+    }
+
+    .crash-rocket {
+      bottom: auto;
+      left: 72px;
+      top: calc(100% - 10px);
+      transform: translate(-50%, -50%);
+      transition: none;
+      will-change: left, top, transform;
+    }
+
+    .crash-cashout-markers {
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+    }
+
+    .crash-cashout-marker {
+      align-items: center;
+      color: #8BFF79;
+      display: flex;
+      filter: drop-shadow(0 1px 2px #000);
+      font-size: 9px;
+      font-weight: 900;
+      gap: 3px;
+      left: 0;
+      position: absolute;
+      top: 0;
+      transform: translate(-3px, -50%);
+      white-space: nowrap;
+    }
+
+    .crash-cashout-marker::before {
+      background: #8BFF79;
+      border: 1px solid #081208;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(114, 227, 109, .72);
+      content: '';
+      height: 6px;
+      width: 6px;
+    }
+
+    @keyframes crashMultiplierBump {
+      0% { transform: translate(-50%, -100%) scale(1); }
+      48% { transform: translate(-50%, -100%) scale(1.13); }
+      100% { transform: translate(-50%, -100%) scale(1); }
+    }
+
+    @media (max-width: 760px) {
+      .crash-layout {
+        grid-template-columns: 1fr;
+        max-width: 520px;
+      }
+
+      .crash-stage {
+        margin-inline: auto;
+      }
+
+      .crash-bet-feed {
+        max-height: 112px;
+      }
+    }
+
   </style>
 </head>
 
@@ -14209,7 +14374,22 @@
                 </div>
               </div>
               <div id="crashPanel" class="game-panel">
-                <div class="game-controls">
+                <div class="crash-layout">
+                  <div class="crash-stage">
+                    <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
+                    <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
+                    <div class="crash-cashout-markers" id="crashCashoutMarkers" aria-hidden="true"></div>
+                    <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
+                    <div class="crash-line" id="crashLine"></div>
+                    <div class="crash-rocket" id="crashRocket">&#129408;</div>
+                  </div>
+                  <aside class="crash-side" aria-label="Crash live bets">
+                    <div class="crash-feed-head"><span>Live bets</span><span id="crashPlayerCount">0 players</span></div>
+                    <div class="roulette-bet-terminal crash-bet-feed" id="crashBets"><div class="roulette-terminal-empty">No bets this round.</div></div>
+                    <div class="pool-status" id="crashStatus">Next round soon.</div>
+                  </aside>
+                </div>
+                <div class="game-controls crash-controls">
                   <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
                   <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
@@ -14217,14 +14397,6 @@
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
                   <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
                 </div>
-                <div class="crash-stage">
-                  <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
-                  <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
-                  <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
-                  <div class="crash-line" id="crashLine"></div>
-                  <div class="crash-rocket" id="crashRocket">&#129408;</div>
-                </div>
-                <div class="pool-status" id="crashStatus">Next round soon.</div>
               </div>
               <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
             </div>
@@ -27628,6 +27800,13 @@
     let crashLastWholeMultiplier = 0;
     let crashLastPhase = '';
     let crashVisualAnim = null;
+    let crashVisualAnchorAt = 0;
+    let crashVisualAnchorMultiplier = 1;
+    let crashAxisSignature = '';
+    let crashFeedSignature = '';
+    let crashMarkerSignature = '';
+    let crashLoadoutSampleAt = 0;
+    let crashVisualLoadout = { ballId: '', trailName: 'none', feltColor: '' };
     let poolBallsState = [];
     let poolAim = null;
     let poolAnim = null;
@@ -31986,9 +32165,9 @@
       const height = rect?.height || 300;
       return {
         left: 72,
-        right: Math.max(110, width - 10),
+        right: Math.max(110, width - 32),
         top: 28,
-        bottom: Math.max(88, height - 10),
+        bottom: Math.max(88, height - 32),
         width,
         height
       };
@@ -32002,6 +32181,9 @@
       const height = rect.height || 260;
       const axisWindow = getCrashAxisWindow(multiplier);
       const bounds = getCrashPlotBounds(rect);
+      const axisSignature = `${Math.round(rect.width)}:${Math.round(height)}:${axisWindow.min}:${axisWindow.max}:${axisWindow.step}`;
+      if (axisSignature === crashAxisSignature) return;
+      crashAxisSignature = axisSignature;
       const plotHeight = Math.max(120, bounds.bottom - bounds.top);
       const first = Math.ceil(axisWindow.min / axisWindow.step) * axisWindow.step;
       const values = [];
@@ -32019,8 +32201,7 @@
         .join('');
     }
 
-    function getCrashChartGeometry(rect, multiplier) {
-      const axisWindow = getCrashAxisWindow(multiplier);
+    function getCrashChartGeometry(rect, multiplier, axisWindow = getCrashAxisWindow(multiplier)) {
       const progress = getCrashMultiplierProgress(multiplier, axisWindow);
       const bounds = getCrashPlotBounds(rect);
       const xProgress = Math.max(0, Math.min(1, progress * 1.22));
@@ -32033,6 +32214,13 @@
       const leftPercent = rect ? (center.x - 22) / rect.width * 100 : 14;
       const bottom = rect ? rect.height - center.y - 22 : 44;
       return { progress, xProgress, yProgress, leftPercent, bottom, start, center, bounds };
+    }
+
+    function getCrashDisplayMultiplier() {
+      const serverMultiplier = Math.max(1, Number(crashState?.multiplier) || 1);
+      if (crashState?.phase !== 'running' || !crashVisualAnchorAt) return serverMultiplier;
+      const elapsed = Math.max(0, performance.now() - crashVisualAnchorAt);
+      return Math.max(serverMultiplier, crashVisualAnchorMultiplier * Math.exp(elapsed / 6000));
     }
 
     function crashVisualGeometry(rect, multiplier) {
@@ -32071,26 +32259,92 @@
     }
 
     function startCrashVisualLoop() {
-      if (crashVisualAnim) cancelAnimationFrame(crashVisualAnim);
+      if (crashVisualAnim) return;
       const loop = () => {
-        if ((crashState?.phase || '') !== 'crashed' || !crashVisualStartedAt) {
+        const phase = crashState?.phase || '';
+        const crashRevealActive = phase === 'crashed'
+          && crashVisualStartedAt
+          && performance.now() - crashVisualStartedAt <= 1450;
+        if (!isPanelVisible('crashPanel') || (phase !== 'running' && !crashRevealActive)) {
           crashVisualAnim = null;
           return;
         }
         updateCrashUI();
-        if (performance.now() - crashVisualStartedAt > 1450) {
-          crashVisualAnim = null;
-          return;
-        }
         crashVisualAnim = requestAnimationFrame(loop);
       };
       crashVisualAnim = requestAnimationFrame(loop);
     }
 
+    function renderCrashBets(currentMultiplier, rect) {
+      const players = Array.isArray(crashState?.players) ? crashState.players : [];
+      const phase = crashState?.phase || 'betting';
+      const count = document.getElementById('crashPlayerCount');
+      if (count) count.textContent = `${players.length} ${players.length === 1 ? 'player' : 'players'}`;
+      const feed = document.getElementById('crashBets');
+      const feedSignature = JSON.stringify([phase, players.map(player => [
+        player.player,
+        Number(player.amount) || 0,
+        player.status,
+        Number(player.cashoutMultiplier) || 0,
+        Number(player.payout) || 0
+      ])]);
+      if (feed && feedSignature !== crashFeedSignature) {
+        crashFeedSignature = feedSignature;
+        feed.innerHTML = players.length
+          ? players.slice(-32).reverse().map(player => {
+              const status = String(player.status || 'active');
+              const result = status === 'cashed_out'
+                ? `${Number(player.cashoutMultiplier || 1).toFixed(2)}x`
+                : status === 'crashed'
+                  ? 'Lost'
+                  : phase === 'betting' ? 'Queued' : 'Live';
+              const stateClass = status === 'cashed_out' ? ' is-cashed' : status === 'crashed' ? ' is-crashed' : '';
+              const amount = (Number(player.amount) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+              return `<div class="roulette-terminal-row crash-feed-row${stateClass}"><span>${escapeHtml(player.player || 'Player')}</span><span>🪙 ${amount}</span><strong>${result}</strong></div>`;
+            }).join('')
+          : '<div class="roulette-terminal-empty">No bets this round.</div>';
+      }
+
+      const markers = document.getElementById('crashCashoutMarkers');
+      if (!markers || !rect) return;
+      const cashedOut = players.filter(player => player.status === 'cashed_out' && Number(player.cashoutMultiplier) >= 1);
+      const axisWindow = getCrashAxisWindow(currentMultiplier);
+      const markerSignature = JSON.stringify([
+        Math.round(rect.width),
+        Math.round(rect.height),
+        axisWindow.min,
+        axisWindow.max,
+        cashedOut.map(player => [player.player, Number(player.cashoutMultiplier), Number(player.payout) || 0])
+      ]);
+      if (markerSignature === crashMarkerSignature) return;
+      crashMarkerSignature = markerSignature;
+      markers.innerHTML = cashedOut.slice(-12).map((player, index) => {
+        const cashoutMultiplier = Number(player.cashoutMultiplier) || 1;
+        const point = getCrashChartGeometry(rect, cashoutMultiplier, axisWindow).center;
+        if (!point) return '';
+        const left = Math.max(72, Math.min(rect.width - 54, point.x));
+        const top = Math.max(24, Math.min(rect.height - 20, point.y + ((index % 3) - 1) * 12));
+        return `<span class="crash-cashout-marker" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px">${cashoutMultiplier.toFixed(2)}x</span>`;
+      }).join('');
+    }
+
+    function getCrashVisualLoadout() {
+      const now = performance.now();
+      if (!crashVisualLoadout.ballId || now - crashLoadoutSampleAt >= 500) {
+        crashLoadoutSampleAt = now;
+        crashVisualLoadout = {
+          ballId: getEquippedBallId(),
+          trailName: getEquippedTrailName(),
+          feltColor: getEquippedFeltColor()
+        };
+      }
+      return crashVisualLoadout;
+    }
+
     function updateCrashUI() {
       const balance = document.getElementById('crashBalance');
       if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
-      const currentMultiplier = Number(crashState?.multiplier) || 1;
+      const currentMultiplier = getCrashDisplayMultiplier();
       const multiplier = document.getElementById('crashMultiplier');
       if (multiplier) multiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
       const stageMultiplier = document.getElementById('crashStageMultiplier');
@@ -32098,8 +32352,11 @@
       const rocket = document.getElementById('crashRocket');
       const stage = document.querySelector('.crash-stage');
       const phase = crashState?.phase || 'betting';
+      const visualLoadout = getCrashVisualLoadout();
       if (stage) {
-        stage.style.setProperty('--crash-felt', getEquippedFeltColor());
+        if (stage.style.getPropertyValue('--crash-felt') !== visualLoadout.feltColor) {
+          stage.style.setProperty('--crash-felt', visualLoadout.feltColor);
+        }
         stage.classList.toggle('is-crashed', phase === 'crashed');
       }
       if (stageMultiplier) stageMultiplier.classList.toggle('is-crashed', phase === 'crashed');
@@ -32113,21 +32370,25 @@
         placeBet.textContent = mine?.status === 'active' ? 'Bet Placed' : 'Place Bet';
       }
       if (cashout) cashout.disabled = phase !== 'running' || mine?.status !== 'active';
+      const rect = stage?.getBoundingClientRect();
+      const geometry = crashVisualGeometry(rect, currentMultiplier);
+      const center = geometry.fallCenter || geometry.center;
+      if (stageMultiplier && center && rect) {
+        stageMultiplier.style.left = `${Math.max(58, Math.min(rect.width - 58, center.x))}px`;
+        stageMultiplier.style.top = `${Math.max(38, Math.min(rect.height - 26, center.y - 28))}px`;
+      }
       if (rocket) {
-        const ballId = getEquippedBallId();
+        const ballId = visualLoadout.ballId;
         if (rocket.getAttribute('data-ball-id') !== ballId) {
           rocket.setAttribute('data-ball-id', ballId);
           rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
         }
-        const rect = stage?.getBoundingClientRect();
-        const geometry = crashVisualGeometry(rect, currentMultiplier);
-        const center = geometry.fallCenter || geometry.center;
         if (center && rect) {
-          rocket.style.left = `${Math.max(-80, Math.min(rect.width + 80, center.x - 22))}px`;
-          rocket.style.bottom = `${Math.max(-160, rect.height - center.y - 22)}px`;
+          rocket.style.left = `${center.x}px`;
+          rocket.style.top = `${center.y}px`;
         } else {
           rocket.style.left = `${geometry.leftPercent}%`;
-          rocket.style.bottom = `${geometry.bottom}px`;
+          rocket.style.top = `calc(100% - ${geometry.bottom}px)`;
         }
         const rotation = phase === 'crashed'
           ? ((crashVisualPoint || currentMultiplier) * 110 + (geometry.fallProgress || 0) * 540)
@@ -32135,8 +32396,9 @@
         stage?.style.setProperty('--crash-rot', `${rotation.toFixed(1)}deg`);
         rocket.classList.toggle('is-crashed', phase === 'crashed');
       }
+      renderCrashBets(currentMultiplier, rect);
       updateCrashStatusText();
-      drawCrashTrail();
+      drawCrashTrail(currentMultiplier, visualLoadout.trailName);
     }
 
     function updateCrashStatusText() {
@@ -32296,7 +32558,7 @@
       ctx.restore();
     }
 
-    function drawCrashTrail() {
+    function drawCrashTrail(currentMultiplier = getCrashDisplayMultiplier(), trailName = getCrashVisualLoadout().trailName) {
       const canvas = document.getElementById('crashTrailCanvas');
       const stage = document.querySelector('.crash-stage');
       if (!canvas || !stage) return;
@@ -32312,37 +32574,54 @@
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
       const phase = crashState?.phase || 'betting';
-      const geometry = crashVisualGeometry(rect, Number(crashState?.multiplier) || 1);
+      const geometry = crashVisualGeometry(rect, currentMultiplier);
       if (!geometry.start || !geometry.center) return;
       const dx = geometry.center.x - geometry.start.x;
       const dy = geometry.center.y - geometry.start.y;
       const length = Math.hypot(dx, dy) || 1;
       const ballRadius = 21;
-      const end = {
+      const risingEnd = phase === 'crashed' ? geometry.center : {
         x: geometry.center.x - (dx / length) * ballRadius,
         y: geometry.center.y - (dy / length) * ballRadius
       };
-      const trailName = getEquippedTrailName();
-      drawCrashTickerLine(ctx, geometry.start, end, trailName, { alpha: phase === 'crashed' ? 0.82 : 1 });
+      drawCrashTickerLine(ctx, geometry.start, risingEnd, trailName, { alpha: phase === 'crashed' ? 0.82 : 1 });
       if (phase === 'crashed' && geometry.fallCenter) {
-        drawCrashTickerLine(ctx, geometry.center, geometry.fallCenter, trailName, { alpha: Math.max(0.12, 1 - (geometry.fallProgress || 0) * 0.55) });
+        const fallDx = geometry.fallCenter.x - geometry.center.x;
+        const fallDy = geometry.fallCenter.y - geometry.center.y;
+        const fallLength = Math.hypot(fallDx, fallDy) || 1;
+        const fallingEnd = {
+          x: geometry.fallCenter.x - (fallDx / fallLength) * ballRadius,
+          y: geometry.fallCenter.y - (fallDy / fallLength) * ballRadius
+        };
+        drawCrashTickerLine(ctx, geometry.center, fallingEnd, trailName, { alpha: Math.max(0.12, 1 - (geometry.fallProgress || 0) * 0.55) });
       }
     }
 
     function applyCrashLiveState(data) {
       const previousPhase = crashState?.phase || crashLastPhase || '';
+      const previousRoundId = crashState?.roundId || '';
+      const previousDisplayMultiplier = getCrashDisplayMultiplier();
       crashState = { ...data };
       const nextPhase = crashState?.phase || 'betting';
+      if (nextPhase === 'running') {
+        const serverMultiplier = Math.max(1, Number(data.multiplier) || 1);
+        crashVisualAnchorMultiplier = previousRoundId === data.roundId
+          ? Math.max(serverMultiplier, previousDisplayMultiplier)
+          : serverMultiplier;
+        crashVisualAnchorAt = performance.now();
+      } else {
+        crashVisualAnchorAt = 0;
+        crashVisualAnchorMultiplier = 1;
+      }
       if (nextPhase === 'crashed' && previousPhase !== 'crashed') {
         crashVisualStartedAt = performance.now();
         crashVisualPoint = Number(data.crashPoint || data.multiplier || crashVisualPoint || 1);
         crashLastWholeMultiplier = Math.floor(crashVisualPoint);
         playSound('crashImpact');
-        startCrashVisualLoop();
       } else if (nextPhase !== 'crashed') {
         crashVisualStartedAt = 0;
         crashVisualPoint = 1;
-        if (crashVisualAnim) {
+        if (nextPhase !== 'running' && crashVisualAnim) {
           cancelAnimationFrame(crashVisualAnim);
           crashVisualAnim = null;
         }
@@ -32354,6 +32633,7 @@
       const lastCrash = Number(data.lastCrashPoint || (data.phase === 'crashed' ? data.crashPoint : 0));
       if (last && lastCrash) last.textContent = `${lastCrash.toFixed(2)}x`;
       updateCrashUI();
+      if (nextPhase === 'running' || nextPhase === 'crashed') startCrashVisualLoop();
     }
 
     async function placeCrashBet() {
@@ -32398,7 +32678,7 @@
           const status = document.getElementById('crashStatus');
           if (status) status.textContent = 'Checking Crash table state...';
         }
-        crashAnim = setTimeout(step, crashState?.phase === 'running' ? 140 : 650);
+        crashAnim = setTimeout(step, crashState?.phase === 'running' ? 320 : 650);
       };
       step();
     }
@@ -32480,6 +32760,7 @@
         if (targetPanelId === 'poolPanel') renderPoolTable();
         if (targetPanelId === 'crashPanel') {
           updateCrashUI();
+          if (crashState?.phase === 'running' || crashState?.phase === 'crashed') startCrashVisualLoop();
           runCrashLoop();
         }
         if (targetPanelId === 'typingPanel') initTyping();
@@ -32519,6 +32800,9 @@
       });
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
+      window.addEventListener('resize', () => {
+        if (isPanelVisible('crashPanel')) updateCrashUI();
+      });
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
