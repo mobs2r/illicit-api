@@ -1825,7 +1825,7 @@ async function withdrawWebfishingItems() {
        FROM buy_orders
        WHERE status = 'active'
          AND escrowed = true
-         AND item_id LIKE 'webfishing:%'
+         AND item_id::text LIKE 'webfishing:%'
        FOR UPDATE`
     );
     for (const order of activeOrders.rows) {
@@ -1838,12 +1838,12 @@ async function withdrawWebfishingItems() {
     await client.query(
       `UPDATE buy_orders
        SET status = 'cancelled', escrowed = false, updated_at = NOW()
-       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
     );
     await client.query(
       `UPDATE auction_listings
        SET status = 'cancelled', updated_at = NOW()
-       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
     );
     await client.query(
       `UPDATE trade_offers
@@ -1851,10 +1851,10 @@ async function withdrawWebfishingItems() {
        WHERE status = 'pending'
          AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%')`
     );
-    const removed = await client.query("DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM inventory_discoveries WHERE item_id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM shop_items WHERE item_id LIKE 'webfishing:%' OR id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM items WHERE id LIKE 'webfishing:%' OR type LIKE 'webfishing_%'");
+    const removed = await client.query("DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%'");
     await client.query('DELETE FROM webfishing_item_definitions');
     await client.query(
       `UPDATE webfishing_profiles

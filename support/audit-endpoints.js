@@ -721,7 +721,8 @@ for (const marker of [
   'const WEBFISHING_ITEMS_ENABLED = false',
   'async function withdrawWebfishingItems()',
   "SET LOCAL lock_timeout = '10s'",
-  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
+  "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
   'WEBFISHING item withdrawal deferred:',
   'requireWebfishingItemsEnabled'
@@ -729,7 +730,8 @@ for (const marker of [
   if (!server.includes(marker)) fail(`WEBFISHING withdrawal runtime is missing: ${marker}`);
 }
 for (const marker of [
-  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
+  "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
   "DELETE FROM webfishing_item_definitions"
 ]) {

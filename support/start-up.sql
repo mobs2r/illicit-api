@@ -1720,12 +1720,12 @@ END $$;
 INSERT INTO transactions (steam_id, amount, reason)
 SELECT buyer_steam_id, price, 'webfishing_catalog_withdrawal_refund'
 FROM buy_orders
-WHERE status = 'active' AND escrowed = true AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%';
 
 WITH refunds AS (
   SELECT buyer_steam_id, SUM(price)::numeric AS amount
   FROM buy_orders
-  WHERE status = 'active' AND escrowed = true AND item_id LIKE 'webfishing:%'
+  WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%'
   GROUP BY buyer_steam_id
 )
 UPDATE players
@@ -1735,21 +1735,21 @@ WHERE players.steam_id = refunds.buyer_steam_id;
 
 UPDATE buy_orders
 SET status = 'cancelled', escrowed = false, updated_at = NOW()
-WHERE status = 'active' AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
 
 UPDATE auction_listings
 SET status = 'cancelled', updated_at = NOW()
-WHERE status = 'active' AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
 
 UPDATE trade_offers
 SET status = 'cancelled', updated_at = NOW()
 WHERE status = 'pending'
   AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%');
 
-DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%';
-DELETE FROM inventory_discoveries WHERE item_id LIKE 'webfishing:%';
-DELETE FROM shop_items WHERE item_id LIKE 'webfishing:%' OR id LIKE 'webfishing:%';
-DELETE FROM items WHERE id LIKE 'webfishing:%' OR type LIKE 'webfishing_%';
+DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%';
+DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%';
+DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%';
+DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%';
 DELETE FROM webfishing_item_definitions;
 UPDATE webfishing_profiles
 SET avatar_loadout = '{}'::jsonb,
