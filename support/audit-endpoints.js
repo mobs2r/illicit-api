@@ -595,6 +595,7 @@ for (const marker of [
   'function fillTypingRaceBots',
   'function updateTypingRaceBots',
   'function typingEarningsBase',
+  'function typingBoostedReward',
   'placementReward'
 ]) {
   if (!server.includes(marker)) fail(`Typing multiplayer race contract is missing: ${marker}`);

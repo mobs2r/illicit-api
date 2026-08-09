@@ -79,18 +79,35 @@ if (!Array.from(botLobby.participants.values()).filter(participant => participan
 const earningsStart = server.indexOf('function typingPlacementLabel');
 const earningsEnd = server.indexOf("app.post('/api/game/typing/start'", earningsStart);
 if (earningsStart < 0 || earningsEnd < 0) throw new Error('Could not locate typing earnings helpers');
-const typingEarningsBase = new Function(
-  'TYPING_MAX_RESULT_REWARD',
+const typingEarningsHelpers = new Function(
+  'TYPING_MAX_BASE_RESULT_REWARD',
+  'TYPING_DAILY_CREDIT_CAP',
   'normalizeCoinAmount',
-  `${server.slice(earningsStart, earningsEnd)}; return typingEarningsBase;`
-)(150, (value, minimum = 0, maximum = 1000000) => Math.max(minimum, Math.min(maximum, Number(value) || 0)));
-const earnings = typingEarningsBase(
+  'applyB1BonusAmount',
+  `${server.slice(earningsStart, earningsEnd)}; return { typingEarningsBase, typingBoostedReward };`
+)(
+  150,
+  1500,
+  (value, minimum = 0, maximum = 1000000) => Math.max(minimum, Math.min(maximum, Number(value) || 0)),
+  (amount, bonus) => Math.round(Math.max(0, Number(amount) || 0) * Math.max(1, Number(bonus?.multiplier) || 1) * 10000) / 10000
+);
+const earnings = typingEarningsHelpers.typingEarningsBase(
   { ranked: true, durationMs: 30000, wpm: 115, accuracy: 97, consistency: 86 },
   { place: 2, label: '2nd place', opponentCount: 3, placementReward: 18 },
   3
 );
 if (earnings.baseReward <= 25 || earnings.baseReward > 150 || !earnings.items.some(item => item.key === 'placement')) {
   throw new Error('Typing earnings did not produce the raised, placement-aware reward breakdown');
+}
+const lowerEarnings = typingEarningsHelpers.typingEarningsBase(
+  { ranked: true, durationMs: 15000, wpm: 60, accuracy: 90, consistency: 60 },
+  null,
+  0
+);
+const lowerBoostedReward = typingEarningsHelpers.typingBoostedReward(lowerEarnings.baseReward, { multiplier: 2.04 });
+const higherBoostedReward = typingEarningsHelpers.typingBoostedReward(earnings.baseReward, { multiplier: 2.04 });
+if (!(higherBoostedReward > lowerBoostedReward && higherBoostedReward > 150)) {
+  throw new Error('Typing account bonuses flattened dynamic rewards at the former 150 payout cap');
 }
 
 console.log(`Typing content ready: ${quoteIds.length} quotes, deterministic seeds, bot races, and itemized earnings`);
