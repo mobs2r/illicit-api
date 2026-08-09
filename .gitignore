@@ -24,7 +24,6 @@ Thumbs.db
 *.swo
 
 # Local database continuation; forkable schema belongs in support/start-up.sql.
-support/continued-development.local.sql
 support/continued-dev.sql
 
 # Local .NET build output; the reviewed distributable DLL lives one level above bridge/.
