@@ -13151,6 +13151,11 @@
       gap: 5px;
     }
 
+    .typing-stage-actions {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
     .typing-icon-btn,
     .typing-preset {
       appearance: none;
@@ -13174,6 +13179,75 @@
       border-color: #C72828;
       color: #FFF;
     }
+
+    #typingPanel .typing-stage-actions .typing-start {
+      background: #641515;
+      border-color: #D23D3D;
+      color: #FFF;
+      min-width: 68px;
+      width: auto;
+    }
+
+    .typing-settings-menu {
+      background: rgba(7, 7, 7, .98);
+      border: 1px solid #7A2929;
+      border-radius: 10px;
+      box-sizing: border-box;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, .72), inset 0 1px rgba(255, 255, 255, .035);
+      display: grid;
+      gap: 7px;
+      max-height: calc(100% - 62px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 8px;
+      position: absolute;
+      right: 8px;
+      top: 54px;
+      width: min(620px, calc(100% - 16px));
+      z-index: 30;
+    }
+
+    .typing-settings-menu[hidden] { display: none; }
+
+    .typing-settings-menu > * {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .typing-settings-head {
+      align-items: center;
+      border-bottom: 1px solid #351616;
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      padding: 1px 34px 7px 1px;
+      position: relative;
+    }
+
+    .typing-settings-head > div {
+      display: grid;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .typing-settings-head strong { color: #F5E5E5; font-size: 11px; }
+    .typing-settings-head span { color: #8F7474; font-size: 8px; }
+    .typing-settings-head .typing-icon-btn {
+      align-items: center;
+      display: inline-flex;
+      justify-content: center;
+      padding: 2px;
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 26px;
+    }
+    .typing-settings-menu .typing-preset-row { background: transparent; border: 0; padding: 0; }
+    .typing-settings-menu .typing-toolbar { border: 1px solid #351616; border-radius: 8px; }
+    .typing-settings-menu .typing-content-tools { border: 1px solid #351616; border-radius: 8px; }
+    #typingPanel .typing-settings-menu :is(.typing-external-stats, .typing-history) { margin: 0; width: 100%; }
 
     .typing-preset-row {
       background: rgba(5, 5, 5, .78);
@@ -13880,6 +13954,11 @@
       border-color: #B95D5D;
     }
 
+    body.omerta-light-mode #typingPanel .typing-settings-menu {
+      background: rgba(255, 250, 250, .99);
+      border-color: #B95D5D;
+    }
+
     body.omerta-light-mode #typingPanel :is(.typing-stage-head, .typing-preset-row, .typing-toolbar, .typing-result) {
       background: #FAF3F3;
       border-color: #DFC1C1;
@@ -13960,11 +14039,76 @@
 
     #roulettePanel > .roulette-table,
     #roulettePanel > :is(.game-controls, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
-      width: min(100%, 580px);
+      width: min(100%, 660px);
     }
 
     #roulettePanel > .roulette-table {
       margin-block: 3px 0;
+    }
+
+    .roulette-wager-panel {
+      backdrop-filter: blur(4px);
+      background: rgba(10, 7, 5, .88);
+      border: 1px solid rgba(238, 196, 103, .72);
+      border-radius: 8px;
+      bottom: 6%;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, .42);
+      display: grid;
+      gap: 5px;
+      grid-template-columns: auto minmax(0, 1fr);
+      padding: 7px;
+      position: absolute;
+      right: 2.8%;
+      width: 25%;
+      z-index: 4;
+    }
+
+    .roulette-wager-panel > label.game-stat {
+      align-items: center;
+      background: transparent;
+      border: 0;
+      display: flex;
+      grid-column: 1;
+      grid-row: 1;
+      justify-content: center;
+      min-height: 27px;
+      padding: 0;
+    }
+
+    .roulette-wager-panel #rouletteBetAmount {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .roulette-wager-panel #rouletteBetSlider {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .roulette-wager-panel .setting-input {
+      box-sizing: border-box;
+      font-size: 11px;
+      height: 27px;
+      min-height: 27px;
+      padding: 4px 7px;
+      text-align: right;
+      width: 100%;
+    }
+
+    .roulette-wager-panel .volume-slider { margin: 0; width: 100%; }
+
+    .roulette-wager-panel #rouletteSelectedBet {
+      background: transparent;
+      border: 0;
+      color: #F5E7C0;
+      font-size: 8px;
+      line-height: 1.25;
+      min-height: 20px;
+      overflow-wrap: anywhere;
+      padding: 0;
+      text-align: left;
+      grid-column: 1 / -1;
+      grid-row: 3;
     }
 
     #roulettePanel > .game-controls {
@@ -14018,7 +14162,7 @@
 
     #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
       margin-inline: auto;
-      width: min(100%, 580px);
+      width: min(100%, 660px);
     }
 
     #poolPanel .pool-playfield,
@@ -14619,15 +14763,75 @@
                       <span id="typingStageMeta">Server-signed passages · personal history · account bonuses</span>
                     </div>
                     <div class="typing-stage-actions">
+                      <button type="button" class="typing-icon-btn typing-start" id="typingStart">Start</button>
+                      <button type="button" class="typing-icon-btn" id="typingSettingsToggle" aria-expanded="false" aria-controls="typingSettingsMenu">&#9881; Settings</button>
                       <button type="button" class="typing-icon-btn" id="typingFocusToggle" aria-pressed="false" title="Toggle focus mode">Focus</button>
                       <button type="button" class="typing-icon-btn" id="typingQuickRestart" title="Start or restart (Ctrl+Enter)">Restart</button>
                     </div>
                   </div>
-                  <div class="typing-preset-row" aria-label="Quick typing presets">
-                    <button type="button" class="typing-preset active" data-typing-preset="standard">Ranked 30</button>
-                    <button type="button" class="typing-preset" data-typing-preset="sprint">Sprint 25</button>
-                    <button type="button" class="typing-preset" data-typing-preset="precision">Precision</button>
-                    <button type="button" class="typing-preset" data-typing-preset="endurance">Endurance 60</button>
+                  <div class="typing-settings-menu" id="typingSettingsMenu" role="dialog" aria-label="Typing settings" hidden>
+                    <div class="typing-settings-head">
+                      <div><strong>Typing settings</strong><span>Presets, passage rules, seeds, and recent performance</span></div>
+                      <button type="button" class="typing-icon-btn" id="typingSettingsClose" aria-label="Close typing settings">&times;</button>
+                    </div>
+                    <div class="typing-preset-row" aria-label="Quick typing presets">
+                      <button type="button" class="typing-preset active" data-typing-preset="standard">Ranked 30</button>
+                      <button type="button" class="typing-preset" data-typing-preset="sprint">Sprint 25</button>
+                      <button type="button" class="typing-preset" data-typing-preset="precision">Precision</button>
+                      <button type="button" class="typing-preset" data-typing-preset="endurance">Endurance 60</button>
+                    </div>
+                    <div class="typing-toolbar">
+                      <label class="typing-control" for="typingMode">
+                        <span>Mode</span>
+                        <select id="typingMode" class="filter-select">
+                          <option value="time">Time</option>
+                          <option value="sprint">Sprint</option>
+                          <option value="quote">Quote</option>
+                        </select>
+                      </label>
+                      <label class="typing-control" for="typingLength">
+                        <span>Length</span>
+                        <select id="typingLength" class="filter-select"></select>
+                      </label>
+                      <label class="typing-control" for="typingDifficulty">
+                        <span>Correction</span>
+                        <select id="typingDifficulty" class="filter-select">
+                          <option value="normal">Manual Correction</option>
+                          <option value="expert">Error Block</option>
+                        </select>
+                      </label>
+                      <label class="typing-toggle" for="typingPunctuation">
+                        <input type="checkbox" id="typingPunctuation">
+                        <span>Punctuation</span>
+                      </label>
+                      <label class="typing-toggle" for="typingNumbers">
+                        <input type="checkbox" id="typingNumbers">
+                        <span>Numbers</span>
+                      </label>
+                    </div>
+                    <div class="typing-content-tools" id="typingContentTools">
+                      <div class="typing-seed-tools" id="typingSeedTools">
+                        <label for="typingSeedInput"><span>Dictionary seed</span><input id="typingSeedInput" class="setting-input" maxlength="32" placeholder="Generated with each run"></label>
+                        <button type="button" class="typing-preset" id="typingSeedReplay">Replay seed</button>
+                        <button type="button" class="typing-preset" id="typingSeedSave">Collect seed</button>
+                        <select id="typingSavedSeeds" class="filter-select" aria-label="Collected dictionary seeds"><option value="">Collected seeds</option></select>
+                      </div>
+                      <div class="typing-quote-meta" id="typingQuoteMeta" hidden>
+                        <span id="typingQuoteIdentity">Quote</span>
+                        <button type="button" class="typing-preset" id="typingQuoteReplay">Replay quote</button>
+                      </div>
+                    </div>
+                    <div class="typing-external-stats" id="typingExternalStats">
+                      <span>Monkeytype:</span>
+                      <span>connect an ApeKey in Settings to compare external stats.</span>
+                    </div>
+                    <div class="typing-history" aria-label="Recent typing runs">
+                      <div class="typing-history-head">
+                        <span>Recent runs <small id="typingHistorySummary"></small></span>
+                        <span id="typingDailyReward">Daily: --</span>
+                      </div>
+                      <div class="typing-history-list" id="typingHistory"><span class="item-meta">Sign in and complete a run to build history.</span></div>
+                    </div>
                   </div>
                   <div class="typing-match-controls" aria-label="Typing race mode">
                     <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
@@ -14649,48 +14853,6 @@
                       </div>
                     </div>
                     <div class="typing-race-roster" id="typingRaceRoster"></div>
-                  </div>
-                  <div class="typing-toolbar">
-                    <label class="typing-control" for="typingMode">
-                      <span>Mode</span>
-                      <select id="typingMode" class="filter-select">
-                        <option value="time">Time</option>
-                        <option value="sprint">Sprint</option>
-                        <option value="quote">Quote</option>
-                      </select>
-                    </label>
-                    <label class="typing-control" for="typingLength">
-                      <span>Length</span>
-                      <select id="typingLength" class="filter-select"></select>
-                    </label>
-                    <label class="typing-control" for="typingDifficulty">
-                      <span>Correction</span>
-                      <select id="typingDifficulty" class="filter-select">
-                        <option value="normal">Manual Correction</option>
-                        <option value="expert">Error Block</option>
-                      </select>
-                    </label>
-                    <label class="typing-toggle" for="typingPunctuation">
-                      <input type="checkbox" id="typingPunctuation">
-                      <span>Punctuation</span>
-                    </label>
-                    <label class="typing-toggle" for="typingNumbers">
-                      <input type="checkbox" id="typingNumbers">
-                      <span>Numbers</span>
-                    </label>
-                    <button type="button" class="omerta-btn typing-start" id="typingStart">Start run</button>
-                  </div>
-                  <div class="typing-content-tools" id="typingContentTools">
-                    <div class="typing-seed-tools" id="typingSeedTools">
-                      <label for="typingSeedInput"><span>Dictionary seed</span><input id="typingSeedInput" class="setting-input" maxlength="32" placeholder="Generated with each run"></label>
-                      <button type="button" class="typing-preset" id="typingSeedReplay">Replay seed</button>
-                      <button type="button" class="typing-preset" id="typingSeedSave">Collect seed</button>
-                      <select id="typingSavedSeeds" class="filter-select" aria-label="Collected dictionary seeds"><option value="">Collected seeds</option></select>
-                    </div>
-                    <div class="typing-quote-meta" id="typingQuoteMeta" hidden>
-                      <span id="typingQuoteIdentity">Quote</span>
-                      <button type="button" class="typing-preset" id="typingQuoteReplay">Replay quote</button>
-                    </div>
                   </div>
                   <div class="typing-race" aria-hidden="true">
                     <span class="typing-race-label"><strong>You</strong><small id="typingRacePosition">0%</small></span>
@@ -14738,17 +14900,6 @@
                       <canvas id="typingPaceChart" width="360" height="62" aria-label="Typing pace over the run"></canvas>
                     </div>
                   </div>
-                  <div class="typing-external-stats" id="typingExternalStats">
-                    <span>Monkeytype:</span>
-                    <span>connect an ApeKey in Settings to compare external stats.</span>
-                  </div>
-                </div>
-                <div class="typing-history" aria-label="Recent typing runs">
-                  <div class="typing-history-head">
-                    <span>Recent runs <small id="typingHistorySummary"></small></span>
-                    <span id="typingDailyReward">Daily: --</span>
-                  </div>
-                  <div class="typing-history-list" id="typingHistory"><span class="item-meta">Sign in and complete a run to build history.</span></div>
                 </div>
               </div>
               <div id="pachinkoPanel" class="game-panel">
@@ -14783,13 +14934,13 @@
                   <div class="game-stat">🪙 <span id="rouletteBalance">0</span></div>
                 </div>
                 <div class="roulette-table">
-                  <canvas id="rouletteCanvas" width="900" height="420"></canvas>
-                </div>
-                <div class="game-controls">
-                  <label class="game-stat" for="rouletteBetSlider">🪙</label>
-                  <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
-                  <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
-                  <div class="game-stat" id="rouletteSelectedBet">Pick</div>
+                  <canvas id="rouletteCanvas" width="900" height="420" aria-label="Roulette wheel and betting table"></canvas>
+                  <div class="roulette-wager-panel" aria-label="Roulette wager amount">
+                    <label class="game-stat" for="rouletteBetSlider">🪙</label>
+                    <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
+                    <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
+                    <div class="game-stat" id="rouletteSelectedBet">Choose a number or bet zone</div>
+                  </div>
                 </div>
                 <div class="pool-status" id="rouletteStatus">Next window soon.</div>
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
@@ -28733,6 +28884,16 @@
       setTypingStatus(`${name[0].toUpperCase()}${name.slice(1)} preset ready.`, 'Ctrl+Enter starts');
     }
 
+    function setTypingSettingsOpen(open) {
+      if (open === true && typingFocusMode) applyTypingFocusMode(false);
+      const menu = document.getElementById('typingSettingsMenu');
+      const toggle = document.getElementById('typingSettingsToggle');
+      const isOpen = open === true;
+      if (menu) menu.hidden = !isOpen;
+      if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
+      document.getElementById('typingPanel')?.classList.toggle('settings-open', isOpen);
+    }
+
     function applyTypingFocusMode(enabled) {
       typingFocusMode = enabled === true;
       localStorage.setItem('omerta_typing_focus', String(typingFocusMode));
@@ -28743,6 +28904,7 @@
         toggle.setAttribute('aria-pressed', String(typingFocusMode));
         toggle.textContent = typingFocusMode ? 'Exit focus' : 'Focus';
       }
+      if (typingFocusMode) setTypingSettingsOpen(false);
       if (typingFocusMode && typingRun?.running) document.getElementById('typingInput')?.focus({ preventScroll: true });
     }
 
@@ -29340,6 +29502,7 @@
 
     async function startTypingRun(options = {}) {
       if (!requireSignedIn('Type Run')) return;
+      setTypingSettingsOpen(false);
       if (typingRaceSession && !options.raceLaunch && !options.raceCode) {
         return showToast('Leave the race lobby to start a solo run.', 'warning');
       }
@@ -31320,7 +31483,7 @@
         ctx.translate(cx, cy);
         ctx.rotate((start + end) / 2);
         ctx.fillStyle = '#F4EFEA';
-        ctx.font = 'bold 9px Arial';
+        ctx.font = 'bold 10px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(n), radius - 18, 0);
@@ -31355,7 +31518,7 @@
       const slotW = cellW - slotGap;
       const slotH = cellH - slotGap;
       ctx.save();
-      ctx.font = 'bold 12px Arial';
+      ctx.font = 'bold 13px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(216,179,106,0.28)';
@@ -31410,10 +31573,6 @@
       ctx.font = 'bold 18px Questrial, Arial';
       ctx.textAlign = 'center';
       ctx.fillText(rouletteState.result ? `${rouletteState.result.number} ${rouletteState.result.color}` : 'LIVE', cx, h - 18);
-      const remaining = Math.max(0, Math.ceil(((rouletteState.nextSpinAt || Date.now()) - Date.now()) / 1000));
-      ctx.font = '12px Questrial, Arial';
-      ctx.fillStyle = '#e6a599';
-      ctx.fillText(`Bets close in ${remaining}s`, w - 124, h - 18);
     }
 
     function updateRouletteUI() {
@@ -33501,6 +33660,7 @@
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
         document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
+        if (targetPanelId !== 'typingPanel') setTypingSettingsOpen(false);
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
         if (options.updateRoute !== false) {
@@ -33559,6 +33719,23 @@
         if (isPanelVisible('crashPanel')) updateCrashUI();
       });
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
+      document.getElementById('typingSettingsToggle')?.addEventListener('click', event => {
+        event.stopPropagation();
+        const toggle = event.currentTarget;
+        setTypingSettingsOpen(toggle.getAttribute('aria-expanded') !== 'true');
+      });
+      document.getElementById('typingSettingsClose')?.addEventListener('click', () => setTypingSettingsOpen(false));
+      document.getElementById('typingSettingsMenu')?.addEventListener('click', event => event.stopPropagation());
+      document.addEventListener('click', event => {
+        if (document.getElementById('typingSettingsMenu')?.hidden !== false) return;
+        if (!event.target.closest('#typingSettingsMenu, #typingSettingsToggle')) setTypingSettingsOpen(false);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && document.getElementById('typingSettingsMenu')?.hidden === false) {
+          setTypingSettingsOpen(false);
+          document.getElementById('typingSettingsToggle')?.focus({ preventScroll: true });
+        }
+      });
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
           if (typingRun.raceCode) return showToast('The race countdown is locked in.', 'warning');

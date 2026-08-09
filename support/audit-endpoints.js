@@ -574,7 +574,8 @@ for (const marker of [
   '#gamesView .game-panel.active',
   'grid-auto-rows: max-content',
   '#roulettePanel > .roulette-table',
-  'width: min(100%, 580px)',
+  'width: min(100%, 660px)',
+  '.roulette-wager-panel',
   '#poolPanel .pool-controls',
   'height: 32px'
 ]) {
@@ -616,6 +617,17 @@ for (const marker of [
   "character === ' ' ? '<wbr>'"
 ]) {
   if (!index.includes(marker)) fail(`Typing multiplayer browser feature is missing: ${marker}`);
+}
+const typingSettingsMarkup = contentBlock(index, 'id="typingSettingsMenu"', '<div class="typing-match-controls"', 'typing settings menu');
+for (const marker of ['class="typing-toolbar"', 'id="typingContentTools"', 'id="typingHistory"']) {
+  if (!typingSettingsMarkup.includes(marker)) fail(`Typing secondary controls must remain in the settings menu: ${marker}`);
+}
+for (const marker of ['id="typingSettingsToggle"', 'function setTypingSettingsOpen', 'setTypingSettingsOpen(false)']) {
+  if (!index.includes(marker)) fail(`Typing settings drawer behavior is missing: ${marker}`);
+}
+const rouletteTableMarkup = contentBlock(index, '<div class="roulette-table">', '<div class="pool-status" id="rouletteStatus">', 'Roulette felt controls');
+for (const marker of ['class="roulette-wager-panel"', 'id="rouletteBetSlider"', 'id="rouletteBetAmount"']) {
+  if (!rouletteTableMarkup.includes(marker)) fail(`Roulette wager control must remain inside the felt: ${marker}`);
 }
 const typingResultRenderer = contentBlock(index, 'function renderTypingResult', 'function renderTypingHistory', 'typing result renderer');
 const arcadeControlsSetup = contentBlock(index, 'function setupArcadeControls', 'function queryRoutePath', 'arcade control setup');
