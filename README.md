@@ -40,12 +40,12 @@ The deployed app exposes the current embed fragment and game integration package
 The public experience is intentionally narrower than the long-term integration catalogue. Promote one lane only after it passes the previous lane:
 
 1. **Web arcade + wallet** — sign-in, balance, rewards, inventory, transactions, and reconnect behavior.
-2. **Community chat + Steam emotes** — public chat, DMs, moderation, owned-emote sync, reactions, mobile portrait layout, and keyboard access.
+2. **Community chat + provider emotes** — public chat, DMs, moderation, Steam backpack ownership, Twitch subscription entitlements, reactions, mobile portrait layout, and keyboard access.
 3. **WEBFISHING** — confirm the website wallet/avatar appears in game while the native save remains untouched underneath.
 4. **Garry's Mod** — confirm server-side balance reads and audited rewards/deductions with no API key in client files.
 5. **Counter-Strike** — test the SFW wallet/inventory bridge only after the first two game paths are dependable.
 
-Twitch and Kick emotes remain a later entitlement layer. Their future adapters must verify account ownership and current subscription access server-side through Railway before returning provider emotes to chat.
+The picker has separate Steam, Kick, and Twitch sections and no anonymous/default emote inventory. Steam's nine standard `steam*` chat emotes require a linked Steam identity; `:B1:` and other backpack emotes require a successful Steam inventory sync. Twitch requests `user:read:emotes` and returns only subscriber emotes from Twitch's official Get User Emotes endpoint. Existing Twitch links must be reconnected once to approve that scope. Kick accounts can be linked, but Kick currently exposes neither viewer subscription entitlements nor emotes through its official public API, so that section remains disabled instead of trusting scraped or client-claimed ownership.
 
 ### Universal Inventory Model
 
@@ -87,16 +87,16 @@ The original integration. The Lua game server calls `/api/private/add` and `/api
 Drop-in integration for DarkRP servers. The private API maps naturally onto DarkRP's job/salary system, prop purchases, and custom entities — servers use the balance endpoints as a cross-server wallet layer, letting players carry coins between DarkRP servers sharing the same API key.
 
 **Counter-Strike (CS:S / CS:GO / CS2)**
-Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
+Counter-Strike servers can connect through framework-specific compatibility layers: SourceMod for CS:S and legacy CS:GO, CounterStrikeSharp for CS2, and a plain HTTP bridge for custom game coordinator or private server stacks. The Downloads tab publishes these as three independent ResupplyLocker artifacts. These layers can mirror IllicitCoin balances into server-side economy state, award match or kill rewards, charge entry fees, and grant account-linked inventory items. The `user_inventory` and `items` tables support `color_data` and `properties` JSONB columns for skin metadata such as paint data, sticker data, rarity, float-like values, unlock source, and custom server state. See [`support/integrations/counter_strike`](support/integrations/counter_strike/README.md).
 
 **FiveM / RedM / AltV**
-GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
+GTA V and Red Dead Redemption 2 multiplayer frameworks can connect through server-side Lua or JS HTTP clients. FiveM, RedM, and alt:V each have an independent ResupplyLocker download and target-specific manifest. Resource scripts can mirror IllicitCoin balances into ESX/QBCore/VORP-style economy state, reward or deduct coins for jobs, races, heists, shop purchases, bounties, playtime, and server events, and use the shared wallet across multiple servers. See [`support/integrations/fivem_redm_altv`](support/integrations/fivem_redm_altv/README.md).
 
 **WEBFISHING (Lure / GDWeave / BepInEx)**
 WEBFISHING compatibility layers treat IllicitCoins and the Illicit WEBFISHING profile as the only source of truth. Because WEBFISHING is a public client mod, it does not ship `API_SECRET`; instead it verifies the local Steam session with Steam, maps that Steam profile to an existing linked Illicit account, or creates a Steam-backed Omerta profile on first launch. The mod preserves native WEBFISHING save data in the background, skips the tutorial flow while enabled, overlays the Illicit profile, and only allows Resupply Locker / Illicit API players into the shared economy path. If the mod is disabled later, the player's native WEBFISHING save can still be used outside the Illicit economy. Scoped WEBFISHING endpoints handle balance mirroring, public read-only SteamID balance discovery, active in-game presence, Season 0 stats/compendium sync, profile/avatar loadout, item definitions, condition/wear/repair, trade offers, fish sales, shop purchases, and server membership checks. Synced profiles receive Simple Fishing Rod as WEBFISHING starter inventory proof. The game money display is derived from CrabCoin and rounded up for WEBFISHING's integer money UI. Server-side Steam ticket validation requires a Steam key authorized for WEBFISHING ticket auth. See [`support/integrations/webfishing_lure`](support/integrations/webfishing_lure/README.md).
 
 **Minecraft**
-Minecraft integration works through a Paper/Vault economy provider for plugins such as Towny, Factions, shop plugins, and Essentials-style economy commands; a Fabric/Forge helper for server mods; and a Bedrock proxy helper for non-Java servers. Servers can mirror IllicitCoin balances and reward coins for playtime, kills, achievements, quests, voting, and server events. The `transactions` table provides a full audit trail compatible with server-side economy plugins. See [`support/integrations/minecraft`](support/integrations/minecraft/README.md).
+Minecraft integration works through a Paper/Vault economy provider for plugins such as Towny, Factions, shop plugins, and Essentials-style economy commands; loader-specific Fabric and Forge/NeoForge starter packages; and a separate Bedrock proxy helper. Servers can mirror IllicitCoin balances and reward coins for playtime, kills, achievements, quests, voting, and server events. The `transactions` table provides a full audit trail compatible with server-side economy plugins. See [`support/integrations/minecraft`](support/integrations/minecraft/README.md).
 
 **Project Zomboid**
 Server mods can use the game's Lua server API and HTTP utilities to award coins for survival milestones, rare loot finds, safehouse events, faction activity, and challenge runs. See [`support/integrations/project_zomboid`](support/integrations/project_zomboid/README.md).
@@ -124,8 +124,8 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `SAR_LEVEL_CACHE_HOURS` | No | SAR level refresh interval; defaults to 6 hours |
 | `SAR_LEVEL_BONUS_PER_LEVEL` | No | Coin bonus per displayed SAR level; defaults to `0.0001` (+0.01%) |
 | `SAR_LEVEL_BONUS_MAX` | No | Maximum additive SAR coin bonus; defaults to `1` (+100%) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_ID` / `OAUTH_GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID |
-| `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_CLIENT_SECRET` / `OAUTH_GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_ID` / `OAUTH_GOOGLE_CLIENT_ID` | For Google | Google OAuth2 client ID. Enable YouTube Data API v3 and Google Play Games Services in the same Google Cloud project to inherit those profile showcases |
+| `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_CLIENT_SECRET` / `OAUTH_GOOGLE_CLIENT_SECRET` | For Google | Google OAuth2 client secret. The consent screen requests read-only YouTube channel and Google Play Games player-profile scopes |
 | `GOOGLE_CALLBACK_URL` / `GOOGLE_CALLBACK` / `GOOGLE_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/google/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
@@ -182,6 +182,8 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 
 Google should also have `https://illicit.page` and `https://illicit.up.railway.app` in Authorized JavaScript origins. Discord's "Invalid OAuth2 redirect_url" and Google's `redirect_uri_mismatch` both mean the provider dashboard is not using the exact callback URL above.
 
+Google is a private sign-in parent, not a public profile badge. On each Google sign-in the server attempts to resolve the signed-in user's own YouTube channel and Google Play Games player profile. Available child profiles appear below Google in Account Settings with separate visibility controls; a missing or disabled child API does not fail sign-in. Existing linked Google accounts need one fresh Google sign-in after this migration to populate the child snapshots.
+
 ### `resupply.locker` profile domain
 
 Point `resupply.locker` at the Railway app if you want `https://resupply.locker/id/<username>` to render the profile widget directly. Add the custom domain in Railway first, then copy the exact DNS records Railway gives you into Hover:
@@ -206,8 +208,9 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/auth/link-ticket` | Issue a two-minute, one-use account-linking ticket; login tokens are never placed in OAuth URLs |
 | GET | `/auth/steam` | Redirect to Steam OpenID login |
 | GET | `/auth/steam/callback` | Steam redirects here after login |
-| GET | `/auth/google` | Redirect to Google OAuth2 login |
+| GET | `/auth/google` | Redirect to Google OAuth2 login with read-only YouTube and Play Games profile scopes |
 | GET | `/auth/google/callback` | Google redirects here after login |
+| PATCH | `/api/me/google-profile-display` | Toggle YouTube or Google Play Games profile visibility without exposing the parent Google identity |
 | GET | `/auth/discord` | Redirect to Discord OAuth2 login |
 | GET | `/auth/discord/callback` | Discord redirects here after login |
 | GET | `/auth/yandex` | Redirect to Yandex ID login |
@@ -274,6 +277,8 @@ Yandex ID is used only for account identity. Yandex Music playback uses the publ
 ### External API connections
 
 Account Settings contains one catalog for Monkeytype, Last.fm, ListenBrainz, YouTube, Battle.net, Riot, Bluesky, Mastodon, Tumblr, GitLab, Bitbucket, Patreon, Ko-fi, Plex, Jellyfin, Navidrome, TikTok, osu!, Trakt, Strava, Letterboxd, Duolingo, Chess.com, Lichess, AniList, MyAnimeList, GitHub activity, weather, Home Assistant, Nintendo, PlayStation, Spotify, SoundCloud, Yandex Music, and Radio Browser. The catalog distinguishes working linked accounts, per-user tokens, Railway app credentials, public-profile-only connections, and partner-gated/unavailable APIs.
+
+The settings UI keeps one-click OAuth providers in Account & OAuth and places manual usernames, personal API credentials, and site-managed widgets in a separate API keys & data widgets section. Weather resolves the saved location through OpenWeather only when the user saves or explicitly refreshes it, then stores a profile-safe current-condition snapshot; there is no weather cron and the Railway API key is never sent to the browser.
 
 Monkeytype is the first fully verified personal-key adapter. It sends the saved secret only as the official `Authorization: ApeKey ...` header, imports stats/personal-best/streak data, and exposes the normalized result in Type Run and public profiles when the user enables display. Other personal tokens are encrypted and stored for their named provider but are not claimed as live-synced until a provider adapter exists.
 

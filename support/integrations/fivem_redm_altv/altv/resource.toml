@@ -2,6 +2,6 @@ type = "js"
 main = "server.js"
 
 [meta]
-name = "illicit-economy-altv"
-author = "Illicit API"
+name = "ResupplyLocker"
+author = "ResupplyLocker"
 version = "0.1.0"

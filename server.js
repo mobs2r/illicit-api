@@ -20,6 +20,7 @@ const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
 const QRCode = require('qrcode');
+const createIntegrationDownloads = require('./support/integration-downloads');
 const {
   buildOtpAuthUri,
   generateTotpSecret,
@@ -325,6 +326,13 @@ const STEAM_API_KEY = STEAM_API_KEY_ENV || STEAM_WEB_API_KEY || STEAM_KEY || '';
 const STEAM_TICKET_API_KEY = WEBFISHING_STEAM_PUBLISHER_API_KEY || STEAM_PUBLISHER_API_KEY || STEAM_AUTH_API_KEY || STEAM_API_KEY;
 const GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID_ENV || GOOGLE_OAUTH_CLIENT_ID || OAUTH_GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET_ENV || GOOGLE_OAUTH_CLIENT_SECRET || OAUTH_GOOGLE_CLIENT_SECRET || '';
+const GOOGLE_PROFILE_SCOPES = Object.freeze([
+  'profile',
+  'email',
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/games_lite'
+]);
+const GOOGLE_PROFILE_CONNECTION_SERVICES = Object.freeze(['youtube', 'googleplay']);
 const DISCORD_CLIENT_ID = DISCORD_CLIENT_ID_ENV || DISCORD_OAUTH_CLIENT_ID || OAUTH_DISCORD_CLIENT_ID || '';
 const DISCORD_CLIENT_SECRET = DISCORD_CLIENT_SECRET_ENV || DISCORD_OAUTH_CLIENT_SECRET || OAUTH_DISCORD_CLIENT_SECRET || '';
 const CHASTER_CLIENT_ID = CHASTER_CLIENT_ID_ENV || CHASTER_OAUTH_CLIENT_ID || OAUTH_CHASTER_CLIENT_ID || '';
@@ -779,10 +787,11 @@ const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_PER_L
 const SAR_LEVEL_BONUS_MAX_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_MAX, 1, 0, 10);
 const SAR_LEVEL_CACHE_MS = normalizeEnvNumber(SAR_LEVEL_CACHE_HOURS, 6, 0.25, 168) * 60 * 60 * 1000;
 const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
-const TYPING_DAILY_CREDIT_CAP = 250;
-const TYPING_MAX_RESULT_REWARD = 25;
+const TYPING_DAILY_CREDIT_CAP = 1500;
+const TYPING_MAX_RESULT_REWARD = 150;
 const TYPING_MAX_RANKED_WPM = 240;
 const TYPING_RACE_MAX_PLAYERS = 8;
+const TYPING_RACE_BOT_FIELD_SIZE = 4;
 const TYPING_RACE_TTL_MS = 20 * 60 * 1000;
 const TYPING_RACE_START_DELAY_MS = 4500;
 const typingRaceLobbies = new Map();
@@ -1235,6 +1244,7 @@ async function prepareAuthSchema() {
       email text,
       email_normalized text,
       display_on_profile boolean NOT NULL DEFAULT true,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       linked_at timestamptz NOT NULL DEFAULT now(),
       last_login_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (provider, provider_user_id)
@@ -1242,7 +1252,9 @@ async function prepareAuthSchema() {
     ALTER TABLE auth_identities
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    UPDATE auth_identities SET display_on_profile = false WHERE provider = 'google' AND display_on_profile = true;
     ALTER TABLE players
       ADD COLUMN IF NOT EXISTS phone_e164 text,
       ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz,
@@ -2031,6 +2043,7 @@ async function ensureArcadeEconomyTables() {
         email text,
         email_normalized text,
         display_on_profile boolean NOT NULL DEFAULT true,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
         linked_at timestamptz NOT NULL DEFAULT now(),
         last_login_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (provider, provider_user_id)
@@ -2038,7 +2051,9 @@ async function ensureArcadeEconomyTables() {
       ALTER TABLE auth_identities
         ADD COLUMN IF NOT EXISTS email_normalized text,
         ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+      UPDATE auth_identities SET display_on_profile = false WHERE provider = 'google' AND display_on_profile = true;
       INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
       SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
              COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
@@ -3343,7 +3358,7 @@ function authConfigSnapshot() {
       twitch: {
         enabled: twitchMissing.length === 0,
         callbackUrl: TWITCH_CALLBACK_URL,
-        scope: 'user:read:email',
+        scope: 'user:read:email user:read:emotes',
         missing: twitchMissing
       },
       kick: {
@@ -3842,8 +3857,9 @@ const EXTERNAL_API_CONNECTION_CATALOG = Object.freeze({
     appEnv: ['OPENWEATHER_API_KEY'],
     userConfigurable: true,
     settingsFields: ['location'],
+    verify: 'openweather',
     docsUrl: 'https://openweathermap.org/api',
-    summary: 'Optional profile weather using a shared Railway API key and a user-selected location.'
+    summary: 'Current profile weather using the site API key and a user-selected location.'
   },
   homeassistant: {
     label: 'Home Assistant',
@@ -3889,6 +3905,7 @@ function publicExternalApiCatalog() {
     settingsFields: config.settingsFields || [],
     defaultDisplayOnProfile: config.defaultDisplayOnProfile !== false,
     connectProvider: config.connectProvider || null,
+    canRefresh: Boolean(config.verify),
     docsUrl: config.docsUrl || null,
     summary: config.summary,
     app: externalAppSettingStatus(config)
@@ -4009,6 +4026,42 @@ async function verifyMonkeytypeApeKey(apeKey) {
     bestAccuracy60: best ? Math.max(0, Number(best.acc) || Number(best.accuracy) || 0) : null,
     streak: Math.max(0, Number(streak.length ?? streak.current ?? streak.streak) || 0),
     maxStreak: Math.max(0, Number(streak.maxLength ?? streak.max ?? streak.longest) || 0)
+  };
+}
+
+async function verifyOpenWeatherLocation(location) {
+  const apiKey = String(process.env.OPENWEATHER_API_KEY || '').trim();
+  const requestedLocation = String(location || '').trim().slice(0, 240);
+  if (!apiKey) throw new Error('OPENWEATHER_API_KEY is not configured on Railway');
+  if (!requestedLocation) throw new Error('Weather location is required');
+
+  const geocodeUrl = new URL('https://api.openweathermap.org/geo/1.0/direct');
+  geocodeUrl.searchParams.set('q', requestedLocation);
+  geocodeUrl.searchParams.set('limit', '1');
+  geocodeUrl.searchParams.set('appid', apiKey);
+  const locations = await fetchJsonWithTimeout(geocodeUrl.toString(), 10000);
+  const match = Array.isArray(locations) ? locations[0] : null;
+  if (!match || !Number.isFinite(Number(match.lat)) || !Number.isFinite(Number(match.lon))) {
+    throw new Error('OpenWeather could not find that location');
+  }
+
+  const weatherUrl = new URL('https://api.openweathermap.org/data/2.5/weather');
+  weatherUrl.searchParams.set('lat', String(match.lat));
+  weatherUrl.searchParams.set('lon', String(match.lon));
+  weatherUrl.searchParams.set('units', 'metric');
+  weatherUrl.searchParams.set('appid', apiKey);
+  const weather = await fetchJsonWithTimeout(weatherUrl.toString(), 10000);
+  const condition = Array.isArray(weather?.weather) ? weather.weather[0] || {} : {};
+  const locationName = [match.name, match.state, match.country].filter(Boolean).join(', ');
+  return {
+    locationName: String(locationName || requestedLocation).slice(0, 180),
+    condition: String(condition.description || condition.main || 'Current conditions').slice(0, 80),
+    conditionGroup: String(condition.main || '').slice(0, 40),
+    iconCode: /^[0-9]{2}[dn]$/.test(String(condition.icon || '')) ? String(condition.icon) : null,
+    temperatureC: Number.isFinite(Number(weather?.main?.temp)) ? Number(Number(weather.main.temp).toFixed(1)) : null,
+    feelsLikeC: Number.isFinite(Number(weather?.main?.feels_like)) ? Number(Number(weather.main.feels_like).toFixed(1)) : null,
+    humidity: Number.isFinite(Number(weather?.main?.humidity)) ? Math.max(0, Math.min(100, Number(weather.main.humidity))) : null,
+    observedAt: Number.isFinite(Number(weather?.dt)) ? new Date(Number(weather.dt) * 1000).toISOString() : new Date().toISOString()
   };
 }
 
@@ -4242,6 +4295,76 @@ function getDiscordAvatar(profile) {
   return `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.${ext}?size=128`;
 }
 
+function googleProfileLookupResult(service, status, values = {}) {
+  const checkedAt = new Date().toISOString();
+  const providerUserId = String(values.providerUserId || '').trim().slice(0, 180);
+  const username = String(values.username || '').trim().slice(0, 180);
+  return {
+    service,
+    available: status === 'ready' && Boolean(providerUserId),
+    status,
+    providerUserId: providerUserId || null,
+    username: username || null,
+    avatar: sanitizeProfileUrl(values.avatar || ''),
+    profileUrl: sanitizeProfileUrl(values.profileUrl || ''),
+    level: Number.isFinite(Number(values.level)) ? Math.max(0, Math.floor(Number(values.level))) : null,
+    checkedAt
+  };
+}
+
+async function fetchGoogleProfileConnections(accessToken) {
+  const headers = {
+    Accept: 'application/json',
+    Authorization: `Bearer ${accessToken}`
+  };
+  const [youtubeResult, googlePlayResult] = await Promise.allSettled([
+    fetchJsonRequestWithTimeout(
+      'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true&maxResults=1',
+      { headers },
+      10000
+    ),
+    fetchJsonRequestWithTimeout(
+      'https://games.googleapis.com/games/v1/players/me',
+      { headers },
+      10000
+    )
+  ]);
+
+  let youtube;
+  if (youtubeResult.status === 'fulfilled') {
+    const channel = Array.isArray(youtubeResult.value?.items) ? youtubeResult.value.items[0] : null;
+    youtube = channel?.id
+      ? googleProfileLookupResult('youtube', 'ready', {
+          providerUserId: channel.id,
+          username: channel.snippet?.title,
+          avatar: channel.snippet?.thumbnails?.default?.url || channel.snippet?.thumbnails?.medium?.url,
+          profileUrl: `https://www.youtube.com/channel/${encodeURIComponent(channel.id)}`
+        })
+      : googleProfileLookupResult('youtube', 'not_found');
+  } else {
+    console.warn(`Google YouTube profile lookup skipped: ${youtubeResult.reason?.message || 'request failed'}`);
+    youtube = googleProfileLookupResult('youtube', 'unavailable');
+  }
+
+  let googleplay;
+  if (googlePlayResult.status === 'fulfilled') {
+    const player = googlePlayResult.value || {};
+    googleplay = player.playerId
+      ? googleProfileLookupResult('googleplay', 'ready', {
+          providerUserId: player.playerId,
+          username: player.displayName,
+          avatar: player.avatarImageUrl,
+          level: player.experienceInfo?.currentLevel?.level
+        })
+      : googleProfileLookupResult('googleplay', 'not_found');
+  } else {
+    console.warn(`Google Play Games profile lookup skipped: ${googlePlayResult.reason?.message || 'request failed'}`);
+    googleplay = googleProfileLookupResult('googleplay', 'unavailable');
+  }
+
+  return { youtube, googleplay };
+}
+
 if (STEAM_CALLBACK_URL && STEAM_REALM) {
   authProviders.add('steam');
 }
@@ -4271,19 +4394,26 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
     clientID: GOOGLE_CLIENT_ID,
     clientSecret: GOOGLE_CLIENT_SECRET,
     callbackURL: GOOGLE_CALLBACK_URL
-  }, (accessToken, refreshToken, profile, done) => {
-    const email = profile.emails?.[0]?.value || null;
-    const emailVerified = profile.emails?.[0]?.verified === true;
-    return done(null, {
-      provider: 'google',
-      providerUserId: profile.id,
-      accountId: cleanAccountId('google', profile.id),
-      username: 'Google User',
-      identityUsername: 'Google Account',
-      avatar: null,
-      email,
-      emailVerified
-    });
+  }, async (accessToken, refreshToken, profile, done) => {
+    try {
+      const email = profile.emails?.[0]?.value || null;
+      const emailVerified = profile.emails?.[0]?.verified === true;
+      const profileConnections = await fetchGoogleProfileConnections(accessToken);
+      return done(null, {
+        provider: 'google',
+        providerUserId: profile.id,
+        accountId: cleanAccountId('google', profile.id),
+        username: 'Google User',
+        identityUsername: 'Google Account',
+        avatar: null,
+        email,
+        emailVerified,
+        identityMetadata: { profileConnections }
+      });
+    } catch (err) {
+      console.error('Google identity processing failed:', err.message);
+      return done(err);
+    }
   }));
   authProviders.add('google');
 }
@@ -4340,7 +4470,7 @@ const DIRECT_OAUTH_PROVIDERS = {
     authorizationUrl: 'https://id.twitch.tv/oauth2/authorize',
     tokenUrl: 'https://id.twitch.tv/oauth2/token',
     userInfoUrl: 'https://api.twitch.tv/helix/users',
-    scope: 'user:read:email',
+    scope: 'user:read:email user:read:emotes',
     userInfoHeaders: config => ({ 'Client-Id': config.clientId })
   },
   kick: {
@@ -4871,8 +5001,7 @@ const CHAT_ALLOWED_GIF_HOSTS = new Set([
 const CHAT_GIF_SEARCH_LIMIT = 12;
 const CHAT_MODERATION_CACHE_MS = 60 * 1000;
 let chatBlockedTermsCache = { expiresAt: 0, terms: [] };
-const DEFAULT_CHAT_EMOTE_NAMES = [
-  'b1',
+const STEAM_CONNECTION_CHAT_EMOTE_NAMES = [
   'steamhappy',
   'steambored',
   'steamsad',
@@ -4883,7 +5012,10 @@ const DEFAULT_CHAT_EMOTE_NAMES = [
   'steamsalty',
   'steamthis'
 ];
-const DEFAULT_CHAT_EMOTE_NAME_SET = new Set(DEFAULT_CHAT_EMOTE_NAMES);
+const STEAM_CONNECTION_CHAT_EMOTE_NAME_SET = new Set(STEAM_CONNECTION_CHAT_EMOTE_NAMES);
+const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick']);
+const CHAT_PROVIDER_EMOTE_CACHE_MS = 5 * 60 * 1000;
+const twitchUserEmoteCache = new Map();
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
 
@@ -5152,16 +5284,51 @@ const TYPING_WORD_BANK = Object.freeze([
 
 const TYPING_NUMBER_WORDS = Object.freeze(['7', '12', '18', '24', '42', '64', '128', '404', '730', '2026']);
 const TYPING_QUOTE_PASSAGES = Object.freeze([
-  { size: 'short', text: 'A clean run begins with a steady rhythm, not a frantic first word.' },
-  { size: 'short', text: 'Accuracy builds speed because every correction costs more than one careful key.' },
-  { size: 'short', text: 'The arcade clock is honest: breathe, look ahead, and keep moving.' },
-  { size: 'medium', text: 'The cursor crossed the terminal one deliberate key at a time. The fastest route was not a burst of guesses, but a calm line with no wasted corrections.' },
-  { size: 'medium', text: 'A strong typist reads beyond the current word, keeps a light touch on the keyboard, and lets accuracy turn into speed instead of chasing the timer.' },
-  { size: 'medium', text: 'Every arcade record starts as an ordinary practice run. Small improvements in rhythm, posture, and attention eventually become visible on the board.' },
-  { size: 'long', text: 'The late shift left the arcade quiet enough to hear every switch beneath the keys. A red cursor moved across the terminal while the clock counted down, and the best score came from keeping an even pace through every comma, number, and difficult word.' },
-  { size: 'long', text: 'Good tools make progress easy to understand. They show what was correct, where time disappeared, and which words deserve another attempt. The result should feel useful even when it is not a personal best, because a clear mistake is also a clear place to improve.' },
-  { size: 'long', text: 'Speed is only one part of a typing run. Accuracy keeps the line readable, consistency keeps the pace under control, and patience keeps a single mistake from turning into five. Put those pieces together and the timer becomes feedback instead of pressure.' }
+  { id: 'omerta-001', size: 'short', title: 'Steady Start', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A clean run begins with a steady rhythm, not a frantic first word.' },
+  { id: 'omerta-002', size: 'short', title: 'Accuracy First', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Accuracy builds speed because every correction costs more than one careful key.' },
+  { id: 'omerta-003', size: 'short', title: 'Honest Clock', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The arcade clock is honest: breathe, look ahead, and keep moving.' },
+  { id: 'omerta-004', size: 'short', title: 'Light Hands', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Light hands travel farther than tense fingers, especially when the timer gets loud.' },
+  { id: 'omerta-005', size: 'short', title: 'One Word Ahead', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Read one word ahead and let the current word leave through your fingertips.' },
+  { id: 'omerta-006', size: 'short', title: 'Quiet Progress', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Quiet practice makes visible progress when every run has one clear purpose.' },
+  { id: 'omerta-007', size: 'short', title: 'Reset', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A missed key is information; correct it, release it, and recover your pace.' },
+  { id: 'omerta-008', size: 'short', title: 'Clean Lines', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Fast lines look effortless because the difficult work happened during slow practice.' },
+  { id: 'omerta-009', size: 'short', title: 'Rhythm', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Consistency is a rhythm you can hear before it appears on the results screen.' },
+  { id: 'omerta-010', size: 'short', title: 'Control', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Control the first ten words and the rest of the passage will follow.' },
+  { id: 'omerta-011', size: 'medium', title: 'The Terminal', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The cursor crossed the terminal one deliberate key at a time. The fastest route was not a burst of guesses, but a calm line with no wasted corrections.' },
+  { id: 'omerta-012', size: 'medium', title: 'Look Ahead', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A strong typist reads beyond the current word, keeps a light touch on the keyboard, and lets accuracy turn into speed instead of chasing the timer.' },
+  { id: 'omerta-013', size: 'medium', title: 'Ordinary Runs', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Every arcade record starts as an ordinary practice run. Small improvements in rhythm, posture, and attention eventually become visible on the board.' },
+  { id: 'omerta-014', size: 'medium', title: 'The Next Line', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The next line is easier when your eyes arrive before your hands. Give the sentence room to form, then let each key land without forcing the pace.' },
+  { id: 'omerta-015', size: 'medium', title: 'Useful Mistakes', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A useful mistake has a name and a location. Notice the awkward pair of letters, replay the passage, and turn that rough corner into an easy movement.' },
+  { id: 'omerta-016', size: 'medium', title: 'Second Attempt', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The second attempt should not be a copy of the first. Relax the hand that rushed, protect the word that broke, and make the new run more deliberate.' },
+  { id: 'omerta-017', size: 'medium', title: 'Measured Pace', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The best pace feels almost too slow at the beginning. It becomes fast only after the same controlled motion survives every difficult word in the passage.' },
+  { id: 'omerta-018', size: 'medium', title: 'Small Signals', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Watch the small signals: a tense shoulder, a repeated correction, a sudden burst. Smooth those moments and the whole run becomes easier to trust.' },
+  { id: 'omerta-019', size: 'medium', title: 'Recovery', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Recovery is part of speed. A calm correction costs one moment, while frustration can scatter the next five words and hide the rhythm you already built.' },
+  { id: 'omerta-020', size: 'medium', title: 'Practice Record', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Keep the result that teaches you something. A personal record is exciting, but a precise record of your weak keys is what creates the next one.' },
+  { id: 'omerta-021', size: 'long', title: 'Late Shift', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The late shift left the arcade quiet enough to hear every switch beneath the keys. A red cursor moved across the terminal while the clock counted down, and the best score came from keeping an even pace through every comma, number, and difficult word.' },
+  { id: 'omerta-022', size: 'long', title: 'Clear Feedback', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Good tools make progress easy to understand. They show what was correct, where time disappeared, and which words deserve another attempt. The result should feel useful even when it is not a personal best, because a clear mistake is also a clear place to improve.' },
+  { id: 'omerta-023', size: 'long', title: 'More Than Speed', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Speed is only one part of a typing run. Accuracy keeps the line readable, consistency keeps the pace under control, and patience keeps a single mistake from turning into five. Put those pieces together and the timer becomes feedback instead of pressure.' },
+  { id: 'omerta-024', size: 'long', title: 'Morning Practice', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Morning practice began before the room was fully awake. The goal was simple: finish one long passage without fighting the keyboard. By the final sentence, the hands had stopped rushing and the words arrived in a quiet, predictable rhythm that felt faster than effort ever had.' },
+  { id: 'omerta-025', size: 'long', title: 'Replay With Purpose', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Replaying a passage is useful when the reason is clear. One attempt can focus on punctuation, another on awkward letter pairs, and a third on keeping the same speed from beginning to end. Repetition becomes training when each run answers a different question.' },
+  { id: 'omerta-026', size: 'long', title: 'The Quiet Record', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The record did not arrive with a dramatic final sprint. It came from a clean opening, an ordinary middle, and a careful final line. Nothing felt exceptional while it happened, which was exactly why the score proved that controlled practice had become a dependable skill.' },
+  { id: 'omerta-027', size: 'long', title: 'A Better Metric', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A high number can be satisfying, but it cannot explain the whole run. Look at accuracy, consistency, and the shape of the pace graph. Together they reveal whether the result came from stable control or one lucky burst that will be difficult to repeat.' },
+  { id: 'omerta-028', size: 'long', title: 'Room to Improve', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'There is always room between the current score and the next one. Fill it with small changes: a lighter touch, an earlier glance at the next word, a calmer correction after a mistake. Progress becomes much less mysterious when every improvement has a specific shape.' },
+  { id: 'omerta-029', size: 'long', title: 'The Seed', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A saved seed turns a random dictionary into a permanent course. Return to it after a week and the words have not moved, but your hands have. The comparison is honest because the challenge stays still while your speed, accuracy, and confidence continue to change.' },
+  { id: 'omerta-030', size: 'long', title: 'Finish Clean', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The last line deserves the same attention as the first. Do not throw away a controlled run by racing the final words. Keep reading ahead, let the punctuation set the rhythm, and finish with enough composure that you could begin another passage immediately.' }
 ]);
+
+function normalizeTypingSeed(value) {
+  return String(value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+}
+
+function createTypingSeed() {
+  return crypto.randomBytes(9).toString('base64url');
+}
+
+function typingSeedIndex(seed, counter, length) {
+  if (!length) return 0;
+  const digest = crypto.createHash('sha256').update(`typing-seed:${seed}:${counter}`).digest();
+  return digest.readUInt32BE(0) % length;
+}
 
 function cleanTypingChallengeConfig(input = {}) {
   const mode = ['time', 'sprint', 'quote'].includes(String(input.mode || '').toLowerCase())
@@ -5186,7 +5353,9 @@ function cleanTypingChallengeConfig(input = {}) {
     difficulty,
     length,
     punctuation: input.punctuation === true,
-    numbers: input.numbers === true
+    numbers: input.numbers === true,
+    seed: normalizeTypingSeed(input.seed),
+    quoteId: String(input.quoteId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
   };
 }
 
@@ -5194,15 +5363,19 @@ function randomTypingEntry(entries) {
   return entries[crypto.randomInt(0, entries.length)];
 }
 
-function buildTypingWords(wordCount, options = {}) {
+function buildTypingWords(wordCount, options = {}, seed = '') {
   const count = Math.max(10, Math.min(380, Number(wordCount) || 50));
   const words = [];
   let sentenceStart = true;
+  let randomCounter = 0;
+  const pick = entries => seed
+    ? entries[typingSeedIndex(seed, randomCounter++, entries.length)]
+    : randomTypingEntry(entries);
   for (let index = 0; index < count; index += 1) {
     let word = options.numbers === true && index > 0 && index % 13 === 0
-      ? randomTypingEntry(TYPING_NUMBER_WORDS)
-      : randomTypingEntry(TYPING_WORD_BANK);
-    if (word === words[words.length - 1]) word = randomTypingEntry(TYPING_WORD_BANK);
+      ? pick(TYPING_NUMBER_WORDS)
+      : pick(TYPING_WORD_BANK);
+    if (word === words[words.length - 1]) word = pick(TYPING_WORD_BANK);
     if (options.punctuation === true) {
       if (sentenceStart && /^[a-z]/.test(word)) word = `${word[0].toUpperCase()}${word.slice(1)}`;
       const sentenceEnd = index === count - 1 || (index > 0 && (index + 1) % 11 === 0);
@@ -5220,15 +5393,31 @@ function buildTypingWords(wordCount, options = {}) {
   return words.join(' ');
 }
 
-function createTypingPassage(config) {
+function createTypingContent(config, options = {}) {
   if (config.mode === 'quote') {
     const candidates = TYPING_QUOTE_PASSAGES.filter(entry => entry.size === config.length);
-    return randomTypingEntry(candidates).text;
+    const requested = config.quoteId && candidates.find(entry => entry.id === config.quoteId);
+    const excluded = String(options.excludeQuoteId || '');
+    const eligible = requested ? [requested] : candidates.filter(entry => entry.id !== excluded);
+    const entry = randomTypingEntry(eligible.length ? eligible : candidates);
+    return {
+      text: entry.text,
+      quote: {
+        id: entry.id,
+        title: entry.title,
+        author: entry.author,
+        source: entry.source,
+        year: entry.year,
+        size: entry.size
+      },
+      seed: ''
+    };
   }
   const wordCount = config.mode === 'time'
     ? Math.min(380, Number(config.length) * 6 + 20)
     : Number(config.length);
-  return buildTypingWords(wordCount, config);
+  const seed = normalizeTypingSeed(config.seed) || createTypingSeed();
+  return { text: buildTypingWords(wordCount, config, seed), quote: null, seed };
 }
 
 function typingChallengeSignature(payload) {
@@ -5790,7 +5979,9 @@ function publicIdentityUrl(identity) {
   if (explicitUrl) return explicitUrl;
   if (provider === 'steam' && isValidSteamId(id)) return `https://steamcommunity.com/profiles/${id}`;
   if (provider === 'discord') return `https://discord.com/users/${encodeURIComponent(id)}`;
-  if (provider === 'google') return 'https://www.google.com/account/about/';
+  if (provider === 'google') return null;
+  if (provider === 'youtube' && id) return `https://www.youtube.com/channel/${encodeURIComponent(id)}`;
+  if (provider === 'googleplay') return null;
   if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
   if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
   if (provider === 'twitch') return username ? `https://www.twitch.tv/${encodeURIComponent(username)}` : 'https://www.twitch.tv/';
@@ -5910,11 +6101,11 @@ async function loadPublicIdentitiesByAccountIds(accountIds, includeAdultConnecti
   if (!ids.length || !dbConnected) return new Map();
   try {
     const result = await pool.query(
-      `SELECT account_id, provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
+      `SELECT account_id, provider, provider_user_id, username, avatar, display_on_profile, metadata, linked_at, last_login_at
        FROM auth_identities
        WHERE account_id = ANY($1::text[])
-         AND display_on_profile = true
          AND provider <> 'local'
+         AND (display_on_profile = true OR provider = 'google')
        ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC`,
       [ids]
     );
@@ -5924,7 +6115,7 @@ async function loadPublicIdentitiesByAccountIds(accountIds, includeAdultConnecti
     const byAccount = new Map(ids.map(id => [id, []]));
     identityRows.forEach(row => {
       const bucket = byAccount.get(row.account_id);
-      if (bucket) bucket.push(publicIdentityPayload(row));
+      if (bucket) bucket.push(...publicIdentityPayloads(row));
     });
     if (includeAdultConnections) {
       const adultByAccount = await loadPublicAdultConnectionsByAccountIds(ids);
@@ -6114,6 +6305,23 @@ function steamEmoteIconUrl(desc, emoteName) {
   return steamEconomyImageUrl(desc?.icon_url || desc?.icon_url_large) || steamEmoteFallbackUrl(emoteName);
 }
 
+function chatProviderImageUrl(value, provider = 'steam') {
+  if (provider === 'steam') return steamEconomyImageUrl(value);
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:') return '';
+    const hostname = url.hostname.toLowerCase();
+    const allowed = provider === 'twitch'
+      ? hostname === 'static-cdn.jtvnw.net' || hostname.endsWith('.jtvnw.net')
+      : provider === 'kick'
+        ? hostname === 'kick.com' || hostname.endsWith('.kick.com') || hostname.endsWith('.kickcdn.com')
+        : false;
+    return allowed ? url.toString().slice(0, 500) : '';
+  } catch (err) {
+    return '';
+  }
+}
+
 function steamDescriptionIsEmoticon(desc = {}) {
   const tags = Array.isArray(desc.tags) ? desc.tags : [];
   const itemClass = tags.find(tag => String(tag.category || '').toLowerCase() === 'item_class');
@@ -6166,53 +6374,190 @@ function publicSteamEmotePayload(row = {}) {
   const name = normalizeEmoteName(row.emote_name || row.name);
   if (!name) return null;
   const count = Math.max(0, parseInt(row.count, 10) || 0);
-  const provider = row.default === true ? 'builtin' : 'steam';
   return {
     name,
     code: String(row.code || (name === 'b1' ? ':B1:' : `:${name}:`)).slice(0, 80),
     count,
-    iconUrl: (name === 'b1' && row.default === true)
-      ? B1_EMOTE_ICON_URL
-      : steamEconomyImageUrl(row.icon_url || row.iconUrl) || steamEmoteFallbackUrl(name),
+    iconUrl: steamEconomyImageUrl(row.icon_url || row.iconUrl) || (name === 'b1' ? B1_EMOTE_ICON_URL : steamEmoteFallbackUrl(name)),
     marketHashName: String(row.market_hash_name || row.marketHashName || '').slice(0, 160),
-    default: row.default === true,
-    provider,
-    source: provider === 'steam' ? 'inventory' : 'built-in'
+    displayName: String(row.displayName || row.market_hash_name || row.marketHashName || row.code || `:${name}:`).slice(0, 160),
+    default: false,
+    provider: 'steam',
+    source: String(row.source || 'inventory').slice(0, 40),
+    entitlement: String(row.entitlement || 'inventory').slice(0, 40)
   };
 }
 
-function defaultChatEmotePayload(name) {
+function googleProfileConnectionSource(metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return {};
+  const source = metadata.profileConnections;
+  return source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+}
+
+function normalizeGoogleProfileConnections(metadata) {
+  const source = googleProfileConnectionSource(metadata);
+  return Object.fromEntries(GOOGLE_PROFILE_CONNECTION_SERVICES.map(service => {
+    const raw = source[service] && typeof source[service] === 'object' && !Array.isArray(source[service])
+      ? source[service]
+      : {};
+    const providerUserId = String(raw.providerUserId || raw.provider_user_id || '').trim().slice(0, 180);
+    const username = String(raw.username || '').trim().slice(0, 180);
+    const status = ['ready', 'stale', 'not_found', 'unavailable'].includes(raw.status) ? raw.status : 'unavailable';
+    const hasLevel = raw.level !== null && raw.level !== undefined && raw.level !== '' && Number.isFinite(Number(raw.level));
+    return [service, {
+      service,
+      available: raw.available === true && Boolean(providerUserId),
+      status,
+      providerUserId: providerUserId || null,
+      username: username || null,
+      avatar: sanitizeProfileUrl(raw.avatar || ''),
+      profileUrl: service === 'youtube' ? sanitizeProfileUrl(raw.profileUrl || raw.profile_url || '') : null,
+      level: hasLevel ? Math.max(0, Math.floor(Number(raw.level))) : null,
+      checkedAt: String(raw.checkedAt || '').slice(0, 80) || null,
+      displayOnProfile: raw.displayOnProfile !== false
+    }];
+  }));
+}
+
+function mergeGoogleIdentityMetadata(existingMetadata, incomingMetadata) {
+  const existing = existingMetadata && typeof existingMetadata === 'object' && !Array.isArray(existingMetadata)
+    ? existingMetadata
+    : {};
+  const incoming = incomingMetadata && typeof incomingMetadata === 'object' && !Array.isArray(incomingMetadata)
+    ? incomingMetadata
+    : {};
+  const existingSource = googleProfileConnectionSource(existing);
+  const incomingSource = googleProfileConnectionSource(incoming);
+  const previousProfiles = normalizeGoogleProfileConnections(existing);
+  const nextProfiles = {};
+
+  GOOGLE_PROFILE_CONNECTION_SERVICES.forEach(service => {
+    const previous = previousProfiles[service];
+    if (!incomingSource[service]) {
+      nextProfiles[service] = previous;
+      return;
+    }
+    const next = normalizeGoogleProfileConnections({ profileConnections: { [service]: incomingSource[service] } })[service];
+    if (next.available) {
+      nextProfiles[service] = {
+        ...next,
+        displayOnProfile: typeof existingSource[service]?.displayOnProfile === 'boolean'
+          ? previous.displayOnProfile
+          : true
+      };
+      return;
+    }
+    if (next.status === 'not_found' || !previous.available) {
+      nextProfiles[service] = { ...next, displayOnProfile: false };
+      return;
+    }
+    nextProfiles[service] = {
+      ...previous,
+      status: 'stale',
+      checkedAt: next.checkedAt || previous.checkedAt
+    };
+  });
+
+  return {
+    ...existing,
+    ...incoming,
+    profileConnections: nextProfiles
+  };
+}
+
+function publicGoogleProfilePayloads(identity) {
+  const profiles = normalizeGoogleProfileConnections(identity?.metadata);
+  return GOOGLE_PROFILE_CONNECTION_SERVICES.flatMap(service => {
+    const profile = profiles[service];
+    if (!profile.available || profile.displayOnProfile === false) return [];
+    return [publicIdentityPayload({
+      provider: service,
+      provider_user_id: profile.providerUserId,
+      username: profile.username,
+      avatar: profile.avatar,
+      profile_url: profile.profileUrl,
+      linked_at: identity.linked_at
+    })];
+  });
+}
+
+function publicIdentityPayloads(identity) {
+  if (identity?.provider === 'google') return publicGoogleProfilePayloads(identity);
+  if (identity?.provider === 'local' || identity?.display_on_profile === false) return [];
+  return [publicIdentityPayload(identity)];
+}
+
+function steamConnectionChatEmotePayload(name) {
   const clean = normalizeEmoteName(name);
-  if (!clean || !DEFAULT_CHAT_EMOTE_NAME_SET.has(clean)) return null;
+  if (!clean || !STEAM_CONNECTION_CHAT_EMOTE_NAME_SET.has(clean)) return null;
   return {
     name: clean,
-    code: clean === 'b1' ? ':B1:' : `:${clean}:`,
+    code: `:${clean}:`,
     count: 1,
-    iconUrl: clean === 'b1' ? B1_EMOTE_ICON_URL : steamEmoteFallbackUrl(clean),
-    marketHashName: clean === 'b1' ? 'Steam Community :B1:' : `Steam default :${clean}:`,
-    default: true,
-    provider: 'builtin',
-    source: 'built-in'
+    iconUrl: steamEmoteFallbackUrl(clean),
+    marketHashName: `Steam standard :${clean}:`,
+    displayName: `:${clean}:`,
+    default: false,
+    provider: 'steam',
+    source: 'steam-standard',
+    entitlement: 'steam_connection'
   };
 }
 
-function defaultChatEmotes() {
-  return DEFAULT_CHAT_EMOTE_NAMES.map(defaultChatEmotePayload).filter(Boolean);
+function steamConnectionChatEmotes() {
+  return STEAM_CONNECTION_CHAT_EMOTE_NAMES.map(steamConnectionChatEmotePayload).filter(Boolean);
 }
 
-function chatEmoteProviderSummary({ steamLinked = false, ownedCount = 0, syncError = '' } = {}) {
+function publicProviderChatEmotePayload(row = {}) {
+  const provider = String(row.provider || '').toLowerCase();
+  if (!CHAT_EMOTE_PROVIDERS.has(provider)) return null;
+  if (provider === 'steam') return publicSteamEmotePayload(row);
+  const name = normalizeEmoteName(row.name || row.emote_name);
+  const iconUrl = chatProviderImageUrl(row.iconUrl || row.icon_url, provider);
+  if (!name || !iconUrl) return null;
   return {
-    contractVersion: 1,
+    name,
+    code: String(row.code || `:${name}:`).slice(0, 80),
+    count: Math.max(1, parseInt(row.count, 10) || 1),
+    iconUrl,
+    marketHashName: String(row.marketHashName || row.market_hash_name || '').slice(0, 160),
+    displayName: String(row.displayName || row.display_name || row.code || name).slice(0, 160),
+    provider,
+    providerEmoteId: String(row.providerEmoteId || row.provider_emote_id || '').slice(0, 160),
+    source: String(row.source || 'subscription').slice(0, 40),
+    entitlement: String(row.entitlement || 'subscription').slice(0, 40),
+    default: false
+  };
+}
+
+function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, steamAvailableCount = 0, syncError = '', twitch = {}, kick = {} } = {}) {
+  return {
+    contractVersion: 2,
     providers: [
       {
         id: 'steam',
         state: steamLinked ? (syncError ? 'degraded' : 'ready') : 'needs_link',
-        entitlement: 'public_inventory',
-        ownedCount: Math.max(0, Number(ownedCount) || 0),
+        entitlement: 'connection_and_public_inventory',
+        ownedCount: Math.max(0, Number(steamOwnedCount) || 0),
+        availableCount: Math.max(0, Number(steamAvailableCount) || 0),
         error: syncError || null
       },
-      { id: 'twitch', state: 'planned', entitlement: 'subscription' },
-      { id: 'kick', state: 'planned', entitlement: 'subscription' }
+      {
+        id: 'twitch',
+        state: twitch.state || 'needs_link',
+        entitlement: 'subscription',
+        ownedCount: Math.max(0, Number(twitch.ownedCount) || 0),
+        availableCount: Math.max(0, Number(twitch.availableCount) || 0),
+        error: twitch.error || null
+      },
+      {
+        id: 'kick',
+        state: kick.state || 'needs_link',
+        entitlement: 'subscription',
+        ownedCount: Math.max(0, Number(kick.ownedCount) || 0),
+        availableCount: Math.max(0, Number(kick.availableCount) || 0),
+        error: kick.error || null
+      }
     ]
   };
 }
@@ -6221,10 +6566,11 @@ function mergeChatEmotes(...groups) {
   const merged = new Map();
   for (const group of groups) {
     for (const emote of group || []) {
-      const payload = publicSteamEmotePayload(emote) || defaultChatEmotePayload(emote?.name || emote?.emote_name);
+      const payload = publicProviderChatEmotePayload(emote);
       if (!payload) continue;
       const existing = merged.get(payload.name);
-      merged.set(payload.name, existing && !existing.default ? existing : payload);
+      if (existing && existing.source !== 'steam-standard' && payload.source === 'steam-standard') continue;
+      merged.set(payload.name, payload);
     }
   }
   return Array.from(merged.values()).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
@@ -7506,6 +7852,14 @@ function ensureBalanceReserve(balance, amount, label = 'Insufficient balance') {
   if (current - debit < ECONOMY_MIN_AMOUNT) throw new Error(`Balance cannot go below ${ECONOMY_MIN_AMOUNT.toFixed(3)} coins`);
 }
 
+function ensureWagerAllowed(balance, amount) {
+  const current = Number(balance) || 0;
+  if (current < 0) {
+    throw new Error('Your balance is negative. Earn coins in Typing or another free mode before wagering again.');
+  }
+  ensureBalanceReserve(current, amount);
+}
+
 const POOL_BOT_CONFIGS = {
   easy: { cost: 10, reward: 18, label: 'Easy' },
   normal: { cost: 25, reward: 55, label: 'Normal' },
@@ -8736,7 +9090,7 @@ function chatMessagePayload(row = {}) {
       linkUrls = [];
     }
   }
-  const messageEmotes = mergeChatEmotes(defaultChatEmotesUsedByBody(body), rawEmotes);
+  const messageEmotes = mergeChatEmotes(rawEmotes);
   return {
     id: Number(row.id) || 0,
     steamId,
@@ -8786,7 +9140,7 @@ async function attachChatReactions(messages = [], viewerId = null, client = pool
     const reaction = {
       name,
       code: row.emote_code || (name === 'b1' ? ':B1:' : `:${name}:`),
-      iconUrl: steamEconomyImageUrl(row.icon_url) || defaultChatEmotePayload(name)?.iconUrl || steamEmoteFallbackUrl(name),
+      iconUrl: chatProviderImageUrl(row.icon_url, name.startsWith('twitch_') ? 'twitch' : name.startsWith('kick_') ? 'kick' : 'steam') || steamEmoteFallbackUrl(name),
       count: Number(row.count) || 0,
       reactedByMe: row.reacted_by_me === true
     };
@@ -8887,10 +9241,6 @@ function chatEmoteNamesFromBody(body) {
     .filter(Boolean))];
 }
 
-function defaultChatEmotesUsedByBody(body) {
-  return chatEmoteNamesFromBody(body).map(defaultChatEmotePayload).filter(Boolean);
-}
-
 function chatEmotesUsedByBody(body, ownedEmotes = []) {
   const owned = new Map((ownedEmotes || []).map(emote => [normalizeEmoteName(emote.name || emote.emote_name), emote]));
   const usedNames = chatEmoteNamesFromBody(body);
@@ -8900,22 +9250,20 @@ function chatEmotesUsedByBody(body, ownedEmotes = []) {
 async function resolveChatEmotesForBody(accountId, body, client = pool) {
   const usedNames = chatEmoteNamesFromBody(body);
   if (!usedNames.length) return [];
-  const defaultEmotes = defaultChatEmotesUsedByBody(body);
-  const missingOwnedNames = usedNames.filter(name => !DEFAULT_CHAT_EMOTE_NAME_SET.has(name));
-  if (!missingOwnedNames.length) return defaultEmotes;
-  let ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
-  let usedEmotes = mergeChatEmotes(defaultEmotes, chatEmotesUsedByBody(body, ownedEmotes));
-  if (missingOwnedNames.every(name => usedEmotes.some(emote => normalizeEmoteName(emote.name) === name))) return usedEmotes;
+  let available = await loadAvailableChatEmotes(accountId, client);
+  let usedEmotes = chatEmotesUsedByBody(body, available.emotes);
+  let missingNames = usedNames.filter(name => !usedEmotes.some(emote => normalizeEmoteName(emote.name) === name));
+  if (!missingNames.length) return usedEmotes;
 
   const canAutoSync = rateLimit(`chat:emote-autosync:${accountId}`, 5 * 60 * 1000, 1);
   if (!canAutoSync) return usedEmotes;
-
-  const steamInventoryId = await getLinkedSteamId(accountId, client).catch(() => accountId);
-  if (!isValidSteamId(steamInventoryId)) return usedEmotes;
-
-  await refreshAllEmotes(accountId, steamInventoryId);
-  ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => ownedEmotes);
-  usedEmotes = mergeChatEmotes(defaultEmotes, chatEmotesUsedByBody(body, ownedEmotes));
+  if (available.steamLinked && missingNames.some(name => !name.startsWith('twitch_') && !name.startsWith('kick_'))) {
+    await refreshAllEmotes(accountId, available.steamInventoryId);
+  }
+  available = await loadAvailableChatEmotes(accountId, client, {
+    forceTwitch: missingNames.some(name => name.startsWith('twitch_'))
+  });
+  usedEmotes = chatEmotesUsedByBody(body, available.emotes);
   return usedEmotes;
 }
 
@@ -9015,21 +9363,17 @@ async function resolveChatReactionEmote(accountId, value, client = pool) {
     err.statusCode = 400;
     throw err;
   }
-  const defaultEmote = defaultChatEmotePayload(name);
-  if (defaultEmote) return defaultEmote;
-
-  let ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => []);
-  let owned = ownedEmotes.find(emote => normalizeEmoteName(emote.name) === name);
+  let available = await loadAvailableChatEmotes(accountId, client);
+  let owned = available.emotes.find(emote => normalizeEmoteName(emote.name) === name);
   if (!owned && rateLimit(`chat:reaction-emote-sync:${accountId}`, 5 * 60 * 1000, 1)) {
-    const steamInventoryId = await getLinkedSteamId(accountId, client).catch(() => accountId);
-    if (isValidSteamId(steamInventoryId)) {
-      await refreshAllEmotes(accountId, steamInventoryId);
-      ownedEmotes = await loadChatEmoteRows(accountId, client).catch(() => ownedEmotes);
-      owned = ownedEmotes.find(emote => normalizeEmoteName(emote.name) === name);
+    if (available.steamLinked && !name.startsWith('twitch_') && !name.startsWith('kick_')) {
+      await refreshAllEmotes(accountId, available.steamInventoryId);
     }
+    available = await loadAvailableChatEmotes(accountId, client, { forceTwitch: name.startsWith('twitch_') });
+    owned = available.emotes.find(emote => normalizeEmoteName(emote.name) === name);
   }
   if (!owned) {
-    const err = new Error('That emote is not synced from your Steam inventory');
+    const err = new Error('That emote is not available from your connected Steam, Twitch, or Kick entitlements');
     err.statusCode = 403;
     throw err;
   }
@@ -9079,7 +9423,7 @@ async function toggleChatReaction(accountId, messageId, emoteValue, client = poo
 async function getAccountIdentities(accountId, client = pool, publicOnly = false) {
   const [result, settingsResult] = await Promise.all([
     client.query(
-    `SELECT provider, provider_user_id, username, avatar, email, display_on_profile, linked_at, last_login_at
+    `SELECT provider, provider_user_id, username, avatar, email, display_on_profile, metadata, linked_at, last_login_at
      FROM auth_identities
      WHERE account_id = $1 ${publicOnly ? 'AND display_on_profile = true' : ''}
      ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC`,
@@ -9095,7 +9439,8 @@ async function getAccountIdentities(accountId, client = pool, publicOnly = false
     username: row.username || null,
     avatar: row.avatar || null,
     email: publicOnly ? null : row.email || null,
-    displayOnProfile: row.display_on_profile !== false,
+    displayOnProfile: row.provider === 'google' ? false : row.display_on_profile !== false,
+    profileConnections: row.provider === 'google' ? normalizeGoogleProfileConnections(row.metadata) : undefined,
     linkedAt: row.linked_at || null,
     lastLoginAt: row.last_login_at || null,
     profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id, username: row.username })
@@ -9245,17 +9590,30 @@ async function saveIdentity(client, accountId, user) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
   const identityUsername = user.identityUsername || user.username || null;
+  let identityMetadata = user.identityMetadata && typeof user.identityMetadata === 'object' && !Array.isArray(user.identityMetadata)
+    ? user.identityMetadata
+    : {};
+  const displayOnProfile = provider !== 'google';
+  if (provider === 'google') {
+    const existing = await client.query(
+      'SELECT metadata FROM auth_identities WHERE provider = $1 AND provider_user_id = $2 LIMIT 1',
+      [provider, providerUserId]
+    );
+    identityMetadata = mergeGoogleIdentityMetadata(existing.rows[0]?.metadata, identityMetadata);
+  }
   await client.query(
-    `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, linked_at, last_login_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())
+    `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, metadata, linked_at, last_login_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, NOW(), NOW())
      ON CONFLICT (provider, provider_user_id) DO UPDATE
      SET account_id = EXCLUDED.account_id,
          username = EXCLUDED.username,
          avatar = COALESCE(EXCLUDED.avatar, auth_identities.avatar),
-          email = COALESCE(EXCLUDED.email, auth_identities.email),
-          email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
-          last_login_at = NOW()`,
-    [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized]
+         email = COALESCE(EXCLUDED.email, auth_identities.email),
+         email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
+         display_on_profile = CASE WHEN EXCLUDED.provider = 'google' THEN false ELSE auth_identities.display_on_profile END,
+         metadata = CASE WHEN EXCLUDED.provider = 'google' THEN EXCLUDED.metadata ELSE auth_identities.metadata END,
+         last_login_at = NOW()`,
+    [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized, displayOnProfile, JSON.stringify(identityMetadata)]
   );
 }
 
@@ -9342,6 +9700,143 @@ async function getProviderAccessToken(accountId, provider) {
   } finally {
     providerTokenRefreshes.delete(refreshKey);
   }
+}
+
+async function loadChatProviderIdentities(accountId, client = pool) {
+  if (!accountId) return new Map();
+  const result = await client.query(
+    `SELECT ai.provider, ai.provider_user_id, ai.username, ot.scopes
+     FROM auth_identities ai
+     LEFT JOIN oauth_tokens ot
+       ON ot.account_id = ai.account_id
+      AND ot.provider = ai.provider
+     WHERE ai.account_id = $1
+       AND ai.provider = ANY($2::text[])
+     ORDER BY ai.last_login_at DESC NULLS LAST, ai.linked_at DESC NULLS LAST`,
+    [accountId, ['steam', 'twitch', 'kick']]
+  );
+  const identities = new Map();
+  for (const row of result.rows) {
+    const provider = String(row.provider || '').toLowerCase();
+    if (!CHAT_EMOTE_PROVIDERS.has(provider) || identities.has(provider)) continue;
+    identities.set(provider, {
+      provider,
+      providerUserId: String(row.provider_user_id || ''),
+      username: String(row.username || ''),
+      scopes: String(row.scopes || '')
+    });
+  }
+  return identities;
+}
+
+function twitchSubscriptionEmotePayload(item = {}) {
+  if (String(item.emote_type || '').toLowerCase() !== 'subscriptions') return null;
+  const nativeName = String(item.name || '').trim();
+  const providerEmoteId = String(item.id || '').trim();
+  const name = normalizeEmoteName(`twitch_${nativeName}`).slice(0, 40);
+  if (!nativeName || !providerEmoteId || !name) return null;
+  const format = Array.isArray(item.format) && item.format.includes('animated') ? 'animated' : 'static';
+  const iconUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(providerEmoteId)}/${format}/dark/2.0`;
+  return publicProviderChatEmotePayload({
+    name,
+    code: `:${name}:`,
+    count: 1,
+    iconUrl,
+    displayName: nativeName,
+    marketHashName: `Twitch subscription emote ${nativeName}`,
+    provider: 'twitch',
+    providerEmoteId,
+    source: 'subscription',
+    entitlement: 'subscription'
+  });
+}
+
+async function loadTwitchSubscriptionEmotes(accountId, identity, options = {}) {
+  if (!identity?.providerUserId) return [];
+  const cacheKey = `${accountId}:${identity.providerUserId}`;
+  const cached = twitchUserEmoteCache.get(cacheKey);
+  if (!options.force && cached && cached.expiresAt > Date.now()) return cached.emotes;
+  const normalizedScopes = String(identity.scopes || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+  if (normalizedScopes.length && !normalizedScopes.includes('user:read:emotes')) {
+    const err = new Error('Reconnect Twitch to approve subscription-emote access.');
+    err.code = 'TWITCH_EMOTE_SCOPE_REQUIRED';
+    throw err;
+  }
+  const accessToken = await getProviderAccessToken(accountId, 'twitch');
+  const emotes = [];
+  let cursor = '';
+  for (let page = 0; page < 10; page += 1) {
+    const url = new URL('https://api.twitch.tv/helix/chat/emotes/user');
+    url.searchParams.set('user_id', identity.providerUserId);
+    if (cursor) url.searchParams.set('after', cursor);
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Client-Id': TWITCH_CLIENT_ID,
+        Accept: 'application/json'
+      },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const err = new Error(response.status === 401
+        ? 'Reconnect Twitch to approve subscription-emote access.'
+        : `Twitch emotes returned HTTP ${response.status}`);
+      err.code = response.status === 401 ? 'TWITCH_EMOTE_SCOPE_REQUIRED' : 'TWITCH_EMOTE_FETCH_FAILED';
+      throw err;
+    }
+    for (const item of Array.isArray(payload.data) ? payload.data : []) {
+      const emote = twitchSubscriptionEmotePayload(item);
+      if (emote) emotes.push(emote);
+    }
+    cursor = String(payload.pagination?.cursor || '');
+    if (!cursor || emotes.length >= CHAT_EMOTE_LIMIT) break;
+  }
+  const merged = mergeChatEmotes(emotes).slice(0, CHAT_EMOTE_LIMIT);
+  twitchUserEmoteCache.set(cacheKey, { emotes: merged, expiresAt: Date.now() + CHAT_PROVIDER_EMOTE_CACHE_MS });
+  return merged;
+}
+
+async function loadAvailableChatEmotes(accountId, client = pool, options = {}) {
+  const identities = await loadChatProviderIdentities(accountId, client);
+  const steamInventoryId = await getLinkedSteamId(accountId, client).catch(() => null);
+  const steamLinked = isValidSteamId(steamInventoryId);
+  const steamOwned = steamLinked ? await loadChatEmoteRows(accountId, client).catch(() => []) : [];
+  const steamEmotes = steamLinked ? mergeChatEmotes(steamConnectionChatEmotes(), steamOwned) : [];
+  const twitchIdentity = identities.get('twitch');
+  let twitchEmotes = [];
+  let twitch = { state: twitchIdentity ? 'ready' : 'needs_link', ownedCount: 0, availableCount: 0, error: null };
+  if (twitchIdentity) {
+    try {
+      twitchEmotes = await loadTwitchSubscriptionEmotes(accountId, twitchIdentity, { force: options.forceTwitch === true });
+      twitch = { state: 'ready', ownedCount: twitchEmotes.length, availableCount: twitchEmotes.length, error: null };
+    } catch (err) {
+      twitch = {
+        state: err.code === 'TWITCH_EMOTE_SCOPE_REQUIRED' ? 'needs_reconnect' : 'degraded',
+        ownedCount: 0,
+        availableCount: 0,
+        error: err.message || 'Twitch subscription emotes are unavailable.'
+      };
+    }
+  }
+  const kickLinked = identities.has('kick');
+  const kick = kickLinked
+    ? {
+        state: 'api_unavailable',
+        ownedCount: 0,
+        availableCount: 0,
+        error: 'Kick does not expose viewer subscription emotes through its public API yet.'
+      }
+    : { state: 'needs_link', ownedCount: 0, availableCount: 0, error: null };
+  return {
+    emotes: mergeChatEmotes(steamEmotes, twitchEmotes),
+    steamInventoryId: steamLinked ? steamInventoryId : null,
+    steamLinked,
+    steamOwnedCount: steamOwned.length,
+    steamAvailableCount: steamEmotes.length,
+    twitch,
+    kick
+  };
 }
 
 function chasterDateValue(lock, keys) {
@@ -10901,6 +11396,11 @@ app.put('/api/me/api-connections/:provider', requireUser, async (req, res) => {
       syncStatus = 'verified';
       lastVerifiedAt = new Date();
     }
+    if (config.verify === 'openweather') {
+      metadata = await verifyOpenWeatherLocation(settings.location);
+      syncStatus = 'verified';
+      lastVerifiedAt = new Date();
+    }
 
     const result = await pool.query(
       `INSERT INTO external_api_connections (
@@ -10938,10 +11438,12 @@ app.put('/api/me/api-connections/:provider', requireUser, async (req, res) => {
     res.json({ connection: publicExternalConnectionRow(result.rows[0]) });
   } catch (err) {
     console.error(`${provider} API connection save failed:`, err.message);
-    const message = config.verify === 'monkeytype'
-      ? `Monkeytype rejected that ApeKey: ${String(err.message || 'verification failed').slice(0, 180)}`
+    const verificationLabels = { monkeytype: 'Monkeytype', openweather: 'Weather' };
+    const verificationLabel = verificationLabels[config.verify];
+    const message = verificationLabel
+      ? `${verificationLabel} could not verify that setting: ${String(err.message || 'verification failed').slice(0, 180)}`
       : 'Could not save API connection';
-    res.status(config.verify === 'monkeytype' ? 400 : 500).json({ error: message });
+    res.status(verificationLabel ? 400 : 500).json({ error: message });
   }
 });
 
@@ -10956,15 +11458,21 @@ app.post('/api/me/api-connections/:provider/refresh', requireUser, async (req, r
 
   try {
     const existing = await pool.query(
-      `SELECT credential_cipher
+      `SELECT credential_cipher, settings
        FROM external_api_connections
        WHERE account_id = $1 AND provider = $2`,
       [req.steamId, provider]
     );
     if (!existing.rows.length) return res.status(404).json({ error: `${config.label} is not connected` });
-    const credential = decryptOAuthToken(existing.rows[0].credential_cipher);
-    if (!credential) return res.status(400).json({ error: `${config.credentialLabel || 'Credential'} is missing` });
-    const metadata = provider === 'monkeytype' ? await verifyMonkeytypeApeKey(credential) : {};
+    const connection = existing.rows[0];
+    const credential = decryptOAuthToken(connection.credential_cipher);
+    let metadata = {};
+    if (config.verify === 'monkeytype') {
+      if (!credential) return res.status(400).json({ error: `${config.credentialLabel || 'Credential'} is missing` });
+      metadata = await verifyMonkeytypeApeKey(credential);
+    } else if (config.verify === 'openweather') {
+      metadata = await verifyOpenWeatherLocation(connection.settings?.location);
+    }
     const result = await pool.query(
       `UPDATE external_api_connections
        SET metadata = $3::jsonb, sync_status = 'verified', last_verified_at = NOW(),
@@ -11939,6 +12447,7 @@ app.patch('/api/me/identity-display', requireUser, async (req, res) => {
   const provider = normalizeProvider(req.body.provider);
   const providerUserId = String(req.body.providerUserId || '').trim();
   if (!provider || !providerUserId) return res.status(400).json({ error: 'Invalid linked account' });
+  if (provider === 'google') return res.status(400).json({ error: 'Google sign-in is private; choose a Google service below it instead' });
   if (ADULT_AUTH_PROVIDER_NAMES.has(provider) && !(await requestHasAdultAccess(req, req.steamId, pool, req.token))) {
     return res.status(403).json({ error: 'Fresh 18+ session verification is required for this integration' });
   }
@@ -11961,9 +12470,45 @@ app.patch('/api/me/identity-display', requireUser, async (req, res) => {
   }
 });
 
+app.patch('/api/me/google-profile-display', requireUser, async (req, res) => {
+  setNoStore(res);
+  const service = String(req.body.service || '').trim().toLowerCase();
+  if (!GOOGLE_PROFILE_CONNECTION_SERVICES.includes(service)) {
+    return res.status(400).json({ error: 'Invalid Google profile service' });
+  }
+  const display = req.body.display !== false;
+  try {
+    const result = await pool.query(
+      `UPDATE auth_identities
+       SET metadata = jsonb_set(
+         COALESCE(metadata, '{}'::jsonb),
+         ARRAY['profileConnections'::text, $1::text, 'displayOnProfile'::text],
+         to_jsonb($2::boolean),
+         true
+       ),
+       display_on_profile = false
+       WHERE account_id = $3
+         AND provider = 'google'
+         AND metadata #>> ARRAY['profileConnections'::text, $1::text, 'available'::text] = 'true'
+       RETURNING metadata`,
+      [service, display, req.steamId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Google profile is not available on this account' });
+    clearPublicProfileCache(req.steamId);
+    invalidatePublicEconomyCache();
+    res.json({
+      success: true,
+      profileConnections: normalizeGoogleProfileConnections(result.rows[0].metadata)
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Google profile visibility update failed');
+    res.status(500).json({ error: 'Could not update Google profile visibility' });
+  }
+});
+
 app.get('/auth/steam', beginSteamOpenId);
 app.get('/auth/steam/callback', completeSteamOpenId);
-app.get('/auth/google', beginAuth('google', { scope: ['profile', 'email'] }));
+app.get('/auth/google', beginAuth('google', { scope: GOOGLE_PROFILE_SCOPES }));
 app.get('/auth/google/callback', completeAuth('google'));
 app.get('/auth/discord', beginAuth('discord'));
 app.get('/auth/discord/callback', completeAuth('discord'));
@@ -14206,6 +14751,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
              (COALESCE((us.settings->>'publicInventory')::boolean, true)
                AND COALESCE((us.settings->>'showBackpack')::boolean, true)) AS public_inventory,
              COALESCE((us.settings->>'publicActivity')::boolean, true) AS public_activity,
+             us.settings->>'profileWebsite' AS profile_website,
+             us.settings->>'profileGuns' AS profile_guns,
              us.settings->>'profileNameColor' AS profile_name_color,
              us.settings->>'profileNameFont' AS profile_name_font,
              ROUND(
@@ -14332,6 +14879,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
                true AS show_bets,
                true AS public_inventory,
                true AS public_activity,
+               ''::text AS profile_website,
+               ''::text AS profile_guns,
                ''::text AS profile_name_color,
                ''::text AS profile_name_font,
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
@@ -14371,6 +14920,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
         username: row.username || 'Anonymous',
         profile_username: row.vanity_slug || row.login_username || row.username || 'Anonymous',
         vanity_url: row.vanity_slug || '',
+        profile_website: sanitizeProfileUrl(row.profile_website),
+        profile_guns: sanitizeGunsLolUrl(row.profile_guns),
         profile_name_color: sanitizeProfileNameColor(row.profile_name_color),
         profile_name_font: sanitizeProfileNameFont(row.profile_name_font),
         avatar: row.avatar || null,
@@ -14612,7 +15163,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       optionalRows('stats', `
         SELECT
           COALESCE((SELECT SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS lifetime_credits,
-          COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_win' THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
+          COALESCE((SELECT SUM(CASE WHEN reason IN ('pachinko_win', 'pachinko_loss') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
             - COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_profit,
           COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_wagered,
           COALESCE((SELECT SUM(CASE WHEN reason IN ('mines_win', 'crash_win', 'roulette_win', 'pachinko_win', 'pool_win') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS arcade_winnings,
@@ -14665,9 +15216,11 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         pool_9_wins: 0
       }]),
       optionalRows('identities', `
-        SELECT provider, provider_user_id, username, avatar, display_on_profile, linked_at, last_login_at
+        SELECT provider, provider_user_id, username, avatar, display_on_profile, metadata, linked_at, last_login_at
         FROM auth_identities
-        WHERE account_id = $1 AND display_on_profile = true AND provider <> 'local'
+        WHERE account_id = $1
+          AND provider <> 'local'
+          AND (display_on_profile = true OR provider = 'google')
         ORDER BY provider = 'steam' DESC, provider ASC, last_login_at DESC
       `, [steamId]),
       optionalRows('settings', `
@@ -14743,7 +15296,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
 
     let identityPayloads = identityRows
       .filter(row => includeAdultConnections || !ADULT_AUTH_PROVIDER_NAMES.has(row.provider))
-      .map(publicIdentityPayload);
+      .flatMap(publicIdentityPayloads);
     if (includeAdultConnections) {
       const adultByAccount = await loadPublicAdultConnectionsByAccountIds([steamId]);
       identityPayloads = identityPayloads.concat(adultByAccount.get(steamId) || []);
@@ -15131,18 +15684,8 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
-    const steamInventoryId = await getLinkedSteamId(req.steamId);
-    if (!isValidSteamId(steamInventoryId)) {
-      return res.json({
-        emotes: defaultChatEmotes(),
-        needsSteam: true,
-        error: 'Link Steam, then sign in with Steam to import inventory emotes.',
-        emoteProviders: chatEmoteProviderSummary({ steamLinked: false })
-      });
-    }
-
-    const [emotes, syncResult] = await Promise.all([
-      loadChatEmoteRows(req.steamId),
+    const [available, syncResult] = await Promise.all([
+      loadAvailableChatEmotes(req.steamId),
       pool.query(
         `SELECT b1_sync_status, b1_last_synced
          FROM players
@@ -15153,35 +15696,40 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
     ]);
     const syncStatus = syncResult.rows[0]?.b1_sync_status || 'pending';
     const lastSyncedAt = syncResult.rows[0]?.b1_last_synced || null;
-    const ownedCount = emotes.filter(emote => emote.default !== true).length;
+    const steamSyncError = available.steamLinked && syncStatus === 'error'
+      ? 'Steam inventory refresh failed. Make the Steam inventory public, then sign out and back in with Steam.'
+      : '';
+    const ownedCount = available.steamOwnedCount + available.twitch.ownedCount + available.kick.ownedCount;
     res.json({
-      emotes: mergeChatEmotes(defaultChatEmotes(), emotes),
-      steamId: steamInventoryId,
+      emotes: available.emotes,
+      steamId: available.steamInventoryId,
       cached: true,
       ownedCount,
+      availableCount: available.emotes.length,
       syncStatus,
       lastSyncedAt,
-      syncError: syncStatus === 'error'
-        ? 'Steam inventory refresh failed. Make the Steam inventory public, then sign out and back in with Steam.'
-        : null,
+      needsSteam: !available.steamLinked,
+      syncError: steamSyncError || null,
       emoteProviders: chatEmoteProviderSummary({
-        steamLinked: true,
-        ownedCount,
-        syncError: syncStatus === 'error' ? 'Steam sign-in refresh failed.' : ''
+        steamLinked: available.steamLinked,
+        steamOwnedCount: available.steamOwnedCount,
+        steamAvailableCount: available.steamAvailableCount,
+        syncError: steamSyncError,
+        twitch: available.twitch,
+        kick: available.kick
       })
     });
   } catch (err) {
-    const emotes = await loadChatEmoteRows(req.steamId).catch(() => []);
-    const ownedCount = emotes.filter(emote => emote.default !== true).length;
+    console.error('Chat emote entitlement load failed:', err.message || err);
     res.json({
-      emotes: mergeChatEmotes(defaultChatEmotes(), emotes),
+      emotes: [],
       cached: true,
-      ownedCount,
-      error: err.message || 'Steam inventory unavailable',
+      ownedCount: 0,
+      availableCount: 0,
+      error: err.message || 'Connected emotes are unavailable',
       emoteProviders: chatEmoteProviderSummary({
-        steamLinked: true,
-        ownedCount,
-        syncError: err.message || 'Steam inventory unavailable'
+        steamLinked: false,
+        syncError: err.message || 'Connected emotes are unavailable'
       })
     });
   }
@@ -15373,7 +15921,8 @@ app.post('/api/game/deduct-coins', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    ensureBalanceReserve(currentBalance, amount);
+    if (gameBet) ensureWagerAllowed(currentBalance, amount);
+    else ensureBalanceReserve(currentBalance, amount);
     const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
@@ -15397,7 +15946,7 @@ app.post('/api/game/deduct-coins', requireUser, async (req, res) => {
     });
   } catch (err) {
     await client.query('ROLLBACK');
-    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    if (/Insufficient balance|Balance cannot|balance is negative/.test(err.message)) return res.status(400).json({ error: err.message });
     logEndpointError(req, err, 'Coin deduction failed');
     res.status(500).json({ error: 'Failed to deduct coins' });
   } finally {
@@ -15731,8 +16280,8 @@ app.post('/api/game/crash/bet', requireUser, async (req, res) => {
     });
     res.json({ ...liveCrashSnapshot(req.steamId), new_balance: newBalance });
   } catch (err) {
-    if (!/Insufficient balance|Balance cannot/.test(err.message)) logEndpointError(req, err, 'Crash bet failed');
-    res.status(/Insufficient balance|Balance cannot/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not place Crash bet' });
+    if (!/Insufficient balance|Balance cannot|balance is negative/.test(err.message)) logEndpointError(req, err, 'Crash bet failed');
+    res.status(/Insufficient balance|Balance cannot|balance is negative/.test(err.message) ? 400 : 500).json({ error: err.message || 'Could not place Crash bet' });
   }
 });
 
@@ -15860,6 +16409,59 @@ function typingRaceConfigKey(config = {}) {
   ]);
 }
 
+const TYPING_RACE_BOT_NAMES = ['Martha', 'Pip', 'Juno', 'Nova', 'Byte', 'Rook', 'Mika', 'Dash'];
+
+function makeTypingRaceBot(lobby, botIndex) {
+  const digest = crypto.createHash('sha256').update(`typing-bot:${lobby.id}:${botIndex}`).digest();
+  const targetWpm = 46 + (digest.readUInt16BE(0) % 67);
+  const targetAccuracy = Number((91.5 + (digest.readUInt16BE(2) % 76) / 10).toFixed(1));
+  const targetDurationMs = lobby.config.mode === 'time'
+    ? Number(lobby.config.length) * 1000
+    : Math.max(8000, Math.round(((Math.max(20, lobby.text.length) / 5) / targetWpm) * 60000));
+  return {
+    accountId: `bot:${lobby.code}:${botIndex}`,
+    username: TYPING_RACE_BOT_NAMES[botIndex % TYPING_RACE_BOT_NAMES.length],
+    ballItemId: 'clash',
+    trailItemId: 'none',
+    progress: 0,
+    wpm: 0,
+    accuracy: targetAccuracy,
+    status: 'ready',
+    joinedAt: Date.now() + botIndex,
+    finishedAt: null,
+    isBot: true,
+    targetWpm,
+    targetAccuracy,
+    targetDurationMs
+  };
+}
+
+function fillTypingRaceBots(lobby, fieldSize = TYPING_RACE_BOT_FIELD_SIZE) {
+  if (!lobby?.allowBots || lobby.status !== 'waiting') return lobby;
+  const targetSize = Math.max(1, Math.min(TYPING_RACE_MAX_PLAYERS, Number(fieldSize) || TYPING_RACE_BOT_FIELD_SIZE));
+  let botIndex = 0;
+  while (lobby.participants.size < targetSize) {
+    let bot = makeTypingRaceBot(lobby, botIndex++);
+    while (lobby.participants.has(bot.accountId)) bot = makeTypingRaceBot(lobby, botIndex++);
+    lobby.participants.set(bot.accountId, bot);
+  }
+  return lobby;
+}
+
+function updateTypingRaceBots(lobby, now) {
+  if (!lobby?.startsAt || now < lobby.startsAt) return;
+  const elapsed = Math.max(0, now - lobby.startsAt);
+  for (const participant of lobby.participants.values()) {
+    if (!participant.isBot || participant.status === 'left' || participant.status === 'finished') continue;
+    const duration = Math.max(1000, Number(participant.targetDurationMs) || 30000);
+    participant.progress = Math.max(0, Math.min(1, elapsed / duration));
+    participant.wpm = Number(participant.targetWpm) || 0;
+    participant.accuracy = Number(participant.targetAccuracy) || 100;
+    participant.status = participant.progress >= 1 ? 'finished' : 'racing';
+    if (participant.status === 'finished') participant.finishedAt = lobby.startsAt + duration;
+  }
+}
+
 function refreshTypingRace(lobby, now = Date.now()) {
   if (!lobby) return null;
   if (lobby.status === 'countdown' && now >= lobby.startsAt) {
@@ -15868,6 +16470,7 @@ function refreshTypingRace(lobby, now = Date.now()) {
       if (participant.status !== 'finished' && participant.status !== 'left') participant.status = 'racing';
     }
   }
+  if (lobby.status === 'running') updateTypingRaceBots(lobby, now);
   if (lobby.status === 'running') {
     const active = Array.from(lobby.participants.values()).filter(participant => participant.status !== 'left');
     if ((active.length && active.every(participant => participant.status === 'finished'))
@@ -15925,6 +16528,7 @@ async function joinTypingRace(lobby, accountId) {
 
 function startTypingRace(lobby) {
   if (lobby.status !== 'waiting') return lobby;
+  fillTypingRaceBots(lobby);
   lobby.status = 'countdown';
   lobby.startsAt = Date.now() + TYPING_RACE_START_DELAY_MS;
   for (const participant of lobby.participants.values()) participant.status = 'ready';
@@ -15953,7 +16557,8 @@ function typingRaceSnapshot(lobby, viewerId) {
       status: participant.status,
       place: index + 1,
       isSelf: participant.accountId === viewerId,
-      isHost: participant.accountId === lobby.hostAccountId
+      isHost: participant.accountId === lobby.hostAccountId,
+      isBot: participant.isBot === true
     }));
   return {
     code: lobby.code,
@@ -15961,7 +16566,8 @@ function typingRaceSnapshot(lobby, viewerId) {
     status: lobby.status,
     startsAt: lobby.startsAt ? new Date(lobby.startsAt).toISOString() : null,
     createdAt: new Date(lobby.createdAt).toISOString(),
-    canStart: viewerId === lobby.hostAccountId && lobby.status === 'waiting' && participants.length >= 2,
+    canStart: viewerId === lobby.hostAccountId && lobby.status === 'waiting' && participants.length >= 1,
+    allowBots: lobby.allowBots === true,
     maxPlayers: TYPING_RACE_MAX_PLAYERS,
     settings: lobby.config,
     participants
@@ -15970,17 +16576,22 @@ function typingRaceSnapshot(lobby, viewerId) {
 
 function createTypingRaceLobby(accountId, visibility, rawConfig) {
   const config = cleanTypingChallengeConfig(rawConfig || {});
+  const content = createTypingContent(config);
+  if (content.seed) config.seed = content.seed;
+  if (content.quote?.id) config.quoteId = content.quote.id;
   const code = createTypingRaceCode();
   const now = Date.now();
   const lobby = {
     id: crypto.randomUUID(),
     code,
     visibility,
+    allowBots: visibility === 'quickplay' || rawConfig?.allowBots === true,
     hostAccountId: accountId,
     status: 'waiting',
     config,
     configKey: typingRaceConfigKey(config),
-    text: createTypingPassage(config),
+    text: content.text,
+    content,
     participants: new Map(),
     createdAt: now,
     startsAt: null,
@@ -16030,7 +16641,7 @@ app.post('/api/game/typing/races/quickplay', requireUser, async (req, res) => {
     });
     if (!lobby) lobby = createTypingRaceLobby(req.steamId, 'quickplay', config);
     await joinTypingRace(lobby, req.steamId);
-    if (lobby.participants.size >= 2) startTypingRace(lobby);
+    startTypingRace(lobby);
     res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
   } catch (err) {
     logEndpointError(req, err, 'Typing quickplay matchmaking failed');
@@ -16058,7 +16669,6 @@ app.post('/api/game/typing/races/:code/start', requireUser, (req, res) => {
   const lobby = getTypingRace(req.params.code);
   if (!lobby || !lobby.participants.has(req.steamId)) return res.status(404).json({ error: 'Typing lobby not found' });
   if (lobby.hostAccountId !== req.steamId) return res.status(403).json({ error: 'Only the lobby host can start the race' });
-  if (lobby.participants.size < 2) return res.status(400).json({ error: 'At least two racers are required' });
   startTypingRace(lobby);
   res.json({ success: true, race: typingRaceSnapshot(lobby, req.steamId) });
 });
@@ -16100,6 +16710,84 @@ const typingRaceCleanupTimer = setInterval(() => {
 }, 60 * 1000);
 typingRaceCleanupTimer.unref?.();
 
+function typingPlacementLabel(place) {
+  const value = Math.max(1, Math.floor(Number(place) || 1));
+  const tens = value % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[value % 10] || 'th');
+  return `${value}${suffix} place`;
+}
+
+function typingRaceResultContext(challenge, result) {
+  if (!challenge?.raceCode) return null;
+  const lobby = getTypingRace(challenge.raceCode);
+  const participant = lobby?.participants.get(challenge.steamId);
+  if (!lobby || !participant) return null;
+  const entrants = Array.from(lobby.participants.values()).filter(entry => entry.status !== 'left');
+  const startsAt = Number(lobby.startsAt) || Number(challenge.issuedAt) || Date.now();
+  const ranked = entrants.map(entry => {
+    const isSelf = entry.accountId === challenge.steamId;
+    const durationMs = isSelf
+      ? result.durationMs
+      : entry.isBot
+        ? Number(entry.targetDurationMs) || Number.POSITIVE_INFINITY
+        : entry.finishedAt
+          ? Math.max(1000, Number(entry.finishedAt) - startsAt)
+          : Number.POSITIVE_INFINITY;
+    return {
+      accountId: entry.accountId,
+      durationMs,
+      wpm: isSelf ? result.wpm : Number(entry.wpm || entry.targetWpm) || 0,
+      accuracy: isSelf ? result.accuracy : Number(entry.accuracy || entry.targetAccuracy) || 0,
+      joinedAt: entry.joinedAt
+    };
+  }).sort((left, right) => lobby.config.mode === 'time'
+    ? right.wpm - left.wpm || right.accuracy - left.accuracy || left.joinedAt - right.joinedAt
+    : left.durationMs - right.durationMs || right.accuracy - left.accuracy || left.joinedAt - right.joinedAt);
+  const place = Math.max(1, ranked.findIndex(entry => entry.accountId === challenge.steamId) + 1);
+  const opponentCount = Math.max(0, entrants.length - 1);
+  const placementRewards = [28, 18, 10, 6];
+  return {
+    code: lobby.code,
+    place,
+    label: typingPlacementLabel(place),
+    opponentCount,
+    botCount: entrants.filter(entry => entry.isBot).length,
+    placementReward: result.ranked && opponentCount > 0 ? (placementRewards[place - 1] || 4) : 0
+  };
+}
+
+function typingEarningsBase(result, raceContext, runsToday = 0) {
+  const coin = value => Number((Number(value) || 0).toFixed(3));
+  if (!result.ranked) {
+    return {
+      baseReward: 0,
+      items: [{ key: 'ranked', label: 'Ranked completion', detail: 'Finish with 85% accuracy', amount: 0 }]
+    };
+  }
+  const durationMinutes = Math.max(0, result.durationMs / 60000);
+  const items = [
+    { key: 'completion', label: 'Ranked completion', detail: 'Run completed', amount: 12 },
+    { key: 'speed', label: 'Typing speed', detail: `${Math.round(result.wpm)} WPM`, amount: coin(Math.min(72, result.wpm * durationMinutes * 0.8)) },
+    { key: 'accuracy', label: 'Accuracy', detail: `${result.accuracy.toFixed(1)}%`, amount: coin(Math.max(0, Math.min(27, (result.accuracy - 85) * 1.8))) },
+    { key: 'consistency', label: 'Consistency', detail: `${result.consistency.toFixed(1)}%`, amount: coin(Math.max(0, Math.min(12, (result.consistency - 45) * 0.22))) },
+    { key: 'session', label: 'Session races', detail: `Race ${Math.max(1, Number(runsToday) + 1)}`, amount: coin(Math.min(12, (Number(runsToday) + 1) * 2)) }
+  ];
+  if (raceContext?.opponentCount > 0) {
+    items.push({
+      key: 'placement',
+      label: raceContext.label,
+      detail: `${raceContext.opponentCount} opponent${raceContext.opponentCount === 1 ? '' : 's'}`,
+      amount: coin(raceContext.placementReward)
+    });
+  }
+  const rawReward = coin(items.reduce((total, item) => total + item.amount, 0));
+  const baseReward = normalizeCoinAmount(Math.min(rawReward, TYPING_MAX_RESULT_REWARD), 0, TYPING_MAX_RESULT_REWARD);
+  if (rawReward > baseReward) {
+    items.push({ key: 'result_cap', label: 'Per-race cap', detail: `${TYPING_MAX_RESULT_REWARD} maximum`, amount: coin(baseReward - rawReward) });
+  }
+  return { baseReward, items };
+}
+
 app.post('/api/game/typing/start', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`typing:start:${req.steamId}`, 60 * 1000, 12)) {
@@ -16115,13 +16803,19 @@ app.post('/api/game/typing/start', requireUser, async (req, res) => {
       return res.status(409).json({ error: 'The typing race has not started yet' });
     }
     const config = race ? race.config : cleanTypingChallengeConfig(req.body || {});
+    const content = race
+      ? (race.content || { text: race.text, quote: null, seed: config.seed || '' })
+      : createTypingContent(config, { excludeQuoteId: req.body?.excludeQuoteId });
     const issuedAt = Date.now();
     const challenge = {
       v: 1,
       id: crypto.randomUUID(),
       steamId: req.steamId,
       ...config,
-      text: race ? race.text : createTypingPassage(config),
+      text: content.text,
+      seed: content.seed || '',
+      quoteId: content.quote?.id || '',
+      quote: content.quote || null,
       ...(race ? { raceCode: race.code, raceId: race.id } : {}),
       issuedAt,
       expiresAt: issuedAt + TYPING_CHALLENGE_TTL_MS
@@ -16136,6 +16830,9 @@ app.post('/api/game/typing/start', requireUser, async (req, res) => {
         length: challenge.length,
         punctuation: challenge.punctuation,
         numbers: challenge.numbers,
+        seed: challenge.seed || null,
+        quoteId: challenge.quoteId || null,
+        quote: challenge.quote || null,
         text: challenge.text,
         issuedAt: new Date(challenge.issuedAt).toISOString(),
         expiresAt: new Date(challenge.expiresAt).toISOString(),
@@ -16232,6 +16929,7 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
   } catch (err) {
     return res.status(err.statusCode || 400).json({ error: err.message || 'Typing result was invalid' });
   }
+  const raceContext = typingRaceResultContext(challenge, result);
 
   const client = await pool.connect();
   try {
@@ -16243,26 +16941,42 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
     if (!player.rows.length) throw new Error('Player not found');
 
     const earnedTodayResult = await client.query(
-      `SELECT COALESCE(SUM(reward), 0)::numeric AS total
+      `SELECT COALESCE(SUM(reward), 0)::numeric AS total,
+              COUNT(*) FILTER (WHERE ranked = true)::integer AS runs
        FROM arcade_typing_results
        WHERE steam_id = $1 AND created_at >= CURRENT_DATE`,
       [req.steamId]
     );
     const earnedToday = normalizeCoinAmount(earnedTodayResult.rows[0]?.total, 0, TYPING_DAILY_CREDIT_CAP);
+    const runsToday = Math.max(0, Number(earnedTodayResult.rows[0]?.runs) || 0);
     const dailyRemainingBefore = normalizeCoinAmount(TYPING_DAILY_CREDIT_CAP - earnedToday, 0, TYPING_DAILY_CREDIT_CAP);
-    const baseReward = result.ranked
-      ? normalizeCoinAmount(
-          Math.min(
-            TYPING_MAX_RESULT_REWARD,
-            result.wpm * (result.accuracy / 100) * (result.durationMs / 60000) / 10
-          ),
-          0,
-          TYPING_MAX_RESULT_REWARD
-        )
-      : 0;
+    const earningsBase = typingEarningsBase(result, raceContext, runsToday);
+    const baseReward = earningsBase.baseReward;
     const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
-    const boostedReward = applyB1BonusAmount(baseReward, b1Bonus);
+    const boostedReward = normalizeCoinAmount(
+      Math.min(TYPING_MAX_RESULT_REWARD, applyB1BonusAmount(baseReward, b1Bonus)),
+      0,
+      TYPING_MAX_RESULT_REWARD
+    );
     const reward = normalizeCoinAmount(Math.min(boostedReward, dailyRemainingBefore), 0, TYPING_MAX_RESULT_REWARD);
+    const earningsItems = [...earningsBase.items];
+    const accountBonusReward = Number((boostedReward - baseReward).toFixed(3));
+    if (accountBonusReward > 0) {
+      earningsItems.push({
+        key: 'account_bonus',
+        label: 'Account bonus',
+        detail: `+${Number(b1Bonus.totalBonusPercent || 0).toFixed(2)}%`,
+        amount: accountBonusReward
+      });
+    }
+    if (reward < boostedReward) {
+      earningsItems.push({
+        key: 'daily_cap',
+        label: 'Daily cap',
+        detail: `${TYPING_DAILY_CREDIT_CAP} per day`,
+        amount: Number((reward - boostedReward).toFixed(3))
+      });
+    }
 
     await client.query(
       `INSERT INTO arcade_typing_results (
@@ -16295,7 +17009,7 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
 
     let newBalance = Number(player.rows[0].balance) || 0;
     if (reward > 0) {
-      newBalance = normalizeCoinAmount(newBalance + reward, 0);
+      newBalance = normalizeCoinAmount(newBalance + reward, -1000000, 1000000);
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
       await client.query(
         'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
@@ -16343,6 +17057,13 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
       personalBest: Number(personalBestResult.rows[0]?.best_wpm) || 0,
       dailyRemaining: normalizeCoinAmount(dailyRemainingBefore - reward, 0, TYPING_DAILY_CREDIT_CAP),
       dailyCap: TYPING_DAILY_CREDIT_CAP,
+      race: raceContext,
+      earnings: {
+        items: earningsItems,
+        baseReward,
+        accountBonus: Math.max(0, accountBonusReward),
+        total: reward
+      },
       ...coinGainBonusFields(b1Bonus)
     });
   } catch (err) {
@@ -17751,10 +18472,10 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await consumeInventoryItem(client, req.steamId, itemId, 'active', instanceId);
       const result = buildScratcherResult(item);
       const player = await ensurePlayer(client, req.steamId);
-      let newBalance = normalizeCoinAmount(Number(player.balance) || 0, 0);
+      let newBalance = normalizeCoinAmount(Number(player.balance) || 0, -1000000, 1000000);
       let grantedItems = [];
       if (result.prize.type === 'coins') {
-        newBalance = normalizeCoinAmount(newBalance + Number(result.prize.amount || 0), 0);
+        newBalance = normalizeCoinAmount(newBalance + Number(result.prize.amount || 0), -1000000, 1000000);
         await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
         await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, result.prize.amount, `scratcher:${itemId}`]);
       } else if (result.prize.type === 'item') {
@@ -18300,11 +19021,11 @@ const PACHINKO_HEIGHT = 300;
 const PACHINKO_BALL_RADIUS = 10;
 const PACHINKO_SLOT_COUNT = 10;
 const PACHINKO_PIN_ROWS = 9;
-const PACHINKO_PIN_SPACING = 38;
-const PACHINKO_PIN_TOP = 34;
-const PACHINKO_PIN_ROW_GAP = 25;
 const PACHINKO_SLOT_LEFT = 10;
 const PACHINKO_SLOT_RIGHT = 10;
+const PACHINKO_PIN_SPACING = (PACHINKO_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;
+const PACHINKO_PIN_TOP = 34;
+const PACHINKO_PIN_ROW_GAP = 25;
 const PACHINKO_BOARD_CYCLE_MS = 45000;
 const PACHINKO_BOARD_MOVE_MS = 8500;
 const PACHINKO_SLOT_MIN_MULTIPLIER = -6.5;
@@ -18380,7 +19101,10 @@ async function validateOwnedCosmetic(steamId, itemId, slot) {
 function makePachinkoPins() {
   const pins = [];
   for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
-    const count = 3 + row;
+    // Ten payout slots need nine bottom divider pegs. Each earlier row adds
+    // one peg, producing a centered 1..9 triangle whose lowest row lands
+    // exactly on the nine internal slot boundaries.
+    const count = 1 + row;
     const startX = (PACHINKO_WIDTH - (count - 1) * PACHINKO_PIN_SPACING) / 2;
     for (let col = 0; col < count; col++) {
       pins.push({
@@ -18489,9 +19213,8 @@ function pachinkoBoardState(now = Date.now()) {
 
 function pachinkoSlotMetrics(now = Date.now()) {
   const slotWidth = (PACHINKO_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;
-  const board = pachinkoBoardState(now);
   return {
-    left: PACHINKO_SLOT_LEFT + board.offset,
+    left: PACHINKO_SLOT_LEFT,
     width: slotWidth
   };
 }
@@ -18588,10 +19311,9 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    const maxLoss = Math.max(0, currentBalance - ECONOMY_MIN_AMOUNT);
-    const balanceDelta = boostedScore < 0 ? Math.max(-maxLoss, boostedScore) : boostedScore;
+    const balanceDelta = boostedScore;
     const rawNewBalance = currentBalance + balanceDelta;
-    const newBalance = normalizeCoinAmount(balanceDelta < 0 ? Math.max(ECONOMY_MIN_AMOUNT, rawNewBalance) : rawNewBalance, 0, 1000000);
+    const newBalance = normalizeCoinAmount(rawNewBalance, -1000000, 1000000);
     if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
@@ -18657,7 +19379,7 @@ async function deductPachinkoBet(steamId, amount, drops = 1) {
     if (!lock.rows[0]?.locked) throw new Error('Balance update already in progress');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    ensureBalanceReserve(currentBalance, totalAmount);
+    ensureWagerAllowed(currentBalance, totalAmount);
     const newBalance = currentBalance - totalAmount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -totalAmount, 'pachinko_bet']);
@@ -18700,7 +19422,7 @@ async function debitPlayerBalance(steamId, amount, reason) {
     if (!lock.rows[0]?.locked) throw new Error('Balance update already in progress');
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
-    ensureBalanceReserve(currentBalance, amount);
+    ensureWagerAllowed(currentBalance, amount);
     const newBalance = currentBalance - amount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -amount, reason]);
@@ -18806,7 +19528,7 @@ async function placeRouletteBet(ws, data) {
     newBalance = await debitPlayerBalance(ws.steamId, amount, 'roulette_bet');
     await incrementSeasonStats(pool, ws.steamId, { roulette_bets: 1, roulette_wagered: amount });
   } catch (err) {
-    return ws.send(JSON.stringify({ type: 'roulette_error', error: /Insufficient balance|Balance cannot/.test(err.message) ? err.message : 'Could not place roulette bet.' }));
+    return ws.send(JSON.stringify({ type: 'roulette_error', error: /Insufficient balance|Balance cannot|balance is negative/.test(err.message) ? err.message : 'Could not place roulette bet.' }));
   }
   rouletteState.bets.push({
     steamId: ws.steamId,
@@ -18868,7 +19590,7 @@ async function createPachinkoBall(ws, data) {
   try {
     newBalance = await deductPachinkoBet(ws.steamId, totalBet, count);
   } catch (err) {
-    sendError(/Insufficient balance|Balance cannot|Bet /.test(err.message) ? err.message : 'Could not place bet');
+    sendError(/Insufficient balance|Balance cannot|balance is negative|Bet /.test(err.message) ? err.message : 'Could not place bet');
     return;
   }
 
@@ -18887,6 +19609,7 @@ async function createPachinkoBall(ws, data) {
       bet,
       totalBet,
       winnings: 0,
+      itemRewards: [],
       settled: 0,
       social,
       createdAt: Date.now()
@@ -19058,6 +19781,13 @@ async function settlePachinkoAwards(awards) {
     if (feedEntry) {
       feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score ?? award.score));
       feedEntry.settled += 1;
+      if (result?.itemReward?.itemId) {
+        feedEntry.itemRewards.unshift({
+          itemId: result.itemReward.itemId,
+          kind: result.itemReward.kind || 'item'
+        });
+        if (feedEntry.itemRewards.length > 4) feedEntry.itemRewards.length = 4;
+      }
     }
     const payload = {
       type: 'pachinko_score',
@@ -20961,7 +21691,7 @@ app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async
       });
     }
     const player = await ensurePlayer(client, accountId);
-    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + amount, 0, 1000000);
+    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + amount, -1000000, 1000000);
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, amount, reason]);
     await client.query(
@@ -21449,164 +22179,7 @@ function sendCustom404(res) {
 </html>`);
 }
 
-const publicIntegrationDownloads = [
-  {
-    id: 'mmm-page-embed',
-    title: 'mmm.page Embed',
-    game: 'illicit.page',
-    summary: 'The responsive iframe shell that forwards illicit.page routes and completes OAuth without replacing the mmm.page canvas.',
-    status: 'ready',
-    format: 'html',
-    installTarget: 'mmm.page editor → Code Embed',
-    steps: [
-      'Open the published illicit.page project in mmm.page.',
-      'Replace the entire existing Code Embed with this downloaded HTML fragment.',
-      'Publish the mmm.page project, then verify ?art, ?arcade, and ?id=1.'
-    ],
-    directFile: path.join(__dirname, 'support', 'mmm-page-embed.html'),
-    downloadFileName: 'illicit-mmm-page-embed.html',
-    guideUrl: '/support/distribution',
-    requiresServerSecret: false
-  },
-  {
-    id: 'webfishing-gdweave',
-    title: 'WEBFISHING GDWeave',
-    game: 'WEBFISHING',
-    summary: 'Public client package with the reviewed bridge DLL, manifest, and optional fork configuration. Native saves remain untouched.',
-    status: 'ready',
-    format: 'zip',
-    installTarget: '<WEBFISHING>/GDWeave/mods/ResupplyLocker/',
-    steps: [
-      'Install GDWeave and its Lure dependency for WEBFISHING.',
-      'Extract the ResupplyLocker folder from this ZIP into GDWeave/mods.',
-      'Start WEBFISHING through Steam and sign in with the same Steam account used on illicit.page.'
-    ],
-    guideUrl: '/support/integrations/webfishing_lure',
-    requiresServerSecret: false,
-    files: [
-      ['support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll', 'ResupplyLocker/IllicitWebfishingBridge.dll'],
-      ['support/integrations/webfishing_lure/gdweave/manifest.json', 'ResupplyLocker/manifest.json'],
-      ['support/integrations/webfishing_lure/gdweave/config.example.json', 'ResupplyLocker/config.example.json'],
-      ['support/integrations/webfishing_lure/README.md', 'README.md']
-    ]
-  },
-  {
-    id: 'counter-strike-server-kit',
-    title: 'Counter-Strike Server Kit',
-    game: 'Counter-Strike',
-    summary: 'SourceMod, CounterStrikeSharp, and trusted Node HTTP adapters for community servers. Choose one framework and compile it server-side.',
-    status: 'developer',
-    format: 'zip',
-    installTarget: 'Your trusted Counter-Strike server plugin or bridge directory',
-    steps: [
-      'Choose SourceMod for CS:S/legacy CS:GO, CounterStrikeSharp for CS2, or the Node bridge for a custom server stack.',
-      'Compile or configure only the selected adapter.',
-      'Keep API_SECRET in server configuration and verify rewards on a private test server.'
-    ],
-    guideUrl: '/support/integrations/counter_strike',
-    requiresServerSecret: true,
-    files: [
-      ['support/integrations/counter_strike/README.md', 'README.md'],
-      ['support/integrations/counter_strike/sourcemod/scripting/illicit_economy.sp', 'sourcemod/scripting/illicit_economy.sp'],
-      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrike.cs', 'counterstrikesharp/IllicitCounterStrike.cs'],
-      ['support/integrations/counter_strike/counterstrikesharp/IllicitCounterStrikeSharp.csproj', 'counterstrikesharp/IllicitCounterStrikeSharp.csproj'],
-      ['support/integrations/counter_strike/http_bridge/illicit-counterstrike-bridge.js', 'http_bridge/illicit-counterstrike-bridge.js']
-    ]
-  },
-  {
-    id: 'fivem-redm-altv-server-kit',
-    title: 'FiveM / RedM / alt:V Kit',
-    game: 'GTA V + Red Dead Redemption 2',
-    summary: 'Server resources for FXServer and alt:V with optional ESX, QBCore, and VORP-style wallet mirroring.',
-    status: 'test',
-    format: 'zip',
-    installTarget: 'Server resources/illicit_economy/',
-    steps: [
-      'Extract the adapter matching FXServer or alt:V into the server resources directory.',
-      'Set the API URL and secret in server configuration, never in client files.',
-      'Enable illicit_economy and test add, deduct, and sync events with a private account.'
-    ],
-    guideUrl: '/support/integrations/fivem_redm_altv',
-    requiresServerSecret: true,
-    files: [
-      ['support/integrations/fivem_redm_altv/README.md', 'README.md'],
-      ['support/integrations/fivem_redm_altv/fxserver/fxmanifest.lua', 'fxserver/illicit_economy/fxmanifest.lua'],
-      ['support/integrations/fivem_redm_altv/fxserver/server.lua', 'fxserver/illicit_economy/server.lua'],
-      ['support/integrations/fivem_redm_altv/altv/resource.toml', 'altv/illicit_economy/resource.toml'],
-      ['support/integrations/fivem_redm_altv/altv/server.js', 'altv/illicit_economy/server.js']
-    ]
-  },
-  {
-    id: 'project-zomboid-server-kit',
-    title: 'Project Zomboid Server Kit',
-    game: 'Project Zomboid',
-    summary: 'Workshop-shaped Lua server mod for survival milestones, rare loot, factions, challenges, and wallet reads.',
-    status: 'test',
-    format: 'zip',
-    installTarget: '<server>/Zomboid/mods/IllicitEconomy/',
-    steps: [
-      'Extract IllicitEconomy into the server Zomboid/mods directory.',
-      'Set the API URL and secret inside trusted server configuration.',
-      'Enable the mod and wire its helpers to the server events you intend to reward.'
-    ],
-    guideUrl: '/support/integrations/project_zomboid',
-    requiresServerSecret: true,
-    files: [
-      ['support/integrations/project_zomboid/README.md', 'README.md'],
-      ['support/integrations/project_zomboid/mod.info', 'IllicitEconomy/mod.info'],
-      ['support/integrations/project_zomboid/workshop.txt', 'workshop.txt'],
-      ['support/integrations/project_zomboid/media/lua/server/IllicitZomboid.lua', 'IllicitEconomy/media/lua/server/IllicitZomboid.lua']
-    ]
-  },
-  {
-    id: 'minecraft-server-kit',
-    title: 'Minecraft Server Kit',
-    game: 'Minecraft',
-    summary: 'Paper/Vault source project plus Fabric/Forge and Bedrock server-side helpers. Compilation is required before installation.',
-    status: 'developer',
-    format: 'zip',
-    installTarget: 'Your Paper plugins or trusted server-mod project',
-    steps: [
-      'Choose Paper/Vault, Fabric/Forge, or the Bedrock proxy helper.',
-      'Build the selected server-side adapter with your target server API versions.',
-      'Store API_SECRET only in server configuration and test wallet mirroring before enabling rewards.'
-    ],
-    guideUrl: '/support/integrations/minecraft',
-    requiresServerSecret: true,
-    files: [
-      ['support/integrations/minecraft/README.md', 'README.md'],
-      ['support/integrations/minecraft/paper/pom.xml', 'paper/pom.xml'],
-      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java', 'paper/src/main/java/page/illicit/minecraft/IllicitApiClient.java'],
-      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java', 'paper/src/main/java/page/illicit/minecraft/IllicitEconomyPlugin.java'],
-      ['support/integrations/minecraft/paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java', 'paper/src/main/java/page/illicit/minecraft/IllicitVaultEconomy.java'],
-      ['support/integrations/minecraft/paper/src/main/resources/config.yml', 'paper/src/main/resources/config.yml'],
-      ['support/integrations/minecraft/paper/src/main/resources/plugin.yml', 'paper/src/main/resources/plugin.yml'],
-      ['support/integrations/minecraft/fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java', 'fabric_forge/src/main/java/page/illicit/minecraftmod/IllicitMinecraftModBridge.java'],
-      ['support/integrations/minecraft/bedrock_proxy/bridge.js', 'bedrock_proxy/bridge.js']
-    ]
-  },
-  {
-    id: 'generic-http-server-kit',
-    title: 'Generic HTTP Server Kit',
-    game: 'Any server runtime',
-    summary: 'Small Lua and Node helpers for trusted servers that can make HTTPS requests.',
-    status: 'developer',
-    format: 'zip',
-    installTarget: 'Your trusted server-side script directory',
-    steps: [
-      'Copy the Lua or Node helper into the server runtime.',
-      'Load API URL and API_SECRET from server configuration or environment variables.',
-      'Map trusted game events to normalized add, deduct, balance, and inventory calls.'
-    ],
-    guideUrl: '/support/integrations/generic_http',
-    requiresServerSecret: true,
-    files: [
-      ['support/integrations/generic_http/README.md', 'README.md'],
-      ['support/integrations/generic_http/lua/illicit_api.lua', 'lua/illicit_api.lua'],
-      ['support/integrations/generic_http/node/illicit-api-client.js', 'node/illicit-api-client.js']
-    ]
-  }
-];
+const publicIntegrationDownloads = createIntegrationDownloads(__dirname);
 
 const zipCrcTable = (() => {
   const table = new Uint32Array(256);
@@ -21701,6 +22274,9 @@ function publicIntegrationDownload(download) {
     summary: download.summary,
     status: download.status,
     format: download.format,
+    iconUrl: download.iconUrl,
+    iconLabel: download.iconLabel,
+    downloadFileName: download.downloadFileName,
     installTarget: download.installTarget,
     steps: download.steps,
     requiresServerSecret: download.requiresServerSecret,
@@ -21715,12 +22291,12 @@ app.get('/api/integrations/downloads', (req, res) => {
   res.json({
     packages: publicIntegrationDownloads.map(publicIntegrationDownload),
     distributionGuide: '/support/distribution',
-    note: 'Packages are assembled from the exact files deployed with this server.'
+    note: 'Each ResupplyLocker package is assembled from the deployed source for one target runtime only.'
   });
 });
 
-app.get('/downloads/illicit-mmm-page-embed.html', (req, res) => {
-  const download = publicIntegrationDownloads.find(entry => entry.id === 'mmm-page-embed');
+app.get(['/downloads/ResupplyLocker-mmm-page.html', '/downloads/illicit-mmm-page-embed.html'], (req, res) => {
+  const download = publicIntegrationDownloads.find(entry => entry.id === 'resupplylocker-mmm-page');
   if (!download || !fs.existsSync(download.directFile)) return res.status(404).json({ error: 'Download not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
@@ -21733,7 +22309,7 @@ app.get('/downloads/:packageId.zip', (req, res) => {
   const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
   if (!download) return res.status(404).json({ error: 'Download not found' });
   try {
-    const entries = [{ name: 'INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
+    const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
     for (const [sourcePath, archivePath] of download.files) {
       const absolutePath = path.resolve(__dirname, sourcePath);
       if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
@@ -21744,7 +22320,7 @@ app.get('/downloads/:packageId.zip', (req, res) => {
     const archive = createStoredZip(entries);
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="illicit-${download.id}.zip"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
     res.setHeader('Content-Length', String(archive.length));
     return res.send(archive);
   } catch (err) {

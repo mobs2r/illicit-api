@@ -1,12 +1,12 @@
-# FiveM / RedM / alt:V compatibility layers
+# ResupplyLocker FiveM, RedM, and alt:V sources
 
-Keep the Illicit API key in the server resource and call the single Railway API from trusted server events. The included FXServer Lua resource is enough for FiveM and RedM. The `altv` folder contains a server-side JS resource.
+Keep the Illicit API key in the server resource and call the single Railway API from trusted server events. FiveM and RedM share reviewed server-side Lua logic, but each public download has its own target-specific `fxmanifest.lua`. The alt:V JavaScript resource is published separately.
 
 ## FXServer FiveM / RedM
 
-1. Copy `fxserver` into your resources folder as `illicit_economy`.
+1. Download the FiveM or RedM ResupplyLocker package and copy its `ResupplyLocker` folder into your resources directory.
 2. Add the convars to `server.cfg`.
-3. Add `ensure illicit_economy`.
+3. Add `ensure ResupplyLocker`.
 
 ```cfg
 set illicit_api_url "https://illicit.up.railway.app"
@@ -14,7 +14,7 @@ set illicit_api_key "your_api_secret_here"
 set illicit_account_prefix "fivem:"
 set illicit_mirror_framework "none" # none, esx, qbcore, or vorp
 set illicit_mirror_account "money"
-ensure illicit_economy
+ensure ResupplyLocker
 ```
 
 From another server script:

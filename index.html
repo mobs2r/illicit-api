@@ -420,6 +420,13 @@
       transform: rotate(45deg);
       width: 12px;
     }
+
+    .profile-stat-sar,
+    .profile-bonus-source > span {
+      align-items: center;
+      display: inline-flex;
+      gap: 5px;
+    }
     .account-identity-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; min-width: 0; }
     .account-identity-pill {
       align-items: center;
@@ -2778,6 +2785,19 @@
     .linked-account-row:hover .linked-account-remove,
     .linked-account-row:focus-within .linked-account-remove { opacity: 1; }
     .linked-account-row.is-hidden { opacity: .65; }
+    .linked-account-group { display: grid; gap: 5px; }
+    .linked-account-children {
+      border-left: 1px solid #443B35;
+      display: grid;
+      gap: 5px;
+      margin: -1px 0 2px 18px;
+      padding-left: 9px;
+    }
+    .linked-account-row.linked-account-child {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      min-height: 38px;
+    }
+    .linked-account-child-marker { color: #777; font-size: 12px; }
     .account-add-modal .auth-provider-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .connection-tabs {
       display: flex;
@@ -2819,6 +2839,29 @@
       display: grid;
       gap: 7px;
       margin-bottom: 4px;
+    }
+    .api-connection-group {
+      display: grid;
+      gap: 7px;
+    }
+    .api-connection-group + .api-connection-group {
+      border-top: 1px solid #332F2B;
+      margin-top: 4px;
+      padding-top: 9px;
+    }
+    .api-connection-group-head {
+      display: grid;
+      gap: 2px;
+    }
+    .api-connection-group-title {
+      color: #E6A599;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .api-connection-summary {
+      color: #8D8883;
+      font-size: 9px;
+      line-height: 1.4;
     }
     .api-connection-card {
       background: #0A0A0A;
@@ -2878,6 +2921,29 @@
       font-size: 10px;
       padding: 8px 2px;
     }
+    .settings-subgroup {
+      background: #131110;
+      border: 1px solid #332F2B;
+      border-radius: 8px;
+      display: grid;
+      gap: 0;
+      margin: 8px 0;
+      overflow: hidden;
+    }
+    .settings-subgroup-title {
+      color: #E6A599;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 8px 9px 3px;
+    }
+    .settings-subgroup > .setting-description {
+      padding: 0 9px 7px;
+    }
+    .settings-subgroup .setting-row {
+      margin: 0;
+      padding-left: 9px;
+      padding-right: 9px;
+    }
 
     body.omerta-light-mode #settingsModal .settings-section,
     body.omerta-light-mode .linked-account-row,
@@ -2887,7 +2953,10 @@
     body.omerta-light-mode .api-connection-title { color: #174B25; }
     body.omerta-light-mode .linked-account-meta,
     body.omerta-light-mode .linked-account-grip { color: #4D7657; }
+    body.omerta-light-mode .linked-account-children { border-color: #8AC998; }
     body.omerta-light-mode .linked-account-icon-btn { border-color: #53A565; color: #17652A; }
+    body.omerta-light-mode .settings-subgroup { background: #F8FCF7; border-color: #8AC998; }
+    body.omerta-light-mode .api-connection-group + .api-connection-group { border-color: #8AC998; }
 
     .settings-body::-webkit-scrollbar {
       width: 6px;
@@ -3142,6 +3211,46 @@
 
     .downloads-intro strong { color: #FFF; font-size: 13px; }
     .downloads-intro span { color: #BEA7A7; font-size: 10px; line-height: 1.45; }
+
+    .repository-language-card {
+      background: #090B0E;
+      border: 1px solid #3F2525;
+      border-radius: 9px;
+      display: grid;
+      gap: 9px;
+      padding: 11px 12px;
+    }
+
+    .repository-language-head { align-items: baseline; display: flex; gap: 8px; justify-content: space-between; }
+    .repository-language-title { color: #FFF; font-size: 11px; font-weight: 800; }
+    .repository-language-source { color: #8E7C7C; font-size: 8px; text-align: right; }
+    .repository-language-source a { color: #E29A8E; text-decoration: none; }
+    .repository-language-source a:hover { color: #FFF; text-decoration: underline; }
+
+    .repository-language-bar {
+      background: #221B1B;
+      border-radius: 999px;
+      display: flex;
+      gap: 2px;
+      height: 7px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .repository-language-segment { min-width: 2px; }
+    .repository-language-segment:first-child { border-radius: 999px 0 0 999px; }
+    .repository-language-segment:last-child { border-radius: 0 999px 999px 0; }
+
+    .repository-language-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+
+    .repository-language-item { align-items: center; color: #CCBDBD; display: inline-flex; font-size: 9px; gap: 5px; }
+    .repository-language-item strong { color: #FFF; font-size: inherit; }
+    .repository-language-dot { border-radius: 50%; flex: 0 0 7px; height: 7px; width: 7px; }
+
     .download-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 
     .download-card {
@@ -3156,6 +3265,28 @@
     }
 
     .download-card-head { align-items: start; display: flex; gap: 8px; justify-content: space-between; }
+    .download-card-identity { align-items: center; display: flex; gap: 8px; min-width: 0; }
+
+    .download-card-icon {
+      align-items: center;
+      background: #1B1111;
+      border: 1px solid #562525;
+      border-radius: 7px;
+      color: #E9A49A;
+      display: inline-flex;
+      flex: 0 0 34px;
+      font-size: 8px;
+      font-weight: 900;
+      height: 34px;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      text-align: center;
+      width: 34px;
+    }
+
+    .download-card-icon img { background: #111; height: 100%; inset: 0; object-fit: cover; position: absolute; width: 100%; z-index: 1; }
+    .download-card-copy { min-width: 0; }
     .download-card-title { color: #FFF; font-size: 11px; font-weight: 800; }
     .download-card-game { color: #BF8C8C; display: block; font-size: 8px; margin-top: 2px; }
     .download-card-summary { color: #B7AAAA; font-size: 9px; line-height: 1.45; }
@@ -3807,6 +3938,25 @@
       gap: 4px;
     }
 
+    .player-bonus-stack {
+      align-items: flex-start;
+      display: grid;
+      gap: 3px;
+    }
+
+    .player-sar {
+      align-items: center;
+      color: #75CFFF;
+      display: inline-flex;
+      font-weight: 700;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .player-sar .account-stat-icon {
+      flex-basis: 16px;
+    }
+
     @media (max-width: 700px) {
       .profile-content {
         padding: 14px;
@@ -4219,6 +4369,14 @@
       height: 16px;
       object-fit: contain;
       display: block;
+    }
+
+    .social-favicon-symbol {
+      align-items: center;
+      display: inline-flex;
+      font-size: 15px;
+      justify-content: center;
+      line-height: 1;
     }
 
     .auth-login-btn .social-favicon,
@@ -6431,6 +6589,11 @@
       padding: 8px;
       color: #EDC4BC;
       font-size: 11px;
+    }
+
+    .public-profile-stat.is-negative {
+      border-color: #9F2833;
+      color: #FF6875;
     }
 
     .profile-chaotic-section {
@@ -10409,9 +10572,9 @@
     }
 
     #pachinkoPanel .pachinko-controls {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
       gap: 6px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       align-items: center;
       justify-content: center;
       margin-top: 8px;
@@ -10441,8 +10604,39 @@
       display: grid;
       font-size: 10px;
       gap: 5px;
-      grid-template-columns: 24px minmax(0, 1fr) auto;
+      grid-template-columns: 24px minmax(82px, 1fr) minmax(70px, auto) minmax(62px, auto);
       min-width: 0;
+    }
+
+    .pachinko-feed-header {
+      color: var(--text-muted);
+      display: grid;
+      font-size: 8px;
+      font-weight: 800;
+      gap: 5px;
+      grid-template-columns: 24px minmax(82px, 1fr) minmax(70px, auto) minmax(62px, auto);
+      letter-spacing: .08em;
+      padding: 1px 0 4px;
+      position: sticky;
+      text-transform: uppercase;
+      top: -5px;
+      z-index: 2;
+    }
+
+    .pachinko-feed-bet,
+    .pachinko-feed-result {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .pachinko-feed-pickup {
+      color: #BFEA8D;
+      display: block;
+      font-size: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .pachinko-feed-row .ball-preview {
@@ -10480,11 +10674,10 @@
     #pachinkoPanel .pachinko-controls > .setting-input,
     #pachinkoPanel .pachinko-controls > .filter-select {
       box-sizing: border-box;
-      flex: 1 1 112px;
       min-height: 30px;
-      min-width: 108px;
+      min-width: 0;
       justify-content: center;
-      max-width: 158px;
+      max-width: none;
       text-align: center;
     }
 
@@ -10502,10 +10695,9 @@
 
     #pachinkoPanel .pachinko-controls > .omerta-btn {
       box-sizing: border-box;
-      flex: 1 1 112px;
       min-height: 38px;
-      min-width: 108px;
-      max-width: 158px;
+      min-width: 0;
+      max-width: none;
     }
 
     #pachinkoPanel .pachinko-controls > .pachinko-control-toggle {
@@ -10513,11 +10705,10 @@
       border: 1px solid #341311;
       border-radius: 20px;
       box-sizing: border-box;
-      flex: 1 1 116px;
       justify-content: center;
       min-height: 38px;
-      min-width: 112px;
-      max-width: 158px;
+      min-width: 0;
+      max-width: none;
       padding: 5px 8px;
     }
 
@@ -10656,6 +10847,7 @@
       }
 
       #pachinkoPanel .pachinko-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: flex-start;
       }
 
@@ -13004,8 +13196,75 @@
     #typingPanel .typing-toolbar {
       background: rgba(21, 6, 6, .74);
       border-bottom-color: #351616;
+      grid-template-columns: minmax(80px, .8fr) minmax(90px, .9fr) minmax(145px, 1.3fr) auto auto minmax(86px, auto);
       padding: 7px 9px;
     }
+
+    .typing-content-tools {
+      background: #080808;
+      border-bottom: 1px solid #351616;
+      padding: 6px 9px;
+    }
+
+    .typing-seed-tools,
+    .typing-quote-meta {
+      align-items: end;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .typing-seed-tools[hidden],
+    .typing-quote-meta[hidden] {
+      display: none;
+    }
+
+    .typing-seed-tools label {
+      display: grid;
+      flex: 1 1 190px;
+      gap: 3px;
+    }
+
+    .typing-seed-tools label > span,
+    .typing-quote-meta > span {
+      color: #B99797;
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .typing-seed-tools .setting-input {
+      box-sizing: border-box;
+      height: 27px;
+      width: 100%;
+    }
+
+    .typing-seed-tools .filter-select {
+      max-width: 165px;
+      min-width: 125px;
+    }
+
+    .typing-quote-meta {
+      justify-content: space-between;
+    }
+
+    .arcade-debt-notice {
+      align-items: center;
+      background: rgba(122, 20, 24, .28);
+      border: 1px solid #A72B35;
+      border-radius: 8px;
+      color: #F3B9BE;
+      display: flex;
+      gap: 8px;
+      margin: 0 0 9px;
+      padding: 7px 9px;
+    }
+
+    .arcade-debt-notice[hidden] { display: none; }
+    .arcade-debt-notice strong { color: #FF6D79; font-size: 10px; white-space: nowrap; }
+    .arcade-debt-notice span { font-size: 9px; line-height: 1.35; }
+    #gamesView.has-debt-lock :is(#pachinkoDropOne, #pachinkoAutoDrop, #crashPlaceBet, #poolBotMode) { cursor: not-allowed; opacity: .45; }
 
     #typingPanel .typing-toggle {
       border-color: #422020;
@@ -13041,6 +13300,21 @@
       text-transform: uppercase;
       width: 96px;
     }
+
+    .typing-bot-toggle {
+      align-items: center;
+      border: 1px solid #422020;
+      border-radius: 999px;
+      color: #C9AFAF;
+      display: inline-flex;
+      font-size: 8px;
+      gap: 4px;
+      height: 27px;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+
+    .typing-bot-toggle input { margin: 0; }
 
     .typing-lobby-panel {
       background: #090909;
@@ -13471,6 +13745,52 @@
       line-height: 1.35;
     }
 
+    .typing-earnings-breakdown {
+      background: #080808;
+      border: 1px solid #3D2020;
+      border-radius: 8px;
+      display: grid;
+      gap: 5px;
+      grid-column: 1 / -1;
+      padding: 7px 9px;
+    }
+
+    .typing-earnings-breakdown[hidden] { display: none; }
+    .typing-earnings-head,
+    .typing-earnings-total {
+      align-items: center;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .typing-earnings-head {
+      color: #F2DADA;
+      font-size: 10px;
+    }
+
+    .typing-earnings-list {
+      display: grid;
+      gap: 3px 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .typing-earnings-row {
+      align-items: center;
+      color: #B69C9C;
+      display: grid;
+      font-size: 8px;
+      gap: 5px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-width: 0;
+    }
+
+    .typing-earnings-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .typing-earnings-row small { color: #755F5F; margin-left: 3px; }
+    .typing-earnings-row strong { color: #72D98A; font-size: 9px; font-variant-numeric: tabular-nums; }
+    .typing-earnings-row.is-negative strong { color: #FF7777; }
+    .typing-earnings-total { border-top: 1px solid #321A1A; color: #F3E2E2; font-size: 10px; padding-top: 5px; }
+    .typing-earnings-total strong { color: #FFD96D; font-size: 12px; }
+
     #typingPaceChart {
       background: linear-gradient(180deg, rgba(94,18,18,.13), transparent);
       border-left: 1px solid #2F1B1B;
@@ -13538,7 +13858,7 @@
 
     body.omerta-light-mode #typingStageTitle,
     body.omerta-light-mode #typingPanel :is(.typing-metric strong, .typing-result-copy strong) { color: #301010; }
-    body.omerta-light-mode #typingPanel :is(.typing-prompt, .typing-input, .typing-result-detail, .typing-history, .typing-result-card, .typing-metric) { background: #FFF; border-color: #D9B5B5; }
+    body.omerta-light-mode #typingPanel :is(.typing-prompt, .typing-input, .typing-result-detail, .typing-earnings-breakdown, .typing-history, .typing-result-card, .typing-metric) { background: #FFF; border-color: #D9B5B5; }
     body.omerta-light-mode #typingPanel .typing-char.correct { color: #251B1B; }
     body.omerta-light-mode #typingPanel .typing-track { background: #F0E3E3; }
 
@@ -13591,7 +13911,12 @@
     }
 
     #gamesView .game-panel {
+      height: clamp(420px, calc(100dvh - 280px), 560px);
       margin-inline: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 1px 3px 10px;
+      scrollbar-gutter: stable;
       width: 100%;
     }
 
@@ -14187,6 +14512,10 @@
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel"><span class="mini-tab-icon" aria-hidden="true">&#9678;</span><span>Roulette</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel"><span class="mini-tab-icon" aria-hidden="true">&#8599;</span><span>Crash</span></button>
               </div>
+              <div class="arcade-debt-notice" id="arcadeDebtNotice" hidden>
+                <strong>Wagering locked</strong>
+                <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
+              </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
                 <div class="typing-shell" id="typingShell">
                   <div class="typing-stage-head">
@@ -14210,6 +14539,10 @@
                     <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
                     <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
                     <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
+                    <label class="typing-bot-toggle" for="typingLobbyBots" title="Fill empty private-lobby lanes with bots when the host starts">
+                      <input type="checkbox" id="typingLobbyBots" checked>
+                      <span>Private bots</span>
+                    </label>
                     <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
                     <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
                   </div>
@@ -14237,11 +14570,10 @@
                       <select id="typingLength" class="filter-select"></select>
                     </label>
                     <label class="typing-control" for="typingDifficulty">
-                      <span>Difficulty</span>
+                      <span>Correction</span>
                       <select id="typingDifficulty" class="filter-select">
-                        <option value="normal">Normal</option>
-                        <option value="expert">Expert</option>
-                        <option value="master">Master</option>
+                        <option value="normal">Manual Correction</option>
+                        <option value="expert">Error Block</option>
                       </select>
                     </label>
                     <label class="typing-toggle" for="typingPunctuation">
@@ -14253,6 +14585,18 @@
                       <span>Numbers</span>
                     </label>
                     <button type="button" class="omerta-btn typing-start" id="typingStart">Start run</button>
+                  </div>
+                  <div class="typing-content-tools" id="typingContentTools">
+                    <div class="typing-seed-tools" id="typingSeedTools">
+                      <label for="typingSeedInput"><span>Dictionary seed</span><input id="typingSeedInput" class="setting-input" maxlength="32" placeholder="Generated with each run"></label>
+                      <button type="button" class="typing-preset" id="typingSeedReplay">Replay seed</button>
+                      <button type="button" class="typing-preset" id="typingSeedSave">Collect seed</button>
+                      <select id="typingSavedSeeds" class="filter-select" aria-label="Collected dictionary seeds"><option value="">Collected seeds</option></select>
+                    </div>
+                    <div class="typing-quote-meta" id="typingQuoteMeta" hidden>
+                      <span id="typingQuoteIdentity">Quote</span>
+                      <button type="button" class="typing-preset" id="typingQuoteReplay">Replay quote</button>
+                    </div>
                   </div>
                   <div class="typing-race" aria-hidden="true">
                     <span class="typing-race-label"><strong>You</strong><small id="typingRacePosition">0%</small></span>
@@ -14278,7 +14622,7 @@
                   </div>
                   <textarea id="typingInput" class="typing-input" rows="2" disabled autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Typing input" placeholder="Start a run to unlock the keyboard."></textarea>
                   <div class="typing-status" id="typingStatus" role="status" aria-live="polite">
-                    <span>Normal allows corrections. Expert blocks progress on errors. Master ends on the first error.</span>
+                    <span>Manual Correction (Monkeytype style) requires Backspace. Error Block (Nitro Type style) waits for the correct key.</span>
                     <div class="typing-live-badges"><strong id="typingCombo">0 combo</strong><strong id="typingShortcut">Ctrl+Enter starts</strong></div>
                   </div>
                   <div class="typing-result" id="typingResult" hidden>
@@ -14286,6 +14630,11 @@
                     <div class="typing-result-card"><span>Accuracy</span><strong id="typingResultAccuracy">--</strong></div>
                     <div class="typing-result-card"><span>Personal best</span><strong id="typingPersonalBest">--</strong></div>
                     <div class="typing-result-card"><span>Coins</span><strong id="typingReward">--</strong></div>
+                    <div class="typing-earnings-breakdown" id="typingEarningsBreakdown" hidden>
+                      <div class="typing-earnings-head"><strong>Earnings</strong><span id="typingEarningsRace"></span></div>
+                      <div class="typing-earnings-list" id="typingEarningsList"></div>
+                      <div class="typing-earnings-total"><span>Total</span><strong id="typingEarningsTotal">+0</strong></div>
+                    </div>
                     <div class="typing-result-detail">
                       <div class="typing-result-grade" id="typingResultGrade">--</div>
                       <div class="typing-result-copy">
@@ -16346,7 +16695,31 @@
           <div class="downloads-shell">
             <div class="downloads-intro">
               <strong>Install Resupply Locker integrations</strong>
-              <span>Every download is assembled from the same files running on this deployment. Public client packages contain no server secret. Server kits must keep their API key in trusted server configuration.</span>
+              <span>Each ResupplyLocker package contains one game and one runtime only. Public client packages contain no server secret; server adapters keep their API key in trusted server configuration.</span>
+            </div>
+            <section class="repository-language-card" aria-labelledby="repositoryLanguageTitle">
+              <div class="repository-language-head">
+                <strong class="repository-language-title" id="repositoryLanguageTitle">Built across the stack</strong>
+                <span class="repository-language-source" id="repositoryLanguageSource"><a href="https://github.com/mobs2r/crabcoin-api" target="_blank" rel="noopener noreferrer">GitHub language spread</a></span>
+              </div>
+              <div class="repository-language-bar" id="repositoryLanguageBar" role="img" aria-label="Repository languages: HTML 55.4%, JavaScript 38.7%, PLpgSQL 2.6%, C# 1.2%, GDScript 0.7%, Lua 0.7%, Other 0.7%">
+                <span class="repository-language-segment" style="background:#e34c26;flex:55.4" title="HTML 55.4%"></span>
+                <span class="repository-language-segment" style="background:#f1e05a;flex:38.7" title="JavaScript 38.7%"></span>
+                <span class="repository-language-segment" style="background:#336790;flex:2.6" title="PLpgSQL 2.6%"></span>
+                <span class="repository-language-segment" style="background:#178600;flex:1.2" title="C# 1.2%"></span>
+                <span class="repository-language-segment" style="background:#355570;flex:.7" title="GDScript 0.7%"></span>
+                <span class="repository-language-segment" style="background:#000080;flex:.7" title="Lua 0.7%"></span>
+                <span class="repository-language-segment" style="background:#D1D5DB;flex:.7" title="Other 0.7%"></span>
+              </div>
+              <div class="repository-language-legend" id="repositoryLanguageLegend">
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#e34c26"></i><strong>HTML</strong> 55.4%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#f1e05a"></i><strong>JavaScript</strong> 38.7%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#336790"></i><strong>PLpgSQL</strong> 2.6%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#178600"></i><strong>C#</strong> 1.2%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#355570"></i><strong>GDScript</strong> 0.7%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#000080"></i><strong>Lua</strong> 0.7%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#D1D5DB"></i><strong>Other</strong> 0.7%</span>
+              </div>
             </div>
             <div class="download-grid" id="integrationDownloadGrid">
               <div class="download-empty">Loading current packages…</div>
@@ -16521,7 +16894,7 @@
               <button type="button" class="chat-channel-btn" data-chat-channel="nsfw" hidden aria-hidden="true" tabindex="-1">#nsfw</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="dm">DM</button>
             </div>
-            <div class="chat-context-line" id="communityChatContext" role="status">Public channels · Read-only until sign-in · Steam inventory emotes</div>
+            <div class="chat-context-line" id="communityChatContext" role="status">Public channels · Read-only until sign-in · Provider emotes after sign-in</div>
             <div class="chat-dm-row" id="communityChatDmRow" hidden>
               <input id="communityChatDmTarget" class="chat-input" maxlength="80" placeholder="Username, UID, or account ID">
               <button type="button" id="communityChatDmOpen" class="chat-send">Open</button>
@@ -16536,11 +16909,11 @@
             <div class="chat-empty">Open chat to sync messages.</div>
           </div>
           <div class="chat-composer">
-            <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Steam emotes"></div>
+            <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Connected provider emotes"></div>
             <div class="chat-input-row">
               <div class="chat-utility-controls">
-                <button type="button" class="chat-emote-btn" id="chatEmotePickerToggle" title="Steam emotes" aria-label="Steam emotes" aria-expanded="false">
-                  <img id="chatEmotePickerIcon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1">
+                <button type="button" class="chat-emote-btn" id="chatEmotePickerToggle" title="Connected emotes" aria-label="Connected emotes" aria-expanded="false">
+                  <span id="chatEmotePickerIcon" aria-hidden="true">☺</span>
                 </button>
                 <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Refresh chat" aria-label="Refresh chat">&#8635;</button>
                 <button type="button" class="chat-emote-btn" id="chatGifToggle" title="GIFs" aria-label="GIFs">GIF</button>
@@ -16651,11 +17024,11 @@
   <div class="settings-modal" id="addAccountModal" aria-hidden="true">
     <div class="settings-panel account-add-modal" role="dialog" aria-modal="true" aria-labelledby="addAccountTitle">
       <div class="settings-header">
-        <h3 id="addAccountTitle">Add Account</h3>
+        <h3 id="addAccountTitle">Connect with OAuth</h3>
         <button type="button" class="settings-close" id="closeAddAccount" aria-label="Close add account">&times;</button>
       </div>
       <div class="settings-body">
-        <div class="setting-description" style="margin-bottom:8px;">Link a sign-in or profile provider. Adult connections only appear while verified 18+ mode is active.</div>
+        <div class="setting-description" style="margin-bottom:8px;">These are one-click provider connections. You leave Illicit briefly, approve access on the provider, and return automatically. API keys, tokens, and public usernames are managed separately in Settings.</div>
         <div id="addAccountProviders"></div>
       </div>
     </div>
@@ -16671,8 +17044,8 @@
         <div id="steamAccountSection"></div>
 
         <div class="settings-section" data-account-required id="apiConnectionsSection">
-          <div class="settings-section-title">Connections</div>
-          <div class="setting-description">Bring your music, games, profiles, and activity into one account. Saved private credentials are encrypted.</div>
+          <div class="settings-section-title">API keys &amp; data widgets</div>
+          <div class="setting-description">Manual usernames, personal tokens, and site-managed widgets live here. These do not sign you into Illicit; one-click OAuth accounts are managed in Account &amp; OAuth above. Saved private credentials are encrypted.</div>
           <div class="api-connections-toolbar">
             <select id="apiConnectionCategory" class="setting-select api-connection-filter" aria-label="Filter API connections">
               <option value="connected">Connected</option>
@@ -16738,22 +17111,26 @@
             </div>
           </div>
           <textarea id="profileBioInput" class="setting-input" rows="3" style="width:100%;box-sizing:border-box;resize:vertical;" maxlength="220" placeholder="Write a short profile bio..."></textarea>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Profile Link</div>
-              <div class="setting-description">Optional website, OAuth profile, or social link.</div>
+          <div class="settings-subgroup" aria-labelledby="profileLinksSettingsTitle">
+            <div class="settings-subgroup-title" id="profileLinksSettingsTitle">Profile icons</div>
+            <div class="setting-description">These appear as icons beside Steam, Discord, Twitch, and your other public connections.</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">🌐 Website</div>
+                <div class="setting-description">Your custom website or social page.</div>
+              </div>
+              <div class="setting-control">
+                <input type="url" id="profileWebsiteInput" class="setting-input" placeholder="https://...">
+              </div>
             </div>
-            <div class="setting-control">
-              <input type="url" id="profileWebsiteInput" class="setting-input" placeholder="https://...">
-            </div>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">guns.lol</div>
-              <div class="setting-description">Add a guns.lol link to your leaderboard/profile links.</div>
-            </div>
-            <div class="setting-control">
-              <input type="url" id="profileGunsInput" class="setting-input" placeholder="https://guns.lol/username">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">guns.lol</div>
+                <div class="setting-description">Your guns.lol profile, shown with its favicon.</div>
+              </div>
+              <div class="setting-control">
+                <input type="url" id="profileGunsInput" class="setting-input" placeholder="https://guns.lol/username">
+              </div>
             </div>
           </div>
           <div class="setting-row">
@@ -17215,6 +17592,8 @@
       discord: { name: 'Discord', domain: 'discord.com', className: 'discord', favicon: 'https://cdn.discordapp.com/embed/avatars/0.png' },
       google: { name: 'Google', domain: 'google.com', className: 'google' },
       local: { name: 'Illicit', domain: 'illicit.page', className: '' },
+      website: { name: 'Website', domain: 'illicit.page', className: '', symbol: '🌐' },
+      gunslol: { name: 'guns.lol', domain: 'guns.lol', className: '', favicon: 'https://www.google.com/s2/favicons?domain=guns.lol&sz=32' },
       chaster: { name: 'Chaster', domain: 'chaster.app', className: 'chaster', adult: true },
       reddit: { name: 'Reddit', domain: 'reddit.com', className: 'reddit' },
       twitch: { name: 'Twitch', domain: 'twitch.tv', className: 'twitch' },
@@ -17265,7 +17644,8 @@
       box: { name: 'Box', domain: 'box.com', className: 'box' },
       dropbox: { name: 'Dropbox', domain: 'dropbox.com', className: 'dropbox' },
       etsy: { name: 'Etsy', domain: 'etsy.com', className: 'etsy' },
-      youtube: { name: 'YouTube Music', domain: 'music.youtube.com', className: '' },
+      youtube: { name: 'YouTube', domain: 'youtube.com', className: '' },
+      googleplay: { name: 'Google Play Games', domain: 'play.google.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
       deezer: { name: 'Deezer', domain: 'deezer.com', className: '' },
       mixcloud: { name: 'Mixcloud', domain: 'mixcloud.com', className: '' },
@@ -17298,7 +17678,9 @@
       if (fallbackUrl) return fallbackUrl;
       if (provider === 'steam' && isSteamAccountId(id)) return `https://steamcommunity.com/profiles/${encodeURIComponent(id)}`;
       if (provider === 'discord' && id) return `https://discord.com/users/${encodeURIComponent(id)}`;
-      if (provider === 'google') return 'https://www.google.com/account/about/';
+      if (provider === 'google') return '';
+      if (provider === 'youtube' && id) return `https://www.youtube.com/channel/${encodeURIComponent(id)}`;
+      if (provider === 'googleplay') return '';
       if (provider === 'chaster' && id) return `https://chaster.app/user/${encodeURIComponent(id)}`;
       if (provider === 'reddit' && id) return `https://www.reddit.com/user/${encodeURIComponent(id)}/`;
       if (provider === 'twitch' && id) return `https://www.twitch.tv/${encodeURIComponent(id)}`;
@@ -17360,6 +17742,8 @@
     function providerFaviconImg(provider, title = '') {
       const safeProvider = String(provider || 'account').toLowerCase();
       const label = title || providerName(safeProvider);
+      const symbol = AUTH_PROVIDER_META[safeProvider]?.symbol;
+      if (symbol) return `<span class="social-favicon social-favicon-symbol" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(symbol)}</span>`;
       return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${escapeHtml(label)}" loading="lazy">`;
     }
 
@@ -17963,9 +18347,38 @@
       return '';
     }
 
-    function publicIdentityLinks(identities, fallbackAccountId) {
+    function safePublicProfileIconUrl(value, allowedHosts = null) {
+      try {
+        const url = new URL(String(value || '').trim());
+        if (!['http:', 'https:'].includes(url.protocol)) return '';
+        if (allowedHosts && !allowedHosts.has(url.hostname.toLowerCase())) return '';
+        return url.toString();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function publicIdentityLinks(identities, fallbackAccountId, profileLinks = {}) {
       const order = new Map((userSettings.linkedAccountOrder || []).map((key, index) => [key, index]));
-      const identityList = (Array.isArray(identities) ? [...identities] : [])
+      const identityList = (Array.isArray(identities) ? identities : []).flatMap(identity => {
+        if (identity?.provider !== 'google') {
+          return identity?.provider !== 'local' && identity?.displayOnProfile !== false ? [identity] : [];
+        }
+        const profiles = identity.profileConnections && typeof identity.profileConnections === 'object'
+          ? identity.profileConnections
+          : {};
+        return ['youtube', 'googleplay'].flatMap(service => {
+          const profile = profiles[service];
+          if (!profile?.available || profile.displayOnProfile === false) return [];
+          return [{
+            provider: service,
+            providerUserId: profile.providerUserId,
+            username: profile.username,
+            avatar: profile.avatar,
+            profileUrl: profile.profileUrl
+          }];
+        });
+      })
         .filter(identity => !isAdultAuthProvider(identity.provider) || canViewAdultContent())
         .sort((a, b) => {
         const aKey = `${a.provider}:${a.provider_user_id || a.providerUserId || ''}`;
@@ -17978,6 +18391,13 @@
         const url = providerProfileUrl(provider, identity.provider_user_id || identity.providerUserId, identity.profile_url || identity.profileUrl || '');
         return providerFaviconLink(provider, url, `${providerName(provider)}${name ? ': ' + name : ''}`);
       }).filter(Boolean);
+      const website = safePublicProfileIconUrl(profileLinks.website || profileLinks.profileWebsite || profileLinks.profile_website);
+      const guns = safePublicProfileIconUrl(
+        profileLinks.guns || profileLinks.profileGuns || profileLinks.profile_guns,
+        new Set(['guns.lol', 'www.guns.lol'])
+      );
+      if (website) links.push(providerFaviconLink('website', website, 'Website'));
+      if (guns) links.push(providerFaviconLink('gunslol', guns, 'guns.lol'));
       return links.length ? `<span class="social-link-row">${links.join('')}</span>` : '';
     }
 
@@ -17991,12 +18411,26 @@
             const monkeytypeDetail = connection.provider === 'monkeytype'
               ? ` · ${Number(metadata.bestWpm60 || 0).toFixed(1)} WPM · ${Number(metadata.completedTests || 0).toLocaleString()} tests`
               : '';
-            const label = `${connection.label || connection.provider}${connection.username ? ` / ${connection.username}` : ''}${monkeytypeDetail}`;
+            const weatherDetail = connection.provider === 'openweather' && metadata.locationName
+              ? ` · ${weatherConditionIcon(metadata.conditionGroup)} ${metadata.locationName}${metadata.temperatureC != null && Number.isFinite(Number(metadata.temperatureC)) ? ` · ${Number(metadata.temperatureC).toFixed(1)}°C` : ''}${metadata.condition ? ` · ${metadata.condition}` : ''}`
+              : '';
+            const label = `${connection.label || connection.provider}${connection.username ? ` / ${connection.username}` : ''}${monkeytypeDetail}${weatherDetail}`;
             return connection.profileUrl
               ? `<a class="link-cbox-btn" href="${escapeHtml(connection.profileUrl)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>`
               : `<span class="item-status">${escapeHtml(label)}</span>`;
           }).join('')}
         </div>`;
+    }
+
+    function weatherConditionIcon(group) {
+      const normalized = String(group || '').toLowerCase();
+      if (normalized.includes('thunder')) return '⛈️';
+      if (normalized.includes('rain') || normalized.includes('drizzle')) return '🌧️';
+      if (normalized.includes('snow')) return '🌨️';
+      if (normalized.includes('cloud')) return '☁️';
+      if (normalized.includes('clear')) return '☀️';
+      if (normalized.includes('mist') || normalized.includes('fog') || normalized.includes('haze')) return '🌫️';
+      return '🌡️';
     }
 
     const CHAOTIC_PROFILE_WIDGETS = Object.freeze({
@@ -19152,6 +19586,34 @@
 
     function hasSpendableBalance(amount) {
       return accountBalanceSnapshot() - Number(amount || 0) >= ECONOMY_MIN_AMOUNT;
+    }
+
+    function hasNegativeArcadeBalance() {
+      return Boolean(currentUser) && accountBalanceSnapshot() < 0;
+    }
+
+    function syncArcadeDebtLock() {
+      const locked = hasNegativeArcadeBalance();
+      const games = document.getElementById('gamesView');
+      const notice = document.getElementById('arcadeDebtNotice');
+      games?.classList.toggle('has-debt-lock', locked);
+      if (notice) notice.hidden = !locked;
+      ['pachinkoDropOne', 'pachinkoAutoDrop', 'crashPlaceBet', 'poolBotMode'].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) {
+          button.disabled = locked;
+          button.setAttribute('aria-disabled', String(locked));
+        }
+      });
+      const rouletteCanvas = document.getElementById('rouletteCanvas');
+      if (rouletteCanvas) rouletteCanvas.setAttribute('aria-disabled', String(locked));
+      return locked;
+    }
+
+    function allowArcadeWager() {
+      if (!syncArcadeDebtLock()) return true;
+      showToast('Your balance is negative. Earn coins in Typing or another free mode before wagering again.', 'warning');
+      return false;
     }
 
     const BALL_CATALOG = [
@@ -22756,11 +23218,29 @@
     function apiConnectionStatusBadge(provider, connection) {
       if (connection?.syncStatus === 'verified') return '<span class="api-connection-badge good">Verified</span>';
       if (connection?.syncStatus === 'error') return '<span class="api-connection-badge warn">Needs attention</span>';
-      if (connection?.configured) return '<span class="api-connection-badge good">Saved</span>';
-      if (provider.connectProvider && hasLinkedProvider(provider.connectProvider)) return '<span class="api-connection-badge good">Linked</span>';
-      if (provider.app?.configured) return '<span class="api-connection-badge good">App ready</span>';
-      if (provider.app?.missing?.length) return '<span class="api-connection-badge">Unavailable</span>';
+      if (connection?.configured && provider.id === 'openweather') return '<span class="api-connection-badge good">Location saved</span>';
+      if (connection?.credentialConfigured) return '<span class="api-connection-badge good">Credential saved</span>';
+      if (connection?.configured) return '<span class="api-connection-badge good">Profile saved</span>';
+      if (provider.method === 'public_api' && provider.app?.configured) return '<span class="api-connection-badge good">Built in</span>';
+      if (provider.app?.configured) return '<span class="api-connection-badge good">Site ready</span>';
+      if (provider.app?.missing?.length) return '<span class="api-connection-badge">Site setup required</span>';
       return '<span class="api-connection-badge">Optional</span>';
+    }
+
+    function apiConnectionMethodLabel(provider) {
+      if (provider.connectProvider) return 'OAuth';
+      if (provider.credentialLabel) return 'Personal credential';
+      if (provider.method === 'public_username' || provider.method === 'unofficial_public' || provider.method === 'partner_gated' || provider.method === 'unavailable') return 'Public profile';
+      if (provider.method === 'public_api') return 'Built-in API';
+      if (provider.method === 'app_api_key') return 'Site API';
+      if (provider.method === 'app_oauth') return provider.userConfigurable ? 'Profile + site API' : 'Site OAuth';
+      return 'Profile data';
+    }
+
+    function apiConnectionGroup(provider) {
+      if (provider.credentialLabel) return 'credentials';
+      if (provider.method === 'app_api_key' || provider.method === 'public_api' || (!provider.userConfigurable && provider.app)) return 'site';
+      return 'profiles';
     }
 
     function apiConnectionCardHtml(provider, connection) {
@@ -22776,7 +23256,8 @@
       }
       for (const field of provider.settingsFields || []) {
         const label = field === 'entityId' ? 'Entity ID' : field.replace(/([A-Z])/g, ' $1');
-        formFields.push(`<input class="setting-input" data-api-setting="${escapeHtml(field)}" value="${escapeHtml(settings[field] || '')}" placeholder="${escapeHtml(label)}">`);
+        const placeholder = field === 'location' ? 'City, region, country' : label;
+        formFields.push(`<input class="setting-input" data-api-setting="${escapeHtml(field)}" value="${escapeHtml(settings[field] || '')}" placeholder="${escapeHtml(placeholder)}">`);
       }
       if (provider.credentialLabel) {
         formFields.push(`<input class="setting-input wide" type="password" data-api-field="credential" autocomplete="new-password" placeholder="${escapeHtml(connection?.credentialConfigured ? `${provider.credentialLabel} saved — leave blank to keep it` : provider.credentialLabel)}">`);
@@ -22792,6 +23273,9 @@
             <span class="api-connection-badge">${Math.round(Number(connection.metadata.timeTyping || 0) / 3600)}h typed</span>
           </div>`
         : '';
+      const weather = provider.id === 'openweather' && connection?.metadata?.locationName
+        ? `<div class="api-connection-badges"><span class="api-connection-badge good">${escapeHtml(weatherConditionIcon(connection.metadata.conditionGroup))} ${escapeHtml(connection.metadata.locationName)}</span>${connection.metadata.temperatureC != null && Number.isFinite(Number(connection.metadata.temperatureC)) ? `<span class="api-connection-badge">${Number(connection.metadata.temperatureC).toFixed(1)}°C</span>` : ''}${connection.metadata.condition ? `<span class="api-connection-badge">${escapeHtml(connection.metadata.condition)}</span>` : ''}</div>`
+        : '';
       const profileLink = connection?.profileUrl
         ? `<a class="link-cbox-btn" href="${escapeHtml(connection.profileUrl)}" target="_blank" rel="noopener">Profile</a>`
         : '';
@@ -22806,8 +23290,8 @@
       const saveButton = provider.userConfigurable
         ? `<button type="button" class="settings-save" data-api-save="${escapeHtml(provider.id)}">Save</button>`
         : '';
-      const refreshButton = provider.id === 'monkeytype' && connection?.credentialConfigured
-        ? `<button type="button" class="link-cbox-btn" data-api-refresh="${escapeHtml(provider.id)}">Verify now</button>`
+      const refreshButton = provider.canRefresh && connection?.configured
+        ? `<button type="button" class="link-cbox-btn" data-api-refresh="${escapeHtml(provider.id)}">Refresh now</button>`
         : '';
       const removeButton = connection?.configured
         ? `<button type="button" class="logout-btn-modal" data-api-remove="${escapeHtml(provider.id)}">Remove</button>`
@@ -22822,11 +23306,13 @@
                 ${apiConnectionStatusBadge(provider, connection)}
               </div>
             </div>
-            <span class="api-connection-badge">${escapeHtml(provider.category)}</span>
+            <div class="api-connection-badges"><span class="api-connection-badge">${escapeHtml(apiConnectionMethodLabel(provider))}</span><span class="api-connection-badge">${escapeHtml(provider.category)}</span></div>
           </div>
+          <div class="api-connection-summary">${escapeHtml(provider.summary || '')}</div>
           ${lastVerified}
           ${connection?.lastSyncError ? '<div class="linked-account-meta" style="color:#FF8888;">Could not refresh. Try again later.</div>' : ''}
           ${monkeytype}
+          ${weather}
           ${saveControls}
           <div class="api-connection-actions">${saveButton}${refreshButton}${connectButton}${profileLink}${removeButton}</div>
         </div>
@@ -22847,14 +23333,23 @@
       const selected = document.getElementById('apiConnectionCategory')?.value || 'connected';
       const connections = apiConnectionMap();
       const featured = new Set(['monkeytype', 'lastfm', 'listenbrainz', 'spotify', 'soundcloud', 'yandexmusic', 'youtube']);
-      const visible = apiConnectionCatalog.filter(provider => {
+      const visible = apiConnectionCatalog.filter(provider => !provider.connectProvider).filter(provider => {
         if (selected === 'all') return true;
         if (selected === 'connected') return featured.has(provider.id) || connections.has(provider.id) || (provider.connectProvider && hasLinkedProvider(provider.connectProvider));
         return provider.category === selected;
       });
+      const groups = [
+        { id: 'credentials', title: 'Personal credentials', copy: 'Tokens and API keys supplied by you. Secrets are encrypted before storage.' },
+        { id: 'profiles', title: 'Usernames & profile data', copy: 'Public handles or manual profile fields; these are not sign-in methods.' },
+        { id: 'site', title: 'Site-managed widgets', copy: 'Uses public APIs or credentials configured once by the site operator on Railway.' }
+      ];
       container.innerHTML = visible.length
-        ? visible.map(provider => apiConnectionCardHtml(provider, connections.get(provider.id))).join('')
-        : '<div class="api-connection-empty">No API connections in this group yet.</div>';
+        ? groups.map(group => {
+            const providers = visible.filter(provider => apiConnectionGroup(provider) === group.id);
+            if (!providers.length) return '';
+            return `<section class="api-connection-group" data-api-group="${group.id}"><div class="api-connection-group-head"><div class="api-connection-group-title">${escapeHtml(group.title)}</div><div class="api-connection-summary">${escapeHtml(group.copy)}</div></div>${providers.map(provider => apiConnectionCardHtml(provider, connections.get(provider.id))).join('')}</section>`;
+          }).join('')
+        : '<div class="api-connection-empty">No manual API or profile connections in this group yet.</div>';
     }
 
     async function loadApiConnections({ quiet = false } = {}) {
@@ -23528,6 +24023,26 @@
       }
     }
 
+    async function setGoogleProfileDisplay(service, display) {
+      try {
+        const res = await fetch(`${API_BASE}/api/me/google-profile-display`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ service, display })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update Google profile');
+        const googleIdentity = currentUser?.identities?.find(identity => identity.provider === 'google');
+        if (googleIdentity) googleIdentity.profileConnections = data.profileConnections || googleIdentity.profileConnections;
+        loadLeaderboard?.();
+        if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
+        showToast(`${providerName(service)} visibility updated.`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not update Google profile.', 'warning');
+      }
+    }
+
     function updateSteamUI() {
       const container = document.getElementById('steamAccountSection');
       if (!container) return;
@@ -23543,7 +24058,7 @@
 
         container.innerHTML = `
           <div class="steam-setting-item settings-section" data-account-required>
-            <div class="settings-section-title">Account</div>
+            <div class="settings-section-title">Account &amp; OAuth</div>
             <div class="account-summary">
               <img class="steam-user-avatar ${avatarShape}" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
@@ -23557,11 +24072,11 @@
                 ${identityPills}
               </div>
               <div class="account-summary-actions">
-                <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Add Account</button>
+                <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Connect OAuth</button>
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
-            <div class="setting-description" style="margin:10px 0 6px;">Login & recovery</div>
+            <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
               <input id="accountRecoveryEmail" class="cbox-input" type="email" value="${escapeHtml(currentUser.email || '')}" placeholder="Recovery email" autocomplete="email">
@@ -24123,6 +24638,7 @@
     }
 
     function updateStatusBar() {
+      syncArcadeDebtLock();
       const statusRight = document.getElementById('statusRight');
       if (!statusRight) return;
       if (!currentUser) {
@@ -24205,14 +24721,13 @@
         confettiBurst();
       }
       const visibleLinkedAccounts = (currentUser.identities || [])
-        .filter(identity => identity.displayOnProfile !== false && identity.provider !== 'local')
+        .filter(identity => identity.provider !== 'local' && (identity.provider === 'google' || identity.displayOnProfile !== false))
         .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider))
         .concat(currentAdultConnectionIdentities());
-      const accountLinksHtml = publicIdentityLinks(visibleLinkedAccounts, linkedSteamId || currentUser.steamId);
-      const profileLinksHtml = [
-        userSettings.profileWebsite ? '<a href="' + escapeHtml(userSettings.profileWebsite) + '" target="_blank" rel="noopener noreferrer" class="b1-steam-link">Profile Link</a>' : '',
-        userSettings.profileGuns ? '<a href="' + escapeHtml(userSettings.profileGuns) + '" target="_blank" rel="noopener noreferrer" class="b1-steam-link">guns.lol</a>' : ''
-      ].filter(Boolean).join('<br>');
+      const accountLinksHtml = publicIdentityLinks(visibleLinkedAccounts, linkedSteamId || currentUser.steamId, {
+        website: userSettings.profileWebsite,
+        guns: userSettings.profileGuns
+      });
 
       profileContent.innerHTML = `
         <div class="profile-section">
@@ -24263,12 +24778,6 @@
                 ${renderBallPreview(showcaseItem)}
                 <div class="profile-value">${escapeHtml(showcaseItem.name)}</div>
               </div>
-              <div class="profile-info-card">
-                <div class="profile-label">Links</div>
-                <div class="profile-value" style="font-size:12px;line-height:1.7;">
-                  ${profileLinksHtml || 'No links.'}
-                </div>
-              </div>
             </div>
             ${currentUser.isAdmin ? '<div class="admin-badge"><span>👑 Admin</span></div>' : ''}
             <button onclick="logoutUser()" class="logout-btn">Sign Out</button>
@@ -24296,7 +24805,8 @@
           provider: identity.provider,
           providerUserId: identity.providerUserId,
           username: identityDisplayName(identity),
-          display: identity.displayOnProfile !== false,
+          display: identity.provider === 'google' ? true : identity.displayOnProfile !== false,
+          profileConnections: identity.provider === 'google' ? identity.profileConnections || {} : null,
           adultProfile: false
         }));
       if (canViewAdultContent()) {
@@ -24320,13 +24830,31 @@
     function linkedAccountsHtml() {
       const entries = linkedAccountEntries();
       if (!entries.length) return '<div class="item-meta">No linked accounts.</div>';
-      return `<div class="linked-account-list">${entries.map(entry => `
-        <div class="linked-account-row ${entry.display ? '' : 'is-hidden'}" draggable="true" data-account-key="${escapeHtml(entry.key)}" data-account-provider="${escapeHtml(entry.provider)}" data-account-id="${escapeHtml(entry.providerUserId)}" data-account-adult="${entry.adultProfile ? 'true' : 'false'}">
-          <span class="linked-account-grip" aria-hidden="true">:::</span>
-          <div><div class="linked-account-title">${providerFaviconImg(entry.provider, providerName(entry.provider))}${escapeHtml(entry.display ? providerName(entry.provider) : `${providerName(entry.provider)} Hidden`)}</div><div class="linked-account-meta">${escapeHtml(entry.username)}</div></div>
-          <button type="button" class="linked-account-icon-btn" data-account-visibility title="${entry.display ? 'Hide from profiles' : 'Show on profiles'}" aria-label="${entry.display ? 'Hide' : 'Show'} ${escapeHtml(providerName(entry.provider))}">&#128065;</button>
-          <button type="button" class="linked-account-icon-btn linked-account-remove" data-account-unlink title="Unlink account" aria-label="Unlink ${escapeHtml(providerName(entry.provider))}">&times;</button>
-        </div>`).join('')}</div>`;
+      return `<div class="linked-account-list">${entries.map(entry => {
+        const isGoogle = entry.provider === 'google';
+        const parent = `
+          <div class="linked-account-row ${entry.display ? '' : 'is-hidden'}" draggable="true" data-account-key="${escapeHtml(entry.key)}" data-account-provider="${escapeHtml(entry.provider)}" data-account-id="${escapeHtml(entry.providerUserId)}" data-account-adult="${entry.adultProfile ? 'true' : 'false'}">
+            <span class="linked-account-grip" aria-hidden="true">:::</span>
+            <div><div class="linked-account-title">${providerFaviconImg(entry.provider, providerName(entry.provider))}${escapeHtml(isGoogle ? 'Google sign-in' : entry.display ? providerName(entry.provider) : `${providerName(entry.provider)} Hidden`)}</div><div class="linked-account-meta">${escapeHtml(isGoogle ? `${entry.username} · private sign-in` : entry.username)}</div></div>
+            ${isGoogle ? '<span></span>' : `<button type="button" class="linked-account-icon-btn" data-account-visibility title="${entry.display ? 'Hide from profiles' : 'Show on profiles'}" aria-label="${entry.display ? 'Hide' : 'Show'} ${escapeHtml(providerName(entry.provider))}">&#128065;</button>`}
+            <button type="button" class="linked-account-icon-btn linked-account-remove" data-account-unlink title="Unlink account" aria-label="Unlink ${escapeHtml(providerName(entry.provider))}">&times;</button>
+          </div>`;
+        if (!isGoogle) return parent;
+        const children = ['youtube', 'googleplay'].map(service => {
+          const profile = entry.profileConnections?.[service] || {};
+          const available = profile.available === true;
+          const display = available && profile.displayOnProfile !== false;
+          const detail = available
+            ? `${profile.username || providerName(service)}${service === 'googleplay' && profile.level !== null && profile.level !== undefined && Number.isFinite(Number(profile.level)) ? ` · Level ${Number(profile.level).toLocaleString()}` : ''}`
+            : 'Not available on this account';
+          return `<div class="linked-account-row linked-account-child ${available && !display ? 'is-hidden' : ''}" data-google-service="${escapeHtml(service)}">
+            <span class="linked-account-child-marker" aria-hidden="true">&#8627;</span>
+            <div><div class="linked-account-title">${providerFaviconImg(service, providerName(service))}${escapeHtml(display || !available ? providerName(service) : `${providerName(service)} Hidden`)}</div><div class="linked-account-meta">${escapeHtml(detail)}</div></div>
+            ${available ? `<button type="button" class="linked-account-icon-btn" data-google-profile-visibility title="${display ? 'Hide from profiles' : 'Show on profiles'}" aria-label="${display ? 'Hide' : 'Show'} ${escapeHtml(providerName(service))}">&#128065;</button>` : '<span></span>'}
+          </div>`;
+        }).join('');
+        return `<div class="linked-account-group">${parent}<div class="linked-account-children">${children}</div></div>`;
+      }).join('')}</div>`;
     }
 
     function renderLinkedAccountsPrivacy() {
@@ -24336,7 +24864,7 @@
         containers.forEach(container => { container.innerHTML = ''; });
         return;
       }
-      const html = `<div class="setting-description" style="margin:10px 0 4px;">Linked account showcase</div>${linkedAccountsHtml()}<button type="button" class="link-cbox-btn" data-open-add-account>Add Account</button>`;
+      const html = `<div class="setting-description" style="margin:10px 0 4px;">One-click OAuth accounts shown on profiles</div>${linkedAccountsHtml()}<button type="button" class="link-cbox-btn" data-open-add-account>Connect another OAuth account</button>`;
       containers.forEach(container => { container.innerHTML = html; });
       containers.forEach(container => {
       container.querySelectorAll('[data-account-visibility]').forEach(button => button.addEventListener('click', async () => {
@@ -24346,6 +24874,15 @@
         if (entry.adultProfile) await setAdultConnectionDisplay(entry.provider, !entry.display);
         else await setIdentityDisplay(entry.provider, entry.providerUserId, !entry.display);
         if (entry.adultProfile && currentUser?.[entry.provider]) currentUser[entry.provider].displayOnProfile = !entry.display;
+        renderLinkedAccountsPrivacy();
+      }));
+      container.querySelectorAll('[data-google-profile-visibility]').forEach(button => button.addEventListener('click', async () => {
+        const child = button.closest('[data-google-service]');
+        const service = child?.dataset.googleService;
+        const googleIdentity = currentUser?.identities?.find(identity => identity.provider === 'google');
+        const profile = googleIdentity?.profileConnections?.[service];
+        if (!service || !profile?.available) return;
+        await setGoogleProfileDisplay(service, profile.displayOnProfile === false);
         renderLinkedAccountsPrivacy();
       }));
       container.querySelectorAll('[data-account-unlink]').forEach(button => button.addEventListener('click', () => {
@@ -24706,6 +25243,7 @@
       const b1Count = Number.isFinite(Number(player.b1Count))
         ? Number(player.b1Count)
         : (typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count, 10) || 0);
+      const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
       const itemCount = leaderboardItemCount(player);
       const itemCountLabel = itemCount === null ? '✱' : formatCompactStat(itemCount);
       const seasonScore = Number(player.season_score) || seasonLeaderboardScore(player);
@@ -24715,14 +25253,17 @@
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
         <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
         <span class="player-name">
-          <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id)}</span>
+          <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id, { website: player.profile_website, guns: player.profile_guns })}</span>
           ${playerPresenceLineHtml(player.presence)}
           ${leaderboardStatsHtml(player)}
         </span>
         <span class="player-items" title="${itemCount === null ? 'Inventory private' : 'Owned items'}"><span class="leaderboard-icon">&#128230;</span> ${itemCountLabel}</span>
         <span class="player-balance" title="Season 0 score"><span class="leaderboard-icon">&#127937;</span> ${formatCompactStat(seasonScore)}</span>
         <span class="player-balance"><span class="leaderboard-icon">&#129689;</span> ${balance.toFixed(3)}</span>
-        <span class="player-b1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span> ${b1Count}</span>
+        <span class="player-bonus-stack">
+          <span class="player-b1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span> ${b1Count}</span>
+          <span class="player-sar" title="Super Animal Royale level">${sarLevelIconHtml(sarLevel)} ${sarLevel.toLocaleString()}</span>
+        </span>
       </div>`;
     }
 
@@ -24789,8 +25330,6 @@
       const joinedAt = player.joined_at || player.created_at || player.joinedAt;
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
       const bio = String(player.profile_bio || '').trim();
-      const profileWebsite = String(player.profile_website || '').trim();
-      const profileGuns = String(player.profile_guns || '').trim();
       const b1Count = Number(player.b1_count ?? player.b1Count) || 0;
       const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.1;
       const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
@@ -24811,10 +25350,6 @@
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
-      const profileLinks = [
-        profileWebsite ? `<a class="b1-steam-link" href="${escapeHtml(profileWebsite)}" target="_blank" rel="noopener noreferrer">Profile link</a>` : '',
-        profileGuns ? `<a class="b1-steam-link" href="${escapeHtml(profileGuns)}" target="_blank" rel="noopener noreferrer">guns.lol</a>` : ''
-      ].filter(Boolean).join(' ');
       const cards = [
         ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
@@ -24826,12 +25361,15 @@
         ...(privacy.show8Ball === false ? [] : [['8 Ball', `${pool8Wins}/${Math.max(0, pool8Games - pool8Wins)}`]]),
         ...(privacy.show9Ball === false ? [] : [['9 Ball', `${pool9Wins}/${Math.max(0, pool9Games - pool9Wins)}`]]),
         ['Lifetime Credits', `🪙 ${formatProfileCoins(stats.lifetime_credits)}`],
-        ...(privacy.showBets === false ? [] : [['Bets', `🪙 ${formatProfileCoins(betsProfit)} / 🪙 ${formatProfileCoins(betsWagered)}`]]),
+        ...(privacy.showBets === false ? [] : [
+          ['Bet profit', `${betsProfit > 0 ? '+' : ''}${formatProfileCoins(betsProfit)} coins`],
+          ['Total wagered', `${formatProfileCoins(betsWagered)} coins`]
+        ]),
         ['Trade Ups', formatProfileCoins(stats.season_trade_ups)],
         ['Promos Redeemed', formatProfileCoins(stats.season_promo_redemptions)],
         ['Arcade Winnings', `🪙 ${formatProfileCoins(stats.arcade_winnings)}`]
       ];
-      const alwaysProfileStats = new Set(['UID', 'Balance', '__B1__', 'Joined', 'Owned Items', 'Bio', 'Links']);
+      const alwaysProfileStats = new Set(['UID', 'Balance', '__B1__', 'Joined', 'Owned Items', 'Bio']);
       const hasUsefulProfileStat = ([label, value]) => {
         if (alwaysProfileStats.has(label)) return true;
         const text = String(value || '');
@@ -24840,10 +25378,11 @@
         return /[1-9]/.test(text);
       };
       if (bio) cards.splice(3, 0, ['Bio', bio]);
-      if (profileLinks) cards.splice(bio ? 4 : 3, 0, ['Links', profileLinks]);
       const visibleCards = cards.filter(hasUsefulProfileStat);
       const statLabelHtml = label => label === '__B1__'
         ? '<span class="profile-stat-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> B1</span>'
+        : label === 'SAR Level'
+          ? `<span class="profile-stat-sar">${sarLevelIconHtml(sarLevel)} Level</span>`
         : escapeHtml(label);
       const bonusHtml = `<section class="profile-bonus-summary" aria-label="Coin earnings bonus">
         <div class="profile-bonus-total">
@@ -24857,7 +25396,7 @@
             <strong>+${formatBonus(b1Bonus)}%</strong>
           </div>
           <div class="profile-bonus-source">
-            <span>Super Animal Royale · Level ${formatProfileCoins(sarLevel)}</span>
+            <span>${sarLevelIconHtml(sarLevel)} Super Animal Royale · Level ${formatProfileCoins(sarLevel)}</span>
             <strong>+${formatBonus(sarBonus)}%</strong>
           </div>
         </div>
@@ -24875,7 +25414,7 @@
         </div>
         <div class="profile-typing-recent">${escapeHtml(typingLastRun)}</div>
       </section>`;
-      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat${label === 'Bet profit' && betsProfit < 0 ? ' is-negative' : ''}"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
       return bonusHtml + typingHtml + statsGridHtml;
     }
 
@@ -25390,7 +25929,10 @@
       const b1Count = typeof profilePlayer.b1_count === 'number' ? profilePlayer.b1_count : parseInt(profilePlayer.b1_count || profilePlayer.b1Count) || 0;
       const inventory = Array.isArray(profileData.inventory) ? profileData.inventory : [];
       const profileStats = profileData.stats || {};
-      const linkedIdentityHtml = publicIdentityLinks(profileData.identities || [], profilePlayer.steam_id);
+      const linkedIdentityHtml = publicIdentityLinks(profileData.identities || [], profilePlayer.steam_id, {
+        website: profilePlayer.profile_website,
+        guns: profilePlayer.profile_guns
+      });
       const externalConnectionsHtml = publicApiConnectionsHtml(profileData.apiConnections || []);
       const chaoticWidgetsHtml = chaoticProfileWidgetsHtml(profileData.chaoticIntegrations || {});
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
@@ -26662,24 +27204,12 @@
     const chatGifSearchInput = document.getElementById('communityChatGifSearch');
     const chatGifSearchBtn = document.getElementById('communityChatGifSearchBtn');
     const chatGifResultsEl = document.getElementById('communityChatGifResults');
-    const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
-    const DEFAULT_CHAT_EMOTE_NAMES = [
-      'b1',
-      'steamhappy',
-      'steambored',
-      'steamsad',
-      'steamthumbsup',
-      'steamthumbsdown',
-      'steamfacepalm',
-      'steammocking',
-      'steamsalty',
-      'steamthis'
-    ];
-    const DEFAULT_CHAT_EMOTE_NAME_SET = new Set(DEFAULT_CHAT_EMOTE_NAMES);
+    const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick' };
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
     let communityChatLoaded = false;
     let communityChatEmotes = [];
+    let communityChatEmoteProviders = [];
     let communityChatMessages = [];
     let communityChatEmotePickerOpen = false;
     let communityChatEmoteLookup = new Map();
@@ -26750,33 +27280,12 @@
         ? (communityChatDmUser?.username ? `Direct message with ${communityChatDmUser.username}` : 'Direct messages')
         : `#${communityChatChannel}`;
       const accessLabel = currentUser ? 'Signed in' : 'Read-only until sign-in';
-      const emoteLabel = currentUser ? `${communityChatOwnedEmoteTotal.toLocaleString()} Steam inventory emotes` : 'Steam inventory emotes after sign-in';
+      const emoteLabel = currentUser ? `${communityChatOwnedEmoteTotal.toLocaleString()} connected emotes` : 'Provider emotes after sign-in';
       chatContextEl.textContent = `${threadLabel} · ${accessLabel} · ${emoteLabel}`;
     }
 
     function normalizeChatEmoteName(value) {
       return String(value || '').trim().replace(/^:+|:+$/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
-    }
-
-    function steamChatEmoteIconUrl(name) {
-      const clean = normalizeChatEmoteName(name);
-      return clean ? `https://community.steamstatic.com/economy/emoticon/:${encodeURIComponent(clean)}:` : '';
-    }
-
-    function defaultCommunityChatEmote(name) {
-      const clean = normalizeChatEmoteName(name);
-      if (!DEFAULT_CHAT_EMOTE_NAME_SET.has(clean)) return null;
-      return {
-        name: clean,
-        code: clean === 'b1' ? ':B1:' : `:${clean}:`,
-        count: 1,
-        iconUrl: clean === 'b1' ? B1_EMOTE_ICON_URL : steamChatEmoteIconUrl(clean),
-        default: true
-      };
-    }
-
-    function defaultCommunityChatEmotes() {
-      return DEFAULT_CHAT_EMOTE_NAMES.map(defaultCommunityChatEmote).filter(Boolean);
     }
 
     function currentChatAccountId() {
@@ -26792,17 +27301,18 @@
           ...emote,
           name,
           code: emote.code || (name === 'b1' ? ':B1:' : `:${name}:`),
-          default: emote.default === true
+          provider: ['steam', 'twitch', 'kick'].includes(String(emote.provider || '').toLowerCase()) ? String(emote.provider).toLowerCase() : 'steam',
+          default: false
         };
         const existing = merged.get(name);
-        if (existing && !existing.default && payload.default) return;
+        if (existing && existing.source !== 'steam-standard' && payload.source === 'steam-standard') return;
         merged.set(name, payload);
       });
       return Array.from(merged.values()).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
     }
 
     function communityChatOwnedEmoteCount(emotes = communityChatEmotes) {
-      return (emotes || []).filter(emote => emote && emote.default !== true && !DEFAULT_CHAT_EMOTE_NAME_SET.has(normalizeChatEmoteName(emote.name || emote.emote_name))).length;
+      return (emotes || []).filter(emote => emote && emote.iconUrl).length;
     }
 
     function closeCommunityChatOverlays(except = '') {
@@ -26847,14 +27357,23 @@
           default: emote.default === true
         });
       });
-      const b1 = communityChatEmoteLookup.get('b1');
-      if (chatEmotePickerIcon) chatEmotePickerIcon.src = b1?.iconUrl || B1_EMOTE_ICON_URL;
+      const featured = communityChatEmoteLookup.get('b1') || communityChatEmotes[0] || null;
+      if (chatEmotePickerIcon) {
+        chatEmotePickerIcon.replaceChildren();
+        if (featured?.iconUrl) {
+          const image = document.createElement('img');
+          image.src = featured.iconUrl;
+          image.alt = '';
+          chatEmotePickerIcon.appendChild(image);
+        } else {
+          chatEmotePickerIcon.textContent = '☺';
+        }
+      }
     }
 
     function renderChatBody(body, emotes = [], options = {}) {
-      rememberCommunityChatEmotes(defaultCommunityChatEmotes());
       rememberCommunityChatEmotes(emotes);
-      const map = new Map(defaultCommunityChatEmotes().map(emote => [emote.name, emote]));
+      const map = new Map();
       if (options.allowKnownFallback) {
         communityChatEmoteLookup.forEach((emote, name) => map.set(name, emote));
       }
@@ -26876,14 +27395,14 @@
     }
 
     function reactionPickerEmotes() {
-      return mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes).slice(0, 500);
+      return mergeCommunityChatEmotes(communityChatEmotes).slice(0, 500);
     }
 
     function renderChatReactions(message) {
       const reactions = Array.isArray(message.reactions) ? message.reactions : [];
       const chips = reactions.map(reaction => {
         const name = normalizeChatEmoteName(reaction.name);
-        const emote = communityChatEmoteLookup.get(name) || reaction || defaultCommunityChatEmote(name);
+        const emote = communityChatEmoteLookup.get(name) || reaction;
         if (!name || !emote?.iconUrl || !Number(reaction.count)) return '';
         return `<button type="button" class="chat-reaction-chip ${reaction.reactedByMe ? 'mine' : ''}" data-chat-react="${escapeHtml(emote.code || `:${name}:`)}" title="${escapeHtml(emote.code || name)}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || name)}" loading="lazy"><span>${Number(reaction.count)}</span>
@@ -27124,33 +27643,40 @@
       if (refreshChatEmotesBtn) refreshChatEmotesBtn.disabled = !currentUser;
       if (!currentUser || !getSessionToken()) {
         communityChatOwnedEmoteTotal = 0;
+        communityChatEmotes = [];
+        communityChatEmoteProviders = [];
+        communityChatEmoteLookup.clear();
+        if (chatEmotePickerIcon) chatEmotePickerIcon.textContent = '☺';
         updateCommunityChatContext();
-        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in for Steam emotes.</span>' : '';
+        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in, then connect Steam, Twitch, or Kick to use provider emotes.</span>' : '';
         return;
       }
-      const pickerEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
-      if (!pickerEmotes.length) {
-        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">No Steam emotes yet. Make your Steam inventory public, then sign out and back in with Steam.</span>' : '';
-        return;
-      }
+      const pickerEmotes = mergeCommunityChatEmotes(communityChatEmotes);
       rememberCommunityChatEmotes(pickerEmotes);
-      const inventoryEmotes = pickerEmotes.filter(emote => emote.default !== true);
-      const inventoryNames = new Set(inventoryEmotes.map(emote => normalizeChatEmoteName(emote.name)));
-      const builtInEmotes = defaultCommunityChatEmotes().filter(emote => !inventoryNames.has(normalizeChatEmoteName(emote.name)));
       const emoteButtons = emotes => emotes.slice(0, 500).map(emote => `
-        <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)} x${Number(emote.count || 0)}">
+        <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.displayName || emote.code || emote.name)} · ${escapeHtml(emote.code || `:${emote.name}:`)}${Number(emote.count || 0) > 1 ? ` ×${Number(emote.count)}` : ''}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
         </button>
       `).join('');
-      chatEmotesEl.innerHTML = `
-        <div class="chat-emote-group">
-          <div class="chat-emote-group-title"><span>Built-in</span><span>${builtInEmotes.length}</span></div>
-          ${emoteButtons(builtInEmotes)}
-        </div>
-        <div class="chat-emote-group">
-          <div class="chat-emote-group-title"><span>Steam inventory</span><span>${inventoryEmotes.length} synced</span></div>
-          ${inventoryEmotes.length ? emoteButtons(inventoryEmotes) : '<span class="chat-empty">Use SYNC to check your public Steam inventory.</span>'}
+      const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
+      const providerEmptyText = (providerId, provider) => {
+        const label = CHAT_EMOTE_PROVIDER_LABELS[providerId];
+        if (provider?.state === 'needs_link') return `Connect ${label} to unlock this section.`;
+        if (provider?.state === 'needs_reconnect') return provider.error || `Reconnect ${label} to approve emote access.`;
+        if (provider?.state === 'api_unavailable') return provider.error || `${label} subscription emotes are not exposed by its public API yet.`;
+        if (provider?.state === 'degraded') return provider.error || `${label} emotes are temporarily unavailable.`;
+        if (providerId === 'steam') return 'Steam is connected, but no emotes are available. Sign out and back in with Steam to refresh the backpack.';
+        return `No active ${label} subscription emotes were returned.`;
+      };
+      chatEmotesEl.innerHTML = ['steam', 'kick', 'twitch'].map(providerId => {
+        const provider = providerMap.get(providerId) || { id: providerId, state: 'needs_link' };
+        const providerEmotes = pickerEmotes.filter(emote => emote.provider === providerId);
+        const countLabel = providerEmotes.length ? `${providerEmotes.length} available` : provider.state === 'ready' ? 'Connected' : String(provider.state || 'Unavailable').replace(/_/g, ' ');
+        return `<div class="chat-emote-group" data-emote-provider="${providerId}">
+          <div class="chat-emote-group-title"><span>${CHAT_EMOTE_PROVIDER_LABELS[providerId]}</span><span>${escapeHtml(countLabel)}</span></div>
+          ${providerEmotes.length ? emoteButtons(providerEmotes) : `<span class="chat-empty">${escapeHtml(providerEmptyText(providerId, provider))}</span>`}
         </div>`;
+      }).join('');
       chatEmotesEl.querySelectorAll('[data-chat-emote]').forEach(button => {
         button.addEventListener('click', () => {
           const code = button.getAttribute('data-chat-emote') || '';
@@ -27173,15 +27699,16 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
-        communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), Array.isArray(data.emotes) ? data.emotes : []);
+        communityChatEmotes = mergeCommunityChatEmotes(Array.isArray(data.emotes) ? data.emotes : []);
+        communityChatEmoteProviders = Array.isArray(data.emoteProviders?.providers) ? data.emoteProviders.providers : [];
+        communityChatEmoteLookup.clear();
         rememberCommunityChatEmotes(communityChatEmotes);
-        const ownedCount = Number(data.ownedCount ?? communityChatOwnedEmoteCount()) || 0;
-        communityChatOwnedEmoteTotal = ownedCount;
+        communityChatOwnedEmoteTotal = Number(data.availableCount ?? communityChatOwnedEmoteCount()) || 0;
         updateCommunityChatContext();
         if (communityChatEmotePickerOpen && (data.syncError || data.error)) showToast(data.syncError || data.error, 'warning');
       } catch (err) {
-        communityChatEmotes = mergeCommunityChatEmotes(defaultCommunityChatEmotes(), communityChatEmotes);
-        console.error('Steam emote cache load failed:', err);
+        communityChatEmotes = mergeCommunityChatEmotes(communityChatEmotes);
+        console.error('Connected emote load failed:', err);
       }
       renderCommunityChatEmotes();
     }
@@ -27603,12 +28130,12 @@
     });
     chatSendBtn?.addEventListener('click', sendCommunityChatMessage);
     chatEmotePickerToggle?.addEventListener('click', async () => {
-      if (!currentUser || !getSessionToken()) return showToast('Sign in to use Steam emotes.', 'warning');
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to use connected emotes.', 'warning');
       const willOpen = !communityChatEmotePickerOpen;
       closeCommunityChatOverlays('emotes');
       communityChatEmotePickerOpen = willOpen;
       renderCommunityChatEmotes();
-      if (communityChatEmotePickerOpen && !communityChatOwnedEmoteCount()) await loadCommunityChatEmotes();
+      if (communityChatEmotePickerOpen && !communityChatEmoteProviders.length) await loadCommunityChatEmotes();
     });
     refreshChatEmotesBtn?.addEventListener('click', async () => {
       closeCommunityChatOverlays();
@@ -27734,7 +28261,7 @@
     const PACHINKO_SLOT_LEFT = 10;
     const PACHINKO_SLOT_RIGHT = 10;
     const PACHINKO_PIN_ROWS = 9;
-    const PACHINKO_PIN_SPACING = 38;
+    const PACHINKO_PIN_SPACING = (PACHINKO_LOGICAL_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;
     const PACHINKO_PIN_TOP = 34;
     const PACHINKO_PIN_ROW_GAP = 25;
     const PACHINKO_GRAVITY = 0.145;
@@ -27852,8 +28379,10 @@
     let typingRaceLaunchTimer = null;
     let typingRaceLaunchCode = '';
     let typingRaceProgressAt = 0;
+    let typingLastQuoteId = '';
     let typingFocusMode = localStorage.getItem('omerta_typing_focus') === 'true';
     const TYPING_SETTINGS_KEY = 'omerta_typing_settings_v1';
+    const TYPING_SEEDS_KEY = 'omerta_typing_collected_seeds_v1';
     const TYPING_PRESETS = Object.freeze({
       standard: { mode: 'time', length: '30', difficulty: 'normal', punctuation: false, numbers: false },
       sprint: { mode: 'sprint', length: '25', difficulty: 'normal', punctuation: false, numbers: false },
@@ -27924,7 +28453,7 @@
         if (roster) roster.innerHTML = '';
         return;
       }
-      if (title) title.textContent = `${race.visibility === 'quickplay' ? 'Quickplay' : 'Private'} race ${race.code}`;
+      if (title) title.textContent = `${race.visibility === 'quickplay' ? 'Quickplay' : 'Private'} race ${race.code}${race.visibility === 'private' ? ` · bots ${race.allowBots ? 'on' : 'off'}` : ''}`;
       const startsIn = race.startsAt ? Math.max(0, new Date(race.startsAt).getTime() - Date.now()) : 0;
       if (state) state.textContent = race.status === 'countdown'
         ? `Starting in ${(startsIn / 1000).toFixed(1)}s`
@@ -27937,7 +28466,7 @@
           const progress = Math.max(0, Math.min(100, Number(participant.progress || 0) * 100));
           const trail = typingTrailAppearance(participant.trailItemId);
           return `<div class="typing-racer-row${participant.isSelf ? ' is-self' : ''}">
-            <span class="typing-racer-name">${participant.place ? `${participant.place}. ` : ''}${escapeHtml(participant.username || 'Player')}${participant.isHost ? ' *' : ''}</span>
+            <span class="typing-racer-name">${participant.place ? `${participant.place}. ` : ''}${escapeHtml(participant.username || 'Player')}${participant.isBot ? ' [BOT]' : ''}${participant.isHost ? ' *' : ''}</span>
             <div class="typing-track">
               <span class="typing-track-grid"></span>
               <span class="typing-racer-ball has-equipped-ball${trail.enabled ? ' has-trail' : ''}" style="left:${progress}%;--typing-trail-a:${escapeHtml(trail.first)};--typing-trail-b:${escapeHtml(trail.second)}">${typingBallMarkup(participant.ballItemId, 25)}</span>
@@ -28009,7 +28538,10 @@
         if (!response.ok) throw new Error(data.error || 'Could not enter the typing race');
         renderTypingRaceSession(data.race);
         beginTypingRacePolling();
-        setTypingStatus(data.race?.status === 'waiting' ? 'Race lobby ready. Waiting for another player.' : 'Race found. Get ready.', data.race?.code || '');
+        const waitingMessage = data.race?.visibility === 'private'
+          ? `Private lobby ready. Start whenever you want${data.race?.allowBots ? '; bots fill empty lanes.' : '; bots are off.'}`
+          : 'Quickplay field ready. Bots fill empty lanes.';
+        setTypingStatus(data.race?.status === 'waiting' ? waitingMessage : 'Race found. Get ready.', data.race?.code || '');
       } catch (err) {
         showToast(err.message || 'Could not enter the typing race.', 'warning');
         setTypingStatus(err.message || 'Could not enter the typing race.', 'Try again');
@@ -28023,7 +28555,10 @@
 
     async function createTypingLobby() {
       await leaveTypingRace({ silent: true });
-      return enterTypingRace('/api/game/typing/races', readTypingSettings(), 'Creating a private typing lobby...');
+      return enterTypingRace('/api/game/typing/races', {
+        ...readTypingSettings(),
+        allowBots: document.getElementById('typingLobbyBots')?.checked === true
+      }, 'Creating a private typing lobby...');
     }
 
     async function joinTypingLobby() {
@@ -28126,6 +28661,46 @@
       }
     }
 
+    function cleanTypingSeed(value) {
+      return String(value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    }
+
+    function readCollectedTypingSeeds() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(TYPING_SEEDS_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed.map(cleanTypingSeed).filter(Boolean).slice(0, 30) : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function renderCollectedTypingSeeds(selected = '') {
+      const select = document.getElementById('typingSavedSeeds');
+      if (!select) return;
+      const seeds = readCollectedTypingSeeds();
+      select.innerHTML = '<option value="">Collected seeds</option>' + seeds.map(seed => `<option value="${escapeHtml(seed)}">${escapeHtml(seed)}</option>`).join('');
+      if (selected && seeds.includes(selected)) select.value = selected;
+    }
+
+    function collectTypingSeed() {
+      const seed = cleanTypingSeed(document.getElementById('typingSeedInput')?.value || typingRun?.seed);
+      if (!seed) return showToast('Start a dictionary run before collecting its seed.', 'warning');
+      const seeds = readCollectedTypingSeeds().filter(entry => entry !== seed);
+      seeds.unshift(seed);
+      localStorage.setItem(TYPING_SEEDS_KEY, JSON.stringify(seeds.slice(0, 30)));
+      renderCollectedTypingSeeds(seed);
+      showToast(`Dictionary seed ${seed} collected.`, 'success');
+    }
+
+    function updateTypingContentTools() {
+      const quoteMode = (document.getElementById('typingMode')?.value || typingRun?.mode) === 'quote';
+      const seedTools = document.getElementById('typingSeedTools');
+      const quoteMeta = document.getElementById('typingQuoteMeta');
+      if (seedTools) seedTools.hidden = quoteMode;
+      if (quoteMeta) quoteMeta.hidden = !quoteMode || !typingRun?.quote;
+      renderCollectedTypingSeeds(typingRun?.seed || '');
+    }
+
     function saveTypingSettings() {
       const settings = {
         mode: document.getElementById('typingMode')?.value || 'time',
@@ -28158,10 +28733,11 @@
       if (punctuation) punctuation.disabled = quoteMode;
       if (numbers) numbers.disabled = quoteMode;
       saveTypingSettings();
+      updateTypingContentTools();
     }
 
     function setTypingControlsLocked(locked) {
-      ['typingMode', 'typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
+      ['typingMode', 'typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers', 'typingSeedInput', 'typingSeedReplay', 'typingSavedSeeds'].forEach(id => {
         const control = document.getElementById(id);
         if (control) control.disabled = locked || ((id === 'typingPunctuation' || id === 'typingNumbers') && document.getElementById('typingMode')?.value === 'quote');
       });
@@ -28170,6 +28746,10 @@
         if (control) control.disabled = locked;
       });
       document.querySelectorAll('[data-typing-preset]').forEach(button => { button.disabled = locked; });
+      const collect = document.getElementById('typingSeedSave');
+      if (collect) collect.disabled = locked || !cleanTypingSeed(typingRun?.seed || document.getElementById('typingSeedInput')?.value);
+      const quoteReplay = document.getElementById('typingQuoteReplay');
+      if (quoteReplay) quoteReplay.disabled = locked || !typingRun?.quoteId;
     }
 
     function setTypingStatus(message, shortcut = '') {
@@ -28299,10 +28879,10 @@
       if (stageTitle) stageTitle.textContent = 'Run live — keep your eyes one word ahead.';
       setTypingStatus(
         run.difficulty === 'master'
-          ? 'Master run: the first wrong key ends the run.'
+          ? 'Legacy Master run: the first wrong key ends the run.'
           : run.difficulty === 'expert'
-            ? 'Expert run: correct each error before moving forward.'
-            : 'Run active. Corrections are allowed; every mistake still counts.',
+            ? 'Error Block: wrong keys are stopped; press the correct key to continue.'
+            : 'Manual Correction: wrong keys remain red until you backspace and fix them.',
         'Esc stops'
       );
       renderTypingPrompt();
@@ -28328,6 +28908,7 @@
       prompt.innerHTML = Array.from(typingRun.text).map((character, index) => {
         const classes = ['typing-char'];
         if (index < typed.length) classes.push(typed[index] === character ? 'correct' : 'incorrect');
+        if (index === typingRun.blockedErrorAt && performance.now() < Number(typingRun.blockedErrorUntil || 0)) classes.push('incorrect', 'blocked-error');
         if (index === typed.length && typingRun.running) classes.push('current');
         return `<span class="${classes.join(' ')}" data-typing-index="${index}">${character === ' ' ? ' ' : escapeHtml(character)}</span>${character === ' ' ? '<wbr>' : ''}`;
       }).join('');
@@ -28551,7 +29132,7 @@
       }
       if (daily) {
         daily.textContent = stats
-          ? `Daily: ${Number(stats.dailyReward || 0).toFixed(3)} / ${Number(stats.dailyCap || 250).toFixed(0)}`
+          ? `Daily: ${Number(stats.dailyReward || 0).toFixed(3)} / ${Number(stats.dailyCap || 1500).toFixed(0)}`
           : 'Daily: --';
       }
       if (!history) return;
@@ -28641,6 +29222,7 @@
       applyTypingRunnerLoadout();
       syncTypingPresetUI();
       updateTypingLobbySummary();
+      updateTypingContentTools();
       updateTypingLiveStats();
     }
 
@@ -28671,12 +29253,20 @@
       setTypingStatus('Preparing a server-verified passage...', '');
       saveTypingSettings();
       const settings = readTypingSettings();
+      const requestedSeed = cleanTypingSeed(options.seed);
+      const requestedQuoteId = String(options.quoteId || '').trim();
       try {
         const response = await fetch(`${API_BASE}/api/game/typing/start`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ ...settings, ...(options.raceCode ? { raceCode: options.raceCode } : {}) })
+          body: JSON.stringify({
+            ...settings,
+            ...(requestedSeed ? { seed: requestedSeed } : {}),
+            ...(requestedQuoteId ? { quoteId: requestedQuoteId } : {}),
+            ...(!requestedQuoteId && typingLastQuoteId ? { excludeQuoteId: typingLastQuoteId } : {}),
+            ...(options.raceCode ? { raceCode: options.raceCode } : {})
+          })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Could not start Type Run');
@@ -28687,6 +29277,9 @@
           mode: challenge.mode,
           length: challenge.length,
           difficulty: challenge.difficulty,
+          seed: cleanTypingSeed(challenge.seed),
+          quoteId: String(challenge.quoteId || ''),
+          quote: challenge.quote && typeof challenge.quote === 'object' ? challenge.quote : null,
           text: String(challenge.text || ''),
           typed: '',
           errors: 0,
@@ -28703,6 +29296,18 @@
           samples: [],
           lastSampleAt: 0
         };
+        if (typingRun.quoteId) typingLastQuoteId = typingRun.quoteId;
+        const seedInput = document.getElementById('typingSeedInput');
+        if (seedInput) seedInput.value = typingRun.seed || '';
+        const quoteIdentity = document.getElementById('typingQuoteIdentity');
+        if (quoteIdentity && typingRun.quote) {
+          quoteIdentity.textContent = `${typingRun.quote.title || 'Quote'} · ${typingRun.quote.author || typingRun.quote.source || 'Unknown'}${typingRun.quote.year ? ` · ${typingRun.quote.year}` : ''} · ${typingRun.text.length} chars · ${typingRun.quoteId}`;
+        }
+        const stageMeta = document.getElementById('typingStageMeta');
+        if (stageMeta) stageMeta.textContent = typingRun.quote
+          ? `${typingRun.quote.source || 'Quote'} · ${typingRun.text.split(/\s+/).length} words · ${typingRun.text.length} characters`
+          : `Dictionary seed ${typingRun.seed} · ${typingRun.text.split(/\s+/).length} words · server verified`;
+        updateTypingContentTools();
         const input = document.getElementById('typingInput');
         if (input) {
           input.value = '';
@@ -28749,7 +29354,26 @@
       const appended = next.startsWith(previous) ? next.slice(previous.length) : '';
       const now = performance.now();
       let madeError = false;
-      if (appended) {
+      if (appended && typingRun.difficulty === 'expert') {
+        let accepted = previous;
+        for (const character of appended) {
+          typingRun.keyCount += 1;
+          if (character !== typingRun.text[accepted.length]) {
+            typingRun.errors += 1;
+            typingRun.combo = 0;
+            typingRun.blockedErrorAt = accepted.length;
+            typingRun.blockedErrorUntil = now + 240;
+            madeError = true;
+          } else {
+            accepted += character;
+            typingRun.combo += 1;
+            typingRun.maxCombo = Math.max(typingRun.maxCombo, typingRun.combo);
+          }
+          if (typingRun.lastKeyAt) typingRun.intervals.push(Math.min(2000, now - typingRun.lastKeyAt));
+          typingRun.lastKeyAt = now;
+        }
+        next = accepted;
+      } else if (appended) {
         for (let offset = 0; offset < appended.length; offset += 1) {
           const index = previous.length + offset;
           typingRun.keyCount += 1;
@@ -28774,14 +29398,14 @@
         }
       }
 
+      if (typingRun.difficulty === 'expert' && next.length < previous.length) next = previous;
       const mismatch = Array.from(next).findIndex((character, index) => character !== typingRun.text[index]);
-      if (typingRun.difficulty === 'expert' && mismatch >= 0 && next.length > mismatch + 1) {
-        next = next.slice(0, mismatch + 1);
-        setTypingStatus('Correct the highlighted key before continuing.', 'Expert');
-      }
       typingRun.typed = next;
       input.value = next;
-      if (madeError) pulseTypingError();
+      if (madeError) {
+        pulseTypingError();
+        if (typingRun.difficulty === 'expert') setTimeout(() => typingRun?.running && renderTypingPrompt(), 250);
+      }
       renderTypingPrompt();
       updateTypingLiveStats();
 
@@ -28874,12 +29498,14 @@
         const punctuation = document.getElementById('typingPunctuation');
         const numbers = document.getElementById('typingNumbers');
         if (mode && ['time', 'sprint', 'quote'].includes(saved.mode)) mode.value = saved.mode;
-        if (difficulty && ['normal', 'expert', 'master'].includes(saved.difficulty)) difficulty.value = saved.difficulty;
+        if (difficulty) difficulty.value = saved.difficulty === 'expert' || saved.difficulty === 'master' ? 'expert' : 'normal';
         if (punctuation) punctuation.checked = saved.punctuation === true;
         if (numbers) numbers.checked = saved.numbers === true;
         updateTypingLengthOptions(saved.length);
         applyTypingFocusMode(typingFocusMode);
         syncTypingPresetUI();
+        renderCollectedTypingSeeds();
+        updateTypingContentTools();
         resetTypingView();
       }
       refreshTypingStats({ silent: true });
@@ -28999,7 +29625,7 @@
     function parseCoinBalanceValue(value) {
       if (value === null || value === undefined || value === '') return null;
       const balance = Number(value);
-      return Number.isFinite(balance) ? Math.max(0, balance) : null;
+      return Number.isFinite(balance) ? balance : null;
     }
 
     function markPachinkoBalanceActive(duration = 10000) {
@@ -29011,7 +29637,7 @@
       if (Date.now() > pachinkoBalanceGuardUntil && !recentBalanceUpdate) return false;
       const currentBalance = parseCoinBalanceValue(pachinkoSessionBalance);
       if (currentBalance === null) return false;
-      return nextBalance + 0.0005 < currentBalance;
+      return Math.abs(nextBalance - currentBalance) > 0.0005;
     }
 
     function schedulePachinkoAccountBalanceRefresh() {
@@ -29129,6 +29755,7 @@
       const el = document.getElementById('pachinkoBalance');
       if (el) el.textContent = pachinkoSessionBalance.toFixed(3);
       refreshVisibleBalance();
+      syncArcadeDebtLock();
       const cancelled = pruneUnderfundedBuyOrders({ silent: true });
       if (cancelled && document.getElementById('auctionView')?.style.display !== 'none') {
         showToast(`${cancelled} underfunded buy order${cancelled === 1 ? '' : 's'} cancelled.`, 'warning');
@@ -29257,13 +29884,10 @@
 
     function pachinkoSlotMetrics(width, now = Date.now()) {
       const scale = width / 520;
-      const board = pachinkoBoardState(now);
-      const left = PACHINKO_SLOT_LEFT + board.offset * scale;
-      const right = PACHINKO_SLOT_RIGHT - board.offset * scale;
       return {
-        left,
-        right,
-        width: (width - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT
+        left: PACHINKO_SLOT_LEFT * scale,
+        right: PACHINKO_SLOT_RIGHT * scale,
+        width: (width - (PACHINKO_SLOT_LEFT + PACHINKO_SLOT_RIGHT) * scale) / PACHINKO_SLOT_COUNT
       };
     }
 
@@ -29465,15 +30089,25 @@
         container.innerHTML = '<div class="item-meta">No shared drops.</div>';
         return;
       }
-      container.innerHTML = feed.slice(0, 18).map(entry => {
+      const rows = feed.slice(0, 18).map(entry => {
         const item = getCatalogItem(entry.itemId || 'clash');
         const state = { quality: entry.quality, paintIndex: entry.paintIndex, paintSeed: entry.paintSeed };
         const settled = Number(entry.settled) >= Number(entry.count);
         const result = Number(entry.winnings || 0);
         const resultClass = settled ? (result > 0 ? 'is-win' : result < 0 ? 'is-loss' : 'is-neutral') : 'is-pending';
-        const betText = `${Number(entry.count) > 1 ? `${Number(entry.count)} balls | ` : ''}<span class="pachinko-feed-coin" aria-hidden="true">&#129689;</span> ${Number(entry.totalBet || entry.bet || 0).toFixed(3)}`;
-        return `<div class="pachinko-feed-row">${renderBallPreview(item, state)}<span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')} | ${betText}</span><strong class="pachinko-feed-result ${resultClass}">${settled ? result.toFixed(3) : 'dropping'}</strong></div>`;
+        const count = Math.max(1, Number(entry.count) || 1);
+        const pickups = (Array.isArray(entry.itemRewards) ? entry.itemRewards : [])
+          .map(reward => getCatalogItem(reward.itemId).name)
+          .filter(Boolean);
+        const resultText = settled ? `${result > 0 ? '+' : ''}${result.toFixed(3)}` : `${Number(entry.settled) || 0}/${count}`;
+        return `<div class="pachinko-feed-row">
+          ${renderBallPreview(item, state)}
+          <span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')}<small class="pachinko-feed-pickup">${pickups.length ? `Picked up ${escapeHtml(pickups.join(', '))}` : `${count} ball${count === 1 ? '' : 's'}`}</small></span>
+          <span class="pachinko-feed-bet"><span class="pachinko-feed-coin" aria-hidden="true">&#129689;</span> ${Number(entry.totalBet || entry.bet || 0).toFixed(3)}</span>
+          <strong class="pachinko-feed-result ${resultClass}">${resultText}</strong>
+        </div>`;
       }).join('');
+      container.innerHTML = '<div class="pachinko-feed-header"><span></span><span>Player / pickup</span><span>Bet</span><span>Result</span></div>' + rows;
     }
 
     function applyPachinkoSnapshot(data) {
@@ -29570,7 +30204,7 @@
           const serverBalance = parseCoinBalanceValue(data.new_balance);
           if (serverBalance !== null && !(serverBalance === 0 && scoreDelta > 0)) setPachinkoBalance(serverBalance, { source: 'pachinko', seq: data.balance_seq });
           else if (scoreDelta) {
-            setPachinkoBalance(Math.max(ECONOMY_MIN_AMOUNT, getPachinkoBalance() + scoreDelta), { source: 'pachinko' });
+            setPachinkoBalance(getPachinkoBalance() + scoreDelta, { source: 'pachinko' });
             schedulePachinkoAccountBalanceRefresh();
           }
           const scoreEl = document.getElementById('pachinkoScore');
@@ -29650,7 +30284,7 @@
       connectPachinkoSync();
       pachinkoPins = [];
       for (let row = 0; row < PACHINKO_PIN_ROWS; row++) {
-        const count = 3 + row;
+        const count = 1 + row;
         const startX = PACHINKO_LOGICAL_WIDTH / 2 - ((count - 1) * PACHINKO_PIN_SPACING) / 2;
         for (let col = 0; col < count; col++) {
           pachinkoPins.push({
@@ -29764,6 +30398,7 @@
 
     function startPachinkoAutoDrop() {
       if (!requireSignedIn('Pachinko')) return;
+      if (!allowArcadeWager()) return;
       initPachinko();
       stopPachinkoAutoDrop(false);
       const total = Math.max(1, Math.min(25, parseInt(document.getElementById('pachinkoAutoCount')?.value || '1', 10)));
@@ -29798,6 +30433,7 @@
 
     function dropSinglePachinkoBall() {
       if (!requireSignedIn('Pachinko')) return;
+      if (!allowArcadeWager()) return;
       initPachinko();
       const bet = parseCoinInput(document.getElementById('pachinkoBetAmount')?.value, { maximum: GAME_MAX_BET });
       if (bet === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
@@ -29840,7 +30476,7 @@
         fallbackCost += Number(ball.bet) || 0;
       });
       clientIds.forEach(id => pachinkoPendingClientBets.delete(id));
-      if (fallbackCost > 0) setPachinkoBalance(Math.max(0, getPachinkoBalance() - Number(fallbackCost.toFixed(3))), { source: 'pachinko' });
+      if (fallbackCost > 0) setPachinkoBalance(getPachinkoBalance() - Number(fallbackCost.toFixed(3)), { source: 'pachinko' });
       pachinkoLocalFallbackUntil = Date.now() + 8000;
       runPachinko();
     }
@@ -30424,7 +31060,7 @@
             slotInfo.item ? '?' : pachinkoMultiplierLabel(slotInfo.multiplier)
           );
           pachinkoScore += payout;
-          if (payout && !ball.serverMode) setPachinkoBalance(Math.max(ECONOMY_MIN_AMOUNT, getPachinkoBalance() + payout), { source: 'pachinko' });
+          if (payout && !ball.serverMode) setPachinkoBalance(getPachinkoBalance() + payout, { source: 'pachinko' });
           ball.scored = true;
           pachinkoLiveClientIds.delete(ball.clientId);
           document.getElementById('pachinkoScore').textContent = pachinkoScore;
@@ -30710,6 +31346,7 @@
 
     function placeRouletteBet(kind, value) {
       if (!requireSignedIn('Roulette')) return;
+      if (!allowArcadeWager()) return;
       connectPachinkoSync();
       const amount = parseCoinInput(document.getElementById('rouletteBetAmount')?.value, { maximum: GAME_MAX_BET });
       if (amount === null) return showToast(`Bet must be between ${ECONOMY_MIN_AMOUNT.toFixed(1)} and ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
@@ -30760,6 +31397,10 @@
     function handleRouletteCanvasMove(event) {
       const point = rouletteCanvasPoint(event);
       if (!point?.canvas) return;
+      if (hasNegativeArcadeBalance()) {
+        point.canvas.style.cursor = 'not-allowed';
+        return;
+      }
       point.canvas.style.cursor = rouletteRegionAt(point) ? 'pointer' : 'default';
     }
 
@@ -30992,6 +31633,7 @@
 
     async function startPoolBotMatch() {
       if (!requireSignedIn('Pool')) return;
+      if (!allowArcadeWager()) return;
       poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
       const cfg = poolBotConfig(poolBotDifficulty);
       if (accountBalanceSnapshot() < cfg.cost) return showToast(`Bot match costs ${cfg.cost} coins.`, 'warning');
@@ -32638,6 +33280,7 @@
 
     async function placeCrashBet() {
       if (!requireSignedIn('Crash')) return;
+      if (!allowArcadeWager()) return;
       if (crashState && crashState.phase !== 'betting') return showToast('Crash betting is closed for this round.', 'warning');
       if (crashState?.mine?.status === 'active') return showToast('You already bet this Crash round.', 'warning');
       const bet = parseCoinInput(document.getElementById('crashBetAmount')?.value, { maximum: GAME_MAX_BET });
@@ -32803,6 +33446,24 @@
       window.addEventListener('resize', () => {
         if (isPanelVisible('crashPanel')) updateCrashUI();
       });
+      const earningsPanel = document.getElementById('typingEarningsBreakdown');
+      const earningsList = document.getElementById('typingEarningsList');
+      const earningsRace = document.getElementById('typingEarningsRace');
+      const earningsTotal = document.getElementById('typingEarningsTotal');
+      const earnings = merged.earnings;
+      if (earningsPanel) earningsPanel.hidden = !Array.isArray(earnings?.items);
+      if (earningsList) {
+        earningsList.innerHTML = Array.isArray(earnings?.items) ? earnings.items.map(item => {
+          const amount = Number(item.amount) || 0;
+          const amountLabel = `${amount >= 0 ? '+' : ''}${amount.toFixed(3)}`;
+          return `<div class="typing-earnings-row${amount < 0 ? ' is-negative' : ''}">
+            <span>${escapeHtml(item.label || 'Earnings')}${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ''}</span>
+            <strong>${amountLabel}</strong>
+          </div>`;
+        }).join('') : '';
+      }
+      if (earningsRace) earningsRace.textContent = merged.race?.label || (merged.ranked ? 'Ranked' : 'Practice');
+      if (earningsTotal) earningsTotal.textContent = `+${Number(earnings?.total ?? merged.reward ?? 0).toFixed(3)}`;
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
@@ -32830,6 +33491,24 @@
       ['typingLength', 'typingDifficulty', 'typingPunctuation', 'typingNumbers'].forEach(id => {
         document.getElementById(id)?.addEventListener('change', saveTypingSettings);
       });
+      document.getElementById('typingSeedInput')?.addEventListener('input', event => {
+        event.target.value = cleanTypingSeed(event.target.value);
+      });
+      document.getElementById('typingSavedSeeds')?.addEventListener('change', event => {
+        const seed = cleanTypingSeed(event.target.value);
+        const input = document.getElementById('typingSeedInput');
+        if (input && seed) input.value = seed;
+      });
+      document.getElementById('typingSeedSave')?.addEventListener('click', collectTypingSeed);
+      document.getElementById('typingSeedReplay')?.addEventListener('click', () => {
+        const seed = cleanTypingSeed(document.getElementById('typingSeedInput')?.value);
+        if (!seed) return showToast('Choose or enter a collected seed first.', 'warning');
+        startTypingRun({ seed });
+      });
+      document.getElementById('typingQuoteReplay')?.addEventListener('click', () => {
+        if (!typingRun?.quoteId) return showToast('Start a quote before replaying it.', 'warning');
+        startTypingRun({ quoteId: typingRun.quoteId });
+      });
       const typingInput = document.getElementById('typingInput');
       typingInput?.addEventListener('input', handleTypingInput);
       typingInput?.addEventListener('compositionend', handleTypingInput);
@@ -32845,6 +33524,12 @@
       });
       typingInput?.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.ctrlKey) event.preventDefault();
+        if (event.key === 'Backspace' && typingRun?.difficulty === 'expert' && typingRun?.running) {
+          event.preventDefault();
+          pulseTypingError();
+          setTypingStatus('Error Block does not use Backspace. Press the expected key to continue.', 'Error Block');
+          return;
+        }
         if (event.key === 'Escape' && typingRun?.countdown) {
           event.preventDefault();
           resetTypingView();
@@ -32863,6 +33548,11 @@
         startTypingRun();
       });
       document.addEventListener('keydown', event => {
+        if (!isPanelVisible('typingPanel') || !event.ctrlKey || event.key.toLowerCase() !== 'e' || event.repeat) return;
+        event.preventDefault();
+        startTypingRun();
+      });
+      document.addEventListener('keydown', event => {
         if (!isPanelVisible('typingPanel') || !typingRun?.running || event.isComposing || event.target === typingInput) return;
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -32872,6 +33562,11 @@
         if (event.ctrlKey || event.metaKey || event.altKey || (event.key !== 'Backspace' && event.key.length !== 1)) return;
         event.preventDefault();
         typingInput.focus({ preventScroll: true });
+        if (event.key === 'Backspace' && typingRun?.difficulty === 'expert') {
+          pulseTypingError();
+          setTypingStatus('Error Block does not use Backspace. Press the expected key to continue.', 'Error Block');
+          return;
+        }
         typingInput.value = event.key === 'Backspace'
           ? typingInput.value.slice(0, -1)
           : `${typingInput.value}${event.key}`;
@@ -32972,9 +33667,77 @@
       } catch (e) {}
     }
 
+    const repositoryLanguageFallback = [
+      { name: 'HTML', percent: 55.4 },
+      { name: 'JavaScript', percent: 38.7 },
+      { name: 'PLpgSQL', percent: 2.6 },
+      { name: 'C#', percent: 1.2 },
+      { name: 'GDScript', percent: 0.7 },
+      { name: 'Lua', percent: 0.7 },
+      { name: 'Other', percent: 0.7 }
+    ];
+    const repositoryLanguageColors = {
+      HTML: '#e34c26',
+      JavaScript: '#f1e05a',
+      PLpgSQL: '#336790',
+      'C#': '#178600',
+      GDScript: '#355570',
+      Lua: '#000080',
+      CSS: '#563d7c',
+      TypeScript: '#3178c6',
+      Java: '#b07219',
+      Shell: '#89e051',
+      Other: '#d1d5db'
+    };
+    let repositoryLanguagesLoaded = false;
     let integrationDownloadsLoaded = false;
 
+    function renderRepositoryLanguages(entries, sourceLabel) {
+      const bar = document.getElementById('repositoryLanguageBar');
+      const legend = document.getElementById('repositoryLanguageLegend');
+      const source = document.getElementById('repositoryLanguageSource');
+      if (!bar || !legend || !Array.isArray(entries) || !entries.length) return;
+      const normalized = entries
+        .filter(entry => Number(entry.percent) > 0)
+        .map(entry => ({ name: String(entry.name), percent: Number(entry.percent) }));
+      const label = normalized.map(entry => `${entry.name} ${entry.percent.toFixed(1)}%`).join(', ');
+      bar.setAttribute('aria-label', `Repository languages: ${label}`);
+      bar.innerHTML = normalized.map(entry => {
+        const color = repositoryLanguageColors[entry.name] || repositoryLanguageColors.Other;
+        return `<span class="repository-language-segment" style="background:${color};flex:${entry.percent}" title="${escapeHtml(entry.name)} ${entry.percent.toFixed(1)}%"></span>`;
+      }).join('');
+      legend.innerHTML = normalized.map(entry => {
+        const color = repositoryLanguageColors[entry.name] || repositoryLanguageColors.Other;
+        return `<span class="repository-language-item"><i class="repository-language-dot" style="background:${color}"></i><strong>${escapeHtml(entry.name)}</strong> ${entry.percent.toFixed(1)}%</span>`;
+      }).join('');
+      if (source) source.innerHTML = `<a href="https://github.com/mobs2r/crabcoin-api" target="_blank" rel="noopener noreferrer">${escapeHtml(sourceLabel)}</a>`;
+    }
+
+    async function loadRepositoryLanguages(force = false) {
+      if (repositoryLanguagesLoaded && !force) return;
+      repositoryLanguagesLoaded = true;
+      renderRepositoryLanguages(repositoryLanguageFallback, 'GitHub language spread');
+      try {
+        const response = await fetch('https://api.github.com/repos/mobs2r/crabcoin-api/languages', { cache: force ? 'reload' : 'default' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload || Array.isArray(payload)) return;
+        const ranked = Object.entries(payload)
+          .map(([name, bytes]) => ({ name, bytes: Number(bytes) || 0 }))
+          .filter(entry => entry.bytes > 0)
+          .sort((a, b) => b.bytes - a.bytes);
+        const total = ranked.reduce((sum, entry) => sum + entry.bytes, 0);
+        if (!total) return;
+        const primary = ranked.slice(0, 6).map(entry => ({ name: entry.name, percent: (entry.bytes / total) * 100 }));
+        const otherBytes = ranked.slice(6).reduce((sum, entry) => sum + entry.bytes, 0);
+        if (otherBytes > 0) primary.push({ name: 'Other', percent: (otherBytes / total) * 100 });
+        renderRepositoryLanguages(primary, 'Live from GitHub');
+      } catch (_err) {
+        // The checked-in snapshot remains visible when GitHub is unavailable or rate-limited.
+      }
+    }
+
     async function loadIntegrationDownloads(force = false) {
+      loadRepositoryLanguages(force);
       const root = document.getElementById('integrationDownloadGrid');
       if (!root || (integrationDownloadsLoaded && !force)) return;
       root.innerHTML = '<div class="download-empty">Loading current packages…</div>';
@@ -32987,12 +33750,19 @@
           const formatLabel = download.format === 'html' ? 'Download HTML' : 'Download ZIP';
           const downloadUrl = `${API_BASE}${download.downloadUrl}`;
           const guideUrl = `${API_BASE}${download.guideUrl}`;
+          const iconUrl = download.iconUrl
+            ? (/^https?:\/\//i.test(download.iconUrl) ? download.iconUrl : `${API_BASE}${download.iconUrl}`)
+            : '';
+          const iconLabel = download.iconLabel || download.game?.slice(0, 2) || 'RL';
           const steps = Array.isArray(download.steps)
             ? `<ol>${download.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
             : '';
           return `<article class="download-card">
             <div class="download-card-head">
-              <div><span class="download-card-title">${escapeHtml(download.title)}</span><span class="download-card-game">${escapeHtml(download.game)}</span></div>
+              <div class="download-card-identity">
+                <span class="download-card-icon"><span>${escapeHtml(iconLabel)}</span>${iconUrl ? `<img src="${escapeHtml(iconUrl)}" alt="" loading="lazy">` : ''}</span>
+                <div class="download-card-copy"><span class="download-card-title">${escapeHtml(download.title)}</span><span class="download-card-game">${escapeHtml(download.game)}</span></div>
+              </div>
               <span class="download-status ${escapeHtml(download.status)}">${escapeHtml(statusLabel)}</span>
             </div>
             <div class="download-card-summary">${escapeHtml(download.summary)}</div>
@@ -33004,6 +33774,7 @@
             </div>
           </article>`;
         }).join('') || '<div class="download-empty">No public packages are available in this deployment.</div>';
+        root.querySelectorAll('.download-card-icon img').forEach(image => image.addEventListener('error', () => image.remove(), { once: true }));
         integrationDownloadsLoaded = true;
       } catch (err) {
         root.innerHTML = `<div class="download-empty">${escapeHtml(err.message || 'Download directory is unavailable.')}</div>`;
@@ -33273,7 +34044,7 @@
         tags: ['FPS'],
         releaseDate: '2004-11-01',
         steamId: '240',
-        downloadPackage: 'counter-strike-server-kit',
+        downloadPackage: 'resupplylocker-counter-strike-sourcemod',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/240/header.jpg',
         steam: 'https://store.steampowered.com/app/240/',
         steamdb: 'https://steamdb.info/app/240/',
@@ -33285,7 +34056,7 @@
         tags: ['FPS'],
         releaseDate: '2012-08-21',
         steamId: '4465480',
-        downloadPackage: 'counter-strike-server-kit',
+        downloadPackage: 'resupplylocker-counter-strike-sourcemod',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4465480/a7ec167096e887d775d775fbb8b7b5efc4186291/header.jpg',
         steam: 'https://store.steampowered.com/app/4465480/',
         steamdb: 'https://steamdb.info/app/4465480/',
@@ -33299,7 +34070,7 @@
         releaseDate: '2023-09-27',
         steamId: '730',
         integration: true,
-        downloadPackage: 'counter-strike-server-kit',
+        downloadPackage: 'resupplylocker-counter-strike-sharp',
         lockedLaunch: true,
         lockedLaunchSource: 'steam_demo_share_code',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/header.jpg',
@@ -33314,7 +34085,7 @@
         releaseDate: '2015-04-14',
         steamId: '271590',
         integration: true,
-        downloadPackage: 'fivem-redm-altv-server-kit',
+        downloadPackage: 'resupplylocker-fivem',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/header.jpg',
         steam: 'https://store.steampowered.com/app/271590/Grand_Theft_Auto_V_Legacy/',
         steamdb: 'https://steamdb.info/app/271590/',
@@ -33327,7 +34098,7 @@
         releaseDate: '2019-12-05',
         steamId: '1174180',
         integration: true,
-        downloadPackage: 'fivem-redm-altv-server-kit',
+        downloadPackage: 'resupplylocker-redm',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg',
         steam: 'https://store.steampowered.com/app/1174180/Red_Dead_Redemption_2/',
         steamdb: 'https://steamdb.info/app/1174180/',
@@ -33341,7 +34112,7 @@
         releaseDate: '2024-10-11',
         steamId: '3146520',
         integration: true,
-        downloadPackage: 'webfishing-gdweave',
+        downloadPackage: 'resupplylocker-webfishing-gdweave',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3146520/header.jpg',
         steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         steamdb: 'https://steamdb.info/app/3146520/',
@@ -33368,7 +34139,7 @@
         releaseDate: '2013-11-08',
         steamId: '108600',
         integration: true,
-        downloadPackage: 'project-zomboid-server-kit',
+        downloadPackage: 'resupplylocker-project-zomboid',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/108600/header.jpg',
         steam: 'https://store.steampowered.com/app/108600/Project_Zomboid/',
         steamdb: 'https://steamdb.info/app/108600/',
