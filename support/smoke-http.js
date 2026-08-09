@@ -214,18 +214,40 @@ async function run() {
   const downloads = await downloadsResponse.json();
   assert(downloadsResponse.status === 200, `Expected integration downloads 200, received ${downloadsResponse.status}`);
   const downloadMap = new Map((downloads.packages || []).map(download => [download.id, download]));
-  for (const packageId of ['mmm-page-embed', 'webfishing-gdweave', 'counter-strike-server-kit', 'fivem-redm-altv-server-kit', 'project-zomboid-server-kit', 'minecraft-server-kit', 'generic-http-server-kit']) {
+  for (const packageId of [
+    'resupplylocker-mmm-page',
+    'resupplylocker-webfishing-gdweave',
+    'resupplylocker-counter-strike-sourcemod',
+    'resupplylocker-counter-strike-sharp',
+    'resupplylocker-counter-strike-node',
+    'resupplylocker-fivem',
+    'resupplylocker-redm',
+    'resupplylocker-altv',
+    'resupplylocker-project-zomboid',
+    'resupplylocker-minecraft-paper',
+    'resupplylocker-minecraft-fabric',
+    'resupplylocker-minecraft-forge',
+    'resupplylocker-minecraft-bedrock',
+    'resupplylocker-http-lua',
+    'resupplylocker-http-node'
+  ]) {
     assert(downloadMap.has(packageId), `Download manifest omitted ${packageId}`);
   }
   const downloadsText = JSON.stringify(downloads);
   assert(!downloadsText.includes('directFile') && !downloadsText.includes('sourcePath'), 'Download manifest exposed local source paths');
   assert((downloads.packages || []).every(download => /^\/support\//.test(download.guideUrl || '')), 'Download manifest omitted a public installation guide');
-  assert(downloadMap.get('webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
-  assert(downloadMap.get('counter-strike-server-kit')?.status === 'developer', 'Unverified Counter-Strike kit was advertised as ready');
+  assert((downloads.packages || []).every(download => /^ResupplyLocker/.test(download.title || '')), 'A package title does not use the ResupplyLocker suite name');
+  assert((downloads.packages || []).every(download => /^ResupplyLocker/.test(download.downloadFileName || '')), 'A package filename does not use the ResupplyLocker suite name');
+  assert((downloads.packages || []).every(download => download.iconUrl && download.iconLabel), 'A package is missing its game/runtime icon metadata');
+  assert(!downloadMap.has('minecraft-server-kit') && !downloadMap.has('fivem-redm-altv-server-kit'), 'Legacy mixed-runtime packages are still advertised');
+  assert(downloadMap.get('resupplylocker-webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
+  assert(downloadMap.get('resupplylocker-counter-strike-sharp')?.status === 'developer', 'Unverified CounterStrikeSharp kit was advertised as ready');
+  assert(downloadMap.get('resupplylocker-minecraft-fabric')?.contents.length === 1, 'Fabric package contains files from another loader');
+  assert(downloadMap.get('resupplylocker-minecraft-forge')?.contents.length === 1, 'Forge package contains files from another loader');
 
-  const mmmDownload = await fetch(`${baseUrl}${downloadMap.get('mmm-page-embed').downloadUrl}`);
+  const mmmDownload = await fetch(`${baseUrl}${downloadMap.get('resupplylocker-mmm-page').downloadUrl}`);
   assert(mmmDownload.status === 200, `Expected mmm.page embed download 200, received ${mmmDownload.status}`);
-  assert(/attachment; filename="illicit-mmm-page-embed\.html"/i.test(mmmDownload.headers.get('content-disposition') || ''), 'mmm.page embed did not download with a stable filename');
+  assert(/attachment; filename="ResupplyLocker-mmm-page\.html"/i.test(mmmDownload.headers.get('content-disposition') || ''), 'mmm.page embed did not download with a stable ResupplyLocker filename');
   assert((await mmmDownload.text()).includes('omerta:route'), 'mmm.page download omitted deep-link forwarding');
 
   const distributionGuide = await fetch(`${baseUrl}${downloads.distributionGuide}`);
@@ -237,10 +259,11 @@ async function run() {
     const archive = Buffer.from(await response.arrayBuffer());
     assert(response.status === 200, `Expected ${download.id} package 200, received ${response.status}`);
     assert(archive.length > 22 && archive.readUInt32LE(0) === 0x04034B50, `${download.id} is not a ZIP archive`);
-    assert(archive.includes(Buffer.from('INSTALL.md')), `${download.id} omitted installation instructions`);
+    assert(archive.includes(Buffer.from('ResupplyLocker/INSTALL.md')), `${download.id} omitted installation instructions at the suite root`);
+    assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its ResupplyLocker filename`);
   }
 
-  const webfishingDownload = await fetch(`${baseUrl}${downloadMap.get('webfishing-gdweave').downloadUrl}`);
+  const webfishingDownload = await fetch(`${baseUrl}${downloadMap.get('resupplylocker-webfishing-gdweave').downloadUrl}`);
   const webfishingArchive = Buffer.from(await webfishingDownload.arrayBuffer());
   assert(webfishingDownload.status === 200, `Expected WEBFISHING package 200, received ${webfishingDownload.status}`);
   assert(webfishingArchive.readUInt32LE(0) === 0x04034B50, 'WEBFISHING package is not a ZIP archive');

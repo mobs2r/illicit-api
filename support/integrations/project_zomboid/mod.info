@@ -1,4 +1,4 @@
-name=Resupply Locker
+name=ResupplyLocker
 id=resupply_locker
 description=Server-side Project Zomboid Illicit API compatibility layer for mirroring coins and rewarding survival events.
 poster=poster.png

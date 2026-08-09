@@ -7,9 +7,9 @@ namespace ResupplyLocker.CounterStrike;
 
 public sealed class IllicitCounterStrike : BasePlugin
 {
-    public override string ModuleName => "Resupply Locker Counter-Strike";
+    public override string ModuleName => "ResupplyLocker Counter-Strike";
     public override string ModuleVersion => "0.1.0";
-    public override string ModuleAuthor => "Illicit API";
+    public override string ModuleAuthor => "ResupplyLocker";
 
     private readonly HttpClient _http = new();
     private string _apiUrl = Environment.GetEnvironmentVariable("ILLICIT_API_URL")?.TrimEnd('/') ?? "https://illicit.up.railway.app";

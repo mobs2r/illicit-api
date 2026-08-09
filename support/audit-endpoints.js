@@ -13,6 +13,7 @@ const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
 const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
 const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
+const integrationDownloads = fs.readFileSync(path.join(root, 'support', 'integration-downloads.js'), 'utf8');
 const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
@@ -189,6 +190,32 @@ for (const marker of [
   'await recoverApiSessionToken()'
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`OAuth resilience marker is missing: ${marker}`);
+}
+for (const marker of [
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/games_lite',
+  'fetchGoogleProfileConnections(accessToken)',
+  "if (identity?.provider === 'google') return publicGoogleProfilePayloads(identity);",
+  "app.patch('/api/me/google-profile-display', requireUser",
+  "app.get('/auth/google', beginAuth('google', { scope: GOOGLE_PROFILE_SCOPES }))"
+]) {
+  if (!server.includes(marker)) fail(`Google child-profile integration is missing: ${marker}`);
+}
+if (!server.includes("if (provider === 'google') return null;")
+    || !index.includes("if (provider === 'google') return '';")) {
+  fail('The parent Google identity must not resolve to a public profile URL');
+}
+if (!startupSql.includes("metadata jsonb NOT NULL DEFAULT '{}'::jsonb")
+    || !startupSql.includes("WHERE provider = 'google' AND display_on_profile = true")) {
+  fail('Google child profiles need auth identity metadata and a private parent identity migration');
+}
+for (const marker of [
+  "profileConnections: identity.provider === 'google' ? identity.profileConnections || {} : null",
+  "data-google-profile-visibility",
+  "await setGoogleProfileDisplay(service",
+  "provider === 'google' || identity.displayOnProfile !== false"
+]) {
+  if (!index.includes(marker)) fail(`Google child-profile controls are missing: ${marker}`);
 }
 const browserAuthUrlBlock = contentBlock(index, 'function authProviderUrl', 'async function steamAuthUrl', 'browser OAuth provider allowlist');
 for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
@@ -492,14 +519,24 @@ for (const marker of [
   'id="typingPanel"',
   'id="typingCountdown"',
   'id="typingFocusToggle"',
+  'id="typingSeedReplay"',
+  'id="typingSeedSave"',
+  'id="typingQuoteReplay"',
   'data-typing-preset',
   'function startTypingRun',
   'function handleTypingInput',
+  'function collectTypingSeed',
   'function typingRaceState',
   'function drawTypingPaceChart',
   'function renderTypingHistory'
 ]) {
   if (!index.includes(marker)) fail(`Typing arcade browser feature is missing: ${marker}`);
+}
+for (const marker of ['function normalizeTypingSeed', 'function typingSeedIndex', 'excludeQuoteId', "id: 'omerta-030'", 'createTypingContent']) {
+  if (!server.includes(marker)) fail(`Typing content identity or seed replay is missing: ${marker}`);
+}
+for (const marker of ['Manual Correction', 'Error Block', 'typingLastQuoteId', 'TYPING_SEEDS_KEY']) {
+  if (!index.includes(marker)) fail(`Typing correction mode or replay UI is missing: ${marker}`);
 }
 const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
 const arcadeTabOrder = ['poolPanel', 'typingPanel', 'pachinkoPanel'].map(panelId => arcadeTabsBlock.indexOf(`data-mini-tab="${panelId}"`));
@@ -524,14 +561,24 @@ for (const marker of [
   "app.post('/api/game/typing/races/:code/start', requireUser",
   "app.post('/api/game/typing/races/:code/progress', requireUser",
   'ball_item_id, ul.trail_item_id',
-  'TYPING_RACE_MAX_PLAYERS'
+  'TYPING_RACE_MAX_PLAYERS',
+  'TYPING_RACE_BOT_FIELD_SIZE',
+  'function fillTypingRaceBots',
+  'function updateTypingRaceBots',
+  'function typingEarningsBase',
+  'placementReward'
 ]) {
   if (!server.includes(marker)) fail(`Typing multiplayer race contract is missing: ${marker}`);
+}
+if (server.includes("At least two racers are required") || !server.includes("participants.length >= 1")) {
+  fail('Private typing lobbies must be startable by the host at any field size');
 }
 for (const marker of [
   'id="typingQuickplay"',
   'id="typingCreateLobby"',
   'id="typingJoinLobby"',
+  'id="typingLobbyBots"',
+  'id="typingEarningsBreakdown"',
   'function renderTypingRaceSession',
   'function syncTypingRaceProgress',
   'applyTypingRunnerLoadout()',
@@ -605,6 +652,35 @@ for (const marker of [
   'sarLevelIconHtml(sarLevel)'
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
+}
+for (const marker of ['class="player-sar"', '${sarLevelIconHtml(sarLevel)} ${sarLevel.toLocaleString()}']) {
+  if (!index.includes(marker)) fail(`SAR leaderboard badge is missing: ${marker}`);
+}
+
+for (const marker of [
+  'function ensureWagerAllowed',
+  'normalizeCoinAmount(rawNewBalance, -1000000, 1000000)',
+  'itemRewards: []',
+  'feedEntry.itemRewards.unshift'
+]) {
+  if (!server.includes(marker)) fail(`Signed Pachinko settlement or debt lock is missing: ${marker}`);
+}
+for (const marker of ['id="arcadeDebtNotice"', 'function allowArcadeWager', 'pachinko-feed-pickup', 'getPachinkoBalance() + scoreDelta']) {
+  if (!index.includes(marker)) fail(`Pachinko feed or browser debt lock is missing: ${marker}`);
+}
+const serverPachinkoPins = sourceBlock('function makePachinkoPins', 'const pachinkoPins');
+const browserPachinkoPins = contentBlock(index, 'function initPachinko()', 'function setupPachinkoSocialControls', 'browser Pachinko pins');
+if (!serverPachinkoPins.includes('const count = 1 + row') || !browserPachinkoPins.includes('const count = 1 + row')) {
+  fail('Pachinko must use nine bottom divider pegs for its ten payout slots');
+}
+if (!server.includes('const PACHINKO_PIN_SPACING = (PACHINKO_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;')
+    || !index.includes('const PACHINKO_PIN_SPACING = (PACHINKO_LOGICAL_WIDTH - PACHINKO_SLOT_LEFT - PACHINKO_SLOT_RIGHT) / PACHINKO_SLOT_COUNT;')) {
+  fail('Pachinko pin spacing must derive from the shared payout-slot width');
+}
+const serverPachinkoSlots = sourceBlock('function pachinkoSlotMetrics', 'function pachinkoSnapshot');
+const browserPachinkoSlots = contentBlock(index, 'function pachinkoSlotMetrics', 'function preparePachinkoCanvas', 'browser Pachinko slot metrics');
+if (serverPachinkoSlots.includes('board.offset') || browserPachinkoSlots.includes('board.offset')) {
+  fail('Pachinko payout slots must not drift away from their divider pegs');
 }
 
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
@@ -937,16 +1013,30 @@ for (const marker of [
 }
 for (const marker of [
   "app.get('/api/integrations/downloads'",
-  "app.get('/downloads/illicit-mmm-page-embed.html'",
+  "'/downloads/ResupplyLocker-mmm-page.html'",
   "app.get('/downloads/:packageId.zip'",
   "app.get('/support/distribution'",
   'function createStoredZip(entries)',
-  "id: 'webfishing-gdweave'",
-  "id: 'generic-http-server-kit'"
+  'createIntegrationDownloads(__dirname)',
+  'ResupplyLocker/INSTALL.md'
 ]) {
   if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
 }
-for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
+for (const marker of [
+  "id: 'resupplylocker-webfishing-gdweave'",
+  "id: 'resupplylocker-minecraft-fabric'",
+  "id: 'resupplylocker-minecraft-forge'",
+  "id: 'resupplylocker-fivem'",
+  "id: 'resupplylocker-redm'",
+  "id: 'resupplylocker-http-lua'",
+  "id: 'resupplylocker-http-node'"
+]) {
+  if (!integrationDownloads.includes(marker)) fail(`Split ResupplyLocker download is missing: ${marker}`);
+}
+if (integrationDownloads.includes("id: 'minecraft-server-kit'") || integrationDownloads.includes("id: 'fivem-redm-altv-server-kit'")) {
+  fail('Combined legacy integration packages are still advertised');
+}
+for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegrationDownloads', 'loadRepositoryLanguages', 'repositoryLanguageBar', 'download-card-icon', "downloads: 'downloads'"]) {
   if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
 }
 if (index.includes('id="downloadsDirectoryLink"')) fail('Integration Downloads must live in the header, not the Navigation directory');
@@ -957,7 +1047,7 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Front-end API origin portability is missing: ${marker}`);
 }
-for (const marker of ['mmm.page embed', 'WEBFISHING GDWeave', 'Project Zomboid', 'GitHub Release']) {
+for (const marker of ['mmm.page', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
   if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
 }
 if (/deletes? local save/i.test(integrationReadme)) fail('WEBFISHING integration docs still claim that native saves are deleted');
@@ -983,7 +1073,9 @@ for (const marker of [
   "app.post('/api/me/api-connections/:provider/refresh', requireUser",
   "app.delete('/api/me/api-connections/:provider', requireUser",
   'Authorization: `ApeKey ${apeKey}`',
-  'verifyMonkeytypeApeKey'
+  'verifyMonkeytypeApeKey',
+  'verifyOpenWeatherLocation',
+  "verify: 'openweather'"
 ]) {
   if (!server.includes(marker)) fail(`External API connection contract is missing: ${marker}`);
 }
@@ -992,15 +1084,50 @@ for (const marker of [
   'function renderApiConnections',
   'function saveApiConnection',
   'id="typingExternalStats"',
-  'function publicApiConnectionsHtml'
+  'function publicApiConnectionsHtml',
+  'API keys &amp; data widgets',
+  'function apiConnectionGroup',
+  "favicon: 'https://www.google.com/s2/favicons?domain=guns.lol&sz=32'",
+  "symbol: '🌐'"
 ]) {
   if (!index.includes(marker)) fail(`External API connection browser feature is missing: ${marker}`);
+}
+if (index.includes('profileLinksHtml') || index.includes("['Links', profileLinks]")) {
+  fail('Custom website and guns.lol links returned as a separate public profile Links card');
+}
+if (!server.includes("us.settings->>'profileWebsite' AS profile_website")
+    || !server.includes("us.settings->>'profileGuns' AS profile_guns")) {
+  fail('Leaderboard rows do not expose sanitized custom profile icon links');
 }
 if (index.includes('syncChatEmotesBtn') || index.includes('?refresh=true')) {
   fail('Manual Steam emote sync returned; emotes must refresh only during Steam authentication');
 }
 if (!server.includes('await refreshSteamLoginData(accountId, user.providerUserId)')) {
   fail('Steam authentication no longer waits for the automatic emote/profile refresh');
+}
+if (index.includes('<span>Built-in</span>') || index.includes('Use SYNC to check your public Steam inventory.')) {
+  fail('The chat emote picker still advertises a built-in/default emote collection');
+}
+if (index.includes('DEFAULT_CHAT_EMOTE_NAMES') || server.includes('DEFAULT_CHAT_EMOTE_NAMES')) {
+  fail('Universal default chat emotes returned; provider ownership must be required');
+}
+const steamConnectionEmotes = contentBlock(
+  server,
+  'const STEAM_CONNECTION_CHAT_EMOTE_NAMES = [',
+  'const STEAM_CONNECTION_CHAT_EMOTE_NAME_SET',
+  'Steam connection emotes'
+);
+if (steamConnectionEmotes.includes("'b1'")) fail(':B1: must remain Steam-inventory-owned, not connection-granted');
+for (const marker of [
+  "scope: 'user:read:email user:read:emotes'",
+  "new URL('https://api.twitch.tv/helix/chat/emotes/user')",
+  "item.emote_type || '').toLowerCase() !== 'subscriptions'",
+  "state: 'api_unavailable'",
+  "['steam', 'kick', 'twitch'].map",
+  'data-emote-provider='
+]) {
+  const source = marker === "['steam', 'kick', 'twitch'].map" || marker === 'data-emote-provider=' ? index : server;
+  if (!source.includes(marker)) fail(`Provider-owned chat emote contract is missing: ${marker}`);
 }
 
 function walk(directory) {

@@ -7,8 +7,8 @@ ConVar gApiKey;
 ConVar gKillReward;
 
 public Plugin myinfo = {
-  name = "Resupply Locker Counter-Strike",
-  author = "Illicit API",
+  name = "ResupplyLocker Counter-Strike",
+  author = "ResupplyLocker",
   description = "Mirrors Illicit API coins into SourceMod-compatible Counter-Strike servers.",
   version = "0.1.0",
   url = "https://illicit.page"

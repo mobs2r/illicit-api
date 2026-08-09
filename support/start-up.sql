@@ -702,6 +702,7 @@ CREATE TABLE IF NOT EXISTS auth_identities (
   email text,
   email_normalized text,
   display_on_profile boolean NOT NULL DEFAULT true,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   linked_at timestamptz NOT NULL DEFAULT now(),
   last_login_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (provider, provider_user_id)
@@ -713,8 +714,13 @@ ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS email text,
   ADD COLUMN IF NOT EXISTS email_normalized text,
   ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz NOT NULL DEFAULT now();
+
+UPDATE auth_identities
+SET display_on_profile = false
+WHERE provider = 'google' AND display_on_profile = true;
 
 CREATE TABLE IF NOT EXISTS account_recovery_codes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

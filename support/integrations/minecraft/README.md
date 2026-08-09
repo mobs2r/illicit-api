@@ -3,10 +3,12 @@
 Minecraft support is split by server/runtime layer:
 
 - `paper` is a Paper/Bukkit plugin that can register as a Vault economy provider. Towny, Factions, shop plugins, and Essentials-style economy commands can read the mirrored IllicitCoin wallet through Vault or command sync.
-- `fabric_forge` is a framework-neutral Java HTTP helper for Fabric, Forge, NeoForge, and CurseForge-packaged server mods.
+- `fabric_forge` is framework-neutral shared source for maintainers. Downloads publish it as distinct Fabric and Forge/NeoForge starter archives so loader installations are never mixed.
 - `bedrock_proxy` is a Node helper for Bedrock servers, proxy layers, or add-on companions that can keep the API key outside the client.
 
 Keep the API key in server config, never in a client mod.
+
+These are source integrations, not interchangeable precompiled mods. Build against one target loader and its Minecraft version, and publish the resulting JAR only for that loader.
 
 ## Endpoint examples
 

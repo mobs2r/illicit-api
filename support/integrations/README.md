@@ -1,4 +1,6 @@
-# Illicit API integration snippets
+# ResupplyLocker integration sources
+
+ResupplyLocker is the downloadable suite of third-party adapters for the Illicit API. The repository keeps related source implementations together for maintainers, while the public Downloads manifest packages every game/runtime independently.
 
 The intended shape is intentionally small:
 
@@ -19,7 +21,7 @@ Most trusted server-side integrations use the same private API shape:
 - `GET /api/private/inventory/:steamId` to read active inventory and loadout
 - `POST /api/private/create-item` for item definitions, with `id` or `item_id`
 - `POST /api/private/add-inventory-item` for player item grants
-- `POST /api/private/refresh-emotes` for Steam emote syncs
+- `POST /api/private/refresh-emotes` for Steam backpack emote syncs; standard Steam chat emotes still require a linked Steam identity
 
 WEBFISHING is different because it is distributed as a public client mod. It
 must not ship `API_SECRET`. It preserves the native local save, overlays the
@@ -51,9 +53,9 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 
 ## Folders
 
-- `generic_http` - reusable Lua and Node helpers for HTTP-capable server runtimes
-- `minecraft` - Paper/Vault economy provider, Fabric/Forge helper, and Bedrock proxy helper
-- `fivem_redm_altv` - FXServer Lua resource for FiveM/RedM and alt:V JS resource
+- `generic_http` - reusable Lua and Node helpers, published as separate ResupplyLocker packages
+- `minecraft` - Paper/Vault, Fabric, Forge/NeoForge, and Bedrock source layers, each published separately
+- `fivem_redm_altv` - shared FXServer logic with target-specific FiveM and RedM manifests, plus a separate alt:V resource
 - `counter_strike` - SourceMod, CounterStrikeSharp, and custom HTTP bridge layers
 - `project_zomboid` - Lua helper and Workshop-style packaging files
 - `webfishing_lure` - Lure/GDWeave and BepInEx-style WEBFISHING bridge files
@@ -65,3 +67,4 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 - Do not trust client-submitted reward amounts.
 - Normalize event reasons so the `transactions` table remains readable.
 - Prefer small rewards batched by server events over client-triggered calls.
+- Never combine multiple loaders or runtime APIs in a public ResupplyLocker archive.
