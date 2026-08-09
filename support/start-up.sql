@@ -636,6 +636,11 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS email_normalized text,
   ADD COLUMN IF NOT EXISTS password_hash text,
   ADD COLUMN IF NOT EXISTS password_updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS phone_e164 text,
+  ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS totp_secret_cipher text,
+  ADD COLUMN IF NOT EXISTS totp_enabled_at timestamptz,
+  ADD COLUMN IF NOT EXISTS totp_last_counter bigint,
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_last_at timestamptz,
   ADD COLUMN IF NOT EXISTS inactivity_tax_total numeric(20,3) NOT NULL DEFAULT 0,
@@ -710,6 +715,53 @@ ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_login_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS account_recovery_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  code_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS account_recovery_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  method text NOT NULL CHECK (method IN ('email', 'sms', 'phone_verify')),
+  secret_hash text NOT NULL,
+  delivery_target text,
+  expires_at timestamptz NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS auth_totp_setups (
+  account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+  secret_cipher text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_two_factor_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider text NOT NULL,
+  challenge_hash text NOT NULL UNIQUE,
+  attempts integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_recovery_codes_account_unused
+  ON account_recovery_codes(account_id, created_at DESC) WHERE used_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_recovery_challenges_account_method
+  ON account_recovery_challenges(account_id, method, created_at DESC);
+CREATE INDEX IF NOT EXISTS auth_two_factor_challenges_account_idx
+  ON auth_two_factor_challenges(account_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_phone_verified_unique
+  ON players(phone_e164) WHERE phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL;
 
 INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
 SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
@@ -1668,12 +1720,12 @@ END $$;
 INSERT INTO transactions (steam_id, amount, reason)
 SELECT buyer_steam_id, price, 'webfishing_catalog_withdrawal_refund'
 FROM buy_orders
-WHERE status = 'active' AND escrowed = true AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%';
 
 WITH refunds AS (
   SELECT buyer_steam_id, SUM(price)::numeric AS amount
   FROM buy_orders
-  WHERE status = 'active' AND escrowed = true AND item_id LIKE 'webfishing:%'
+  WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%'
   GROUP BY buyer_steam_id
 )
 UPDATE players
@@ -1683,21 +1735,21 @@ WHERE players.steam_id = refunds.buyer_steam_id;
 
 UPDATE buy_orders
 SET status = 'cancelled', escrowed = false, updated_at = NOW()
-WHERE status = 'active' AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
 
 UPDATE auction_listings
 SET status = 'cancelled', updated_at = NOW()
-WHERE status = 'active' AND item_id LIKE 'webfishing:%';
+WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
 
 UPDATE trade_offers
 SET status = 'cancelled', updated_at = NOW()
 WHERE status = 'pending'
   AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%');
 
-DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%';
-DELETE FROM inventory_discoveries WHERE item_id LIKE 'webfishing:%';
-DELETE FROM shop_items WHERE item_id LIKE 'webfishing:%' OR id LIKE 'webfishing:%';
-DELETE FROM items WHERE id LIKE 'webfishing:%' OR type LIKE 'webfishing_%';
+DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%';
+DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%';
+DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%';
+DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%';
 DELETE FROM webfishing_item_definitions;
 UPDATE webfishing_profiles
 SET avatar_loadout = '{}'::jsonb,

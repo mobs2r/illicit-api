@@ -113,6 +113,9 @@ const intentionallyPublicMutations = new Set([
   'POST /api/ai-opinion',
   'POST /api/auth/register',
   'POST /api/auth/local',
+  'POST /api/auth/2fa/verify',
+  'POST /api/auth/recovery/request',
+  'POST /api/auth/recovery/reset',
   'POST /api/locked-launch/bridge/:id/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
@@ -311,6 +314,11 @@ if (!/failureStage = 'session creation'/.test(localLoginBlock) || !/response\.st
 if (!/lower\(login_username\) = \$1/.test(localLoginBlock)) {
   fail('Local sign-in must retain a legacy username fallback when the normalized column is empty');
 }
+if (!/let publicEconomyRefreshTimer = null;/.test(index)
+    || !/clearTimeout\(publicEconomyRefreshTimer\);\s+if \(!currentUser\) \{\s+publicEconomyRefreshTimer = null;/.test(index)
+    || !/publicEconomyRefreshTimer = null;\s+if \(!currentUser\) return;/.test(index)) {
+  fail('Public economy refresh scheduling must declare and retire its timer safely');
+}
 const adultMiddlewareBlock = sourceBlock('async function requireAdultAccess', 'async function fetchJsonWithTimeout');
 if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');
@@ -381,6 +389,58 @@ const accountRoute = sourceBlock("app.get('/api/me'", "app.post('/api/me/refresh
 if (!/requestHasAdultAccess/.test(accountRoute) || !/\.\.\.\(hasAdultAccess \?/.test(accountRoute)) {
   fail('Account payload must omit adult connection fields without verified access');
 }
+
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS account_recovery_codes',
+  'CREATE TABLE IF NOT EXISTS account_recovery_challenges',
+  'idx_players_phone_verified_unique'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Account recovery schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+for (const marker of [
+  'totp_secret_cipher text',
+  'CREATE TABLE IF NOT EXISTS auth_totp_setups',
+  'CREATE TABLE IF NOT EXISTS auth_two_factor_challenges',
+  'auth_two_factor_challenges_account_idx'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Two-factor schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
+}
+const twoFactorLoginRoute = sourceBlock("app.post('/api/auth/2fa/verify'", "app.post('/api/auth/recovery/request'");
+for (const marker of [
+  'twoFactorChallengeHash(challenge)',
+  'TWO_FACTOR_MAX_ATTEMPTS',
+  'verifyTotpCode',
+  'consumeRecoveryKeyForAccount',
+  'totp_last_counter',
+  'issueSessionToken'
+]) {
+  if (!twoFactorLoginRoute.includes(marker)) fail(`Two-factor login protection is missing: ${marker}`);
+}
+const twoFactorManagementRoutes = sourceBlock("app.get('/api/me/2fa'", "app.get('/api/me/recovery'");
+for (const marker of [
+  "app.post('/api/me/2fa/setup', requireUser",
+  "app.post('/api/me/2fa/enable', requireUser",
+  "app.delete('/api/me/2fa', requireUser",
+  'QRCode.toDataURL',
+  'encryptTotpSecret',
+  'decryptTotpSecret'
+]) {
+  if (!twoFactorManagementRoutes.includes(marker)) fail(`Two-factor account management is missing: ${marker}`);
+}
+const recoveryRoutes = sourceBlock("app.post('/api/auth/recovery/request'", "app.post('/api/me/credentials'");
+for (const marker of [
+  "app.post('/api/auth/recovery/reset'",
+  "app.post('/api/me/recovery-codes', requireUser",
+  'crypto.timingSafeEqual',
+  "DELETE FROM web_sessions WHERE steam_id = $1",
+  'recoveryCodeHash(code)'
+]) {
+  if (!recoveryRoutes.includes(marker)) fail(`Account recovery protection is missing: ${marker}`);
+}
 const leaderboardRoute = sourceBlock("app.get('/api/public/leaderboard'", "app.get('/api/public/pachinko-leaderboard'");
 if (!/\.\.\.\(includeAdultConnections \?/.test(leaderboardRoute)) {
   fail('SFW leaderboard payload must omit adult-only field names');
@@ -445,6 +505,18 @@ const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id=
 const arcadeTabOrder = ['poolPanel', 'typingPanel', 'pachinkoPanel'].map(panelId => arcadeTabsBlock.indexOf(`data-mini-tab="${panelId}"`));
 if (arcadeTabOrder.some(indexValue => indexValue < 0) || !(arcadeTabOrder[0] < arcadeTabOrder[1] && arcadeTabOrder[1] < arcadeTabOrder[2])) {
   fail('Arcade tabs must begin Pool, Typing, Pachinko');
+}
+for (const marker of [
+  'class="crash-layout"',
+  'id="crashCashoutMarkers"',
+  'id="crashBets"',
+  'function getCrashDisplayMultiplier',
+  'function renderCrashBets',
+  'function getCrashVisualLoadout',
+  'drawCrashTrail(currentMultiplier, visualLoadout.trailName)',
+  "crashState?.phase === 'running' ? 320 : 650"
+]) {
+  if (!index.includes(marker)) fail(`Crash arcade polish is missing: ${marker}`);
 }
 for (const marker of [
   "app.post('/api/game/typing/races/quickplay', requireUser",
@@ -530,7 +602,7 @@ for (const marker of [
   '/player/${encodeURIComponent(steamInventoryId)}/stats',
   'const multiplier = b1Multiplier + sarMultiplier - 1',
   "app.post('/api/me/refresh-sar'",
-  'SAR Lv ${Number(currentUser.sarLevel'
+  'sarLevelIconHtml(sarLevel)'
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
 }
@@ -649,7 +721,8 @@ for (const marker of [
   'const WEBFISHING_ITEMS_ENABLED = false',
   'async function withdrawWebfishingItems()',
   "SET LOCAL lock_timeout = '10s'",
-  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
+  "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
   'WEBFISHING item withdrawal deferred:',
   'requireWebfishingItemsEnabled'
@@ -657,7 +730,8 @@ for (const marker of [
   if (!server.includes(marker)) fail(`WEBFISHING withdrawal runtime is missing: ${marker}`);
 }
 for (const marker of [
-  "DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'",
+  "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
+  "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
   "DELETE FROM webfishing_item_definitions"
 ]) {
@@ -872,9 +946,10 @@ for (const marker of [
 ]) {
   if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
 }
-for (const marker of ['id="downloadsDirectoryLink"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
+for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegrationDownloads', "downloads: 'downloads'"]) {
   if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
 }
+if (index.includes('id="downloadsDirectoryLink"')) fail('Integration Downloads must live in the header, not the Navigation directory');
 for (const marker of [
   "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
   '? window.location.origin',

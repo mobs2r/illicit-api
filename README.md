@@ -113,6 +113,10 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DATABASE_URL` | ✅ Yes | PostgreSQL connection string (Supabase or any Postgres host) |
 | `API_SECRET` | ✅ Yes | Long random string used by game servers to authenticate private API calls via `X-Api-Key` header |
 | `SESSION_SECRET` | ✅ Yes in production | A separate random session secret of at least 32 characters. Production refuses to boot without it |
+| `RESEND_API_KEY` | No | Enables password-reset email through Resend; leave empty to keep email delivery disabled |
+| `PASSWORD_RESET_FROM_EMAIL` | With Resend | Verified sender, e.g. `OMERTA <no-reply@auth.illicit.page>` |
+| `PASSWORD_RESET_PUBLIC_ORIGIN` | No | Public frontend that receives `?reset=` links; defaults to `FRONTEND_URL` |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` | No | Enables verified-phone setup and SMS reset; leave empty for a strictly zero-cost deployment |
 | `STEAM_API_KEY` / `STEAM_WEB_API_KEY` / `STEAM_KEY` | For CS2 history | Server-owned Steam Web API key used for profile enrichment and `GetNextMatchSharingCode`. Steam OpenID sign-in itself does not require it |
 | `STEAM_CALLBACK_URL` | Optional | e.g. `https://your-app.up.railway.app/auth/steam/callback`; defaults from `API_BASE_URL` / Railway domain |
 | `STEAM_REALM` | Optional | OpenID realm, e.g. `https://your-app.up.railway.app`; defaults from `API_BASE_URL` / Railway domain |
@@ -226,8 +230,17 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/soundcloud/callback` | SoundCloud redirects here after account linking |
 | POST | `/api/auth/register` | Create a local Illicit account with login username, recovery email, and hashed password |
 | POST | `/api/auth/local` | Sign in with local username/email and password |
+| POST | `/api/auth/2fa/verify` | Finish a five-minute, one-use TOTP challenge with a six-digit authenticator code or recovery key |
+| POST | `/api/auth/recovery/request` | Request a generic, anti-enumeration email or SMS reset challenge |
+| POST | `/api/auth/recovery/reset` | Consume an email/SMS challenge or one-time recovery key, reset the password, and revoke old sessions |
 | GET | `/api/me` | Get current user profile. Requires `Authorization: Bearer <token>` |
 | POST | `/api/me/credentials` | Set or update local login username, recovery email, display name, and password |
+| GET | `/api/me/recovery` | Read masked recovery status and remaining one-time key count |
+| POST | `/api/me/recovery-codes` | Revoke unused keys and generate eight new one-time recovery keys; plaintext is returned once |
+| POST | `/api/me/phone/request`, `/api/me/phone/verify` | Verify an E.164 phone number when Twilio is configured |
+| GET | `/api/me/2fa` | Read authenticator-app status and remaining recovery-key count |
+| POST | `/api/me/2fa/setup`, `/api/me/2fa/enable` | Create an encrypted pending TOTP secret, return a local QR data URL, and enable it after code verification |
+| DELETE | `/api/me/2fa` | Disable TOTP after a valid authenticator code or one-time recovery key |
 | GET | `/api/me/identities` | List linked Steam/Google/Discord/local identities |
 | PATCH | `/api/me/identity-display` | Toggle whether a linked identity appears on the public profile |
 | POST | `/api/me/refresh-b1` | Re-sync the authenticated user's `:B1:` Steam emote count and cached SAR level |
@@ -235,6 +248,8 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/logout` | Invalidate the current session token |
 
 Steam, Google, Discord, Yandex, VK, and local credentials are linked to the same player account via the `auth_identities` table. Spotify, SoundCloud, Stripe, PayPal, and Coinbase are deliberately link-only and cannot become login methods. PSN and WeChat remain visibly disabled until partner-approved login details exist; WalletConnect remains disabled until AppKit/SIWE signature verification is implemented. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
+
+Authenticator-app 2FA uses the open TOTP standard from RFC 6238, so Google Authenticator, Authy, Microsoft Authenticator, 1Password, and compatible apps work without an Authy API account or recurring provider cost. TOTP secrets and pending setup secrets are AES-256-GCM encrypted at rest. Sign-in challenges expire after five minutes, are one-use, stop after five failed attempts, and reject reuse of an already accepted time counter. QR images are generated locally with the pinned `qrcode` package; secrets are not sent to a third-party QR service. Existing one-time recovery keys are accepted as the backup factor and are consumed when used.
 
 Linked Steam accounts also receive a cached Super Animal Royale level lookup. The level bonus is additive with the existing `:B1:` bonus on coin-earning paths, is capped by configuration, and never blocks an award when the third-party stats service is unavailable.
 
@@ -491,13 +506,15 @@ The server listens on `PORT` (default `3000`). Copy `.env.example` to `.env` and
 
 For a new fork or empty Supabase project, run [`support/start-up.sql`](support/start-up.sql) once. It creates the foundational economy tables and applies every current authentication, inventory, promo, Season 0, and milli-coin upgrade in one transaction. Existing deployments also apply compatible schema additions during the normal server bootstrap after redeploy.
 
-For an existing CrabCoin database that already has the core schema, apply the local continued-development migration from your deployment notes or local `support/continued-development.local.sql` copy. The local migration is idempotent and safe to rerun after an interrupted deployment.
+For an existing CrabCoin database that already includes the cached SAR-level and Type Run schema from commit `ab383aa`, apply the single local `support/continued-dev.sql` migration. It contains only later additive changes, is transactional, and is safe to rerun after an interrupted deployment.
 
 Key tables:
 
-- `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, password hash, and the cached SAR level snapshot
+- `players` — core account record; holds balance, username, avatar, admin flag, local login username, recovery email, password hash, encrypted TOTP state, and the cached SAR level snapshot
 - `auth_identities` — one row per provider per player; supports Steam, Google, Discord, and local credentials
-- `web_sessions` — 30-day session tokens issued after login
+- `auth_totp_setups` / `auth_two_factor_challenges` — short-lived encrypted setup state and hashed, one-use second-factor login challenges
+- `account_recovery_codes` / `account_recovery_challenges` — hashed one-time recovery keys and short-lived email/SMS reset challenges
+- `web_sessions` — configured-lifetime session tokens issued only after all required sign-in factors pass
 - `transactions` — full audit log of every balance change
 - `items` — universal definitions with domain, category, stack policy, collection key, tags, capabilities, progression, and legacy-compatible JSONB presentation data
 - `user_inventory` — durable per-copy ownership with instance UUID, preferences, binding, mastery, use count, traits, provenance, acquisition/condition history, and legacy paint metadata

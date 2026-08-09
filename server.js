@@ -19,6 +19,12 @@ const { isIP } = require('net');
 const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
+const QRCode = require('qrcode');
+const {
+  buildOtpAuthUri,
+  generateTotpSecret,
+  verifyTotpCode
+} = require('./support/auth/totp');
 const { buildPunishmentPlan, isPunishmentPreset } = require('./support/chasterstrike/rules');
 const {
   maskCs2ShareCode,
@@ -504,6 +510,23 @@ const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
   ].filter(Boolean).join('|') || 'omerta-session-dev')
   .digest('hex');
 const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
+const RECOVERY_HASH_SECRET = crypto.createHash('sha256')
+  .update(`${SESSION_COOKIE_SECRET}|account-recovery-v1`)
+  .digest();
+const RESEND_API_KEY_VALUE = String(process.env.RESEND_API_KEY || '').trim();
+const PASSWORD_RESET_FROM_EMAIL = String(process.env.PASSWORD_RESET_FROM_EMAIL || '').trim();
+const PASSWORD_RESET_PUBLIC_ORIGIN = normalizeHttpOrigin(process.env.PASSWORD_RESET_PUBLIC_ORIGIN || FRONTEND_URL) || FRONTEND_URL;
+const TWILIO_ACCOUNT_SID_VALUE = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+const TWILIO_AUTH_TOKEN_VALUE = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+const TWILIO_FROM_NUMBER_VALUE = String(process.env.TWILIO_FROM_NUMBER || '').trim();
+const EMAIL_RECOVERY_ENABLED = Boolean(RESEND_API_KEY_VALUE && PASSWORD_RESET_FROM_EMAIL);
+const SMS_RECOVERY_ENABLED = Boolean(TWILIO_ACCOUNT_SID_VALUE && TWILIO_AUTH_TOKEN_VALUE && TWILIO_FROM_NUMBER_VALUE);
+const RECOVERY_CHALLENGE_MINUTES = 30;
+const PHONE_VERIFICATION_MINUTES = 10;
+const RECOVERY_CODE_COUNT = 8;
+const TWO_FACTOR_SETUP_MINUTES = 10;
+const TWO_FACTOR_CHALLENGE_MINUTES = 5;
+const TWO_FACTOR_MAX_ATTEMPTS = 5;
 
 function productionConfigurationProblems() {
   if (process.env.NODE_ENV !== 'production') return [];
@@ -889,28 +912,44 @@ async function repairWebSessionSchema() {
   `);
 }
 
-function oauthTokenKey() {
-  return crypto.createHash('sha256').update(`${SESSION_COOKIE_SECRET}|oauth-token-v1`).digest();
+function sensitiveValueKey(purpose) {
+  return crypto.createHash('sha256').update(`${SESSION_COOKIE_SECRET}|${purpose}`).digest();
 }
 
-function encryptOAuthToken(value) {
+function encryptSensitiveValue(value, purpose) {
   const raw = String(value || '');
   if (!raw) return null;
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', oauthTokenKey(), iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', sensitiveValueKey(purpose), iv);
   const encrypted = Buffer.concat([cipher.update(raw, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString('base64')}:${tag.toString('base64')}:${encrypted.toString('base64')}`;
 }
 
-function decryptOAuthToken(value) {
+function decryptSensitiveValue(value, purpose) {
   const raw = String(value || '');
   if (!raw) return '';
   const [ivText, tagText, bodyText] = raw.split(':');
   if (!ivText || !tagText || !bodyText) return '';
-  const decipher = crypto.createDecipheriv('aes-256-gcm', oauthTokenKey(), Buffer.from(ivText, 'base64'));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', sensitiveValueKey(purpose), Buffer.from(ivText, 'base64'));
   decipher.setAuthTag(Buffer.from(tagText, 'base64'));
   return Buffer.concat([decipher.update(Buffer.from(bodyText, 'base64')), decipher.final()]).toString('utf8');
+}
+
+function encryptOAuthToken(value) {
+  return encryptSensitiveValue(value, 'oauth-token-v1');
+}
+
+function decryptOAuthToken(value) {
+  return decryptSensitiveValue(value, 'oauth-token-v1');
+}
+
+function encryptTotpSecret(value) {
+  return encryptSensitiveValue(value, 'totp-secret-v1');
+}
+
+function decryptTotpSecret(value) {
+  return decryptSensitiveValue(value, 'totp-secret-v1');
 }
 
 const ACCOUNT_ID_COLUMNS = [
@@ -920,6 +959,10 @@ const ACCOUNT_ID_COLUMNS = [
   ['web_sessions', 'steam_id'],
   ['oauth_tokens', 'account_id'],
   ['external_api_connections', 'account_id'],
+  ['account_recovery_codes', 'account_id'],
+  ['account_recovery_challenges', 'account_id'],
+  ['auth_totp_setups', 'account_id'],
+  ['auth_two_factor_challenges', 'account_id'],
   ['user_settings', 'steam_id'],
   ['user_inventory', 'steam_id'],
   ['user_loadout', 'steam_id'],
@@ -1200,6 +1243,48 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS email_normalized text,
       ADD COLUMN IF NOT EXISTS display_on_profile boolean NOT NULL DEFAULT true,
       ADD COLUMN IF NOT EXISTS linked_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS phone_e164 text,
+      ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz,
+      ADD COLUMN IF NOT EXISTS totp_secret_cipher text,
+      ADD COLUMN IF NOT EXISTS totp_enabled_at timestamptz,
+      ADD COLUMN IF NOT EXISTS totp_last_counter bigint;
+    CREATE TABLE IF NOT EXISTS account_recovery_codes (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      code_hash text NOT NULL UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      used_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS account_recovery_challenges (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      method text NOT NULL CHECK (method IN ('email', 'sms', 'phone_verify')),
+      secret_hash text NOT NULL,
+      delivery_target text,
+      expires_at timestamptz NOT NULL,
+      attempts integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      used_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS auth_totp_setups (
+      account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
+      secret_cipher text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS auth_two_factor_challenges (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      challenge_hash text NOT NULL UNIQUE,
+      attempts integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL,
+      used_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS auth_two_factor_challenges_account_idx
+      ON auth_two_factor_challenges(account_id, created_at DESC);
     INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
     SELECT DISTINCT ON (COALESCE(ai.provider_user_id, p.steam_id))
            COALESCE(ai.provider_user_id, p.steam_id) AS steam_inventory_id,
@@ -1571,6 +1656,18 @@ async function prepareAuthSchema() {
     'identity email lookup'
   );
   await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_recovery_codes_account_unused ON account_recovery_codes(account_id, created_at DESC) WHERE used_at IS NULL',
+    'recovery code lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE INDEX IF NOT EXISTS idx_recovery_challenges_account_method ON account_recovery_challenges(account_id, method, created_at DESC)',
+    'recovery challenge lookup'
+  );
+  await runOptionalAuthSchemaQuery(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_players_phone_verified_unique ON players(phone_e164) WHERE phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL',
+    'verified phone uniqueness'
+  );
+  await runOptionalAuthSchemaQuery(
     'CREATE INDEX IF NOT EXISTS idx_oauth_tokens_account_id ON oauth_tokens(account_id)',
     'oauth token account lookup'
   );
@@ -1728,7 +1825,7 @@ async function withdrawWebfishingItems() {
        FROM buy_orders
        WHERE status = 'active'
          AND escrowed = true
-         AND item_id LIKE 'webfishing:%'
+         AND item_id::text LIKE 'webfishing:%'
        FOR UPDATE`
     );
     for (const order of activeOrders.rows) {
@@ -1741,12 +1838,12 @@ async function withdrawWebfishingItems() {
     await client.query(
       `UPDATE buy_orders
        SET status = 'cancelled', escrowed = false, updated_at = NOW()
-       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
     );
     await client.query(
       `UPDATE auction_listings
        SET status = 'cancelled', updated_at = NOW()
-       WHERE status = 'active' AND item_id LIKE 'webfishing:%'`
+       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
     );
     await client.query(
       `UPDATE trade_offers
@@ -1754,10 +1851,10 @@ async function withdrawWebfishingItems() {
        WHERE status = 'pending'
          AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%')`
     );
-    const removed = await client.query("DELETE FROM user_inventory WHERE item_id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM inventory_discoveries WHERE item_id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM shop_items WHERE item_id LIKE 'webfishing:%' OR id LIKE 'webfishing:%'");
-    await client.query("DELETE FROM items WHERE id LIKE 'webfishing:%' OR type LIKE 'webfishing_%'");
+    const removed = await client.query("DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'");
+    await client.query("DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%'");
     await client.query('DELETE FROM webfishing_item_definitions');
     await client.query(
       `UPDATE webfishing_profiles
@@ -3380,7 +3477,14 @@ function authConfigSnapshot() {
       }
     },
     frontendUrl: FRONTEND_URL,
-    apiOrigin: API_ORIGIN
+    apiOrigin: API_ORIGIN,
+    recovery: {
+      recoveryKeys: true,
+      emailEnabled: EMAIL_RECOVERY_ENABLED,
+      smsEnabled: SMS_RECOVERY_ENABLED,
+      authenticatorApps: true,
+      authenticatorStandard: 'TOTP (RFC 6238)'
+    }
   };
 }
 
@@ -5489,6 +5593,171 @@ function hashPassword(password) {
   const params = { n: 16384, r: 8, p: 1, keylen: 64 };
   const hash = crypto.scryptSync(raw, salt, params.keylen, { N: params.n, r: params.r, p: params.p }).toString('hex');
   return `scrypt$${params.n}$${params.r}$${params.p}$${salt}$${hash}`;
+}
+
+function normalizeRecoveryCode(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function recoverySecretHash(value) {
+  return crypto.createHmac('sha256', RECOVERY_HASH_SECRET)
+    .update(String(value || ''))
+    .digest('hex');
+}
+
+function recoveryCodeHash(value) {
+  return recoverySecretHash(`code:${normalizeRecoveryCode(value)}`);
+}
+
+function generateRecoveryCode() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let value = '';
+  for (let index = 0; index < 20; index += 1) {
+    value += alphabet[crypto.randomInt(0, alphabet.length)];
+  }
+  return `OMR-${value.slice(0, 5)}-${value.slice(5, 10)}-${value.slice(10, 15)}-${value.slice(15)}`;
+}
+
+function cleanPhoneE164(value) {
+  const phone = String(value || '').trim().replace(/[\s().-]/g, '');
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
+}
+
+function maskEmail(value) {
+  const email = String(value || '');
+  const at = email.indexOf('@');
+  if (at < 1) return '';
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  return `${local.slice(0, 1)}${'*'.repeat(Math.min(6, Math.max(1, local.length - 1)))}@${domain}`;
+}
+
+function maskPhone(value) {
+  const phone = String(value || '');
+  if (!phone) return '';
+  return `${phone.slice(0, Math.min(3, phone.length - 4))}${'*'.repeat(Math.max(0, phone.length - 7))}${phone.slice(-4)}`;
+}
+
+function escapeEmailHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function sendRecoveryEmail(to, resetUrl) {
+  if (!EMAIL_RECOVERY_ENABLED) throw new Error('Email recovery is not configured');
+  const safeUrl = escapeEmailHtml(resetUrl);
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY_VALUE}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: PASSWORD_RESET_FROM_EMAIL,
+      to: [to],
+      subject: 'Reset your OMERTA password',
+      text: `A password reset was requested for your OMERTA account. Open this link within ${RECOVERY_CHALLENGE_MINUTES} minutes: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
+      html: `<p>A password reset was requested for your OMERTA account.</p><p><a href="${safeUrl}">Reset your password</a> within ${RECOVERY_CHALLENGE_MINUTES} minutes.</p><p>If you did not request this, ignore this email.</p>`
+    }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Resend returned HTTP ${response.status}${body ? `: ${body.slice(0, 180)}` : ''}`);
+  }
+}
+
+async function sendRecoverySms(to, body) {
+  if (!SMS_RECOVERY_ENABLED) throw new Error('SMS recovery is not configured');
+  const params = new URLSearchParams({ To: to, From: TWILIO_FROM_NUMBER_VALUE, Body: body });
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_ACCOUNT_SID_VALUE)}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${TWILIO_ACCOUNT_SID_VALUE}:${TWILIO_AUTH_TOKEN_VALUE}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: params,
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(`Twilio returned HTTP ${response.status}${result.message ? `: ${String(result.message).slice(0, 180)}` : ''}`);
+  }
+}
+
+async function createRecoveryChallenge(client, accountId, method, secret, deliveryTarget, ttlMinutes) {
+  const result = await client.query(
+    `INSERT INTO account_recovery_challenges (account_id, method, secret_hash, delivery_target, expires_at)
+     VALUES ($1, $2, $3, $4, NOW() + ($5::int * INTERVAL '1 minute'))
+     RETURNING id`,
+    [accountId, method, recoverySecretHash(`${method}:${secret}`), deliveryTarget || null, ttlMinutes]
+  );
+  return result.rows[0].id;
+}
+
+function twoFactorChallengeHash(value) {
+  return recoverySecretHash(`two-factor-challenge:${String(value || '')}`);
+}
+
+async function accountTwoFactorState(client, accountId) {
+  const result = await client.query(
+    `SELECT totp_secret_cipher, totp_enabled_at, totp_last_counter
+     FROM players
+     WHERE steam_id = $1 AND deleted_at IS NULL
+     LIMIT 1`,
+    [accountId]
+  );
+  const row = result.rows[0] || {};
+  return {
+    enabled: Boolean(row.totp_secret_cipher && row.totp_enabled_at),
+    secretCipher: row.totp_secret_cipher || null,
+    enabledAt: row.totp_enabled_at || null,
+    lastCounter: row.totp_last_counter === null || row.totp_last_counter === undefined
+      ? null
+      : Number(row.totp_last_counter)
+  };
+}
+
+async function createTwoFactorLoginChallenge(client, accountId, provider) {
+  const challenge = crypto.randomBytes(32).toString('base64url');
+  await client.query(
+    `DELETE FROM auth_two_factor_challenges
+     WHERE account_id = $1 AND created_at < NOW() - INTERVAL '1 day'`,
+    [accountId]
+  );
+  await client.query(
+    `UPDATE auth_two_factor_challenges
+     SET used_at = COALESCE(used_at, NOW())
+     WHERE account_id = $1 AND used_at IS NULL`,
+    [accountId]
+  );
+  await client.query(
+    `INSERT INTO auth_two_factor_challenges (account_id, provider, challenge_hash, expires_at)
+     VALUES ($1, $2, $3, NOW() + ($4::int * INTERVAL '1 minute'))`,
+    [accountId, normalizeProvider(provider) || 'account', twoFactorChallengeHash(challenge), TWO_FACTOR_CHALLENGE_MINUTES]
+  );
+  return challenge;
+}
+
+async function consumeRecoveryKeyForAccount(client, accountId, value) {
+  const normalizedCode = normalizeRecoveryCode(value);
+  if (normalizedCode.length < 20) return false;
+  const result = await client.query(
+    `SELECT id
+     FROM account_recovery_codes
+     WHERE account_id = $1 AND code_hash = $2 AND used_at IS NULL
+     LIMIT 1
+     FOR UPDATE`,
+    [accountId, recoveryCodeHash(normalizedCode)]
+  );
+  const id = result.rows[0]?.id;
+  if (!id) return false;
+  await client.query('UPDATE account_recovery_codes SET used_at = NOW() WHERE id = $1', [id]);
+  return true;
 }
 
 function hashPromoCode(code) {
@@ -8829,7 +9098,7 @@ async function getAccountIdentities(accountId, client = pool, publicOnly = false
     displayOnProfile: row.display_on_profile !== false,
     linkedAt: row.linked_at || null,
     lastLoginAt: row.last_login_at || null,
-    profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id })
+    profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id, username: row.username })
   })).sort((a, b) => {
     const aIndex = orderIndex.get(`${a.provider}:${a.providerUserId}`);
     const bIndex = orderIndex.get(`${b.provider}:${b.providerUserId}`);
@@ -9854,7 +10123,9 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
   const email = cleanEmail(user.email);
   const emailNormalized = normalizeEmail(email);
   try {
-    await applyInactivityTaxWithoutBlockingAuth(client, accountId, options.req || null, `${user.provider} sign-in`);
+    if (!options.deferInactivityTax) {
+      await applyInactivityTaxWithoutBlockingAuth(client, accountId, options.req || null, `${user.provider} sign-in`);
+    }
     await withSavepoint(client, 'sp_oauth_player_profile', () => client.query(
       `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
        VALUES ($1, $2, $3, $4, $5, NOW())
@@ -9863,8 +10134,8 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
            avatar = CASE WHEN $6::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
            email = COALESCE(players.email, EXCLUDED.email),
            email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
-           last_login_at = NOW()`,
-      [accountId, user.username, user.avatar, email, emailNormalized, options.preserveProfile === true]
+           last_login_at = CASE WHEN $7::boolean THEN players.last_login_at ELSE NOW() END`,
+      [accountId, user.username, user.avatar, email, emailNormalized, options.preserveProfile === true, options.deferInactivityTax === true]
     ));
   } catch (err) {
     if (err.code !== '23505') throw err;
@@ -9874,8 +10145,8 @@ async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
        VALUES ($1, $2, NOW())
        ON CONFLICT (steam_id) DO UPDATE
        SET avatar = CASE WHEN $3::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
-           last_login_at = NOW()`,
-      [accountId, user.avatar || null, options.preserveProfile === true]
+           last_login_at = CASE WHEN $4::boolean THEN players.last_login_at ELSE NOW() END`,
+      [accountId, user.avatar || null, options.preserveProfile === true, options.deferInactivityTax === true]
     );
   }
 }
@@ -9987,7 +10258,7 @@ async function completeSteamOpenId(req, res) {
   try {
     const steamId = await verifySteamOpenId(req.query);
     const profile = await getSteamPublicProfile(steamId);
-    const token = await saveAuthenticatedUser({
+    const completion = await saveAuthenticatedUser({
       provider: 'steam',
       providerUserId: steamId,
       accountId: steamId,
@@ -9997,9 +10268,12 @@ async function completeSteamOpenId(req, res) {
     }, { linkAccountId: req.session.authLinkAccountId || null, req });
     req.session.authReturnTo = null;
     req.session.authLinkAccountId = null;
-      res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
-      setAuthSessionCookie(res, token);
-      return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
+    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    if (completion.requiresTwoFactor) {
+      return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'steam' }));
+    }
+    setAuthSessionCookie(res, completion.token);
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -10446,15 +10720,17 @@ async function completeDirectOAuth(req, res, provider) {
     if (!tokenSet.scope && config.scope) tokenSet.scope = config.scope;
     const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
     const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
-    const token = await saveAuthenticatedUser(user, {
+    const completion = await saveAuthenticatedUser(user, {
       linkAccountId: savedState.linkAccountId || null,
       tokenSet,
       req
     });
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
-    setAuthSessionCookie(res, token);
-    const accountId = await getUserFromToken(token, req);
-    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider: config.provider }));
+    if (completion.requiresTwoFactor) {
+      return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: config.provider }));
+    }
+    setAuthSessionCookie(res, completion.token);
+    return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId: completion.accountId, provider: config.provider }));
   } catch (error) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
     console.error(`${provider} oauth login failed:`, error.message);
@@ -10468,9 +10744,13 @@ async function saveAuthenticatedUser(user, options = {}) {
   try {
     await client.query('BEGIN');
     const accountId = await resolveOAuthAccountId(client, user, options);
+    const existingTwoFactor = options.linkAccountId
+      ? { enabled: false }
+      : await accountTwoFactorState(client, accountId);
     await upsertPlayerFromIdentity(client, accountId, user, {
       preserveProfile: Boolean(options.linkAccountId),
-      req: options.req || null
+      req: options.req || null,
+      deferInactivityTax: existingTwoFactor.enabled
     });
     try {
       await withSavepoint(client, 'sp_oauth_identity', () => saveIdentity(client, accountId, user));
@@ -10481,12 +10761,28 @@ async function saveAuthenticatedUser(user, options = {}) {
     if (options.tokenSet) {
       await withSavepoint(client, 'sp_oauth_tokens', () => saveOAuthTokenSet(client, accountId, user.provider, options.tokenSet));
     }
-    const token = await issueSessionToken(accountId, client, options.req || null);
+    let completion;
+    const twoFactor = existingTwoFactor.enabled ? existingTwoFactor : await accountTwoFactorState(client, accountId);
+    if (twoFactor.enabled && !options.linkAccountId) {
+      completion = {
+        accountId,
+        provider: normalizeProvider(user.provider) || 'account',
+        requiresTwoFactor: true,
+        challenge: await createTwoFactorLoginChallenge(client, accountId, user.provider)
+      };
+    } else {
+      completion = {
+        accountId,
+        provider: normalizeProvider(user.provider) || 'account',
+        requiresTwoFactor: false,
+        token: await issueSessionToken(accountId, client, options.req || null)
+      };
+    }
     await client.query('COMMIT');
     if (user.provider === 'steam') {
       await refreshSteamLoginData(accountId, user.providerUserId);
     }
-    return token;
+    return completion;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -10509,13 +10805,15 @@ function completeAuth(provider) {
       }
       try {
         const linkAccountId = req.session.authLinkAccountId || null;
-        const token = await saveAuthenticatedUser(user, { linkAccountId, req });
+        const completion = await saveAuthenticatedUser(user, { linkAccountId, req });
         req.session.authReturnTo = null;
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
-        setAuthSessionCookie(res, token);
-        const accountId = await getUserFromToken(token, req);
-        return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId, provider }));
+        if (completion.requiresTwoFactor) {
+          return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider }));
+        }
+        setAuthSessionCookie(res, completion.token);
+        return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId: completion.accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -10917,14 +11215,23 @@ app.post('/api/auth/local', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(401).json({ error: 'Invalid login or password' });
     }
-    failureStage = 'inactivity check';
-    await applyInactivityTaxWithoutBlockingAuth(client, row.steam_id, req, 'local sign-in');
-    failureStage = 'account update';
-    await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
-    failureStage = 'session creation';
-    const token = await issueSessionToken(row.steam_id, client, req);
+    failureStage = 'two-factor check';
+    const twoFactor = await accountTwoFactorState(client, row.steam_id);
+    let token = null;
+    let challenge = null;
+    if (twoFactor.enabled) {
+      challenge = await createTwoFactorLoginChallenge(client, row.steam_id, 'local');
+    } else {
+      failureStage = 'inactivity check';
+      await applyInactivityTaxWithoutBlockingAuth(client, row.steam_id, req, 'local sign-in');
+      failureStage = 'account update';
+      await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.steam_id]);
+      failureStage = 'session creation';
+      token = await issueSessionToken(row.steam_id, client, req);
+    }
     failureStage = 'commit';
     await client.query('COMMIT');
+    if (challenge) return res.json({ success: true, requiresTwoFactor: true, challenge });
     setAuthSessionCookie(res, token);
     res.json({ success: true, token });
   } catch (err) {
@@ -10936,6 +11243,573 @@ app.post('/api/auth/local', async (req, res) => {
       response.error = 'Your credentials were accepted, but the session could not be finished. Please try again.';
     }
     res.status(500).json(response);
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/auth/2fa/verify', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const challenge = String(req.body?.challenge || '').trim();
+  const code = String(req.body?.code || '').trim();
+  if (!challenge || !code) return res.status(400).json({ error: 'Enter your authenticator code or recovery key' });
+  if (!rateLimit(`two-factor-verify:${ip}:${challenge.slice(0, 12)}`, 15 * 60 * 1000, 12)) {
+    return res.status(429).json({ error: 'Too many two-factor attempts. Start sign-in again.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT c.id, c.account_id, c.attempts, c.provider,
+              p.totp_secret_cipher, p.totp_enabled_at, p.totp_last_counter
+       FROM auth_two_factor_challenges c
+       JOIN players p ON p.steam_id = c.account_id
+       WHERE c.challenge_hash = $1
+         AND c.used_at IS NULL
+         AND c.expires_at > NOW()
+         AND p.deleted_at IS NULL
+       LIMIT 1
+       FOR UPDATE OF c, p`,
+      [twoFactorChallengeHash(challenge)]
+    );
+    const row = result.rows[0];
+    if (!row || row.attempts >= TWO_FACTOR_MAX_ATTEMPTS || !row.totp_secret_cipher || !row.totp_enabled_at) {
+      await client.query('ROLLBACK');
+      return res.status(401).json({ error: 'This two-factor challenge is invalid or expired. Sign in again.' });
+    }
+
+    let verifiedCounter = null;
+    let usedRecoveryKey = false;
+    if (/^\d{6}$/.test(code.replace(/\s/g, ''))) {
+      const secret = decryptTotpSecret(row.totp_secret_cipher);
+      verifiedCounter = verifyTotpCode(secret, code, {
+        window: 1,
+        lastCounter: row.totp_last_counter === null ? null : Number(row.totp_last_counter)
+      });
+    } else {
+      usedRecoveryKey = await consumeRecoveryKeyForAccount(client, row.account_id, code);
+    }
+
+    if (verifiedCounter === null && !usedRecoveryKey) {
+      await client.query(
+        `UPDATE auth_two_factor_challenges
+         SET attempts = attempts + 1,
+             used_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE used_at END
+         WHERE id = $1`,
+        [row.id, TWO_FACTOR_MAX_ATTEMPTS]
+      );
+      await client.query('COMMIT');
+      return res.status(401).json({ error: 'Invalid authenticator code or recovery key' });
+    }
+
+    await client.query('UPDATE auth_two_factor_challenges SET used_at = NOW() WHERE id = $1', [row.id]);
+    await applyInactivityTaxWithoutBlockingAuth(client, row.account_id, req, 'two-factor sign-in');
+    if (verifiedCounter !== null) {
+      await client.query('UPDATE players SET totp_last_counter = $1, last_login_at = NOW() WHERE steam_id = $2', [verifiedCounter, row.account_id]);
+    } else {
+      await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [row.account_id]);
+    }
+    const token = await issueSessionToken(row.account_id, client, req);
+    await client.query('COMMIT');
+    setAuthSessionCookie(res, token);
+    res.json({ success: true, token, recoveryKeyUsed: usedRecoveryKey });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Two-factor sign-in failed');
+    res.status(500).json({ error: 'Could not finish two-factor sign-in' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/auth/recovery/request', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`recovery-request:${ip}`, 15 * 60 * 1000, 8)) {
+    return res.status(429).json({ error: 'Too many recovery attempts. Try again later.' });
+  }
+  const method = String(req.body.method || '').trim().toLowerCase();
+  const identifier = String(req.body.identifier || '').trim();
+  const genericMessage = 'If that verified account detail exists, recovery instructions have been sent.';
+  if (!['email', 'sms'].includes(method)) return res.status(400).json({ error: 'Choose email or SMS recovery' });
+  if (method === 'email' && !EMAIL_RECOVERY_ENABLED) return res.status(503).json({ error: 'Email recovery is not configured yet' });
+  if (method === 'sms' && !SMS_RECOVERY_ENABLED) return res.status(503).json({ error: 'SMS recovery is not configured yet' });
+
+  try {
+    let accountId = null;
+    let target = null;
+    if (method === 'email') {
+      const email = cleanEmail(identifier);
+      if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+      accountId = await findAccountByNormalizedEmail(pool, normalizeEmail(email), email);
+      target = email;
+    } else {
+      const phone = cleanPhoneE164(identifier);
+      if (!phone) return res.status(400).json({ error: 'Enter a phone number in international format, such as +13065550123' });
+      const result = await pool.query(
+        `SELECT steam_id FROM players
+         WHERE phone_e164 = $1 AND phone_verified_at IS NOT NULL AND deleted_at IS NULL
+         LIMIT 1`,
+        [phone]
+      );
+      accountId = result.rows[0]?.steam_id || null;
+      target = phone;
+    }
+
+    let publicChallengeId = method === 'sms' ? crypto.randomUUID() : null;
+    if (accountId) {
+      const secret = method === 'email'
+        ? crypto.randomBytes(32).toString('base64url')
+        : String(crypto.randomInt(100000, 1000000));
+      const challengeId = await createRecoveryChallenge(
+        pool,
+        accountId,
+        method,
+        secret,
+        target,
+        RECOVERY_CHALLENGE_MINUTES
+      );
+      publicChallengeId = method === 'sms' ? challengeId : null;
+      try {
+        if (method === 'email') {
+          const token = `${challengeId}.${secret}`;
+          const resetUrl = new URL(PASSWORD_RESET_PUBLIC_ORIGIN);
+          resetUrl.searchParams.set('reset', token);
+          await sendRecoveryEmail(target, resetUrl.toString());
+        } else {
+          await sendRecoverySms(target, `Your OMERTA password reset code is ${secret}. It expires in ${RECOVERY_CHALLENGE_MINUTES} minutes.`);
+        }
+      } catch (deliveryError) {
+        await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
+        logEndpointError(req, deliveryError, `${method.toUpperCase()} recovery delivery failed`);
+      }
+    }
+    res.json({ success: true, message: genericMessage, challengeId: publicChallengeId });
+  } catch (err) {
+    logEndpointError(req, err, 'Recovery request failed');
+    // Do not reveal whether an account exists, even if its lookup or delivery failed.
+    res.json({ success: true, message: genericMessage, challengeId: method === 'sms' ? crypto.randomUUID() : null });
+  }
+});
+
+app.post('/api/auth/recovery/reset', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`recovery-reset:${ip}`, 15 * 60 * 1000, 12)) {
+    return res.status(429).json({ error: 'Too many recovery attempts. Try again later.' });
+  }
+  const method = String(req.body.method || '').trim().toLowerCase();
+  const secret = String(req.body.secret || '').trim();
+  const token = String(req.body.token || '').trim();
+  let passwordHash;
+  try {
+    passwordHash = hashPassword(req.body.password);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  if (!['recovery_key', 'email', 'sms'].includes(method)) return res.status(400).json({ error: 'Invalid recovery method' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let accountId = null;
+    let recoveryCodeId = null;
+    let challengeId = null;
+    if (method === 'recovery_key') {
+      const normalizedCode = normalizeRecoveryCode(secret);
+      if (normalizedCode.length < 20) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid or already-used recovery key' });
+      }
+      const result = await client.query(
+        `SELECT rc.id, rc.account_id
+         FROM account_recovery_codes rc
+         JOIN players p ON p.steam_id = rc.account_id
+         WHERE rc.code_hash = $1 AND rc.used_at IS NULL AND p.deleted_at IS NULL
+         LIMIT 1
+         FOR UPDATE OF rc`,
+        [recoveryCodeHash(normalizedCode)]
+      );
+      recoveryCodeId = result.rows[0]?.id || null;
+      accountId = result.rows[0]?.account_id || null;
+    } else {
+      const suppliedToken = method === 'email' ? token : `${req.body.challengeId || ''}.${secret}`;
+      const separator = suppliedToken.indexOf('.');
+      const id = separator > 0 ? suppliedToken.slice(0, separator) : '';
+      const challengeSecret = separator > 0 ? suppliedToken.slice(separator + 1) : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || !challengeSecret) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid or expired recovery request' });
+      }
+      const result = await client.query(
+        `SELECT id, account_id, secret_hash, attempts
+         FROM account_recovery_challenges
+         WHERE id = $1 AND method = $2 AND used_at IS NULL AND expires_at > NOW()
+         LIMIT 1
+         FOR UPDATE`,
+        [id, method]
+      );
+      const row = result.rows[0];
+      const actualHash = recoverySecretHash(`${method}:${challengeSecret}`);
+      const hashesMatch = row?.secret_hash
+        && Buffer.byteLength(row.secret_hash) === Buffer.byteLength(actualHash)
+        && crypto.timingSafeEqual(Buffer.from(row.secret_hash), Buffer.from(actualHash));
+      if (!row || row.attempts >= 5 || !hashesMatch) {
+        if (row) await client.query('UPDATE account_recovery_challenges SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+        await client.query('COMMIT');
+        return res.status(400).json({ error: 'Invalid or expired recovery request' });
+      }
+      challengeId = row.id;
+      accountId = row.account_id;
+    }
+    if (!accountId) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: method === 'recovery_key' ? 'Invalid or already-used recovery key' : 'Invalid or expired recovery request' });
+    }
+
+    await client.query(
+      'UPDATE players SET password_hash = $1, password_updated_at = NOW(), last_login_at = NOW() WHERE steam_id = $2',
+      [passwordHash, accountId]
+    );
+    if (recoveryCodeId) await client.query('UPDATE account_recovery_codes SET used_at = NOW() WHERE id = $1', [recoveryCodeId]);
+    if (challengeId) await client.query('UPDATE account_recovery_challenges SET used_at = NOW() WHERE id = $1', [challengeId]);
+    await client.query(
+      `UPDATE account_recovery_challenges
+       SET used_at = COALESCE(used_at, NOW())
+       WHERE account_id = $1 AND used_at IS NULL`,
+      [accountId]
+    );
+    await client.query('DELETE FROM web_sessions WHERE steam_id = $1', [accountId]);
+    const sessionToken = await issueSessionToken(accountId, client, req);
+    await client.query('COMMIT');
+    setAuthSessionCookie(res, sessionToken);
+    res.json({ success: true, token: sessionToken });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Password recovery reset failed');
+    res.status(500).json({ error: 'Could not reset the password' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/me/2fa', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT totp_enabled_at,
+              (SELECT COUNT(*)::int FROM account_recovery_codes rc
+               WHERE rc.account_id = p.steam_id AND rc.used_at IS NULL) AS unused_codes
+       FROM players p
+       WHERE steam_id = $1
+       LIMIT 1`,
+      [req.steamId]
+    );
+    const row = result.rows[0] || {};
+    res.json({
+      enabled: Boolean(row.totp_enabled_at),
+      enabledAt: row.totp_enabled_at || null,
+      unusedRecoveryKeys: Number(row.unused_codes) || 0,
+      standard: 'TOTP (RFC 6238)',
+      compatibleApps: ['Google Authenticator', 'Authy', 'Microsoft Authenticator', '1Password']
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Two-factor status failed');
+    res.status(500).json({ error: 'Could not load two-factor settings' });
+  }
+});
+
+app.post('/api/me/2fa/setup', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`two-factor-setup:${req.steamId}`, 60 * 60 * 1000, 6)) {
+    return res.status(429).json({ error: 'Two-factor setup is cooling down' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const player = await pool.query(
+      'SELECT username, login_username, totp_enabled_at FROM players WHERE steam_id = $1 LIMIT 1',
+      [req.steamId]
+    );
+    if (player.rows[0]?.totp_enabled_at) return res.status(409).json({ error: 'Two-factor authentication is already enabled' });
+    const secret = generateTotpSecret();
+    const accountName = player.rows[0]?.login_username || player.rows[0]?.username || `UID ${req.steamId}`;
+    const otpAuthUri = buildOtpAuthUri(secret, String(accountName).slice(0, 80), { issuer: 'OMERTA' });
+    const qrDataUrl = await QRCode.toDataURL(otpAuthUri, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 240,
+      color: { dark: '#160b09', light: '#fffaf6' }
+    });
+    await pool.query(
+      `INSERT INTO auth_totp_setups (account_id, secret_cipher, created_at, expires_at)
+       VALUES ($1, $2, NOW(), NOW() + ($3::int * INTERVAL '1 minute'))
+       ON CONFLICT (account_id) DO UPDATE
+       SET secret_cipher = EXCLUDED.secret_cipher,
+           created_at = NOW(),
+           expires_at = EXCLUDED.expires_at`,
+      [req.steamId, encryptTotpSecret(secret), TWO_FACTOR_SETUP_MINUTES]
+    );
+    res.json({ success: true, secret, otpAuthUri, qrDataUrl, expiresInMinutes: TWO_FACTOR_SETUP_MINUTES });
+  } catch (err) {
+    logEndpointError(req, err, 'Two-factor setup failed');
+    res.status(500).json({ error: 'Could not start two-factor setup' });
+  }
+});
+
+app.post('/api/me/2fa/enable', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`two-factor-enable:${req.steamId}`, 15 * 60 * 1000, 10)) {
+    return res.status(429).json({ error: 'Too many two-factor setup attempts' });
+  }
+  const code = String(req.body?.code || '').trim();
+  if (!/^\d{6}$/.test(code.replace(/\s/g, ''))) return res.status(400).json({ error: 'Enter the six-digit authenticator code' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT s.secret_cipher
+       FROM auth_totp_setups s
+       JOIN players p ON p.steam_id = s.account_id
+       WHERE s.account_id = $1 AND s.expires_at > NOW() AND p.totp_enabled_at IS NULL
+       LIMIT 1
+       FOR UPDATE OF s, p`,
+      [req.steamId]
+    );
+    const secretCipher = result.rows[0]?.secret_cipher;
+    if (!secretCipher) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Two-factor setup expired. Start again.' });
+    }
+    const secret = decryptTotpSecret(secretCipher);
+    const counter = verifyTotpCode(secret, code, { window: 1 });
+    if (counter === null) {
+      await client.query('ROLLBACK');
+      return res.status(401).json({ error: 'That authenticator code is not valid' });
+    }
+    await client.query(
+      `UPDATE players
+       SET totp_secret_cipher = $1, totp_enabled_at = NOW(), totp_last_counter = NULL
+       WHERE steam_id = $2`,
+      [secretCipher, req.steamId]
+    );
+    await client.query('DELETE FROM auth_totp_setups WHERE account_id = $1', [req.steamId]);
+    await client.query('COMMIT');
+    res.json({ success: true, enabled: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Two-factor enable failed');
+    res.status(500).json({ error: 'Could not enable two-factor authentication' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/me/2fa', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`two-factor-disable:${req.steamId}`, 15 * 60 * 1000, 10)) {
+    return res.status(429).json({ error: 'Too many two-factor attempts' });
+  }
+  const code = String(req.body?.code || '').trim();
+  if (!code) return res.status(400).json({ error: 'Enter an authenticator code or recovery key' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT totp_secret_cipher, totp_enabled_at
+       FROM players
+       WHERE steam_id = $1 AND deleted_at IS NULL
+       LIMIT 1
+       FOR UPDATE`,
+      [req.steamId]
+    );
+    const row = result.rows[0] || {};
+    if (!row.totp_secret_cipher || !row.totp_enabled_at) {
+      await client.query('ROLLBACK');
+      return res.json({ success: true, enabled: false });
+    }
+    let verified = false;
+    if (/^\d{6}$/.test(code.replace(/\s/g, ''))) {
+      verified = verifyTotpCode(decryptTotpSecret(row.totp_secret_cipher), code, { window: 1 }) !== null;
+    } else {
+      verified = await consumeRecoveryKeyForAccount(client, req.steamId, code);
+    }
+    if (!verified) {
+      await client.query('ROLLBACK');
+      return res.status(401).json({ error: 'Invalid authenticator code or recovery key' });
+    }
+    await client.query(
+      `UPDATE players
+       SET totp_secret_cipher = NULL, totp_enabled_at = NULL, totp_last_counter = NULL
+       WHERE steam_id = $1`,
+      [req.steamId]
+    );
+    await client.query('DELETE FROM auth_totp_setups WHERE account_id = $1', [req.steamId]);
+    await client.query('DELETE FROM auth_two_factor_challenges WHERE account_id = $1', [req.steamId]);
+    await client.query('COMMIT');
+    res.json({ success: true, enabled: false });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Two-factor disable failed');
+    res.status(500).json({ error: 'Could not disable two-factor authentication' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/me/recovery', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT p.email, p.phone_e164, p.phone_verified_at,
+              (SELECT COUNT(*)::int FROM account_recovery_codes rc WHERE rc.account_id = p.steam_id AND rc.used_at IS NULL) AS unused_codes,
+              (SELECT MAX(created_at) FROM account_recovery_codes rc WHERE rc.account_id = p.steam_id) AS codes_created_at
+       FROM players p WHERE p.steam_id = $1 LIMIT 1`,
+      [req.steamId]
+    );
+    const row = result.rows[0] || {};
+    res.json({
+      recoveryKeys: true,
+      unusedCodes: Number(row.unused_codes) || 0,
+      codesCreatedAt: row.codes_created_at || null,
+      emailEnabled: EMAIL_RECOVERY_ENABLED,
+      email: maskEmail(row.email),
+      smsEnabled: SMS_RECOVERY_ENABLED,
+      phone: row.phone_verified_at ? maskPhone(row.phone_e164) : '',
+      phoneVerified: Boolean(row.phone_verified_at)
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Recovery status failed');
+    res.status(500).json({ error: 'Could not load recovery settings' });
+  }
+});
+
+app.post('/api/me/recovery-codes', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`recovery-codes:${req.steamId}`, 60 * 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'Recovery keys were regenerated too recently' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+  } catch (err) {
+    return res.status(503).json(authErrorResponse(err));
+  }
+  const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateRecoveryCode);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE account_recovery_codes SET used_at = NOW() WHERE account_id = $1 AND used_at IS NULL',
+      [req.steamId]
+    );
+    for (const code of codes) {
+      await client.query(
+        'INSERT INTO account_recovery_codes (account_id, code_hash) VALUES ($1, $2)',
+        [req.steamId, recoveryCodeHash(code)]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, codes, unusedCodes: codes.length, createdAt: new Date().toISOString() });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Recovery key generation failed');
+    res.status(500).json({ error: 'Could not generate recovery keys' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/me/phone/request', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!SMS_RECOVERY_ENABLED) return res.status(503).json({ error: 'SMS recovery is not configured yet' });
+  if (!rateLimit(`phone-verify:${req.steamId}`, 15 * 60 * 1000, 4)) {
+    return res.status(429).json({ error: 'Too many phone verification requests' });
+  }
+  const phone = cleanPhoneE164(req.body.phone);
+  if (!phone) return res.status(400).json({ error: 'Use international format, such as +13065550123' });
+  try {
+    await ensureAuthSchemaReady();
+    const duplicate = await pool.query(
+      'SELECT steam_id FROM players WHERE phone_e164 = $1 AND phone_verified_at IS NOT NULL AND steam_id <> $2 LIMIT 1',
+      [phone, req.steamId]
+    );
+    if (duplicate.rows.length) return res.status(409).json({ error: 'That verified phone is already used by another account' });
+    const secret = String(crypto.randomInt(100000, 1000000));
+    const challengeId = await createRecoveryChallenge(pool, req.steamId, 'phone_verify', secret, phone, PHONE_VERIFICATION_MINUTES);
+    try {
+      await sendRecoverySms(phone, `Your OMERTA phone verification code is ${secret}. It expires in ${PHONE_VERIFICATION_MINUTES} minutes.`);
+    } catch (deliveryError) {
+      await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
+      throw deliveryError;
+    }
+    res.json({ success: true, challengeId });
+  } catch (err) {
+    logEndpointError(req, err, 'Phone verification request failed');
+    res.status(502).json({ error: 'Could not send the phone verification code' });
+  }
+});
+
+app.post('/api/me/phone/verify', requireUser, async (req, res) => {
+  setNoStore(res);
+  const challengeId = String(req.body.challengeId || '').trim();
+  const secret = String(req.body.code || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(secret)) {
+    return res.status(400).json({ error: 'Enter the six-digit verification code' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT id, secret_hash, delivery_target, attempts
+       FROM account_recovery_challenges
+       WHERE id = $1 AND account_id = $2 AND method = 'phone_verify'
+         AND used_at IS NULL AND expires_at > NOW()
+       LIMIT 1 FOR UPDATE`,
+      [challengeId, req.steamId]
+    );
+    const row = result.rows[0];
+    const actualHash = recoverySecretHash(`phone_verify:${secret}`);
+    const matches = row?.secret_hash
+      && Buffer.byteLength(row.secret_hash) === Buffer.byteLength(actualHash)
+      && crypto.timingSafeEqual(Buffer.from(row.secret_hash), Buffer.from(actualHash));
+    if (!row || row.attempts >= 5 || !matches) {
+      if (row) await client.query('UPDATE account_recovery_challenges SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+      await client.query('COMMIT');
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+    await client.query(
+      'UPDATE players SET phone_e164 = $1, phone_verified_at = NOW() WHERE steam_id = $2',
+      [row.delivery_target, req.steamId]
+    );
+    await client.query('UPDATE account_recovery_challenges SET used_at = NOW() WHERE id = $1', [row.id]);
+    await client.query('COMMIT');
+    res.json({ success: true, phone: maskPhone(row.delivery_target) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'That verified phone is already used by another account' });
+    logEndpointError(req, err, 'Phone verification failed');
+    res.status(500).json({ error: 'Could not verify the phone number' });
   } finally {
     client.release();
   }
@@ -11148,7 +12022,7 @@ app.get('/api/me', requireUser, async (req, res) => {
 
     const player = await pool.query(`
       SELECT uid, username, balance, avatar, is_admin, created_at,
-             login_username, email, password_hash, b1_count, b1_last_synced, vanity_slug,
+             login_username, email, password_hash, totp_enabled_at, b1_count, b1_last_synced, vanity_slug,
              sar_level, sar_level_synced_at, sar_level_sync_status, sar_level_source,
              e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
              lovense_username, lovense_profile_url, lovense_linked_at, lovense_display_on_profile,
@@ -11181,6 +12055,7 @@ app.get('/api/me', requireUser, async (req, res) => {
       vanityUrl: player.rows[0]?.vanity_slug || '',
       email: player.rows[0]?.email || null,
       hasPassword: !!player.rows[0]?.password_hash,
+      twoFactorEnabled: Boolean(player.rows[0]?.totp_enabled_at),
       b1Count: Math.max(0, Number(player.rows[0]?.b1_count) || 0),
       b1BonusPercent: Number((Math.max(0, Number(player.rows[0]?.b1_count) || 0) * B1_BONUS_PER_EMOTE * 100).toFixed(3)),
       b1LastSynced: player.rows[0]?.b1_last_synced || null,
@@ -12133,6 +13008,11 @@ app.delete('/api/me/account', requireUser, async (req, res) => {
            email_normalized = NULL,
            password_hash = NULL,
            password_updated_at = NULL,
+           phone_e164 = NULL,
+           phone_verified_at = NULL,
+           totp_secret_cipher = NULL,
+           totp_enabled_at = NULL,
+           totp_last_counter = NULL,
            last_login_at = NULL,
            inactivity_tax_last_at = NULL,
            inactivity_tax_total = 0,

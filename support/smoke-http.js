@@ -135,6 +135,9 @@ async function run() {
   assert(allowed.status === 200, `Expected public auth config 200, received ${allowed.status}`);
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
   const authConfig = JSON.parse(allowedBody);
+  assert(authConfig.recovery?.recoveryKeys === true, 'One-time recovery keys are not advertised');
+  assert(authConfig.recovery?.emailEnabled === false, 'Email recovery enabled without a configured sender');
+  assert(authConfig.recovery?.smsEnabled === false, 'SMS recovery enabled without a configured provider');
   assert(authConfig.providers?.google?.callbackUrl === `${baseUrl}/auth/google/callback`, 'OAuth callback fallback did not repair a homepage callback');
   assert(authConfig.providers?.yandex?.enabled === true, 'Yandex OAuth did not enable with its app credentials');
   assert(authConfig.providers?.yandex?.callbackUrl === `${baseUrl}/auth/yandex/callback`, 'Yandex callback fallback is incorrect');
@@ -178,6 +181,13 @@ async function run() {
   assert(ownOriginLogin.status === 503, `Expected same-origin local auth to reach database readiness, received ${ownOriginLogin.status}`);
   assert(ownOriginLogin.headers.get('access-control-allow-origin') === baseUrl, 'Railway/API origin was not allowed through CORS');
   assert(ownOriginLogin.headers.get('access-control-allow-credentials') === 'true', 'Railway/API origin was not trusted for credentialed auth');
+
+  const recoveryWithoutDatabase = await fetch(`${baseUrl}/api/auth/recovery/request`, {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method: 'email', identifier: 'nobody@example.com' })
+  });
+  assert(recoveryWithoutDatabase.status === 503, `Expected recovery to respect database readiness, received ${recoveryWithoutDatabase.status}`);
 
   const blockedOrigin = await fetch(`${baseUrl}/api/auth/config`, {
     headers: { Origin: 'https://blocked-smoke.example' }

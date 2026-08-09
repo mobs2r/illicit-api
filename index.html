@@ -325,6 +325,17 @@
       font-family: inherit;
       flex: 1;
       text-align: center;
+      min-height: 34px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .steam-login-btn-modal > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .steam-login-btn-modal:hover {
@@ -363,6 +374,7 @@
 
     .steam-user-details {
       flex: 1;
+      min-width: 0;
     }
 
     .steam-user-name {
@@ -375,6 +387,96 @@
     .steam-user-balance {
       font-size: 12px;
       color: #44FF00;
+    }
+
+    .account-stat-stack { display: grid; gap: 2px; margin-top: 2px; }
+    .account-stat-line {
+      align-items: center;
+      color: #DDD;
+      display: flex;
+      font-size: 11px;
+      gap: 6px;
+      line-height: 18px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .account-stat-line:first-child { color: #44FF00; }
+    .account-stat-icon,
+    .account-stat-line .b1-emote {
+      flex: 0 0 16px;
+      height: 16px;
+      margin: 0;
+      object-fit: contain;
+      width: 16px;
+    }
+    .sar-level-icon {
+      background: linear-gradient(135deg, var(--sar-gem-hi, #8CE8FF), var(--sar-gem, #2B86D4) 55%, #143B77);
+      border: 1px solid rgba(255,255,255,.75);
+      border-radius: 3px 6px 3px 6px;
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,.25), 0 0 4px color-mix(in srgb, var(--sar-gem, #2B86D4) 70%, transparent);
+      display: inline-block;
+      height: 12px;
+      margin: 2px;
+      transform: rotate(45deg);
+      width: 12px;
+    }
+    .account-identity-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; min-width: 0; }
+    .account-identity-pill {
+      align-items: center;
+      display: inline-flex;
+      gap: 5px;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .account-identity-pill img { flex: 0 0 auto; }
+    .profile-recovery-card { margin-top: 12px; }
+    .recovery-status-grid { display: grid; gap: 5px; margin: 7px 0; }
+    .recovery-status-line { align-items: center; color: #AAA; display: flex; font-size: 11px; gap: 6px; }
+    .recovery-key-list {
+      background: #090807;
+      border: 1px solid #49342F;
+      border-radius: 8px;
+      display: grid;
+      font-family: "Roboto Mono", Consolas, monospace;
+      font-size: 11px;
+      gap: 5px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 8px;
+      padding: 9px;
+    }
+    .recovery-key-list code { color: #FFE4A3; overflow-wrap: anywhere; }
+    .recovery-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .recovery-phone-grid { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+    .two-factor-login-panel {
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      padding: 10px;
+    }
+    .two-factor-pending-hide { display: none !important; }
+    .two-factor-login-grid,
+    .two-factor-disable-grid {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      margin-top: 8px;
+    }
+    .two-factor-disable-grid { grid-template-columns: minmax(0, 1fr) auto; }
+    .two-factor-status { align-items: center; color: #AAA; display: flex; font-size: 12px; font-weight: 700; gap: 7px; margin: 7px 0; }
+    .two-factor-status.enabled { color: #44FF00; }
+    .two-factor-setup-grid { align-items: start; display: grid; gap: 12px; grid-template-columns: 150px minmax(0, 1fr); margin-top: 8px; }
+    .two-factor-qr { background: #FFFAF6; border: 1px solid #7A2318; border-radius: 8px; display: block; height: 150px; padding: 5px; width: 150px; }
+    .two-factor-manual-key { display: grid; font-size: 10px; gap: 3px; margin: 8px 0; }
+    .two-factor-manual-key span { color: #888; }
+    .two-factor-manual-key code { color: #FFE4A3; overflow-wrap: anywhere; user-select: all; }
+    @media (max-width: 560px) {
+      .two-factor-login-grid,
+      .two-factor-disable-grid,
+      .two-factor-setup-grid { grid-template-columns: 1fr; }
     }
 
     .logout-btn-modal {
@@ -3400,12 +3502,21 @@
       gap: 8px;
     }
 
+    .local-auth-fields[hidden],
+    .recovery-phone-grid [hidden] {
+      display: none !important;
+    }
+
     .auth-login-btn {
+      flex: 0 1 142px;
       min-width: 118px;
+      min-height: 34px;
+      width: 142px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      white-space: nowrap;
     }
 
     .auth-login-btn.steam { background: linear-gradient(145deg, #1B2838, #101820); border-color: #66C0F4; color: #FFF; }
@@ -11839,14 +11950,22 @@
       width: 19px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       font-size: 17px;
       min-width: 34px;
       padding-inline: 7px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) span {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) span {
       display: none;
+    }
+
+    .directory-widget #tabDonations {
+      align-items: center;
+      display: inline-flex;
+      justify-content: center;
+      line-height: 1;
+      text-align: center;
     }
 
     .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle) {
@@ -12133,7 +12252,7 @@
       display: none;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       min-width: 34px;
       padding-inline: 8px;
     }
@@ -12191,9 +12310,15 @@
       width: 21px;
     }
 
-    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDonations, #tabInfo) {
+    .directory-widget :is(#tabWiki, #tabAuction, #tabFurry, #tabDownloads, #tabDonations, #tabInfo) {
       min-width: 28px;
       padding-inline: 5px;
+    }
+
+    .directory-widget #tabDonations {
+      align-items: center;
+      justify-content: center !important;
+      text-align: center;
     }
 
     .directory-widget .hud-controls {
@@ -12959,6 +13084,31 @@
       white-space: nowrap;
     }
 
+    .domain-cost-panel {
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 9px;
+      margin: 0 10px 12px;
+      overflow: hidden;
+    }
+
+    .domain-cost-row {
+      align-items: center;
+      border-bottom: 1px solid #341311;
+      display: grid;
+      font-size: 11px;
+      gap: 10px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 7px 10px;
+    }
+
+    .domain-cost-row:last-of-type { border-bottom: 0; }
+    .domain-cost-row code { color: #F4EFEA; }
+    .domain-cost-row span { color: #E08578; font-variant-numeric: tabular-nums; }
+    .domain-cost-total { background: #0B0908; color: #44FF00; font-weight: 700; }
+    .domain-cost-note { color: #888; font-size: 9px; line-height: 1.45; padding: 8px 10px 10px; }
+    .domain-cost-note a { color: #E08578; }
+
     .profile-presence-meta,
     .profile-presence-session {
       display: block;
@@ -13431,6 +13581,171 @@
       #typingPanel .typing-result { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
+    /* Keep every arcade surface inside the same responsive footprint as Pachinko. */
+    #gamesView .tool-body,
+    #gamesView .game-panel,
+    #gamesView .game-panel > * {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #gamesView .game-panel {
+      margin-inline: auto;
+      width: 100%;
+    }
+
+    #typingPanel .typing-shell,
+    #typingPanel .typing-history,
+    #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+      margin-inline: auto;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    #poolPanel .pool-playfield,
+    #poolPanel .pool-controls,
+    .crash-layout,
+    #crashPanel .crash-controls {
+      margin-inline: auto;
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .crash-layout {
+      align-items: stretch;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(520px, var(--arcade-stage-width)) minmax(220px, 1fr);
+      justify-content: center;
+    }
+
+    .crash-stage {
+      aspect-ratio: 26 / 15;
+      height: auto;
+      margin: 0;
+      max-height: none;
+      min-height: 0;
+      width: min(100%, var(--arcade-stage-width));
+    }
+
+    .crash-side {
+      display: grid;
+      gap: 6px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .crash-feed-head {
+      align-items: center;
+      color: #F1DADA;
+      display: flex;
+      font-size: 10px;
+      font-weight: 800;
+      justify-content: space-between;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .crash-feed-head span:last-child {
+      color: #D26B6B;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .crash-bet-feed {
+      max-height: var(--arcade-stage-height);
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .crash-feed-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .crash-feed-row strong {
+      color: #F2C14E;
+      white-space: nowrap;
+    }
+
+    .crash-feed-row.is-cashed strong { color: #72E36D; }
+    .crash-feed-row.is-crashed strong { color: #FF6171; }
+
+    .crash-stage-multiplier {
+      font-size: clamp(16px, 3vw, 25px);
+      left: 72px;
+      line-height: 1;
+      pointer-events: none;
+      top: calc(100% - 42px);
+      transform: translate(-50%, -100%);
+      transition: color .14s ease, text-shadow .14s ease;
+      white-space: nowrap;
+      will-change: left, top, transform;
+    }
+
+    .crash-rocket {
+      bottom: auto;
+      left: 72px;
+      top: calc(100% - 10px);
+      transform: translate(-50%, -50%);
+      transition: none;
+      will-change: left, top, transform;
+    }
+
+    .crash-cashout-markers {
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+    }
+
+    .crash-cashout-marker {
+      align-items: center;
+      color: #8BFF79;
+      display: flex;
+      filter: drop-shadow(0 1px 2px #000);
+      font-size: 9px;
+      font-weight: 900;
+      gap: 3px;
+      left: 0;
+      position: absolute;
+      top: 0;
+      transform: translate(-3px, -50%);
+      white-space: nowrap;
+    }
+
+    .crash-cashout-marker::before {
+      background: #8BFF79;
+      border: 1px solid #081208;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(114, 227, 109, .72);
+      content: '';
+      height: 6px;
+      width: 6px;
+    }
+
+    @keyframes crashMultiplierBump {
+      0% { transform: translate(-50%, -100%) scale(1); }
+      48% { transform: translate(-50%, -100%) scale(1.13); }
+      100% { transform: translate(-50%, -100%) scale(1); }
+    }
+
+    @media (max-width: 760px) {
+      .crash-layout {
+        grid-template-columns: 1fr;
+        max-width: 520px;
+      }
+
+      .crash-stage {
+        margin-inline: auto;
+      }
+
+      .crash-bet-feed {
+        max-height: 112px;
+      }
+    }
+
   </style>
 </head>
 
@@ -13462,6 +13777,7 @@
       <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-label="Art" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊</button>
+      <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">⇩</button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       <div class="hud-controls" aria-label="Widget controls">
@@ -13488,13 +13804,6 @@
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://illicit.page/</div>
-              </a>
-              <a href="/?downloads" class="section-item" id="downloadsDirectoryLink">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">Integration Downloads</span></div>
-                  <span class="item-status">Install</span>
-                </div>
-                <div class="item-hover-url">/?downloads</div>
               </a>
               <a href="https://crab.quest/" class="section-item" target="_blank">
                 <div class="item-content">
@@ -13779,6 +14088,7 @@
                 </div>
                 <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
               </a>
+              <div id="expandedDependencyList"></div>
               <a href="https://chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
                 <div class="item-content">
                   <div class="item-left">
@@ -14064,7 +14374,22 @@
                 </div>
               </div>
               <div id="crashPanel" class="game-panel">
-                <div class="game-controls">
+                <div class="crash-layout">
+                  <div class="crash-stage">
+                    <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
+                    <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
+                    <div class="crash-cashout-markers" id="crashCashoutMarkers" aria-hidden="true"></div>
+                    <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
+                    <div class="crash-line" id="crashLine"></div>
+                    <div class="crash-rocket" id="crashRocket">&#129408;</div>
+                  </div>
+                  <aside class="crash-side" aria-label="Crash live bets">
+                    <div class="crash-feed-head"><span>Live bets</span><span id="crashPlayerCount">0 players</span></div>
+                    <div class="roulette-bet-terminal crash-bet-feed" id="crashBets"><div class="roulette-terminal-empty">No bets this round.</div></div>
+                    <div class="pool-status" id="crashStatus">Next round soon.</div>
+                  </aside>
+                </div>
+                <div class="game-controls crash-controls">
                   <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
                   <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
@@ -14072,14 +14397,6 @@
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
                   <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
                 </div>
-                <div class="crash-stage">
-                  <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
-                  <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
-                  <div class="crash-stage-multiplier" id="crashStageMultiplier">1.00x</div>
-                  <div class="crash-line" id="crashLine"></div>
-                  <div class="crash-rocket" id="crashRocket">&#129408;</div>
-                </div>
-                <div class="pool-status" id="crashStatus">Next round soon.</div>
               </div>
               <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
             </div>
@@ -15973,6 +16290,18 @@
                 <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
               </div>
             </div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Annual Project Costs</div>
+            <div class="domain-cost-panel" aria-label="Estimated annual domain renewal costs">
+              <div class="domain-cost-row"><code>resupply.locker</code><span>$49.99 / year</span></div>
+              <div class="domain-cost-row"><code>illicit.page</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>vandambash.com</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>vandamebash.com</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>faked.cc</code><span>$29.99 / year</span></div>
+              <div class="domain-cost-row"><code>prkr.fun</code><span>$44.99 / year</span></div>
+              <div class="domain-cost-row"><code>crab.quest</code><span>$19.99 / year</span></div>
+              <div class="domain-cost-row domain-cost-total"><strong>Estimated renewals</strong><span>$201.93 USD / year</span></div>
+              <div class="domain-cost-note">Uses Hover's public annual renewal list checked August 2026. Taxes, premium-domain pricing, discounts, hosting, email, SMS, and optional API usage are excluded. <a href="https://www.hover.com/domain-pricing" target="_blank" rel="noopener">Check current pricing</a>.</div>
+            </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Ball Unlocks</div>
             <div class="donation-grid">
               <div class="donation-card">
@@ -16683,6 +17012,8 @@
     const ADULT_SESSION_PROOF_KEY = 'omerta_adult_session_proof';
     const ADULT_SESSION_EXPIRY_KEY = 'omerta_adult_session_expires_at';
     let currentUser = null;
+    let pendingTwoFactorChallenge = '';
+    try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
     let authConfig = {
       providers: {
         steam: { enabled: true },
@@ -16737,7 +17068,8 @@
         etsy: { enabled: false, linkOnly: true },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
-      }
+      },
+      recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false, authenticatorApps: true }
     };
     let aiOpinionConfig = null;
     let aiOpinionConfigPromise = null;
@@ -16887,7 +17219,7 @@
       reddit: { name: 'Reddit', domain: 'reddit.com', className: 'reddit' },
       twitch: { name: 'Twitch', domain: 'twitch.tv', className: 'twitch' },
       kick: { name: 'Kick', domain: 'kick.com', className: 'kick' },
-      xbox: { name: 'Xbox/Microsoft', domain: 'xbox.com', className: 'xbox' },
+      xbox: { name: 'Xbox', domain: 'xbox.com', className: 'xbox' },
       epic: { name: 'Epic', domain: 'epicgames.com', className: 'epic' },
       psn: { name: 'PlayStation', domain: 'playstation.com', className: 'psn' },
       roblox: { name: 'Roblox', domain: 'roblox.com', className: 'roblox' },
@@ -17069,7 +17401,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'info']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -17567,6 +17899,29 @@
       return identity?.username || providerName(identity?.provider);
     }
 
+    function sarLevelIconHtml(level, label = 'Super Animal Royale level') {
+      const palettes = [
+        ['#38A7E8', '#B9F5FF'], ['#54B948', '#C9FF9E'], ['#A45CE8', '#E5BDFF'],
+        ['#F0A529', '#FFF0A0'], ['#E44C5B', '#FFC0C7'], ['#D7DCE8', '#FFFFFF']
+      ];
+      const palette = palettes[Math.floor(Math.max(0, Number(level) || 0) / 100) % palettes.length];
+      return `<span class="account-stat-icon" role="img" aria-label="${escapeHtml(label)}"><span class="sar-level-icon" style="--sar-gem:${palette[0]};--sar-gem-hi:${palette[1]};"></span></span>`;
+    }
+
+    function accountIdentityPillsHtml() {
+      const identities = (currentUser?.identities || [])
+        .filter(identity => identity.provider !== 'local')
+        .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
+      if (!identities.length) return '';
+      return `<div class="account-identity-pills">${identities.map(identity => {
+        const username = identity.username || providerName(identity.provider);
+        const title = identity.providerUserId
+          ? `${providerName(identity.provider)} · ${identity.providerUserId}`
+          : providerName(identity.provider);
+        return `<span class="item-status account-identity-pill" title="${escapeHtml(title)}">${providerFaviconImg(identity.provider, providerName(identity.provider))}<span>${escapeHtml(username)}</span></span>`;
+      }).join('')}</div>`;
+    }
+
     function hardenAutocomplete(root = document) {
       const signInAutocomplete = {
         localLoginInput: 'username',
@@ -18059,7 +18414,7 @@
         reddit_not_configured: 'Reddit sign-in is unavailable.',
         twitch_not_configured: 'Twitch sign-in is unavailable.',
         kick_not_configured: 'Kick sign-in is unavailable.',
-        xbox_not_configured: 'Xbox/Microsoft sign-in is unavailable.',
+        xbox_not_configured: 'Xbox sign-in is unavailable.',
         epic_not_configured: 'Epic sign-in is unavailable.',
         roblox_not_configured: 'Roblox sign-in is unavailable.',
         facebook_not_configured: 'Facebook sign-in is unavailable.',
@@ -18197,7 +18552,94 @@
       return canViewAdultContent() ? '?adult=true' : '';
     }
 
+    const DIRECTORY_DEPENDENCIES = Object.freeze([
+      { name: 'Node.js', url: 'https://nodejs.org/', status: 'Runtime' },
+      { name: 'npm / qrcode', url: 'https://www.npmjs.com/package/qrcode', status: 'Package' },
+      { name: 'TOTP / RFC 6238', url: 'https://www.rfc-editor.org/rfc/rfc6238', status: 'Security' },
+      { name: 'Resend', url: 'https://resend.com/', status: 'Email API' },
+      { name: 'Twilio', url: 'https://www.twilio.com/', status: 'SMS API' },
+      { name: 'Super Animal Royale', url: 'https://animalroyale.com/', status: 'Game' },
+      { name: 'Pixile Studios', url: 'https://pixilestudios.com/', status: 'Studio' },
+      { name: 'royale.pet', url: 'https://royale.pet/', status: 'SAR stats' },
+      { name: 'Monkeytype', url: 'https://monkeytype.com/', status: 'Typing API' },
+      { name: 'Last.fm', url: 'https://www.last.fm/api', status: 'Music API' },
+      { name: 'ListenBrainz', url: 'https://listenbrainz.org/', status: 'Music API' },
+      { name: 'MusicBrainz', url: 'https://musicbrainz.org/', status: 'Metadata' },
+      { name: 'Radio Browser', url: 'https://www.radio-browser.info/', status: 'Radio API' },
+      { name: 'Spotify', url: 'https://developer.spotify.com/', status: 'Music API' },
+      { name: 'SoundCloud', url: 'https://developers.soundcloud.com/', status: 'Music API' },
+      { name: 'Yandex Music', url: 'https://music.yandex.com/', status: 'Music' },
+      { name: 'YouTube', url: 'https://developers.google.com/youtube', status: 'Media API' },
+      { name: 'Apple Music', url: 'https://developer.apple.com/musickit/', status: 'Music API' },
+      { name: 'Deezer', url: 'https://developers.deezer.com/', status: 'Music API' },
+      { name: 'Valve', url: 'https://www.valvesoftware.com/', status: 'Studio' },
+      { name: 'Facepunch Studios', url: 'https://facepunch.com/', status: 'Studio' },
+      { name: 'Rockstar Games', url: 'https://www.rockstargames.com/', status: 'Studio' },
+      { name: 'The Indie Stone', url: 'https://theindiestone.com/', status: 'Studio' },
+      { name: 'WEBFISHING', url: 'https://store.steampowered.com/app/3146520/WEBFISHING/', status: 'Game' },
+      { name: 'Twitch', url: 'https://dev.twitch.tv/', status: 'OAuth API' },
+      { name: 'Kick', url: 'https://docs.kick.com/', status: 'OAuth API' },
+      { name: 'Roblox', url: 'https://create.roblox.com/docs/cloud/open-cloud/oauth2-overview', status: 'OAuth API' },
+      { name: 'Facebook', url: 'https://developers.facebook.com/', status: 'OAuth API' },
+      { name: 'GOG', url: 'https://www.gog.com/', status: 'Games' },
+      { name: 'X', url: 'https://developer.x.com/', status: 'OAuth API' },
+      { name: 'Battle.net', url: 'https://develop.battle.net/', status: 'Games API' },
+      { name: 'osu!', url: 'https://osu.ppy.sh/docs/', status: 'Games API' },
+      { name: 'Strava', url: 'https://developers.strava.com/', status: 'Activity API' },
+      { name: 'Bitbucket', url: 'https://developer.atlassian.com/cloud/bitbucket/', status: 'Developer API' },
+      { name: 'Patreon', url: 'https://docs.patreon.com/', status: 'Creator API' },
+      { name: 'TikTok', url: 'https://developers.tiktok.com/', status: 'OAuth API' },
+      { name: 'Riot Games', url: 'https://developer.riotgames.com/', status: 'Games API' },
+      { name: 'GitLab', url: 'https://docs.gitlab.com/api/oauth2/', status: 'Developer API' },
+      { name: 'DigitalOcean', url: 'https://docs.digitalocean.com/reference/api/oauth/', status: 'Cloud API' },
+      { name: 'Heroku', url: 'https://devcenter.heroku.com/articles/oauth', status: 'Cloud API' },
+      { name: 'LinkedIn', url: 'https://learn.microsoft.com/linkedin/shared/authentication/authentication', status: 'OAuth API' },
+      { name: 'Microsoft Entra', url: 'https://learn.microsoft.com/entra/identity-platform/', status: 'OAuth API' },
+      { name: 'Slack', url: 'https://api.slack.com/authentication/oauth-v2', status: 'Workspace API' },
+      { name: 'Atlassian', url: 'https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/', status: 'Workspace API' },
+      { name: 'Stripe', url: 'https://docs.stripe.com/connect/oauth-reference', status: 'Finance API' },
+      { name: 'PayPal', url: 'https://developer.paypal.com/', status: 'Finance API' },
+      { name: 'Coinbase', url: 'https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/oauth2', status: 'Finance API' },
+      { name: 'Pinterest', url: 'https://developers.pinterest.com/', status: 'OAuth API' },
+      { name: 'LINE', url: 'https://developers.line.biz/en/docs/line-login/', status: 'OAuth API' },
+      { name: 'Apple', url: 'https://developer.apple.com/sign-in-with-apple/', status: 'OAuth API' },
+      { name: 'Bungie.net', url: 'https://bungie-net.github.io/', status: 'Games API' },
+      { name: 'EVE Online', url: 'https://developers.eveonline.com/', status: 'Games API' },
+      { name: 'Hugging Face', url: 'https://huggingface.co/docs/hub/oauth', status: 'Developer API' },
+      { name: 'Netlify', url: 'https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/', status: 'Cloud API' },
+      { name: 'Linear', url: 'https://linear.app/developers/oauth-2-0-authentication', status: 'Developer API' },
+      { name: '42 School', url: 'https://api.intra.42.fr/apidoc', status: 'Developer API' },
+      { name: 'Naver', url: 'https://developers.naver.com/docs/login/api/', status: 'OAuth API' },
+      { name: 'Kakao', url: 'https://developers.kakao.com/docs/latest/en/kakaologin/common', status: 'OAuth API' },
+      { name: 'Salesforce', url: 'https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_flows.htm', status: 'Enterprise API' },
+      { name: 'Notion', url: 'https://developers.notion.com/docs/authorization', status: 'Workspace API' },
+      { name: 'Box', url: 'https://developer.box.com/guides/authentication/oauth2/', status: 'Storage API' },
+      { name: 'Dropbox', url: 'https://developers.dropbox.com/oauth-guide', status: 'Storage API' },
+      { name: 'Etsy', url: 'https://developers.etsy.com/documentation/essentials/authentication/', status: 'Commerce API' },
+      { name: 'OpenAI', url: 'https://platform.openai.com/docs/', status: 'AI API' },
+      { name: 'Anthropic', url: 'https://docs.anthropic.com/', status: 'AI API' },
+      { name: 'DeepSeek', url: 'https://api-docs.deepseek.com/', status: 'AI API' },
+      { name: 'xAI', url: 'https://docs.x.ai/', status: 'AI API' }
+    ]);
+
+    function renderExpandedDependencies() {
+      const container = document.getElementById('expandedDependencyList');
+      if (!container || container.dataset.rendered === '1') return;
+      container.dataset.rendered = '1';
+      container.innerHTML = DIRECTORY_DEPENDENCIES.map(dependency => {
+        let domain = '';
+        try { domain = new URL(dependency.url).hostname; } catch (e) {}
+        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
+          <div class="item-content"><div class="item-left">
+            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.name)}</span>
+          </div><span class="item-status">${escapeHtml(dependency.status)}</span></div>
+          <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
+        </a>`;
+      }).join('');
+    }
+
     function updateDirectoryDependencies() {
+      renderExpandedDependencies();
       const showAdult = canViewAdultContent();
       document.querySelectorAll('[data-adult-dependency]').forEach(row => {
         row.hidden = !showAdult;
@@ -22562,6 +23004,64 @@
       `;
     }
 
+    function rememberTwoFactorChallenge(challenge) {
+      pendingTwoFactorChallenge = String(challenge || '').trim();
+      try {
+        if (pendingTwoFactorChallenge) sessionStorage.setItem('omerta_two_factor_challenge', pendingTwoFactorChallenge);
+        else sessionStorage.removeItem('omerta_two_factor_challenge');
+      } catch (e) {}
+    }
+
+    function twoFactorLoginPanelHtml() {
+      if (!pendingTwoFactorChallenge) return '';
+      return `<div class="two-factor-login-panel">
+        <div class="profile-label">Two-Factor Authentication</div>
+        <div class="item-meta">Open your authenticator app and enter its six-digit code. A one-time recovery key also works.</div>
+        <div class="two-factor-login-grid">
+          <input id="twoFactorLoginCode" class="cbox-input" autocomplete="one-time-code" inputmode="numeric" placeholder="6-digit code or recovery key">
+          <button type="button" class="link-cbox-btn" id="twoFactorLoginBtn">Verify &amp; Sign In</button>
+          <button type="button" class="link-cbox-btn" id="twoFactorCancelBtn">Cancel</button>
+        </div>
+        <div class="item-meta" id="twoFactorLoginStatus">This challenge expires in five minutes.</div>
+      </div>`;
+    }
+
+    function showTwoFactorLogin(challenge, options = {}) {
+      rememberTwoFactorChallenge(challenge);
+      updateSteamUI();
+      if (options.openSettings !== false) openAccountSettings();
+      document.getElementById('twoFactorLoginCode')?.focus({ preventScroll: true });
+    }
+
+    async function verifyTwoFactorLogin() {
+      const input = document.getElementById('twoFactorLoginCode');
+      const status = document.getElementById('twoFactorLoginStatus');
+      const button = document.getElementById('twoFactorLoginBtn');
+      const code = input?.value.trim() || '';
+      if (!pendingTwoFactorChallenge || !code) return showToast('Enter your authenticator code or recovery key.', 'warning');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/2fa/verify`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ challenge: pendingTwoFactorChallenge, code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) throw new Error(data.error || 'Could not finish sign-in');
+        localStorage.setItem('crabcoin_token', data.token);
+        sessionStorage.setItem('omerta_just_signed_in', '1');
+        rememberTwoFactorChallenge('');
+        await checkLoginStatus();
+        if (data.recoveryKeyUsed) showToast('Signed in with a recovery key. That key is now used.', 'success');
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not finish sign-in.';
+        showToast(err.message || 'Could not finish sign-in.', 'warning');
+      } finally {
+        if (button && document.body.contains(button)) button.disabled = false;
+      }
+    }
+
     async function loginWithLocalAccount() {
       const login = document.getElementById('localLoginInput')?.value.trim();
       const password = document.getElementById('localPasswordInput')?.value || '';
@@ -22574,6 +23074,10 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not sign in');
+        if (data.requiresTwoFactor && data.challenge) {
+          showTwoFactorLogin(data.challenge, { openSettings: false });
+          return;
+        }
         localStorage.setItem('crabcoin_token', data.token);
         sessionStorage.setItem('omerta_just_signed_in', '1');
         await checkLoginStatus();
@@ -22601,6 +23105,362 @@
         await checkLoginStatus();
       } catch (err) {
         showToast(err.message || 'Could not create account.', 'warning');
+      }
+    }
+
+    function passwordResetTokenFromUrl() {
+      try { return new URL(window.location.href).searchParams.get('reset') || ''; } catch (e) { return ''; }
+    }
+
+    function forgotPasswordPanelHtml() {
+      const emailEnabled = authConfig?.recovery?.emailEnabled === true;
+      const smsEnabled = authConfig?.recovery?.smsEnabled === true;
+      const resetToken = passwordResetTokenFromUrl();
+      const initialMethod = resetToken ? 'email' : 'recovery_key';
+      return `
+        <details class="local-register-panel" id="forgotPasswordPanel" ${resetToken ? 'open' : ''}>
+          <summary>Forgot password?</summary>
+          <div class="local-auth-fields" style="margin-top:8px;">
+            <select id="forgotRecoveryMethod" class="cbox-input" aria-label="Recovery method">
+              <option value="recovery_key" ${initialMethod === 'recovery_key' ? 'selected' : ''}>Recovery key</option>
+              <option value="email" ${initialMethod === 'email' ? 'selected' : ''} ${emailEnabled ? '' : 'disabled'}>Email${emailEnabled ? '' : ' (unavailable)'}</option>
+              <option value="sms" ${smsEnabled ? '' : 'disabled'}>Phone${smsEnabled ? '' : ' (unavailable)'}</option>
+            </select>
+            <div id="forgotRecoveryRequestRow" class="local-auth-fields" hidden>
+              <input id="forgotRecoveryIdentifier" class="cbox-input" placeholder="Recovery email" autocomplete="email">
+              <button type="button" class="link-cbox-btn" id="forgotRecoveryRequestBtn">Send Reset Email</button>
+            </div>
+            <input id="forgotRecoverySecret" class="cbox-input" placeholder="Recovery key" autocomplete="one-time-code">
+            <input id="forgotRecoveryPassword" class="cbox-input" type="password" placeholder="New password (10+ characters)" autocomplete="new-password">
+            <button type="button" class="link-cbox-btn" id="forgotRecoveryResetBtn">Reset Password</button>
+            <div class="item-meta" id="forgotRecoveryStatus">Recovery keys work without email or phone.</div>
+          </div>
+        </details>`;
+    }
+
+    let forgotSmsChallengeId = '';
+
+    function renderForgotRecoveryFields() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value || 'recovery_key';
+      const requestRow = document.getElementById('forgotRecoveryRequestRow');
+      const identifier = document.getElementById('forgotRecoveryIdentifier');
+      const requestBtn = document.getElementById('forgotRecoveryRequestBtn');
+      const secret = document.getElementById('forgotRecoverySecret');
+      const password = document.getElementById('forgotRecoveryPassword');
+      const resetBtn = document.getElementById('forgotRecoveryResetBtn');
+      const emailToken = passwordResetTokenFromUrl();
+      const canResetEmail = method === 'email' && Boolean(emailToken);
+      const canResetSms = method === 'sms' && Boolean(forgotSmsChallengeId);
+      const needsRequest = (method === 'email' && !canResetEmail) || (method === 'sms' && !canResetSms);
+      if (requestRow) requestRow.hidden = !needsRequest;
+      if (identifier) {
+        identifier.type = method === 'email' ? 'email' : 'tel';
+        identifier.placeholder = method === 'email' ? 'Recovery email' : 'Verified phone (+13065550123)';
+        identifier.autocomplete = method === 'email' ? 'email' : 'tel';
+      }
+      if (requestBtn) requestBtn.textContent = method === 'email' ? 'Send Reset Email' : 'Send SMS Code';
+      if (secret) {
+        secret.hidden = method === 'email';
+        secret.placeholder = method === 'sms' ? 'Six-digit SMS code' : 'Recovery key';
+        secret.value = '';
+      }
+      const canReset = method === 'recovery_key' || canResetEmail || canResetSms;
+      if (password) password.hidden = !canReset;
+      if (resetBtn) resetBtn.hidden = !canReset;
+    }
+
+    async function requestForgotRecovery() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value;
+      const identifier = document.getElementById('forgotRecoveryIdentifier')?.value.trim();
+      const status = document.getElementById('forgotRecoveryStatus');
+      if (!identifier || !['email', 'sms'].includes(method)) return showToast('Enter your recovery email or verified phone.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/recovery/request`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ method, identifier })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not request recovery');
+        if (method === 'sms') forgotSmsChallengeId = data.challengeId || '';
+        if (status) status.textContent = data.message || 'If the account detail exists, instructions were sent.';
+        renderForgotRecoveryFields();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not request recovery.';
+        showToast(err.message || 'Could not request recovery.', 'warning');
+      }
+    }
+
+    async function resetForgotPassword() {
+      const method = document.getElementById('forgotRecoveryMethod')?.value || 'recovery_key';
+      const secret = document.getElementById('forgotRecoverySecret')?.value.trim() || '';
+      const password = document.getElementById('forgotRecoveryPassword')?.value || '';
+      const status = document.getElementById('forgotRecoveryStatus');
+      if (password.length < 10) return showToast('Password must be at least 10 characters.', 'warning');
+      const payload = { method, password };
+      if (method === 'recovery_key') payload.secret = secret;
+      if (method === 'email') payload.token = passwordResetTokenFromUrl();
+      if (method === 'sms') {
+        payload.challengeId = forgotSmsChallengeId;
+        payload.secret = secret;
+      }
+      if ((method === 'recovery_key' || method === 'sms') && !secret) return showToast('Enter your recovery key or SMS code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/recovery/reset`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not reset password');
+        localStorage.setItem('crabcoin_token', data.token);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('reset');
+        window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+        if (status) status.textContent = 'Password reset. You are signed in.';
+        showToast('Password reset. You are signed in.', 'success');
+        await checkLoginStatus();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not reset password.';
+        showToast(err.message || 'Could not reset password.', 'warning');
+      }
+    }
+
+    let recoveryPhoneChallengeId = '';
+
+    function profileRecoveryCardHtml() {
+      return `<div class="profile-info-card profile-recovery-card" id="profileRecoveryCard">
+        <div class="profile-label">Account Recovery</div>
+        <div class="item-meta">Loading recovery status…</div>
+      </div>`;
+    }
+
+    function profileTwoFactorCardHtml() {
+      return `<div class="profile-info-card profile-recovery-card" id="profileTwoFactorCard">
+        <div class="profile-label">Two-Factor Authentication</div>
+        <div class="item-meta">Loading authenticator settings…</div>
+      </div>`;
+    }
+
+    async function loadProfileTwoFactor() {
+      const card = document.getElementById('profileTwoFactorCard');
+      if (!card || !currentUser) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load two-factor settings');
+        currentUser.twoFactorEnabled = data.enabled === true;
+        if (data.enabled) {
+          card.innerHTML = `
+            <div class="profile-label">Two-Factor Authentication</div>
+            <div class="two-factor-status enabled"><span aria-hidden="true">✓</span><span>Authenticator app is on</span></div>
+            <div class="item-meta">Google Authenticator, Authy, Microsoft Authenticator, 1Password, and other TOTP apps work. Recovery keys are the backup.</div>
+            <div class="two-factor-disable-grid">
+              <input id="twoFactorDisableCode" class="setting-input" autocomplete="one-time-code" placeholder="6-digit code or recovery key">
+              <button type="button" class="omerta-btn" id="disableTwoFactorBtn">Disable 2FA</button>
+            </div>
+            <div class="item-meta" id="profileTwoFactorStatus">${Number(data.unusedRecoveryKeys) || 0} unused recovery keys.</div>`;
+          document.getElementById('disableTwoFactorBtn')?.addEventListener('click', disableProfileTwoFactor);
+        } else {
+          card.innerHTML = `
+            <div class="profile-label">Two-Factor Authentication</div>
+            <div class="two-factor-status"><span aria-hidden="true">○</span><span>Authenticator app is off</span></div>
+            <div class="item-meta">Adds a six-digit app code after password, Steam, Google, Discord, or another sign-in. No Authy API or subscription is required.</div>
+            <div class="recovery-actions"><button type="button" class="omerta-btn" id="setupTwoFactorBtn">Set Up Authenticator</button></div>
+            <div class="item-meta" id="profileTwoFactorStatus">${Number(data.unusedRecoveryKeys) ? `${Number(data.unusedRecoveryKeys)} recovery keys ready.` : 'Generate recovery keys above before enabling 2FA.'}</div>`;
+          document.getElementById('setupTwoFactorBtn')?.addEventListener('click', startProfileTwoFactorSetup);
+        }
+      } catch (err) {
+        card.innerHTML = `<div class="profile-label">Two-Factor Authentication</div><div class="item-meta">${escapeHtml(err.message || 'Two-factor settings unavailable.')}</div>`;
+      }
+    }
+
+    async function startProfileTwoFactorSetup() {
+      const card = document.getElementById('profileTwoFactorCard');
+      const status = document.getElementById('profileTwoFactorStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa/setup`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.qrDataUrl || !data.secret) throw new Error(data.error || 'Could not start two-factor setup');
+        card.innerHTML = `
+          <div class="profile-label">Scan Authenticator Code</div>
+          <div class="two-factor-setup-grid">
+            <img class="two-factor-qr" src="${escapeHtml(data.qrDataUrl)}" alt="Authenticator QR code">
+            <div>
+              <div class="item-meta">Scan with Google Authenticator, Authy, Microsoft Authenticator, 1Password, or another TOTP app.</div>
+              <div class="two-factor-manual-key"><span>Manual key</span><code>${escapeHtml(data.secret)}</code></div>
+              <input id="twoFactorEnableCode" class="setting-input" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="Enter the 6-digit code">
+              <div class="recovery-actions">
+                <button type="button" class="omerta-btn" id="enableTwoFactorBtn">Enable 2FA</button>
+                <button type="button" class="omerta-btn" id="cancelTwoFactorSetupBtn">Cancel</button>
+              </div>
+              <div class="item-meta" id="profileTwoFactorStatus">Setup expires in ${Number(data.expiresInMinutes) || 10} minutes.</div>
+            </div>
+          </div>`;
+        document.getElementById('enableTwoFactorBtn')?.addEventListener('click', enableProfileTwoFactor);
+        document.getElementById('cancelTwoFactorSetupBtn')?.addEventListener('click', loadProfileTwoFactor);
+        document.getElementById('twoFactorEnableCode')?.focus({ preventScroll: true });
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not start two-factor setup.';
+        showToast(err.message || 'Could not start two-factor setup.', 'warning');
+      }
+    }
+
+    async function enableProfileTwoFactor() {
+      const code = document.getElementById('twoFactorEnableCode')?.value.trim() || '';
+      const status = document.getElementById('profileTwoFactorStatus');
+      if (!/^\d{6}$/.test(code)) return showToast('Enter the six-digit authenticator code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa/enable`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not enable two-factor authentication');
+        currentUser.twoFactorEnabled = true;
+        showToast('Two-factor authentication is on.', 'success');
+        await loadProfileTwoFactor();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not enable two-factor authentication.';
+        showToast(err.message || 'Could not enable two-factor authentication.', 'warning');
+      }
+    }
+
+    async function disableProfileTwoFactor() {
+      const code = document.getElementById('twoFactorDisableCode')?.value.trim() || '';
+      const status = document.getElementById('profileTwoFactorStatus');
+      if (!code) return showToast('Enter an authenticator code or recovery key.', 'warning');
+      if (!window.confirm('Disable two-factor authentication for this account?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/2fa`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not disable two-factor authentication');
+        currentUser.twoFactorEnabled = false;
+        showToast('Two-factor authentication is off.', 'success');
+        await loadProfileTwoFactor();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not disable two-factor authentication.';
+        showToast(err.message || 'Could not disable two-factor authentication.', 'warning');
+      }
+    }
+
+    async function loadProfileRecovery() {
+      const card = document.getElementById('profileRecoveryCard');
+      if (!card || !currentUser) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/recovery`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load recovery settings');
+        card.innerHTML = `
+          <div class="profile-label">Account Recovery</div>
+          <div class="recovery-status-grid">
+            <div class="recovery-status-line">🔑 <span>${Number(data.unusedCodes) || 0} unused one-time keys</span></div>
+            <div class="recovery-status-line">✉️ <span>${data.emailEnabled ? (data.email || 'Add a recovery email above') : 'Email delivery not configured'}</span></div>
+            <div class="recovery-status-line">📱 <span>${data.smsEnabled ? (data.phone || 'No verified phone') : 'SMS disabled (keeps cost at $0)'}</span></div>
+          </div>
+          <div class="item-meta">Keys are shown once. Generating a new set revokes every unused old key.</div>
+          <div class="recovery-actions">
+            <button type="button" class="omerta-btn" id="generateRecoveryKeysBtn">${data.unusedCodes ? 'Regenerate Recovery Keys' : 'Generate Recovery Keys'}</button>
+          </div>
+          <div id="generatedRecoveryKeys"></div>
+          ${data.smsEnabled ? `<div class="recovery-phone-grid">
+            <input id="recoveryPhoneInput" class="setting-input" type="tel" autocomplete="tel" placeholder="Phone (+13065550123)">
+            <button type="button" class="omerta-btn" id="sendPhoneVerifyBtn">Send Code</button>
+            <input id="recoveryPhoneCode" class="setting-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Six-digit code" hidden>
+            <button type="button" class="omerta-btn" id="verifyRecoveryPhoneBtn" hidden>Verify</button>
+          </div>` : ''}
+          <div class="item-meta" id="profileRecoveryStatus" style="margin-top:6px;">A successful reset signs out every other session.</div>`;
+        document.getElementById('generateRecoveryKeysBtn')?.addEventListener('click', generateRecoveryKeys);
+        document.getElementById('sendPhoneVerifyBtn')?.addEventListener('click', requestRecoveryPhoneVerification);
+        document.getElementById('verifyRecoveryPhoneBtn')?.addEventListener('click', verifyRecoveryPhone);
+      } catch (err) {
+        card.innerHTML = `<div class="profile-label">Account Recovery</div><div class="item-meta">${escapeHtml(err.message || 'Recovery settings unavailable.')}</div>`;
+      }
+    }
+
+    async function generateRecoveryKeys() {
+      if (!window.confirm('Generate a fresh set? Every unused old recovery key will stop working.')) return;
+      const status = document.getElementById('profileRecoveryStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/recovery-codes`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not generate recovery keys');
+        const output = document.getElementById('generatedRecoveryKeys');
+        if (output) output.innerHTML = `<div class="recovery-key-list">${data.codes.map(code => `<code>${escapeHtml(code)}</code>`).join('')}</div><div class="recovery-actions"><button type="button" class="omerta-btn" id="copyRecoveryKeysBtn">Copy All</button></div>`;
+        document.getElementById('copyRecoveryKeysBtn')?.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(data.codes.join('\n'));
+          showToast('Recovery keys copied. Store them somewhere private.', 'success');
+        });
+        if (status) status.textContent = 'Save these now. The server cannot show them again.';
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not generate recovery keys.';
+      }
+    }
+
+    async function requestRecoveryPhoneVerification() {
+      const phone = document.getElementById('recoveryPhoneInput')?.value.trim();
+      const status = document.getElementById('profileRecoveryStatus');
+      if (!phone) return showToast('Enter a phone number in international format.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/phone/request`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not send verification code');
+        recoveryPhoneChallengeId = data.challengeId;
+        document.getElementById('recoveryPhoneCode').hidden = false;
+        document.getElementById('verifyRecoveryPhoneBtn').hidden = false;
+        if (status) status.textContent = 'Verification code sent.';
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not send verification code.';
+      }
+    }
+
+    async function verifyRecoveryPhone() {
+      const code = document.getElementById('recoveryPhoneCode')?.value.trim();
+      const status = document.getElementById('profileRecoveryStatus');
+      if (!/^\d{6}$/.test(code || '')) return showToast('Enter the six-digit code.', 'warning');
+      try {
+        const res = await fetch(`${API_BASE}/api/me/phone/verify`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ challengeId: recoveryPhoneChallengeId, code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not verify phone');
+        if (status) status.textContent = `${data.phone} is now verified for recovery.`;
+        await loadProfileRecovery();
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Could not verify phone.';
       }
     }
 
@@ -22677,10 +23537,9 @@
         const displayName = currentUser.username || 'Steam User';
         const balance = (currentUser.balance || 0).toFixed(3);
         const avatarShape = userSettings.avatarShape === 'square' ? 'square' : 'circle';
-        const steamIdentity = (currentUser.identities || []).find(identity => identity.provider === 'steam');
-        const steamPill = steamIdentity
-          ? `<span class="item-status" title="${escapeHtml(publicAccountLabel(steamIdentity.providerUserId || currentSteamProfileId() || ''))}">${providerFaviconImg('steam', 'Steam')} ${escapeHtml(publicAccountLabel(steamIdentity.providerUserId || currentSteamProfileId() || ''))}</span>`
-          : '';
+        const identityPills = accountIdentityPillsHtml();
+        const sarLevel = Math.max(0, Number(currentUser.sarLevel || currentUser.sar_level) || 0);
+        const arcadeBonus = Math.max(0, Number(currentUser.arcadeBonusPercent ?? currentUser.coin_bonus_percent ?? currentUser.b1BonusPercent) || 0);
 
         container.innerHTML = `
           <div class="steam-setting-item settings-section" data-account-required>
@@ -22689,9 +23548,13 @@
               <img class="steam-user-avatar ${avatarShape}" src="${avatar}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'">
               <div class="steam-user-details">
                 <div class="steam-user-name" style="${escapeHtml(profileNameStyle({ ...currentUser, ...userSettings }))}">${escapeHtml(displayName)}</div>
-                <div class="steam-user-balance">🪙 ${balance}</div>
-                <div class="steam-user-balance" style="font-size:10px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number(currentUser.b1Count || 0).toLocaleString()} · SAR Lv ${Number(currentUser.sarLevel || 0).toLocaleString()} · Arcade +${Number(currentUser.arcadeBonusPercent ?? currentUser.b1BonusPercent ?? 0).toFixed(2)}%</div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${steamPill}</div>
+                <div class="account-stat-stack" aria-label="Account balance and bonuses">
+                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🪙</span><span>${balance}</span></div>
+                  <div class="account-stat-line"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"><span>${Number(currentUser.b1Count || 0).toLocaleString()}</span></div>
+                  <div class="account-stat-line">${sarLevelIconHtml(sarLevel)}<span>${sarLevel.toLocaleString()}</span></div>
+                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🎮</span><span>+${arcadeBonus.toFixed(2)}%</span></div>
+                </div>
+                ${identityPills}
               </div>
               <div class="account-summary-actions">
                 <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Add Account</button>
@@ -22721,7 +23584,8 @@
         enhanceSettingsSections();
       } else {
         container.innerHTML = `
-          <div class="steam-setting-item">
+          ${twoFactorLoginPanelHtml()}
+          <div class="steam-setting-item ${pendingTwoFactorChallenge ? 'two-factor-pending-hide' : ''}">
             <div class="steam-setting-header">
               <span>Sign in</span>
             </div>
@@ -22738,7 +23602,7 @@
                 ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
                 ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
                 ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
-                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox/Microsoft')}
+                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
                 ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
                 ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
                 ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
@@ -22782,6 +23646,7 @@
               <input id="localPasswordInput" class="cbox-input" type="password" placeholder="Password" aria-label="Illicit password" autocomplete="current-password">
               <button type="button" class="link-cbox-btn" id="localLoginBtn">Sign In</button>
             </div>
+            ${forgotPasswordPanelHtml()}
             <details class="local-register-panel">
               <summary>Create an Illicit account</summary>
               <div class="local-auth-fields" style="margin-top:8px;">
@@ -22823,14 +23688,26 @@
           button.addEventListener('click', () => beginAuthProvider(button.getAttribute('data-auth-provider')));
         });
         document.getElementById('localLoginBtn')?.addEventListener('click', loginWithLocalAccount);
+        document.getElementById('twoFactorLoginBtn')?.addEventListener('click', verifyTwoFactorLogin);
+        document.getElementById('twoFactorLoginCode')?.addEventListener('keydown', event => {
+          if (event.key === 'Enter') verifyTwoFactorLogin();
+        });
+        document.getElementById('twoFactorCancelBtn')?.addEventListener('click', () => {
+          rememberTwoFactorChallenge('');
+          updateSteamUI();
+        });
         document.getElementById('localRegisterBtn')?.addEventListener('click', registerLocalAccount);
+        document.getElementById('forgotRecoveryMethod')?.addEventListener('change', renderForgotRecoveryFields);
+        document.getElementById('forgotRecoveryRequestBtn')?.addEventListener('click', requestForgotRecovery);
+        document.getElementById('forgotRecoveryResetBtn')?.addEventListener('click', resetForgotPassword);
+        renderForgotRecoveryFields();
         hardenAutocomplete(container);
         renderLinkedAccountsPrivacy();
         enhanceSettingsSections();
       }
     }
 
-    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'signedIn', 'provider', 'accountId', 'steamId', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
+    const AUTH_CALLBACK_CLEAN_PARAMS = ['token', 'signedIn', 'twoFactor', 'provider', 'accountId', 'steamId', 'error', 'detail', 'code', 'scope', 'authuser', 'prompt', 'iss', 'state', 'hd', 'session_state'];
 
     function stripAuthCallbackParams(url) {
       AUTH_CALLBACK_CLEAN_PARAMS.forEach(param => url.searchParams.delete(param));
@@ -22969,7 +23846,7 @@
       for (const href of hrefs) {
         try {
           const params = new URL(href).searchParams;
-          if (params.get('token') || params.get('signedIn') || params.get('error') || isGoogleOAuthLanding(params)) return params;
+          if (params.get('token') || params.get('signedIn') || params.get('twoFactor') || params.get('error') || isGoogleOAuthLanding(params)) return params;
         } catch (e) {}
       }
       return new URLSearchParams(window.location.search);
@@ -22990,8 +23867,9 @@
       const params = authCallbackParams();
       const token = params.get('token');
       const signedIn = params.get('signedIn') === '1';
+      const twoFactor = params.get('twoFactor');
       const error = params.get('error');
-      if (!token && !signedIn && !error && forwardGoogleOAuthLanding(params)) return;
+      if (!token && !signedIn && !twoFactor && !error && forwardGoogleOAuthLanding(params)) return;
       if (token) {
         // Compatibility with callbacks from the pre-cookie deployment. New releases never put tokens in URLs.
         localStorage.setItem('crabcoin_token', token);
@@ -23008,6 +23886,9 @@
           return;
         }
         if (!notifyEmbeddedAuthOpener({ token: recoveredToken })) await checkLoginStatus();
+      } else if (twoFactor) {
+        window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
+        if (!notifyEmbeddedAuthOpener({ twoFactor })) showTwoFactorLogin(twoFactor);
       } else if (error) {
         const detail = describeAuthError(params.get('detail') || error);
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
@@ -23086,6 +23967,7 @@
             vanityUrl: data.vanityUrl || '',
             email: data.email || '',
             hasPassword: !!data.hasPassword,
+            twoFactorEnabled: !!data.twoFactorEnabled,
             b1Count: Math.max(0, Number(data.b1Count) || 0),
             b1BonusPercent: Math.max(0, Number(data.b1BonusPercent) || 0),
             b1LastSynced: data.b1LastSynced || null,
@@ -23359,6 +24241,8 @@
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
               <div class="item-meta" style="margin-top:8px;">Steam inventory and emotes refresh automatically when you sign in with Steam.</div>
             </div>
+            ${profileRecoveryCardHtml()}
+            ${profileTwoFactorCardHtml()}
             <div class="profile-info-card" style="margin-top:12px;">
               <div class="profile-label">Promo Codes</div>
               <div class="item-meta" style="margin:5px 0 8px;">Redeem private codes.</div>
@@ -23399,6 +24283,8 @@
       document.getElementById('profilePromoCode')?.addEventListener('keydown', event => {
         if (event.key === 'Enter') redeemProfilePromoCode();
       });
+      loadProfileRecovery();
+      loadProfileTwoFactor();
       loadLeaderboard();
     }
 
@@ -24788,6 +25674,10 @@
         clearSendRecipientSelection('No matching player found.');
         return;
       }
+      if (event.data.twoFactor) {
+        showTwoFactorLogin(String(event.data.twoFactor));
+        return;
+      }
       sendRecipientSuggestions.innerHTML = sendRecipientResults.map((player, index) => {
         const uid = player.uid;
         const username = player.username;
@@ -25810,6 +26700,7 @@
       tabWiki: 'Item wiki',
       tabAuction: 'Player market',
       tabFurry: 'Art gallery',
+      tabDownloads: 'Integration downloads',
       tabDonations: 'Donations',
       tabInfo: 'Legal and information'
     };
@@ -26881,6 +27772,7 @@
     let pachinkoAutoTimer = null;
     let pachinkoSessionBalance = NaN;
     let pachinkoBalanceRefreshTimer = null;
+    let publicEconomyRefreshTimer = null;
     let pachinkoBalanceGuardUntil = 0;
     let pachinkoBalanceSeq = 0;
     let pachinkoLastBalanceUpdateAt = 0;
@@ -26908,6 +27800,13 @@
     let crashLastWholeMultiplier = 0;
     let crashLastPhase = '';
     let crashVisualAnim = null;
+    let crashVisualAnchorAt = 0;
+    let crashVisualAnchorMultiplier = 1;
+    let crashAxisSignature = '';
+    let crashFeedSignature = '';
+    let crashMarkerSignature = '';
+    let crashLoadoutSampleAt = 0;
+    let crashVisualLoadout = { ballId: '', trailName: 'none', feltColor: '' };
     let poolBallsState = [];
     let poolAim = null;
     let poolAnim = null;
@@ -28185,9 +29084,14 @@
     }
 
     function schedulePublicEconomyRefresh() {
-      if (!currentUser) return;
       clearTimeout(publicEconomyRefreshTimer);
+      if (!currentUser) {
+        publicEconomyRefreshTimer = null;
+        return;
+      }
       publicEconomyRefreshTimer = setTimeout(() => {
+        publicEconomyRefreshTimer = null;
+        if (!currentUser) return;
         loadLeaderboard?.();
         if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
       }, 2500);
@@ -31261,9 +32165,9 @@
       const height = rect?.height || 300;
       return {
         left: 72,
-        right: Math.max(110, width - 10),
+        right: Math.max(110, width - 32),
         top: 28,
-        bottom: Math.max(88, height - 10),
+        bottom: Math.max(88, height - 32),
         width,
         height
       };
@@ -31277,6 +32181,9 @@
       const height = rect.height || 260;
       const axisWindow = getCrashAxisWindow(multiplier);
       const bounds = getCrashPlotBounds(rect);
+      const axisSignature = `${Math.round(rect.width)}:${Math.round(height)}:${axisWindow.min}:${axisWindow.max}:${axisWindow.step}`;
+      if (axisSignature === crashAxisSignature) return;
+      crashAxisSignature = axisSignature;
       const plotHeight = Math.max(120, bounds.bottom - bounds.top);
       const first = Math.ceil(axisWindow.min / axisWindow.step) * axisWindow.step;
       const values = [];
@@ -31294,8 +32201,7 @@
         .join('');
     }
 
-    function getCrashChartGeometry(rect, multiplier) {
-      const axisWindow = getCrashAxisWindow(multiplier);
+    function getCrashChartGeometry(rect, multiplier, axisWindow = getCrashAxisWindow(multiplier)) {
       const progress = getCrashMultiplierProgress(multiplier, axisWindow);
       const bounds = getCrashPlotBounds(rect);
       const xProgress = Math.max(0, Math.min(1, progress * 1.22));
@@ -31308,6 +32214,13 @@
       const leftPercent = rect ? (center.x - 22) / rect.width * 100 : 14;
       const bottom = rect ? rect.height - center.y - 22 : 44;
       return { progress, xProgress, yProgress, leftPercent, bottom, start, center, bounds };
+    }
+
+    function getCrashDisplayMultiplier() {
+      const serverMultiplier = Math.max(1, Number(crashState?.multiplier) || 1);
+      if (crashState?.phase !== 'running' || !crashVisualAnchorAt) return serverMultiplier;
+      const elapsed = Math.max(0, performance.now() - crashVisualAnchorAt);
+      return Math.max(serverMultiplier, crashVisualAnchorMultiplier * Math.exp(elapsed / 6000));
     }
 
     function crashVisualGeometry(rect, multiplier) {
@@ -31346,26 +32259,92 @@
     }
 
     function startCrashVisualLoop() {
-      if (crashVisualAnim) cancelAnimationFrame(crashVisualAnim);
+      if (crashVisualAnim) return;
       const loop = () => {
-        if ((crashState?.phase || '') !== 'crashed' || !crashVisualStartedAt) {
+        const phase = crashState?.phase || '';
+        const crashRevealActive = phase === 'crashed'
+          && crashVisualStartedAt
+          && performance.now() - crashVisualStartedAt <= 1450;
+        if (!isPanelVisible('crashPanel') || (phase !== 'running' && !crashRevealActive)) {
           crashVisualAnim = null;
           return;
         }
         updateCrashUI();
-        if (performance.now() - crashVisualStartedAt > 1450) {
-          crashVisualAnim = null;
-          return;
-        }
         crashVisualAnim = requestAnimationFrame(loop);
       };
       crashVisualAnim = requestAnimationFrame(loop);
     }
 
+    function renderCrashBets(currentMultiplier, rect) {
+      const players = Array.isArray(crashState?.players) ? crashState.players : [];
+      const phase = crashState?.phase || 'betting';
+      const count = document.getElementById('crashPlayerCount');
+      if (count) count.textContent = `${players.length} ${players.length === 1 ? 'player' : 'players'}`;
+      const feed = document.getElementById('crashBets');
+      const feedSignature = JSON.stringify([phase, players.map(player => [
+        player.player,
+        Number(player.amount) || 0,
+        player.status,
+        Number(player.cashoutMultiplier) || 0,
+        Number(player.payout) || 0
+      ])]);
+      if (feed && feedSignature !== crashFeedSignature) {
+        crashFeedSignature = feedSignature;
+        feed.innerHTML = players.length
+          ? players.slice(-32).reverse().map(player => {
+              const status = String(player.status || 'active');
+              const result = status === 'cashed_out'
+                ? `${Number(player.cashoutMultiplier || 1).toFixed(2)}x`
+                : status === 'crashed'
+                  ? 'Lost'
+                  : phase === 'betting' ? 'Queued' : 'Live';
+              const stateClass = status === 'cashed_out' ? ' is-cashed' : status === 'crashed' ? ' is-crashed' : '';
+              const amount = (Number(player.amount) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+              return `<div class="roulette-terminal-row crash-feed-row${stateClass}"><span>${escapeHtml(player.player || 'Player')}</span><span>🪙 ${amount}</span><strong>${result}</strong></div>`;
+            }).join('')
+          : '<div class="roulette-terminal-empty">No bets this round.</div>';
+      }
+
+      const markers = document.getElementById('crashCashoutMarkers');
+      if (!markers || !rect) return;
+      const cashedOut = players.filter(player => player.status === 'cashed_out' && Number(player.cashoutMultiplier) >= 1);
+      const axisWindow = getCrashAxisWindow(currentMultiplier);
+      const markerSignature = JSON.stringify([
+        Math.round(rect.width),
+        Math.round(rect.height),
+        axisWindow.min,
+        axisWindow.max,
+        cashedOut.map(player => [player.player, Number(player.cashoutMultiplier), Number(player.payout) || 0])
+      ]);
+      if (markerSignature === crashMarkerSignature) return;
+      crashMarkerSignature = markerSignature;
+      markers.innerHTML = cashedOut.slice(-12).map((player, index) => {
+        const cashoutMultiplier = Number(player.cashoutMultiplier) || 1;
+        const point = getCrashChartGeometry(rect, cashoutMultiplier, axisWindow).center;
+        if (!point) return '';
+        const left = Math.max(72, Math.min(rect.width - 54, point.x));
+        const top = Math.max(24, Math.min(rect.height - 20, point.y + ((index % 3) - 1) * 12));
+        return `<span class="crash-cashout-marker" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px">${cashoutMultiplier.toFixed(2)}x</span>`;
+      }).join('');
+    }
+
+    function getCrashVisualLoadout() {
+      const now = performance.now();
+      if (!crashVisualLoadout.ballId || now - crashLoadoutSampleAt >= 500) {
+        crashLoadoutSampleAt = now;
+        crashVisualLoadout = {
+          ballId: getEquippedBallId(),
+          trailName: getEquippedTrailName(),
+          feltColor: getEquippedFeltColor()
+        };
+      }
+      return crashVisualLoadout;
+    }
+
     function updateCrashUI() {
       const balance = document.getElementById('crashBalance');
       if (balance) balance.textContent = getPachinkoBalance().toFixed(3);
-      const currentMultiplier = Number(crashState?.multiplier) || 1;
+      const currentMultiplier = getCrashDisplayMultiplier();
       const multiplier = document.getElementById('crashMultiplier');
       if (multiplier) multiplier.textContent = `${currentMultiplier.toFixed(2)}x`;
       const stageMultiplier = document.getElementById('crashStageMultiplier');
@@ -31373,8 +32352,11 @@
       const rocket = document.getElementById('crashRocket');
       const stage = document.querySelector('.crash-stage');
       const phase = crashState?.phase || 'betting';
+      const visualLoadout = getCrashVisualLoadout();
       if (stage) {
-        stage.style.setProperty('--crash-felt', getEquippedFeltColor());
+        if (stage.style.getPropertyValue('--crash-felt') !== visualLoadout.feltColor) {
+          stage.style.setProperty('--crash-felt', visualLoadout.feltColor);
+        }
         stage.classList.toggle('is-crashed', phase === 'crashed');
       }
       if (stageMultiplier) stageMultiplier.classList.toggle('is-crashed', phase === 'crashed');
@@ -31388,21 +32370,25 @@
         placeBet.textContent = mine?.status === 'active' ? 'Bet Placed' : 'Place Bet';
       }
       if (cashout) cashout.disabled = phase !== 'running' || mine?.status !== 'active';
+      const rect = stage?.getBoundingClientRect();
+      const geometry = crashVisualGeometry(rect, currentMultiplier);
+      const center = geometry.fallCenter || geometry.center;
+      if (stageMultiplier && center && rect) {
+        stageMultiplier.style.left = `${Math.max(58, Math.min(rect.width - 58, center.x))}px`;
+        stageMultiplier.style.top = `${Math.max(38, Math.min(rect.height - 26, center.y - 28))}px`;
+      }
       if (rocket) {
-        const ballId = getEquippedBallId();
+        const ballId = visualLoadout.ballId;
         if (rocket.getAttribute('data-ball-id') !== ballId) {
           rocket.setAttribute('data-ball-id', ballId);
           rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
         }
-        const rect = stage?.getBoundingClientRect();
-        const geometry = crashVisualGeometry(rect, currentMultiplier);
-        const center = geometry.fallCenter || geometry.center;
         if (center && rect) {
-          rocket.style.left = `${Math.max(-80, Math.min(rect.width + 80, center.x - 22))}px`;
-          rocket.style.bottom = `${Math.max(-160, rect.height - center.y - 22)}px`;
+          rocket.style.left = `${center.x}px`;
+          rocket.style.top = `${center.y}px`;
         } else {
           rocket.style.left = `${geometry.leftPercent}%`;
-          rocket.style.bottom = `${geometry.bottom}px`;
+          rocket.style.top = `calc(100% - ${geometry.bottom}px)`;
         }
         const rotation = phase === 'crashed'
           ? ((crashVisualPoint || currentMultiplier) * 110 + (geometry.fallProgress || 0) * 540)
@@ -31410,8 +32396,9 @@
         stage?.style.setProperty('--crash-rot', `${rotation.toFixed(1)}deg`);
         rocket.classList.toggle('is-crashed', phase === 'crashed');
       }
+      renderCrashBets(currentMultiplier, rect);
       updateCrashStatusText();
-      drawCrashTrail();
+      drawCrashTrail(currentMultiplier, visualLoadout.trailName);
     }
 
     function updateCrashStatusText() {
@@ -31571,7 +32558,7 @@
       ctx.restore();
     }
 
-    function drawCrashTrail() {
+    function drawCrashTrail(currentMultiplier = getCrashDisplayMultiplier(), trailName = getCrashVisualLoadout().trailName) {
       const canvas = document.getElementById('crashTrailCanvas');
       const stage = document.querySelector('.crash-stage');
       if (!canvas || !stage) return;
@@ -31587,37 +32574,54 @@
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
       const phase = crashState?.phase || 'betting';
-      const geometry = crashVisualGeometry(rect, Number(crashState?.multiplier) || 1);
+      const geometry = crashVisualGeometry(rect, currentMultiplier);
       if (!geometry.start || !geometry.center) return;
       const dx = geometry.center.x - geometry.start.x;
       const dy = geometry.center.y - geometry.start.y;
       const length = Math.hypot(dx, dy) || 1;
       const ballRadius = 21;
-      const end = {
+      const risingEnd = phase === 'crashed' ? geometry.center : {
         x: geometry.center.x - (dx / length) * ballRadius,
         y: geometry.center.y - (dy / length) * ballRadius
       };
-      const trailName = getEquippedTrailName();
-      drawCrashTickerLine(ctx, geometry.start, end, trailName, { alpha: phase === 'crashed' ? 0.82 : 1 });
+      drawCrashTickerLine(ctx, geometry.start, risingEnd, trailName, { alpha: phase === 'crashed' ? 0.82 : 1 });
       if (phase === 'crashed' && geometry.fallCenter) {
-        drawCrashTickerLine(ctx, geometry.center, geometry.fallCenter, trailName, { alpha: Math.max(0.12, 1 - (geometry.fallProgress || 0) * 0.55) });
+        const fallDx = geometry.fallCenter.x - geometry.center.x;
+        const fallDy = geometry.fallCenter.y - geometry.center.y;
+        const fallLength = Math.hypot(fallDx, fallDy) || 1;
+        const fallingEnd = {
+          x: geometry.fallCenter.x - (fallDx / fallLength) * ballRadius,
+          y: geometry.fallCenter.y - (fallDy / fallLength) * ballRadius
+        };
+        drawCrashTickerLine(ctx, geometry.center, fallingEnd, trailName, { alpha: Math.max(0.12, 1 - (geometry.fallProgress || 0) * 0.55) });
       }
     }
 
     function applyCrashLiveState(data) {
       const previousPhase = crashState?.phase || crashLastPhase || '';
+      const previousRoundId = crashState?.roundId || '';
+      const previousDisplayMultiplier = getCrashDisplayMultiplier();
       crashState = { ...data };
       const nextPhase = crashState?.phase || 'betting';
+      if (nextPhase === 'running') {
+        const serverMultiplier = Math.max(1, Number(data.multiplier) || 1);
+        crashVisualAnchorMultiplier = previousRoundId === data.roundId
+          ? Math.max(serverMultiplier, previousDisplayMultiplier)
+          : serverMultiplier;
+        crashVisualAnchorAt = performance.now();
+      } else {
+        crashVisualAnchorAt = 0;
+        crashVisualAnchorMultiplier = 1;
+      }
       if (nextPhase === 'crashed' && previousPhase !== 'crashed') {
         crashVisualStartedAt = performance.now();
         crashVisualPoint = Number(data.crashPoint || data.multiplier || crashVisualPoint || 1);
         crashLastWholeMultiplier = Math.floor(crashVisualPoint);
         playSound('crashImpact');
-        startCrashVisualLoop();
       } else if (nextPhase !== 'crashed') {
         crashVisualStartedAt = 0;
         crashVisualPoint = 1;
-        if (crashVisualAnim) {
+        if (nextPhase !== 'running' && crashVisualAnim) {
           cancelAnimationFrame(crashVisualAnim);
           crashVisualAnim = null;
         }
@@ -31629,6 +32633,7 @@
       const lastCrash = Number(data.lastCrashPoint || (data.phase === 'crashed' ? data.crashPoint : 0));
       if (last && lastCrash) last.textContent = `${lastCrash.toFixed(2)}x`;
       updateCrashUI();
+      if (nextPhase === 'running' || nextPhase === 'crashed') startCrashVisualLoop();
     }
 
     async function placeCrashBet() {
@@ -31673,7 +32678,7 @@
           const status = document.getElementById('crashStatus');
           if (status) status.textContent = 'Checking Crash table state...';
         }
-        crashAnim = setTimeout(step, crashState?.phase === 'running' ? 140 : 650);
+        crashAnim = setTimeout(step, crashState?.phase === 'running' ? 320 : 650);
       };
       step();
     }
@@ -31755,6 +32760,7 @@
         if (targetPanelId === 'poolPanel') renderPoolTable();
         if (targetPanelId === 'crashPanel') {
           updateCrashUI();
+          if (crashState?.phase === 'running' || crashState?.phase === 'crashed') startCrashVisualLoop();
           runCrashLoop();
         }
         if (targetPanelId === 'typingPanel') initTyping();
@@ -31794,6 +32800,9 @@
       });
       document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
       document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
+      window.addEventListener('resize', () => {
+        if (isPanelVisible('crashPanel')) updateCrashUI();
+      });
       document.getElementById('typingStart')?.addEventListener('click', startTypingRun);
       document.getElementById('typingQuickRestart')?.addEventListener('click', () => {
         if (typingRun?.countdown) {
@@ -32082,7 +33091,7 @@
         wiki: 'Item Wiki',
         auction: 'Market',
         donations: 'Donations',
-        downloads: 'Downloads',
+        downloads: 'Integration Downloads',
         info: 'Legal',
         profile: 'Profile'
       }[tabName];
@@ -32131,11 +33140,8 @@
     safeOn('tabInventory', 'click', () => switchTab('inventory'));
     safeOn('tabWiki', 'click', () => switchTab('wiki'));
     safeOn('tabAuction', 'click', () => switchTab('auction'));
+    safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
-    safeOn('downloadsDirectoryLink', 'click', event => {
-      event.preventDefault();
-      switchTab('downloads');
-    });
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
@@ -32156,9 +33162,9 @@
 
     function setupPrimaryTabKeyboard() {
       const entries = [
-        ['tabNavigation', 'navigation'], ['tabGames', 'games'], ['tabProfiles', 'profiles'],
+        ['tabNavigation', 'navigation'], ['tabGames', 'games'], ['tabMusic', 'music'], ['tabProfiles', 'profiles'],
         ['tabMarket', 'market'], ['tabInventory', 'inventory'], ['tabWiki', 'wiki'],
-        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDonations', 'donations'],
+        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDownloads', 'downloads'], ['tabDonations', 'donations'],
         ['tabInfo', 'info']
       ].map(([id, tabName]) => ({ button: document.getElementById(id), tabName })).filter(entry => entry.button);
       entries.forEach(entry => {
@@ -34288,6 +35294,9 @@
 
       safeStartupStep('auth callback', handleSteamCallback);
       safeStartupStep('auth config', loadAuthConfig);
+      safeStartupStep('password recovery link', () => {
+        if (passwordResetTokenFromUrl()) setTimeout(() => openAccountSettings(), 350);
+      });
       setTimeout(() => {
         if (!currentUser && localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
