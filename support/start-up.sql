@@ -74,6 +74,31 @@ CREATE TABLE IF NOT EXISTS user_settings (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Privacy-minimized third-party age assurance. The application stores only a
+-- pass/fail assertion and an HMAC reference to the vendor session. Identity
+-- documents, selfies, dates of birth, and extracted identity data stay with
+-- the selected verification vendor.
+CREATE TABLE IF NOT EXISTS age_verifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider text NOT NULL,
+  provider_session_hash text NOT NULL,
+  status text NOT NULL DEFAULT 'pending',
+  age_threshold smallint NOT NULL DEFAULT 18,
+  assurance_method text,
+  verified_at timestamptz,
+  expires_at timestamptz,
+  last_event_id text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, provider_session_hash),
+  CHECK (status IN ('pending', 'approved', 'declined', 'review', 'expired', 'abandoned'))
+);
+
+CREATE INDEX IF NOT EXISTS age_verifications_account_status_idx
+  ON age_verifications (account_id, status, expires_at DESC);
+
 CREATE TABLE IF NOT EXISTS daily_spins (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   spin_type text NOT NULL DEFAULT 'day',

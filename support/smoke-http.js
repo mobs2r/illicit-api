@@ -86,6 +86,10 @@ const child = spawn(process.execPath, ['server.js'], {
     DROPBOX_CLIENT_SECRET: 'smoke-dropbox-secret',
     ETSY_CLIENT_ID: 'smoke-etsy-client',
     ETSY_CLIENT_SECRET: 'smoke-etsy-secret',
+    DIDIT_AGE_API_KEY: 'smoke-didit-api-key',
+    DIDIT_AGE_WORKFLOW_ID: '11111111-2222-3333-4444-555555555555',
+    DIDIT_AGE_WEBHOOK_SECRET: 'smoke-didit-webhook-secret',
+    AGE_VERIFICATION_ALLOW_SELF_ATTESTATION: 'false',
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
@@ -139,6 +143,13 @@ async function run() {
   assert(authConfig.recovery?.emailEnabled === false, 'Email recovery enabled without a configured sender');
   assert(authConfig.recovery?.smsEnabled === false, 'SMS recovery enabled without a configured provider');
   assert(authConfig.providers?.google?.callbackUrl === `${baseUrl}/auth/google/callback`, 'OAuth callback fallback did not repair a homepage callback');
+
+  const ageProvidersResponse = await fetch(`${baseUrl}/api/adult-verification/providers`);
+  assert(ageProvidersResponse.status === 200, `Expected age-provider catalog 200, received ${ageProvidersResponse.status}`);
+  const ageProviders = await ageProvidersResponse.json();
+  assert(ageProviders.certifiedRequired === true && ageProviders.selfAttestationEnabled === false, 'Production-style age-provider catalog allowed self-attestation');
+  assert(ageProviders.providers?.length === 1 && ageProviders.providers[0]?.id === 'didit', 'Configured Didit adapter was not exposed in the age-provider chooser');
+  assert(!JSON.stringify(ageProviders).includes('smoke-didit'), 'Age-provider catalog exposed a server credential');
   assert(authConfig.providers?.yandex?.enabled === true, 'Yandex OAuth did not enable with its app credentials');
   assert(authConfig.providers?.yandex?.callbackUrl === `${baseUrl}/auth/yandex/callback`, 'Yandex callback fallback is incorrect');
   assert(authConfig.providers?.vk?.enabled === true, 'VK ID did not enable with its application ID');
@@ -302,6 +313,7 @@ async function run() {
     { path: '/api/inventory/workshop/craft', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipeId: 'field-repair-kit' }) } },
     { path: '/api/game/typing/start', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } },
     { path: '/api/game/typing/stats', init: {} },
+    { path: '/api/adult-verification/didit/start', init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } },
     { path: '/api/chasterstrike/dashboard', init: {} }
   ]) {
     const response = await fetch(`${baseUrl}${request.path}`, request.init);
@@ -349,7 +361,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()
