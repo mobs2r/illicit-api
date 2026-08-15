@@ -1,14 +1,38 @@
 # Illicit Restricted Features
 
-This document is the isolated technical guide for the optional NSFW / 18+ surfaces in Illicit. The normal `README.md` intentionally describes only the SFW application. These features stay hidden until a signed-in user completes the age check for the current browser session.
+This document is the isolated technical guide for the optional NSFW / 18+ surfaces in Illicit. The normal `README.md` intentionally describes only the SFW application. These features stay hidden until a signed-in user completes third-party age assurance and starts an adult session in the current browser.
 
 ## Access boundary
 
-- `POST /api/me/adult-session` validates the submitted birthdate and issues a signed proof.
+- `GET /api/adult-verification/providers` returns only production providers whose complete server-side configuration is present.
+- `POST /api/adult-verification/didit/start` creates a hosted, account-bound Didit session for the dedicated age-over-18 workflow.
+- `POST /api/adult-verification/didit/webhook` accepts only fresh HMAC-signed vendor results. The return route also performs a server-to-server decision lookup, so a browser query string can never approve itself. Even after Didit marks the session Approved, the server transiently requires an approved ID result with an 18+ document birthdate, approved liveness, and approved face match before storing a pass decision.
+- `GET /api/adult-verification/status` reports the signed-in account's current minimal assurance state.
+- `POST /api/me/adult-session` checks the durable approved vendor decision and issues a signed browser proof. It does not accept a birthday as proof in production.
 - `DELETE /api/me/adult-session` ends the current browser's proof.
 - Proofs expire after 12 hours, are bound to the current login token, remain browser-session scoped, and are checked again by every restricted API and profile surface.
+- Vendor decisions expire after `AGE_VERIFICATION_VALID_DAYS` (365 by default), after which the user chooses a provider again.
 - Chaster is a linked identity. It reuses the existing Illicit account and does not create a separate account system.
 - Restricted connections are removed from unauthenticated configuration responses and public profiles unless the viewer and profile settings permit them.
+
+## Age-assurance vendor choice and cost
+
+The browser renders the provider catalog returned by the server rather than hard-coding a single button. This means users can choose among every fully configured adapter. The first production adapter is Didit because its published Free plan includes 500 Full KYC sessions per workspace each month with no monthly charge or card requirement. The free bundle is ID Verification + Passive Liveness + Face Match + Device/IP Analysis; configure a dedicated workflow to approve only when the verified document birthdate is age 18 or older. Didit's separately metered face-only Age Estimation module is not assumed to be free. Didit also publishes ISO/IEC 27001, SOC 2, and iBeta Level 1 PAD claims for its infrastructure and liveness component. Review the current [Didit pricing details](https://didit.me/pricing/) and [Didit integration documentation](https://docs.didit.me/integration/api-full-flow) before launch because vendor terms can change.
+
+The other suggested vendors were not enabled as fake or generic buttons:
+
+- Yoti provides a free sandbox, while its free Digital ID age checks are offered only when used alongside another Yoti age-verification product. See [Yoti's sandbox](https://developers.yoti.com/identity-verification/sandbox) and [Digital ID age-check terms](https://www.yoti.com/blog/free-digital-id-age-checks/).
+- Persona's normal free access is a time-limited sandbox trial; its published Essential production plan starts with a monthly contract. See [Persona plan details](https://help.withpersona.com/articles/6oZbzp7jb7AWGClF5vpY3K/).
+- Veriff publishes a 15-day trial and a paid monthly minimum for production. See [Veriff self-serve pricing](https://www.veriff.com/plans/self-serve).
+- Sumsub publishes a 14-day trial with 50 checks, followed by a paid commitment. See [Sumsub pricing](https://sumsub.com/pricing2/).
+- FaceTec's demos and internal proof-of-concept use are free, but production liveness use is billed with a minimum commitment or through a partner. See [FaceTec pricing](https://www.facetec.com/pricing).
+- k-ID, OneID, and ID.me advertise verified age or identity products but do not publish an unconditional ongoing free production-verification tier suitable for this deployment. They should be added only after obtaining exact commercial terms and implementing their signed callback protocol.
+
+Do not call self-declared birthday entry "certified." `AGE_VERIFICATION_ALLOW_SELF_ATTESTATION=true` exists only as an explicit local-development escape hatch and must remain false on Railway.
+
+### Privacy boundary
+
+Illicit stores the provider name, status, threshold, assurance method, verification/expiry times, workflow version, and an HMAC of the vendor session reference. It deliberately discards vendor payload identity fields. Raw ID documents, selfies, facial templates, exact birthdates, names, addresses, and extracted document data must never be copied into `age_verifications`, logs, analytics, profile settings, or support tickets.
 
 ## Connected services
 
@@ -80,6 +104,11 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 
 | Variable | Required | Purpose |
 |---|---|---|
+| `DIDIT_AGE_API_KEY` | For certified 18+ access | Server-only key used to create and retrieve hosted Didit sessions |
+| `DIDIT_AGE_WORKFLOW_ID` | For certified 18+ access | Dedicated Full KYC workflow whose pass condition requires a verified document age of 18 or older |
+| `DIDIT_AGE_WEBHOOK_SECRET` | For certified 18+ access | HMAC secret for `/api/adult-verification/didit/webhook` |
+| `AGE_VERIFICATION_VALID_DAYS` | No | Durable vendor decision lifetime; defaults to 365 days |
+| `AGE_VERIFICATION_ALLOW_SELF_ATTESTATION` | Development only | Birthday fallback; keep `false` in production because it is not vendor assurance |
 | `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | OAuth client ID |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/chaster/callback` |
@@ -94,6 +123,7 @@ Never commit real OAuth secrets, Steam authentication codes, sharing codes, toke
 ## Database records
 
 - `auth_identities` stores the linked Chaster identity; sensitive tokens are encrypted.
+- `age_verifications` stores minimal provider decisions and HMAC vendor references; it has no raw identity or biometric columns.
 - `locked_launch_configs` and `locked_launch_sessions` store the local tracking configuration and session history.
 - `chasterstrike_steam_connections` stores one encrypted Steam match-history connection per account with no plaintext credential columns.
 - `chasterstrike_share_codes` stores the encrypted, deduplicated queue and masked hints.

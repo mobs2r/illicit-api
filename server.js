@@ -20,6 +20,7 @@ const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
 const QRCode = require('qrcode');
+const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const {
   buildOtpAuthUri,
@@ -422,6 +423,13 @@ const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
 const XAI_OPINION_API_KEY = XAI_API_KEY || GROK_API_KEY || '';
 const XAI_OPINION_MODEL = XAI_MODEL || GROK_MODEL || 'grok-4.5';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
+const DIDIT_AGE_API_KEY = String(process.env.DIDIT_AGE_API_KEY || process.env.DIDIT_API_KEY || '').trim();
+const DIDIT_AGE_WORKFLOW_ID = String(process.env.DIDIT_AGE_WORKFLOW_ID || '').trim();
+const DIDIT_AGE_WEBHOOK_SECRET = String(process.env.DIDIT_AGE_WEBHOOK_SECRET || process.env.DIDIT_WEBHOOK_SECRET || '').trim();
+const DIDIT_AGE_API_ORIGIN = 'https://verification.didit.me';
+const AGE_VERIFICATION_ALLOW_SELF_ATTESTATION = String(process.env.AGE_VERIFICATION_ALLOW_SELF_ATTESTATION || '').trim().toLowerCase() === 'true';
+const AGE_VERIFICATION_VALID_DAYS = Math.max(1, Math.min(1825, parseInt(process.env.AGE_VERIFICATION_VALID_DAYS, 10) || 365));
+const DIDIT_AGE_CONFIGURED = Boolean(DIDIT_AGE_API_KEY && DIDIT_AGE_WORKFLOW_ID && DIDIT_AGE_WEBHOOK_SECRET);
 
 const oauthCallbackConfigurationWarnings = [];
 function resolveOAuthCallbackUrl(provider, ...candidates) {
@@ -632,6 +640,12 @@ if (!CHASTER_CLIENT_ID || !CHASTER_CLIENT_SECRET) {
 }
 if (!SESSION_SECRET) {
   console.warn('SESSION_SECRET is not set; using a stable derived session secret.');
+}
+if (!DIDIT_AGE_CONFIGURED) {
+  console.warn('Certified age verification is disabled; set DIDIT_AGE_API_KEY, DIDIT_AGE_WORKFLOW_ID, and DIDIT_AGE_WEBHOOK_SECRET.');
+}
+if (process.env.NODE_ENV === 'production' && AGE_VERIFICATION_ALLOW_SELF_ATTESTATION) {
+  console.warn('AGE_VERIFICATION_ALLOW_SELF_ATTESTATION is enabled in production; birthday entry is not vendor-certified.');
 }
 console.log(`Auth origin ${API_ORIGIN}`);
 
@@ -1295,6 +1309,25 @@ async function prepareAuthSchema() {
       expires_at timestamptz NOT NULL,
       used_at timestamptz
     );
+    CREATE TABLE IF NOT EXISTS age_verifications (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      provider_session_hash text NOT NULL,
+      status text NOT NULL DEFAULT 'pending',
+      age_threshold smallint NOT NULL DEFAULT 18,
+      assurance_method text,
+      verified_at timestamptz,
+      expires_at timestamptz,
+      last_event_id text,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (provider, provider_session_hash),
+      CHECK (status IN ('pending', 'approved', 'declined', 'review', 'expired', 'abandoned'))
+    );
+    CREATE INDEX IF NOT EXISTS age_verifications_account_status_idx
+      ON age_verifications(account_id, status, expires_at DESC);
     CREATE INDEX IF NOT EXISTS auth_two_factor_challenges_account_idx
       ON auth_two_factor_challenges(account_id, created_at DESC);
     INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
@@ -3321,6 +3354,7 @@ function authConfigSnapshot() {
     { name: 'STEAM_KEY', value: STEAM_KEY }
   ]);
   return {
+    appVersion: APP_VERSION,
     providers: {
       steam: {
         enabled: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
@@ -5656,6 +5690,19 @@ function adultBirthdateIs18(value, now = new Date()) {
 async function accountHasAdultAccess(accountId, db = pool) {
   if (!accountId) return false;
   try {
+    const certified = await db.query(
+      `SELECT 1
+       FROM age_verifications
+       WHERE account_id = $1
+         AND status = 'approved'
+         AND age_threshold >= 18
+         AND verified_at IS NOT NULL
+         AND (expires_at IS NULL OR expires_at > NOW())
+       LIMIT 1`,
+      [accountId]
+    );
+    if (certified.rows.length > 0) return true;
+    if (!AGE_VERIFICATION_ALLOW_SELF_ATTESTATION) return false;
     const result = await db.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [accountId]);
     const settings = result.rows[0]?.settings || {};
     return adultBirthdateIs18(settings.adultBirthdate) && settings.adultBlocked !== true;
@@ -8636,6 +8683,42 @@ function adultSessionTokenHash(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('base64url');
 }
 
+function ageVerificationReferenceHash(provider, reference) {
+  return crypto.createHmac('sha256', SESSION_COOKIE_SECRET)
+    .update(`age-reference:${String(provider || '')}:${String(reference || '')}`)
+    .digest('base64url');
+}
+
+function ageVerificationSubject(provider, accountId) {
+  return crypto.createHmac('sha256', SESSION_COOKIE_SECRET)
+    .update(`age-subject:${String(provider || '')}:${String(accountId || '')}`)
+    .digest('base64url');
+}
+
+function sortJsonKeys(value) {
+  if (Array.isArray(value)) return value.map(sortJsonKeys);
+  if (!value || typeof value !== 'object') return value;
+  return Object.keys(value).sort().reduce((result, key) => {
+    result[key] = sortJsonKeys(value[key]);
+    return result;
+  }, {});
+}
+
+function verifyDiditWebhookSignature(body, req) {
+  if (!DIDIT_AGE_WEBHOOK_SECRET) return false;
+  const signature = String(req.headers['x-signature-v2'] || '');
+  const timestamp = String(req.headers['x-timestamp'] || '');
+  const incomingTime = parseInt(timestamp, 10);
+  if (!signature || !Number.isFinite(incomingTime) || Math.abs(Math.floor(Date.now() / 1000) - incomingTime) > 300) return false;
+  const canonicalJson = JSON.stringify(sortJsonKeys(body));
+  const expectedSignature = crypto.createHmac('sha256', DIDIT_AGE_WEBHOOK_SECRET)
+    .update(canonicalJson, 'utf8')
+    .digest('hex');
+  const supplied = Buffer.from(signature, 'utf8');
+  const expected = Buffer.from(expectedSignature, 'utf8');
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+
 function signAdultSessionProof(accountId, token, expiresAt = Date.now() + ADULT_SESSION_TTL_MS) {
   const payload = Buffer.from(JSON.stringify({
     accountId: String(accountId || ''),
@@ -11546,29 +11629,264 @@ app.post('/api/ai-opinion', async (req, res) => {
   }
 });
 
+function normalizedDiditAgeStatus(value) {
+  const status = String(value || '').trim().toLowerCase();
+  if (status === 'approved') return 'approved';
+  if (status === 'declined') return 'declined';
+  if (status === 'in review' || status === 'in_review') return 'review';
+  if (status === 'expired' || status === 'kyc expired') return 'expired';
+  if (status === 'abandoned') return 'abandoned';
+  return 'pending';
+}
+
+function diditAgeEvidenceStatus(payload) {
+  const decision = payload?.decision && typeof payload.decision === 'object' ? payload.decision : payload;
+  const providerStatus = normalizedDiditAgeStatus(payload?.status || decision?.status);
+  if (providerStatus !== 'approved') return providerStatus;
+  const approved = value => String(value?.status || '').trim().toLowerCase() === 'approved';
+  const idChecks = Array.isArray(decision?.id_verifications) ? decision.id_verifications : [];
+  const livenessChecks = Array.isArray(decision?.liveness_checks) ? decision.liveness_checks : [];
+  const faceMatches = Array.isArray(decision?.face_matches) ? decision.face_matches : [];
+  const approvedIdentity = idChecks.find(approved);
+  if (approvedIdentity?.date_of_birth && !adultBirthdateIs18(approvedIdentity.date_of_birth)) return 'declined';
+  if (!approvedIdentity?.date_of_birth || !livenessChecks.some(approved) || !faceMatches.some(approved)) return 'review';
+  return 'approved';
+}
+
+async function diditAgeRequest(pathname, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${DIDIT_AGE_API_ORIGIN}${pathname}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'x-api-key': DIDIT_AGE_API_KEY,
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const err = new Error(data?.detail || data?.error || `Didit returned HTTP ${response.status}`);
+      err.statusCode = response.status;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function applyDiditAgeDecision(providerSessionId, payload, options = {}) {
+  const providerSessionHash = ageVerificationReferenceHash('didit', providerSessionId);
+  // The vendor's overall Approved flag is not enough on its own: transiently
+  // inspect the verified document DOB, liveness, and face match. None of those
+  // source fields are copied into our database or logs.
+  const status = diditAgeEvidenceStatus(payload);
+  const workflowId = String(payload?.workflow_id || payload?.workflowId || payload?.decision?.workflow_id || '');
+  if (workflowId && workflowId !== DIDIT_AGE_WORKFLOW_ID) return null;
+  const result = await pool.query(
+    `UPDATE age_verifications
+     SET status = $2,
+         assurance_method = CASE WHEN $2 = 'approved' THEN 'didit_document_age_verification' ELSE assurance_method END,
+         verified_at = CASE WHEN $2 = 'approved' THEN COALESCE(verified_at, NOW()) ELSE verified_at END,
+         expires_at = CASE WHEN $2 = 'approved' THEN COALESCE(expires_at, NOW() + ($3::text || ' days')::interval) ELSE expires_at END,
+         last_event_id = COALESCE($4, last_event_id),
+         metadata = metadata || jsonb_build_object(
+           'workflowId', $5::text,
+           'workflowVersion', $6::text,
+           'decisionSource', $7::text
+         ),
+         updated_at = NOW()
+     WHERE provider = 'didit'
+       AND provider_session_hash = $1
+     RETURNING id, account_id, status, verified_at, expires_at`,
+    [
+      providerSessionHash,
+      status,
+      AGE_VERIFICATION_VALID_DAYS,
+      String(payload?.event_id || '') || null,
+      DIDIT_AGE_WORKFLOW_ID,
+      String(payload?.workflow_version || ''),
+      String(options.source || 'vendor')
+    ]
+  );
+  return result.rows[0] || null;
+}
+
+async function refreshDiditAgeDecision(providerSessionId) {
+  const decision = await diditAgeRequest(`/v3/session/${encodeURIComponent(providerSessionId)}/decision/`);
+  return applyDiditAgeDecision(providerSessionId, decision, { source: 'server_lookup' });
+}
+
+function sendAgeVerificationReturnPage(res, result) {
+  const approved = result?.status === 'approved';
+  const heading = approved ? 'Age verified' : (result?.status === 'review' ? 'Verification in review' : 'Verification received');
+  const copy = approved
+    ? 'You can close this window and return to Illicit. The original page will unlock this browser session.'
+    : 'You can close this window and return to Illicit. The original page will update when the vendor finishes its decision.';
+  res.status(200).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#090807;color:#eee;font:15px/1.5 system-ui,sans-serif}.card{width:min(440px,calc(100vw - 40px));padding:24px;border:1px solid #9d2c20;border-radius:18px;background:#1b1816;box-shadow:0 20px 60px #0008}h1{margin:0 0 10px;color:#f08a79;font-size:22px}p{margin:0;color:#ccc}</style></head><body><main class="card"><h1>${heading}</h1><p>${copy}</p></main><script>try{if(window.opener)window.opener.postMessage({type:'omerta-age-verification',status:${JSON.stringify(result?.status || 'pending')}},'*');setTimeout(()=>window.close(),700)}catch(e){}</script></body></html>`);
+}
+
+app.get('/api/adult-verification/providers', (req, res) => {
+  setNoStore(res);
+  const providers = [];
+  if (DIDIT_AGE_CONFIGURED) {
+    providers.push({
+      id: 'didit',
+      label: 'Didit',
+      method: '18+ ID and liveness check',
+      privacy: 'Illicit receives only the vendor decision, not your ID or selfie.',
+      freeTier: 'First 500 Full KYC sessions per workspace each month are free.',
+      independentlyAssessed: true
+    });
+  }
+  res.json({
+    providers,
+    certifiedRequired: !AGE_VERIFICATION_ALLOW_SELF_ATTESTATION,
+    selfAttestationEnabled: AGE_VERIFICATION_ALLOW_SELF_ATTESTATION
+  });
+});
+
+app.get('/api/adult-verification/status', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT provider, status, assurance_method, verified_at, expires_at, updated_at
+       FROM age_verifications
+       WHERE account_id = $1
+       ORDER BY CASE WHEN status = 'approved' AND (expires_at IS NULL OR expires_at > NOW()) THEN 0 ELSE 1 END,
+                updated_at DESC
+       LIMIT 1`,
+      [req.steamId]
+    );
+    const verification = result.rows[0] || null;
+    res.json({
+      verified: Boolean(verification && verification.status === 'approved' && (!verification.expires_at || new Date(verification.expires_at).getTime() > Date.now())),
+      verification
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Age verification status failed');
+    res.status(500).json({ error: 'Could not read age verification status' });
+  }
+});
+
+app.post('/api/adult-verification/didit/start', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!DIDIT_AGE_CONFIGURED) return res.status(503).json({ error: 'Didit age verification is not configured' });
+  if (!rateLimit(`age-verification-start:${req.steamId}`, 10 * 60 * 1000, 5)) {
+    return res.status(429).json({ error: 'Age verification is cooling down' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const callback = `${API_ORIGIN}/api/adult-verification/didit/return`;
+    const session = await diditAgeRequest('/v3/session/', {
+      method: 'POST',
+      body: JSON.stringify({
+        workflow_id: DIDIT_AGE_WORKFLOW_ID,
+        vendor_data: ageVerificationSubject('didit', req.steamId),
+        callback,
+        callback_method: 'both',
+        metadata: { purpose: 'age_over_18' }
+      })
+    });
+    const providerSessionId = String(session?.session_id || '');
+    const verificationUrl = String(session?.url || '');
+    if (!providerSessionId || !/^https:\/\/verify\.didit\.me\//i.test(verificationUrl)) {
+      throw new Error('Didit did not return a valid hosted verification session');
+    }
+    const providerSessionHash = ageVerificationReferenceHash('didit', providerSessionId);
+    const stored = await pool.query(
+      `INSERT INTO age_verifications (
+         account_id, provider, provider_session_hash, status, age_threshold, metadata
+       ) VALUES ($1, 'didit', $2, 'pending', 18, $3::jsonb)
+       ON CONFLICT (provider, provider_session_hash) DO UPDATE
+       SET updated_at = NOW(),
+           metadata = age_verifications.metadata || EXCLUDED.metadata
+       WHERE age_verifications.account_id = EXCLUDED.account_id
+       RETURNING id`,
+      [req.steamId, providerSessionHash, JSON.stringify({ workflowId: DIDIT_AGE_WORKFLOW_ID, workflowVersion: session?.workflow_version || null })]
+    );
+    const verificationId = stored.rows[0]?.id;
+    if (!verificationId) throw new Error('Could not bind the vendor session to this account');
+    res.json({ provider: 'didit', verificationUrl, verificationId });
+  } catch (err) {
+    logEndpointError(req, err, 'Didit age verification start failed');
+    const status = err.name === 'AbortError' ? 504 : (err.statusCode === 429 ? 429 : 502);
+    res.status(status).json({ error: status === 504 ? 'Didit timed out' : 'Could not start Didit age verification' });
+  }
+});
+
+app.get('/api/adult-verification/didit/return', async (req, res) => {
+  setNoStore(res);
+  const providerSessionId = String(req.query?.verificationSessionId || req.query?.session_id || '');
+  if (!providerSessionId || !DIDIT_AGE_CONFIGURED) return sendAgeVerificationReturnPage(res, { status: 'pending' });
+  try {
+    await ensureAuthSchemaReady();
+    const binding = await pool.query(
+      `SELECT id
+       FROM age_verifications
+       WHERE provider = 'didit'
+         AND provider_session_hash = $1
+       LIMIT 1`,
+      [ageVerificationReferenceHash('didit', providerSessionId)]
+    );
+    if (!binding.rows.length) return sendAgeVerificationReturnPage(res, { status: 'pending' });
+    const result = await refreshDiditAgeDecision(providerSessionId);
+    return sendAgeVerificationReturnPage(res, result || { status: 'pending' });
+  } catch (err) {
+    logEndpointError(req, err, 'Didit age verification return failed');
+    return sendAgeVerificationReturnPage(res, { status: 'pending' });
+  }
+});
+
+app.post('/api/adult-verification/didit/webhook', async (req, res) => {
+  setNoStore(res);
+  if (!DIDIT_AGE_CONFIGURED || !verifyDiditWebhookSignature(req.body, req)) {
+    return res.status(401).json({ error: 'Invalid Didit webhook signature' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const providerSessionId = String(req.body?.session_id || '');
+    if (!providerSessionId) return res.status(400).json({ error: 'Missing verification session' });
+    await applyDiditAgeDecision(providerSessionId, req.body, { source: 'signed_webhook' });
+    res.json({ success: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Didit age verification webhook failed');
+    res.status(500).json({ error: 'Could not process age verification result' });
+  }
+});
+
 app.post('/api/me/adult-session', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`adult-session:${req.steamId}`, 10 * 60 * 1000, 12)) return res.status(429).json({ error: '18+ verification is cooling down' });
   const birthdate = String(req.body?.birthdate || '');
-  const allowed = adultBirthdateIs18(birthdate);
   try {
-    const current = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [req.steamId]);
-    const settings = sanitizeUserSettings({
-      ...(current.rows[0]?.settings || {}),
-      adultBirthdate: birthdate,
-      adultVerified: allowed,
-      adultBlocked: !allowed,
-      adultMode: false
-    });
-    await pool.query(
-      `INSERT INTO user_settings (steam_id, settings)
-       VALUES ($1, $2::jsonb)
-       ON CONFLICT (steam_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = NOW()`,
-      [req.steamId, JSON.stringify(settings)]
-    );
+    await ensureAuthSchemaReady();
+    let allowed = await accountHasAdultAccess(req.steamId);
+    if (!allowed && AGE_VERIFICATION_ALLOW_SELF_ATTESTATION && adultBirthdateIs18(birthdate)) {
+      const current = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [req.steamId]);
+      const settings = sanitizeUserSettings({
+        ...(current.rows[0]?.settings || {}),
+        adultBirthdate: birthdate,
+        adultVerified: true,
+        adultBlocked: false,
+        adultMode: false
+      });
+      await pool.query(
+        `INSERT INTO user_settings (steam_id, settings)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (steam_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = NOW()`,
+        [req.steamId, JSON.stringify(settings)]
+      );
+      allowed = true;
+    }
     if (!allowed) {
       clearAdultSessionCookie(res);
-      return res.status(403).json({ error: '18+ verification was not accepted' });
+      return res.status(403).json({ error: 'Complete verification with an approved age-assurance provider first', code: 'age_verification_required' });
     }
     const expiresAt = Date.now() + ADULT_SESSION_TTL_MS;
     const adultSession = signAdultSessionProof(req.steamId, req.token, expiresAt);

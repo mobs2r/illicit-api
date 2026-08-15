@@ -132,6 +132,8 @@ const intentionallyPublicMutations = new Set([
   'POST /api/auth/2fa/verify',
   'POST /api/auth/recovery/request',
   'POST /api/auth/recovery/reset',
+  // Authenticated with Didit's timestamped HMAC signature, not a user token.
+  'POST /api/adult-verification/didit/webhook',
   'POST /api/locked-launch/bridge/:id/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
@@ -366,8 +368,24 @@ if (!/requestHasAdultAccess/.test(adultMiddlewareBlock)) {
   fail('Adult middleware must require a fresh signed browser-session proof');
 }
 const adultSessionRoute = sourceBlock("app.post('/api/me/adult-session'", "app.delete('/api/me/adult-session'");
-if (!/signAdultSessionProof/.test(adultSessionRoute) || !/adultBirthdateIs18/.test(adultSessionRoute)) {
-  fail('Adult session establishment must validate age and issue a signed session proof');
+if (!/signAdultSessionProof/.test(adultSessionRoute) || !/accountHasAdultAccess/.test(adultSessionRoute)) {
+  fail('Adult session establishment must require a durable provider decision and issue a signed session proof');
+}
+const ageVerificationRoutes = sourceBlock("app.get('/api/adult-verification/providers'", "app.post('/api/me/adult-session'");
+for (const marker of [
+  "app.post('/api/adult-verification/didit/start'",
+  "app.post('/api/adult-verification/didit/webhook'",
+  "ageVerificationReferenceHash('didit', providerSessionId)"
+]) {
+  if (!ageVerificationRoutes.includes(marker)) fail(`Certified age-verification flow is incomplete: ${marker}`);
+}
+for (const marker of ['verifyDiditWebhookSignature', 'refreshDiditAgeDecision', 'diditAgeEvidenceStatus']) {
+  if (!server.includes(marker)) fail(`Certified age-verification helper is missing: ${marker}`);
+}
+for (const marker of ['CREATE TABLE IF NOT EXISTS age_verifications', 'provider_session_hash text NOT NULL']) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) {
+    fail(`Age-verification schema is not mirrored in bootstrap SQL: ${marker}`);
+  }
 }
 
 for (const marker of [
@@ -618,8 +636,8 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Typing multiplayer browser feature is missing: ${marker}`);
 }
-const typingSettingsMarkup = contentBlock(index, 'id="typingSettingsMenu"', '<div class="typing-match-controls"', 'typing settings menu');
-for (const marker of ['class="typing-toolbar"', 'id="typingContentTools"', 'id="typingHistory"']) {
+const typingSettingsMarkup = contentBlock(index, 'id="typingSettingsMenu"', '<div class="typing-lobby-panel"', 'typing settings menu');
+for (const marker of ['class="typing-toolbar"', 'id="typingContentTools"', 'id="typingHistory"', 'class="typing-match-controls"', 'id="typingQuickplay"']) {
   if (!typingSettingsMarkup.includes(marker)) fail(`Typing secondary controls must remain in the settings menu: ${marker}`);
 }
 for (const marker of ['id="typingSettingsToggle"', 'function setTypingSettingsOpen', 'setTypingSettingsOpen(false)']) {
@@ -640,7 +658,10 @@ if (arcadeControlsSetup.includes('merged.earnings')) {
 for (const marker of [
   'grid-template-columns: repeat(auto-fit, minmax(155px, 1fr))',
   '#typingPanel.has-race-lobby .typing-prompt',
-  '#typingPanel.has-race-lobby :is(.typing-external-stats, .typing-history)'
+  '#typingPanel.has-race-lobby :is(.typing-external-stats, .typing-history)',
+  '#typingPanel .typing-shell > .typing-input',
+  '#typingPanel.showing-result',
+  "classList.add('showing-result')"
 ]) {
   if (!index.includes(marker)) fail(`Typing multiplayer layout guard is missing: ${marker}`);
 }
@@ -980,9 +1001,9 @@ for (const marker of [
 ]) {
   if (!assistantDockCss.includes(marker)) fail(`Alyx dock layering or hover behavior is missing: ${marker}`);
 }
-const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'birthday modal CSS');
+const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'age assurance modal CSS');
 if (!ageModalCss.includes('z-index: 32000;')) {
-  fail('Birthday verification must stack above the settings modal');
+  fail('Age assurance must stack above the settings modal');
 }
 const settingsEnhancer = contentBlock(
   index,
@@ -1009,9 +1030,11 @@ if (restrictedReadmeTerms.test(readme)) {
 }
 for (const marker of [
   '/api/me/adult-session',
+  '/api/adult-verification/didit/webhook',
   '/api/locked-launch/status',
   '/api/chasterstrike/dashboard',
   'CHASTER_CLIENT_ID',
+  'DIDIT_AGE_API_KEY',
   'CS2_DEMO_RESOLVER_URL',
   'chasterstrike_demo_logs',
   'Apply Consequence'

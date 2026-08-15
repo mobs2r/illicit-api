@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>OMERTA | CrabCoin Arcade</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#39ff14">
+  <meta name="theme-color" content="#0B0908">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Averia+Serif+Libre&family=BIZ+UDMincho&family=Balsamiq+Sans&family=Bangers&family=Barlow&family=Bebas+Neue&family=Bitter&family=Bree+Serif&family=Bubblegum+Sans&family=Bungee+Hairline&family=Cabin+Sketch&family=Calistoga&family=Cardo&family=Chango&family=Cinzel&family=Codystar&family=Coiny&family=Comic+Neue&family=Coming+Soon&family=Cormorant&family=Cormorant+Garamond&family=Courier+Prime&family=Creepster&family=Crete+Round&family=Cutive+Mono&family=Dancing+Script&family=Dekko&family=Dela+Gothic+One&family=Della+Respira&family=Diplomata&family=DM+Sans&family=Domine&family=DotGothic16&family=EB+Garamond&family=Erica+One&family=Fascinate&family=Finger+Paint&family=Fira+Code&family=Flavors&family=Freckle+Face&family=Fredericka+the+Great&family=Gamja+Flower&family=Gochi+Hand&family=Heebo&family=Henny+Penny&family=Homemade+Apple&family=IBM+Plex+Mono&family=IBM+Plex+Sans&family=IBM+Plex+Serif&family=Inria+Serif&family=Inter&family=Itim&family=JetBrains+Mono&family=Karla&family=Kirang+Haerang&family=Knewave&family=Lato&family=Lora&family=Luckiest+Guy&family=Permanent+Marker&family=Playfair+Display&family=Roboto+Mono&family=Rubik+Glitch&family=Rye&family=Special+Elite&family=Work+Sans&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&family=Lalezar&family=Libre+Barcode+39&family=Libre+Barcode+39+Text&family=Libre+Baskerville&family=Libre+Bodoni&family=Limelight&family=Major+Mono+Display&family=Martel&family=Merriweather&family=Modak&family=Moulpali&family=Monoton&family=Montserrat&family=Mulish&family=Nanum+Myeongjo&family=Nanum+Pen+Script&family=Noto+Sans&family=Noto+Sans+Mono&family=Noto+Serif&family=Nunito&family=Open+Sans&family=Oswald&family=Overpass+Mono&family=Oxygen+Mono&family=Pacifico&family=Patrick+Hand&family=Patrick+Hand+SC&family=Plaster&family=Poppins&family=Prata&family=Press+Start+2P&family=PT+Mono&family=PT+Serif&family=Quicksand&family=Raleway+Dots&family=Red+Hat+Mono&family=Roboto&family=Roboto+Condensed&family=Roboto+Slab&family=Rock+3D&family=Rock+Salt&family=Rokkitt&family=Rubik+Microbe&family=Rubik+Moonrocks&family=Rubik+Puddles&family=Shantell+Sans&family=Short+Stack&family=Shrikhand&family=Slabo+27px&family=Source+Code+Pro&family=Source+Serif+4&family=Space+Mono&family=Square+Peg&family=Syncopate&family=Ubuntu&family=UnifrakturCook&family=Unkempt&family=Volkhov&family=Vollkorn&family=VT323&family=Yeseva+One&family=Zilla+Slab&family=Zilla+Slab+Highlight&display=swap" rel="stylesheet">
@@ -4967,6 +4967,54 @@
       min-height: 16px;
       margin: 6px 0 10px;
       text-align: center;
+    }
+
+    .age-provider-list {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 8px;
+    }
+
+    .age-provider-btn {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid #A83728;
+      border-radius: 12px;
+      background: #141210;
+      color: #F0D9D5;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .age-provider-btn:hover,
+    .age-provider-btn:focus-visible {
+      border-color: #EF7967;
+      background: #261815;
+      outline: none;
+    }
+
+    .age-provider-name {
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .age-provider-method,
+    .age-provider-privacy {
+      grid-column: 1 / -1;
+      color: #BAAAA7;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .age-provider-cost {
+      color: #81CF8D;
+      font-size: 9px;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     body.omerta-light-mode .age-panel {
@@ -13248,6 +13296,14 @@
     .typing-settings-menu .typing-toolbar { border: 1px solid #351616; border-radius: 8px; }
     .typing-settings-menu .typing-content-tools { border: 1px solid #351616; border-radius: 8px; }
     #typingPanel .typing-settings-menu :is(.typing-external-stats, .typing-history) { margin: 0; width: 100%; }
+    .typing-settings-section-label {
+      color: #B99797;
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    #typingPanel .typing-settings-menu .typing-match-controls { padding: 0; }
 
     .typing-preset-row {
       background: rgba(5, 5, 5, .78);
@@ -14019,7 +14075,8 @@
     }
 
     #gamesView .game-panel {
-      height: clamp(420px, calc(100dvh - 280px), 560px);
+      --arcade-panel-height: clamp(420px, calc(100dvh - 280px), 560px);
+      height: var(--arcade-panel-height);
       margin-inline: auto;
       overflow-x: hidden;
       overflow-y: auto;
@@ -14158,6 +14215,71 @@
     #typingPanel .typing-history {
       margin-inline: auto;
       width: min(100%, var(--arcade-stage-width));
+    }
+
+    /* Typing uses the exact shared game viewport. Its hidden textarea captures
+       keys while the prompt renders them; completed results replace the live
+       board instead of being appended underneath it. */
+    #typingPanel {
+      overflow-y: hidden;
+      padding-bottom: 1px;
+      scrollbar-gutter: auto;
+    }
+
+    #typingPanel .typing-shell {
+      display: grid;
+      grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+      height: calc(var(--arcade-panel-height) - 4px);
+      overflow-y: hidden;
+    }
+
+    #typingPanel .typing-stage-head { grid-row: 1; padding: 7px 9px 6px; }
+    #typingPanel .typing-lobby-panel { grid-row: 2; }
+    #typingPanel .typing-race { grid-row: 3; padding: 7px 10px 3px; }
+    #typingPanel .typing-metrics { gap: 4px; grid-row: 4; padding: 5px 9px; }
+    #typingPanel .typing-metric { min-height: 34px; padding: 3px 6px; }
+    #typingPanel .typing-metric:first-child strong { font-size: 14px; }
+    #typingPanel .typing-prompt-wrap { grid-row: 5; height: 100%; margin-inline: 9px; min-height: 0; }
+    #typingPanel .typing-prompt {
+      height: 100%;
+      max-height: none;
+      min-height: 104px;
+      padding: 9px 11px;
+    }
+
+    #typingPanel.focus-mode .typing-prompt,
+    #typingPanel.has-race-lobby .typing-prompt { height: 100%; max-height: none; min-height: 80px; }
+
+    #typingPanel .typing-shell > .typing-input {
+      clip-path: inset(50%);
+      height: 1px;
+      left: 0;
+      margin: 0;
+      opacity: 0;
+      padding: 0;
+      pointer-events: none;
+      position: absolute;
+      width: 1px;
+    }
+
+    #typingPanel .typing-status {
+      grid-row: 6;
+      min-height: 24px;
+      padding: 3px 10px 5px;
+    }
+
+    #typingPanel.showing-result :is(.typing-lobby-panel, .typing-race, .typing-metrics, .typing-prompt-wrap, .typing-input, .typing-status) {
+      display: none;
+    }
+
+    #typingPanel.showing-result .typing-result {
+      align-content: start;
+      border-top: 0;
+      box-sizing: border-box;
+      grid-row: 2 / 7;
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
     }
 
     #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
@@ -14309,6 +14431,499 @@
       }
     }
 
+    /* Final responsive polish.
+       Desktop keeps the established 900 x 700 window. Portrait phones use the
+       full safe viewport, while short/wide canvas embeds retain the compact
+       desktop composition without sacrificing the content or chat dock. */
+    .directory-widget :is(.win-btn, .tab, .mini-tab, .omerta-btn, .chat-header-btn,
+      .theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle, .adult-toggle) {
+      touch-action: manipulation;
+    }
+
+    .directory-widget :is(.win-title, .chat-header-title, .status-left, .status-right) {
+      min-width: 0;
+    }
+
+    .directory-widget .win-title {
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+
+    .directory-widget .win-controls {
+      flex: 0 0 auto;
+    }
+
+    .win-view-title {
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      height: 1px;
+      overflow: hidden;
+      position: absolute;
+      white-space: nowrap;
+      width: 1px;
+    }
+
+    .win-title-marquee {
+      color: currentColor;
+      direction: ltr;
+      flex: 1 1 auto;
+      font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .075em;
+      line-height: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-shadow: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+    }
+
+    .win-title-marquee-track {
+      --win-title-marquee-duration: 8s;
+      animation: omerta-title-marquee-ltr var(--win-title-marquee-duration) linear infinite;
+      display: flex;
+      transform: translate3d(-50%, 0, 0);
+      width: max-content;
+      will-change: transform;
+    }
+
+    .win-title-marquee-segment {
+      box-sizing: border-box;
+      flex: 0 0 auto;
+      padding-right: 42px;
+      white-space: nowrap;
+    }
+
+    @keyframes omerta-title-marquee-ltr {
+      from { transform: translate3d(-50%, 0, 0); }
+      to { transform: translate3d(0, 0, 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .win-title-marquee-track {
+        animation: none !important;
+        transform: none !important;
+      }
+    }
+
+    #gamesView .game-panel {
+      --arcade-panel-height: clamp(340px, calc(100dvh - 288px), 430px);
+      height: var(--arcade-panel-height);
+    }
+
+    .directory-widget .omerta-assistant {
+      right: 18px;
+    }
+
+    .assistant-teaser {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(5px);
+      transition: opacity .14s ease, transform .14s ease, visibility .14s ease;
+      visibility: hidden;
+    }
+
+    .omerta-assistant:hover .assistant-teaser,
+    .omerta-assistant:focus-within .assistant-teaser {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+      visibility: visible;
+    }
+
+    .omerta-assistant.open .assistant-teaser {
+      display: none;
+    }
+
+    #settingsModal,
+    .settings-modal,
+    .modal-overlay {
+      box-sizing: border-box;
+      padding:
+        max(6px, env(safe-area-inset-top))
+        max(6px, env(safe-area-inset-right))
+        max(6px, env(safe-area-inset-bottom))
+        max(6px, env(safe-area-inset-left));
+    }
+
+    #settingsModal .settings-panel {
+      min-height: 0;
+    }
+
+    #settingsModal :is(.settings-header, .settings-footer) {
+      flex: 0 0 auto;
+    }
+
+    #infoView,
+    #infoView .legal-hub {
+      height: 100%;
+      min-height: 0;
+    }
+
+    #infoView .legal-panel {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    @media (hover: none) {
+      .assistant-teaser {
+        display: none !important;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .omerta-page-shell,
+      .page-view .omerta-page-shell,
+      html.omerta-embed-mode .omerta-page-shell {
+        --compact-shell-pad: 4px;
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+        padding:
+          max(var(--compact-shell-pad), env(safe-area-inset-top))
+          max(var(--compact-shell-pad), env(safe-area-inset-right))
+          max(var(--compact-shell-pad), env(safe-area-inset-bottom))
+          max(var(--compact-shell-pad), env(safe-area-inset-left));
+        place-items: stretch;
+      }
+
+      .directory-widget,
+      .page-view .directory-widget,
+      html.omerta-embed-mode .directory-widget {
+        border-radius: 16px 16px 10px 10px;
+        height: 100% !important;
+        max-height: none !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        width: 100% !important;
+      }
+
+      .directory-widget .win-titlebar {
+        border-radius: 15px 15px 0 0;
+      }
+
+      .directory-widget .tab-bar {
+        gap: 2px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-inline: 5px;
+        scrollbar-width: none;
+      }
+
+      .directory-widget .tab-bar::-webkit-scrollbar,
+      #gamesView .mini-tabs::-webkit-scrollbar,
+      .legal-nav::-webkit-scrollbar {
+        display: none;
+        height: 0;
+      }
+
+      .directory-widget .tab {
+        flex: 0 0 38px;
+        height: 36px;
+        min-height: 36px;
+        min-width: 38px;
+        padding: 6px;
+      }
+
+      .directory-widget .hud-controls {
+        background: #1A1A1A;
+        box-shadow: none;
+        flex: 0 0 auto;
+        margin-left: 4px;
+        padding-left: 4px;
+        position: static;
+        right: auto;
+      }
+
+      body.omerta-light-mode .directory-widget .hud-controls {
+        background: #FDFBF7;
+      }
+
+      .directory-widget .content-area {
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .directory-widget #dynamicContent {
+        padding: 8px;
+        scroll-padding: 8px 0 12px;
+      }
+
+      #gamesView .tool-header {
+        min-height: 38px;
+      }
+
+      #gamesView .tool-body {
+        padding: 8px;
+      }
+
+      #gamesView .mini-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        padding-bottom: 0;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+      }
+
+      #gamesView .mini-tabs::-webkit-scrollbar {
+        display: none !important;
+        height: 0 !important;
+        width: 0 !important;
+      }
+
+      #gamesView .mini-tab {
+        flex: 0 0 auto;
+        min-height: 36px;
+        min-width: 92px;
+        padding: 6px 9px;
+        scroll-snap-align: start;
+        white-space: nowrap;
+        width: auto;
+      }
+
+      #gamesView .game-panel {
+        --arcade-panel-height: clamp(320px, calc(100dvh - 294px), 520px);
+        height: var(--arcade-panel-height);
+      }
+
+      #gamesView #poolPanel .pool-controls {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
+
+      #gamesView :is(.pachinko-controls, .crash-controls),
+      #gamesView #roulettePanel > .game-controls {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
+
+      #gamesView .game-controls > :is(.omerta-btn, .setting-input, .filter-select, .game-stat, .pachinko-social-toggle) {
+        min-width: 0;
+        width: 100%;
+      }
+
+      #typingPanel .typing-shell {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #typingPanel .typing-stage-head {
+        gap: 6px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #typingPanel .typing-stage-actions {
+        display: grid;
+        flex-direction: row;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      #typingPanel .typing-stage-actions :is(.typing-icon-btn, .typing-start) {
+        min-width: 0;
+        padding-inline: 4px;
+        width: 100%;
+      }
+
+      #typingPanel #typingStageTitle {
+        overflow-wrap: anywhere;
+        white-space: normal;
+      }
+
+      #typingPanel .typing-status {
+        align-items: center;
+        display: grid;
+        flex-direction: row;
+        gap: 6px;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      #typingPanel .typing-status > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #infoView {
+        min-height: 0;
+      }
+
+      #infoView .legal-hub {
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: 1fr;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      #infoView .legal-nav {
+        align-items: center;
+        border-bottom: 1px solid #341311;
+        border-right: 0;
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        padding: 8px;
+        position: sticky;
+        scrollbar-width: none;
+        top: -8px;
+        z-index: 5;
+      }
+
+      body.omerta-light-mode #infoView .legal-nav {
+        border-bottom-color: #A5D6A7;
+      }
+
+      #infoView .legal-kicker {
+        display: none;
+      }
+
+      #infoView .legal-nav-item {
+        flex: 0 0 auto;
+        gap: 6px;
+        margin: 0;
+        min-height: 38px;
+        padding: 5px 8px;
+        white-space: nowrap;
+        width: auto;
+      }
+
+      #infoView .legal-nav-icon {
+        flex-basis: 22px;
+        height: 22px;
+        width: 22px;
+      }
+
+      #infoView .legal-panel {
+        padding: 12px;
+      }
+
+      #settingsModal .settings-panel {
+        max-height: calc(100dvh - 12px);
+        width: min(560px, calc(100vw - 12px));
+      }
+
+      #settingsModal .settings-body {
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .directory-widget .hud-controls {
+        box-shadow: -8px 0 12px #1A1A1A;
+        gap: 3px;
+        margin-left: auto;
+        position: sticky;
+        right: 0;
+      }
+
+      body.omerta-light-mode .directory-widget .hud-controls {
+        box-shadow: -8px 0 12px #FDFBF7;
+      }
+
+      .directory-widget .hud-controls :is(.notifications-toggle, .audio-toggle, .adult-toggle, .menu-status) {
+        display: none !important;
+      }
+
+      .directory-widget .chat-toggle-btn {
+        max-width: calc(100vw - 92px);
+        overflow: hidden;
+      }
+
+      .directory-widget .chat-header-title > span:nth-child(2) {
+        font-size: 0;
+        max-width: none;
+      }
+
+      .directory-widget .chat-header-title > span:nth-child(2)::after {
+        content: 'CHAT';
+        font-size: var(--compact-type-body);
+      }
+
+      #settingsModal .settings-footer {
+        padding: 8px;
+      }
+
+      #settingsModal .settings-save {
+        width: 100%;
+      }
+    }
+
+    @media (min-width: 701px) and (max-height: 520px) {
+      .omerta-page-shell,
+      .page-view .omerta-page-shell,
+      html.omerta-embed-mode .omerta-page-shell {
+        --compact-shell-pad: 4px;
+        padding: 4px;
+      }
+
+      .directory-widget,
+      .page-view .directory-widget,
+      html.omerta-embed-mode .directory-widget {
+        border-radius: 14px 14px 9px 9px;
+        height: calc(100dvh - 8px) !important;
+        max-height: calc(100dvh - 8px) !important;
+        width: min(900px, calc(100vw - 8px)) !important;
+      }
+
+      .directory-widget .win-titlebar {
+        border-radius: 13px 13px 0 0;
+        height: 34px;
+        min-height: 34px;
+      }
+
+      .directory-widget .tab-bar {
+        min-height: 36px;
+      }
+
+      .directory-widget .tab {
+        height: 30px;
+        min-height: 30px;
+        padding-block: 4px;
+      }
+
+      .directory-widget #dynamicContent {
+        padding: 8px;
+      }
+
+      .directory-widget .chat-header {
+        min-height: 34px;
+        padding-block: 2px;
+      }
+
+      .directory-widget .status-bar {
+        height: 22px;
+        min-height: 22px;
+      }
+
+      .directory-widget .omerta-assistant {
+        display: none !important;
+      }
+
+      #gamesView .game-panel {
+        --arcade-panel-height: 260px;
+        height: var(--arcade-panel-height);
+      }
+
+      #infoView,
+      #infoView .legal-hub {
+        height: 100%;
+        min-height: 0;
+      }
+
+      #infoView .legal-nav,
+      #infoView .legal-panel {
+        overflow-y: auto;
+      }
+
+      #settingsModal .settings-panel {
+        max-height: calc(100dvh - 12px);
+      }
+    }
+
   </style>
 </head>
 
@@ -14317,9 +14932,15 @@
   <div class="omerta-page-shell">
   <div class="directory-widget">
     <div class="win-titlebar">
-      <div class="win-title">
-        <span class="current-view-icon" id="currentViewIcon">🔎</span>
-        <span id="currentViewTitle">Navigation</span>
+      <div class="win-title" aria-labelledby="currentViewTitle">
+        <span class="current-view-icon" id="currentViewIcon" aria-hidden="true">🔎</span>
+        <span class="win-view-title" id="currentViewTitle">Navigation</span>
+        <div class="win-title-marquee" id="winTitleMarquee" aria-hidden="true">
+          <div class="win-title-marquee-track" id="winTitleMarqueeTrack">
+            <span class="win-title-marquee-segment">OMERTA_v1.0.0 | GUEST_LOGGED | DOMAIN@illicit.page | 01101001 01101100 01101100 01101001 01100011 01101001 01110100 | 01101111 01101101 01100101 01110010 01110100 01100001 |</span>
+            <span class="win-title-marquee-segment">OMERTA_v1.0.0 | GUEST_LOGGED | DOMAIN@illicit.page | 01101001 01101100 01101100 01101001 01100011 01101001 01110100 | 01101111 01101101 01100101 01110010 01110100 01100001 |</span>
+          </div>
+        </div>
       </div>
       <div class="win-controls">
         <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app" aria-label="Open as app">&minus;</button>
@@ -14832,17 +15453,18 @@
                       </div>
                       <div class="typing-history-list" id="typingHistory"><span class="item-meta">Sign in and complete a run to build history.</span></div>
                     </div>
-                  </div>
-                  <div class="typing-match-controls" aria-label="Typing race mode">
-                    <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
-                    <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
-                    <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
-                    <label class="typing-bot-toggle" for="typingLobbyBots" title="Fill empty private-lobby lanes with bots when the host starts">
-                      <input type="checkbox" id="typingLobbyBots" checked>
-                      <span>Private bots</span>
-                    </label>
-                    <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
-                    <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
+                    <div class="typing-settings-section-label">Race and lobby</div>
+                    <div class="typing-match-controls" aria-label="Typing race mode">
+                      <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
+                      <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
+                      <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
+                      <label class="typing-bot-toggle" for="typingLobbyBots" title="Fill empty private-lobby lanes with bots when the host starts">
+                        <input type="checkbox" id="typingLobbyBots" checked>
+                        <span>Private bots</span>
+                      </label>
+                      <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
+                      <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
+                    </div>
                   </div>
                   <div class="typing-lobby-panel" id="typingLobbyPanel" hidden>
                     <div class="typing-lobby-head">
@@ -16965,7 +17587,7 @@
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#000080"></i><strong>Lua</strong> 0.7%</span>
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#D1D5DB"></i><strong>Other</strong> 0.7%</span>
               </div>
-            </div>
+            </section>
             <div class="download-grid" id="integrationDownloadGrid">
               <div class="download-empty">Loading current packages…</div>
             </div>
@@ -17227,12 +17849,10 @@
 
   <div id="ageModal" class="age-modal" aria-hidden="true">
     <div class="age-panel" role="dialog" aria-modal="true" aria-labelledby="ageModalTitle" aria-describedby="ageModalCopy">
-      <div class="age-header" id="ageModalTitle">18+ Content Check</div>
-      <div class="age-copy" id="ageModalCopy">Enter your birthday to enter the separate adult-only area. Your birthdate can be saved with profile settings, but 18+ mode stays session-only and turns off when this session ends.</div>
-      <label class="setting-label" for="ageBirthdateInput">Birthday</label>
-      <input type="date" id="ageBirthdateInput" class="send-input" autocomplete="bday">
+      <div class="age-header" id="ageModalTitle">Verify age with a provider</div>
+      <div class="age-copy" id="ageModalCopy">Choose an independent age-assurance provider. The provider performs the check; Illicit stores only an 18+ decision and never receives your ID image or selfie. Adult mode still turns off when this browser session ends.</div>
+      <div id="ageProviderList" class="age-provider-list" aria-live="polite">Loading available providers...</div>
       <div id="ageError" class="age-error" role="alert"></div>
-      <button id="ageVerifyBtn" class="send-btn">Verify Birthday</button>
       <button id="ageCancelBtn" class="send-close">Cancel</button>
     </div>
   </div>
@@ -17636,6 +18256,7 @@
     let pendingTwoFactorChallenge = '';
     try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
     let authConfig = {
+      appVersion: '1.0.0',
       providers: {
         steam: { enabled: true },
         local: { enabled: true },
@@ -17692,6 +18313,42 @@
       },
       recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false, authenticatorApps: true }
     };
+    const OMERTA_TITLE_BINARY_ILLICIT = '01101001 01101100 01101100 01101001 01100011 01101001 01110100';
+    const OMERTA_TITLE_BINARY_OMERTA = '01101111 01101101 01100101 01110010 01110100 01100001';
+
+    function titleBarUsername() {
+      const username = String(currentUser?.username || currentUser?.loginUsername || 'GUEST').trim();
+      return (username || 'GUEST').replace(/\s+/g, '_').replace(/\|/g, '_').slice(0, 48);
+    }
+
+    function titleBarVersion() {
+      return String(authConfig?.appVersion || '1.0.0')
+        .replace(/^v/i, '')
+        .replace(/[^0-9A-Za-z._-]/g, '') || '1.0.0';
+    }
+
+    function updateTitleMarquee() {
+      const marquee = document.getElementById('winTitleMarquee');
+      const track = document.getElementById('winTitleMarqueeTrack');
+      const segments = Array.from(track?.querySelectorAll('.win-title-marquee-segment') || []);
+      if (!marquee || !track || segments.length !== 2) return;
+
+      const title = `OMERTA_v${titleBarVersion()} | ${titleBarUsername()}_LOGGED | DOMAIN@illicit.page | ${OMERTA_TITLE_BINARY_ILLICIT} | ${OMERTA_TITLE_BINARY_OMERTA}`;
+      if (track.dataset.title === title) return;
+      track.dataset.title = title;
+      marquee.title = title;
+      segments.forEach(segment => { segment.textContent = `${title} |`; });
+
+      requestAnimationFrame(() => {
+        const pixelsPerSecond = 125;
+        const duration = Math.max(7, Math.min(12, segments[0].getBoundingClientRect().width / pixelsPerSecond));
+        track.style.setProperty('--win-title-marquee-duration', `${duration.toFixed(2)}s`);
+        track.style.animation = 'none';
+        track.getBoundingClientRect();
+        track.style.removeProperty('animation');
+      });
+    }
+
     let aiOpinionConfig = null;
     let aiOpinionConfigPromise = null;
     let serverInventoryCache = null;
@@ -18562,7 +19219,6 @@
         accountCurrentPassword: 'current-password',
         accountNewPassword: 'new-password',
         gravatarEmail: 'email',
-        ageBirthdateInput: 'bday'
       };
       root.querySelectorAll?.('input, textarea').forEach(input => {
         const mode = signInAutocomplete[input.id] || 'off';
@@ -18961,6 +19617,7 @@
         const data = await res.json();
         if (data?.providers) {
           authConfig = data;
+          updateTitleMarquee();
           updateSteamUI();
         }
       } catch (err) {
@@ -19170,6 +19827,7 @@
       document.body.classList.toggle('omerta-light-mode', normalizedTheme === 'light');
       document.documentElement.style.colorScheme = normalizedTheme;
       document.body.style.colorScheme = normalizedTheme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', normalizedTheme === 'light' ? '#F4EFEA' : '#0B0908');
 
       const chatPanel = document.getElementById('communityChatPanel');
       if (chatPanel) chatPanel.style.colorScheme = normalizedTheme;
@@ -19212,8 +19870,7 @@
     function restoreSessionAdultMode() {
       const hasServerProof = hasCurrentAdultServerProof();
       userSettings.adultMode = sessionStorage.getItem(ADULT_MODE_SESSION_KEY) === '1'
-        && hasServerProof
-        && isAdultBirthdate(userSettings.adultBirthdate);
+        && hasServerProof;
     }
 
     function settingsForPersistence() {
@@ -19223,7 +19880,7 @@
 
     function canViewAdultContent() {
       const hasServerProof = hasCurrentAdultServerProof();
-      return !!userSettings.adultMode && hasServerProof && isAdultBirthdate(userSettings.adultBirthdate);
+      return !!userSettings.adultMode && hasServerProof;
     }
 
     function publicAdultQuerySuffix() {
@@ -19390,7 +20047,7 @@
     }
 
     function updateAdultControls() {
-      const isAdult = isAdultBirthdate(userSettings.adultBirthdate);
+      const isAdult = hasCurrentAdultServerProof();
       if (!isAdult) userSettings.adultMode = false;
       if (!userSettings.adultMode || !isAdult) setAdultModeSession(false);
 
@@ -19403,7 +20060,7 @@
         if (!el) return;
         el.textContent = el === settingBtn ? settingLabel : label;
         el.classList.toggle('active', !!userSettings.adultMode && isAdult);
-        el.classList.toggle('blocked', !!userSettings.adultBlocked && !isAdult);
+        el.classList.toggle('blocked', false);
         el.title = userSettings.adultMode && isAdult ? '18+ mode is on' : 'Turn on 18+ mode';
       });
       updateDirectoryDependencies();
@@ -19591,33 +20248,60 @@
       }
     }
 
-    function openAgeModal() {
-      const modal = document.getElementById('ageModal');
-      const input = document.getElementById('ageBirthdateInput');
-      const error = document.getElementById('ageError');
-      if (!modal || !input || !error) return Promise.resolve(null);
-
-      input.max = todayIsoDate();
-      input.value = userSettings.adultBirthdate || '';
-      error.textContent = '';
-      modal.classList.add('active');
-      modal.setAttribute('aria-hidden', 'false');
-      setTimeout(() => input.focus(), 50);
-
-      return new Promise((resolve) => {
-        pendingAgeResolve = resolve;
-      });
+    function renderAgeProviders(providers) {
+      const list = document.getElementById('ageProviderList');
+      if (!list) return;
+      if (!providers.length) {
+        list.innerHTML = '<div class="age-copy">No certified provider is configured yet. The site owner must add a production age-assurance vendor before 18+ mode can be enabled.</div>';
+        return;
+      }
+      list.innerHTML = providers.map(provider => `
+        <button type="button" class="age-provider-btn" data-age-provider="${escapeHtml(provider.id)}">
+          <span class="age-provider-name">${escapeHtml(provider.label)}</span>
+          <span class="age-provider-cost">${provider.freeTier ? 'FREE TIER' : 'VENDOR CHECK'}</span>
+          <span class="age-provider-method">${escapeHtml(provider.method || 'Independent age verification')}</span>
+          <span class="age-provider-privacy">${escapeHtml(provider.privacy || 'Illicit stores only the result.')}</span>
+        </button>`).join('');
     }
 
-    async function establishAdultServerSession(birthdate) {
+    function openAgeModal() {
+      const modal = document.getElementById('ageModal');
+      const list = document.getElementById('ageProviderList');
+      const error = document.getElementById('ageError');
+      if (!modal || !list || !error) return Promise.resolve(null);
+
+      error.textContent = '';
+      list.textContent = 'Loading available providers...';
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      const selection = new Promise((resolve) => {
+        pendingAgeResolve = resolve;
+      });
+      fetch(`${API_BASE}/api/adult-verification/providers`, { credentials: 'include' })
+        .then(async res => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not load age-verification providers');
+          if (document.getElementById('ageModal')?.classList.contains('active')) {
+            renderAgeProviders(Array.isArray(data.providers) ? data.providers : []);
+          }
+        })
+        .catch(err => {
+          if (!document.getElementById('ageModal')?.classList.contains('active')) return;
+          list.innerHTML = '';
+          error.textContent = err.message || 'Could not load age-verification providers.';
+        });
+      return selection;
+    }
+
+    async function establishAdultServerSession(options = {}) {
       const token = getSessionToken();
-      if (!token) return true;
+      if (!token) return false;
       try {
         const res = await fetch(`${API_BASE}/api/me/adult-session`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ birthdate })
+          body: '{}'
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.adultSession) throw new Error(data.error || '18+ session verification failed');
@@ -19627,7 +20311,52 @@
       } catch (err) {
         sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
         sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
-        showToast(err.message || '18+ session verification failed.', 'warning');
+        if (!options.silent) showToast(err.message || '18+ session verification failed.', 'warning');
+        return false;
+      }
+    }
+
+    async function waitForCertifiedAgeDecision(timeoutMs = 2 * 60 * 1000) {
+      const token = getSessionToken();
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        try {
+          const res = await fetch(`${API_BASE}/api/adult-verification/status`, {
+            credentials: 'include',
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.verified) return true;
+          if (['declined', 'expired', 'abandoned'].includes(data?.verification?.status)) return false;
+        } catch (err) {}
+      }
+      return false;
+    }
+
+    async function startCertifiedAgeVerification(selection) {
+      const token = getSessionToken();
+      if (!token || !selection?.provider) return false;
+      const popup = selection.popup;
+      try {
+        const res = await fetch(`${API_BASE}/api/adult-verification/${encodeURIComponent(selection.provider)}/start`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !/^https:\/\//i.test(data.verificationUrl || '')) throw new Error(data.error || 'Could not start age verification');
+        if (popup && !popup.closed) popup.location.replace(data.verificationUrl);
+        else window.open(data.verificationUrl, '_blank');
+        showToast('Finish the vendor check in the verification window.', 'info');
+        const approved = await waitForCertifiedAgeDecision();
+        if (popup && !popup.closed) popup.close();
+        if (!approved) throw new Error('The vendor has not approved this 18+ verification yet');
+        return true;
+      } catch (err) {
+        if (popup && !popup.closed) popup.close();
+        showToast(err.message || 'Age verification did not complete.', 'warning');
         return false;
       }
     }
@@ -19647,17 +20376,21 @@
     }
 
     async function requestAdultAccess(options = {}) {
-      const birthdate = isAdultBirthdate(userSettings.adultBirthdate)
-        ? userSettings.adultBirthdate
-        : await openAgeModal();
-      if (!birthdate) return false;
-
-      userSettings.adultBirthdate = birthdate;
-      const allowed = isAdultBirthdate(birthdate);
-      if (allowed && !(await establishAdultServerSession(birthdate))) return false;
-      userSettings.adultVerified = allowed;
-      userSettings.adultBlocked = !allowed;
-      userSettings.adultMode = allowed && !!options.enableAdultMode;
+      if (!getSessionToken()) {
+        showToast('Sign in before starting certified age verification.', 'warning');
+        return false;
+      }
+      let allowed = await establishAdultServerSession({ silent: true });
+      if (!allowed) {
+        const selection = await openAgeModal();
+        if (!selection) return false;
+        if (!(await startCertifiedAgeVerification(selection))) return false;
+        allowed = await establishAdultServerSession();
+      }
+      if (!allowed) return false;
+      userSettings.adultVerified = true;
+      userSettings.adultBlocked = false;
+      userSettings.adultMode = !!options.enableAdultMode;
       setAdultModeSession(userSettings.adultMode);
       persistUserSettings();
       refreshAdultContentUI();
@@ -19673,7 +20406,7 @@
 
     window.omertaAdultContent = {
       canViewAdultContent,
-      isAdultModeEnabled: () => !!userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate),
+      isAdultModeEnabled: () => !!userSettings.adultMode && hasCurrentAdultServerProof(),
       requestAccess: requestAdultAccess
     };
 
@@ -24883,6 +25616,7 @@
 
     function updateStatusBar() {
       syncArcadeDebtLock();
+      updateTitleMarquee();
       const statusRight = document.getElementById('statusRight');
       if (!statusRight) return;
       if (!currentUser) {
@@ -29337,6 +30071,7 @@
 
     function renderTypingResult(result, fallback = {}) {
       const merged = { ...fallback, ...(result || {}) };
+      document.getElementById('typingPanel')?.classList.add('showing-result');
       const resultPanel = document.getElementById('typingResult');
       if (resultPanel) resultPanel.hidden = false;
       const values = {
@@ -29461,6 +30196,7 @@
       typingTimer = null;
       cancelTypingCountdown();
       typingRun = null;
+      document.getElementById('typingPanel')?.classList.remove('showing-result');
       document.getElementById('typingShell')?.classList.remove('has-error');
       const input = document.getElementById('typingInput');
       if (input) {
@@ -29503,6 +30239,7 @@
     async function startTypingRun(options = {}) {
       if (!requireSignedIn('Type Run')) return;
       setTypingSettingsOpen(false);
+      document.getElementById('typingPanel')?.classList.remove('showing-result');
       if (typingRaceSession && !options.raceLaunch && !options.raceCode) {
         return showToast('Leave the race lobby to start a solo run.', 'warning');
       }
@@ -35823,9 +36560,8 @@
     const lightModeSetting = document.getElementById('lightModeSetting');
     const adultModeSettingBtn = document.getElementById('adultModeSettingBtn');
     const ageModal = document.getElementById('ageModal');
-    const ageBirthdateInput = document.getElementById('ageBirthdateInput');
+    const ageProviderList = document.getElementById('ageProviderList');
     const ageError = document.getElementById('ageError');
-    const ageVerifyBtn = document.getElementById('ageVerifyBtn');
     const ageCancelBtn = document.getElementById('ageCancelBtn');
     const avatarSource = document.getElementById('avatarSource');
     const gravatarEmail = document.getElementById('gravatarEmail');
@@ -35859,7 +36595,7 @@
 
     async function toggleAdultMode() {
       playSound('click');
-      if (userSettings.adultMode && isAdultBirthdate(userSettings.adultBirthdate)) {
+      if (userSettings.adultMode && hasCurrentAdultServerProof()) {
         await clearAdultServerSession();
         userSettings.adultMode = false;
         setAdultModeSession(false);
@@ -35877,29 +36613,16 @@
     safeOn(adultToggle, 'click', toggleAdultMode);
     safeOn(adultModeSettingBtn, 'click', toggleAdultMode);
 
-    safeOn(ageVerifyBtn, 'click', async () => {
-      const birthdate = ageBirthdateInput.value;
-      if (!birthdate) {
-        ageError.textContent = 'Enter a valid birthday.';
-        return;
+    safeOn(ageProviderList, 'click', (event) => {
+      const button = event.target.closest('[data-age-provider]');
+      if (!button) return;
+      const popup = window.open('about:blank', 'omerta-age-verification', 'popup,width=520,height=720');
+      if (popup) {
+        popup.document.title = 'Starting age verification';
+        popup.document.body.textContent = 'Connecting to the selected age-assurance provider...';
       }
-
-      if (!isAdultBirthdate(birthdate)) {
-        userSettings.adultBirthdate = birthdate;
-        userSettings.adultVerified = false;
-        userSettings.adultBlocked = true;
-        userSettings.adultMode = false;
-        setAdultModeSession(false);
-        await clearAdultServerSession();
-        persistUserSettings();
-        refreshAdultContentUI();
-        ageError.textContent = 'You must be 18+ to view uncensored sensitive content.';
-        setTimeout(() => closeAgeModal(null), 900);
-        return;
-      }
-
       ageError.textContent = '';
-      closeAgeModal(birthdate);
+      closeAgeModal({ provider: button.dataset.ageProvider, popup });
     });
 
     safeOn(ageCancelBtn, 'click', () => closeAgeModal(null));
@@ -36398,6 +37121,7 @@
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
       safeStartupStep('navigation sort', sortNavigationLinks);
       safeStartupStep('guide assistant', initOmertaAssistant);
+      safeStartupStep('title marquee', updateTitleMarquee);
       safeStartupStep('status bar', updateStatusBar);
 
       function handleMouseEnter(e) {
