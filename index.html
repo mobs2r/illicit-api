@@ -14444,72 +14444,29 @@
       min-width: 0;
     }
 
-    .directory-widget .win-title {
-      flex: 1 1 auto;
-      overflow: hidden;
-    }
-
-    .directory-widget .win-controls {
-      flex: 0 0 auto;
-    }
-
-    .win-view-title {
-      clip: rect(0 0 0 0);
-      clip-path: inset(50%);
-      height: 1px;
-      overflow: hidden;
-      position: absolute;
-      white-space: nowrap;
-      width: 1px;
-    }
-
-    .win-title-marquee {
-      color: currentColor;
-      direction: ltr;
-      flex: 1 1 auto;
-      font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: .075em;
-      line-height: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-shadow: none;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
-      mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
-    }
-
-    .win-title-marquee-track {
-      --win-title-marquee-duration: 8s;
-      animation: omerta-title-marquee-ltr var(--win-title-marquee-duration) linear infinite;
-      display: flex;
-      transform: translate3d(-50%, 0, 0);
-      width: max-content;
-      will-change: transform;
-    }
-
-    .win-title-marquee-segment {
-      box-sizing: border-box;
-      flex: 0 0 auto;
-      padding-right: 42px;
-      white-space: nowrap;
-    }
-
-    @keyframes omerta-title-marquee-ltr {
-      from { transform: translate3d(-50%, 0, 0); }
-      to { transform: translate3d(0, 0, 0); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .win-title-marquee-track {
-        animation: none !important;
-        transform: none !important;
-      }
-    }
-
     #gamesView .game-panel {
       --arcade-panel-height: clamp(340px, calc(100dvh - 288px), 430px);
       height: var(--arcade-panel-height);
+    }
+
+    @media (min-width: 701px) {
+      #gamesView :is(#typingPanel, #roulettePanel) {
+        overflow-y: hidden;
+        padding-bottom: 2px;
+        scrollbar-gutter: auto;
+      }
+
+      #typingPanel :is(.typing-prompt, .typing-result),
+      #roulettePanel .roulette-bet-terminal {
+        scrollbar-width: none;
+      }
+
+      #typingPanel :is(.typing-prompt, .typing-result)::-webkit-scrollbar,
+      #roulettePanel .roulette-bet-terminal::-webkit-scrollbar {
+        display: none;
+        height: 0;
+        width: 0;
+      }
     }
 
     .directory-widget .omerta-assistant {
@@ -14932,15 +14889,9 @@
   <div class="omerta-page-shell">
   <div class="directory-widget">
     <div class="win-titlebar">
-      <div class="win-title" aria-labelledby="currentViewTitle">
-        <span class="current-view-icon" id="currentViewIcon" aria-hidden="true">🔎</span>
-        <span class="win-view-title" id="currentViewTitle">Navigation</span>
-        <div class="win-title-marquee" id="winTitleMarquee" aria-hidden="true">
-          <div class="win-title-marquee-track" id="winTitleMarqueeTrack">
-            <span class="win-title-marquee-segment">OMERTA_v1.0.0 | GUEST_LOGGED | DOMAIN@illicit.page | 01101001 01101100 01101100 01101001 01100011 01101001 01110100 | 01101111 01101101 01100101 01110010 01110100 01100001 |</span>
-            <span class="win-title-marquee-segment">OMERTA_v1.0.0 | GUEST_LOGGED | DOMAIN@illicit.page | 01101001 01101100 01101100 01101001 01100011 01101001 01110100 | 01101111 01101101 01100101 01110010 01110100 01100001 |</span>
-          </div>
-        </div>
+      <div class="win-title">
+        <span class="current-view-icon" id="currentViewIcon">🔎</span>
+        <span id="currentViewTitle">Navigation</span>
       </div>
       <div class="win-controls">
         <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app" aria-label="Open as app">&minus;</button>
@@ -18315,38 +18266,36 @@
     };
     const OMERTA_TITLE_BINARY_ILLICIT = '01101001 01101100 01101100 01101001 01100011 01101001 01110100';
     const OMERTA_TITLE_BINARY_OMERTA = '01101111 01101101 01100101 01110010 01110100 01100001';
+    const OMERTA_BROWSER_TITLE_TICK_MS = 60;
+    let browserTitleCycle = '';
+    let browserTitleOffset = 0;
+    let browserTitleTimer = null;
 
-    function titleBarUsername() {
+    function browserTitleUsername() {
       const username = String(currentUser?.username || currentUser?.loginUsername || 'GUEST').trim();
       return (username || 'GUEST').replace(/\s+/g, '_').replace(/\|/g, '_').slice(0, 48);
     }
 
-    function titleBarVersion() {
+    function browserTitleVersion() {
       return String(authConfig?.appVersion || '1.0.0')
         .replace(/^v/i, '')
         .replace(/[^0-9A-Za-z._-]/g, '') || '1.0.0';
     }
 
-    function updateTitleMarquee() {
-      const marquee = document.getElementById('winTitleMarquee');
-      const track = document.getElementById('winTitleMarqueeTrack');
-      const segments = Array.from(track?.querySelectorAll('.win-title-marquee-segment') || []);
-      if (!marquee || !track || segments.length !== 2) return;
+    function renderBrowserTitleFrame() {
+      if (!browserTitleCycle) return;
+      browserTitleOffset = (browserTitleOffset - 1 + browserTitleCycle.length) % browserTitleCycle.length;
+      document.title = browserTitleCycle.slice(browserTitleOffset) + browserTitleCycle.slice(0, browserTitleOffset);
+    }
 
-      const title = `OMERTA_v${titleBarVersion()} | ${titleBarUsername()}_LOGGED | DOMAIN@illicit.page | ${OMERTA_TITLE_BINARY_ILLICIT} | ${OMERTA_TITLE_BINARY_OMERTA}`;
-      if (track.dataset.title === title) return;
-      track.dataset.title = title;
-      marquee.title = title;
-      segments.forEach(segment => { segment.textContent = `${title} |`; });
-
-      requestAnimationFrame(() => {
-        const pixelsPerSecond = 125;
-        const duration = Math.max(7, Math.min(12, segments[0].getBoundingClientRect().width / pixelsPerSecond));
-        track.style.setProperty('--win-title-marquee-duration', `${duration.toFixed(2)}s`);
-        track.style.animation = 'none';
-        track.getBoundingClientRect();
-        track.style.removeProperty('animation');
-      });
+    function updateBrowserTitleScroller() {
+      const title = `OMERTA_v${browserTitleVersion()} | ${browserTitleUsername()}_LOGGED | DOMAIN@illicit.page | ${OMERTA_TITLE_BINARY_ILLICIT} | ${OMERTA_TITLE_BINARY_OMERTA}`;
+      const nextCycle = `${title} | `;
+      if (browserTitleCycle === nextCycle && browserTitleTimer) return;
+      browserTitleCycle = nextCycle;
+      browserTitleOffset = 0;
+      document.title = title;
+      if (!browserTitleTimer) browserTitleTimer = window.setInterval(renderBrowserTitleFrame, OMERTA_BROWSER_TITLE_TICK_MS);
     }
 
     let aiOpinionConfig = null;
@@ -19617,7 +19566,7 @@
         const data = await res.json();
         if (data?.providers) {
           authConfig = data;
-          updateTitleMarquee();
+          updateBrowserTitleScroller();
           updateSteamUI();
         }
       } catch (err) {
@@ -25616,7 +25565,7 @@
 
     function updateStatusBar() {
       syncArcadeDebtLock();
-      updateTitleMarquee();
+      updateBrowserTitleScroller();
       const statusRight = document.getElementById('statusRight');
       if (!statusRight) return;
       if (!currentUser) {
@@ -37121,7 +37070,7 @@
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
       safeStartupStep('navigation sort', sortNavigationLinks);
       safeStartupStep('guide assistant', initOmertaAssistant);
-      safeStartupStep('title marquee', updateTitleMarquee);
+      safeStartupStep('browser title scroller', updateBrowserTitleScroller);
       safeStartupStep('status bar', updateStatusBar);
 
       function handleMouseEnter(e) {
