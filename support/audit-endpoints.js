@@ -452,6 +452,7 @@ if (!/requestHasAdultAccess/.test(accountRoute) || !/\.\.\.\(hasAdultAccess \?/.
 
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS account_recovery_codes',
+  'code_cipher text',
   'CREATE TABLE IF NOT EXISTS account_recovery_challenges',
   'idx_players_phone_verified_unique'
 ]) {
@@ -494,12 +495,26 @@ for (const marker of [
 const recoveryRoutes = sourceBlock("app.post('/api/auth/recovery/request'", "app.post('/api/me/credentials'");
 for (const marker of [
   "app.post('/api/auth/recovery/reset'",
+  "app.get('/api/me/recovery-codes', requireUser",
   "app.post('/api/me/recovery-codes', requireUser",
   'crypto.timingSafeEqual',
   "DELETE FROM web_sessions WHERE steam_id = $1",
-  'recoveryCodeHash(code)'
+  'recoveryCodeHash(code)',
+  'encryptRecoveryCode(code)'
 ]) {
   if (!recoveryRoutes.includes(marker)) fail(`Account recovery protection is missing: ${marker}`);
+}
+const sessionManagementRoutes = sourceBlock("app.get('/api/sessions'", 'function cleanPresenceText');
+for (const marker of [
+  "app.delete('/api/sessions/:sessionId', requireUser",
+  'sessionManagementId(row.token)',
+  'timingSafeTextEqual',
+  'clearAuthSessionCookie(res)'
+]) {
+  if (!sessionManagementRoutes.includes(marker)) fail(`Per-session management is missing: ${marker}`);
+}
+if (!/parseInt\(WEB_SESSION_TTL_DAYS, 10\) \|\| 1/.test(server) || !startupSql.includes("INTERVAL '24 hours'")) {
+  fail('Web session default expiry must remain 24 hours in runtime and bootstrap SQL');
 }
 const leaderboardRoute = sourceBlock("app.get('/api/public/leaderboard'", "app.get('/api/public/pachinko-leaderboard'");
 if (!/\.\.\.\(includeAdultConnections \?/.test(leaderboardRoute)) {
@@ -679,7 +694,7 @@ for (const marker of [
   if (!publicProfileRoute.includes(marker)) fail(`Typing profile synchronization is missing: ${marker}`);
 }
 const profileStatsBlock = contentBlock(index, 'function publicProfileStatsGrid', 'function publicInventoryGrid', 'public profile stats');
-for (const marker of ['profile-bonus-summary', 'Coin earnings bonus', 'profile-bonus-breakdown', 'profile-typing-summary', 'typing_last_run_at', 'Ranked / total']) {
+for (const marker of ['profile-bonus-summary', 'Coin earnings bonus', 'profile-bonus-breakdown', 'profile-typing-summary', 'typing_last_run_at', 'Ranked / Total', 'Last Input']) {
   if (!profileStatsBlock.includes(marker)) fail(`Profile bonus or typing summary is missing: ${marker}`);
 }
 const typingCalculatorSource = sourceBlock('function calculateTypingResult', 'function isNightShopItem');
@@ -1056,6 +1071,10 @@ for (const [startMarker, endMarker, name] of [
 ]) {
   const block = sourceBlock(startMarker, endMarker);
   if (!/logEndpointError\(req,/.test(block)) fail(`Money-path errors are still silent for ${name}`);
+}
+const promoRedemptionBlock = sourceBlock("app.post('/api/promos/redeem'", "app.get('/api/auction'");
+for (const marker of ['promo-redeem:', '15 * 60 * 1000', 'Too many promo code attempts']) {
+  if (!promoRedemptionBlock.includes(marker)) fail(`Promo redemption throttling is missing: ${marker}`);
 }
 
 if (!/http-equiv="Content-Security-Policy"/.test(index)) fail('Front end is missing a Content-Security-Policy meta tag');

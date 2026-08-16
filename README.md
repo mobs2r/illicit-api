@@ -339,7 +339,7 @@ These are used by the illicit.page web arcade. All endpoints verify the player's
 | POST | `/api/game/daily-spin` | Claim the daily spin reward |
 | POST | `/api/game/typing/start` | Issue a signed, account-bound typing challenge |
 | POST | `/api/game/typing/submit` | Verify and store one typing result, then settle any capped reward |
-| GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, daily rewards, and optional Monkeytype comparison stats |
+| GET | `/api/game/typing/stats` | Get personal bests, recent runs, accuracy, today's unlimited earnings, input device, and optional Monkeytype comparison stats |
 | POST | `/api/game/typing/races/quickplay` | Match racers using identical passage settings |
 | POST | `/api/game/typing/races` | Create a private race lobby and share its six-character code |
 | POST | `/api/game/typing/races/:code/join` | Join a private race lobby |

@@ -559,7 +559,7 @@ const productionConfigProblems = productionConfigurationProblems();
 if (productionConfigProblems.length) {
   throw new Error(`Unsafe production configuration: ${productionConfigProblems.join('; ')}`);
 }
-const SESSION_TTL_DAYS = Math.max(30, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 180));
+const SESSION_TTL_DAYS = Math.max(1, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 1));
 const WEBFISHING_TOKEN_TTL_DAYS_VALUE = Math.max(7, Math.min(365, parseInt(WEBFISHING_TOKEN_TTL_DAYS, 10) || 180));
 const WEBFISHING_STEAM_APP_ID_VALUE = String(WEBFISHING_STEAM_APP_ID || '3146520');
 const SESSION_TOKEN_COOKIE = 'omerta_session_token';
@@ -801,7 +801,6 @@ const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_PER_L
 const SAR_LEVEL_BONUS_MAX_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_MAX, 1, 0, 10);
 const SAR_LEVEL_CACHE_MS = normalizeEnvNumber(SAR_LEVEL_CACHE_HOURS, 6, 0.25, 168) * 60 * 60 * 1000;
 const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
-const TYPING_DAILY_CREDIT_CAP = 1500;
 const TYPING_MAX_BASE_RESULT_REWARD = 150;
 const TYPING_MAX_RANKED_WPM = 240;
 const TYPING_RACE_MAX_PLAYERS = 8;
@@ -973,6 +972,14 @@ function encryptTotpSecret(value) {
 
 function decryptTotpSecret(value) {
   return decryptSensitiveValue(value, 'totp-secret-v1');
+}
+
+function encryptRecoveryCode(value) {
+  return encryptSensitiveValue(normalizeRecoveryCode(value), 'account-recovery-code-v1');
+}
+
+function decryptRecoveryCode(value) {
+  return decryptSensitiveValue(value, 'account-recovery-code-v1');
 }
 
 const ACCOUNT_ID_COLUMNS = [
@@ -1279,9 +1286,12 @@ async function prepareAuthSchema() {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
       code_hash text NOT NULL UNIQUE,
+      code_cipher text,
       created_at timestamptz NOT NULL DEFAULT now(),
       used_at timestamptz
     );
+    ALTER TABLE account_recovery_codes
+      ADD COLUMN IF NOT EXISTS code_cipher text;
     CREATE TABLE IF NOT EXISTS account_recovery_challenges (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -1550,6 +1560,8 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS ip_address text,
       ADD COLUMN IF NOT EXISTS browser_name text,
       ADD COLUMN IF NOT EXISTS device_name text;
+    ALTER TABLE web_sessions
+      ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '${SESSION_TTL_DAYS} days');
     CREATE TABLE IF NOT EXISTS integration_access_tokens (
       id text PRIMARY KEY,
       provider text NOT NULL,
@@ -2307,6 +2319,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS ip_address text,
         ADD COLUMN IF NOT EXISTS browser_name text,
         ADD COLUMN IF NOT EXISTS device_name text;
+      ALTER TABLE web_sessions
+        ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '${SESSION_TTL_DAYS} days');
       CREATE TABLE IF NOT EXISTS integration_access_tokens (
         id text PRIMARY KEY,
         provider text NOT NULL,
@@ -2755,9 +2769,12 @@ async function ensureArcadeEconomyTables() {
         consistency numeric(6,2) NOT NULL DEFAULT 0,
         completed boolean NOT NULL DEFAULT false,
         ranked boolean NOT NULL DEFAULT false,
+        input_device text NOT NULL DEFAULT 'desktop' CHECK (input_device IN ('desktop','mobile')),
         reward numeric(20,3) NOT NULL DEFAULT 0,
         created_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE arcade_typing_results
+        ADD COLUMN IF NOT EXISTS input_device text NOT NULL DEFAULT 'desktop';
       CREATE INDEX IF NOT EXISTS idx_arcade_typing_player_time
         ON arcade_typing_results (steam_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_arcade_typing_ranked_wpm
@@ -5992,7 +6009,7 @@ async function consumeRecoveryKeyForAccount(client, accountId, value) {
   );
   const id = result.rows[0]?.id;
   if (!id) return false;
-  await client.query('UPDATE account_recovery_codes SET used_at = NOW() WHERE id = $1', [id]);
+  await client.query('UPDATE account_recovery_codes SET used_at = NOW(), code_cipher = NULL WHERE id = $1', [id]);
   return true;
 }
 
@@ -12317,7 +12334,7 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
       'UPDATE players SET password_hash = $1, password_updated_at = NOW(), last_login_at = NOW() WHERE steam_id = $2',
       [passwordHash, accountId]
     );
-    if (recoveryCodeId) await client.query('UPDATE account_recovery_codes SET used_at = NOW() WHERE id = $1', [recoveryCodeId]);
+    if (recoveryCodeId) await client.query('UPDATE account_recovery_codes SET used_at = NOW(), code_cipher = NULL WHERE id = $1', [recoveryCodeId]);
     if (challengeId) await client.query('UPDATE account_recovery_challenges SET used_at = NOW() WHERE id = $1', [challengeId]);
     await client.query(
       `UPDATE account_recovery_challenges
@@ -12531,6 +12548,48 @@ app.get('/api/me/recovery', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/me/recovery-codes', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`recovery-codes-review:${req.steamId}`, 60 * 1000, 12)) {
+    return res.status(429).json({ error: 'Recovery key review is cooling down' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT code_cipher, created_at
+       FROM account_recovery_codes
+       WHERE account_id = $1 AND used_at IS NULL
+       ORDER BY created_at ASC`,
+      [req.steamId]
+    );
+    const codes = [];
+    let legacyCodes = 0;
+    let unreadableCodes = 0;
+    for (const row of result.rows) {
+      if (!row.code_cipher) {
+        legacyCodes += 1;
+        continue;
+      }
+      try {
+        const code = normalizeRecoveryCode(decryptRecoveryCode(row.code_cipher));
+        if (code) codes.push({ code, createdAt: row.created_at || null });
+        else unreadableCodes += 1;
+      } catch (err) {
+        unreadableCodes += 1;
+      }
+    }
+    res.json({
+      codes,
+      legacyCodes,
+      unreadableCodes,
+      unusedCodes: result.rows.length
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Recovery key review failed');
+    res.status(500).json({ error: 'Could not review recovery keys' });
+  }
+});
+
 app.post('/api/me/recovery-codes', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`recovery-codes:${req.steamId}`, 60 * 60 * 1000, 4)) {
@@ -12546,13 +12605,13 @@ app.post('/api/me/recovery-codes', requireUser, async (req, res) => {
   try {
     await client.query('BEGIN');
     await client.query(
-      'UPDATE account_recovery_codes SET used_at = NOW() WHERE account_id = $1 AND used_at IS NULL',
+      'UPDATE account_recovery_codes SET used_at = NOW(), code_cipher = NULL WHERE account_id = $1 AND used_at IS NULL',
       [req.steamId]
     );
     for (const code of codes) {
       await client.query(
-        'INSERT INTO account_recovery_codes (account_id, code_hash) VALUES ($1, $2)',
-        [req.steamId, recoveryCodeHash(code)]
+        'INSERT INTO account_recovery_codes (account_id, code_hash, code_cipher) VALUES ($1, $2, $3)',
+        [req.steamId, recoveryCodeHash(code), encryptRecoveryCode(code)]
       );
     }
     await client.query('COMMIT');
@@ -14432,12 +14491,24 @@ app.post('/api/logout', async (req, res) => {
   res.json({ success: true });
 });
 
+function sessionManagementId(token) {
+  return crypto.createHmac('sha256', SESSION_COOKIE_SECRET)
+    .update(`web-session-management-v1:${String(token || '')}`)
+    .digest('base64url');
+}
+
+function timingSafeTextEqual(left, right) {
+  const supplied = Buffer.from(String(left || ''), 'utf8');
+  const expected = Buffer.from(String(right || ''), 'utf8');
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+
 app.get('/api/sessions', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     await ensureAuthSchemaReady();
-    const currentToken = getBearerToken(req) || '';
+    const currentToken = req.token || getBearerToken(req) || '';
     const currentMetadata = sessionMetadataFromRequest(req);
     const result = await pool.query(
       `SELECT token, created_at, last_seen_at, expires_at, user_agent, browser_name, device_name
@@ -14453,7 +14524,7 @@ app.get('/api/sessions', requireUser, async (req, res) => {
       currentBrowserName: currentMetadata.browserName || null,
       currentDeviceName: currentMetadata.deviceName || null,
       sessions: result.rows.map(row => ({
-        id: crypto.createHash('sha256').update(String(row.token || '')).digest('hex').slice(0, 12),
+        id: sessionManagementId(row.token),
         current: Boolean(currentToken && row.token === currentToken),
         browserName: row.browser_name || browserNameFromUserAgent(row.user_agent),
         deviceName: row.device_name || deviceNameFromUserAgent(row.user_agent),
@@ -14467,6 +14538,38 @@ app.get('/api/sessions', requireUser, async (req, res) => {
   } catch (err) {
     logEndpointError(req, err, 'Session list failed');
     res.status(500).json({ error: 'Failed to load sessions' });
+  }
+});
+
+app.delete('/api/sessions/:sessionId', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`session-revoke:${req.steamId}`, 60 * 1000, 30)) {
+    return res.status(429).json({ error: 'Too many session changes. Try again shortly.' });
+  }
+  const requestedId = String(req.params.sessionId || '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(requestedId)) return res.status(400).json({ error: 'Invalid session ID' });
+  try {
+    await ensureAuthSchemaReady();
+    const sessions = await pool.query(
+      `SELECT token
+       FROM web_sessions
+       WHERE steam_id = $1
+         AND COALESCE(expires_at, created_at + ($2::int * INTERVAL '1 day')) > NOW()`,
+      [req.steamId, SESSION_TTL_DAYS]
+    );
+    const selected = sessions.rows.find(row => timingSafeTextEqual(requestedId, sessionManagementId(row.token)));
+    if (!selected) return res.status(404).json({ error: 'Session not found or already expired' });
+    const result = await pool.query(
+      'DELETE FROM web_sessions WHERE steam_id = $1 AND token = $2',
+      [req.steamId, selected.token]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Session not found or already expired' });
+    const current = timingSafeTextEqual(req.token, selected.token);
+    if (current) clearAuthSessionCookie(res);
+    res.json({ success: true, current });
+  } catch (err) {
+    logEndpointError(req, err, 'Session revoke failed');
+    res.status(500).json({ error: 'Failed to revoke session' });
   }
 });
 
@@ -15045,6 +15148,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
              COALESCE(typing_stats.typing_ranked_runs, 0) AS typing_ranked_runs,
              COALESCE(typing_stats.typing_best_wpm, 0) AS typing_best_wpm,
              COALESCE(typing_stats.typing_average_accuracy, 0) AS typing_average_accuracy,
+             COALESCE(typing_stats.typing_input_device, 'desktop') AS typing_input_device,
              presence.game_provider, presence.game_id, presence.game_name, presence.game_url,
              presence.game_icon_url, presence.game_started_at, presence.game_earnings_enabled,
              CASE
@@ -15119,7 +15223,8 @@ app.get('/api/public/leaderboard', async (req, res) => {
                  COUNT(*) AS typing_runs,
                  COUNT(*) FILTER (WHERE ranked = true) AS typing_ranked_runs,
                  COALESCE(MAX(wpm) FILTER (WHERE ranked = true), 0) AS typing_best_wpm,
-                 COALESCE(AVG(accuracy) FILTER (WHERE ranked = true), 0) AS typing_average_accuracy
+                 COALESCE(AVG(accuracy) FILTER (WHERE ranked = true), 0) AS typing_average_accuracy,
+                 COALESCE((ARRAY_AGG(input_device ORDER BY created_at DESC))[1], 'desktop') AS typing_input_device
           FROM arcade_typing_results
           GROUP BY steam_id
         ) typing_stats ON typing_stats.steam_id = p.steam_id
@@ -15168,6 +15273,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
                0::bigint AS typing_ranked_runs,
                0::numeric AS typing_best_wpm,
                0::numeric AS typing_average_accuracy,
+               'desktop'::text AS typing_input_device,
                NULL::text AS game_provider,
                NULL::text AS game_id,
                NULL::text AS game_name,
@@ -15288,6 +15394,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         typing_ranked_runs: publicActivity ? Number(row.typing_ranked_runs) || 0 : 0,
         typing_best_wpm: publicActivity ? Number(row.typing_best_wpm) || 0 : 0,
         typing_average_accuracy: publicActivity ? Number(row.typing_average_accuracy) || 0 : 0,
+        typing_input_device: publicActivity && row.typing_input_device === 'mobile' ? 'mobile' : 'desktop',
         presence,
         show_8ball: show8Ball,
         show_9ball: show9Ball,
@@ -15554,7 +15661,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           COALESCE(MAX(wpm) FILTER (WHERE ranked = true), 0)::numeric AS typing_best_wpm,
           COALESCE(AVG(accuracy) FILTER (WHERE ranked = true), 0)::numeric AS typing_average_accuracy,
           COALESCE(SUM(reward), 0)::numeric AS typing_lifetime_reward,
-          MAX(created_at) AS typing_last_run_at
+          MAX(created_at) AS typing_last_run_at,
+          COALESCE((ARRAY_AGG(input_device ORDER BY created_at DESC))[1], 'desktop') AS typing_input_device
         FROM arcade_typing_results
         WHERE steam_id = $1
       `, [steamId], [{
@@ -15563,7 +15671,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         typing_best_wpm: 0,
         typing_average_accuracy: 0,
         typing_lifetime_reward: 0,
-        typing_last_run_at: null
+        typing_last_run_at: null,
+        typing_input_device: 'desktop'
       }]),
       optionalRows('presence', `
         SELECT presence.*,
@@ -15654,6 +15763,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     statsPayload.typing_average_accuracy = Math.max(0, Number(statsPayload.typing_average_accuracy) || 0);
     statsPayload.typing_lifetime_reward = Math.max(0, Number(statsPayload.typing_lifetime_reward) || 0);
     statsPayload.typing_last_run_at = statsPayload.typing_last_run_at || null;
+    statsPayload.typing_input_device = statsPayload.typing_input_device === 'mobile' ? 'mobile' : 'desktop';
     if (!isSelfRequest && !privacy.show8Ball) {
       statsPayload.pool_8_games = 0;
       statsPayload.pool_8_wins = 0;
@@ -17032,7 +17142,7 @@ function typingPlacementLabel(place) {
   const value = Math.max(1, Math.floor(Number(place) || 1));
   const tens = value % 100;
   const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[value % 10] || 'th');
-  return `${value}${suffix} place`;
+  return `${value}${suffix} Place`;
 }
 
 function typingRaceResultContext(challenge, result) {
@@ -17079,16 +17189,16 @@ function typingEarningsBase(result, raceContext, runsToday = 0) {
   if (!result.ranked) {
     return {
       baseReward: 0,
-      items: [{ key: 'ranked', label: 'Ranked completion', detail: 'Finish with 85% accuracy', amount: 0 }]
+      items: [{ key: 'ranked', label: 'Ranked Completion', detail: 'Finish with 85% accuracy', amount: 0 }]
     };
   }
   const durationMinutes = Math.max(0, result.durationMs / 60000);
   const items = [
-    { key: 'completion', label: 'Ranked completion', detail: 'Run completed', amount: 12 },
-    { key: 'speed', label: 'Typing speed', detail: `${Math.round(result.wpm)} WPM`, amount: coin(Math.min(72, result.wpm * durationMinutes * 0.8)) },
+    { key: 'completion', label: 'Ranked Completion', detail: 'Run Completed', amount: 12 },
+    { key: 'speed', label: 'Typing Speed', detail: `${Math.round(result.wpm)} WPM`, amount: coin(Math.min(72, result.wpm * durationMinutes * 0.8)) },
     { key: 'accuracy', label: 'Accuracy', detail: `${result.accuracy.toFixed(1)}%`, amount: coin(Math.max(0, Math.min(27, (result.accuracy - 85) * 1.8))) },
     { key: 'consistency', label: 'Consistency', detail: `${result.consistency.toFixed(1)}%`, amount: coin(Math.max(0, Math.min(12, (result.consistency - 45) * 0.22))) },
-    { key: 'session', label: 'Session races', detail: `Race ${Math.max(1, Number(runsToday) + 1)}`, amount: coin(Math.min(12, (Number(runsToday) + 1) * 2)) }
+    { key: 'session', label: 'Session Races', detail: `Race ${Math.max(1, Number(runsToday) + 1)}`, amount: coin(Math.min(12, (Number(runsToday) + 1) * 2)) }
   ];
   if (raceContext?.opponentCount > 0) {
     items.push({
@@ -17101,7 +17211,7 @@ function typingEarningsBase(result, raceContext, runsToday = 0) {
   const rawReward = coin(items.reduce((total, item) => total + item.amount, 0));
   const baseReward = normalizeCoinAmount(Math.min(rawReward, TYPING_MAX_BASE_RESULT_REWARD), 0, TYPING_MAX_BASE_RESULT_REWARD);
   if (rawReward > baseReward) {
-    items.push({ key: 'result_cap', label: 'Base earnings cap', detail: `${TYPING_MAX_BASE_RESULT_REWARD} before bonuses`, amount: coin(baseReward - rawReward) });
+    items.push({ key: 'result_cap', label: 'Base Earnings Cap', detail: `${TYPING_MAX_BASE_RESULT_REWARD} before bonuses`, amount: coin(baseReward - rawReward) });
   }
   return { baseReward, items };
 }
@@ -17109,11 +17219,14 @@ function typingEarningsBase(result, raceContext, runsToday = 0) {
 function typingBoostedReward(baseReward, bonus) {
   // Performance is capped before account multipliers. Capping again after the
   // multiplier made strong B1/SAR accounts receive the same flat 150 payout.
-  return normalizeCoinAmount(
-    applyB1BonusAmount(baseReward, bonus),
-    0,
-    TYPING_DAILY_CREDIT_CAP
-  );
+  return normalizeCoinAmount(applyB1BonusAmount(baseReward, bonus), 0);
+}
+
+function typingInputDevice(req) {
+  const requested = String(req.body?.inputDevice || '').trim().toLowerCase();
+  const userAgent = String(req.get?.('user-agent') || '');
+  const mobileUserAgent = /Android|webOS|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile/i.test(userAgent);
+  return requested === 'mobile' || mobileUserAgent ? 'mobile' : 'desktop';
 }
 
 app.post('/api/game/typing/start', requireUser, async (req, res) => {
@@ -17183,13 +17296,14 @@ app.get('/api/game/typing/stats', requireUser, async (req, res) => {
            COUNT(*) FILTER (WHERE ranked = true)::integer AS ranked_runs,
            COALESCE(MAX(wpm) FILTER (WHERE ranked = true), 0)::numeric AS best_wpm,
            COALESCE(AVG(accuracy) FILTER (WHERE ranked = true), 0)::numeric AS average_accuracy,
-           COALESCE(SUM(reward) FILTER (WHERE created_at >= CURRENT_DATE), 0)::numeric AS daily_reward
+           COALESCE(SUM(reward) FILTER (WHERE created_at >= CURRENT_DATE), 0)::numeric AS today_reward,
+           COALESCE((ARRAY_AGG(input_device ORDER BY created_at DESC))[1], 'desktop') AS last_input_device
          FROM arcade_typing_results
          WHERE steam_id = $1`,
         [req.steamId]
       ),
       pool.query(
-        `SELECT mode, difficulty, duration_ms, wpm, raw_wpm, accuracy, consistency,
+        `SELECT mode, difficulty, input_device, duration_ms, wpm, raw_wpm, accuracy, consistency,
                 completed, ranked, reward, created_at
          FROM arcade_typing_results
          WHERE steam_id = $1
@@ -17206,15 +17320,18 @@ app.get('/api/game/typing/stats', requireUser, async (req, res) => {
       )
     ]);
     const row = summary.rows[0] || {};
-    const dailyReward = normalizeCoinAmount(row.daily_reward, 0, TYPING_DAILY_CREDIT_CAP);
+    const todayReward = normalizeCoinAmount(row.today_reward, 0);
     res.json({
       runs: Number(row.runs) || 0,
       rankedRuns: Number(row.ranked_runs) || 0,
       bestWpm: Number(row.best_wpm) || 0,
       averageAccuracy: Number(row.average_accuracy) || 0,
-      dailyReward,
-      dailyRemaining: normalizeCoinAmount(TYPING_DAILY_CREDIT_CAP - dailyReward, 0, TYPING_DAILY_CREDIT_CAP),
-      dailyCap: TYPING_DAILY_CREDIT_CAP,
+      todayReward,
+      dailyReward: todayReward,
+      dailyRemaining: null,
+      dailyCap: null,
+      unlimitedEarnings: true,
+      lastInputDevice: row.last_input_device === 'mobile' ? 'mobile' : 'desktop',
       monkeytype: monkeytype.rows.length ? {
         username: monkeytype.rows[0].username || null,
         syncStatus: monkeytype.rows[0].sync_status || 'saved',
@@ -17226,6 +17343,7 @@ app.get('/api/game/typing/stats', requireUser, async (req, res) => {
       recent: recent.rows.map(result => ({
         mode: result.mode,
         difficulty: result.difficulty,
+        inputDevice: result.input_device === 'mobile' ? 'mobile' : 'desktop',
         durationMs: Number(result.duration_ms) || 0,
         wpm: Number(result.wpm) || 0,
         rawWpm: Number(result.raw_wpm) || 0,
@@ -17275,46 +17393,33 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
        WHERE steam_id = $1 AND created_at >= CURRENT_DATE`,
       [req.steamId]
     );
-    const earnedToday = normalizeCoinAmount(earnedTodayResult.rows[0]?.total, 0, TYPING_DAILY_CREDIT_CAP);
+    const earnedToday = normalizeCoinAmount(earnedTodayResult.rows[0]?.total, 0);
     const runsToday = Math.max(0, Number(earnedTodayResult.rows[0]?.runs) || 0);
-    const dailyRemainingBefore = normalizeCoinAmount(TYPING_DAILY_CREDIT_CAP - earnedToday, 0, TYPING_DAILY_CREDIT_CAP);
     const earningsBase = typingEarningsBase(result, raceContext, runsToday);
     const baseReward = earningsBase.baseReward;
     const b1Bonus = await getB1BonusForSteamId(req.steamId, client);
     const boostedReward = typingBoostedReward(baseReward, b1Bonus);
-    const reward = normalizeCoinAmount(
-      Math.min(boostedReward, dailyRemainingBefore),
-      0,
-      TYPING_DAILY_CREDIT_CAP
-    );
+    const reward = normalizeCoinAmount(boostedReward, 0);
+    const inputDevice = typingInputDevice(req);
     const earningsItems = [...earningsBase.items];
     const accountBonusReward = Number((boostedReward - baseReward).toFixed(3));
     if (accountBonusReward > 0) {
       earningsItems.push({
         key: 'account_bonus',
-        label: 'Account bonus',
+        label: 'Account Bonus',
         detail: `+${Number(b1Bonus.totalBonusPercent || 0).toFixed(2)}%`,
         amount: accountBonusReward
       });
     }
-    if (reward < boostedReward) {
-      earningsItems.push({
-        key: 'daily_cap',
-        label: 'Daily cap',
-        detail: `${TYPING_DAILY_CREDIT_CAP} per day`,
-        amount: Number((reward - boostedReward).toFixed(3))
-      });
-    }
-
     await client.query(
       `INSERT INTO arcade_typing_results (
          challenge_id, steam_id, mode, difficulty, duration_ms, chars_typed,
          correct_chars, errors, wpm, raw_wpm, accuracy, consistency,
-         completed, ranked, reward
+         completed, ranked, input_device, reward
        ) VALUES (
          $1, $2, $3, $4, $5, $6,
          $7, $8, $9, $10, $11, $12,
-         $13, $14, $15
+         $13, $14, $15, $16
        )`,
       [
         challenge.id,
@@ -17331,6 +17436,7 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
         result.consistency,
         result.completed,
         result.ranked,
+        inputDevice,
         reward
       ]
     );
@@ -17379,12 +17485,15 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
       consistency: result.consistency,
       completed: result.completed,
       ranked: result.ranked,
+      inputDevice,
       baseReward,
       reward,
       new_balance: newBalance,
       personalBest: Number(personalBestResult.rows[0]?.best_wpm) || 0,
-      dailyRemaining: normalizeCoinAmount(dailyRemainingBefore - reward, 0, TYPING_DAILY_CREDIT_CAP),
-      dailyCap: TYPING_DAILY_CREDIT_CAP,
+      todayReward: normalizeCoinAmount(earnedToday + reward, 0),
+      dailyRemaining: null,
+      dailyCap: null,
+      unlimitedEarnings: true,
       race: raceContext,
       earnings: {
         items: earningsItems,
@@ -18175,6 +18284,10 @@ app.get('/api/promos/redemptions', requireUser, async (req, res) => {
 
 app.post('/api/promos/redeem', requireUser, async (req, res) => {
   setNoStore(res);
+  const promoRateKey = `${req.steamId}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+  if (!rateLimit(`promo-redeem:${promoRateKey}`, 15 * 60 * 1000, 20)) {
+    return res.status(429).json({ error: 'Too many promo code attempts. Try again later.' });
+  }
   const code = String(req.body.code || '').trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return res.status(400).json({ error: 'Invalid promo code' });
   const codeHash = hashPromoCode(code);

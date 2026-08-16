@@ -2706,6 +2706,7 @@
     }
     #settingsModal .settings-body { padding: 10px 12px; }
     #settingsModal .settings-section { border: 1px solid #332F2B; border-radius: 9px; margin-bottom: 8px; overflow: hidden; }
+    #settingsModal .settings-section.danger-zone { margin-top: 0; padding-top: 0; }
     #settingsModal .settings-section-title {
       align-items: center;
       background: #1C1917;
@@ -2737,6 +2738,20 @@
     }
     #settingsModal .session-row.current { border-color: #44FF00; box-shadow: inset 0 0 0 1px rgba(68,255,0,.18); }
     #settingsModal .session-head { align-items: start; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; }
+    #settingsModal .session-actions { align-items: center; display: flex; gap: 5px; justify-content: flex-end; }
+    #settingsModal .session-revoke-btn {
+      background: #26120F;
+      border: 1px solid #7A2318;
+      border-radius: 999px;
+      color: #DB6F5F;
+      cursor: pointer;
+      font: inherit;
+      font-size: 9px;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+    #settingsModal .session-revoke-btn:hover,
+    #settingsModal .session-revoke-btn:focus-visible { background: #7A2318; color: #FFF; }
     #settingsModal .session-name { color: #F4EFEA; font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #settingsModal .session-detail { color: #AAA; font-size: 10px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
     #settingsModal .session-pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
@@ -2750,6 +2765,13 @@
     }
     #settingsModal .session-pill.good { border-color: #267A1E; color: #44FF00; }
     #settingsModal .session-pill.bad { border-color: #7A2318; color: #DB6F5F; }
+    #settingsModal .danger-recovery-keys {
+      background: #0B0908;
+      border: 1px solid #49342F;
+      border-radius: 8px;
+      padding: 8px;
+    }
+    #settingsModal .danger-recovery-keys[hidden] { display: none; }
     #settingsModal .avatar-shape-preview { border: 2px solid #7A2318; height: 64px; object-fit: cover; width: 64px; }
     #settingsModal .avatar-shape-preview.circle { border-radius: 50%; }
     #settingsModal .avatar-shape-preview.square { border-radius: 8px; }
@@ -14881,6 +14903,381 @@
       }
     }
 
+    .mobile-experience-notice {
+      align-items: center;
+      background: rgba(13, 10, 9, .97);
+      border: 1px solid #C9402E;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .72);
+      color: #E9C8C2;
+      display: none;
+      font-size: 10px;
+      gap: 9px;
+      left: 50%;
+      line-height: 1.35;
+      max-width: min(520px, calc(100vw - 20px));
+      padding: 8px 9px 8px 11px;
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      transform: translateX(-50%);
+      width: max-content;
+      z-index: 20050;
+    }
+
+    .mobile-experience-notice[hidden] { display: none !important; }
+    html.is-mobile-device .mobile-experience-notice:not([hidden]) { display: flex; }
+    .mobile-experience-notice strong { color: #FFF; white-space: nowrap; }
+    .mobile-experience-dismiss {
+      align-items: center;
+      appearance: none;
+      background: #2A0D0D;
+      border: 1px solid #7A2318;
+      border-radius: 50%;
+      color: #FFD5CE;
+      cursor: pointer;
+      display: inline-flex;
+      flex: 0 0 26px;
+      font: inherit;
+      height: 26px;
+      justify-content: center;
+      padding: 0;
+      width: 26px;
+    }
+
+    /* Arcade panels are fixed play surfaces. Feeds and long result text remain
+       wheel/touch scrollable without introducing a second visible scrollbar. */
+    #gamesView .game-panel,
+    #gamesView .game-panel.active {
+      overflow: hidden;
+      scrollbar-gutter: auto;
+      scrollbar-width: none;
+    }
+
+    #gamesView > .tool-section { margin-bottom: 0; }
+    #gamesView .tool-body { padding: 10px; }
+    #gamesView .mini-tabs { margin-bottom: 8px; }
+    #gamesView .game-library-panel { align-content: start; }
+    #gamesView .game-library-panel .game-library-grid {
+      margin-top: 0;
+      width: 100%;
+    }
+
+    body.games-view-active #dynamicContent {
+      overflow: hidden;
+      padding: 8px;
+      scrollbar-width: none;
+    }
+
+    body.games-view-active #gamesView,
+    body.games-view-active #gamesView > .tool-section {
+      height: 100%;
+      min-height: 0;
+    }
+
+    body.games-view-active #gamesView > .tool-section {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    body.games-view-active #gamesView .tool-body {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    body.games-view-active #gamesView .mini-tabs { grid-row: 1; }
+    body.games-view-active #gamesView .arcade-debt-notice { grid-row: 2; }
+
+    body.games-view-active #gamesView .game-panel.active {
+      --arcade-panel-height: 100%;
+      grid-row: 3;
+      height: 100%;
+      min-height: 0;
+    }
+
+    body.games-view-active #typingPanel.active {
+      align-content: stretch;
+      grid-auto-rows: minmax(0, 1fr);
+    }
+    body.games-view-active #typingPanel .typing-shell { height: 100%; }
+
+    #gamesView .game-panel::-webkit-scrollbar,
+    #gamesView :is(.typing-prompt, .typing-result, .typing-settings-menu, .pool-ball-tray,
+      .pachinko-live-feed, .roulette-bet-terminal, .crash-bet-feed)::-webkit-scrollbar {
+      display: none;
+      height: 0;
+      width: 0;
+    }
+
+    #gamesView :is(.typing-prompt, .typing-result, .typing-settings-menu, .pool-ball-tray,
+      .pachinko-live-feed, .roulette-bet-terminal, .crash-bet-feed) {
+      scrollbar-width: none;
+    }
+
+    @media (max-width: 700px), (max-height: 520px) {
+      html.is-mobile-device #gamesView .game-panel {
+        --arcade-panel-height: clamp(286px, calc(100dvh - 276px), 430px);
+        gap: 5px;
+        padding: 1px;
+      }
+
+      html.is-mobile-device #gamesView .game-controls > :is(.omerta-btn, .setting-input, .filter-select, .game-stat, .pachinko-social-toggle) {
+        font-size: 9px;
+        height: 31px;
+        min-height: 31px;
+        padding: 4px 6px;
+      }
+
+      html.is-mobile-device #libraryPanel .game-library-grid {
+        gap: 5px;
+        grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      }
+
+      html.is-mobile-device #libraryPanel .game-library-card {
+        min-height: 54px;
+      }
+
+      html.is-mobile-device #poolPanel {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+
+      html.is-mobile-device #poolPanel .pool-playfield {
+        align-items: center;
+        display: grid;
+        gap: 6px;
+        grid-template-columns: 74px minmax(0, 1fr);
+        height: 100%;
+        margin: 0;
+        min-height: 0;
+      }
+
+      html.is-mobile-device #poolPanel .pool-ball-tray {
+        gap: 4px;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+        padding: 4px 3px;
+      }
+
+      html.is-mobile-device #poolPanel .pool-tray-columns,
+      html.is-mobile-device #poolPanel .pool-tray-column,
+      html.is-mobile-device #poolPanel .pool-tray-group,
+      html.is-mobile-device #poolPanel :is(.pool-tray-row, .pool-tray-stack) {
+        gap: 3px;
+      }
+
+      html.is-mobile-device #poolPanel .pool-tray-stack {
+        display: grid;
+        grid-template-columns: repeat(2, 17px);
+        grid-template-rows: repeat(4, 17px);
+      }
+
+      html.is-mobile-device #poolPanel .pool-tray-owner { min-height: 18px; }
+      html.is-mobile-device #poolPanel .pool-tray-avatar { height: 17px; width: 17px; }
+      html.is-mobile-device #poolPanel .pool-tray-turn-ball { height: 20px; width: 20px; }
+      html.is-mobile-device #poolPanel .pool-tray-ball { height: 17px; width: 17px; }
+
+      html.is-mobile-device #poolPanel .pool-table {
+        border-radius: 17px;
+        margin: 0;
+        max-height: 100%;
+        width: 100%;
+      }
+
+      html.is-mobile-device #poolPanel .pool-table::before { inset: 23px 29px; }
+      html.is-mobile-device #poolPanel .pool-table::after { inset: 17px 21px; }
+      html.is-mobile-device #poolPanel .pool-pocket {
+        border-width: 3px;
+        height: 22px;
+        width: 22px;
+      }
+
+      html.is-mobile-device #poolPanel .pool-controls {
+        gap: 4px;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        margin: 0;
+      }
+
+      html.is-mobile-device #pachinkoPanel {
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-controls {
+        gap: 4px;
+        grid-row: 1;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        margin: 0;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-layout {
+        grid-row: 2;
+        height: 100%;
+        min-height: 0;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-stage {
+        min-height: 0;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-stage canvas {
+        max-height: 100%;
+        object-fit: contain;
+      }
+
+      html.is-mobile-device[data-orientation="portrait"] #pachinkoPanel .pachinko-side {
+        display: none;
+      }
+    }
+
+    @media (orientation: landscape) {
+      html.is-mobile-device #gamesView .game-panel {
+        --arcade-panel-height: clamp(224px, calc(100dvh - 146px), 330px);
+      }
+
+      html.is-mobile-device body.games-view-active #gamesView .game-panel.active {
+        box-sizing: border-box;
+        height: clamp(180px, calc(100dvh - 160px), 330px) !important;
+      }
+
+      html.is-mobile-device #poolPanel .pool-playfield {
+        grid-template-columns: 92px minmax(0, 1fr);
+      }
+
+      html.is-mobile-device #poolPanel .pool-table {
+        height: 100%;
+        justify-self: center;
+        width: auto;
+      }
+
+      html.is-mobile-device #poolPanel .pool-controls {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-layout {
+        gap: 6px;
+        grid-template-columns: minmax(0, 1fr) minmax(150px, 30%);
+        max-width: 100%;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-side {
+        display: grid;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-live-feed {
+        max-height: 100%;
+      }
+
+      html.is-mobile-device #crashPanel {
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      html.is-mobile-device #crashPanel .crash-controls {
+        grid-row: 1;
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        margin: 0;
+      }
+
+      html.is-mobile-device #crashPanel .crash-layout {
+        gap: 6px;
+        grid-row: 2;
+        grid-template-columns: minmax(0, 1fr) minmax(150px, 28%);
+        height: 100%;
+        min-height: 0;
+      }
+
+      html.is-mobile-device #crashPanel .crash-stage {
+        aspect-ratio: auto;
+        height: 100%;
+        width: 100%;
+      }
+
+      html.is-mobile-device #crashPanel .crash-bet-feed {
+        max-height: 100%;
+      }
+
+      html.is-mobile-device #roulettePanel .roulette-table canvas {
+        height: 110px;
+        max-height: 110px;
+        width: 100%;
+      }
+
+      html.is-mobile-device #pachinkoPanel .pachinko-controls {
+        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+      }
+
+      html.is-mobile-device #typingPanel .typing-stage-head {
+        gap: 6px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 4px 8px;
+      }
+
+      html.is-mobile-device #typingPanel .typing-stage-actions {
+        display: flex;
+        width: auto;
+      }
+
+      html.is-mobile-device #typingPanel .typing-metrics {
+        padding: 3px 8px;
+      }
+
+      html.is-mobile-device #typingPanel .typing-metric {
+        min-height: 29px;
+        padding: 1px 4px;
+      }
+
+      html.is-mobile-device #typingPanel .typing-metric:first-child strong {
+        font-size: 12px;
+      }
+
+      html.is-mobile-device #typingPanel .typing-prompt {
+        font-size: 14px;
+        line-height: 1.45;
+        min-height: 60px;
+        padding: 6px 9px;
+      }
+
+      html.is-mobile-device body.games-view-active #gamesView .tool-header {
+        display: none;
+      }
+
+      html.is-mobile-device body.games-view-active .directory-widget :is(.chat-wrapper, .status-bar) {
+        display: none;
+      }
+    }
+
+    html.is-mobile-device.typing-keyboard-open .omerta-page-shell {
+      height: var(--mobile-visual-height, 100dvh) !important;
+      min-height: var(--mobile-visual-height, 100dvh) !important;
+    }
+
+    html.is-mobile-device.typing-keyboard-open .directory-widget :is(.win-titlebar, .tab-bar, .chat-wrapper, .status-bar),
+    html.is-mobile-device.typing-keyboard-open #gamesView :is(.tool-header, .mini-tabs, .arcade-debt-notice, .game-library-grid) {
+      display: none !important;
+    }
+
+    html.is-mobile-device.typing-keyboard-open .directory-widget #dynamicContent,
+    html.is-mobile-device.typing-keyboard-open #gamesView .tool-body {
+      padding: 2px;
+    }
+
+    html.is-mobile-device.typing-keyboard-open #gamesView .game-panel {
+      --arcade-panel-height: calc(var(--mobile-visual-height, 100dvh) - 8px);
+    }
+
+    html.is-mobile-device.typing-keyboard-open #typingPanel .typing-stage-head {
+      padding-block: 4px;
+    }
+
+    html.is-mobile-device.typing-keyboard-open #typingPanel .typing-metrics {
+      display: none;
+    }
+
+    html.is-mobile-device.typing-keyboard-open #typingPanel .typing-prompt {
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 0;
+    }
+
   </style>
 </head>
 
@@ -14925,6 +15322,12 @@
         <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
     </div>
+
+    <aside class="mobile-experience-notice" id="mobileExperienceNotice" role="note" hidden>
+      <strong>Desktop Recommended</strong>
+      <span>OMERTA works best on desktop. Rotate your phone to landscape for Pool and most Arcade games; portrait support is limited.</span>
+      <button type="button" class="mobile-experience-dismiss" id="mobileExperienceDismiss" aria-label="Dismiss mobile notice">&times;</button>
+    </aside>
 
     <div class="content-area">
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
@@ -15321,6 +15724,7 @@
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel"><span class="mini-tab-icon" aria-hidden="true">&#9679;</span><span>Pachinko</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel"><span class="mini-tab-icon" aria-hidden="true">&#9678;</span><span>Roulette</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="crashPanel"><span class="mini-tab-icon" aria-hidden="true">&#8599;</span><span>Crash</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="libraryPanel"><span class="mini-tab-icon" aria-hidden="true">&#9638;</span><span>Library</span></button>
               </div>
               <div class="arcade-debt-notice" id="arcadeDebtNotice" hidden>
                 <strong>Wagering locked</strong>
@@ -15332,21 +15736,21 @@
                     <div>
                       <span class="typing-kicker">VERIFIED ARCADE TERMINAL</span>
                       <strong id="typingStageTitle">Build speed without throwing accuracy away.</strong>
-                      <span id="typingStageMeta">Server-signed passages · personal history · account bonuses</span>
+                      <span id="typingStageMeta">Server-Signed Passages · Personal History · Account Bonuses</span>
                     </div>
                     <div class="typing-stage-actions">
-                      <button type="button" class="typing-icon-btn typing-start" id="typingStart">Start</button>
+                      <button type="button" class="typing-icon-btn typing-start" id="typingStart">Start Run</button>
                       <button type="button" class="typing-icon-btn" id="typingSettingsToggle" aria-expanded="false" aria-controls="typingSettingsMenu">&#9881; Settings</button>
                       <button type="button" class="typing-icon-btn" id="typingFocusToggle" aria-pressed="false" title="Toggle focus mode">Focus</button>
-                      <button type="button" class="typing-icon-btn" id="typingQuickRestart" title="Start or restart (Ctrl+Enter)">Restart</button>
+                      <button type="button" class="typing-icon-btn" id="typingQuickRestart" title="Start or Restart (Ctrl+Enter)">Restart</button>
                     </div>
                   </div>
-                  <div class="typing-settings-menu" id="typingSettingsMenu" role="dialog" aria-label="Typing settings" hidden>
+                  <div class="typing-settings-menu" id="typingSettingsMenu" role="dialog" aria-label="Typing Settings" hidden>
                     <div class="typing-settings-head">
-                      <div><strong>Typing settings</strong><span>Presets, passage rules, seeds, and recent performance</span></div>
+                      <div><strong>Typing Settings</strong><span>Presets, passage rules, seeds, and recent performance</span></div>
                       <button type="button" class="typing-icon-btn" id="typingSettingsClose" aria-label="Close typing settings">&times;</button>
                     </div>
-                    <div class="typing-preset-row" aria-label="Quick typing presets">
+                    <div class="typing-preset-row" aria-label="Quick Typing Presets">
                       <button type="button" class="typing-preset active" data-typing-preset="standard">Ranked 30</button>
                       <button type="button" class="typing-preset" data-typing-preset="sprint">Sprint 25</button>
                       <button type="button" class="typing-preset" data-typing-preset="precision">Precision</button>
@@ -15384,34 +15788,34 @@
                     <div class="typing-content-tools" id="typingContentTools">
                       <div class="typing-seed-tools" id="typingSeedTools">
                         <label for="typingSeedInput"><span>Dictionary seed</span><input id="typingSeedInput" class="setting-input" maxlength="32" placeholder="Generated with each run"></label>
-                        <button type="button" class="typing-preset" id="typingSeedReplay">Replay seed</button>
-                        <button type="button" class="typing-preset" id="typingSeedSave">Collect seed</button>
-                        <select id="typingSavedSeeds" class="filter-select" aria-label="Collected dictionary seeds"><option value="">Collected seeds</option></select>
+                        <button type="button" class="typing-preset" id="typingSeedReplay">Replay Seed</button>
+                        <button type="button" class="typing-preset" id="typingSeedSave">Collect Seed</button>
+                        <select id="typingSavedSeeds" class="filter-select" aria-label="Collected Dictionary Seeds"><option value="">Collected Seeds</option></select>
                       </div>
                       <div class="typing-quote-meta" id="typingQuoteMeta" hidden>
                         <span id="typingQuoteIdentity">Quote</span>
-                        <button type="button" class="typing-preset" id="typingQuoteReplay">Replay quote</button>
+                        <button type="button" class="typing-preset" id="typingQuoteReplay">Replay Quote</button>
                       </div>
                     </div>
                     <div class="typing-external-stats" id="typingExternalStats">
                       <span>Monkeytype:</span>
                       <span>connect an ApeKey in Settings to compare external stats.</span>
                     </div>
-                    <div class="typing-history" aria-label="Recent typing runs">
+                    <div class="typing-history" aria-label="Recent Typing Runs">
                       <div class="typing-history-head">
-                        <span>Recent runs <small id="typingHistorySummary"></small></span>
-                        <span id="typingDailyReward">Daily: --</span>
+                        <span>Recent Runs <small id="typingHistorySummary"></small></span>
+                        <span id="typingDailyReward">Today: -- · Unlimited</span>
                       </div>
                       <div class="typing-history-list" id="typingHistory"><span class="item-meta">Sign in and complete a run to build history.</span></div>
                     </div>
-                    <div class="typing-settings-section-label">Race and lobby</div>
-                    <div class="typing-match-controls" aria-label="Typing race mode">
+                    <div class="typing-settings-section-label">Race and Lobby</div>
+                    <div class="typing-match-controls" aria-label="Typing Race Mode">
                       <button type="button" class="typing-preset active" id="typingSoloMode">Solo</button>
                       <button type="button" class="typing-preset" id="typingQuickplay">Quickplay</button>
-                      <button type="button" class="typing-preset" id="typingCreateLobby">Create lobby</button>
+                      <button type="button" class="typing-preset" id="typingCreateLobby">Create Lobby</button>
                       <label class="typing-bot-toggle" for="typingLobbyBots" title="Fill empty private-lobby lanes with bots when the host starts">
                         <input type="checkbox" id="typingLobbyBots" checked>
-                        <span>Private bots</span>
+                        <span>Private Bots</span>
                       </label>
                       <input id="typingLobbyCode" class="setting-input" maxlength="6" placeholder="CODE" aria-label="Private lobby code">
                       <button type="button" class="typing-preset" id="typingJoinLobby">Join</button>
@@ -15421,7 +15825,7 @@
                     <div class="typing-lobby-head">
                       <div><strong id="typingLobbyTitle">Typing race</strong> <span id="typingLobbyState">Waiting</span></div>
                       <div class="typing-lobby-actions">
-                        <button type="button" class="typing-preset" id="typingLobbyStart" hidden>Start race</button>
+                        <button type="button" class="typing-preset" id="typingLobbyStart" hidden>Start Race</button>
                         <button type="button" class="typing-preset" id="typingLobbyLeave">Leave</button>
                       </div>
                     </div>
@@ -15449,7 +15853,7 @@
                     <div class="typing-prompt is-idle" id="typingPrompt" aria-live="polite">Choose a mode, then start a run. Type the highlighted passage in the field below.</div>
                     <div class="typing-countdown" id="typingCountdown" hidden aria-live="assertive"><strong>3</strong><span>Get ready</span></div>
                   </div>
-                  <textarea id="typingInput" class="typing-input" rows="2" disabled autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Typing input" placeholder="Start a run to unlock the keyboard."></textarea>
+                  <textarea id="typingInput" class="typing-input" rows="2" disabled autocomplete="off" autocapitalize="off" inputmode="text" enterkeyhint="done" spellcheck="false" aria-label="Typing input" placeholder="Start a run to unlock the keyboard."></textarea>
                   <div class="typing-status" id="typingStatus" role="status" aria-live="polite">
                     <span>Manual Correction (Monkeytype style) requires Backspace. Error Block (Nitro Type style) waits for the correct key.</span>
                     <div class="typing-live-badges"><strong id="typingCombo">0 combo</strong><strong id="typingShortcut">Ctrl+Enter starts</strong></div>
@@ -15457,7 +15861,7 @@
                   <div class="typing-result" id="typingResult" hidden>
                     <div class="typing-result-card"><span>Result</span><strong id="typingResultWpm">--</strong></div>
                     <div class="typing-result-card"><span>Accuracy</span><strong id="typingResultAccuracy">--</strong></div>
-                    <div class="typing-result-card"><span>Personal best</span><strong id="typingPersonalBest">--</strong></div>
+                    <div class="typing-result-card"><span>Personal Best</span><strong id="typingPersonalBest">--</strong></div>
                     <div class="typing-result-card"><span>Coins</span><strong id="typingReward">--</strong></div>
                     <div class="typing-earnings-breakdown" id="typingEarningsBreakdown" hidden>
                       <div class="typing-earnings-head"><strong>Earnings</strong><span id="typingEarningsRace"></span></div>
@@ -15467,7 +15871,7 @@
                     <div class="typing-result-detail">
                       <div class="typing-result-grade" id="typingResultGrade">--</div>
                       <div class="typing-result-copy">
-                        <strong id="typingResultVerdict">Run complete</strong>
+                        <strong id="typingResultVerdict">Run Complete</strong>
                         <span id="typingResultInsight">Your pacing notes will appear here.</span>
                       </div>
                       <canvas id="typingPaceChart" width="360" height="62" aria-label="Typing pace over the run"></canvas>
@@ -15565,7 +15969,9 @@
                   <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
                 </div>
               </div>
-              <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
+              <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
+                <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -18072,10 +18478,18 @@
         </div>
 
         <div class="settings-section danger-zone" data-account-required>
-          <div class="settings-section-title">Danger Zone</div>
-          <div class="item-meta">Active sessions and account cleanup.</div>
+          <div class="settings-section-title">⚠️ Danger Zone</div>
+          <div class="item-meta">Active sessions, recovery keys, and account cleanup. New sign-ins expire after 24 hours.</div>
           <div id="sessionList" class="session-list" aria-live="polite"><div class="item-meta">Sessions load after sign-in.</div></div>
           <div class="danger-action-list">
+            <div class="danger-action-row">
+              <div>
+                <div class="danger-action-title">Recovery Keys</div>
+                <div class="danger-action-copy">Reveal and copy unused recovery keys on this signed-in device.</div>
+              </div>
+              <button id="reviewRecoveryKeysBtn" class="danger-btn">Review Recovery Keys</button>
+            </div>
+            <div id="dangerRecoveryKeys" class="danger-recovery-keys" aria-live="polite" hidden></div>
             <div class="danger-action-row">
               <div>
                 <div class="danger-action-title">Clear Sessions</div>
@@ -24799,7 +25213,7 @@
             <div class="recovery-status-line">✉️ <span>${data.emailEnabled ? (data.email || 'Add a recovery email above') : 'Email delivery not configured'}</span></div>
             <div class="recovery-status-line">📱 <span>${data.smsEnabled ? (data.phone || 'No verified phone') : 'SMS disabled (keeps cost at $0)'}</span></div>
           </div>
-          <div class="item-meta">Keys are shown once. Generating a new set revokes every unused old key.</div>
+          <div class="item-meta">Generating a new set revokes every unused old key. New keys can also be reviewed from Settings → Danger Zone.</div>
           <div class="recovery-actions">
             <button type="button" class="omerta-btn" id="generateRecoveryKeysBtn">${data.unusedCodes ? 'Regenerate Recovery Keys' : 'Generate Recovery Keys'}</button>
           </div>
@@ -24837,7 +25251,7 @@
           await navigator.clipboard.writeText(data.codes.join('\n'));
           showToast('Recovery keys copied. Store them somewhere private.', 'success');
         });
-        if (status) status.textContent = 'Save these now. The server cannot show them again.';
+        if (status) status.textContent = 'Save these somewhere private. They are encrypted at rest and can be reviewed in Danger Zone.';
       } catch (err) {
         if (status) status.textContent = err.message || 'Could not generate recovery keys.';
       }
@@ -26048,12 +26462,13 @@
       const chasterActive = Number(player.chaster_active_sessions) || 0;
       const typingRuns = Number(player.typing_runs) || 0;
       const typingBestWpm = Number(player.typing_best_wpm) || 0;
+      const typingInputDevice = player.typing_input_device === 'mobile' ? 'Mobile' : 'Desktop';
       const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
       chips.push(leaderboardStatChip(renderBallPreview(equippedBall), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-Ball Win / Loss', player.show_8ball === false ? '✱/✱' : `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball Win / Loss', player.show_9ball === false ? '✱/✱' : `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
-      if (typingRuns > 0) chips.push(leaderboardStatChip('<span class="leaderboard-icon">&#9000;</span>', 'Typing personal best', `${formatCompactStat(typingBestWpm)} WPM`));
+      if (typingRuns > 0) chips.push(leaderboardStatChip(`<span class="leaderboard-icon">${typingInputDevice === 'Mobile' ? '&#128241;' : '&#9000;'}</span>`, `Typing Personal Best · ${typingInputDevice}`, `${formatCompactStat(typingBestWpm)} WPM`));
       if (canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster Active / Total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
       return chips.length ? `<span class="player-stat-row">${chips.join('')}</span>` : '';
     }
@@ -26269,6 +26684,7 @@
       const typingBestWpm = Math.max(0, Number(stats.typing_best_wpm) || 0);
       const typingAverageAccuracy = Math.max(0, Number(stats.typing_average_accuracy) || 0);
       const typingReward = Math.max(0, Number(stats.typing_lifetime_reward) || 0);
+      const typingInputDevice = stats.typing_input_device === 'mobile' ? 'Mobile' : 'Desktop';
       const typingLastRunDate = stats.typing_last_run_at ? new Date(stats.typing_last_run_at) : null;
       const typingLastRun = typingLastRunDate && !Number.isNaN(typingLastRunDate.getTime())
         ? `Last run ${typingLastRunDate.toLocaleString()}`
@@ -26331,13 +26747,14 @@
       const typingHtml = `<section class="profile-typing-summary" aria-label="Typing statistics">
         <div class="profile-typing-head">
           <span class="profile-typing-icon" aria-hidden="true">&#9000;</span>
-          <div><strong>Typing</strong><span>Verified Arcade record</span></div>
+          <div><strong>Typing</strong><span>Verified Arcade Record</span></div>
         </div>
         <div class="profile-typing-grid">
-          <div class="profile-typing-stat"><span>Personal best</span><strong>${formatProfileCoins(typingBestWpm)} WPM</strong></div>
-          <div class="profile-typing-stat"><span>Average accuracy</span><strong>${formatProfileCoins(typingAverageAccuracy)}%</strong></div>
-          <div class="profile-typing-stat"><span>Ranked / total</span><strong>${formatProfileCoins(typingRankedRuns)} / ${formatProfileCoins(typingRuns)}</strong></div>
-          <div class="profile-typing-stat"><span>Coins earned</span><strong>${formatProfileCoins(typingReward)}</strong></div>
+          <div class="profile-typing-stat"><span>Personal Best</span><strong>${formatProfileCoins(typingBestWpm)} WPM</strong></div>
+          <div class="profile-typing-stat"><span>Average Accuracy</span><strong>${formatProfileCoins(typingAverageAccuracy)}%</strong></div>
+          <div class="profile-typing-stat"><span>Ranked / Total</span><strong>${formatProfileCoins(typingRankedRuns)} / ${formatProfileCoins(typingRuns)}</strong></div>
+          <div class="profile-typing-stat"><span>Coins Earned</span><strong>${formatProfileCoins(typingReward)}</strong></div>
+          <div class="profile-typing-stat"><span>Last Input</span><strong>${typingInputDevice === 'Mobile' ? '&#128241;' : '&#9000;'} ${typingInputDevice}</strong></div>
         </div>
         <div class="profile-typing-recent">${escapeHtml(typingLastRun)}</div>
       </section>`;
@@ -29327,7 +29744,7 @@
         : 'Build speed without throwing accuracy away.';
       if (meta) meta.textContent = typingStats
         ? `${Number(typingStats.rankedRuns || 0).toLocaleString()} ranked runs · ${Number(typingStats.averageAccuracy || 0).toFixed(1)}% average accuracy · server verified`
-        : 'Server-signed passages · personal history · account bonuses';
+        : 'Server-Signed Passages · Personal History · Account Bonuses';
     }
 
     function typingTrailAppearance(trailItemId) {
@@ -29617,7 +30034,7 @@
       const select = document.getElementById('typingSavedSeeds');
       if (!select) return;
       const seeds = readCollectedTypingSeeds();
-      select.innerHTML = '<option value="">Collected seeds</option>' + seeds.map(seed => `<option value="${escapeHtml(seed)}">${escapeHtml(seed)}</option>`).join('');
+      select.innerHTML = '<option value="">Collected Seeds</option>' + seeds.map(seed => `<option value="${escapeHtml(seed)}">${escapeHtml(seed)}</option>`).join('');
       if (selected && seeds.includes(selected)) select.value = selected;
     }
 
@@ -29806,6 +30223,11 @@
       run.running = true;
       run.startedAt = performance.now();
       run.lastSampleAt = 0;
+      saveArcadeGamePresence(
+        'typing',
+        `Type Run (${isLikelyMobileDevice() ? 'Mobile' : 'Desktop'})`,
+        queryRouteAbsolute('arcade', 'typing')
+      );
       const input = document.getElementById('typingInput');
       if (input) {
         input.disabled = false;
@@ -30049,7 +30471,10 @@
           </div>`;
         }).join('') : '';
       }
-      if (earningsRace) earningsRace.textContent = merged.race?.label || (merged.ranked ? 'Ranked' : 'Practice');
+      if (earningsRace) {
+        const deviceLabel = merged.inputDevice === 'mobile' ? 'Mobile' : 'Desktop';
+        earningsRace.textContent = `${merged.race?.label || (merged.ranked ? 'Ranked' : 'Practice')} · ${deviceLabel}`;
+      }
       if (earningsTotal) earningsTotal.textContent = `+${Number(earnings?.total ?? merged.reward ?? 0).toFixed(3)}`;
       const label = typingResultLabel(merged);
       const grade = typingResultGrade(merged);
@@ -30060,7 +30485,7 @@
         gradeNode.textContent = grade;
         gradeNode.classList.toggle('is-gold', grade === 'S' || grade === 'A');
       }
-      if (verdict) verdict.textContent = `${label} · ${Number(typingRun?.maxCombo || 0).toLocaleString()} best combo`;
+      if (verdict) verdict.textContent = `${label} · ${Number(typingRun?.maxCombo || 0).toLocaleString()} Best Combo`;
       if (insight) insight.textContent = typingResultInsight(merged);
       const stageTitle = document.getElementById('typingStageTitle');
       if (stageTitle) stageTitle.textContent = grade === 'S'
@@ -30090,8 +30515,8 @@
       }
       if (daily) {
         daily.textContent = stats
-          ? `Daily: ${Number(stats.dailyReward || 0).toFixed(3)} / ${Number(stats.dailyCap || 1500).toFixed(0)}`
-          : 'Daily: --';
+          ? `Today: ${Number(stats.todayReward ?? stats.dailyReward ?? 0).toFixed(3)} · Unlimited`
+          : 'Today: -- · Unlimited';
       }
       if (!history) return;
       if (!currentUser || !getSessionToken()) {
@@ -30107,7 +30532,8 @@
         <span class="typing-history-run ${result.ranked && Number(result.wpm) === recentBest ? 'is-best' : ''}" title="${escapeHtml(`${result.ranked ? 'Ranked' : 'Practice'} · ${formatRelativeTime(result.createdAt)}`)}">
           <strong>${Number(result.wpm || 0).toFixed(0)} WPM</strong>
           &middot; ${Number(result.accuracy || 0).toFixed(0)}%
-          &middot; ${escapeHtml(result.mode || 'run')}${result.ranked && Number(result.wpm) === recentBest ? ' · BEST' : ''}
+          &middot; ${escapeHtml(result.mode || 'run')}
+          &middot; ${result.inputDevice === 'mobile' ? '&#128241; Mobile' : '&#9000; Desktop'}${result.ranked && Number(result.wpm) === recentBest ? ' · BEST' : ''}
         </span>
       `).join('');
     }
@@ -30145,6 +30571,7 @@
       typingTimer = null;
       cancelTypingCountdown();
       typingRun = null;
+      document.documentElement.classList.remove('typing-keyboard-open');
       document.getElementById('typingPanel')?.classList.remove('showing-result');
       document.getElementById('typingShell')?.classList.remove('has-error');
       const input = document.getElementById('typingInput');
@@ -30164,7 +30591,7 @@
       const start = document.getElementById('typingStart');
       if (start) {
         start.disabled = false;
-        start.textContent = 'Start run';
+        start.textContent = 'Start Run';
       }
       const combo = document.getElementById('typingCombo');
       if (combo) {
@@ -30296,7 +30723,7 @@
         setTypingControlsLocked(false);
         if (start) {
           start.disabled = false;
-          start.textContent = 'Start run';
+          start.textContent = 'Start Run';
         }
         setTypingStatus(err.message || 'Could not start Type Run.', 'Try again');
         showToast(err.message || 'Could not start Type Run.', 'warning');
@@ -30381,6 +30808,7 @@
       if (!typingRun?.running || typingRun.submitting) return;
       syncTypingRaceProgress(typingSnapshot(), true);
       typingRun.running = false;
+      document.documentElement.classList.remove('typing-keyboard-open');
       typingRun.submitting = true;
       typingRun.finishedDurationMs = Math.max(1000, performance.now() - typingRun.startedAt);
       if (typingTimer) clearInterval(typingTimer);
@@ -30389,7 +30817,7 @@
       if (input) input.disabled = true;
       setTypingControlsLocked(false);
       const start = document.getElementById('typingStart');
-      if (start) start.textContent = 'Start run';
+      if (start) start.textContent = 'Start Run';
       renderTypingPrompt();
       updateTypingLiveStats();
       const localResult = typingSnapshot();
@@ -30406,7 +30834,8 @@
         consistency: localResult.consistency,
         completed: reason === 'complete' || reason === 'time',
         ranked: false,
-        reward: 0
+        reward: 0,
+        inputDevice: isLikelyMobileDevice() ? 'mobile' : 'desktop'
       };
       renderTypingResult(null, localPayload);
       setTypingStatus('Verifying timing, accuracy, and reward with the server...', '');
@@ -30421,7 +30850,8 @@
             durationMs: Math.round(typingRun.finishedDurationMs),
             errors: typingRun.errors,
             keyCount: typingRun.keyCount,
-            consistency: localResult.consistency
+            consistency: localResult.consistency,
+            inputDevice: isLikelyMobileDevice() ? 'mobile' : 'desktop'
           })
         });
         const data = await response.json().catch(() => ({}));
@@ -30432,7 +30862,7 @@
           updateStatusBar();
         }
         const bonusText = Number(data.coin_bonus_percent || 0) > 0
-          ? ` including ${Number(data.coin_bonus_percent).toFixed(2)}% account bonuses`
+          ? ` after a ${Number(data.coin_bonus_percent).toFixed(2)}% Account Bonus`
           : '';
         setTypingStatus(
           data.ranked
@@ -34310,7 +34740,8 @@
         roulettePanel: 'roulette',
         poolPanel: 'pool',
         crashPanel: 'crash',
-        typingPanel: 'typing'
+        typingPanel: 'typing',
+        libraryPanel: 'library'
       }[panelId] || '';
     }
 
@@ -34334,7 +34765,8 @@
         '9ball': 'poolPanel',
         crash: 'crashPanel',
         typing: 'typingPanel',
-        typer: 'typingPanel'
+        typer: 'typingPanel',
+        library: 'libraryPanel'
       }[normalized] || '';
     }
 
@@ -34345,7 +34777,7 @@
         if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
         document.querySelectorAll('[data-mini-tab]').forEach(tab => tab.classList.remove('active'));
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel').forEach(panel => panel.classList.remove('active'));
+        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel').forEach(panel => panel.classList.remove('active'));
         if (targetPanelId !== 'typingPanel') setTypingSettingsOpen(false);
         targetButton?.classList.add('active');
         document.getElementById(targetPanelId)?.classList.add('active');
@@ -34370,13 +34802,18 @@
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
           crashPanel: 'Omerta Crash',
-          typingPanel: 'Type Run'
+          typingPanel: 'Type Run',
+          libraryPanel: 'Game Integrations'
         };
-        saveArcadeGamePresence(
-          targetPanelId.replace(/Panel$/, ''),
-          arcadeNames[targetPanelId] || 'Omerta Arcade',
-          queryRouteAbsolute('arcade', arcadePanelRouteValue(targetPanelId) || 'pool')
-        );
+        if (targetPanelId === 'libraryPanel') {
+          clearArcadeGamePresence();
+        } else {
+          saveArcadeGamePresence(
+            targetPanelId.replace(/Panel$/, ''),
+            arcadeNames[targetPanelId] || 'Omerta Arcade',
+            queryRouteAbsolute('arcade', arcadePanelRouteValue(targetPanelId) || 'pool')
+          );
+        }
         return true;
       });
     }
@@ -34754,6 +35191,7 @@
         tabName = 'navigation';
       }
       if (tabName !== 'profiles') closePublicProfile({ updateRoute: false });
+      document.body.classList.toggle('games-view-active', tabName === 'games');
       document.querySelectorAll('.tab').forEach(tab => {
         tab.classList.remove('active');
         tab.setAttribute('aria-selected', 'false');
@@ -36268,7 +36706,10 @@
                   <div class="session-name">${escapeHtml(title)}</div>
                   <div class="session-detail">Last used ${escapeHtml(lastSeen)}</div>
                 </div>
-                ${session.current ? '<span class="session-pill good">Current</span>' : ''}
+                <div class="session-actions">
+                  ${session.current ? '<span class="session-pill good">Current</span>' : ''}
+                  <button type="button" class="session-revoke-btn" data-session-id="${escapeHtml(session.id || '')}" data-current="${session.current ? 'true' : 'false'}">${session.current ? 'Sign Out' : 'Revoke'}</button>
+                </div>
               </div>
               <div class="session-pill-row">
                 ${sessionStatusPill('Expires in', countdown, expiryState)}
@@ -36278,8 +36719,80 @@
             </div>
           `;
         }).join('') : '<div class="item-meta">No active login sessions.</div>';
+        root.querySelectorAll('.session-revoke-btn').forEach(button => button.addEventListener('click', () => {
+          revokeSettingsSession(button.dataset.sessionId || '', button.dataset.current === 'true');
+        }));
       } catch (err) {
         root.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'Could not load sessions.')}</div>`;
+      }
+    }
+
+    async function revokeSettingsSession(sessionId, current = false) {
+      if (!sessionId || !currentUser) return;
+      const action = current ? 'sign out this device' : 'revoke this session';
+      if (!window.confirm(`Are you sure you want to ${action}?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not revoke session');
+        if (data.current || current) {
+          await logoutUser();
+          closeSettingsModal();
+          showToast('Signed out on this device.', 'success');
+          return;
+        }
+        showToast('Session revoked.', 'success');
+        await renderSettingsSessions();
+      } catch (err) {
+        showToast(err.message || 'Could not revoke session.', 'warning');
+      }
+    }
+
+    async function reviewDangerRecoveryKeys() {
+      const output = document.getElementById('dangerRecoveryKeys');
+      const button = document.getElementById('reviewRecoveryKeysBtn');
+      if (!output || !button || !currentUser) return;
+      if (!output.hidden) {
+        output.replaceChildren();
+        output.hidden = true;
+        button.textContent = 'Review Recovery Keys';
+        return;
+      }
+      output.hidden = false;
+      output.innerHTML = '<div class="item-meta">Loading recovery keys...</div>';
+      button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/recovery-codes`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not review recovery keys');
+        const entries = Array.isArray(data.codes) ? data.codes.filter(entry => entry?.code) : [];
+        const legacyCodes = Number(data.legacyCodes) || 0;
+        const unreadableCodes = Number(data.unreadableCodes) || 0;
+        const notes = [];
+        if (legacyCodes) notes.push(`${legacyCodes} older hash-only ${legacyCodes === 1 ? 'key cannot' : 'keys cannot'} be displayed; regenerate once to replace ${legacyCodes === 1 ? 'it' : 'them'}.`);
+        if (unreadableCodes) notes.push(`${unreadableCodes} ${unreadableCodes === 1 ? 'key could' : 'keys could'} not be decrypted; regenerate the set.`);
+        output.innerHTML = entries.length
+          ? `<div class="recovery-key-list">${entries.map(entry => `<code>${escapeHtml(entry.code)}</code>`).join('')}</div>
+             ${notes.length ? `<div class="item-meta" style="margin-top:6px;">${escapeHtml(notes.join(' '))}</div>` : ''}
+             <div class="recovery-actions"><button type="button" class="omerta-btn" id="copyDangerRecoveryKeysBtn">Copy All</button></div>`
+          : `<div class="item-meta">${escapeHtml(notes.join(' ') || 'No unused recovery keys. Generate a set from your Profile security settings.')}</div>`;
+        document.getElementById('copyDangerRecoveryKeysBtn')?.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(entries.map(entry => entry.code).join('\n'));
+          showToast('Recovery keys copied. Keep them private.', 'success');
+        });
+        button.textContent = 'Hide Recovery Keys';
+      } catch (err) {
+        output.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'Could not review recovery keys.')}</div>`;
+      } finally {
+        button.disabled = false;
       }
     }
 
@@ -36516,6 +37029,7 @@
     const gravatarEmail = document.getElementById('gravatarEmail');
     const hideFromLeaderboard = document.getElementById('hideFromLeaderboard');
     const publicProfile = document.getElementById('publicProfile');
+    const reviewRecoveryKeysBtn = document.getElementById('reviewRecoveryKeysBtn');
     const clearSessionsBtn = document.getElementById('clearSessionsBtn');
     const deleteConnectionsBtn = document.getElementById('deleteConnectionsBtn');
     const deleteSocialsBtn = document.getElementById('deleteSocialsBtn');
@@ -36599,6 +37113,12 @@
     function closeSettingsModal() {
       settingsModal.classList.remove('active');
       settingsModal.setAttribute('aria-hidden', 'true');
+      const recoveryKeys = document.getElementById('dangerRecoveryKeys');
+      if (recoveryKeys) {
+        recoveryKeys.replaceChildren();
+        recoveryKeys.hidden = true;
+      }
+      if (reviewRecoveryKeysBtn) reviewRecoveryKeysBtn.textContent = 'Review Recovery Keys';
       if (settingsModal.contains(document.activeElement)) settingsToggle?.focus({ preventScroll: true });
     }
 
@@ -36630,6 +37150,8 @@
         gravatarRow.style.display = 'none';
       }
     });
+
+    safeOn(reviewRecoveryKeysBtn, 'click', reviewDangerRecoveryKeys);
 
     safeOn(clearSessionsBtn, 'click', async () => {
       if (confirm('Clear all active sessions? This will log you out everywhere.')) {
@@ -37002,6 +37524,56 @@
       });
     }
 
+    function isLikelyMobileDevice() {
+      const localPreview = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+        && new URLSearchParams(location.search).get('mobilePreview') === '1';
+      const uaMobile = navigator.userAgentData?.mobile === true
+        || /Android|webOS|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile/i.test(String(navigator.userAgent || ''));
+      const coarseCompact = window.matchMedia?.('(pointer: coarse)').matches
+        && Math.min(Number(screen.width) || innerWidth, Number(screen.height) || innerHeight) <= 700;
+      return Boolean(localPreview || uaMobile || coarseCompact);
+    }
+
+    function setupMobileExperience() {
+      const root = document.documentElement;
+      const notice = document.getElementById('mobileExperienceNotice');
+      const dismiss = document.getElementById('mobileExperienceDismiss');
+      const typingInput = document.getElementById('typingInput');
+      const mobile = isLikelyMobileDevice();
+      root.classList.toggle('is-mobile-device', mobile);
+      if (!mobile) {
+        if (notice) notice.hidden = true;
+        return;
+      }
+
+      const updateViewport = () => {
+        const viewport = window.visualViewport;
+        const visualHeight = Math.max(1, Math.round(viewport?.height || window.innerHeight || 1));
+        root.style.setProperty('--mobile-visual-height', `${visualHeight}px`);
+        root.dataset.orientation = (viewport?.width || window.innerWidth) >= visualHeight ? 'landscape' : 'portrait';
+        const keyboardOpen = document.activeElement === typingInput && typingRun?.running === true;
+        root.classList.toggle('typing-keyboard-open', keyboardOpen);
+      };
+
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem('omerta_mobile_notice_dismissed') === '1'; } catch (err) {}
+      if (notice) notice.hidden = dismissed;
+      dismiss?.addEventListener('click', () => {
+        if (notice) notice.hidden = true;
+        try { sessionStorage.setItem('omerta_mobile_notice_dismissed', '1'); } catch (err) {}
+      });
+      typingInput?.addEventListener('focus', () => requestAnimationFrame(updateViewport));
+      typingInput?.addEventListener('blur', () => {
+        root.classList.remove('typing-keyboard-open');
+        requestAnimationFrame(updateViewport);
+      });
+      window.visualViewport?.addEventListener('resize', updateViewport);
+      window.visualViewport?.addEventListener('scroll', updateViewport);
+      window.addEventListener('resize', updateViewport);
+      window.addEventListener('orientationchange', () => setTimeout(updateViewport, 80));
+      updateViewport();
+    }
+
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
@@ -37018,6 +37590,7 @@
       }, 1000);
 
       safeStartupStep('audio init', initAudio);
+      safeStartupStep('mobile experience', setupMobileExperience);
       safeStartupStep('music init', initializeMusicPlayer);
       setTimeout(() => {
         loadOwnMusicPresence();
