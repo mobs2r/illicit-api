@@ -433,9 +433,13 @@ CREATE TABLE IF NOT EXISTS arcade_typing_results (
   consistency numeric(6,2) NOT NULL DEFAULT 0,
   completed boolean NOT NULL DEFAULT false,
   ranked boolean NOT NULL DEFAULT false,
+  input_device text NOT NULL DEFAULT 'desktop' CHECK (input_device IN ('desktop','mobile')),
   reward numeric(20,3) NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE arcade_typing_results
+  ADD COLUMN IF NOT EXISTS input_device text NOT NULL DEFAULT 'desktop';
 
 CREATE INDEX IF NOT EXISTS idx_arcade_typing_player_time
   ON arcade_typing_results (steam_id, created_at DESC);
@@ -751,9 +755,13 @@ CREATE TABLE IF NOT EXISTS account_recovery_codes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   code_hash text NOT NULL UNIQUE,
+  code_cipher text,
   created_at timestamptz NOT NULL DEFAULT now(),
   used_at timestamptz
 );
+
+ALTER TABLE account_recovery_codes
+  ADD COLUMN IF NOT EXISTS code_cipher text;
 
 CREATE TABLE IF NOT EXISTS account_recovery_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -822,7 +830,7 @@ CREATE TABLE IF NOT EXISTS web_sessions (
   token text PRIMARY KEY,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '24 hours'),
   last_seen_at timestamptz,
   user_agent text,
   ip_address text,
@@ -831,7 +839,7 @@ CREATE TABLE IF NOT EXISTS web_sessions (
 );
 
 ALTER TABLE web_sessions
-  ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '180 days'),
+  ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now() + INTERVAL '24 hours'),
   ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
   ADD COLUMN IF NOT EXISTS user_agent text,
   ADD COLUMN IF NOT EXISTS ip_address text,
@@ -1473,11 +1481,11 @@ WHERE email IS NOT NULL
   AND email_normalized IS NULL;
 
 UPDATE web_sessions
-SET expires_at = created_at + INTERVAL '180 days'
+SET expires_at = created_at + INTERVAL '24 hours'
 WHERE expires_at IS NULL;
 
 ALTER TABLE web_sessions
-  ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '180 days'),
+  ALTER COLUMN expires_at SET DEFAULT (now() + INTERVAL '24 hours'),
   ALTER COLUMN expires_at SET NOT NULL;
 
 -- Ensure every legacy 17-digit Steam player has a matching identity without

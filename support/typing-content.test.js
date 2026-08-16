@@ -81,13 +81,11 @@ const earningsEnd = server.indexOf("app.post('/api/game/typing/start'", earnings
 if (earningsStart < 0 || earningsEnd < 0) throw new Error('Could not locate typing earnings helpers');
 const typingEarningsHelpers = new Function(
   'TYPING_MAX_BASE_RESULT_REWARD',
-  'TYPING_DAILY_CREDIT_CAP',
   'normalizeCoinAmount',
   'applyB1BonusAmount',
   `${server.slice(earningsStart, earningsEnd)}; return { typingEarningsBase, typingBoostedReward };`
 )(
   150,
-  1500,
   (value, minimum = 0, maximum = 1000000) => Math.max(minimum, Math.min(maximum, Number(value) || 0)),
   (amount, bonus) => Math.round(Math.max(0, Number(amount) || 0) * Math.max(1, Number(bonus?.multiplier) || 1) * 10000) / 10000
 );
@@ -110,4 +108,14 @@ if (!(higherBoostedReward > lowerBoostedReward && higherBoostedReward > 150)) {
   throw new Error('Typing account bonuses flattened dynamic rewards at the former 150 payout cap');
 }
 
-console.log(`Typing content ready: ${quoteIds.length} quotes, deterministic seeds, bot races, and itemized earnings`);
+for (const marker of ['TYPING_DAILY_CREDIT_CAP', 'dailyRemainingBefore', "key: 'daily_cap'"]) {
+  if (server.includes(marker)) throw new Error(`Typing daily reward cap is still present: ${marker}`);
+}
+if (!server.includes('unlimitedEarnings: true')) {
+  throw new Error('Typing API does not advertise unlimited earnings');
+}
+if (!server.includes("input_device text NOT NULL DEFAULT 'desktop'")) {
+  throw new Error('Typing input device attribution is missing');
+}
+
+console.log(`Typing content ready: ${quoteIds.length} quotes, deterministic seeds, bot races, unlimited itemized earnings, and device attribution`);
