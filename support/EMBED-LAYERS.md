@@ -40,7 +40,7 @@ File: `tumblr-embed.html`
 1. On the web, open **Settings**, choose the blog, turn on **Enable custom theme**, and select **Edit Theme → Edit HTML**.
 2. Back up the old theme, replace the complete theme source with this file, choose **Update Preview**, then **Save**.
 3. Ensure the blog is visible to people without a Tumblr account.
-4. Add the exact `https://<blog>.tumblr.com` origin to `EMBED_ALLOWED_ORIGINS` and redeploy Railway. The repository already permits `https://www.tumblr.com` so Tumblr's theme-editor preview can frame the app; that editor origin does not replace the public blog origin.
+4. The project relay `https://mobs2r.tumblr.com` and Tumblr's `https://www.tumblr.com` theme-editor preview are permitted by default. Add any additional exact `https://<blog>.tumblr.com` origin to `EMBED_ALLOWED_ORIGINS` and redeploy Railway.
 5. Use normal Tumblr posts, tags, screenshots, and reblogs to lead people to the custom-theme URL. Replacing the theme does not turn the iframe itself into a Tumblr post.
 
 A paid custom domain is unnecessary; the free `tumblr.com` subdomain is the useful discovery identity.

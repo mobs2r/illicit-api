@@ -593,8 +593,10 @@ const embedFrameAncestors = Array.from(new Set([
   'https://mmm.page',
   'https://*.mmm.page',
   // Tumblr's theme editor previews the custom blog from the platform origin.
-  // The public <blog>.tumblr.com origin remains an exact environment value.
+  // mobs2r.tumblr.com is the project's published first-party Tumblr relay;
+  // any additional public Tumblr blog remains an exact environment value.
   'https://www.tumblr.com',
+  'https://mobs2r.tumblr.com',
   ...EMBED_ALLOWED_ORIGINS.split(',').map(normalizeHttpOrigin).filter(Boolean)
 ]));
 
