@@ -112,6 +112,7 @@ assert(serverSource.includes("https://illicit.page"), 'CSP must allow the custom
 assert(serverSource.includes('EMBED_ALLOWED_ORIGINS'), 'CSP must accept exact optional web-relay origins');
 assert(serverSource.includes('embedFrameAncestors'), 'CSP must isolate frame-only origins from credentialed CORS origins');
 assert(serverSource.includes("'https://www.tumblr.com'"), 'CSP must allow Tumblr theme-editor previews');
+assert(serverSource.includes("'https://mobs2r.tumblr.com'"), 'CSP must allow the published first-party Tumblr relay');
 for (const broadHost of ['https://*.neocities.org', 'https://*.tumblr.com', 'https://*.github.io', 'https://*.pages.dev']) {
   assert(!serverSource.includes(broadHost), `CSP must not trust every tenant on ${broadHost}`);
 }

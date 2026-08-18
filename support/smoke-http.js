@@ -372,6 +372,7 @@ async function run() {
   assert(embeddedHtml.includes("launchParams.get('embed') === 'mmm'"), 'Served application omitted mmm.page embed mode');
   assert(/frame-ancestors[^;]*https:\/\/\*\.mmm\.page/i.test(embeddedApp.headers.get('content-security-policy') || ''), 'CSP does not allow published mmm.page frames');
   assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://www.tumblr.com'), 'CSP omitted the Tumblr theme-editor preview origin');
+  assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://mobs2r.tumblr.com'), 'CSP omitted the published first-party Tumblr relay');
   assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://relay-smoke.example'), 'CSP omitted the exact EMBED_ALLOWED_ORIGINS relay');
   for (const origin of ['www.youtube-nocookie.com', 'embed.music.apple.com', 'widget.deezer.com', 'www.mixcloud.com']) {
     assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted music player origin ${origin}`);
