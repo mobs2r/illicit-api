@@ -157,6 +157,45 @@
       align-items: center;
     }
 
+    .win-view-actions {
+      align-items: center;
+      display: flex;
+      gap: 5px;
+      margin-left: auto;
+      margin-right: 8px;
+    }
+
+    .win-context-btn {
+      align-items: center;
+      background: #20100F;
+      border: 1px solid #7A2318;
+      border-radius: 7px;
+      color: #FFB0A7;
+      cursor: pointer;
+      display: inline-flex;
+      font: 700 14px/1 inherit;
+      height: 24px;
+      justify-content: center;
+      padding: 0;
+      width: 24px;
+    }
+
+    .win-context-btn:hover {
+      background: #3B1412;
+      border-color: #C9402E;
+      color: #FFF;
+    }
+
+    .win-context-btn[hidden] {
+      display: none;
+    }
+
+    body.omerta-light-mode .win-context-btn {
+      background: #F4EFEA;
+      border-color: #2F8F46;
+      color: #17652A;
+    }
+
     .win-btn {
       width: 24px;
       height: 24px;
@@ -3311,6 +3350,32 @@
     .repository-language-source a { color: #E29A8E; text-decoration: none; }
     .repository-language-source a:hover { color: #FFF; text-decoration: underline; }
 
+    .live-mirror-grid {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+
+    .live-mirror-link {
+      align-items: center;
+      background: #0D0D0D;
+      border: 1px solid #442323;
+      border-radius: 7px;
+      color: #FFF;
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      min-width: 0;
+      padding: 7px 8px;
+      text-decoration: none;
+    }
+
+    .live-mirror-link:hover { background: #171010; border-color: #A33; }
+    .live-mirror-link span { min-width: 0; }
+    .live-mirror-link strong { display: block; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .live-mirror-link small { color: #A98E8E; display: block; font-size: 7px; margin-top: 2px; }
+    .live-mirror-link b { border: 1px solid #28683A; border-radius: 999px; color: #7DDE95; flex: 0 0 auto; font-size: 7px; padding: 2px 5px; text-transform: uppercase; }
+
     .repository-language-bar {
       background: #221B1B;
       border-radius: 999px;
@@ -3389,9 +3454,20 @@
     }
 
     .download-status.ready { border-color: #28683A; color: #7DDE95; }
+    .download-status.insecure { background: rgba(122, 28, 21, .22); border-color: #963D34; color: #FF8F83; }
     .download-status.developer { border-color: #4C4C4C; color: #AAA; }
     .download-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
     .download-actions a { font-size: 9px; padding: 5px 9px; }
+
+    .download-risk-note {
+      background: rgba(92, 23, 18, .24);
+      border: 1px solid #6E302A;
+      border-radius: 6px;
+      color: #FFB2AA;
+      font-size: 8px;
+      line-height: 1.45;
+      padding: 7px 8px;
+    }
 
     .download-steps { color: #AFA0A0; font-size: 9px; }
     .download-steps summary { color: #E6A599; cursor: pointer; font-weight: 700; }
@@ -12670,6 +12746,54 @@
       line-height: 1.35;
     }
 
+    .directory-widget .view-status-pill {
+      align-items: center;
+      align-self: stretch;
+      background: #100909;
+      border: 1px solid #472020;
+      border-radius: 8px;
+      color: #D7B7B7;
+      display: inline-flex;
+      font-size: var(--compact-type-sm);
+      justify-content: center;
+      min-height: 30px;
+      padding: 5px 9px;
+      white-space: nowrap;
+    }
+
+    .directory-widget .profile-leaderboard-content {
+      padding: 12px;
+    }
+
+    .directory-widget .profile-leaderboard-content > .settings-section-title {
+      margin: 0 0 9px;
+    }
+
+    .directory-widget .art-summary-row {
+      align-items: center;
+      background: #17191D;
+      border: 1px solid #566C27;
+      color: #AAB0B8;
+      display: flex;
+      font-size: var(--compact-type-sm);
+      gap: 18px;
+      margin-bottom: 12px;
+      padding: 7px 10px;
+    }
+
+    body.omerta-light-mode .directory-widget .view-status-pill,
+    body.omerta-light-mode .directory-widget .art-summary-row {
+      background: #F2F7EF;
+      border-color: #8AC998;
+      color: #17652A;
+    }
+
+    @media (max-width: 700px) {
+      .directory-widget .wiki-controls .view-status-pill {
+        width: 100%;
+      }
+    }
+
     .directory-widget .item-content {
       gap: 10px;
       padding: 9px 12px;
@@ -15383,6 +15507,10 @@
         <span class="current-view-icon" id="currentViewIcon">🔎</span>
         <span id="currentViewTitle">Navigation</span>
       </div>
+      <div class="win-view-actions" aria-label="Current section actions">
+        <button type="button" class="win-context-btn" id="refreshMarketBtn" data-view-action="market" title="Refresh Shop" aria-label="Refresh Shop" hidden>&#8635;</button>
+        <button type="button" class="win-context-btn" id="refreshInventoryBtn" data-view-action="inventory" title="Refresh Inventory" aria-label="Refresh Inventory" hidden>&#8635;</button>
+      </div>
       <div class="win-controls">
         <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app" aria-label="Open as app">&minus;</button>
         <button type="button" class="win-btn maximize" id="fullscreenWindowBtn" title="Fullscreen" aria-label="Fullscreen">◰</button>
@@ -15772,7 +15900,6 @@
         <!-- Music View -->
         <div id="musicView" style="display:none;">
           <div class="section">
-            <div class="section-header"><span class="section-title">&#9835; Music + Radio</span></div>
             <div class="item-content" style="display:block;">
               <div class="music-grid">
                 <section class="music-card">
@@ -15807,9 +15934,6 @@
         <!-- Games View -->
         <div id="gamesView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header">
-              <span>Arcade</span>
-            </div>
             <div class="tool-body">
               <div class="mini-tabs">
                 <button type="button" class="mini-tab active" data-mini-tab="poolPanel"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
@@ -16074,14 +16198,6 @@
         <div id="furryView" style="display: none; position: relative;">
           <div
             style="background:#1C1E24;width:100%;max-width:600px;margin:0 auto;font-family:'Questrial','Segoe UI',Tahoma,Verdana,Arial,sans-serif;border:1px solid #332F2B;box-shadow:2px 2px 5px rgba(0,0,0,0.8);">
-            <!-- Window Title Bar -->
-            <div
-              style="background:linear-gradient(to right, #4C5C6D, #2A3A4A);height:28px;border-bottom:1px solid #0B0908;display:flex;align-items:center;justify-content:space-between;padding:0 8px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="color:#F4EFEA;font-size:11px;font-weight:bold;">Alyx, the Traitor Fox</span>
-              </div>
-            </div>
-
             <!-- Menu Bar -->
             <div
               style="background:#E0E0E0;border-bottom:1px solid #808080;height:22px;display:flex;align-items:center;padding:0 8px;font-size:11px;">
@@ -16093,19 +16209,9 @@
 
             <!-- Main Content Area -->
             <div style="padding:15px;background:#0F0F11;position:relative;">
-              <!-- Site Header -->
-              <div style="background:#2A2D33;border:1px solid #566C27;margin-bottom:15px;padding:10px;">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                  <div
-                    style="width:32px;height:32px;background:#4C5C6D;border:1px solid #332F2B;display:flex;align-items:center;justify-content:center;color:#A0C060;font-weight:bold;">
-                    🦊</div>
-                  <h2 style="color:#A0C060;margin:0;font-size:18px;font-weight:bold;text-shadow:1px 1px 2px #0B0908;">Art
-                    Directory</h2>
-                </div>
-                <div style="color:#888;font-size:11px;display:flex;gap:20px;">
-                  <div>🎨 <strong id="artwork-count">48</strong> Artworks</div>
-                  <div>👥 <strong id="artist-count">34</strong> Artists</div>
-                </div>
+              <div class="art-summary-row" aria-label="Art directory summary">
+                <div>🎨 <strong id="artwork-count">48</strong> Artworks</div>
+                <div>👥 <strong id="artist-count">34</strong> Artists</div>
               </div>
 
               <div id="gallery-modal"
@@ -17675,8 +17781,6 @@
         <!-- Profiles Tab -->
         <div id="profilesView" style="display: none;">
           <div class="profile-section">
-            <div class="profile-header"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> Players
-            </div>
             <div class="profile-content">
               <div id="globalStatsInside" class="global-economy-card">
                 <div class="global-economy-title">&#127760; Global Economy</div>
@@ -17708,10 +17812,6 @@
 
         <div id="marketView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header">
-              <span>🛒 Arcade Shop</span>
-              <button type="button" class="omerta-btn" id="refreshMarketBtn">Refresh</button>
-            </div>
             <div class="tool-body">
               <div id="marketGrid"></div>
               <div class="settings-section-title" style="margin-top:10px;">Repair Shop</div>
@@ -17726,10 +17826,6 @@
 
         <div id="inventoryView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header">
-              <span>📦 Backpack &amp; Workshop</span>
-              <button type="button" class="omerta-btn" id="refreshInventoryBtn">Refresh</button>
-            </div>
             <div class="tool-body inventory-tool-body">
               <section class="inventory-onboarding" aria-labelledby="inventoryWelcomeTitle">
                 <div>
@@ -17791,10 +17887,6 @@
 
         <div id="wikiView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header">
-              <span>📚 Item Wiki</span>
-              <span id="wikiCount">Catalog</span>
-            </div>
             <div class="tool-body">
               <div class="wiki-controls">
                 <input type="text" id="wikiSearch" class="search-input" placeholder="Search items...">
@@ -17806,6 +17898,7 @@
                 <select id="wikiRarityFilter" class="filter-select">
                   <option value="all">All Rarities</option>
                 </select>
+                <span class="view-status-pill" id="wikiCount">Catalog</span>
               </div>
               <div id="itemActionPanel"></div>
               <div id="wikiContent"></div>
@@ -17815,7 +17908,6 @@
 
         <div id="auctionView" style="display: none;">
           <div class="tool-section">
-            <div class="tool-header market-header"><span>🏷️ Market</span><span id="auctionGlobalCount">0 matching</span></div>
             <div class="tool-body">
               <div class="market-workspace auction-board">
                 <div class="market-command-strip auction-actions">
@@ -17853,6 +17945,7 @@
                       <div class="auction-panel-title">Browse Market</div>
                       <div class="item-meta">Catalog Filters</div>
                     </div>
+                    <span class="market-count-pill" id="auctionGlobalCount">0 matching</span>
                   </div>
                   <div class="auction-filter-grid">
                     <input id="auctionSearch" class="setting-input" type="search" placeholder="Search item or ID">
@@ -17913,7 +18006,6 @@
 
         <div id="donationsView" style="display: none;">
           <div class="section">
-            <div class="section-header">Donations</div>
             <div class="donation-grid">
               <div class="donation-card">
                 <div class="donation-title">Ko-fi</div>
@@ -18025,6 +18117,18 @@
 
         <div id="downloadsView" style="display: none;">
           <div class="downloads-shell">
+            <section class="repository-language-card live-mirror-card" aria-labelledby="liveMirrorTitle">
+              <div class="repository-language-head">
+                <strong class="repository-language-title" id="liveMirrorTitle">Live Instances</strong>
+                <span class="repository-language-source">Railway app with public relay layers</span>
+              </div>
+              <div class="live-mirror-grid">
+                <a class="live-mirror-link" href="https://illicit.page/" target="_blank" rel="noopener noreferrer"><span><strong>illicit.page</strong><small>mmm.page custom domain</small></span><b>Live</b></a>
+                <a class="live-mirror-link" href="https://mobs2r.mmm.page/" target="_blank" rel="noopener noreferrer"><span><strong>mobs2r.mmm.page</strong><small>mmm.page project domain</small></span><b>Live</b></a>
+                <a class="live-mirror-link" href="https://mobs2r.neocities.org/" target="_blank" rel="noopener noreferrer"><span><strong>mobs2r.neocities.org</strong><small>Neocities relay</small></span><b>Live</b></a>
+                <a class="live-mirror-link" href="https://illicit.up.railway.app/" target="_blank" rel="noopener noreferrer"><span><strong>illicit.up.railway.app</strong><small>Canonical app and API</small></span><b>Live</b></a>
+              </div>
+            </section>
             <section class="repository-language-card" aria-labelledby="repositoryLanguageTitle">
               <div class="repository-language-head">
                 <strong class="repository-language-title" id="repositoryLanguageTitle">Languages:</strong>
@@ -26007,7 +26111,6 @@
       if (!currentUser) {
         profileContent.innerHTML = `
           <div class="profile-section">
-            <div class="profile-header">👤 Steam Profile</div>
             <div class="profile-content" style="text-align: center;">
               <div style="font-size: 48px; margin-bottom: 16px;">🔒</div>
               <h2 style="color: #C9402E; margin: 0 0 12px 0;">Not Logged In</h2>
@@ -26061,7 +26164,6 @@
 
       profileContent.innerHTML = `
         <div class="profile-section">
-          <div class="profile-header">👤 Profile</div>
           <div class="profile-content">
             ${birthdayToday ? '<div class="collector-badge">🎂 Birthday today! 🎂</div>' : ''}
             ${userB1Count >= 100 ? '<div class="collector-badge">🏆 B1 COLLECTOR BADGE 🏆<br>You own ' + userB1Count + ' B1 items! (Untradeable/Unmarketable)</div>' : ''}
@@ -26114,8 +26216,10 @@
           </div>
         </div>
         <div class="profile-section">
-          <div class="profile-header">📊 Leaderboard (Top 10)</div>
-          <div id="leaderboardContent" style="padding: 12px;"></div>
+          <div class="profile-content profile-leaderboard-content">
+            <div class="settings-section-title">Leaderboard (Top 10)</div>
+            <div id="leaderboardContent"></div>
+          </div>
         </div>
       `;
       document.getElementById('profilePromoRedeem')?.addEventListener('click', redeemProfilePromoCode);
@@ -35210,7 +35314,8 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !Array.isArray(data.packages)) throw new Error(data.error || 'Download directory is unavailable');
         root.innerHTML = data.packages.map(download => {
-          const statusLabel = download.status === 'ready' ? 'Ready' : download.status === 'test' ? 'Test build' : 'Developer kit';
+          const statusLabels = { ready: 'Ready', test: 'Test build', insecure: 'Insecure', developer: 'Developer kit' };
+          const statusLabel = statusLabels[download.status] || 'Unreviewed';
           const formatLabel = download.format === 'html' ? 'Download HTML' : 'Download ZIP';
           const downloadUrl = `${API_BASE}${download.downloadUrl}`;
           const guideUrl = `${API_BASE}${download.guideUrl}`;
@@ -35224,6 +35329,9 @@
           const usageExample = download.usageExample
             ? `<details class="download-example"><summary>Usage example</summary><pre><code class="language-${escapeHtml(download.usageLanguage || 'text')}">${escapeHtml(download.usageExample)}</code></pre></details>`
             : '';
+          const riskNote = download.riskNote
+            ? `<div class="download-risk-note"><strong>Platform warning:</strong> ${escapeHtml(download.riskNote)}</div>`
+            : '';
           return `<article class="download-card">
             <div class="download-card-head">
               <div class="download-card-identity">
@@ -35233,6 +35341,7 @@
               <span class="download-status ${escapeHtml(download.status)}">${escapeHtml(statusLabel)}</span>
             </div>
             <div class="download-card-summary">${escapeHtml(download.summary)}</div>
+            ${riskNote}
             <div class="download-target"><strong>Install to:</strong> ${escapeHtml(download.installTarget)}</div>
             <details class="download-steps"><summary>Installation steps</summary>${steps}</details>
             ${usageExample}
@@ -35349,6 +35458,9 @@
         iconContainer.textContent = iconMap[tabName];
       }
       document.getElementById('currentViewTitle').textContent = displayName;
+      document.querySelectorAll('[data-view-action]').forEach(button => {
+        button.hidden = button.getAttribute('data-view-action') !== tabName;
+      });
 
       if (tabName === 'games') {
         initPachinko();

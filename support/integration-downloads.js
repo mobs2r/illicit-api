@@ -54,11 +54,13 @@ module.exports = function createIntegrationDownloads(rootDir) {
       iconUrl: serviceFavicon('tumblr.com'),
       iconLabel: 'TU',
       iconFit: 'contain',
-      summary: 'Full Tumblr custom theme that relays OMERTA while retaining the blog subdomain as a discovery surface.',
-      status: 'ready',
+      summary: 'Technically functional Tumblr theme relay with a serious platform-enforcement risk discovered during live testing.',
+      status: 'insecure',
+      riskNote: 'Observed platform risk: the embed worked initially, but this project\'s Tumblr account was then automatically terminated. Tumblr supplied no specific reason in the termination screen. Treat this layer as experimental and do not use it on an account you cannot afford to lose.',
       format: 'html',
-      installTarget: 'Tumblr blog → Custom Theme → Edit HTML',
+      installTarget: 'Tumblr Custom Theme (experimental; account risk)',
       steps: [
+        'Read the account-risk warning and Tumblr policies before using this layer.',
         'Enable Custom Theme for the Tumblr blog and open Edit HTML.',
         'Replace the complete theme source with this file, update the preview, and save.',
         'Add the exact https://<blog>.tumblr.com origin to Railway EMBED_ALLOWED_ORIGINS and verify the public routes.'

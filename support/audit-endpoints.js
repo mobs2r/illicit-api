@@ -1196,9 +1196,12 @@ for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegratio
 }
 for (const marker of [
   'id="repositoryLanguageTitle">Languages:</strong>',
+  'id="liveMirrorTitle">Live Instances</strong>',
   "{ name: 'PHP', percent: 0.1 }",
   "PHP: '#4F5D95'",
   'download-tab-icon',
+  '.download-status.insecure',
+  'download-risk-note',
   'download-example',
   'usageExample'
 ]) {
@@ -1224,6 +1227,9 @@ for (const marker of [
   'await api.add('
 ]) {
   if (!integrationDownloads.includes(marker)) fail(`Download icon or runnable adapter example is missing: ${marker}`);
+}
+for (const marker of ["status: 'insecure'", 'riskNote:', 'automatically terminated']) {
+  if (!integrationDownloads.includes(marker)) fail(`Tumblr relay warning is missing: ${marker}`);
 }
 for (const marker of ['PerformHttpRequest(', "require('./resupplylocker-api-client')", 'rewardVerifiedQuest']) {
   if (!genericHttpReadme.includes(marker)) fail(`Generic HTTP guide usage example is missing: ${marker}`);
