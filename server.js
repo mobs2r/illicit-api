@@ -22667,7 +22667,13 @@ function integrationInstallReadme(download) {
   const usage = download.usageExample
     ? `\n\n## Usage example\n\n\`\`\`${download.usageLanguage || 'text'}\n${download.usageExample}\n\`\`\``
     : '';
-  return `# ${download.title}\n\n${download.summary}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}${usage}\n\n## Security\n\n${security}\n\n## Current status\n\n${download.status === 'ready' ? 'Packaged for direct installation.' : 'Starter integration: validate it on a private test server before public use.'}\n`;
+  const risk = download.riskNote ? `\n\n## Platform warning\n\n${download.riskNote}` : '';
+  const status = download.status === 'ready'
+    ? 'Packaged for direct installation.'
+    : download.status === 'insecure'
+      ? 'Not recommended for routine use. Read the platform warning before testing.'
+      : 'Starter integration: validate it on a private test server before public use.';
+  return `# ${download.title}\n\n${download.summary}${risk}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}${usage}\n\n## Security\n\n${security}\n\n## Current status\n\n${status}\n`;
 }
 
 function publicIntegrationDownload(download) {
@@ -22679,6 +22685,7 @@ function publicIntegrationDownload(download) {
     title: download.title,
     game: download.game,
     summary: download.summary,
+    riskNote: download.riskNote || null,
     status: download.status,
     format: download.format,
     iconUrl: download.iconUrl,

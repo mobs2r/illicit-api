@@ -258,6 +258,8 @@ async function run() {
   assert((downloads.packages || []).every(download => download.iconUrl && download.iconLabel), 'A package is missing its game/runtime icon metadata');
   assert(!downloadMap.has('minecraft-server-kit') && !downloadMap.has('fivem-redm-altv-server-kit'), 'Legacy mixed-runtime packages are still advertised');
   assert(downloadMap.get('resupplylocker-webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
+  assert(downloadMap.get('resupplylocker-tumblr')?.status === 'insecure', 'Tumblr relay was advertised as safe or ready after the observed account termination');
+  assert(/terminated/i.test(downloadMap.get('resupplylocker-tumblr')?.riskNote || ''), 'Tumblr relay omitted its platform-enforcement warning');
   assert(downloadMap.get('resupplylocker-counter-strike-sharp')?.status === 'developer', 'Unverified CounterStrikeSharp kit was advertised as ready');
   assert(downloadMap.get('resupplylocker-minecraft-fabric')?.contents.length === 1, 'Fabric package contains files from another loader');
   assert(downloadMap.get('resupplylocker-minecraft-forge')?.contents.length === 1, 'Forge package contains files from another loader');
