@@ -35,6 +35,9 @@ for (const target of embedTargets) {
     assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
     assert(source.includes("const APP_ORIGIN = 'https://illicit.up.railway.app'"), `${file} must pin the trusted app origin`);
     assert(source.includes(`<link rel="canonical" href="https://illicit.page/">`), `${file} must consolidate duplicate search indexing`);
+    assert(source.includes('#omerta-web-frame {'), `${file} must scope sizing to the OMERTA iframe`);
+    assert(!/^[ \t]*iframe\s*\{/m.test(source), `${file} must not resize host-injected iframes`);
+    assert(!/^[ \t]*noscript\s*\{/m.test(source), `${file} must not style host-injected fallbacks`);
   }
   const scripts = Array.from(source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), match => match[1]);
   assert(scripts.length === 1, `${file} must contain exactly one route-sync script`);
