@@ -12,10 +12,15 @@ const index = fs.readFileSync(indexPath, 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
 const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
+const embedLayerGuide = fs.readFileSync(path.join(root, 'support', 'EMBED-LAYERS.md'), 'utf8');
 const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
+const genericHttpReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'generic_http', 'README.md'), 'utf8');
 const integrationDownloads = fs.readFileSync(path.join(root, 'support', 'integration-downloads.js'), 'utf8');
+const phpEntrypoint = fs.readFileSync(path.join(root, 'index.php'), 'utf8');
 const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
+const continuedDevPath = path.join(root, 'support', 'continued-dev.sql');
+const continuedDevSql = fs.existsSync(continuedDevPath) ? fs.readFileSync(continuedDevPath, 'utf8') : '';
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
 const lines = server.split(/\r?\n/);
@@ -126,7 +131,6 @@ for (const [key, routeLines] of routeKeys) {
 
 const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey)\b/;
 const intentionallyPublicMutations = new Set([
-  'POST /api/ai-opinion',
   'POST /api/auth/register',
   'POST /api/auth/local',
   'POST /api/auth/2fa/verify',
@@ -435,15 +439,14 @@ for (const secretField of ['game_auth_code_cipher', 'current_share_code_cipher',
   }
 }
 
-const publicAuthBlock = sourceBlock('function publicAuthConfigSnapshot()', 'const AI_OPINION_SITE_SUMMARY');
+const publicAuthBlock = sourceBlock('function publicAuthConfigSnapshot()', 'const EXTERNAL_API_CONNECTION_CATALOG');
 if (!/ADULT_AUTH_PROVIDER_NAMES/.test(publicAuthBlock) || !/delete snapshot\.providers/.test(publicAuthBlock)) {
   fail('Public auth configuration must remove adult-only providers');
 }
-const authConfigRoute = sourceBlock("app.get('/api/auth/config'", "app.get('/api/ai-opinion/config'");
+const authConfigRoute = sourceBlock("app.get('/api/auth/config'", "app.get('/api/integrations/catalog'");
 if (!/publicAuthConfigSnapshot\(\)/.test(authConfigRoute)) fail('Public auth endpoint must use the SFW provider snapshot');
-const aiOpinionRoute = sourceBlock("app.post('/api/ai-opinion'", "app.post('/api/me/adult-session'");
-for (const marker of ['aiOpinionFailure(provider, error)', 'provider_billing_required', 'provider_request_rejected']) {
-  if (!server.includes(marker) && !aiOpinionRoute.includes(marker)) fail(`AI opinion diagnostics are missing: ${marker}`);
+for (const removedAiMarker of ['/api/ai-opinion', 'aiOpinionProviderLabel', 'What does AI think?', 'AI_OPINION_PROVIDER_CONFIG']) {
+  if (server.includes(removedAiMarker) || index.includes(removedAiMarker)) fail(`Removed metered AI-opinion surface returned: ${removedAiMarker}`);
 }
 const accountRoute = sourceBlock("app.get('/api/me'", "app.post('/api/me/refresh-b1'");
 if (!/requestHasAdultAccess/.test(accountRoute) || !/\.\.\.\(hasAdultAccess \?/.test(accountRoute)) {
@@ -1020,6 +1023,51 @@ const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'ag
 if (!ageModalCss.includes('z-index: 32000;')) {
   fail('Age assurance must stack above the settings modal');
 }
+const notificationLayerCss = contentBlock(
+  index,
+  '.directory-widget .tab-bar.notifications-open {',
+  '.notifications-section-title {',
+  'notification overlay CSS'
+);
+for (const marker of ['overflow: visible;', 'z-index: 28000;', '.directory-widget .tab-bar.notifications-open .hud-controls', 'z-index: 28001;']) {
+  if (!notificationLayerCss.includes(marker)) fail(`Notification overlay stacking is missing: ${marker}`);
+}
+const notificationToggleBlock = contentBlock(
+  index,
+  'function toggleNotificationsMenu(forceOpen = null)',
+  'function startInventoryTrade',
+  'notification overlay toggle'
+);
+for (const marker of [
+  "toggle.setAttribute('aria-expanded', String(open));",
+  "menu.closest('.tab-bar')?.classList.toggle('notifications-open', open);"
+]) {
+  if (!notificationToggleBlock.includes(marker)) fail(`Notification overlay state synchronization is missing: ${marker}`);
+}
+for (const marker of [
+  '$541.03 USD / year',
+  'Domains 25.50% · $137.95',
+  'Services 74.50% · $403.08',
+  'mmm.page Pro',
+  '$25.00 / month · $300.00 / year',
+  '$0.00 · included with mmm.page Pro',
+  'Railway Hobby',
+  "Kinguin.net KING's Pass"
+]) {
+  if (!index.includes(marker)) fail(`Annual project cost breakdown is missing: ${marker}`);
+}
+if (index.includes('prkr.fun')) fail('Retired prkr.fun domain returned to the project cost breakdown');
+for (const [name, sql] of [['bootstrap SQL', startupSql], ...(continuedDevSql ? [['continued-development SQL', continuedDevSql]] : [])]) {
+  for (const marker of [
+    "p.proname IN ('set_updated_at', 'rls_auto_enable')",
+    "SET search_path = pg_catalog",
+    "REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC",
+    "REVOKE EXECUTE ON FUNCTION %s FROM anon",
+    "REVOKE EXECUTE ON FUNCTION %s FROM authenticated"
+  ]) {
+    if (!sql.includes(marker)) fail(`Supabase function hardening is missing from ${name}: ${marker}`);
+  }
+}
 const settingsEnhancer = contentBlock(
   index,
   'function enhanceSettingsSections()',
@@ -1113,9 +1161,10 @@ for (const marker of [
 }
 for (const marker of [
   "app.get('/api/integrations/downloads'",
-  "'/downloads/ResupplyLocker-mmm-page.html'",
+  'const htmlIntegrationDownloadRoutes',
   "app.get('/downloads/:packageId.zip'",
   "app.get('/support/distribution'",
+  "app.get('/support/embed-layers'",
   'function createStoredZip(entries)',
   'createIntegrationDownloads(__dirname)',
   'ResupplyLocker/INSTALL.md'
@@ -1123,6 +1172,12 @@ for (const marker of [
   if (!server.includes(marker)) fail(`Public integration download contract is missing: ${marker}`);
 }
 for (const marker of [
+  "id: 'resupplylocker-mmm-page'",
+  "id: 'resupplylocker-neocities'",
+  "id: 'resupplylocker-tumblr'",
+  "id: 'resupplylocker-github-pages'",
+  "id: 'resupplylocker-cloudflare-pages'",
+  "id: 'resupplylocker-static-host'",
   "id: 'resupplylocker-webfishing-gdweave'",
   "id: 'resupplylocker-minecraft-fabric'",
   "id: 'resupplylocker-minecraft-forge'",
@@ -1139,6 +1194,51 @@ if (integrationDownloads.includes("id: 'minecraft-server-kit'") || integrationDo
 for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegrationDownloads', 'loadRepositoryLanguages', 'repositoryLanguageBar', 'download-card-icon', "downloads: 'downloads'"]) {
   if (!index.includes(marker)) fail(`Download directory UI is missing: ${marker}`);
 }
+for (const marker of [
+  'id="repositoryLanguageTitle">Languages:</strong>',
+  "{ name: 'PHP', percent: 0.1 }",
+  "PHP: '#4F5D95'",
+  'download-tab-icon',
+  'download-example',
+  'usageExample'
+]) {
+  if (!index.includes(marker)) fail(`Polished download directory UI is missing: ${marker}`);
+}
+for (const removedCopy of [
+  'Install Resupply Locker integrations',
+  'Each ResupplyLocker package contains one game and one runtime only.',
+  'Built across the stack',
+  'GitHub language spread'
+]) {
+  if (index.includes(removedCopy)) fail(`Removed download-directory copy returned: ${removedCopy}`);
+}
+for (const marker of [
+  "serviceFavicon('mmm.page')",
+  "serviceFavicon('papermc.io')",
+  "serviceFavicon('fabricmc.net')",
+  "serviceFavicon('minecraftforge.net')",
+  "serviceFavicon('minecraft.net')",
+  "usageLanguage: 'lua'",
+  "usageLanguage: 'javascript'",
+  'api:add_coins(',
+  'await api.add('
+]) {
+  if (!integrationDownloads.includes(marker)) fail(`Download icon or runnable adapter example is missing: ${marker}`);
+}
+for (const marker of ['PerformHttpRequest(', "require('./resupplylocker-api-client')", 'rewardVerifiedQuest']) {
+  if (!genericHttpReadme.includes(marker)) fail(`Generic HTTP guide usage example is missing: ${marker}`);
+}
+for (const marker of ['download.usageExample', 'usageLanguage: download.usageLanguage', "app.get(['/index.html', '/index.php']"]) {
+  if (!server.includes(marker)) fail(`Download package or PHP route support is missing: ${marker}`);
+}
+for (const marker of [
+  'OMERTA_PHP_TITLE_CONFIG',
+  "'direction' => 'right'",
+  "'domain' => 'illicit.page'",
+  'omerta_render_index'
+]) {
+  if (!phpEntrypoint.includes(marker)) fail(`PHP browser-title bootstrap is missing: ${marker}`);
+}
 if (index.includes('id="downloadsDirectoryLink"')) fail('Integration Downloads must live in the header, not the Navigation directory');
 for (const marker of [
   "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
@@ -1147,8 +1247,14 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Front-end API origin portability is missing: ${marker}`);
 }
-for (const marker of ['mmm.page', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
+for (const marker of ['mmm.page', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
   if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
+}
+for (const marker of ['EMBED_ALLOWED_ORIGINS', 'https://<site>.neocities.org', 'https://<blog>.tumblr.com', 'https://<owner>.github.io', 'https://<project>.pages.dev', 'Some browsers partition storage']) {
+  if (!embedLayerGuide.includes(marker)) fail(`Web embed setup guide is missing: ${marker}`);
+}
+for (const marker of ['EMBED_ALLOWED_ORIGINS', 'credentialed CORS origins', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages']) {
+  if (!readme.includes(marker)) fail(`README web embed setup is missing: ${marker}`);
 }
 if (/deletes? local save/i.test(integrationReadme)) fail('WEBFISHING integration docs still claim that native saves are deleted');
 for (const marker of [
@@ -1205,6 +1311,14 @@ if (index.includes('syncChatEmotesBtn') || index.includes('?refresh=true')) {
 if (!server.includes('await refreshSteamLoginData(accountId, user.providerUserId)')) {
   fail('Steam authentication no longer waits for the automatic emote/profile refresh');
 }
+for (const marker of [
+  "const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }]",
+  'const CHAT_EMOTE_LIMIT = 2500',
+  'jsonb_to_recordset($2::jsonb)',
+  'chat:emote-empty-refresh:'
+]) {
+  if (!server.includes(marker)) fail(`Large Steam Community emote inventory support is missing: ${marker}`);
+}
 if (index.includes('<span>Built-in</span>') || index.includes('Use SYNC to check your public Steam inventory.')) {
   fail('The chat emote picker still advertises a built-in/default emote collection');
 }
@@ -1228,6 +1342,25 @@ for (const marker of [
 ]) {
   const source = marker === "['steam', 'kick', 'twitch'].map" || marker === 'data-emote-provider=' ? index : server;
   if (!source.includes(marker)) fail(`Provider-owned chat emote contract is missing: ${marker}`);
+}
+for (const marker of [
+  "app.get('/api/chat/dm-contacts', requireUser",
+  "app.post('/api/chat/dm-threads', requireUser",
+  'CREATE TABLE IF NOT EXISTS chat_dm_threads'
+]) {
+  if (!server.includes(marker)) fail(`Persistent DM contact support is missing: ${marker}`);
+}
+if (!startupSql.includes('CREATE TABLE IF NOT EXISTS chat_dm_threads')) {
+  fail('Persistent DM contact schema is not mirrored in bootstrap SQL');
+}
+for (const marker of [
+  'id="communityChatDmContacts"',
+  'function loadCommunityChatDmContacts',
+  'data-chat-dm-contact=',
+  'chat-emote-provider-title',
+  'CHAT_EMOTE_PICKER_LIMIT = 2500'
+]) {
+  if (!index.includes(marker)) fail(`DM contact or provider-emote browser UI is missing: ${marker}`);
 }
 
 function walk(directory) {

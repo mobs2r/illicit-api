@@ -21,7 +21,7 @@ A unified cross-platform currency & economy system powering [illicit.page](https
 IllicitCoins are a persistent virtual currency earned and spent across every platform connected to the Illicit API. Players accumulate coins through web arcade games at [illicit.page](https://illicit.page), daily rewards, and in-game activity — then spend them in the shop, at the lottery, or carry them across into supported game integrations. One account, one wallet, everywhere.
 
 Deployment scope is intentionally simple:
-- **Front-end:** [mmm.page](https://mmm.page/) hosts a small Code Embed shell; Railway serves the full application document inside it
+- **Front-end:** Railway serves the full application document; mmm.page is the primary `illicit.page` shell, with optional one-file relays for other static/community hosts
 - **API middle-man:** this Railway Node app, centered on the existing `server.js`
 - **Back-end database:** Supabase Postgres
 
@@ -30,6 +30,8 @@ Do not paste the full 1 MB+ `index.html` document into mmm.page. Full document t
 The iframe shell forwards the published page's query string and hash to Railway and mirrors in-app route changes back into the outer URL. Naked route links such as `/?art`, `/?arcade`, `/?music`, `/?stats`, `/?shop`, and `/?loadout`, plus profile links such as `/?id=1`, therefore work on both the Railway document and the published illicit.page wrapper. Keep the shell's origin check when changing the Railway domain.
 
 The mmm.page Code Embed is a separately published wrapper: pushing this repository or redeploying Railway does not update it. Whenever [`support/mmm-page-embed.html`](support/mmm-page-embed.html) changes, replace the entire live Code Embed with that fragment and publish the mmm.page site. A static iframe containing only `?embed=mmm` will load the app, but it will silently discard `illicit.page` query routes such as `?art` and `?id=1`.
+
+Optional standalone layers for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, and generic HTTPS static hosts live beside the mmm.page fragment in `support/`. They use the same route contract while keeping project-site path prefixes intact. Follow [`support/EMBED-LAYERS.md`](support/EMBED-LAYERS.md) and add each exact published origin to `EMBED_ALLOWED_ORIGINS`; do not place public community-host origins in the credentialed `ALLOWED_ORIGINS` list.
 
 The deployed app exposes the current embed fragment and game integration packages at [`https://illicit.page/?downloads`](https://illicit.page/?downloads). Archives are assembled from the exact files deployed on Railway, so they cannot drift behind the source commit. Publishing destinations and install locations are documented in [`support/DISTRIBUTION.md`](support/DISTRIBUTION.md).
 
@@ -157,6 +159,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated exact CORS origins, including the precise Woolgather/mmm.page publication URL when used. Wildcard tenant access is intentionally not allowed |
+| `EMBED_ALLOWED_ORIGINS` | No | Comma-separated exact origins allowed to frame the app without becoming credentialed CORS origins; use this for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, and other public wrappers |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
 
 ### OAuth dashboard callback URLs
@@ -487,7 +490,7 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).
 7. Railway will redeploy on every push to the default branch.
 8. Run [`support/start-up.sql`](support/start-up.sql) against a new Supabase database once to initialize all tables.
-9. Run `npm run check` before deployment. It validates server and inline-script syntax, the mmm.page embed contract, route duplication, authentication declarations, dependency use, the read-only WEBFISHING public endpoint, and server/browser shop-catalog consistency.
+9. Run `npm run check` before deployment. It validates server and inline-script syntax, every web-embed contract, route duplication, authentication declarations, dependency use, the read-only WEBFISHING public endpoint, and server/browser shop-catalog consistency.
 10. With a PostgreSQL connection string loaded, run `npm run check:postgres`. It executes four parameter-reuse query shapes against temporary tables inside a rolled-back transaction, so it verifies PostgreSQL parsing without touching application rows.
 
 Railway does not create secret variables from code. Add provider secrets in the Railway dashboard:

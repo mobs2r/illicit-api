@@ -218,6 +218,16 @@ ALTER TABLE chat_messages
   ADD COLUMN IF NOT EXISTS edited_at timestamptz,
   ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 
+CREATE TABLE IF NOT EXISTS chat_dm_threads (
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  contact_account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  opened_at timestamptz NOT NULL DEFAULT now(),
+  last_opened_at timestamptz,
+  last_message_at timestamptz,
+  PRIMARY KEY (account_id, contact_account_id),
+  CHECK (account_id <> contact_account_id)
+);
+
 CREATE TABLE IF NOT EXISTS chat_reactions (
   message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -265,6 +275,12 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_channel_created
 CREATE INDEX IF NOT EXISTS idx_chat_messages_dm_created
   ON chat_messages(steam_id, recipient_steam_id, created_at DESC)
   WHERE recipient_steam_id IS NOT NULL AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_chat_dm_threads_account_recent
+  ON chat_dm_threads(account_id, last_opened_at DESC, last_message_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chat_dm_threads_contact
+  ON chat_dm_threads(contact_account_id);
 
 CREATE INDEX IF NOT EXISTS idx_chat_reactions_message
   ON chat_reactions(message_id, created_at DESC);
@@ -1795,5 +1811,38 @@ SET avatar_loadout = '{}'::jsonb,
     metadata = metadata || '{"items_temporarily_withdrawn":true}'::jsonb,
     last_synced_at = NOW()
 WHERE avatar_loadout <> '{}'::jsonb;
+
+-- Harden optional database helpers that may already exist on an upgraded
+-- Supabase project. The RLS event-trigger helper remains usable internally,
+-- but browser-facing roles cannot invoke its SECURITY DEFINER function.
+DO $security_advisor$
+DECLARE
+  target record;
+BEGIN
+  FOR target IN
+    SELECT p.proname,
+           format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) AS signature
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('set_updated_at', 'rls_auto_enable')
+      AND p.prokind = 'f'
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET search_path = pg_catalog', target.signature);
+
+    IF target.proname = 'rls_auto_enable' THEN
+      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', target.signature);
+
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM anon', target.signature);
+      END IF;
+
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM authenticated', target.signature);
+      END IF;
+    END IF;
+  END LOOP;
+END
+$security_advisor$;
 
 COMMIT;

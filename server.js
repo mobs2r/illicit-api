@@ -291,21 +291,11 @@ const {
   PRIVY_APP_SECRET,
   PRIVY_CLIENT_ID,
   PRIVY_CLIENT_SECRET,
-  OPENAI_API_KEY,
-  OPENAI_MODEL,
-  ANTHROPIC_API_KEY,
-  ANTHROPIC_MODEL,
-  DEEPSEEK_API_KEY,
-  DEEPSEEK_MODEL,
-  XAI_API_KEY,
-  XAI_MODEL,
-  GROK_API_KEY,
-  GROK_MODEL,
-  AI_OPINION_DEFAULT_PROVIDER,
   API_BASE_URL,
   PUBLIC_API_URL,
   RAILWAY_PUBLIC_DOMAIN,
   ALLOWED_ORIGINS = '',
+  EMBED_ALLOWED_ORIGINS = '',
   FRONTEND_URL = 'https://illicit.page',
   API_SECRET,
   SESSION_SECRET,
@@ -417,11 +407,6 @@ const DROPBOX_CLIENT_ID = String(process.env.DROPBOX_CLIENT_ID || '').trim();
 const DROPBOX_CLIENT_SECRET = String(process.env.DROPBOX_CLIENT_SECRET || '').trim();
 const ETSY_CLIENT_ID = String(process.env.ETSY_CLIENT_ID || process.env.ETSY_KEYSTRING || '').trim();
 const ETSY_CLIENT_SECRET = String(process.env.ETSY_CLIENT_SECRET || process.env.ETSY_SHARED_SECRET || '').trim();
-const OPENAI_OPINION_MODEL = OPENAI_MODEL || 'gpt-5-mini';
-const ANTHROPIC_OPINION_MODEL = ANTHROPIC_MODEL || 'claude-sonnet-5';
-const DEEPSEEK_OPINION_MODEL = DEEPSEEK_MODEL || 'deepseek-v4-flash';
-const XAI_OPINION_API_KEY = XAI_API_KEY || GROK_API_KEY || '';
-const XAI_OPINION_MODEL = XAI_MODEL || GROK_MODEL || 'grok-4.5';
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 const DIDIT_AGE_API_KEY = String(process.env.DIDIT_AGE_API_KEY || process.env.DIDIT_API_KEY || '').trim();
 const DIDIT_AGE_WORKFLOW_ID = String(process.env.DIDIT_AGE_WORKFLOW_ID || '').trim();
@@ -568,7 +553,7 @@ const ADULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_LINK_TICKET_TTL_MS = 2 * 60 * 1000;
 const authLinkTickets = new Map();
 const RESERVED_ROUTE_SLUGS = new Set([
-  'api', 'auth', 'support', 'index', 'index.html', 'manifest', 'manifest.webmanifest',
+  'api', 'auth', 'support', 'index', 'index.html', 'index.php', 'manifest', 'manifest.webmanifest',
   'nav', 'navigation', 'arcade', 'games', 'stats', 'profiles', 'profile', 'id', 'u',
   'shop', 'market', 'loadout', 'inventory', 'wiki', 'auction', 'art', 'donate',
   'donations', 'faq', 'info', 'settings', 'admin', 'public'
@@ -595,6 +580,23 @@ const allowedOrigins = new Set([
   FRONTEND_URL,
   ...ALLOWED_ORIGINS.split(',')
 ].map(normalizeHttpOrigin).filter(Boolean));
+
+// These origins may display the public application in an iframe, but they do
+// not become credentialed CORS origins. Keep the environment values exact so
+// one operator's page does not implicitly trust every tenant on that host.
+const embedFrameAncestors = Array.from(new Set([
+  "'self'",
+  'https://illicit.page',
+  'https://www.illicit.page',
+  'https://resupply.locker',
+  'https://www.resupply.locker',
+  'https://mmm.page',
+  'https://*.mmm.page',
+  // Tumblr's theme editor previews the custom blog from the platform origin.
+  // The public <blog>.tumblr.com origin remains an exact environment value.
+  'https://www.tumblr.com',
+  ...EMBED_ALLOWED_ORIGINS.split(',').map(normalizeHttpOrigin).filter(Boolean)
+]));
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
@@ -678,7 +680,7 @@ app.use((req, res, next) => {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'self' https://illicit.page https://www.illicit.page https://resupply.locker https://www.resupply.locker https://mmm.page https://*.mmm.page"
+    `frame-ancestors ${embedFrameAncestors.join(' ')}`
   ].join('; '));
   if (process.env.NODE_ENV === 'production' || API_ORIGIN.startsWith('https://')) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -1015,6 +1017,8 @@ const ACCOUNT_ID_COLUMNS = [
   ['player_emotes', 'steam_id'],
   ['chat_messages', 'steam_id'],
   ['chat_messages', 'recipient_steam_id'],
+  ['chat_dm_threads', 'account_id'],
+  ['chat_dm_threads', 'contact_account_id'],
   ['chat_reactions', 'steam_id'],
   ['chat_moderators', 'steam_id'],
   ['chat_moderators', 'granted_by'],
@@ -1227,6 +1231,15 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS moderated_at timestamptz,
       ADD COLUMN IF NOT EXISTS edited_at timestamptz,
       ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+    CREATE TABLE IF NOT EXISTS chat_dm_threads (
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      contact_account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      opened_at timestamptz NOT NULL DEFAULT now(),
+      last_opened_at timestamptz,
+      last_message_at timestamptz,
+      PRIMARY KEY (account_id, contact_account_id),
+      CHECK (account_id <> contact_account_id)
+    );
     CREATE TABLE IF NOT EXISTS chat_reactions (
       message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
       steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -2050,6 +2063,15 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS moderated_at timestamptz,
         ADD COLUMN IF NOT EXISTS edited_at timestamptz,
         ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      CREATE TABLE IF NOT EXISTS chat_dm_threads (
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        contact_account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        opened_at timestamptz NOT NULL DEFAULT now(),
+        last_opened_at timestamptz,
+        last_message_at timestamptz,
+        PRIMARY KEY (account_id, contact_account_id),
+        CHECK (account_id <> contact_account_id)
+      );
       CREATE TABLE IF NOT EXISTS chat_reactions (
         message_id bigint NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -2439,6 +2461,8 @@ async function ensureArcadeEconomyTables() {
     CREATE INDEX IF NOT EXISTS idx_chat_messages_created ON chat_messages(created_at DESC) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_chat_messages_channel_created ON chat_messages(channel, created_at DESC) WHERE recipient_steam_id IS NULL AND deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_chat_messages_dm_created ON chat_messages(steam_id, recipient_steam_id, created_at DESC) WHERE recipient_steam_id IS NOT NULL AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_chat_dm_threads_account_recent ON chat_dm_threads(account_id, last_opened_at DESC, last_message_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_dm_threads_contact ON chat_dm_threads(contact_account_id);
     CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_bans_expires ON chat_bans(expires_at);
     CREATE INDEX IF NOT EXISTS idx_chat_blocked_terms_enabled ON chat_blocked_terms(enabled);
@@ -4116,216 +4140,6 @@ async function verifyOpenWeatherLocation(location) {
   };
 }
 
-const AI_OPINION_SITE_SUMMARY = [
-  'Omerta Chat is the illicit.page front-end where users can chat, trade, earn coins and items, play Arcade games, use profiles, and connect account providers.',
-  'Illicit API is the Railway-hosted Node/Express API and Supabase/Postgres data layer that keeps accounts, sessions, inventory, economy records, chat, moderation, and linked-provider data synchronized.',
-  'Resupply Locker is the third-party game integration suite that mirrors selected Illicit API account, economy, rank, and stats data into game servers under each server or game mode rules.',
-  'The project is experimental, community-run, early access, and intended to become open-source later as unbranded boilerplate for other operators.'
-].join(' ');
-
-const AI_OPINION_PROVIDER_CONFIG = {
-  openai: {
-    id: 'openai',
-    label: 'ChatGPT',
-    vendor: 'OpenAI',
-    apiKey: OPENAI_API_KEY || '',
-    model: OPENAI_OPINION_MODEL,
-    kind: 'responses',
-    endpoint: 'https://api.openai.com/v1/responses',
-    missing: ['OPENAI_API_KEY']
-  },
-  anthropic: {
-    id: 'anthropic',
-    label: 'Claude',
-    vendor: 'Anthropic',
-    apiKey: ANTHROPIC_API_KEY || '',
-    model: ANTHROPIC_OPINION_MODEL,
-    kind: 'anthropic-messages',
-    endpoint: 'https://api.anthropic.com/v1/messages',
-    missing: ['ANTHROPIC_API_KEY']
-  },
-  deepseek: {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    vendor: 'DeepSeek',
-    apiKey: DEEPSEEK_API_KEY || '',
-    model: DEEPSEEK_OPINION_MODEL,
-    kind: 'chat-completions',
-    endpoint: 'https://api.deepseek.com/chat/completions',
-    missing: ['DEEPSEEK_API_KEY']
-  },
-  xai: {
-    id: 'xai',
-    label: 'Grok',
-    vendor: 'xAI',
-    apiKey: XAI_OPINION_API_KEY,
-    model: XAI_OPINION_MODEL,
-    kind: 'responses',
-    endpoint: 'https://api.x.ai/v1/responses',
-    missing: ['XAI_API_KEY or GROK_API_KEY']
-  }
-};
-
-function publicAiOpinionProviders() {
-  return Object.values(AI_OPINION_PROVIDER_CONFIG).map(provider => ({
-    id: provider.id,
-    label: provider.label,
-    vendor: provider.vendor,
-    model: provider.model,
-    enabled: Boolean(provider.apiKey),
-    missing: provider.apiKey ? [] : provider.missing
-  }));
-}
-
-function defaultAiOpinionProviderId() {
-  const requested = String(AI_OPINION_DEFAULT_PROVIDER || '').toLowerCase();
-  if (AI_OPINION_PROVIDER_CONFIG[requested]?.apiKey) return requested;
-  return publicAiOpinionProviders().find(provider => provider.enabled)?.id || 'openai';
-}
-
-function aiOpinionSystemPrompt(label) {
-  return [
-    `You are ${label}, responding for a legal and disclaimer page.`,
-    'Give a concise outside opinion of the website from the provided project summary only.',
-    'Do not claim you browsed the live website, do not imply official endorsement, and do not provide legal advice.',
-    'Use plain English, 2 to 4 short paragraphs, and mention both the appeal and the practical risks users should understand.'
-  ].join(' ');
-}
-
-function aiOpinionUserPrompt(label) {
-  return [
-    `What does ${label} think of Omerta Chat (illicit.page)?`,
-    '',
-    `Project summary: ${AI_OPINION_SITE_SUMMARY}`
-  ].join('\n');
-}
-
-function extractResponsesText(data) {
-  if (typeof data?.output_text === 'string' && data.output_text.trim()) return data.output_text.trim();
-  const chunks = [];
-  for (const item of data?.output || []) {
-    for (const content of item?.content || []) {
-      if (typeof content?.text === 'string') chunks.push(content.text);
-      if (typeof content?.output_text === 'string') chunks.push(content.output_text);
-    }
-  }
-  return chunks.join('\n').trim();
-}
-
-function extractAnthropicText(data) {
-  return (data?.content || [])
-    .map(part => typeof part?.text === 'string' ? part.text : '')
-    .filter(Boolean)
-    .join('\n')
-    .trim();
-}
-
-function extractChatCompletionText(data) {
-  const message = data?.choices?.[0]?.message;
-  if (typeof message?.content === 'string') return message.content.trim();
-  if (Array.isArray(message?.content)) {
-    return message.content.map(part => part?.text || part?.content || '').join('\n').trim();
-  }
-  return String(data?.choices?.[0]?.text || '').trim();
-}
-
-function aiOpinionFailure(provider, error) {
-  const status = Number(error?.status) || 0;
-  let upstreamType = '';
-  let upstreamMessage = '';
-  try {
-    const body = JSON.parse(String(error?.body || '{}'));
-    upstreamType = String(body?.error?.type || body?.type || body?.error?.code || body?.code || '').toLowerCase();
-    upstreamMessage = String(body?.error?.message || body?.message || body?.error_description || '').toLowerCase();
-  } catch (parseErr) {
-    upstreamMessage = String(error?.body || '').toLowerCase();
-  }
-  const billingProblem = status === 402 || /billing|credit|balance|payment/.test(`${upstreamType} ${upstreamMessage}`);
-  if (billingProblem) {
-    return { status: 402, code: 'provider_billing_required', error: `${provider.label} is connected, but its API account needs billing or credits.` };
-  }
-  if (status === 401) return { status: 502, code: 'provider_key_rejected', error: `${provider.label} rejected its API key. Replace the key in Railway.` };
-  if (status === 403) return { status: 502, code: 'provider_permission_denied', error: `${provider.label} accepted the key but it lacks access to the configured model.` };
-  if (status === 404 || /model.*(?:not found|unknown|invalid)/.test(upstreamMessage)) {
-    return { status: 502, code: 'provider_model_unavailable', error: `${provider.label} cannot access the configured model (${provider.model}).` };
-  }
-  if (status === 429) return { status: 429, code: 'provider_rate_limited', error: `${provider.label} is rate-limited right now. Try again shortly.` };
-  if (status === 400) {
-    return { status: 502, code: 'provider_request_rejected', error: `${provider.label} rejected the configured request. Check ${provider.id === 'anthropic' ? 'ANTHROPIC_MODEL' : `${provider.id.toUpperCase()}_MODEL`} and model access.` };
-  }
-  return { status: 502, code: 'provider_unavailable', error: `${provider.label} could not answer right now.` };
-}
-
-async function callResponsesOpinion(provider) {
-  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${provider.apiKey}`
-    },
-    body: JSON.stringify({
-      model: provider.model,
-      input: [
-        { role: 'system', content: aiOpinionSystemPrompt(provider.label) },
-        { role: 'user', content: aiOpinionUserPrompt(provider.label) }
-      ],
-      max_output_tokens: 650,
-      store: false
-    })
-  }, 30000);
-  return extractResponsesText(data);
-}
-
-async function callAnthropicOpinion(provider) {
-  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'anthropic-version': '2023-06-01',
-      'x-api-key': provider.apiKey
-    },
-    body: JSON.stringify({
-      model: provider.model,
-      max_tokens: 650,
-      system: aiOpinionSystemPrompt(provider.label),
-      messages: [{ role: 'user', content: aiOpinionUserPrompt(provider.label) }]
-    })
-  }, 30000);
-  return extractAnthropicText(data);
-}
-
-async function callChatCompletionsOpinion(provider) {
-  const data = await fetchJsonRequestWithTimeout(provider.endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${provider.apiKey}`
-    },
-    body: JSON.stringify({
-      model: provider.model,
-      messages: [
-        { role: 'system', content: aiOpinionSystemPrompt(provider.label) },
-        { role: 'user', content: aiOpinionUserPrompt(provider.label) }
-      ],
-      max_tokens: 650,
-      thinking: { type: 'disabled' },
-      stream: false
-    })
-  }, 30000);
-  return extractChatCompletionText(data);
-}
-
-async function generateAiOpinion(provider) {
-  const text = provider.kind === 'anthropic-messages'
-    ? await callAnthropicOpinion(provider)
-    : provider.kind === 'chat-completions'
-      ? await callChatCompletionsOpinion(provider)
-      : await callResponsesOpinion(provider);
-  const clean = String(text || '').trim().slice(0, 5000);
-  if (!clean) throw new Error(`${provider.label} returned an empty response`);
-  return clean;
-}
-
 function cleanAccountId(provider, providerUserId) {
   const safeProvider = String(provider || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const safeId = String(providerUserId || '').replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 160);
@@ -5033,7 +4847,10 @@ const LOCKED_LAUNCH_GAMES = {
 const publicCache = new Map();
 const CHAT_MAX_BODY_LENGTH = 300;
 const CHAT_HISTORY_LIMIT = 80;
-const CHAT_EMOTE_LIMIT = 500;
+// Large Steam Community inventories routinely contain more than 1,000 owned
+// emoticons. Keep the whole entitlement set available to chat instead of
+// silently truncating it to the first alphabetical 500 entries.
+const CHAT_EMOTE_LIMIT = 2500;
 const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
 const CHAT_CHANNELS = new Set(['general', 'trade', 'nsfw']);
 const CHAT_NSFW_CHANNEL = 'nsfw';
@@ -6362,7 +6179,7 @@ function steamEconomyImageUrl(iconUrl) {
 
 function steamEmoteFallbackUrl(emoteName) {
   const clean = normalizeEmoteName(emoteName);
-  return clean ? `https://community.steamstatic.com/economy/emoticon/:${clean}:` : '';
+  return clean ? `https://community.cloudflare.steamstatic.com/economy/emoticon/${encodeURIComponent(clean)}` : '';
 }
 
 function steamEmoteIconUrl(desc, emoteName) {
@@ -6442,7 +6259,9 @@ function publicSteamEmotePayload(row = {}) {
     name,
     code: String(row.code || (name === 'b1' ? ':B1:' : `:${name}:`)).slice(0, 80),
     count,
-    iconUrl: steamEconomyImageUrl(row.icon_url || row.iconUrl) || (name === 'b1' ? B1_EMOTE_ICON_URL : steamEmoteFallbackUrl(name)),
+    iconUrl: name === 'b1'
+      ? B1_EMOTE_ICON_URL
+      : steamEconomyImageUrl(row.icon_url || row.iconUrl) || steamEmoteFallbackUrl(name),
     marketHashName: String(row.market_hash_name || row.marketHashName || '').slice(0, 160),
     displayName: String(row.displayName || row.market_hash_name || row.marketHashName || row.code || `:${name}:`).slice(0, 160),
     default: false,
@@ -7118,11 +6937,23 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
         [steamInventoryId, JSON.stringify(Object.fromEntries(countMap))]
       );
       await client.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
-      for (const [emoteName, emote] of detailedEmotes.entries()) {
+      const emoteRows = Array.from(detailedEmotes.entries()).map(([emoteName, emote]) => ({
+        emote_name: emoteName,
+        item_count: Math.max(0, parseInt(emote.count, 10) || 0),
+        icon_url: String(emote.icon_url || ''),
+        market_hash_name: String(emote.market_hash_name || '')
+      }));
+      if (emoteRows.length) {
         await client.query(
           `INSERT INTO player_emotes (steam_id, emote_name, count, icon_url, market_hash_name, updated_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())`,
-          [accountId, emoteName, emote.count, emote.icon_url || '', emote.market_hash_name || '']
+           SELECT $1, incoming.emote_name, incoming.item_count, incoming.icon_url, incoming.market_hash_name, NOW()
+           FROM jsonb_to_recordset($2::jsonb) AS incoming(
+             emote_name text,
+             item_count integer,
+             icon_url text,
+             market_hash_name text
+           )`,
+          [accountId, JSON.stringify(emoteRows)]
         );
       }
       await client.query('COMMIT');
@@ -9367,6 +9198,26 @@ async function resolveChatEmotesForBody(accountId, body, client = pool) {
   return usedEmotes;
 }
 
+async function touchChatDmThread(accountId, contactAccountId, client = pool, options = {}) {
+  if (!isValidPlayerId(accountId) || !isValidPlayerId(contactAccountId) || accountId === contactAccountId) return;
+  const opened = options.opened !== false;
+  const messaged = options.messaged === true;
+  await client.query(
+    `INSERT INTO chat_dm_threads
+       (account_id, contact_account_id, opened_at, last_opened_at, last_message_at)
+     VALUES ($1, $2, NOW(), CASE WHEN $3::boolean THEN NOW() END, CASE WHEN $4::boolean THEN NOW() END)
+     ON CONFLICT (account_id, contact_account_id) DO UPDATE SET
+       last_opened_at = CASE WHEN $3::boolean THEN NOW() ELSE chat_dm_threads.last_opened_at END,
+       last_message_at = CASE WHEN $4::boolean THEN NOW() ELSE chat_dm_threads.last_message_at END`,
+    [accountId, contactAccountId, opened, messaged]
+  );
+}
+
+async function rememberChatDmMessage(senderAccountId, recipientAccountId, client = pool) {
+  await touchChatDmThread(senderAccountId, recipientAccountId, client, { opened: true, messaged: true });
+  await touchChatDmThread(recipientAccountId, senderAccountId, client, { opened: false, messaged: true });
+}
+
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
   const thread = chatThreadFromInput(options, accountId);
   await ensureChatCanPost(accountId, client);
@@ -9394,6 +9245,11 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
       moderation.moderationReason
     ]
   );
+  if (thread.isDm) {
+    await rememberChatDmMessage(accountId, thread.recipientSteamId, client).catch(err => {
+      console.error(`DM thread update failed for ${accountId}:`, err.message || err);
+    });
+  }
   return loadSingleChatMessage(result.rows[0].id, accountId, client);
 }
 
@@ -11608,41 +11464,6 @@ app.delete('/api/me/api-connections/:provider', requireUser, async (req, res) =>
   } catch (err) {
     console.error(`${provider} API connection removal failed:`, err.message);
     res.status(500).json({ error: 'Could not remove API connection' });
-  }
-});
-
-app.get('/api/ai-opinion/config', (req, res) => {
-  setNoStore(res);
-  res.json({
-    providers: publicAiOpinionProviders(),
-    defaultProvider: defaultAiOpinionProviderId()
-  });
-});
-
-app.post('/api/ai-opinion', async (req, res) => {
-  setNoStore(res);
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  if (!rateLimit(`ai-opinion:${ip}`, 10 * 60 * 1000, 4)) {
-    return res.status(429).json({ error: 'AI opinion requests are cooling down. Try again shortly.' });
-  }
-  const providerId = String(req.body?.provider || defaultAiOpinionProviderId()).toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  const provider = AI_OPINION_PROVIDER_CONFIG[providerId];
-  if (!provider) return res.status(400).json({ error: 'Unknown AI provider' });
-  if (!provider.apiKey) return res.status(503).json({ error: `${provider.label} is not configured yet` });
-  try {
-    const opinion = await generateAiOpinion(provider);
-    res.json({
-      provider: provider.id,
-      label: provider.label,
-      vendor: provider.vendor,
-      model: provider.model,
-      opinion,
-      generatedAt: new Date().toISOString()
-    });
-  } catch (error) {
-    console.error(`AI opinion failed for ${provider.id}:`, error.message, error.body || '');
-    const failure = aiOpinionFailure(provider, error);
-    res.status(failure.status).json(failure);
   }
 });
 
@@ -16112,7 +15933,7 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
-    const [available, syncResult] = await Promise.all([
+    let [available, syncResult] = await Promise.all([
       loadAvailableChatEmotes(req.steamId),
       pool.query(
         `SELECT b1_sync_status, b1_last_synced
@@ -16122,8 +15943,24 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
         [req.steamId]
       )
     ]);
-    const syncStatus = syncResult.rows[0]?.b1_sync_status || 'pending';
-    const lastSyncedAt = syncResult.rows[0]?.b1_last_synced || null;
+    let syncStatus = syncResult.rows[0]?.b1_sync_status || 'pending';
+    let lastSyncedAt = syncResult.rows[0]?.b1_last_synced || null;
+    const missingSteamInventory = available.steamLinked && available.steamOwnedCount === 0;
+    if (missingSteamInventory && rateLimit(`chat:emote-empty-refresh:${req.steamId}`, 10 * 60 * 1000, 1)) {
+      await refreshAllEmotes(req.steamId, available.steamInventoryId);
+      [available, syncResult] = await Promise.all([
+        loadAvailableChatEmotes(req.steamId),
+        pool.query(
+          `SELECT b1_sync_status, b1_last_synced
+           FROM players
+           WHERE steam_id = $1
+           LIMIT 1`,
+          [req.steamId]
+        )
+      ]);
+      syncStatus = syncResult.rows[0]?.b1_sync_status || 'pending';
+      lastSyncedAt = syncResult.rows[0]?.b1_last_synced || null;
+    }
     const steamSyncError = available.steamLinked && syncStatus === 'error'
       ? 'Steam inventory refresh failed. Make the Steam inventory public, then sign out and back in with Steam.'
       : '';
@@ -16190,6 +16027,130 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message || 'User lookup failed' });
+  }
+});
+
+app.get('/api/chat/dm-contacts', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `WITH contact_sources AS (
+         SELECT t.contact_account_id AS steam_id,
+                t.opened_at,
+                t.last_opened_at,
+                t.last_message_at,
+                true AS has_history,
+                false AS is_friend,
+                false AS is_following
+         FROM chat_dm_threads t
+         WHERE t.account_id = $1
+         UNION ALL
+         SELECT CASE WHEN cm.steam_id = $1 THEN cm.recipient_steam_id ELSE cm.steam_id END AS steam_id,
+                MIN(cm.created_at) AS opened_at,
+                NULL::timestamptz AS last_opened_at,
+                MAX(cm.created_at) AS last_message_at,
+                true AS has_history,
+                false AS is_friend,
+                false AS is_following
+         FROM chat_messages cm
+         WHERE cm.recipient_steam_id IS NOT NULL
+           AND (cm.steam_id = $1 OR cm.recipient_steam_id = $1)
+         GROUP BY CASE WHEN cm.steam_id = $1 THEN cm.recipient_steam_id ELSE cm.steam_id END
+         UNION ALL
+         SELECT f.friend_steam_id, f.created_at, f.updated_at, NULL::timestamptz,
+                false, true, false
+         FROM friends f
+         WHERE f.steam_id = $1 AND f.status = 'accepted'
+         UNION ALL
+         SELECT f.steam_id, f.created_at, f.updated_at, NULL::timestamptz,
+                false, true, false
+         FROM friends f
+         WHERE f.friend_steam_id = $1 AND f.status = 'accepted'
+         UNION ALL
+         SELECT tf.followed_steam_id, tf.created_at, tf.created_at, NULL::timestamptz,
+                false, false, true
+         FROM trade_follows tf
+         WHERE tf.follower_steam_id = $1
+       ), contacts AS (
+         SELECT steam_id,
+                MIN(opened_at) AS opened_at,
+                MAX(last_opened_at) AS last_opened_at,
+                MAX(last_message_at) AS last_message_at,
+                BOOL_OR(has_history) AS has_history,
+                BOOL_OR(is_friend) AS is_friend,
+                BOOL_OR(is_following) AS is_following
+         FROM contact_sources
+         WHERE steam_id IS NOT NULL AND steam_id <> $1
+         GROUP BY steam_id
+       )
+       SELECT c.steam_id, p.username, p.login_username, p.vanity_slug, p.avatar, p.uid,
+              c.opened_at, c.last_opened_at, c.last_message_at,
+              c.has_history, c.is_friend, c.is_following
+       FROM contacts c
+       JOIN players p ON p.steam_id = c.steam_id
+       WHERE p.deleted_at IS NULL
+       ORDER BY GREATEST(
+                  COALESCE(c.last_message_at, '-infinity'::timestamptz),
+                  COALESCE(c.last_opened_at, '-infinity'::timestamptz),
+                  COALESCE(c.opened_at, '-infinity'::timestamptz)
+                ) DESC,
+                p.username ASC
+       LIMIT 160`,
+      [req.steamId]
+    );
+    res.json({
+      contacts: result.rows.map(row => ({
+        steamId: row.steam_id,
+        username: row.username || row.login_username || 'Steam User',
+        profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
+        avatar: row.avatar || null,
+        uid: row.uid || null,
+        hasHistory: row.has_history === true,
+        isFriend: row.is_friend === true,
+        isFollowing: row.is_following === true,
+        openedAt: row.opened_at || null,
+        lastOpenedAt: row.last_opened_at || null,
+        lastMessageAt: row.last_message_at || null
+      }))
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'DM contact load failed');
+    res.status(500).json({ error: 'Could not load DM contacts' });
+  }
+});
+
+app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`chat:dm-open:${req.steamId}`, 60 * 1000, 60)) return res.status(429).json({ error: 'Too many DM changes' });
+  const contactAccountId = String(req.body?.contactAccountId || req.body?.steamId || '').trim();
+  if (!isValidPlayerId(contactAccountId) || contactAccountId === req.steamId) return res.status(400).json({ error: 'Choose another user' });
+  try {
+    await ensureAuthSchemaReady();
+    const player = await pool.query(
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid
+       FROM players
+       WHERE steam_id = $1 AND deleted_at IS NULL
+       LIMIT 1`,
+      [contactAccountId]
+    );
+    if (!player.rows.length) return res.status(404).json({ error: 'User not found' });
+    await touchChatDmThread(req.steamId, contactAccountId, pool, { opened: true });
+    const row = player.rows[0];
+    res.json({
+      success: true,
+      user: {
+        steamId: row.steam_id,
+        username: row.username || row.login_username || 'Steam User',
+        profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
+        avatar: row.avatar || null,
+        uid: row.uid || null
+      }
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'DM thread open failed');
+    res.status(500).json({ error: 'Could not save DM thread' });
   }
 });
 
@@ -22701,7 +22662,10 @@ function integrationInstallReadme(download) {
   const security = download.requiresServerSecret
     ? 'This is a trusted server-side kit. Never place API_SECRET in a browser, client mod, public resource, screenshot, or source commit.'
     : 'This public client package does not contain API_SECRET or any Railway/OAuth secret.';
-  return `# ${download.title}\n\n${download.summary}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}\n\n## Security\n\n${security}\n\n## Current status\n\n${download.status === 'ready' ? 'Packaged for direct installation.' : 'Starter integration: validate it on a private test server before public use.'}\n`;
+  const usage = download.usageExample
+    ? `\n\n## Usage example\n\n\`\`\`${download.usageLanguage || 'text'}\n${download.usageExample}\n\`\`\``
+    : '';
+  return `# ${download.title}\n\n${download.summary}\n\n## Install destination\n\n${download.installTarget}\n\n## Install\n\n${steps}${usage}\n\n## Security\n\n${security}\n\n## Current status\n\n${download.status === 'ready' ? 'Packaged for direct installation.' : 'Starter integration: validate it on a private test server before public use.'}\n`;
 }
 
 function publicIntegrationDownload(download) {
@@ -22717,9 +22681,12 @@ function publicIntegrationDownload(download) {
     format: download.format,
     iconUrl: download.iconUrl,
     iconLabel: download.iconLabel,
+    iconFit: download.iconFit === 'contain' ? 'contain' : 'cover',
     downloadFileName: download.downloadFileName,
     installTarget: download.installTarget,
     steps: download.steps,
+    usageLanguage: download.usageLanguage || null,
+    usageExample: download.usageExample || null,
     requiresServerSecret: download.requiresServerSecret,
     downloadUrl,
     guideUrl: download.guideUrl,
@@ -22736,8 +22703,15 @@ app.get('/api/integrations/downloads', (req, res) => {
   });
 });
 
-app.get(['/downloads/ResupplyLocker-mmm-page.html', '/downloads/illicit-mmm-page-embed.html'], (req, res) => {
-  const download = publicIntegrationDownloads.find(entry => entry.id === 'resupplylocker-mmm-page');
+const htmlIntegrationDownloadRoutes = publicIntegrationDownloads
+  .filter(entry => entry.format === 'html' && entry.directFile)
+  .map(entry => `/downloads/${entry.downloadFileName}`);
+
+app.get([...htmlIntegrationDownloadRoutes, '/downloads/illicit-mmm-page-embed.html'], (req, res) => {
+  const requestedFile = req.path === '/downloads/illicit-mmm-page-embed.html'
+    ? 'ResupplyLocker-mmm-page.html'
+    : path.basename(req.path);
+  const download = publicIntegrationDownloads.find(entry => entry.format === 'html' && entry.downloadFileName === requestedFile);
   if (!download || !fs.existsSync(download.directFile)) return res.status(404).json({ error: 'Download not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
@@ -22773,6 +22747,14 @@ app.get('/downloads/:packageId.zip', (req, res) => {
 app.get('/support/distribution', (req, res) => {
   const guidePath = path.join(__dirname, 'support', 'DISTRIBUTION.md');
   if (!fs.existsSync(guidePath)) return res.status(404).json({ error: 'Distribution guide not found' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('text/markdown; charset=utf-8');
+  return res.sendFile(guidePath);
+});
+
+app.get('/support/embed-layers', (req, res) => {
+  const guidePath = path.join(__dirname, 'support', 'EMBED-LAYERS.md');
+  if (!fs.existsSync(guidePath)) return res.status(404).json({ error: 'Embed-layer guide not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('text/markdown; charset=utf-8');
   return res.sendFile(guidePath);
@@ -22839,7 +22821,7 @@ app.get('/', (req, res) => {
   return sendWidgetHtml(res);
 });
 
-app.get('/index.html', (req, res) => {
+app.get(['/index.html', '/index.php'], (req, res) => {
   return sendWidgetHtml(res);
 });
 

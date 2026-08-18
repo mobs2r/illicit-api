@@ -9,6 +9,11 @@ Do not upload `server.js`, `.env`, database exports, OAuth secrets, `API_SECRET`
 | ResupplyLocker package | Best publishing destination | User install destination |
 |---|---|---|
 | mmm.page | The Code Embed on the published `illicit.page` mmm.page canvas | Replace the entire Code Embed with the downloaded HTML fragment, then publish |
+| Neocities | A free Neocities site profile and `index.html` | Rename the downloaded HTML to `index.html`, replace the starter page, and add the exact site origin to `EMBED_ALLOWED_ORIGINS` |
+| Tumblr | A visible Tumblr blog with Custom Theme enabled | Paste the complete HTML into Edit Theme → Edit HTML, then add the exact blog origin to `EMBED_ALLOWED_ORIGINS` |
+| GitHub Pages | A public repository branch/root or `/docs` publishing source | Publish the HTML as `index.html`; allow the `https://<owner>.github.io` origin without the repository path |
+| Cloudflare Pages | A Direct Upload folder or no-build Git project | Publish the HTML as `index.html`, then allow the exact production `pages.dev` origin |
+| Generic static host | Any HTTPS host that permits inline JavaScript and cross-origin iframes | Publish as `index.html` and add its exact origin to `EMBED_ALLOWED_ORIGINS` |
 | WEBFISHING · GDWeave | Thunderstore or the on-site ZIP | Extract `ResupplyLocker` into `<WEBFISHING>/GDWeave/mods/` |
 | Counter-Strike · SourceMod | AlliedModders/source release or GitHub Release | Compile the `.sp`, then install the resulting plugin on the SourceMod server |
 | Counter-Strike 2 · CounterStrikeSharp | GitHub Release/source archive | Build against the server's CounterStrikeSharp version, then install the compiled plugin |
@@ -31,7 +36,10 @@ Do not upload `server.js`, `.env`, database exports, OAuth secrets, `API_SECRET`
 3. Copy only the reviewed DLL to `support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll`.
 4. Do not commit `bridge/bin` or `bridge/obj`; they are local compiler output.
 5. Verify the on-site manifest and download every changed package once from the deployed Railway URL.
-6. Confirm each ZIP contains only `ResupplyLocker/INSTALL.md` and the files for the runtime named in its filename.
-7. For marketplace uploads, attach the same reviewed artifacts to a tagged GitHub Release so users can verify provenance and roll back.
+6. Verify every HTML relay forwards `?art`, `?arcade=typing`, `?id=1`, and hash routes without losing a GitHub project-site pathname.
+7. Confirm each ZIP contains only `ResupplyLocker/INSTALL.md` and the files for the runtime named in its filename.
+8. For marketplace uploads, attach the same reviewed artifacts to a tagged GitHub Release so users can verify provenance and roll back.
+
+Detailed setup and iframe-origin isolation are documented in [`EMBED-LAYERS.md`](EMBED-LAYERS.md).
 
 The download page labels source-only or live-server-unverified adapters as developer or test kits. A downloadable archive means its boundary and contents are deterministic; it does not claim the target integration has passed a live-server test.

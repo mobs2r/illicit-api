@@ -4,29 +4,48 @@ const fs = require('fs');
 
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const serverSource = fs.readFileSync('server.js', 'utf8');
-const embed = fs.readFileSync('support/mmm-page-embed.html', 'utf8');
+const embedTargets = [
+  { file: 'support/mmm-page-embed.html', id: 'mmm', frameId: 'omerta-mmm-frame', fragment: true },
+  { file: 'support/neocities-embed.html', id: 'neocities', frameId: 'omerta-web-frame' },
+  { file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame' },
+  { file: 'support/github-pages-embed.html', id: 'github-pages', frameId: 'omerta-web-frame' },
+  { file: 'support/cloudflare-pages-embed.html', id: 'cloudflare-pages', frameId: 'omerta-web-frame' },
+  { file: 'support/static-host-embed.html', id: 'static', frameId: 'omerta-web-frame' }
+].map(target => ({ ...target, source: fs.readFileSync(target.file, 'utf8') }));
 
 function assert(condition, message) {
-  if (!condition) throw new Error(`mmm.page compatibility check failed: ${message}`);
+  if (!condition) throw new Error(`web embed compatibility check failed: ${message}`);
 }
 
-assert(Buffer.byteLength(embed, 'utf8') < 5000, 'Code Embed fragment must stay below 5 KB');
-assert(!/<\/?(?:html|head|body)\b/i.test(embed), 'Code Embed must be a fragment, not a nested document');
-assert(/<iframe\b/i.test(embed), 'Code Embed must contain an iframe');
-assert(/src="https:\/\/illicit\.up\.railway\.app\/\?embed=mmm"/i.test(embed), 'iframe must use the HTTPS Railway embed URL');
-assert(/title="[^"]+"/i.test(embed), 'iframe must have an accessible title');
-assert(/width:\s*100vw/i.test(embed) && /margin:[^;]*-50vw/i.test(embed), 'Code Embed must escape mmm.page canvas width');
-assert(embed.includes("outer.searchParams.forEach"), 'Code Embed must forward naked and valued query routes');
-assert(embed.includes("event.origin !== 'https://illicit.up.railway.app'"), 'outer route messages must verify the Railway origin');
-assert(embed.includes("type !== 'omerta:route'"), 'Code Embed must mirror safe in-app route updates');
-const embedScripts = Array.from(embed.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), match => match[1]);
-assert(embedScripts.length === 1, 'Code Embed must contain exactly one route-sync script');
-new Function(embedScripts[0]);
+for (const target of embedTargets) {
+  const { source, file, id, fragment } = target;
+  assert(Buffer.byteLength(source, 'utf8') < 6000, `${file} must stay below 6 KB`);
+  assert(/<iframe\b/i.test(source), `${file} must contain an iframe`);
+  assert(source.includes(`src="https://illicit.up.railway.app/?embed=${id}"`), `${file} must use its HTTPS Railway embed URL`);
+  assert(/title="[^"]+"/i.test(source), `${file} must have an accessible iframe title`);
+  assert(source.includes('clipboard-write'), `${file} must delegate clipboard writes to the app`);
+  assert(source.includes('outer.searchParams.forEach'), `${file} must forward naked and valued query routes`);
+  assert(source.includes("type !== 'omerta:route'"), `${file} must mirror safe in-app route updates`);
+  assert(source.includes('window.location.pathname'), `${file} must preserve static-host project paths`);
+  if (fragment) {
+    assert(!/<\/?(?:html|head|body)\b/i.test(source), 'mmm.page Code Embed must remain a fragment');
+    assert(/width:\s*100vw/i.test(source) && /margin:[^;]*-50vw/i.test(source), 'mmm.page fragment must escape the canvas width');
+    assert(source.includes("event.origin !== 'https://illicit.up.railway.app'"), 'mmm.page route messages must verify the Railway origin');
+  } else {
+    assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
+    assert(source.includes("const APP_ORIGIN = 'https://illicit.up.railway.app'"), `${file} must pin the trusted app origin`);
+    assert(source.includes(`<link rel="canonical" href="https://illicit.page/">`), `${file} must consolidate duplicate search indexing`);
+  }
+  const scripts = Array.from(source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), match => match[1]);
+  assert(scripts.length === 1, `${file} must contain exactly one route-sync script`);
+  target.script = scripts[0];
+  new Function(target.script);
+}
 
-function runEmbedRoute(outerHref) {
+function runEmbedRoute(target, outerHref) {
   const listeners = new Map();
   const historyUpdates = [];
-  const frame = { src: 'https://illicit.up.railway.app/?embed=mmm' };
+  const frame = { src: `https://illicit.up.railway.app/?embed=${target.id}` };
   const windowMock = {
     location: new URL(outerHref),
     history: {
@@ -41,40 +60,42 @@ function runEmbedRoute(outerHref) {
   const documentMock = {
     title: 'OMERTA',
     getElementById(id) {
-      return id === 'omerta-mmm-frame' ? frame : null;
+      return id === target.frameId ? frame : null;
     },
   };
 
-  new Function('window', 'document', embedScripts[0])(windowMock, documentMock);
+  new Function('window', 'document', target.script)(windowMock, documentMock);
   return { frame, historyUpdates, listeners };
 }
 
-for (const route of [
-  ['https://illicit.page/?art', 'art', ''],
-  ['https://illicit.page/?id=1', 'id', '1'],
-  ['https://illicit.page/?profile=mobs2', 'profile', 'mobs2'],
-  ['https://illicit.page/?arcade', 'arcade', ''],
-  ['https://illicit.page/?music', 'music', ''],
-  ['https://illicit.page/?shop', 'shop', ''],
-  ['https://illicit.page/?downloads', 'downloads', ''],
-]) {
-  const [outerHref, key, value] = route;
-  const forwarded = new URL(runEmbedRoute(outerHref).frame.src);
-  assert(forwarded.origin === 'https://illicit.up.railway.app', `${outerHref} must retain the Railway origin`);
-  assert(forwarded.searchParams.get(key) === value, `${outerHref} must forward its public route`);
-  assert(forwarded.searchParams.get('embed') === 'mmm', `${outerHref} must retain embed mode`);
+for (const target of embedTargets) {
+  for (const route of [
+    ['https://relay.example/omerta/?art', 'art', ''],
+    ['https://relay.example/omerta/?id=1', 'id', '1'],
+    ['https://relay.example/omerta/?profile=mobs2', 'profile', 'mobs2'],
+    ['https://relay.example/omerta/?arcade=typing', 'arcade', 'typing'],
+    ['https://relay.example/omerta/?music', 'music', ''],
+    ['https://relay.example/omerta/?shop', 'shop', ''],
+    ['https://relay.example/omerta/?downloads', 'downloads', '']
+  ]) {
+    const [outerHref, key, value] = route;
+    const forwarded = new URL(runEmbedRoute(target, outerHref).frame.src);
+    assert(forwarded.origin === 'https://illicit.up.railway.app', `${target.file} must retain the Railway origin`);
+    assert(forwarded.searchParams.get(key) === value, `${target.file} must forward ${outerHref}`);
+    assert(forwarded.searchParams.get('embed') === target.id, `${target.file} must retain its embed mode`);
+  }
+
+  const hashRoute = new URL(runEmbedRoute(target, 'https://relay.example/omerta/?stats#weekly').frame.src);
+  assert(hashRoute.searchParams.has('stats') && hashRoute.hash === '#weekly', `${target.file} must forward query and hash routes together`);
+
+  const mirroredRoute = runEmbedRoute(target, 'https://relay.example/omerta/?art');
+  const messageListener = mirroredRoute.listeners.get('message');
+  assert(typeof messageListener === 'function', `${target.file} must listen for in-app route changes`);
+  messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:route', path: '/?shop' } });
+  assert(mirroredRoute.historyUpdates.length === 0, `${target.file} must ignore foreign route messages`);
+  messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:route', path: '/?shop' } });
+  assert(mirroredRoute.historyUpdates.at(-1) === '/omerta/?shop', `${target.file} must preserve its project path while mirroring routes`);
 }
-
-const hashRoute = new URL(runEmbedRoute('https://illicit.page/?stats#weekly').frame.src);
-assert(hashRoute.searchParams.has('stats') && hashRoute.hash === '#weekly', 'query and hash routes must be forwarded together');
-
-const mirroredRoute = runEmbedRoute('https://illicit.page/?art');
-const messageListener = mirroredRoute.listeners.get('message');
-assert(typeof messageListener === 'function', 'Code Embed must listen for in-app route changes');
-messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:route', path: '/?shop' } });
-assert(mirroredRoute.historyUpdates.length === 0, 'route messages from foreign origins must be ignored');
-messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:route', path: '/?shop' } });
-assert(mirroredRoute.historyUpdates.at(-1) === '/?shop', 'safe in-app routes must update the published URL');
 
 assert(indexHtml.includes("launchParams.get('embed') === 'mmm'"), 'application must recognize mmm embed mode');
 assert(indexHtml.includes('.page-view .omerta-page-shell'), 'legacy inline Code Embeds need a viewport escape rule');
@@ -88,6 +109,12 @@ assert(indexHtml.includes("url.searchParams.get('profile') || url.searchParams.g
 assert(indexHtml.includes("if (/^\\d{1,10}$/.test(value)) return fetchPublicProfileByUid(value)"), 'numeric profile links must resolve through public UIDs');
 assert(serverSource.includes("https://*.mmm.page"), 'CSP must allow published mmm.page frames');
 assert(serverSource.includes("https://illicit.page"), 'CSP must allow the custom mmm.page domain');
+assert(serverSource.includes('EMBED_ALLOWED_ORIGINS'), 'CSP must accept exact optional web-relay origins');
+assert(serverSource.includes('embedFrameAncestors'), 'CSP must isolate frame-only origins from credentialed CORS origins');
+assert(serverSource.includes("'https://www.tumblr.com'"), 'CSP must allow Tumblr theme-editor previews');
+for (const broadHost of ['https://*.neocities.org', 'https://*.tumblr.com', 'https://*.github.io', 'https://*.pages.dev']) {
+  assert(!serverSource.includes(broadHost), `CSP must not trust every tenant on ${broadHost}`);
+}
 assert(serverSource.includes('app.use(compression('), 'Railway must compress the large application document');
 
-console.log('mmm.page embed compatibility ok');
+console.log(`web embed compatibility ok: ${embedTargets.length} layers`);
