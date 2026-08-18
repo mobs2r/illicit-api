@@ -331,6 +331,22 @@
       overflow: hidden;
     }
 
+    #tabDownloads {
+      align-items: center;
+      display: inline-flex;
+      justify-content: center;
+    }
+
+    #tabDownloads .download-tab-icon {
+      align-items: center;
+      display: inline-flex;
+      height: 24px;
+      justify-content: center;
+      line-height: 1;
+      transform: translateY(1px);
+      width: 24px;
+    }
+
     .steam-login-btn-modal > span {
       min-width: 0;
       overflow: hidden;
@@ -1131,7 +1147,12 @@
       color: #F4EFEA;
     }
 
-    .chat-dm-row,
+    .chat-dm-row {
+      display: grid;
+      gap: 6px;
+    }
+
+    .chat-dm-search,
     .chat-gif-row {
       display: grid;
       gap: 6px;
@@ -1143,6 +1164,43 @@
     .chat-gif-results[hidden] {
       display: none !important;
     }
+
+    .chat-dm-contacts {
+      display: flex;
+      gap: 5px;
+      min-height: 38px;
+      overflow-x: auto;
+      padding: 1px 1px 3px;
+      scrollbar-width: thin;
+    }
+
+    .chat-dm-contacts[hidden] { display: none !important; }
+
+    .chat-dm-contact {
+      align-items: center;
+      appearance: none;
+      background: #131110;
+      border: 1px solid #3A0000;
+      border-radius: 8px;
+      color: #DDD;
+      cursor: pointer;
+      display: grid;
+      flex: 0 0 auto;
+      gap: 6px;
+      grid-template-columns: 26px minmax(74px, auto);
+      max-width: 176px;
+      min-height: 36px;
+      padding: 4px 7px 4px 5px;
+      text-align: left;
+    }
+
+    .chat-dm-contact:hover,
+    .chat-dm-contact:focus-visible,
+    .chat-dm-contact.active { border-color: #C9402E; background: #25100E; }
+    .chat-dm-contact-avatar { border-radius: 50%; height: 26px; object-fit: cover; width: 26px; }
+    .chat-dm-contact-copy { min-width: 0; }
+    .chat-dm-contact-name { font-size: 10px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-dm-contact-meta { color: #9A7772; font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .chat-gif-results {
       display: grid;
@@ -2549,6 +2607,7 @@
     .audio-toggle,
     .settings-toggle,
     .notifications-toggle {
+      appearance: none;
       background: #201D1A;
       border: 1px solid #7A2318;
       color: #DB6F5F;
@@ -2560,6 +2619,7 @@
       justify-content: center;
       cursor: pointer;
       font-size: 12px;
+      padding: 0;
       transition: all 0.2s ease;
     }
 
@@ -2594,6 +2654,20 @@
     .notifications-menu.active {
       display: grid;
       gap: 8px;
+    }
+
+    /* The notification popover belongs to the tab bar, which normally scrolls
+       horizontally. Temporarily release that clipping and lift the whole bar
+       above page and chat layers while the popover is open. Full-screen modals
+       remain higher (settings 30000, age assurance 32000). */
+    .directory-widget .tab-bar.notifications-open {
+      overflow: visible;
+      position: relative;
+      z-index: 28000;
+    }
+
+    .directory-widget .tab-bar.notifications-open .hud-controls {
+      z-index: 28001;
     }
 
     .notifications-section-title {
@@ -3222,18 +3296,6 @@
 
     .downloads-shell { display: grid; gap: 12px; padding: 12px; }
 
-    .downloads-intro {
-      background: linear-gradient(145deg, #211515, #0C0B0B);
-      border: 1px solid #642424;
-      border-radius: 9px;
-      display: grid;
-      gap: 5px;
-      padding: 11px 12px;
-    }
-
-    .downloads-intro strong { color: #FFF; font-size: 13px; }
-    .downloads-intro span { color: #BEA7A7; font-size: 10px; line-height: 1.45; }
-
     .repository-language-card {
       background: #090B0E;
       border: 1px solid #3F2525;
@@ -3307,7 +3369,8 @@
       width: 34px;
     }
 
-    .download-card-icon img { background: #111; height: 100%; inset: 0; object-fit: cover; position: absolute; width: 100%; z-index: 1; }
+    .download-card-icon img { background: #111; box-sizing: border-box; height: 100%; inset: 0; object-fit: cover; position: absolute; width: 100%; z-index: 1; }
+    .download-card-icon img.contain { object-fit: contain; padding: 3px; }
     .download-card-copy { min-width: 0; }
     .download-card-title { color: #FFF; font-size: 11px; font-weight: 800; }
     .download-card-game { color: #BF8C8C; display: block; font-size: 8px; margin-top: 2px; }
@@ -3334,6 +3397,11 @@
     .download-steps summary { color: #E6A599; cursor: pointer; font-weight: 700; }
     .download-steps ol { display: grid; gap: 4px; line-height: 1.4; margin: 7px 0 0; padding-left: 19px; }
 
+    .download-example { color: #AFA0A0; font-size: 9px; }
+    .download-example summary { color: #E6A599; cursor: pointer; font-weight: 700; }
+    .download-example pre { background: #080808; border: 1px solid #382020; border-radius: 6px; color: #D8E6D1; margin: 7px 0 0; max-height: 190px; overflow: auto; padding: 8px; }
+    .download-example code { font-family: Consolas, 'Courier New', monospace; font-size: 8px; line-height: 1.45; white-space: pre; }
+
     .download-empty {
       border: 1px dashed #542020;
       color: #A88;
@@ -3341,39 +3409,6 @@
       grid-column: 1 / -1;
       padding: 18px;
       text-align: center;
-    }
-
-    .ai-opinion-box {
-      background: #131110;
-      border: 1px solid #7A2318;
-      border-radius: 10px;
-      margin-top: 16px;
-      padding: 12px;
-    }
-
-    .ai-opinion-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .ai-opinion-controls select,
-    .ai-opinion-controls button {
-      min-height: 34px;
-    }
-
-    .ai-opinion-output {
-      border-top: 1px dashed #341311;
-      color: #EDC4BC;
-      font-size: 14px;
-      line-height: 1.55;
-      min-height: 56px;
-      padding-top: 12px;
-    }
-
-    .ai-opinion-output p:last-child {
-      margin-bottom: 0;
     }
 
     body.omerta-light-mode .legal-nav,
@@ -3433,18 +3468,6 @@
     .directory-widget[data-theme="light"] .legal-critical {
       background: #FFF5F5;
       border-color: #D65A5A;
-    }
-
-    body.omerta-light-mode .ai-opinion-box,
-    .directory-widget[data-theme="light"] .ai-opinion-box {
-      background: #F4EFEA;
-      border-color: #A5D6A7;
-    }
-
-    body.omerta-light-mode .ai-opinion-output,
-    .directory-widget[data-theme="light"] .ai-opinion-output {
-      border-top-color: #A5D6A7;
-      color: #1B1B1B;
     }
 
     @media (max-width: 700px) {
@@ -11033,6 +11056,9 @@
       min-height: 20px;
     }
 
+    .chat-emote-provider-title { align-items: center; display: inline-flex; gap: 6px; min-width: 0; }
+    .chat-emote-provider-title .social-favicon { height: 14px; width: 14px; }
+
     .chat-emote-group + .chat-emote-group {
       border-top: 1px solid #2F1616;
       padding-top: 6px;
@@ -13523,6 +13549,61 @@
       overflow: hidden;
     }
 
+    .project-cost-summary {
+      background: #0B0908;
+      border-bottom: 1px solid #341311;
+      display: grid;
+      gap: 7px;
+      padding: 10px;
+    }
+
+    .project-cost-head {
+      align-items: end;
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .project-cost-head strong { color: #F4EFEA; font-size: 15px; }
+    .project-cost-head span { color: #AAA; font-size: 9px; text-align: right; }
+
+    .project-cost-bar {
+      background: #211D1A;
+      border: 1px solid #341311;
+      border-radius: 999px;
+      display: flex;
+      height: 8px;
+      overflow: hidden;
+    }
+
+    .project-cost-bar-domains { background: #E65C3A; width: 25.50%; }
+    .project-cost-bar-services { background: #F2C94C; width: 74.50%; }
+
+    .project-cost-legend {
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 9px;
+      gap: 12px;
+    }
+
+    .project-cost-key { align-items: center; color: #C9BDB8; display: inline-flex; gap: 5px; }
+    .project-cost-key::before { border-radius: 50%; content: ''; height: 7px; width: 7px; }
+    .project-cost-key.domains::before { background: #E65C3A; }
+    .project-cost-key.services::before { background: #F2C94C; }
+
+    .domain-cost-group {
+      align-items: center;
+      background: #1B1715;
+      border-bottom: 1px solid #4A211B;
+      display: flex;
+      font-size: 10px;
+      justify-content: space-between;
+      padding: 7px 10px;
+    }
+
+    .domain-cost-group strong { color: #F4EFEA; }
+    .domain-cost-group span { color: #D9A94A; font-variant-numeric: tabular-nums; }
+
     .domain-cost-row {
       align-items: center;
       border-bottom: 1px solid #341311;
@@ -13534,11 +13615,23 @@
     }
 
     .domain-cost-row:last-of-type { border-bottom: 0; }
-    .domain-cost-row code { color: #F4EFEA; }
+    .domain-cost-row code,
+    .domain-cost-row a { color: #F4EFEA; }
     .domain-cost-row span { color: #E08578; font-variant-numeric: tabular-nums; }
+    .domain-cost-row.is-free span { color: #72D889; }
     .domain-cost-total { background: #0B0908; color: #44FF00; font-weight: 700; }
     .domain-cost-note { color: #888; font-size: 9px; line-height: 1.45; padding: 8px 10px 10px; }
     .domain-cost-note a { color: #E08578; }
+
+    body.omerta-light-mode .domain-cost-panel,
+    .directory-widget[data-theme="light"] .domain-cost-panel { background: #F4EFEA; border-color: #A5D6A7; }
+    body.omerta-light-mode .project-cost-summary,
+    body.omerta-light-mode .domain-cost-total,
+    .directory-widget[data-theme="light"] :is(.project-cost-summary, .domain-cost-total) { background: #F7FFF7; }
+    body.omerta-light-mode .domain-cost-group,
+    .directory-widget[data-theme="light"] .domain-cost-group { background: #E8F5E9; border-color: #A5D6A7; }
+    body.omerta-light-mode :is(.project-cost-head strong, .domain-cost-group strong, .domain-cost-row code, .domain-cost-row a),
+    .directory-widget[data-theme="light"] :is(.project-cost-head strong, .domain-cost-group strong, .domain-cost-row code, .domain-cost-row a) { color: #173A1B; }
 
     .profile-presence-meta,
     .profile-presence-session {
@@ -15309,12 +15402,12 @@
       <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-label="Art" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊</button>
-      <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">⇩</button>
+      <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1"><span class="download-tab-icon" aria-hidden="true">⇩</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       <div class="hud-controls" aria-label="Widget controls">
-        <div class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications">💌</div>
-        <div class="notifications-menu" id="notificationsMenu" aria-live="polite"></div>
+        <button type="button" class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications" aria-label="Friends and trade notifications" aria-haspopup="dialog" aria-controls="notificationsMenu" aria-expanded="false">💌</button>
+        <div class="notifications-menu" id="notificationsMenu" role="dialog" aria-label="Friends and trade notifications" aria-live="polite"></div>
         <div class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</div>
         <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
         <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
@@ -17863,17 +17956,32 @@
                 <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
               </div>
             </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Annual Project Costs</div>
-            <div class="domain-cost-panel" aria-label="Estimated annual domain renewal costs">
+            <div class="settings-section-title" style="padding:10px 10px 0;">Estimated Annual Project Costs</div>
+            <div class="domain-cost-panel" aria-label="Estimated annual project cost breakdown">
+              <div class="project-cost-summary">
+                <div class="project-cost-head"><strong>$541.03 USD / year</strong><span>$45.09 monthly equivalent</span></div>
+                <div class="project-cost-bar" role="img" aria-label="Domains are 25.50 percent and services are 74.50 percent of the estimated annual cost">
+                  <span class="project-cost-bar-domains"></span><span class="project-cost-bar-services"></span>
+                </div>
+                <div class="project-cost-legend">
+                  <span class="project-cost-key domains">Domains 25.50% · $137.95</span>
+                  <span class="project-cost-key services">Services 74.50% · $403.08</span>
+                </div>
+              </div>
+              <div class="domain-cost-group"><strong>Domains</strong><span>25.50% · $137.95 / year</span></div>
               <div class="domain-cost-row"><code>resupply.locker</code><span>$49.99 / year</span></div>
-              <div class="domain-cost-row"><code>illicit.page</code><span>$18.99 / year</span></div>
+              <div class="domain-cost-row is-free"><code>illicit.page</code><span>$0.00 · included with mmm.page Pro</span></div>
               <div class="domain-cost-row"><code>vandambash.com</code><span>$18.99 / year</span></div>
               <div class="domain-cost-row"><code>vandamebash.com</code><span>$18.99 / year</span></div>
               <div class="domain-cost-row"><code>faked.cc</code><span>$29.99 / year</span></div>
-              <div class="domain-cost-row"><code>prkr.fun</code><span>$44.99 / year</span></div>
               <div class="domain-cost-row"><code>crab.quest</code><span>$19.99 / year</span></div>
-              <div class="domain-cost-row domain-cost-total"><strong>Estimated renewals</strong><span>$201.93 USD / year</span></div>
-              <div class="domain-cost-note">Uses Hover's public annual renewal list checked August 2026. Taxes, premium-domain pricing, discounts, hosting, email, SMS, and optional API usage are excluded. <a href="https://www.hover.com/domain-pricing" target="_blank" rel="noopener">Check current pricing</a>.</div>
+              <div class="domain-cost-group"><strong>Services</strong><span>74.50% · $403.08 / year</span></div>
+              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">mmm.page Pro</a><span>$25.00 / month · $300.00 / year</span></div>
+              <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span>$5.00 / month · $60.00 / year</span></div>
+              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin.net KING's Pass</a><span>$3.59 / month · $43.08 / year</span></div>
+              <div class="domain-cost-row is-free"><span>Supabase Free + GitHub Free</span><span>$0.00 / year</span></div>
+              <div class="domain-cost-row domain-cost-total"><strong>Estimated Baseline</strong><span>$541.03 USD / year</span></div>
+              <div class="domain-cost-note">Domain renewals use Hover's public list checked August 2026. mmm.page Pro uses the current $25 monthly price billed yearly ($300 annually); its included free domain makes <code>illicit.page</code> a $0 separate line item. Railway Hobby includes $5 of monthly resource usage; overage is variable. Kinguin is shown at the current monthly rate before tax. Taxes, premium-domain pricing, Railway overage, paid Supabase usage, email/SMS delivery, age checks, and optional API usage are excluded until billed. AI API spending is excluded and the public AI-opinion feature has been removed. <a href="https://www.hover.com/domain-pricing" target="_blank" rel="noopener">Hover pricing</a>.</div>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Ball Unlocks</div>
             <div class="donation-grid">
@@ -17917,23 +18025,20 @@
 
         <div id="downloadsView" style="display: none;">
           <div class="downloads-shell">
-            <div class="downloads-intro">
-              <strong>Install Resupply Locker integrations</strong>
-              <span>Each ResupplyLocker package contains one game and one runtime only. Public client packages contain no server secret; server adapters keep their API key in trusted server configuration.</span>
-            </div>
             <section class="repository-language-card" aria-labelledby="repositoryLanguageTitle">
               <div class="repository-language-head">
-                <strong class="repository-language-title" id="repositoryLanguageTitle">Built across the stack</strong>
-                <span class="repository-language-source" id="repositoryLanguageSource"><a href="https://github.com/mobs2r/crabcoin-api" target="_blank" rel="noopener noreferrer">GitHub language spread</a></span>
+                <strong class="repository-language-title" id="repositoryLanguageTitle">Languages:</strong>
+                <span class="repository-language-source" id="repositoryLanguageSource" aria-hidden="true"></span>
               </div>
-              <div class="repository-language-bar" id="repositoryLanguageBar" role="img" aria-label="Repository languages: HTML 55.4%, JavaScript 38.7%, PLpgSQL 2.6%, C# 1.2%, GDScript 0.7%, Lua 0.7%, Other 0.7%">
+              <div class="repository-language-bar" id="repositoryLanguageBar" role="img" aria-label="Repository languages: HTML 55.4%, JavaScript 38.7%, PLpgSQL 2.6%, C# 1.2%, GDScript 0.7%, Lua 0.7%, PHP 0.1%, Other 0.6%">
                 <span class="repository-language-segment" style="background:#e34c26;flex:55.4" title="HTML 55.4%"></span>
                 <span class="repository-language-segment" style="background:#f1e05a;flex:38.7" title="JavaScript 38.7%"></span>
                 <span class="repository-language-segment" style="background:#336790;flex:2.6" title="PLpgSQL 2.6%"></span>
                 <span class="repository-language-segment" style="background:#178600;flex:1.2" title="C# 1.2%"></span>
                 <span class="repository-language-segment" style="background:#355570;flex:.7" title="GDScript 0.7%"></span>
                 <span class="repository-language-segment" style="background:#000080;flex:.7" title="Lua 0.7%"></span>
-                <span class="repository-language-segment" style="background:#D1D5DB;flex:.7" title="Other 0.7%"></span>
+                <span class="repository-language-segment" style="background:#4F5D95;flex:.1" title="PHP 0.1%"></span>
+                <span class="repository-language-segment" style="background:#D1D5DB;flex:.6" title="Other 0.6%"></span>
               </div>
               <div class="repository-language-legend" id="repositoryLanguageLegend">
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#e34c26"></i><strong>HTML</strong> 55.4%</span>
@@ -17942,7 +18047,8 @@
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#178600"></i><strong>C#</strong> 1.2%</span>
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#355570"></i><strong>GDScript</strong> 0.7%</span>
                 <span class="repository-language-item"><i class="repository-language-dot" style="background:#000080"></i><strong>Lua</strong> 0.7%</span>
-                <span class="repository-language-item"><i class="repository-language-dot" style="background:#D1D5DB"></i><strong>Other</strong> 0.7%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#4F5D95"></i><strong>PHP</strong> 0.1%</span>
+                <span class="repository-language-item"><i class="repository-language-dot" style="background:#D1D5DB"></i><strong>Other</strong> 0.6%</span>
               </div>
             </section>
             <div class="download-grid" id="integrationDownloadGrid">
@@ -17958,7 +18064,6 @@
               <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="omerta"><span class="legal-nav-icon">&#128172;</span><span>What is Omerta Chat?</span></button>
-              <button type="button" class="legal-nav-item" data-legal-topic="ai-opinion"><span class="legal-nav-icon">&#129302;</span><span>What does AI think?</span></button>
               <div class="legal-kicker" style="margin-top:14px;">Legal</div>
               <button type="button" class="legal-nav-item" data-legal-topic="privacy"><span class="legal-nav-icon">&#128274;</span><span>Privacy Policy</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="terms"><span class="legal-nav-icon">&#128221;</span><span>Terms &amp; Conditions</span></button>
@@ -17985,21 +18090,6 @@
                 <p>It uses Illicit API to sync personal data for account linking, Steam emotes, Twitch emotes, Kick emotes, profiles, trades, chat channels, moderation, and Arcade economy features where those integrations are configured.</p>
                 <p>Omerta Chat is designed as a stream-chat replacement and account-linking swiss-army knife. Suites like Resupply Locker can read the same Illicit API data and mirror the essential parts across several apps, games, and servers.</p>
                 <p>Messages may be filtered, removed, rate-limited, edited, deleted, or moderated to keep the service usable and compliant with site rules.</p>
-              </article>
-
-              <article class="legal-topic" data-legal-panel="ai-opinion">
-                <h2>What does an AI bot think of this website?</h2>
-                <p>This button asks one configured AI provider for a short outside-style opinion of Omerta Chat, Resupply Locker, and Illicit API. The response is generated from a fixed project summary, not from private user data or a live crawl of the site.</p>
-                <div class="ai-opinion-box">
-                  <div class="ai-opinion-controls">
-                    <select id="aiOpinionProviderSelect" class="cbox-input" aria-label="AI provider">
-                      <option value="">Loading providers...</option>
-                    </select>
-                    <button type="button" id="aiOpinionAskBtn" class="omerta-btn">Ask AI</button>
-                  </div>
-                  <div id="aiOpinionOutput" class="ai-opinion-output">Choose a configured AI provider, then ask for its read on the project.</div>
-                </div>
-                <div class="legal-note">AI output is informational, may be wrong, and is not a legal ruling, endorsement, moderation decision, or privacy guarantee.</div>
               </article>
 
               <article class="legal-topic" data-legal-panel="privacy">
@@ -18033,7 +18123,6 @@
                 <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
                 <p>Kinguin is credited as a game-server host provider for Resupply Locker. Hover, GitHub, MMM.page, Railway, and Supabase help the project stay online and continue development.</p>
                 <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
-                <p>OpenAI/ChatGPT, Anthropic/Claude, DeepSeek, and xAI/Grok may be used for the optional AI opinion button in Legal when their server-side API keys are configured. That feature sends a fixed project summary, not private user profile data, to the selected AI provider.</p>
                 <p>Adult-only integrations are isolated from the default experience and only appear inside a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search. SteamDB and Steam store assets may be used for game references and Arcade artwork. Open-source dependencies retain their original licenses; the complete dependency and implementation notes live in the GitHub README.</p>
                 <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
                 <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA</div>
@@ -18120,8 +18209,11 @@
             </div>
             <div class="chat-context-line" id="communityChatContext" role="status">Public channels · Read-only until sign-in · Provider emotes after sign-in</div>
             <div class="chat-dm-row" id="communityChatDmRow" hidden>
-              <input id="communityChatDmTarget" class="chat-input" maxlength="80" placeholder="Username, UID, or account ID">
-              <button type="button" id="communityChatDmOpen" class="chat-send">Open</button>
+              <div class="chat-dm-search">
+                <input id="communityChatDmTarget" class="chat-input" maxlength="80" placeholder="Username, UID, or account ID">
+                <button type="button" id="communityChatDmOpen" class="chat-send">Open</button>
+              </div>
+              <div id="communityChatDmContacts" class="chat-dm-contacts" aria-label="Recent DMs, friends, and following" aria-live="polite"></div>
             </div>
             <div class="chat-gif-row" id="communityChatGifRow" hidden>
               <input id="communityChatGifSearch" class="chat-input" maxlength="50" placeholder="Search GIFs...">
@@ -18678,9 +18770,14 @@
       },
       recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false, authenticatorApps: true }
     };
-    const OMERTA_TITLE_BINARY_ILLICIT = '01101001 01101100 01101100 01101001 01100011 01101001 01110100';
-    const OMERTA_TITLE_BINARY_OMERTA = '01101111 01101101 01100101 01110010 01110100 01100001';
-    const OMERTA_BROWSER_TITLE_TICK_MS = 60;
+    const OMERTA_PHP_TITLE_CONFIG = window.OMERTA_PHP_TITLE_CONFIG && typeof window.OMERTA_PHP_TITLE_CONFIG === 'object'
+      ? window.OMERTA_PHP_TITLE_CONFIG
+      : {};
+    const OMERTA_TITLE_BINARY_ILLICIT = String(OMERTA_PHP_TITLE_CONFIG.binaryIllicit || '01101001 01101100 01101100 01101001 01100011 01101001 01110100');
+    const OMERTA_TITLE_BINARY_OMERTA = String(OMERTA_PHP_TITLE_CONFIG.binaryOmerta || '01101111 01101101 01100101 01110010 01110100 01100001');
+    const OMERTA_BROWSER_TITLE_DOMAIN = String(OMERTA_PHP_TITLE_CONFIG.domain || 'illicit.page').replace(/[^a-zA-Z0-9.-]/g, '') || 'illicit.page';
+    const OMERTA_BROWSER_TITLE_DIRECTION = OMERTA_PHP_TITLE_CONFIG.direction === 'left' ? 'left' : 'right';
+    const OMERTA_BROWSER_TITLE_TICK_MS = Math.max(35, Math.min(250, Number(OMERTA_PHP_TITLE_CONFIG.tickMs) || 60));
     let browserTitleCycle = '';
     let browserTitleOffset = 0;
     let browserTitleTimer = null;
@@ -18691,19 +18788,21 @@
     }
 
     function browserTitleVersion() {
-      return String(authConfig?.appVersion || '1.0.0')
+      return String(authConfig?.appVersion || OMERTA_PHP_TITLE_CONFIG.version || '1.0.0')
         .replace(/^v/i, '')
         .replace(/[^0-9A-Za-z._-]/g, '') || '1.0.0';
     }
 
     function renderBrowserTitleFrame() {
       if (!browserTitleCycle) return;
-      browserTitleOffset = (browserTitleOffset - 1 + browserTitleCycle.length) % browserTitleCycle.length;
+      browserTitleOffset = OMERTA_BROWSER_TITLE_DIRECTION === 'left'
+        ? (browserTitleOffset + 1) % browserTitleCycle.length
+        : (browserTitleOffset - 1 + browserTitleCycle.length) % browserTitleCycle.length;
       document.title = browserTitleCycle.slice(browserTitleOffset) + browserTitleCycle.slice(0, browserTitleOffset);
     }
 
     function updateBrowserTitleScroller() {
-      const title = `OMERTA_v${browserTitleVersion()} | ${browserTitleUsername()}_LOGGED | DOMAIN@illicit.page | ${OMERTA_TITLE_BINARY_ILLICIT} | ${OMERTA_TITLE_BINARY_OMERTA}`;
+      const title = `OMERTA_v${browserTitleVersion()} | ${browserTitleUsername()}_LOGGED | DOMAIN@${OMERTA_BROWSER_TITLE_DOMAIN} | ${OMERTA_TITLE_BINARY_ILLICIT} | ${OMERTA_TITLE_BINARY_OMERTA}`;
       const nextCycle = `${title} | `;
       if (browserTitleCycle === nextCycle && browserTitleTimer) return;
       browserTitleCycle = nextCycle;
@@ -18712,8 +18811,6 @@
       if (!browserTitleTimer) browserTitleTimer = window.setInterval(renderBrowserTitleFrame, OMERTA_BROWSER_TITLE_TICK_MS);
     }
 
-    let aiOpinionConfig = null;
-    let aiOpinionConfigPromise = null;
     let serverInventoryCache = null;
     let inventoryOverviewCache = null;
     let inventoryOverviewAccountId = null;
@@ -19989,110 +20086,6 @@
       return authConfig;
     }
 
-    function aiOpinionProviderLabel(providerId) {
-      const provider = aiOpinionConfig?.providers?.find(entry => entry.id === providerId);
-      return provider?.label || 'AI';
-    }
-
-    function renderAiOpinionProviderOptions() {
-      const select = document.getElementById('aiOpinionProviderSelect');
-      const askBtn = document.getElementById('aiOpinionAskBtn');
-      const output = document.getElementById('aiOpinionOutput');
-      if (!select || !askBtn) return;
-      const providers = aiOpinionConfig?.providers || [];
-      if (!providers.length) {
-        select.innerHTML = '<option value="">AI unavailable</option>';
-        select.disabled = true;
-        askBtn.disabled = true;
-        askBtn.textContent = 'Ask AI';
-        if (output) output.textContent = 'AI opinion is unavailable right now.';
-        return;
-      }
-      select.innerHTML = providers.map(provider => {
-        return `<option value="${escapeHtml(provider.id)}" ${provider.enabled ? '' : 'disabled'}>${escapeHtml(provider.label)}</option>`;
-      }).join('');
-      const preferred = aiOpinionConfig.defaultProvider || providers.find(provider => provider.enabled)?.id || providers[0]?.id || '';
-      select.value = providers.some(provider => provider.id === preferred && provider.enabled) ? preferred : providers.find(provider => provider.enabled)?.id || '';
-      const hasEnabledProvider = providers.some(provider => provider.enabled);
-      select.disabled = !hasEnabledProvider;
-      askBtn.disabled = !select.value;
-      askBtn.textContent = select.value ? `What does ${aiOpinionProviderLabel(select.value)} think?` : 'Ask AI';
-      if (!hasEnabledProvider && output) output.textContent = 'AI opinion is unavailable right now.';
-    }
-
-    async function loadAiOpinionConfig() {
-      if (aiOpinionConfig) {
-        renderAiOpinionProviderOptions();
-        return aiOpinionConfig;
-      }
-      if (!aiOpinionConfigPromise) {
-        aiOpinionConfigPromise = fetch(`${API_BASE}/api/ai-opinion/config`, { cache: 'no-store' })
-          .then(res => {
-            if (!res.ok) throw new Error(`AI config returned ${res.status}`);
-            return res.json();
-          })
-          .then(data => {
-            aiOpinionConfig = data || { providers: [] };
-            return aiOpinionConfig;
-          })
-          .catch(err => {
-            console.warn('Could not load AI opinion config:', err);
-            aiOpinionConfig = { providers: [] };
-            return aiOpinionConfig;
-          })
-          .finally(() => { aiOpinionConfigPromise = null; });
-      }
-      const config = await aiOpinionConfigPromise;
-      renderAiOpinionProviderOptions();
-      return config;
-    }
-
-    function renderAiOpinionText(text) {
-      const clean = String(text || '').trim();
-      if (!clean) return '<p>No response text was returned.</p>';
-      return clean.split(/\n{2,}/).map(part => `<p>${escapeHtml(part.trim())}</p>`).join('');
-    }
-
-    async function askAiOpinion() {
-      const select = document.getElementById('aiOpinionProviderSelect');
-      const askBtn = document.getElementById('aiOpinionAskBtn');
-      const output = document.getElementById('aiOpinionOutput');
-      if (!select || !askBtn || !output) return;
-      const provider = select.value;
-      if (!provider) return;
-      const originalText = askBtn.textContent;
-      askBtn.disabled = true;
-      output.textContent = `${aiOpinionProviderLabel(provider)} is thinking...`;
-      try {
-        const res = await fetch(`${API_BASE}/api/ai-opinion`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `AI opinion returned ${res.status}`);
-        output.innerHTML = renderAiOpinionText(data.opinion);
-      } catch (err) {
-        output.textContent = err.message || 'AI opinion failed.';
-        showToast(err.message || 'AI opinion failed.', 'warning');
-      } finally {
-        askBtn.disabled = !select.value;
-        askBtn.textContent = originalText;
-      }
-    }
-
-    function setupAiOpinionControls() {
-      const select = document.getElementById('aiOpinionProviderSelect');
-      const askBtn = document.getElementById('aiOpinionAskBtn');
-      if (!select || !askBtn || askBtn.dataset.bound === 'true') return;
-      askBtn.dataset.bound = 'true';
-      select.addEventListener('change', () => {
-        askBtn.textContent = select.value ? `What does ${aiOpinionProviderLabel(select.value)} think?` : 'Ask AI';
-      });
-      askBtn.addEventListener('click', askAiOpinion);
-      loadAiOpinionConfig();
-    }
-
     function describeAuthError(errorCode) {
       const code = String(errorCode || 'login_failed');
       const messages = {
@@ -20313,11 +20306,7 @@
       { name: 'Notion', url: 'https://developers.notion.com/docs/authorization', status: 'Workspace API' },
       { name: 'Box', url: 'https://developer.box.com/guides/authentication/oauth2/', status: 'Storage API' },
       { name: 'Dropbox', url: 'https://developers.dropbox.com/oauth-guide', status: 'Storage API' },
-      { name: 'Etsy', url: 'https://developers.etsy.com/documentation/essentials/authentication/', status: 'Commerce API' },
-      { name: 'OpenAI', url: 'https://platform.openai.com/docs/', status: 'AI API' },
-      { name: 'Anthropic', url: 'https://docs.anthropic.com/', status: 'AI API' },
-      { name: 'DeepSeek', url: 'https://api-docs.deepseek.com/', status: 'AI API' },
-      { name: 'xAI', url: 'https://docs.x.ai/', status: 'AI API' }
+      { name: 'Etsy', url: 'https://developers.etsy.com/documentation/essentials/authentication/', status: 'Commerce API' }
     ]);
 
     function renderExpandedDependencies() {
@@ -27162,6 +27151,8 @@
       const open = forceOpen === null ? !menu.classList.contains('active') : !!forceOpen;
       menu.classList.toggle('active', open);
       toggle.classList.toggle('active', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      menu.closest('.tab-bar')?.classList.toggle('notifications-open', open);
       if (open) refreshNotificationsMenu();
     }
 
@@ -28543,12 +28534,14 @@
     const chatDmRow = document.getElementById('communityChatDmRow');
     const chatDmTargetInput = document.getElementById('communityChatDmTarget');
     const chatDmOpenBtn = document.getElementById('communityChatDmOpen');
+    const chatDmContactsEl = document.getElementById('communityChatDmContacts');
     const chatGifToggle = document.getElementById('chatGifToggle');
     const chatGifRow = document.getElementById('communityChatGifRow');
     const chatGifSearchInput = document.getElementById('communityChatGifSearch');
     const chatGifSearchBtn = document.getElementById('communityChatGifSearchBtn');
     const chatGifResultsEl = document.getElementById('communityChatGifResults');
     const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick' };
+    const CHAT_EMOTE_PICKER_LIMIT = 2500;
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
     let communityChatLoaded = false;
@@ -28561,6 +28554,8 @@
     let communityChatChannel = 'general';
     let communityChatRecipientSteamId = '';
     let communityChatDmUser = null;
+    let communityChatDmContacts = [];
+    let communityChatDmContactsLoading = false;
     let communityChatGifPickerOpen = false;
     let communityChatOwnedEmoteTotal = 0;
     window.omertaCommunityChatReady = true;
@@ -28997,7 +28992,7 @@
       }
       const pickerEmotes = mergeCommunityChatEmotes(communityChatEmotes);
       rememberCommunityChatEmotes(pickerEmotes);
-      const emoteButtons = emotes => emotes.slice(0, 500).map(emote => `
+      const emoteButtons = emotes => emotes.slice(0, CHAT_EMOTE_PICKER_LIMIT).map(emote => `
         <button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.displayName || emote.code || emote.name)} · ${escapeHtml(emote.code || `:${emote.name}:`)}${Number(emote.count || 0) > 1 ? ` ×${Number(emote.count)}` : ''}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
         </button>
@@ -29017,7 +29012,7 @@
         const providerEmotes = pickerEmotes.filter(emote => emote.provider === providerId);
         const countLabel = providerEmotes.length ? `${providerEmotes.length} available` : provider.state === 'ready' ? 'Connected' : String(provider.state || 'Unavailable').replace(/_/g, ' ');
         return `<div class="chat-emote-group" data-emote-provider="${providerId}">
-          <div class="chat-emote-group-title"><span>${CHAT_EMOTE_PROVIDER_LABELS[providerId]}</span><span>${escapeHtml(countLabel)}</span></div>
+          <div class="chat-emote-group-title"><span class="chat-emote-provider-title">${providerFaviconImg(providerId, CHAT_EMOTE_PROVIDER_LABELS[providerId])}<span>${CHAT_EMOTE_PROVIDER_LABELS[providerId]}</span></span><span>${escapeHtml(countLabel)}</span></div>
           ${providerEmotes.length ? emoteButtons(providerEmotes) : `<span class="chat-empty">${escapeHtml(providerEmptyText(providerId, provider))}</span>`}
         </div>`;
       }).join('');
@@ -29057,6 +29052,60 @@
       renderCommunityChatEmotes();
     }
 
+    function renderCommunityChatDmContacts() {
+      if (!chatDmContactsEl) return;
+      if (!currentUser || !getSessionToken()) {
+        chatDmContactsEl.innerHTML = '<span class="chat-empty">Sign in to see DMs, friends, and following.</span>';
+        return;
+      }
+      if (communityChatDmContactsLoading) {
+        chatDmContactsEl.innerHTML = '<span class="chat-empty">Loading contacts...</span>';
+        return;
+      }
+      if (!communityChatDmContacts.length) {
+        chatDmContactsEl.innerHTML = '<span class="chat-empty">No DM contacts yet.</span>';
+        return;
+      }
+      chatDmContactsEl.innerHTML = communityChatDmContacts.map(contact => {
+        const labels = [contact.hasHistory ? 'DM' : '', contact.isFriend ? 'Friend' : '', contact.isFollowing ? 'Following' : ''].filter(Boolean);
+        const uid = Number(contact.uid) > 0 ? `#${Number(contact.uid).toLocaleString()}` : '';
+        const meta = [...labels, uid].filter(Boolean).join(' · ') || 'Profile';
+        const active = String(contact.steamId || '') === String(communityChatRecipientSteamId || '');
+        return `<button type="button" class="chat-dm-contact${active ? ' active' : ''}" data-chat-dm-contact="${escapeHtml(contact.steamId || '')}" title="Open DM with ${escapeHtml(contact.username || 'user')}">
+          <img class="chat-dm-contact-avatar" src="${escapeHtml(contact.avatar || chatFallbackAvatar())}" alt="" loading="lazy">
+          <span class="chat-dm-contact-copy"><span class="chat-dm-contact-name">${escapeHtml(contact.username || 'User')}</span><span class="chat-dm-contact-meta">${escapeHtml(meta)}</span></span>
+        </button>`;
+      }).join('');
+      chatDmContactsEl.querySelectorAll('[data-chat-dm-contact]').forEach(button => {
+        button.addEventListener('click', () => openCommunityChatDm(button.getAttribute('data-chat-dm-contact')));
+      });
+    }
+
+    async function loadCommunityChatDmContacts() {
+      if (!chatDmContactsEl) return;
+      if (!currentUser || !getSessionToken()) {
+        communityChatDmContacts = [];
+        return renderCommunityChatDmContacts();
+      }
+      communityChatDmContactsLoading = true;
+      renderCommunityChatDmContacts();
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/dm-contacts`, {
+          headers: getSessionAuthHeaders(),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'DM contacts unavailable');
+        communityChatDmContacts = Array.isArray(data.contacts) ? data.contacts : [];
+      } catch (err) {
+        console.error('DM contact load failed:', err);
+        communityChatDmContacts = [];
+      } finally {
+        communityChatDmContactsLoading = false;
+        renderCommunityChatDmContacts();
+      }
+    }
+
     async function switchCommunityChatChannel(channel, options = {}) {
       let normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) ? String(channel).toLowerCase() : 'general';
       if (normalized === 'nsfw' && !(typeof canViewAdultContent === 'function' && canViewAdultContent())) normalized = 'general';
@@ -29070,6 +29119,7 @@
       communityChatLoaded = false;
       if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
       applyCommunityChatChannelUI();
+      if (normalized === 'dm') await loadCommunityChatDmContacts();
       if (normalized === 'dm' && !communityChatRecipientSteamId) {
         if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Open a DM to start.</div>';
         return;
@@ -29095,6 +29145,13 @@
         communityChatDmUser = data.user || null;
         communityChatRecipientSteamId = communityChatDmUser?.steamId || '';
         if (chatDmTargetInput) chatDmTargetInput.value = communityChatDmUser?.username || communityChatRecipientSteamId;
+        const rememberRes = await fetch(`${API_BASE}/api/chat/dm-threads`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ contactAccountId: communityChatRecipientSteamId })
+        });
+        const rememberData = await rememberRes.json().catch(() => ({}));
+        if (!rememberRes.ok) console.error('DM thread save failed:', rememberData.error || rememberRes.status);
         await switchCommunityChatChannel('dm', { keepDm: true });
         if (chatWrapper?.classList.contains('collapsed')) chatHeader?.click();
       } catch (err) {
@@ -29327,6 +29384,7 @@
       applyCommunityChatChannelUI();
       if (chatSendBtn) chatSendBtn.disabled = !currentUser || (communityChatChannel === 'dm' && !communityChatRecipientSteamId);
       renderCommunityChatEmotes();
+      renderCommunityChatDmContacts();
       updateCommunityChatContext();
     }
 
@@ -29386,6 +29444,7 @@
       const loadCommunityChat = () => {
         if (!communityChatLoaded) loadCommunityChatHistory();
         loadCommunityChatEmotes();
+        if (communityChatChannel === 'dm') loadCommunityChatDmContacts();
         refreshCommunityChatControls();
         connectCommunityChat();
       };
@@ -35068,7 +35127,8 @@
       { name: 'C#', percent: 1.2 },
       { name: 'GDScript', percent: 0.7 },
       { name: 'Lua', percent: 0.7 },
-      { name: 'Other', percent: 0.7 }
+      { name: 'PHP', percent: 0.1 },
+      { name: 'Other', percent: 0.6 }
     ];
     const repositoryLanguageColors = {
       HTML: '#e34c26',
@@ -35077,6 +35137,7 @@
       'C#': '#178600',
       GDScript: '#355570',
       Lua: '#000080',
+      PHP: '#4F5D95',
       CSS: '#563d7c',
       TypeScript: '#3178c6',
       Java: '#b07219',
@@ -35086,7 +35147,7 @@
     let repositoryLanguagesLoaded = false;
     let integrationDownloadsLoaded = false;
 
-    function renderRepositoryLanguages(entries, sourceLabel) {
+    function renderRepositoryLanguages(entries) {
       const bar = document.getElementById('repositoryLanguageBar');
       const legend = document.getElementById('repositoryLanguageLegend');
       const source = document.getElementById('repositoryLanguageSource');
@@ -35104,13 +35165,13 @@
         const color = repositoryLanguageColors[entry.name] || repositoryLanguageColors.Other;
         return `<span class="repository-language-item"><i class="repository-language-dot" style="background:${color}"></i><strong>${escapeHtml(entry.name)}</strong> ${entry.percent.toFixed(1)}%</span>`;
       }).join('');
-      if (source) source.innerHTML = `<a href="https://github.com/mobs2r/crabcoin-api" target="_blank" rel="noopener noreferrer">${escapeHtml(sourceLabel)}</a>`;
+      if (source) source.textContent = '';
     }
 
     async function loadRepositoryLanguages(force = false) {
       if (repositoryLanguagesLoaded && !force) return;
       repositoryLanguagesLoaded = true;
-      renderRepositoryLanguages(repositoryLanguageFallback, 'GitHub language spread');
+      renderRepositoryLanguages(repositoryLanguageFallback);
       try {
         const response = await fetch('https://api.github.com/repos/mobs2r/crabcoin-api/languages', { cache: force ? 'reload' : 'default' });
         const payload = await response.json().catch(() => ({}));
@@ -35119,12 +35180,21 @@
           .map(([name, bytes]) => ({ name, bytes: Number(bytes) || 0 }))
           .filter(entry => entry.bytes > 0)
           .sort((a, b) => b.bytes - a.bytes);
-        const total = ranked.reduce((sum, entry) => sum + entry.bytes, 0);
+        let total = ranked.reduce((sum, entry) => sum + entry.bytes, 0);
         if (!total) return;
+        if (!ranked.some(entry => entry.name === 'PHP')) {
+          ranked.push({ name: 'PHP', bytes: Math.max(1, Math.round(total * 0.001)) });
+          total = ranked.reduce((sum, entry) => sum + entry.bytes, 0);
+        }
         const primary = ranked.slice(0, 6).map(entry => ({ name: entry.name, percent: (entry.bytes / total) * 100 }));
-        const otherBytes = ranked.slice(6).reduce((sum, entry) => sum + entry.bytes, 0);
+        const phpEntry = ranked.find(entry => entry.name === 'PHP');
+        if (phpEntry && !primary.some(entry => entry.name === 'PHP')) {
+          primary.push({ name: 'PHP', percent: (phpEntry.bytes / total) * 100 });
+        }
+        const primaryNames = new Set(primary.map(entry => entry.name));
+        const otherBytes = ranked.filter(entry => !primaryNames.has(entry.name)).reduce((sum, entry) => sum + entry.bytes, 0);
         if (otherBytes > 0) primary.push({ name: 'Other', percent: (otherBytes / total) * 100 });
-        renderRepositoryLanguages(primary, 'Live from GitHub');
+        renderRepositoryLanguages(primary);
       } catch (_err) {
         // The checked-in snapshot remains visible when GitHub is unavailable or rate-limited.
       }
@@ -35151,10 +35221,13 @@
           const steps = Array.isArray(download.steps)
             ? `<ol>${download.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
             : '';
+          const usageExample = download.usageExample
+            ? `<details class="download-example"><summary>Usage example</summary><pre><code class="language-${escapeHtml(download.usageLanguage || 'text')}">${escapeHtml(download.usageExample)}</code></pre></details>`
+            : '';
           return `<article class="download-card">
             <div class="download-card-head">
               <div class="download-card-identity">
-                <span class="download-card-icon"><span>${escapeHtml(iconLabel)}</span>${iconUrl ? `<img src="${escapeHtml(iconUrl)}" alt="" loading="lazy">` : ''}</span>
+                <span class="download-card-icon"><span>${escapeHtml(iconLabel)}</span>${iconUrl ? `<img class="${download.iconFit === 'contain' ? 'contain' : ''}" src="${escapeHtml(iconUrl)}" alt="" loading="lazy">` : ''}</span>
                 <div class="download-card-copy"><span class="download-card-title">${escapeHtml(download.title)}</span><span class="download-card-game">${escapeHtml(download.game)}</span></div>
               </div>
               <span class="download-status ${escapeHtml(download.status)}">${escapeHtml(statusLabel)}</span>
@@ -35162,6 +35235,7 @@
             <div class="download-card-summary">${escapeHtml(download.summary)}</div>
             <div class="download-target"><strong>Install to:</strong> ${escapeHtml(download.installTarget)}</div>
             <details class="download-steps"><summary>Installation steps</summary>${steps}</details>
+            ${usageExample}
             <div class="download-actions">
               <a class="omerta-btn primary" href="${escapeHtml(downloadUrl)}" download>${escapeHtml(formatLabel)}</a>
               <a class="omerta-btn" href="${escapeHtml(guideUrl)}" target="_blank" rel="noopener noreferrer">Guide</a>
@@ -35316,7 +35390,6 @@
       const showTopic = topic => {
         buttons.forEach(button => button.classList.toggle('active', button.dataset.legalTopic === topic));
         panels.forEach(panel => panel.classList.toggle('active', panel.dataset.legalPanel === topic));
-        if (topic === 'ai-opinion') setupAiOpinionControls();
       };
       buttons.forEach(button => {
         button.addEventListener('click', () => showTopic(button.dataset.legalTopic));

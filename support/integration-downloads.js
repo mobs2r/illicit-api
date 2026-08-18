@@ -1,6 +1,7 @@
 const path = require('path');
 
 const steamHeader = appId => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
+const serviceFavicon = domain => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 
 module.exports = function createIntegrationDownloads(rootDir) {
   return [
@@ -8,8 +9,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-mmm-page',
       title: 'ResupplyLocker · mmm.page',
       game: 'illicit.page',
-      iconUrl: '/favicon.ico',
+      iconUrl: serviceFavicon('mmm.page'),
       iconLabel: 'RL',
+      iconFit: 'contain',
       summary: 'Responsive iframe shell with route forwarding and OAuth handoff for the published mmm.page canvas.',
       status: 'ready',
       format: 'html',
@@ -22,6 +24,111 @@ module.exports = function createIntegrationDownloads(rootDir) {
       directFile: path.join(rootDir, 'support', 'mmm-page-embed.html'),
       downloadFileName: 'ResupplyLocker-mmm-page.html',
       guideUrl: '/support/distribution',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-neocities',
+      title: 'ResupplyLocker · Neocities',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('neocities.org'),
+      iconLabel: 'NC',
+      iconFit: 'contain',
+      summary: 'Single-file Neocities relay with compact iframe sizing, public-route forwarding, and canonical metadata.',
+      status: 'ready',
+      format: 'html',
+      installTarget: 'Neocities site dashboard → index.html',
+      steps: [
+        'Download this file and rename it to index.html.',
+        'Replace the starter index.html in the Neocities site dashboard, then publish.',
+        'Add the exact https://<site>.neocities.org origin to Railway EMBED_ALLOWED_ORIGINS and verify ?art, ?arcade, and ?id=1.'
+      ],
+      directFile: path.join(rootDir, 'support', 'neocities-embed.html'),
+      downloadFileName: 'ResupplyLocker-Neocities.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-tumblr',
+      title: 'ResupplyLocker · Tumblr',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('tumblr.com'),
+      iconLabel: 'TU',
+      iconFit: 'contain',
+      summary: 'Full Tumblr custom theme that relays OMERTA while retaining the blog subdomain as a discovery surface.',
+      status: 'ready',
+      format: 'html',
+      installTarget: 'Tumblr blog → Custom Theme → Edit HTML',
+      steps: [
+        'Enable Custom Theme for the Tumblr blog and open Edit HTML.',
+        'Replace the complete theme source with this file, update the preview, and save.',
+        'Add the exact https://<blog>.tumblr.com origin to Railway EMBED_ALLOWED_ORIGINS and verify the public routes.'
+      ],
+      directFile: path.join(rootDir, 'support', 'tumblr-embed.html'),
+      downloadFileName: 'ResupplyLocker-Tumblr.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-github-pages',
+      title: 'ResupplyLocker · GitHub Pages',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('github.io'),
+      iconLabel: 'GH',
+      iconFit: 'contain',
+      summary: 'Versioned static relay for a GitHub Pages root or project site, including project-path-safe route mirroring.',
+      status: 'ready',
+      format: 'html',
+      installTarget: 'GitHub Pages publishing source → index.html',
+      steps: [
+        'Download this file as index.html in the root of the Pages publishing source.',
+        'In repository Settings → Pages, deploy from that branch and root folder.',
+        'Add the exact https://<owner>.github.io origin to Railway EMBED_ALLOWED_ORIGINS; project sites use that same origin without the repository path.'
+      ],
+      directFile: path.join(rootDir, 'support', 'github-pages-embed.html'),
+      downloadFileName: 'ResupplyLocker-GitHub-Pages.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-cloudflare-pages',
+      title: 'ResupplyLocker · Cloudflare Pages',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('pages.cloudflare.com'),
+      iconLabel: 'CF',
+      iconFit: 'contain',
+      summary: 'Zero-build Cloudflare Pages relay for drag-and-drop or Git deployment on a pages.dev hostname.',
+      status: 'ready',
+      format: 'html',
+      installTarget: 'Cloudflare Workers & Pages → static index.html',
+      steps: [
+        'Download this file, rename it to index.html, and put it in an otherwise empty folder.',
+        'Create a Pages Direct Upload project and drag that folder into the dashboard, or use a no-build Git project.',
+        'Add the exact https://<project>.pages.dev origin to Railway EMBED_ALLOWED_ORIGINS and verify the public routes.'
+      ],
+      directFile: path.join(rootDir, 'support', 'cloudflare-pages-embed.html'),
+      downloadFileName: 'ResupplyLocker-Cloudflare-Pages.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-static-host',
+      title: 'ResupplyLocker · Static Host',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('illicit.page'),
+      iconLabel: 'HTML',
+      iconFit: 'contain',
+      summary: 'Generic single-file relay for any HTTPS static host that permits JavaScript and cross-origin iframes.',
+      status: 'ready',
+      format: 'html',
+      installTarget: 'Any HTTPS static host → index.html',
+      steps: [
+        'Download this file and publish it as index.html at the desired host.',
+        'Copy the final HTTPS origin exactly, without a path or trailing slash.',
+        'Add that origin to Railway EMBED_ALLOWED_ORIGINS and verify ?art, ?arcade, and ?id=1.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Static-Host.html',
+      guideUrl: '/support/embed-layers',
       requiresServerSecret: false
     },
     {
@@ -212,8 +319,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-minecraft-paper',
       title: 'ResupplyLocker · Paper + Vault',
       game: 'Minecraft: Java Edition',
-      iconUrl: 'https://www.minecraft.net/etc.clientlibs/minecraft/clientlibs/main/resources/favicon.ico',
+      iconUrl: serviceFavicon('papermc.io'),
       iconLabel: 'MC',
+      iconFit: 'contain',
       summary: 'Dedicated Paper/Vault Maven project with no Fabric, Forge, or Bedrock files.',
       status: 'developer',
       format: 'zip',
@@ -239,8 +347,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-minecraft-fabric',
       title: 'ResupplyLocker · Fabric',
       game: 'Minecraft: Java Edition',
-      iconUrl: 'https://www.minecraft.net/etc.clientlibs/minecraft/clientlibs/main/resources/favicon.ico',
+      iconUrl: serviceFavicon('fabricmc.net'),
       iconLabel: 'MC',
+      iconFit: 'contain',
       summary: 'Fabric-only server-mod starter source. No Forge, Paper, or Bedrock adapter is included.',
       status: 'developer',
       format: 'zip',
@@ -261,8 +370,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-minecraft-forge',
       title: 'ResupplyLocker · Forge / NeoForge',
       game: 'Minecraft: Java Edition',
-      iconUrl: 'https://www.minecraft.net/etc.clientlibs/minecraft/clientlibs/main/resources/favicon.ico',
+      iconUrl: serviceFavicon('minecraftforge.net'),
       iconLabel: 'MC',
+      iconFit: 'contain',
       summary: 'Forge/NeoForge-only server-mod starter source. No Fabric, Paper, or Bedrock adapter is included.',
       status: 'developer',
       format: 'zip',
@@ -283,8 +393,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-minecraft-bedrock',
       title: 'ResupplyLocker · Bedrock Proxy',
       game: 'Minecraft: Bedrock Edition',
-      iconUrl: 'https://www.minecraft.net/etc.clientlibs/minecraft/clientlibs/main/resources/favicon.ico',
+      iconUrl: serviceFavicon('minecraft.net'),
       iconLabel: 'MC',
+      iconFit: 'contain',
       summary: 'Standalone Node proxy helper for Bedrock servers and add-on companions.',
       status: 'developer',
       format: 'zip',
@@ -305,8 +416,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-http-lua',
       title: 'ResupplyLocker · Lua HTTP',
       game: 'Lua server runtime',
-      iconUrl: 'https://www.lua.org/favicon.ico',
+      iconUrl: serviceFavicon('lua.org'),
       iconLabel: 'Lua',
+      iconFit: 'contain',
       summary: 'One trusted Lua HTTP helper, without the Node adapter or unrelated game files.',
       status: 'developer',
       format: 'zip',
@@ -317,6 +429,25 @@ module.exports = function createIntegrationDownloads(rootDir) {
         'Load the API URL and API_SECRET from server configuration.',
         'Map server-verified events to normalized wallet and inventory calls.'
       ],
+      usageLanguage: 'lua',
+      usageExample: `local ResupplyLocker = require("resupplylocker_api")
+
+local function postJson(url, body, headers, done)
+  PerformHttpRequest(url, function(status, response)
+    done(status >= 200 and status < 300, response)
+  end, "POST", body, headers)
+end
+
+local api = ResupplyLocker.new({
+  api_url = GetConvar("illicit_api_url", "https://illicit.up.railway.app"),
+  api_key = GetConvar("illicit_api_key", ""),
+  post_json = postJson
+})
+
+-- Call only after your server has verified the event and player identity.
+api:add_coins("fivem:player-42", 250, "quest_complete", function(ok, response)
+  print(ok and "Reward recorded" or ("Reward failed: " .. tostring(response)))
+end)`,
       guideUrl: '/support/integrations/generic_http',
       requiresServerSecret: true,
       files: [
@@ -327,8 +458,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       id: 'resupplylocker-http-node',
       title: 'ResupplyLocker · Node HTTP',
       game: 'Node.js server runtime',
-      iconUrl: 'https://nodejs.org/static/images/favicons/favicon.png',
+      iconUrl: serviceFavicon('nodejs.org'),
       iconLabel: 'JS',
+      iconFit: 'contain',
       summary: 'One trusted Node HTTP helper, without the Lua adapter or unrelated game files.',
       status: 'developer',
       format: 'zip',
@@ -339,6 +471,25 @@ module.exports = function createIntegrationDownloads(rootDir) {
         'Load the API URL and API_SECRET from environment variables or server configuration.',
         'Map server-verified events to normalized wallet and inventory calls.'
       ],
+      usageLanguage: 'javascript',
+      usageExample: `const { IllicitApiClient } = require('./resupplylocker-api-client');
+
+// ILLICIT_API_KEY stays in the trusted server environment.
+const api = new IllicitApiClient({
+  apiUrl: process.env.ILLICIT_API_URL,
+  apiKey: process.env.ILLICIT_API_KEY
+});
+
+const accountId = api.accountId('game', 'player-42');
+
+async function rewardVerifiedQuest() {
+  // Call only after your server has verified the event and player identity.
+  await api.add(accountId, 250, 'quest_complete');
+  const wallet = await api.balance(accountId);
+  console.log(wallet);
+}
+
+rewardVerifiedQuest().catch(console.error);`,
       guideUrl: '/support/integrations/generic_http',
       requiresServerSecret: true,
       files: [

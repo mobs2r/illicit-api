@@ -5,7 +5,7 @@
     title="OMERTA arcade, inventory, profiles, and community chat"
     loading="eager"
     referrerpolicy="strict-origin-when-cross-origin"
-    allow="autoplay; fullscreen"
+    allow="autoplay; clipboard-read; clipboard-write; fullscreen; payment"
     allowfullscreen
   ></iframe>
   <noscript>
@@ -34,7 +34,8 @@
       if (event.origin !== 'https://illicit.up.railway.app') return;
       if (event.data?.type !== 'omerta:route' || typeof event.data.path !== 'string') return;
       if (!/^\/?[?#]/.test(event.data.path)) return;
-      window.history.replaceState({}, document.title, event.data.path);
+      const route = new URL(event.data.path, 'https://illicit.up.railway.app');
+      window.history.replaceState({}, document.title, `${window.location.pathname}${route.search}${route.hash}`);
     });
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);

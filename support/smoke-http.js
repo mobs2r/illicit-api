@@ -93,6 +93,7 @@ const child = spawn(process.execPath, ['server.js'], {
     RAILWAY_GIT_BRANCH: 'smoke-check',
     RAILWAY_GIT_COMMIT_SHA: '0123456789abcdef',
     ALLOWED_ORIGINS: 'https://allowed-smoke.example',
+    EMBED_ALLOWED_ORIGINS: 'https://relay-smoke.example',
     DATABASE_URL: 'postgresql://invalid:invalid@127.0.0.1:1/invalid',
     SUPABASE_DB_URL: '',
     POSTGRES_URL: '',
@@ -227,6 +228,11 @@ async function run() {
   const downloadMap = new Map((downloads.packages || []).map(download => [download.id, download]));
   for (const packageId of [
     'resupplylocker-mmm-page',
+    'resupplylocker-neocities',
+    'resupplylocker-tumblr',
+    'resupplylocker-github-pages',
+    'resupplylocker-cloudflare-pages',
+    'resupplylocker-static-host',
     'resupplylocker-webfishing-gdweave',
     'resupplylocker-counter-strike-sourcemod',
     'resupplylocker-counter-strike-sharp',
@@ -256,14 +262,20 @@ async function run() {
   assert(downloadMap.get('resupplylocker-minecraft-fabric')?.contents.length === 1, 'Fabric package contains files from another loader');
   assert(downloadMap.get('resupplylocker-minecraft-forge')?.contents.length === 1, 'Forge package contains files from another loader');
 
-  const mmmDownload = await fetch(`${baseUrl}${downloadMap.get('resupplylocker-mmm-page').downloadUrl}`);
-  assert(mmmDownload.status === 200, `Expected mmm.page embed download 200, received ${mmmDownload.status}`);
-  assert(/attachment; filename="ResupplyLocker-mmm-page\.html"/i.test(mmmDownload.headers.get('content-disposition') || ''), 'mmm.page embed did not download with a stable ResupplyLocker filename');
-  assert((await mmmDownload.text()).includes('omerta:route'), 'mmm.page download omitted deep-link forwarding');
+  for (const download of downloads.packages.filter(candidate => candidate.format === 'html')) {
+    const response = await fetch(`${baseUrl}${download.downloadUrl}`);
+    const source = await response.text();
+    assert(response.status === 200, `Expected ${download.id} HTML download 200, received ${response.status}`);
+    assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its stable ResupplyLocker filename`);
+    assert(source.includes('omerta:route'), `${download.id} omitted deep-link forwarding`);
+  }
 
   const distributionGuide = await fetch(`${baseUrl}${downloads.distributionGuide}`);
   assert(distributionGuide.status === 200, `Expected distribution guide 200, received ${distributionGuide.status}`);
   assert((await distributionGuide.text()).includes('Best publishing destination'), 'Distribution guide omitted publishing destinations');
+  const embedLayerGuide = await fetch(`${baseUrl}/support/embed-layers`);
+  assert(embedLayerGuide.status === 200, `Expected embed-layer guide 200, received ${embedLayerGuide.status}`);
+  assert((await embedLayerGuide.text()).includes('EMBED_ALLOWED_ORIGINS'), 'Embed-layer guide omitted the Railway origin allowlist');
 
   for (const download of downloads.packages.filter(candidate => candidate.format === 'zip')) {
     const response = await fetch(`${baseUrl}${download.downloadUrl}`);
@@ -299,6 +311,11 @@ async function run() {
   assert(publicTenant.headers.get('access-control-allow-origin') === 'https://attacker.mmm.page', 'Public mmm.page tenant origin was not reflected');
   assert(!publicTenant.headers.get('access-control-allow-credentials'), 'Untrusted mmm.page tenant was allowed credentialed CORS');
 
+  const frameOnlyOrigin = await fetch(`${baseUrl}/api/auth/config`, {
+    headers: { Origin: 'https://relay-smoke.example' }
+  });
+  assert(frameOnlyOrigin.status === 403, `Expected iframe-only origin to remain outside CORS trust, received ${frameOnlyOrigin.status}`);
+
   const malformed = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { Origin: 'https://allowed-smoke.example', 'Content-Type': 'application/json' },
@@ -326,6 +343,13 @@ async function run() {
   assert(missing.status === 404, `Expected unknown API route 404, received ${missing.status}`);
   assert((await missing.json()).error === 'Not found', 'Unknown API route did not return JSON');
 
+  const retiredAiOpinion = await fetch(`${baseUrl}/api/ai-opinion`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: 'deepseek' })
+  });
+  assert(retiredAiOpinion.status === 404, `Expected retired AI-opinion route 404, received ${retiredAiOpinion.status}`);
+
   const health = await fetch(`${baseUrl}/health`);
   const healthBody = await health.json();
   assert(health.status === 503, `Expected disconnected readiness 503, received ${health.status}`);
@@ -347,6 +371,8 @@ async function run() {
   assert(embeddedApp.headers.get('content-encoding') === 'gzip', 'Large application document was not gzip compressed');
   assert(embeddedHtml.includes("launchParams.get('embed') === 'mmm'"), 'Served application omitted mmm.page embed mode');
   assert(/frame-ancestors[^;]*https:\/\/\*\.mmm\.page/i.test(embeddedApp.headers.get('content-security-policy') || ''), 'CSP does not allow published mmm.page frames');
+  assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://www.tumblr.com'), 'CSP omitted the Tumblr theme-editor preview origin');
+  assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://relay-smoke.example'), 'CSP omitted the exact EMBED_ALLOWED_ORIGINS relay');
   for (const origin of ['www.youtube-nocookie.com', 'embed.music.apple.com', 'widget.deezer.com', 'www.mixcloud.com']) {
     assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted music player origin ${origin}`);
   }
@@ -361,7 +387,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, mmm.page compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

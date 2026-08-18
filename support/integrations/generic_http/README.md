@@ -8,6 +8,52 @@ Pass a runtime-specific `post_json` function. For GMod, FiveM, RedM, Love2D serv
 
 Pass `get_json` as well when the runtime should mirror balances from `GET /api/private/balance/:accountId`.
 
+FiveM/RedM-style server example:
+
+```lua
+local ResupplyLocker = require("resupplylocker_api")
+
+local function postJson(url, body, headers, done)
+  PerformHttpRequest(url, function(status, response)
+    done(status >= 200 and status < 300, response)
+  end, "POST", body, headers)
+end
+
+local api = ResupplyLocker.new({
+  api_url = GetConvar("illicit_api_url", "https://illicit.up.railway.app"),
+  api_key = GetConvar("illicit_api_key", ""),
+  post_json = postJson
+})
+
+-- Call only after your server has verified the event and player identity.
+api:add_coins("fivem:player-42", 250, "quest_complete", function(ok, response)
+  print(ok and "Reward recorded" or ("Reward failed: " .. tostring(response)))
+end)
+```
+
 ## Node
 
 Import `generic_http/node/illicit-api-client.js` and call `balance`, `add`, `deduct`, or `grantItem` from trusted server-side events.
+
+CommonJS server example:
+
+```javascript
+const { IllicitApiClient } = require('./resupplylocker-api-client');
+
+// ILLICIT_API_KEY stays in the trusted server environment.
+const api = new IllicitApiClient({
+  apiUrl: process.env.ILLICIT_API_URL,
+  apiKey: process.env.ILLICIT_API_KEY
+});
+
+const accountId = api.accountId('game', 'player-42');
+
+async function rewardVerifiedQuest() {
+  // Call only after your server has verified the event and player identity.
+  await api.add(accountId, 250, 'quest_complete');
+  const wallet = await api.balance(accountId);
+  console.log(wallet);
+}
+
+rewardVerifiedQuest().catch(console.error);
+```
