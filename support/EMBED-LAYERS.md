@@ -13,15 +13,19 @@ These files are tiny public relays. Railway continues to serve the application a
 
 Railway is the application. The other addresses are public shells that display that same Railway deployment, so an application update does not need to be copied into every host.
 
+Every standalone relay also uses the same OMERTA PNG hosted at `asset.mmm.page` for its browser favicon and Apple touch icon. This keeps the identity consistent on GitHub Pages, Neocities, Cloudflare Pages, and every generated static-host package instead of falling back to a host's generic document icon.
+
 ## Required Railway setting
 
 The Railway app deliberately refuses unknown iframe parents. After choosing the final hostnames, set this variable in the Railway service and redeploy:
 
 ```text
-EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://example.github.io,https://example.pages.dev
+EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://mobs2r.github.io,https://example.pages.dev
 ```
 
 Use origins only: `https://` plus the hostname, with no path, query, or trailing slash. A GitHub project site such as `https://example.github.io/omerta/` uses the origin `https://example.github.io`. Keep `ALLOWED_ORIGINS` for frontends that are intentionally trusted to make credentialed cross-origin API requests; these public relays normally belong only in `EMBED_ALLOWED_ORIGINS`.
+
+Railway variables are plain text. Do not paste Markdown brackets, quotes, or the repository path. Set the variable on the same Railway service and environment that serves `illicit.up.railway.app`, then redeploy or restart that deployment. `/health` now reports the normalized values under `configuration.embed_allowed_origins`; the application's `Content-Security-Policy` response header must list the same host in `frame-ancestors`.
 
 Once Railway is healthy, test each wrapper with `?art`, `?arcade=typing`, and `?id=1`. The wrapper keeps its own pathname while mirroring the app query and hash, so GitHub project sites do not jump out of their repository folder.
 
@@ -63,20 +67,31 @@ File: `github-pages-embed.html`
 
 Recommended first setup for this project:
 
-1. On GitHub, create a new **public** repository, for example `omerta-mirror`.
+1. On GitHub, create a new **public** repository, for example `omerta`.
 2. From the Illicit **Integration Downloads** tab, download **ResupplyLocker · GitHub Pages**. Rename the downloaded file to `index.html`.
 3. In the new repository choose **Add file → Upload files**, upload `index.html`, and commit it to `main`. An empty `.nojekyll` file is optional for this plain static page.
 4. Open **Repository Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then select **Save**.
-5. Wait for the Pages deployment to finish. A project repository named `omerta-mirror` under the `mobs2r` account should publish at `https://mobs2r.github.io/omerta-mirror/`.
-6. In Railway, append `https://mobs2r.github.io` to the existing comma-separated `EMBED_ALLOWED_ORIGINS` value and redeploy. Use only the origin: do not include `/omerta-mirror/` or a trailing slash.
+5. Wait for the Pages deployment to finish. The current project repository publishes at `https://mobs2r.github.io/omerta/`.
+6. In Railway, append `https://mobs2r.github.io` to the existing comma-separated `EMBED_ALLOWED_ORIGINS` value and redeploy. Use only the origin: do not include `/omerta/` or a trailing slash.
 7. Verify these routes:
-   - `https://mobs2r.github.io/omerta-mirror/?art`
-   - `https://mobs2r.github.io/omerta-mirror/?arcade=typing`
-   - `https://mobs2r.github.io/omerta-mirror/?id=1`
+   - `https://mobs2r.github.io/omerta/?art`
+   - `https://mobs2r.github.io/omerta/?arcade=typing`
+   - `https://mobs2r.github.io/omerta/?id=1`
 
 For a different GitHub account, the equivalent Railway origin is `https://<owner>.github.io`.
 
 GitHub Pages serves static files only; PHP is neither needed nor supported for this relay.
+
+### If GitHub Pages says Railway refused to connect
+
+The checked-in GitHub wrapper already points to `https://illicit.up.railway.app/?embed=github-pages`. A refusal at the iframe boundary means Railway's deployed CSP did not authorize the parent page.
+
+1. Set `EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://mobs2r.github.io` as raw text. Do not use `ALLOWED_ORIGINS`, brackets, quotes, `/omerta/`, a query, or a trailing slash.
+2. Confirm the variable belongs to the Railway service and environment serving `illicit.up.railway.app`, then redeploy it.
+3. Open `https://illicit.up.railway.app/health` and confirm `configuration.embed_allowed_origins` includes `https://mobs2r.github.io`.
+4. In browser developer tools, inspect the Railway document response. `Content-Security-Policy` must include `https://mobs2r.github.io` inside `frame-ancestors`.
+
+Changing the GitHub repository name or Pages path does not require another allowlist entry because all project sites under that account share the `https://mobs2r.github.io` origin.
 
 Official reference: <https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site>
 
@@ -94,24 +109,38 @@ For automatic updates, connect a small GitHub/GitLab repository instead, use no 
 
 Official references: <https://developers.cloudflare.com/pages/get-started/direct-upload/> and <https://developers.cloudflare.com/pages/framework-guides/deploy-anything/>
 
-## More compatible mirror candidates
+## Additional dedicated relay packages
 
-These all accept plain HTML and can use `static-host-embed.html`. Give each mirror a stable production hostname, then append that exact origin to Railway's `EMBED_ALLOWED_ORIGINS`. Do not add preview-deployment hostnames or a wildcard for an entire multi-tenant hosting service.
+The Downloads tab now generates a host-specific HTML file for every host below. Each download has its own `?embed=<host>` identity while sharing the reviewed static relay template, so routing and security fixes do not drift between copied files. Rename the download to `index.html`, publish it, then append only its stable production origin to Railway. Never allow an entire shared host with a wildcard.
 
-| Host | Fit for this relay | Setup and caveat |
+| Package | Production origin shape | Setup and caveat |
 | --- | --- | --- |
-| Cloudflare Pages | Best next mirror | A dedicated package already exists. Direct Upload can accept a folder containing `index.html`; the Free plan is ample for a one-file shell. A Direct Upload project cannot later be converted to Git integration. |
-| Netlify | Easiest generic upload | Put `static-host-embed.html` in a folder as `index.html`, use Netlify Drop, publish the project, then allow the stable `https://<site>.netlify.app` origin. The $0 plan has hard monthly limits and pauses rather than billing past them. |
-| GitLab Pages | Good source-controlled mirror | Publish the generic layer as plain HTML from a GitLab project. GitLab Pages uses CI/CD, supports plain HTML on its Free tier, and supplies a stable `gitlab.io` production address. |
-| Codeberg Pages | Good open-source-community mirror | Put the generic layer in a public repository's `pages` branch and configure the Pages webhook. Use the final `https://<user>.codeberg.page` origin. Codeberg's Pages system recently changed, so follow its current webhook instructions exactly. |
-| Vercel | Technically compatible, lower priority | Import a tiny repository containing `index.html` and use its stable production domain. Vercel's free Hobby plan is explicitly personal and non-commercial, so do not use it for the incorporated/commercial version without a suitable paid plan. |
+| Netlify | `https://<site>.netlify.app` | Put the file in an otherwise empty directory and use Netlify Drop, or connect a repository. Use the stable site hostname rather than a deploy-preview hostname. |
+| GitLab Pages | GitLab's final `https://…gitlab.io` origin | Save it as `public/index.html` and use the current plain-HTML Pages setup. The project path is not part of the CSP origin. |
+| Codeberg Pages | `https://<user>.codeberg.page` | Put `index.html` on the public repository's `pages` branch and configure the current Forgejo Pages webhook. |
+| Render Static | `https://<site>.onrender.com` | Connect a one-file repository as a Static Site, use no build command, and publish the directory containing `index.html`. |
+| Firebase Hosting | `https://<project>.web.app` | Run `firebase init hosting`, replace `public/index.html`, then run `firebase deploy --only hosting`. The no-cost Spark quota is suitable for a tiny shell. |
+| Surge | `https://<site>.surge.sh` | Save as `index.html` in an empty directory and run the Surge CLI there. Choose one stable subdomain before adding the origin to Railway. |
+| Vercel | stable production `https://<project>.vercel.app` | Technically compatible, but marked Restricted because the free Hobby plan is for personal, non-commercial use. |
+| Azure Static Web Apps | final Azure production origin | Repository-backed and marked Restricted: Microsoft describes Free as intended for personal projects and provides no SLA. |
+| Tilde Webspace | the tilde server's origin, not `/~username` | Upload as `~/public_html/index.html`. Tilde communities are independently operated; ask whether full-page external iframes are allowed. |
+| Nekoweb | `https://<site>.nekoweb.org` | Experimental small-web option. Confirm the current content, iframe, automation, and bandwidth rules before publishing. |
 
-Official references:
+Official setup references:
 
-- Netlify Drop and the $0 hard-limit plan: <https://docs.netlify.com/start/quickstarts/netlify-drop-quickstart/> and <https://www.netlify.com/pricing/>
-- GitLab Pages: <https://docs.gitlab.com/user/project/pages/>
+- Netlify Drop: <https://docs.netlify.com/start/quickstarts/netlify-drop-quickstart/>
+- GitLab Pages: <https://pages.gitlab.io/>
 - Codeberg Pages: <https://docs.codeberg.org/codeberg-pages/>
+- Render Static Sites: <https://render.com/docs/static-sites>
+- Firebase Hosting: <https://firebase.google.com/docs/hosting/quickstart>
+- Surge: <https://surge.sh/help/>
 - Vercel Hobby restrictions: <https://vercel.com/docs/plans/hobby>
+- Azure Static Web Apps plans: <https://learn.microsoft.com/en-us/azure/static-web-apps/plans>
+- Tilde Town `public_html`: <https://tilde.town/~login/wiki/editing-your-homepage/public_html.html>
+
+## IndieWeb positioning
+
+Static hosting is a normal IndieWeb deployment option, but the portable identity should remain the domain you control: `https://illicit.page/`. Treat these relays as discovery entrances and failure-tolerant transport, not ten separate canonical identities. Webmention, Micropub, feeds, and durable profile URLs should live on the canonical site rather than being faked inside each iframe wrapper. The IndieWeb static-hosting overview is at <https://indieweb.org/static_web_hosting>.
 
 ## Any other static host
 

@@ -1,10 +1,14 @@
 'use strict';
 
 const fs = require('fs');
+const createIntegrationDownloads = require('./integration-downloads');
+
+const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const serverSource = fs.readFileSync('server.js', 'utf8');
-const embedTargets = [
+const sharedFaviconUrl = 'https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png';
+const sourceEmbedTargets = [
   { file: 'support/mmm-page-embed.html', id: 'mmm', frameId: 'omerta-mmm-frame', fragment: true },
   { file: 'support/neocities-embed.html', id: 'neocities', frameId: 'omerta-web-frame' },
   { file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame' },
@@ -12,6 +16,17 @@ const embedTargets = [
   { file: 'support/cloudflare-pages-embed.html', id: 'cloudflare-pages', frameId: 'omerta-web-frame' },
   { file: 'support/static-host-embed.html', id: 'static', frameId: 'omerta-web-frame' }
 ].map(target => ({ ...target, source: fs.readFileSync(target.file, 'utf8') }));
+
+const generatedEmbedTargets = createIntegrationDownloads(process.cwd())
+  .filter(download => download.format === 'html' && download.embedId && download.directFile)
+  .map(download => ({
+    file: `generated:${download.downloadFileName}`,
+    id: download.embedId,
+    frameId: 'omerta-web-frame',
+    source: renderStaticEmbedTemplate(fs.readFileSync(download.directFile, 'utf8'), download.embedId)
+  }));
+
+const embedTargets = [...sourceEmbedTargets, ...generatedEmbedTargets];
 
 function assert(condition, message) {
   if (!condition) throw new Error(`web embed compatibility check failed: ${message}`);
@@ -35,6 +50,8 @@ for (const target of embedTargets) {
     assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
     assert(source.includes("const APP_ORIGIN = 'https://illicit.up.railway.app'"), `${file} must pin the trusted app origin`);
     assert(source.includes(`<link rel="canonical" href="https://illicit.page/">`), `${file} must consolidate duplicate search indexing`);
+    assert(source.includes(`<link rel="icon" type="image/png" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA favicon`);
+    assert(source.includes(`<link rel="apple-touch-icon" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA touch icon`);
     assert(source.includes('#omerta-web-frame {'), `${file} must scope sizing to the OMERTA iframe`);
     assert(!/^[ \t]*iframe\s*\{/m.test(source), `${file} must not resize host-injected iframes`);
     assert(!/^[ \t]*noscript\s*\{/m.test(source), `${file} must not style host-injected fallbacks`);
@@ -101,6 +118,7 @@ for (const target of embedTargets) {
 }
 
 assert(indexHtml.includes("launchParams.get('embed') === 'mmm'"), 'application must recognize mmm embed mode');
+assert(indexHtml.includes(`<link rel="icon" type="image/png" href="${sharedFaviconUrl}">`), 'application must use the shared OMERTA favicon');
 assert(indexHtml.includes('.page-view .omerta-page-shell'), 'legacy inline Code Embeds need a viewport escape rule');
 assert(indexHtml.includes('html.omerta-embed-mode .directory-widget'), 'iframe mode must fill its viewport');
 assert(indexHtml.includes("window.open(url, 'omerta_auth'"), 'embedded OAuth must use a popup instead of replacing mmm.page');
@@ -114,6 +132,7 @@ assert(serverSource.includes("https://*.mmm.page"), 'CSP must allow published mm
 assert(serverSource.includes("https://illicit.page"), 'CSP must allow the custom mmm.page domain');
 assert(serverSource.includes('EMBED_ALLOWED_ORIGINS'), 'CSP must accept exact optional web-relay origins');
 assert(serverSource.includes('embedFrameAncestors'), 'CSP must isolate frame-only origins from credentialed CORS origins');
+assert(serverSource.includes('configuredEmbedOrigins'), 'CSP must expose normalized frame origins for deployment diagnostics');
 assert(serverSource.includes("'https://www.tumblr.com'"), 'CSP must allow Tumblr theme-editor previews');
 assert(serverSource.includes("'https://mobs2r.tumblr.com'"), 'CSP must allow the published first-party Tumblr relay');
 for (const broadHost of ['https://*.neocities.org', 'https://*.tumblr.com', 'https://*.github.io', 'https://*.pages.dev']) {

@@ -233,6 +233,16 @@ async function run() {
     'resupplylocker-github-pages',
     'resupplylocker-cloudflare-pages',
     'resupplylocker-static-host',
+    'resupplylocker-netlify',
+    'resupplylocker-gitlab-pages',
+    'resupplylocker-codeberg-pages',
+    'resupplylocker-vercel',
+    'resupplylocker-render-static',
+    'resupplylocker-firebase-hosting',
+    'resupplylocker-surge',
+    'resupplylocker-azure-static',
+    'resupplylocker-tilde',
+    'resupplylocker-nekoweb',
     'resupplylocker-webfishing-gdweave',
     'resupplylocker-counter-strike-sourcemod',
     'resupplylocker-counter-strike-sharp',
@@ -260,6 +270,8 @@ async function run() {
   assert(downloadMap.get('resupplylocker-webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
   assert(downloadMap.get('resupplylocker-tumblr')?.status === 'insecure', 'Tumblr relay was advertised as safe or ready after the observed account termination');
   assert(/terminated/i.test(downloadMap.get('resupplylocker-tumblr')?.riskNote || ''), 'Tumblr relay omitted its platform-enforcement warning');
+  assert(downloadMap.get('resupplylocker-vercel')?.status === 'restricted', 'Vercel Hobby relay omitted its non-commercial restriction');
+  assert(downloadMap.get('resupplylocker-azure-static')?.status === 'restricted', 'Azure Static Web Apps relay omitted its personal-project warning');
   assert(downloadMap.get('resupplylocker-counter-strike-sharp')?.status === 'developer', 'Unverified CounterStrikeSharp kit was advertised as ready');
   assert(downloadMap.get('resupplylocker-minecraft-fabric')?.contents.length === 1, 'Fabric package contains files from another loader');
   assert(downloadMap.get('resupplylocker-minecraft-forge')?.contents.length === 1, 'Forge package contains files from another loader');
@@ -270,6 +282,10 @@ async function run() {
     assert(response.status === 200, `Expected ${download.id} HTML download 200, received ${response.status}`);
     assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its stable ResupplyLocker filename`);
     assert(source.includes('omerta:route'), `${download.id} omitted deep-link forwarding`);
+    if (download.embedId) {
+      assert(source.includes(`?embed=${download.embedId}`), `${download.id} did not receive its host-specific embed mode`);
+      assert(source.includes(`const EMBED_ID = '${download.embedId}'`), `${download.id} did not receive its host-specific route-sync ID`);
+    }
   }
 
   const distributionGuide = await fetch(`${baseUrl}${downloads.distributionGuide}`);
@@ -364,6 +380,7 @@ async function run() {
   assert(healthBody.database_checks?.auth_session_round_trip?.state === 'pending', 'Readiness payload did not preserve the pending auth-session check');
   assert(healthBody.database_checks?.webfishing_item_withdrawal?.state === 'pending', 'Readiness payload omitted the WEBFISHING withdrawal state');
   assert(Array.isArray(healthBody.configuration?.oauth_callback_fallbacks) && healthBody.configuration.oauth_callback_fallbacks.includes('google'), 'Readiness payload omitted repaired OAuth callbacks');
+  assert(Array.isArray(healthBody.configuration?.embed_allowed_origins) && healthBody.configuration.embed_allowed_origins.includes('https://relay-smoke.example'), 'Readiness payload omitted normalized embed origins');
 
   const embeddedApp = await fetch(`${baseUrl}/?embed=mmm`, {
     headers: { 'Accept-Encoding': 'gzip' }

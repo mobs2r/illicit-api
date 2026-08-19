@@ -12,6 +12,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>OMERTA | CrabCoin Arcade</title>
+  <link rel="icon" type="image/png" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">
+  <link rel="apple-touch-icon" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0B0908">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3455,6 +3457,7 @@
 
     .download-status.ready { border-color: #28683A; color: #7DDE95; }
     .download-status.insecure { background: rgba(122, 28, 21, .22); border-color: #963D34; color: #FF8F83; }
+    .download-status.restricted { background: rgba(122, 90, 23, .18); border-color: #7A5A17; color: #F0C96E; }
     .download-status.developer { border-color: #4C4C4C; color: #AAA; }
     .download-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
     .download-actions a { font-size: 9px; padding: 5px 9px; }
@@ -35314,7 +35317,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !Array.isArray(data.packages)) throw new Error(data.error || 'Download directory is unavailable');
         root.innerHTML = data.packages.map(download => {
-          const statusLabels = { ready: 'Ready', test: 'Test build', insecure: 'Insecure', developer: 'Developer kit' };
+          const statusLabels = { ready: 'Ready', test: 'Test build', insecure: 'Insecure', restricted: 'Restricted', developer: 'Developer kit' };
           const statusLabel = statusLabels[download.status] || 'Unreviewed';
           const formatLabel = download.format === 'html' ? 'Download HTML' : 'Download ZIP';
           const downloadUrl = `${API_BASE}${download.downloadUrl}`;

@@ -3,6 +3,18 @@ const path = require('path');
 const steamHeader = appId => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
 const serviceFavicon = domain => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 
+function normalizeEmbedId(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 48);
+}
+
+function renderStaticEmbedTemplate(source, embedId) {
+  const normalized = normalizeEmbedId(embedId);
+  if (!normalized || normalized === 'static') return String(source || '');
+  return String(source || '')
+    .replaceAll('?embed=static', `?embed=${normalized}`)
+    .replace("const EMBED_ID = 'static';", `const EMBED_ID = '${normalized}';`);
+}
+
 module.exports = function createIntegrationDownloads(rootDir) {
   return [
     {
@@ -130,6 +142,230 @@ module.exports = function createIntegrationDownloads(rootDir) {
       ],
       directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
       downloadFileName: 'ResupplyLocker-Static-Host.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-netlify',
+      title: 'ResupplyLocker · Netlify',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('netlify.com'),
+      iconLabel: 'NL',
+      iconFit: 'contain',
+      summary: 'Dedicated one-file Netlify Drop or Git relay with stable production-route forwarding.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'netlify',
+      installTarget: 'Netlify project publish directory → index.html',
+      steps: [
+        'Download this file, rename it to index.html, and place it in an otherwise empty folder.',
+        'Use Netlify Drop for a manual deployment or connect a repository for automatic deployment, then publish the project publicly.',
+        'Add only the stable https://<site>.netlify.app origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Netlify.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-gitlab-pages',
+      title: 'ResupplyLocker · GitLab Pages',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('gitlab.com'),
+      iconLabel: 'GL',
+      iconFit: 'contain',
+      summary: 'Plain-HTML GitLab Pages relay for a repository-backed mirror on a stable gitlab.io address.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'gitlab-pages',
+      installTarget: 'GitLab Pages public directory → index.html',
+      steps: [
+        'Create a GitLab project, add a public folder, and save this download as public/index.html.',
+        'Use GitLab Pages setup for a plain HTML site so CI publishes the public directory.',
+        'Add the final production origin shown by GitLab Pages to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-GitLab-Pages.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-codeberg-pages',
+      title: 'ResupplyLocker · Codeberg Pages',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('codeberg.org'),
+      iconLabel: 'CB',
+      iconFit: 'contain',
+      summary: 'Forgejo-backed open-source relay for a Codeberg Pages user or project address.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'codeberg-pages',
+      installTarget: 'Codeberg repository pages branch → index.html',
+      steps: [
+        'Create a public Codeberg repository and a branch named pages, then save this file there as index.html.',
+        'Configure the current Codeberg Pages Forgejo webhook for the user or project URL and push the pages branch.',
+        'Add only the https://<user>.codeberg.page origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Codeberg-Pages.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-vercel',
+      title: 'ResupplyLocker · Vercel',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('vercel.com'),
+      iconLabel: '▲',
+      iconFit: 'contain',
+      summary: 'Static Vercel production relay for personal, non-commercial deployments.',
+      status: 'restricted',
+      riskNote: 'Vercel explicitly limits its free Hobby plan to personal, non-commercial use. Use a suitable paid plan before this mirror becomes part of an incorporated or commercial service.',
+      format: 'html',
+      embedId: 'vercel',
+      installTarget: 'Vercel static project root → index.html',
+      steps: [
+        'Put this download in a small repository as index.html and import that repository into Vercel.',
+        'Use the stable production domain rather than a per-deployment preview URL.',
+        'Add that production origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Vercel.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-render-static',
+      title: 'ResupplyLocker · Render Static',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('render.com'),
+      iconLabel: 'RE',
+      iconFit: 'contain',
+      summary: 'Git-backed Render Static Site relay on a stable onrender.com production hostname.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'render-static',
+      installTarget: 'Render Static Site publish directory → index.html',
+      steps: [
+        'Commit this download as index.html in a dedicated repository.',
+        'Create a Render Static Site from the repository, leave the build command empty, and publish the directory containing index.html.',
+        'Add the stable https://<site>.onrender.com origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Render-Static.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-firebase-hosting',
+      title: 'ResupplyLocker · Firebase Hosting',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('firebase.google.com'),
+      iconLabel: 'FB',
+      iconFit: 'contain',
+      summary: 'Firebase Hosting relay for a no-build static public directory and stable web.app hostname.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'firebase-hosting',
+      installTarget: 'Firebase Hosting public directory → index.html',
+      steps: [
+        'Run firebase init hosting in an empty project folder and choose public as the public root.',
+        'Replace public/index.html with this download, then run firebase deploy --only hosting.',
+        'Add the https://<project>.web.app origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Firebase-Hosting.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-surge',
+      title: 'ResupplyLocker · Surge',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('surge.sh'),
+      iconLabel: 'SU',
+      iconFit: 'contain',
+      summary: 'CLI-published Surge relay for a stable surge.sh subdomain or owned custom domain.',
+      status: 'ready',
+      format: 'html',
+      embedId: 'surge',
+      installTarget: 'Surge project directory → index.html',
+      steps: [
+        'Save this download as index.html in an otherwise empty directory.',
+        'Install the Surge CLI and run surge from that directory, choosing a stable HTTPS surge.sh subdomain.',
+        'Add that exact production origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Surge.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-azure-static',
+      title: 'ResupplyLocker · Azure Static Web Apps',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('azure.microsoft.com'),
+      iconLabel: 'AZ',
+      iconFit: 'contain',
+      summary: 'Repository-backed Azure Static Web Apps relay for a stable production hostname.',
+      status: 'restricted',
+      riskNote: 'Azure describes its Free Static Web Apps plan as intended for personal projects and provides no SLA. Review the Standard plan before treating this mirror as incorporated production infrastructure.',
+      format: 'html',
+      embedId: 'azure-static',
+      installTarget: 'Azure Static Web Apps source directory → index.html',
+      steps: [
+        'Commit this file as index.html in a small GitHub or Azure DevOps repository.',
+        'Create a Static Web App with the no-framework preset and point the app and output locations to the directory containing index.html.',
+        'Add the stable Azure production origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Azure-Static-Web-Apps.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-tilde',
+      title: 'ResupplyLocker · Tilde Webspace',
+      game: 'IndieWeb community hosting',
+      iconUrl: serviceFavicon('tilde.town'),
+      iconLabel: '~',
+      iconFit: 'contain',
+      summary: 'Community-hosted public_html relay for tilde servers that permit external HTTPS iframes and JavaScript.',
+      status: 'test',
+      riskNote: 'Tilde communities are independently operated. Confirm the chosen server rules, bandwidth expectations, and iframe policy with its administrator before uploading this relay.',
+      format: 'html',
+      embedId: 'tilde',
+      installTarget: 'Tilde account ~/public_html/index.html',
+      steps: [
+        'Join a tilde community whose rules permit this external application relay.',
+        'Upload this file as ~/public_html/index.html and ensure it is world-readable.',
+        'Add the published tilde site origin—not its /~username path—to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Tilde-Webspace.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
+      id: 'resupplylocker-nekoweb',
+      title: 'ResupplyLocker · Nekoweb',
+      game: 'IndieWeb community hosting',
+      iconUrl: serviceFavicon('nekoweb.org'),
+      iconLabel: 'NK',
+      iconFit: 'contain',
+      summary: 'Experimental one-file relay for the small-web Nekoweb community host.',
+      status: 'test',
+      riskNote: 'Nekoweb is a community platform rather than neutral infrastructure. Confirm its current content, embedding, automation, and bandwidth rules before publishing a full-app iframe.',
+      format: 'html',
+      embedId: 'nekoweb',
+      installTarget: 'Nekoweb site root → index.html',
+      steps: [
+        'Review the current Nekoweb rules and confirm that a full-page external iframe is permitted.',
+        'Upload this download as index.html using the site editor or supported deployment method.',
+        'Add the exact https://<site>.nekoweb.org origin to Railway EMBED_ALLOWED_ORIGINS and redeploy.'
+      ],
+      directFile: path.join(rootDir, 'support', 'static-host-embed.html'),
+      downloadFileName: 'ResupplyLocker-Nekoweb.html',
       guideUrl: '/support/embed-layers',
       requiresServerSecret: false
     },
@@ -500,3 +736,6 @@ rewardVerifiedQuest().catch(console.error);`,
     }
   ];
 };
+
+module.exports.renderStaticEmbedTemplate = renderStaticEmbedTemplate;
+module.exports.normalizeEmbedId = normalizeEmbedId;

@@ -22,6 +22,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
+const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 const {
   buildOtpAuthUri,
   generateTotpSecret,
@@ -567,6 +568,28 @@ function normalizeHttpOrigin(value) {
   }
 }
 
+function parseConfiguredOrigins(rawValue, label) {
+  return String(rawValue || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean)
+    .map(value => {
+      const normalized = normalizeHttpOrigin(value);
+      if (!normalized) {
+        console.warn(`${label} ignored invalid origin ${JSON.stringify(value)}; use https://host only.`);
+        return '';
+      }
+      if (value !== normalized) {
+        console.warn(`${label} normalized ${JSON.stringify(value)} to ${normalized}; store origins without paths, queries, quotes, or trailing slashes.`);
+      }
+      return normalized;
+    })
+    .filter(Boolean);
+}
+
+const configuredAllowedOrigins = parseConfiguredOrigins(ALLOWED_ORIGINS, 'ALLOWED_ORIGINS');
+const configuredEmbedOrigins = parseConfiguredOrigins(EMBED_ALLOWED_ORIGINS, 'EMBED_ALLOWED_ORIGINS');
+
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
@@ -578,7 +601,7 @@ const allowedOrigins = new Set([
   'http://localhost:5500',
   API_ORIGIN,
   FRONTEND_URL,
-  ...ALLOWED_ORIGINS.split(',')
+  ...configuredAllowedOrigins
 ].map(normalizeHttpOrigin).filter(Boolean));
 
 // These origins may display the public application in an iframe, but they do
@@ -597,8 +620,12 @@ const embedFrameAncestors = Array.from(new Set([
   // any additional public Tumblr blog remains an exact environment value.
   'https://www.tumblr.com',
   'https://mobs2r.tumblr.com',
-  ...EMBED_ALLOWED_ORIGINS.split(',').map(normalizeHttpOrigin).filter(Boolean)
+  ...configuredEmbedOrigins
 ]));
+
+if (configuredEmbedOrigins.length > 0) {
+  console.log(`Embed origins ${configuredEmbedOrigins.join(', ')}`);
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
@@ -22542,7 +22569,8 @@ app.get('/health', (req, res) => {
       }
     },
     configuration: {
-      oauth_callback_fallbacks: [...new Set(oauthCallbackConfigurationWarnings)]
+      oauth_callback_fallbacks: [...new Set(oauthCallbackConfigurationWarnings)],
+      embed_allowed_origins: configuredEmbedOrigins
     },
     auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
     integrations: {
@@ -22686,6 +22714,7 @@ function publicIntegrationDownload(download) {
     game: download.game,
     summary: download.summary,
     riskNote: download.riskNote || null,
+    embedId: download.embedId || null,
     status: download.status,
     format: download.format,
     iconUrl: download.iconUrl,
@@ -22725,7 +22754,8 @@ app.get([...htmlIntegrationDownloadRoutes, '/downloads/illicit-mmm-page-embed.ht
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
   res.type('text/html; charset=utf-8');
-  return res.sendFile(download.directFile);
+  const source = fs.readFileSync(download.directFile, 'utf8');
+  return res.send(renderStaticEmbedTemplate(source, download.embedId));
 });
 
 app.get('/downloads/:packageId.zip', (req, res) => {

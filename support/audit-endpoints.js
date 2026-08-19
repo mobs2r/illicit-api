@@ -1178,6 +1178,16 @@ for (const marker of [
   "id: 'resupplylocker-github-pages'",
   "id: 'resupplylocker-cloudflare-pages'",
   "id: 'resupplylocker-static-host'",
+  "id: 'resupplylocker-netlify'",
+  "id: 'resupplylocker-gitlab-pages'",
+  "id: 'resupplylocker-codeberg-pages'",
+  "id: 'resupplylocker-vercel'",
+  "id: 'resupplylocker-render-static'",
+  "id: 'resupplylocker-firebase-hosting'",
+  "id: 'resupplylocker-surge'",
+  "id: 'resupplylocker-azure-static'",
+  "id: 'resupplylocker-tilde'",
+  "id: 'resupplylocker-nekoweb'",
   "id: 'resupplylocker-webfishing-gdweave'",
   "id: 'resupplylocker-minecraft-fabric'",
   "id: 'resupplylocker-minecraft-forge'",
@@ -1201,9 +1211,11 @@ for (const marker of [
   "PHP: '#4F5D95'",
   'download-tab-icon',
   '.download-status.insecure',
+  '.download-status.restricted',
   'download-risk-note',
   'download-example',
-  'usageExample'
+  'usageExample',
+  '<link rel="icon" type="image/png" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">'
 ]) {
   if (!index.includes(marker)) fail(`Polished download directory UI is missing: ${marker}`);
 }
@@ -1231,6 +1243,9 @@ for (const marker of [
 for (const marker of ["status: 'insecure'", 'riskNote:', 'automatically terminated']) {
   if (!integrationDownloads.includes(marker)) fail(`Tumblr relay warning is missing: ${marker}`);
 }
+for (const marker of ['renderStaticEmbedTemplate', "status: 'restricted'", "embedId: 'netlify'", "embedId: 'nekoweb'"]) {
+  if (!integrationDownloads.includes(marker)) fail(`Generated static-host package contract is missing: ${marker}`);
+}
 for (const marker of ['PerformHttpRequest(', "require('./resupplylocker-api-client')", 'rewardVerifiedQuest']) {
   if (!genericHttpReadme.includes(marker)) fail(`Generic HTTP guide usage example is missing: ${marker}`);
 }
@@ -1256,7 +1271,7 @@ for (const marker of [
 for (const marker of ['mmm.page', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
   if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
 }
-for (const marker of ['EMBED_ALLOWED_ORIGINS', 'https://<site>.neocities.org', 'https://<blog>.tumblr.com', 'https://<owner>.github.io', 'https://<project>.pages.dev', 'Some browsers partition storage']) {
+for (const marker of ['EMBED_ALLOWED_ORIGINS', 'https://<site>.neocities.org', 'https://<blog>.tumblr.com', 'https://<owner>.github.io', 'https://<project>.pages.dev', 'https://mobs2r.github.io', 'Netlify', 'GitLab Pages', 'Codeberg Pages', 'Firebase Hosting', 'Tilde Webspace', 'Some browsers partition storage']) {
   if (!embedLayerGuide.includes(marker)) fail(`Web embed setup guide is missing: ${marker}`);
 }
 for (const marker of ['EMBED_ALLOWED_ORIGINS', 'credentialed CORS origins', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages']) {
