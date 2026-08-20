@@ -232,6 +232,7 @@ async function run() {
     'resupplylocker-tumblr',
     'resupplylocker-github-pages',
     'resupplylocker-cloudflare-pages',
+    'resupplylocker-hot-page',
     'resupplylocker-static-host',
     'resupplylocker-netlify',
     'resupplylocker-gitlab-pages',
@@ -270,6 +271,7 @@ async function run() {
   assert(downloadMap.get('resupplylocker-webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
   assert(downloadMap.get('resupplylocker-tumblr')?.status === 'insecure', 'Tumblr relay was advertised as safe or ready after the observed account termination');
   assert(/terminated/i.test(downloadMap.get('resupplylocker-tumblr')?.riskNote || ''), 'Tumblr relay omitted its platform-enforcement warning');
+  assert(downloadMap.get('resupplylocker-hot-page')?.status === 'test', 'Unpublished Hot Page relay was advertised as live-verified');
   assert(downloadMap.get('resupplylocker-vercel')?.status === 'restricted', 'Vercel Hobby relay omitted its non-commercial restriction');
   assert(downloadMap.get('resupplylocker-azure-static')?.status === 'restricted', 'Azure Static Web Apps relay omitted its personal-project warning');
   assert(downloadMap.get('resupplylocker-counter-strike-sharp')?.status === 'developer', 'Unverified CounterStrikeSharp kit was advertised as ready');

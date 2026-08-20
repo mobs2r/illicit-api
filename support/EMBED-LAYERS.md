@@ -13,14 +13,14 @@ These files are tiny public relays. Railway continues to serve the application a
 
 Railway is the application. The other addresses are public shells that display that same Railway deployment, so an application update does not need to be copied into every host.
 
-Every standalone relay also uses the same OMERTA PNG hosted at `asset.mmm.page` for its browser favicon and Apple touch icon. This keeps the identity consistent on GitHub Pages, Neocities, Cloudflare Pages, and every generated static-host package instead of falling back to a host's generic document icon.
+Every standalone relay also uses the same OMERTA PNG hosted at `asset.mmm.page` for its browser favicon and Apple touch icon. This keeps the identity consistent on GitHub Pages, Neocities, Cloudflare Pages, Hot Page, and every generated static-host package instead of falling back to a host's generic document icon.
 
 ## Required Railway setting
 
 The Railway app deliberately refuses unknown iframe parents. After choosing the final hostnames, set this variable in the Railway service and redeploy:
 
 ```text
-EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://mobs2r.github.io,https://example.pages.dev
+EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://mobs2r.github.io,https://example.pages.dev,https://example.hot.page
 ```
 
 Use origins only: `https://` plus the hostname, with no path, query, or trailing slash. A GitHub project site such as `https://example.github.io/omerta/` uses the origin `https://example.github.io`. Keep `ALLOWED_ORIGINS` for frontends that are intentionally trusted to make credentialed cross-origin API requests; these public relays normally belong only in `EMBED_ALLOWED_ORIGINS`.
@@ -108,6 +108,22 @@ Fastest one-off setup:
 For automatic updates, connect a small GitHub/GitLab repository instead, use no framework, leave the build command empty, and publish the directory containing `index.html`. Cloudflare does not let a Direct Upload project switch to Git integration later, so use Git integration from the start if automatic deployment matters.
 
 Official references: <https://developers.cloudflare.com/pages/get-started/direct-upload/> and <https://developers.cloudflare.com/pages/framework-guides/deploy-anything/>
+
+## Hot Page
+
+File: `hot-page-embed.html`
+
+Hot Page publishes normal HTML, CSS, and JavaScript sites at `https://<site>.hot.page`. Its current Free plan permits multiple sites, three pages per site, one style sheet, 100 MB storage, 1 GB bandwidth, and a custom domain, so the one-page relay does not require a paid plan.
+
+1. Create a site in the editor at <https://hotpage.dev/> and make its `/` page the relay page.
+2. Download **ResupplyLocker · Hot Page** from the Illicit **Integration Downloads** tab. Use the complete document as the root page source. If the editor exposes document sections separately, copy the matching `<head>`, `<style>`, `<body>`, and `<script>` contents into those sections without removing the iframe or route-sync script.
+3. Publish the site and note its final address, such as `https://example.hot.page/`.
+4. Append only `https://example.hot.page` to Railway `EMBED_ALLOWED_ORIGINS`, then redeploy. Do not add `https://hot.page`, `https://hotpage.dev`, a wildcard, or the trailing slash.
+5. Check `/health`, then verify `?art`, `?arcade=typing`, and `?id=1` on the Hot Page address.
+
+Hot Page's documentation describes it as a static-site editor using standard web technologies, but its editor can change independently. If it strips the iframe or inline script, publish a normal link to `https://illicit.page/` instead of weakening Railway's frame policy.
+
+Official references: <https://docs.hot.page/> and <https://hot.page/pricing>
 
 ## Additional dedicated relay packages
 

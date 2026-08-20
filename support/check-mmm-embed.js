@@ -14,6 +14,7 @@ const sourceEmbedTargets = [
   { file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame' },
   { file: 'support/github-pages-embed.html', id: 'github-pages', frameId: 'omerta-web-frame' },
   { file: 'support/cloudflare-pages-embed.html', id: 'cloudflare-pages', frameId: 'omerta-web-frame' },
+  { file: 'support/hot-page-embed.html', id: 'hot-page', frameId: 'omerta-web-frame' },
   { file: 'support/static-host-embed.html', id: 'static', frameId: 'omerta-web-frame' }
 ].map(target => ({ ...target, source: fs.readFileSync(target.file, 'utf8') }));
 

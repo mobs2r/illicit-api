@@ -589,7 +589,7 @@ for (const marker of ['function normalizeTypingSeed', 'function typingSeedIndex'
 for (const marker of ['Manual Correction', 'Error Block', 'typingLastQuoteId', 'TYPING_SEEDS_KEY']) {
   if (!index.includes(marker)) fail(`Typing correction mode or replay UI is missing: ${marker}`);
 }
-const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs">', '<div id="typingPanel"', 'arcade tab order');
+const arcadeTabsBlock = contentBlock(index, '<div class="mini-tabs"', '<div id="typingPanel"', 'arcade tab order');
 const arcadeTabOrder = ['poolPanel', 'typingPanel', 'pachinkoPanel'].map(panelId => arcadeTabsBlock.indexOf(`data-mini-tab="${panelId}"`));
 if (arcadeTabOrder.some(indexValue => indexValue < 0) || !(arcadeTabOrder[0] < arcadeTabOrder[1] && arcadeTabOrder[1] < arcadeTabOrder[2])) {
   fail('Arcade tabs must begin Pool, Typing, Pachinko');
@@ -1177,6 +1177,7 @@ for (const marker of [
   "id: 'resupplylocker-tumblr'",
   "id: 'resupplylocker-github-pages'",
   "id: 'resupplylocker-cloudflare-pages'",
+  "id: 'resupplylocker-hot-page'",
   "id: 'resupplylocker-static-host'",
   "id: 'resupplylocker-netlify'",
   "id: 'resupplylocker-gitlab-pages'",
@@ -1268,13 +1269,13 @@ for (const marker of [
 ]) {
   if (!index.includes(marker)) fail(`Front-end API origin portability is missing: ${marker}`);
 }
-for (const marker of ['mmm.page', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
+for (const marker of ['mmm.page', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages', 'Hot Page', 'WEBFISHING · GDWeave', 'Minecraft · Fabric', 'Minecraft · Forge / NeoForge', 'Project Zomboid', 'GitHub Release']) {
   if (!distributionGuide.includes(marker)) fail(`Distribution guide is missing destination guidance: ${marker}`);
 }
-for (const marker of ['EMBED_ALLOWED_ORIGINS', 'https://<site>.neocities.org', 'https://<blog>.tumblr.com', 'https://<owner>.github.io', 'https://<project>.pages.dev', 'https://mobs2r.github.io', 'Netlify', 'GitLab Pages', 'Codeberg Pages', 'Firebase Hosting', 'Tilde Webspace', 'Some browsers partition storage']) {
+for (const marker of ['EMBED_ALLOWED_ORIGINS', 'https://<site>.neocities.org', 'https://<blog>.tumblr.com', 'https://<owner>.github.io', 'https://<project>.pages.dev', 'https://<site>.hot.page', 'https://mobs2r.github.io', 'Netlify', 'GitLab Pages', 'Codeberg Pages', 'Firebase Hosting', 'Tilde Webspace', 'Some browsers partition storage']) {
   if (!embedLayerGuide.includes(marker)) fail(`Web embed setup guide is missing: ${marker}`);
 }
-for (const marker of ['EMBED_ALLOWED_ORIGINS', 'credentialed CORS origins', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages']) {
+for (const marker of ['EMBED_ALLOWED_ORIGINS', 'credentialed CORS origins', 'Neocities', 'Tumblr', 'GitHub Pages', 'Cloudflare Pages', 'Hot Page']) {
   if (!readme.includes(marker)) fail(`README web embed setup is missing: ${marker}`);
 }
 if (/deletes? local save/i.test(integrationReadme)) fail('WEBFISHING integration docs still claim that native saves are deleted');

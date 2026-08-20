@@ -13,6 +13,7 @@ Do not upload `server.js`, `.env`, database exports, OAuth secrets, `API_SECRET`
 | Tumblr | A visible Tumblr blog with Custom Theme enabled | Paste the complete HTML into Edit Theme → Edit HTML, then add the exact blog origin to `EMBED_ALLOWED_ORIGINS` |
 | GitHub Pages | A public repository branch/root or `/docs` publishing source | Publish the HTML as `index.html`; allow the `https://<owner>.github.io` origin without the repository path |
 | Cloudflare Pages | A Direct Upload folder or no-build Git project | Publish the HTML as `index.html`, then allow the exact production `pages.dev` origin |
+| Hot Page | A free Hot Page site and its root page | Use the Hot Page document/editor for the relay, publish, then allow the exact `https://<site>.hot.page` origin |
 | Generic static host | Any HTTPS host that permits inline JavaScript and cross-origin iframes | Publish as `index.html` and add its exact origin to `EMBED_ALLOWED_ORIGINS` |
 | WEBFISHING · GDWeave | Thunderstore or the on-site ZIP | Extract `ResupplyLocker` into `<WEBFISHING>/GDWeave/mods/` |
 | Counter-Strike · SourceMod | AlliedModders/source release or GitHub Release | Compile the `.sp`, then install the resulting plugin on the SourceMod server |
