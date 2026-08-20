@@ -125,6 +125,28 @@ module.exports = function createIntegrationDownloads(rootDir) {
       requiresServerSecret: false
     },
     {
+      id: 'resupplylocker-hot-page',
+      title: 'ResupplyLocker · Hot Page',
+      game: 'illicit.page',
+      iconUrl: serviceFavicon('hot.page'),
+      iconLabel: 'HP',
+      iconFit: 'contain',
+      summary: 'Free Hot Page relay with responsive iframe sizing, route forwarding, and canonical metadata.',
+      status: 'test',
+      riskNote: 'Built against Hot Page\'s current public HTML/CSS/JavaScript documentation, but this project has not yet published a live Hot Page instance. Keep the first deployment non-critical and confirm that Hot Page preserves the iframe and route-sync script.',
+      format: 'html',
+      installTarget: 'Hot Page site root → page document',
+      steps: [
+        'Create a Hot Page site and use its root page; the free plan is sufficient for this one-page relay.',
+        'Replace the page document with this file, or recreate its head, body, style, and script in the Hot Page editor, then publish.',
+        'Add the exact https://<site>.hot.page origin to Railway EMBED_ALLOWED_ORIGINS and verify ?art, ?arcade=typing, and ?id=1.'
+      ],
+      directFile: path.join(rootDir, 'support', 'hot-page-embed.html'),
+      downloadFileName: 'ResupplyLocker-Hot-Page.html',
+      guideUrl: '/support/embed-layers',
+      requiresServerSecret: false
+    },
+    {
       id: 'resupplylocker-static-host',
       title: 'ResupplyLocker · Static Host',
       game: 'illicit.page',

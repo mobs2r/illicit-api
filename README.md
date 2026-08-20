@@ -31,7 +31,7 @@ The iframe shell forwards the published page's query string and hash to Railway 
 
 The mmm.page Code Embed is a separately published wrapper: pushing this repository or redeploying Railway does not update it. Whenever [`support/mmm-page-embed.html`](support/mmm-page-embed.html) changes, replace the entire live Code Embed with that fragment and publish the mmm.page site. A static iframe containing only `?embed=mmm` will load the app, but it will silently discard `illicit.page` query routes such as `?art` and `?id=1`.
 
-Optional standalone layers for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, and generic HTTPS static hosts live beside the mmm.page fragment in `support/`. They use the same route contract while keeping project-site path prefixes intact. Follow [`support/EMBED-LAYERS.md`](support/EMBED-LAYERS.md) and add each exact published origin to `EMBED_ALLOWED_ORIGINS`; do not place public community-host origins in the credentialed `ALLOWED_ORIGINS` list.
+Optional standalone layers for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, Hot Page, and generic HTTPS static hosts live beside the mmm.page fragment in `support/`. They use the same route contract while keeping project-site path prefixes intact. Follow [`support/EMBED-LAYERS.md`](support/EMBED-LAYERS.md) and add each exact published origin to `EMBED_ALLOWED_ORIGINS`; do not place public community-host origins in the credentialed `ALLOWED_ORIGINS` list.
 
 The deployed app exposes the current embed fragment and game integration packages at [`https://illicit.page/?downloads`](https://illicit.page/?downloads). Archives are assembled from the exact files deployed on Railway, so they cannot drift behind the source commit. Publishing destinations and install locations are documented in [`support/DISTRIBUTION.md`](support/DISTRIBUTION.md).
 
@@ -159,7 +159,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |
 | `ALLOWED_ORIGINS` | No | Comma-separated exact CORS origins, including the precise Woolgather/mmm.page publication URL when used. Wildcard tenant access is intentionally not allowed |
-| `EMBED_ALLOWED_ORIGINS` | No | Comma-separated exact origins allowed to frame the app without becoming credentialed CORS origins; use this for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, and other public wrappers |
+| `EMBED_ALLOWED_ORIGINS` | No | Comma-separated exact origins allowed to frame the app without becoming credentialed CORS origins; use this for Neocities, Tumblr, GitHub Pages, Cloudflare Pages, Hot Page, and other public wrappers |
 | `API_BASE_URL` / `PUBLIC_API_URL` | No | Base URL for constructing OAuth callback URLs. Auto-detected from Railway if unset |
 
 ### OAuth dashboard callback URLs
