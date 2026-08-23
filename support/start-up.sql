@@ -143,6 +143,16 @@ WHERE a.steam_id = b.steam_id
   AND a.id > b.id;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_active_effects_steam_type ON active_effects(steam_id, effect_type);
 
+CREATE TABLE IF NOT EXISTS profile_identity_claims (
+  inventory_instance_id uuid PRIMARY KEY,
+  claim_type text NOT NULL CHECK (claim_type IN ('display_name', 'vanity_url')),
+  claim_value text NOT NULL,
+  normalized_value text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (claim_type, normalized_value)
+);
+
 CREATE TABLE IF NOT EXISTS friends (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   friend_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -324,12 +334,24 @@ CREATE TABLE IF NOT EXISTS "session" (
 CREATE TABLE IF NOT EXISTS user_loadout (
   steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
   ball_item_id text NOT NULL DEFAULT 'clash',
+  ball_instance_id uuid,
   trail_item_id text NOT NULL DEFAULT 'none',
+  trail_instance_id uuid,
   cue_item_id text NOT NULL DEFAULT 'defaultCue',
+  cue_instance_id uuid,
   cue_ball_item_id text NOT NULL DEFAULT 'defaultCueBall',
+  cue_ball_instance_id uuid,
   felt_item_id text NOT NULL DEFAULT 'greenFelt',
+  felt_instance_id uuid,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE user_loadout
+  ADD COLUMN IF NOT EXISTS ball_instance_id uuid,
+  ADD COLUMN IF NOT EXISTS trail_instance_id uuid,
+  ADD COLUMN IF NOT EXISTS cue_instance_id uuid,
+  ADD COLUMN IF NOT EXISTS cue_ball_instance_id uuid,
+  ADD COLUMN IF NOT EXISTS felt_instance_id uuid;
 
 CREATE TABLE IF NOT EXISTS auction_listings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1227,6 +1249,48 @@ SET item_quality = CASE
     END,
     paint_index = CASE WHEN paint_index = 0 THEN 1 + (abs(hashtext(item_id)::bigint) % 999) ELSE paint_index END,
     paint_seed = CASE WHEN paint_seed = 0 THEN abs(hashtext(instance_id::text)::bigint) % 10000 ELSE paint_seed END;
+
+-- Legacy loadouts only identified a catalog item. Bind each non-default slot
+-- after inventory instance IDs exist so identical copies remain independent.
+UPDATE user_loadout ul SET ball_instance_id = (
+  SELECT ui.instance_id FROM user_inventory ui
+  WHERE ui.steam_id = ul.steam_id AND ui.item_id = ul.ball_item_id
+    AND ui.status = 'active' AND ui.quantity > 0
+  ORDER BY ui.updated_at DESC, ui.instance_id LIMIT 1
+)
+WHERE ul.ball_instance_id IS NULL AND ul.ball_item_id <> 'clash';
+
+UPDATE user_loadout ul SET trail_instance_id = (
+  SELECT ui.instance_id FROM user_inventory ui
+  WHERE ui.steam_id = ul.steam_id AND ui.item_id = ul.trail_item_id
+    AND ui.status = 'active' AND ui.quantity > 0
+  ORDER BY ui.updated_at DESC, ui.instance_id LIMIT 1
+)
+WHERE ul.trail_instance_id IS NULL AND ul.trail_item_id <> 'none';
+
+UPDATE user_loadout ul SET cue_instance_id = (
+  SELECT ui.instance_id FROM user_inventory ui
+  WHERE ui.steam_id = ul.steam_id AND ui.item_id = ul.cue_item_id
+    AND ui.status = 'active' AND ui.quantity > 0
+  ORDER BY ui.updated_at DESC, ui.instance_id LIMIT 1
+)
+WHERE ul.cue_instance_id IS NULL AND ul.cue_item_id <> 'defaultCue';
+
+UPDATE user_loadout ul SET cue_ball_instance_id = (
+  SELECT ui.instance_id FROM user_inventory ui
+  WHERE ui.steam_id = ul.steam_id AND ui.item_id = ul.cue_ball_item_id
+    AND ui.status = 'active' AND ui.quantity > 0
+  ORDER BY ui.updated_at DESC, ui.instance_id LIMIT 1
+)
+WHERE ul.cue_ball_instance_id IS NULL AND ul.cue_ball_item_id <> 'defaultCueBall';
+
+UPDATE user_loadout ul SET felt_instance_id = (
+  SELECT ui.instance_id FROM user_inventory ui
+  WHERE ui.steam_id = ul.steam_id AND ui.item_id = ul.felt_item_id
+    AND ui.status = 'active' AND ui.quantity > 0
+  ORDER BY ui.updated_at DESC, ui.instance_id LIMIT 1
+)
+WHERE ul.felt_instance_id IS NULL AND ul.felt_item_id <> 'greenFelt';
 
 -- Non-repairable WEBFISHING overlays must never acquire site-side durability.
 UPDATE user_inventory
