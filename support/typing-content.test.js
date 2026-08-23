@@ -52,8 +52,16 @@ const raceBots = new Function(
   'crypto',
   'TYPING_RACE_MAX_PLAYERS',
   'TYPING_RACE_BOT_FIELD_SIZE',
+  'ARCADE_CATALOG',
   `${server.slice(botStart, botEnd)}; return { fillTypingRaceBots, updateTypingRaceBots };`
-)(crypto, 8, 4);
+)(crypto, 8, 4, [
+  { id: 'clash', type: 'ball' },
+  { id: 'eyeball', type: 'ball' },
+  { id: 'rainbowTrail', type: 'trail' },
+  { id: 'embersTrail', type: 'trail' },
+  { id: 'greenFelt', type: 'felt' },
+  { id: 'blueFelt', type: 'felt' }
+]);
 const botLobby = {
   id: 'test-lobby',
   code: 'BOT123',
@@ -66,6 +74,9 @@ const botLobby = {
 raceBots.fillTypingRaceBots(botLobby);
 if (botLobby.participants.size !== 4 || Array.from(botLobby.participants.values()).filter(participant => participant.isBot).length !== 3) {
   throw new Error('Typing race bots did not fill a four-racer quickplay field');
+}
+if (!Array.from(botLobby.participants.values()).filter(participant => participant.isBot).every(participant => participant.ballItemId && participant.trailItemId && participant.feltItemId)) {
+  throw new Error('Typing race bots did not receive complete cosmetic loadouts');
 }
 const noBotLobby = { ...botLobby, allowBots: false, participants: new Map([['human', { accountId: 'human', status: 'ready' }]]) };
 raceBots.fillTypingRaceBots(noBotLobby);

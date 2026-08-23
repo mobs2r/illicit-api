@@ -4926,21 +4926,20 @@
     }
 
     #furryView>div>div:nth-child(2) {
-      display: none !important;
-    }
-
-    #furryView>div>div:nth-child(3) {
       background: #0F0F0F !important;
+      display: block !important;
       padding: 15px !important;
     }
 
-    #furryView>div>div:nth-child(3)>div:first-child,
-    #furryView>div>div:nth-child(3)>div:nth-child(2),
-    #furryView>div>div:nth-child(3)>div:nth-child(3) {
-      background: #201D1A !important;
-      border: 1px solid #7A2318 !important;
-      border-radius: 20px !important;
-      box-shadow: 0 6px 14px rgba(201, 64, 46, 0.08) !important;
+    #furryView>div>div:nth-child(3) {
+      background: #131110 !important;
+      border-top: 1px solid #7A2318 !important;
+    }
+
+    #gallery-modal,
+    #mascot-directory-filters,
+    #mascot-directory-list {
+      border-radius: 12px !important;
       overflow: visible !important;
     }
 
@@ -15679,6 +15678,177 @@
       }
     }
 
+    /* Final cross-section polish: keep the public shell compact and make every
+       interactive surface honor the active theme. */
+    #navigationView .section:not(:first-child),
+    #navigationView .section:first-child .section-item:not(:first-child),
+    #navigationView .section:first-child .item-hover-url {
+      display: none !important;
+    }
+
+    #navigationView .section:first-child {
+      margin: 0;
+    }
+
+    #navigationView .section:first-child .section-header {
+      display: none;
+    }
+
+    #navigationView .section:first-child .section-item {
+      border-radius: 8px;
+      margin: 10px;
+    }
+
+    .inventory-preview-disclaimer {
+      background: rgba(217, 169, 74, .1);
+      border: 1px solid rgba(217, 169, 74, .45);
+      border-radius: 6px;
+      color: #F0D28A;
+      font-size: 9px;
+      line-height: 1.35;
+      margin-top: 6px;
+      padding: 6px;
+    }
+
+    .wiki-seed-control {
+      align-items: center;
+      background: #0A0A0A;
+      border: 1px solid #4E1D1D;
+      border-radius: 7px;
+      color: #CFAEAE;
+      display: flex;
+      font-size: 9px;
+      gap: 5px;
+      padding: 3px 6px;
+    }
+
+    .wiki-seed-control input[type="range"] { accent-color: #C00000; min-width: 76px; width: 110px; }
+    .wiki-seed-control input[type="number"] {
+      background: #050505;
+      border: 1px solid #522020;
+      border-radius: 4px;
+      color: #FFF;
+      font: inherit;
+      padding: 3px 4px;
+      width: 52px;
+    }
+
+    #donationsView > .section {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #donationsView .donation-cost-title { order: -4; }
+    #donationsView .donation-cost-panel { order: -3; }
+    #donationsView .donation-options-grid { order: -2; }
+
+    .donation-brand { align-items: center; display: flex; gap: 6px; }
+    .donation-brand img {
+      background: #FFF;
+      border-radius: 4px;
+      height: 18px;
+      object-fit: contain;
+      width: 18px;
+    }
+
+    .tip-leaderboard-note {
+      color: #B99797;
+      font-size: 9px;
+      line-height: 1.4;
+      padding: 5px 10px 8px;
+    }
+
+    .tip-leaderboard { display: grid; gap: 5px; padding: 0 10px 10px; }
+    .tip-leaderboard-row {
+      align-items: center;
+      background: #090909;
+      border: 1px solid #4A1C1C;
+      border-radius: 8px;
+      color: #F4EFEA;
+      cursor: pointer;
+      display: grid;
+      font: inherit;
+      gap: 7px;
+      grid-template-columns: 22px 30px minmax(0, 1fr) auto;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .tip-leaderboard-row:hover { background: #190707; border-color: #A42A2A; }
+    .tip-rank { color: #D9A94A; font-weight: 900; text-align: center; }
+    .tip-avatar {
+      align-items: center;
+      background: #210A0A;
+      border-radius: 50%;
+      display: flex;
+      height: 28px;
+      justify-content: center;
+      overflow: hidden;
+      width: 28px;
+    }
+    .tip-avatar img { height: 100%; object-fit: cover; width: 100%; }
+    .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tip-name small { color: #927B7B; display: block; font-size: 8px; }
+    .tip-leaderboard-row strong { color: #FFD35A; }
+    .tip-leaderboard-empty {
+      background: #090909;
+      border: 1px dashed #4A1C1C;
+      border-radius: 8px;
+      color: #927B7B;
+      font-size: 9px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    #tabDonations,
+    #tabDownloads,
+    .download-tab-icon { align-items: center; display: inline-flex; justify-content: center; }
+
+    .directory-widget[data-theme="light"] :is(
+      .music-card, .music-player-frame, .radio-station,
+      .downloads-shell, .repository-language-card, .download-card, .download-empty,
+      .inventory-workspace, .inventory-section, .inventory-summary-card,
+      .inventory-hover-preview, .inventory-inspect-stage, .inventory-mastery-track,
+      .inventory-codex-card, .item-action-panel, .item-action-stat,
+      .tip-leaderboard-row, .tip-leaderboard-empty, .wiki-seed-control
+    ) {
+      background-color: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #183B1D;
+    }
+
+    .directory-widget[data-theme="light"] :is(
+      .music-card-title, .download-card-title, .repository-language-title,
+      .inventory-mastery-level, .item-action-stat strong, .tip-name,
+      .tip-leaderboard-row strong, .wiki-seed-control
+    ) { color: #1B5E20; }
+
+    .directory-widget[data-theme="light"] :is(
+      .download-card-summary, .download-card-game, .download-target,
+      .repository-language-source, .tip-leaderboard-note, .tip-name small,
+      .radio-station small
+    ) { color: #557A59; }
+
+    .directory-widget[data-theme="light"] :is(.radio-station, .tip-leaderboard-row):hover {
+      background: #E8F5E9;
+      border-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .inventory-mastery-fill {
+      background: linear-gradient(90deg, #1976D2, #2E7D32);
+    }
+
+    .directory-widget[data-theme="light"] .wiki-seed-control input[type="number"] {
+      background: #FFF;
+      border-color: #81C784;
+      color: #183B1D;
+    }
+
+    .directory-widget[data-theme="light"] .inventory-preview-disclaimer {
+      background: #FFF8DF;
+      border-color: #C49000;
+      color: #765600;
+    }
+
   </style>
 </head>
 
@@ -15739,11 +15909,11 @@
         <!-- Navigation View -->
         <div id="navigationView">
           <div class="section">
-            <div class="section-header"><span class="section-title">🌐 Domains</span></div>
+            <div class="section-header"><span class="section-title">🌐 Home</span></div>
             <div>
               <a href="https://illicit.page/" class="section-item" target="_blank">
                 <div class="item-content">
-                  <div class="item-left"><span class="item-name">illicit.page</span></div>
+                  <div class="item-left"><span class="item-name">Home</span></div>
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://illicit.page/</div>
@@ -18011,16 +18181,7 @@
         <div id="inventoryView" style="display: none;">
           <div class="tool-section">
             <div class="tool-body inventory-tool-body">
-              <section class="inventory-onboarding" aria-labelledby="inventoryWelcomeTitle">
-                <div>
-                  <h3 id="inventoryWelcomeTitle">One collection, many worlds.</h3>
-                  <p>Equip what you use, favorite what you love, and protect what must never move. Mastery and the Codex are optional depth; the Backpack remains useful without learning either one.</p>
-                </div>
-                <div class="inventory-guide-steps" aria-label="Inventory basics">
-                  <div class="inventory-guide-step"><strong>1. Collect</strong>Items remember their source and history.</div>
-                  <div class="inventory-guide-step"><strong>2. Use</strong>Active gear earns mastery through play.</div>
-                  <div class="inventory-guide-step"><strong>3. Shape</strong>Safely salvage extras and craft exact outputs.</div>
-                </div>
+              <section class="inventory-onboarding inventory-summary-only" aria-label="Inventory summary">
                 <div class="inventory-summary-grid" id="inventorySummary" aria-live="polite"></div>
               </section>
               <section class="inventory-section" aria-labelledby="inventoryLoadoutTitle">
@@ -18082,6 +18243,11 @@
                 <select id="wikiRarityFilter" class="filter-select">
                   <option value="all">All Rarities</option>
                 </select>
+                <label class="wiki-seed-control" title="Inspect paint identity from 0 to 9999">
+                  <span>Seed</span>
+                  <input type="range" id="wikiSeedRange" min="0" max="9999" value="0">
+                  <input type="number" id="wikiSeedInput" min="0" max="9999" value="0" inputmode="numeric">
+                </label>
                 <span class="view-status-pill" id="wikiCount">Catalog</span>
               </div>
               <div id="itemActionPanel"></div>
@@ -18190,50 +18356,50 @@
 
         <div id="donationsView" style="display: none;">
           <div class="section">
-            <div class="donation-grid">
+            <div class="donation-grid donation-options-grid">
               <div class="donation-card">
-                <div class="donation-title">Ko-fi</div>
+                <div class="donation-title donation-brand"><img src="https://ko-fi.com/favicon.ico" alt="">Ko-fi</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://ko-fi.com/mobs2r" target="_blank" rel="noopener">Open Ko-fi</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">Patreon</div>
+                <div class="donation-title donation-brand"><img src="https://www.patreon.com/favicon.ico" alt="">Patreon</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://www.patreon.com/mobs2r" target="_blank" rel="noopener">Open Patreon</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">Twitch Subscription</div>
+                <div class="donation-title donation-brand"><img src="https://static.twitchcdn.net/assets/favicon-32-e29e246c157142c94346.png" alt="">Twitch Subscription</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://www.twitch.tv/subs/mobs2r" target="_blank" rel="noopener">Open Twitch</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">PayPal</div>
+                <div class="donation-title donation-brand"><img src="https://www.paypalobjects.com/webstatic/icon/favicon.ico" alt="">PayPal</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://www.paypal.me/mobs2r" target="_blank" rel="noopener">Open PayPal</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">Streamlabs</div>
+                <div class="donation-title donation-brand"><img src="https://streamlabs.com/favicon.ico" alt="">Streamlabs</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://streamlabs.com/mobs2r/tip" target="_blank" rel="noopener">Open Tip Page</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">Buy Me a Coffee</div>
+                <div class="donation-title donation-brand"><img src="https://www.buymeacoffee.com/favicon.ico" alt="">Buy Me a Coffee</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://www.buymeacoffee.com/mobs2r" target="_blank" rel="noopener">Open BMC</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">GitHub Sponsors</div>
+                <div class="donation-title donation-brand"><img src="https://github.com/favicon.ico" alt="">GitHub Sponsors</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://github.com/sponsors/mobs2r" target="_blank" rel="noopener">Open Sponsors</a>
               </div>
               <div class="donation-card">
-                <div class="donation-title">Throne</div>
+                <div class="donation-title donation-brand"><img src="https://throne.com/favicon.ico" alt="">Throne</div>
                 <div class="item-meta">mobs2r</div>
                 <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
               </div>
             </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Estimated Annual Project Costs</div>
-            <div class="domain-cost-panel" aria-label="Estimated annual project cost breakdown">
+            <div class="settings-section-title donation-cost-title" style="padding:10px 10px 0;">Project costs</div>
+            <div class="domain-cost-panel donation-cost-panel" aria-label="Monthly and annual project cost breakdown">
               <div class="project-cost-summary">
                 <div class="project-cost-head"><strong>$541.03 USD / year</strong><span>$45.09 monthly equivalent</span></div>
                 <div class="project-cost-bar" role="img" aria-label="Domains are 25.50 percent and services are 74.50 percent of the estimated annual cost">
@@ -18252,35 +18418,34 @@
               <div class="domain-cost-row"><code>faked.cc</code><span>$29.99 / year</span></div>
               <div class="domain-cost-row"><code>crab.quest</code><span>$19.99 / year</span></div>
               <div class="domain-cost-group"><strong>Services</strong><span>74.50% · $403.08 / year</span></div>
-              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">mmm.page Pro</a><span>$25.00 / month · $300.00 / year</span></div>
+              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">Mmm Pro</a><span>$25.00 / month · $300.00 / year</span></div>
               <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span>$5.00 / month · $60.00 / year</span></div>
-              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin.net KING's Pass</a><span>$3.59 / month · $43.08 / year</span></div>
+              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span>$3.59 / month · $43.08 / year</span></div>
               <div class="domain-cost-row is-free"><span>Supabase Free + GitHub Free</span><span>$0.00 / year</span></div>
               <div class="domain-cost-row domain-cost-total"><strong>Estimated Baseline</strong><span>$541.03 USD / year</span></div>
-              <div class="domain-cost-note">Domain renewals use Hover's public list checked August 2026. mmm.page Pro uses the current $25 monthly price billed yearly ($300 annually); its included free domain makes <code>illicit.page</code> a $0 separate line item. Railway Hobby includes $5 of monthly resource usage; overage is variable. Kinguin is shown at the current monthly rate before tax. Taxes, premium-domain pricing, Railway overage, paid Supabase usage, email/SMS delivery, age checks, and optional API usage are excluded until billed. AI API spending is excluded and the public AI-opinion feature has been removed. <a href="https://www.hover.com/domain-pricing" target="_blank" rel="noopener">Hover pricing</a>.</div>
             </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Ball Unlocks</div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
             <div class="donation-grid">
               <div class="donation-card">
                 <div class="donation-title">$BTC Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="bitcoin"></div>
-                <div class="item-meta">Pay-what-you-want donation unlock. Removed from shop and wheel pools.</div>
                 <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$ETH Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="ethereum"></div>
-                <div class="item-meta">Pay-what-you-want donation unlock. EVM wallet support can be added with Privy.</div>
                 <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$SOL Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="solana"></div>
-                <div class="item-meta">Pay-what-you-want donation unlock. Removed from nightly, daily, and weekly rotations.</div>
                 <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
               </div>
             </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto Wallets</div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Tip leaderboard</div>
+            <div class="tip-leaderboard-note">Verified tips recorded by the app contribute to the public ranking. Hide yours at any time in Settings.</div>
+            <div class="tip-leaderboard" id="tipLeaderboard"><div class="item-meta">Loading tips...</div></div>
+            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto wallets</div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">BTC</div>
               <code class="crypto-wallet-value">&mdash;</code>
@@ -18818,6 +18983,15 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">Tips</div>
+              <div class="setting-description">Include verified tips in the public tip leaderboard.</div>
+            </div>
+            <div class="setting-control">
+              <input type="checkbox" id="showTips" class="setting-checkbox" checked>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">Backpack / Private Inventory</div>
               <div class="setting-description">Show owned items and loadout publicly.</div>
             </div>
@@ -19128,6 +19302,7 @@
       show8Ball: true,
       show9Ball: true,
       showBets: true,
+      showTips: true,
       showBackpack: true,
       theme: 'dark',
       adultBirthdate: '',
@@ -21075,6 +21250,7 @@
         show8Ball: userSettings.show8Ball !== false,
         show9Ball: userSettings.show9Ball !== false,
         showBets: userSettings.showBets !== false,
+        showTips: userSettings.showTips !== false,
         showBackpack: userSettings.showBackpack !== false,
         mascotGuideSetting: userSettings.mascotGuideEnabled !== false
       };
@@ -21132,6 +21308,7 @@
       userSettings.show8Ball = document.getElementById('show8Ball')?.checked !== false;
       userSettings.show9Ball = document.getElementById('show9Ball')?.checked !== false;
       userSettings.showBets = document.getElementById('showBets')?.checked !== false;
+      userSettings.showTips = document.getElementById('showTips')?.checked !== false;
       userSettings.profileBio = document.getElementById('profileBioInput')?.value.trim() || '';
       userSettings.profileWebsite = document.getElementById('profileWebsiteInput')?.value.trim() || '';
       userSettings.profileGuns = document.getElementById('profileGunsInput')?.value.trim() || '';
@@ -21340,8 +21517,8 @@
 
     const SPINNER_RARES = [
       { id: 'repairKit', name: 'Repair Kit', type: 'utility', price: 100, color: '#6EE7B7', symbol: '+', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
-      { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
-      { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
+      { id: 'displayNameChange', name: 'Display Name Change', type: 'utility', price: 250, color: '#F59E0B', symbol: 'DN', rarity: 'Utility', profileUtility: true, claimSlip: true, marketable: true, tradable: true },
+      { id: 'vanityUrlChange', name: 'Vanity URL Change', type: 'utility', price: 500, color: '#22D3EE', symbol: 'URL', rarity: 'Utility', profileUtility: true, claimSlip: true, marketable: true, tradable: true },
       { id: 'nameColorChange', name: 'Name Color Change', type: 'utility', price: 350, color: '#F472B6', symbol: 'CLR', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameFontChange', name: 'Name Font Change', type: 'utility', price: 450, color: '#A78BFA', symbol: 'Aa', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
@@ -21366,11 +21543,14 @@
       { id: 'goldZapTrail', name: 'Golden Zap Trail', type: 'trail', price: 0, trail: 'goldZap', color: '#D9A94A', symbol: '', rarity: 'Legendary', spinnerOnly: true }
     ];
 
-    const LEGACY_UTILITY_ITEMS = [
-      { id: 'coinBooster', name: 'Coin Booster', type: 'utility', price: 0, color: '#FFD166', symbol: 'x2', rarity: 'Utility', retired: true, marketable: false, tradable: false },
-      { id: 'cueWax', name: 'Cue Wax', type: 'utility', price: 0, color: '#F6E7B8', symbol: 'CW', rarity: 'Utility', retired: true, marketable: false, tradable: false },
-      { id: 'feltBrush', name: 'Felt Brush', type: 'utility', price: 0, color: '#7DD3A8', symbol: 'FB', rarity: 'Utility', retired: true, marketable: false, tradable: false },
-      { id: 'safetyChalk', name: 'Safety Chalk', type: 'utility', price: 0, color: '#93C5FD', symbol: 'SC', rarity: 'Utility', retired: true, marketable: false, tradable: false }
+    const STACKABLE_UTILITY_ITEMS = [
+      { id: 'coinBooster2x', name: '2x Coin Booster', type: 'utility', price: 0, color: '#FFD166', symbol: '2x', rarity: 'Utility', boosterMultiplier: 2, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster3x', name: '3x Coin Booster', type: 'utility', price: 0, color: '#FBBF24', symbol: '3x', rarity: 'Utility', boosterMultiplier: 3, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster5x', name: '5x Coin Booster', type: 'utility', price: 0, color: '#FB923C', symbol: '5x', rarity: 'Utility', boosterMultiplier: 5, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster10x', name: '10x Coin Booster', type: 'utility', price: 0, color: '#F97316', symbol: '10x', rarity: 'Utility', boosterMultiplier: 10, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster25x', name: '25x Coin Booster', type: 'utility', price: 0, color: '#EF4444', symbol: '25x', rarity: 'Utility', boosterMultiplier: 25, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster50x', name: '50x Coin Booster', type: 'utility', price: 0, color: '#DB2777', symbol: '50x', rarity: 'Utility', boosterMultiplier: 50, storeHidden: true, marketable: false, tradable: false },
+      { id: 'coinBooster100x', name: '100x Coin Booster', type: 'utility', price: 0, color: '#A855F7', symbol: '100x', rarity: 'Utility', boosterMultiplier: 100, storeHidden: true, marketable: false, tradable: false }
     ];
     const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
 
@@ -21452,8 +21632,14 @@
       ...['Skull', 'Clown', 'Pumpkin', 'Samurai', 'Tiki', 'Boar', 'Bunny', 'Bunny Gold', 'Sheep', 'Sheep Bloody', 'Sheep Gold', 'Doll', 'Kabuki Porcelain', 'Evil Plastic', 'Chicken', 'Zombie Fortune', '3D Glasses Anaglyphic', 'Battlemask'].map(name => makeConceptItem('csgo_mask_halloween', `${name} Mask`, 'mask', 'Seasonal', '#FF7A18', 'CS:GO Halloween Masks'))
     ];
 
-    const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...LEGACY_UTILITY_ITEMS, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
-    const DEFAULT_LOADOUT = { ball: 'clash', trail: 'none', cue: 'defaultCue', cueBall: 'defaultCueBall', felt: 'greenFelt' };
+    const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...STACKABLE_UTILITY_ITEMS, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
+    const DEFAULT_LOADOUT = {
+      ball: 'clash', ballInstanceId: null,
+      trail: 'none', trailInstanceId: null,
+      cue: 'defaultCue', cueInstanceId: null,
+      cueBall: 'defaultCueBall', cueBallInstanceId: null,
+      felt: 'greenFelt', feltInstanceId: null
+    };
     const RARITY_INFO = {
       Consumer: { color: '#B0C3D9', chance: 'Baseline' },
       Industrial: { color: '#5E98D9', chance: 'Common drop' },
@@ -21569,20 +21755,30 @@
       if (serverLoadoutCache) {
         return {
           ball: serverLoadoutCache.ball_item_id || serverLoadoutCache.ball || DEFAULT_LOADOUT.ball,
+          ballInstanceId: serverLoadoutCache.ball_instance_id || serverLoadoutCache.ballInstanceId || null,
           trail: serverLoadoutCache.trail_item_id || serverLoadoutCache.trail || DEFAULT_LOADOUT.trail,
+          trailInstanceId: serverLoadoutCache.trail_instance_id || serverLoadoutCache.trailInstanceId || null,
           cue: serverLoadoutCache.cue_item_id || serverLoadoutCache.cue || DEFAULT_LOADOUT.cue,
+          cueInstanceId: serverLoadoutCache.cue_instance_id || serverLoadoutCache.cueInstanceId || null,
           cueBall: serverLoadoutCache.cue_ball_item_id || serverLoadoutCache.cueBall || DEFAULT_LOADOUT.cueBall,
-          felt: serverLoadoutCache.felt_item_id || serverLoadoutCache.felt || DEFAULT_LOADOUT.felt
+          cueBallInstanceId: serverLoadoutCache.cue_ball_instance_id || serverLoadoutCache.cueBallInstanceId || null,
+          felt: serverLoadoutCache.felt_item_id || serverLoadoutCache.felt || DEFAULT_LOADOUT.felt,
+          feltInstanceId: serverLoadoutCache.felt_instance_id || serverLoadoutCache.feltInstanceId || null
         };
       }
       try {
         const saved = JSON.parse(localStorage.getItem('omerta_loadout') || '{}');
         return {
           ball: saved.ball || DEFAULT_LOADOUT.ball,
+          ballInstanceId: saved.ballInstanceId || null,
           trail: saved.trail || DEFAULT_LOADOUT.trail,
+          trailInstanceId: saved.trailInstanceId || null,
           cue: saved.cue || DEFAULT_LOADOUT.cue,
+          cueInstanceId: saved.cueInstanceId || null,
           cueBall: saved.cueBall || saved.cue_ball || DEFAULT_LOADOUT.cueBall,
-          felt: saved.felt || DEFAULT_LOADOUT.felt
+          cueBallInstanceId: saved.cueBallInstanceId || null,
+          felt: saved.felt || DEFAULT_LOADOUT.felt,
+          feltInstanceId: saved.feltInstanceId || null
         };
       } catch (e) {
         return { ...DEFAULT_LOADOUT };
@@ -21592,17 +21788,27 @@
     function saveLoadout(loadout) {
       const normalized = {
         ball: loadout.ball || DEFAULT_LOADOUT.ball,
+        ballInstanceId: loadout.ballInstanceId || null,
         trail: loadout.trail || DEFAULT_LOADOUT.trail,
+        trailInstanceId: loadout.trailInstanceId || null,
         cue: loadout.cue || DEFAULT_LOADOUT.cue,
+        cueInstanceId: loadout.cueInstanceId || null,
         cueBall: loadout.cueBall || DEFAULT_LOADOUT.cueBall,
-        felt: loadout.felt || DEFAULT_LOADOUT.felt
+        cueBallInstanceId: loadout.cueBallInstanceId || null,
+        felt: loadout.felt || DEFAULT_LOADOUT.felt,
+        feltInstanceId: loadout.feltInstanceId || null
       };
       serverLoadoutCache = {
         ball_item_id: normalized.ball,
+        ball_instance_id: normalized.ballInstanceId,
         trail_item_id: normalized.trail,
+        trail_instance_id: normalized.trailInstanceId,
         cue_item_id: normalized.cue,
+        cue_instance_id: normalized.cueInstanceId,
         cue_ball_item_id: normalized.cueBall,
-        felt_item_id: normalized.felt
+        cue_ball_instance_id: normalized.cueBallInstanceId,
+        felt_item_id: normalized.felt,
+        felt_instance_id: normalized.feltInstanceId
       };
       localStorage.setItem('omerta_loadout', JSON.stringify(normalized));
       selectedPachinkoBall = normalized.ball;
@@ -21611,13 +21817,13 @@
 
     function getEquippedBallId() {
       const loadout = getLoadout();
-      return ownsPlayableItem(loadout.ball) ? loadout.ball : DEFAULT_LOADOUT.ball;
+      return ownsPlayableInstance(loadout.ball, loadout.ballInstanceId) ? loadout.ball : DEFAULT_LOADOUT.ball;
     }
 
     function getEquippedTrailId() {
       const loadout = getLoadout();
       if (loadout.trail === 'none') return 'none';
-      return ownsPlayableItem(loadout.trail) ? loadout.trail : 'none';
+      return ownsPlayableInstance(loadout.trail, loadout.trailInstanceId) ? loadout.trail : 'none';
     }
 
     function getEquippedTrailName() {
@@ -21627,19 +21833,19 @@
 
     function getEquippedCueId() {
       const loadout = getLoadout();
-      return ownsPlayableItem(loadout.cue) ? loadout.cue : DEFAULT_LOADOUT.cue;
+      return ownsPlayableInstance(loadout.cue, loadout.cueInstanceId) ? loadout.cue : DEFAULT_LOADOUT.cue;
     }
 
     function getEquippedCueBallId() {
       const loadout = getLoadout();
       const item = getCatalogItem(loadout.cueBall);
-      return (item.type === 'cue_ball' || isPoolCueBallCompatible(item)) && ownsPlayableItem(loadout.cueBall) ? loadout.cueBall : DEFAULT_LOADOUT.cueBall;
+      return (item.type === 'cue_ball' || isPoolCueBallCompatible(item)) && ownsPlayableInstance(loadout.cueBall, loadout.cueBallInstanceId) ? loadout.cueBall : DEFAULT_LOADOUT.cueBall;
     }
 
     function getEquippedFeltId() {
       const loadout = getLoadout();
       const item = getCatalogItem(loadout.felt);
-      return item.type === 'felt' && ownsPlayableItem(loadout.felt) ? loadout.felt : DEFAULT_LOADOUT.felt;
+      return item.type === 'felt' && ownsPlayableInstance(loadout.felt, loadout.feltInstanceId) ? loadout.felt : DEFAULT_LOADOUT.felt;
     }
 
     function getEquippedFeltItem() {
@@ -21861,22 +22067,33 @@
       };
     }
 
-    function loadoutPreviewStateFor(id) {
-      return inventoryPreviewState(inventoryEntryFor(id) || { source: 'default', quality: 'default', wearClass: 'default' });
+    function loadoutInstanceIdForItem(id) {
+      const loadout = getLoadout();
+      if (loadout.ball === id) return loadout.ballInstanceId;
+      if (loadout.trail === id) return loadout.trailInstanceId;
+      if (loadout.cue === id) return loadout.cueInstanceId;
+      if (loadout.cueBall === id) return loadout.cueBallInstanceId;
+      if (loadout.felt === id) return loadout.feltInstanceId;
+      return null;
     }
 
-    function publicInventoryEntryForItem(id, inventory = []) {
+    function loadoutPreviewStateFor(id, instanceId = null) {
+      return inventoryPreviewState(inventoryEntryFor(id, instanceId || loadoutInstanceIdForItem(id)) || { source: 'default', quality: 'default', wearClass: 'default' });
+    }
+
+    function publicInventoryEntryForItem(id, inventory = [], instanceId = null) {
       const entries = inventory.filter(entry => (entry.item_id || entry.id) === id && Number(entry.quantity ?? entry.qty ?? 1) > 0);
+      if (instanceId) return entries.find(entry => (entry.instance_id || entry.instanceId) === instanceId) || null;
       return entries.find(entry => (entry.status || 'active') === 'active' && ((entry.wear_class || entry.wearClass) !== 'wear' || Number(entry.wear_float ?? entry.wearFloat) < 1)) || entries[0] || null;
     }
 
     function itemWearFloat(id) {
-      return Math.max(0, Math.min(1, Number(inventoryEntryFor(id)?.wearFloat) || 0));
+      return Math.max(0, Math.min(1, Number(inventoryEntryFor(id, loadoutInstanceIdForItem(id))?.wearFloat) || 0));
     }
 
     function itemWearClass(id) {
       const isDefault = [DEFAULT_LOADOUT.ball, DEFAULT_LOADOUT.cue, DEFAULT_LOADOUT.cueBall, DEFAULT_LOADOUT.felt].includes(id);
-      return inventoryEntryFor(id)?.wearClass || (isDefault ? 'default' : 'vintage');
+      return inventoryEntryFor(id, loadoutInstanceIdForItem(id))?.wearClass || (isDefault ? 'default' : 'vintage');
     }
 
     function qualityParts(quality = 'standard') {
@@ -22063,6 +22280,31 @@
       });
     }
 
+    async function renderTipLeaderboard() {
+      const root = document.getElementById('tipLeaderboard');
+      if (!root) return;
+      root.innerHTML = '<div class="item-meta">Loading tips...</div>';
+      try {
+        const response = await fetch(`${API_BASE}/api/public/tip-leaderboard?limit=10`, { cache: 'no-store' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Tip leaderboard unavailable');
+        const tips = Array.isArray(data.tips) ? data.tips : [];
+        root.innerHTML = tips.length ? tips.map((tip, index) => `
+          <button type="button" class="tip-leaderboard-row" data-tip-profile="${escapeHtml(tip.uid || '')}" ${tip.uid ? '' : 'disabled'}>
+            <span class="tip-rank">${index + 1}</span>
+            <span class="tip-avatar">${tip.avatar ? `<img src="${escapeHtml(tip.avatar)}" alt="" loading="lazy">` : '&#9829;'}</span>
+            <span class="tip-name">${escapeHtml(tip.username || 'Anonymous')}<small>${formatProfileCoins(tip.count)} verified tip${Number(tip.count) === 1 ? '' : 's'}</small></span>
+            <strong>${formatProfileCoins(tip.total)}</strong>
+          </button>`).join('') : '<div class="tip-leaderboard-empty">No public verified tips yet.</div>';
+        root.querySelectorAll('[data-tip-profile]:not([disabled])').forEach(button => button.addEventListener('click', () => {
+          switchTab('profiles', { updateRoute: false });
+          openPublicProfile({ uid: Number(button.dataset.tipProfile) || null });
+        }));
+      } catch (err) {
+        root.innerHTML = `<div class="tip-leaderboard-empty">${escapeHtml(err.message || 'Tip leaderboard unavailable.')}</div>`;
+      }
+    }
+
     function rarityBadge(item) {
       if (!item || item.rarity === 'Null') return '';
       const rarity = item.rarity || 'Common';
@@ -22083,14 +22325,22 @@
       return 'Steam/Network';
     }
 
-    const WIKI_PAINT_SESSION_SALT = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    let wikiPaintSeed = (() => {
+      try {
+        const value = Number(new URLSearchParams(window.location.search).get('seed'));
+        return Number.isFinite(value) ? Math.max(0, Math.min(9999, Math.round(value))) : 0;
+      } catch (err) {
+        return 0;
+      }
+    })();
+    let openWikiItemId = '';
 
     function wikiPaintStateForItem(item = {}) {
       if (item.locked) return { paintIndex: 0, paintSeed: 0 };
       const key = `${item.id || item.name || 'item'}:${item.type || ''}:${item.rarity || ''}`;
       return {
-        paintIndex: hashPachinkoSeed(`wiki-paint-index:${WIKI_PAINT_SESSION_SALT}:${key}`) % 10000,
-        paintSeed: hashPachinkoSeed(`wiki-paint-seed:${WIKI_PAINT_SESSION_SALT}:${key}`) % 10000
+        paintIndex: hashPachinkoSeed(`wiki-paint-index:${wikiPaintSeed}:${key}`) % 10000,
+        paintSeed: wikiPaintSeed
       };
     }
 
@@ -22217,6 +22467,7 @@
     async function openItemTradingPanel(itemId, options = {}) {
       const item = getCatalogItem(itemId);
       if (!item?.id) return;
+      openWikiItemId = item.id;
       const panel = document.getElementById('itemActionPanel');
       if (!panel) return;
       const wikiState = wikiPreviewStateForItem(item);
@@ -22264,7 +22515,9 @@
         renderMarket();
       });
       panel.querySelector('[data-item-action="copy"]')?.addEventListener('click', async () => {
-        const link = queryRouteAbsolute('wiki', item.id);
+        const linkUrl = new URL(queryRouteAbsolute('wiki', item.id));
+        linkUrl.searchParams.set('seed', String(wikiPaintSeed));
+        const link = linkUrl.toString();
         try {
           await navigator.clipboard.writeText(link);
           showToast('Item link copied.', 'success');
@@ -22279,6 +22532,25 @@
       document.getElementById('wikiSearch')?.addEventListener('input', renderItemWiki);
       document.getElementById('wikiCategoryFilter')?.addEventListener('change', renderItemWiki);
       document.getElementById('wikiRarityFilter')?.addEventListener('change', renderItemWiki);
+      const range = document.getElementById('wikiSeedRange');
+      const input = document.getElementById('wikiSeedInput');
+      const applySeed = value => {
+        const parsed = Math.max(0, Math.min(9999, Math.round(Number(value) || 0)));
+        wikiPaintSeed = parsed;
+        if (range) range.value = String(parsed);
+        if (input) input.value = String(parsed);
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('seed', String(parsed));
+          history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        } catch (err) {}
+        renderItemWiki();
+        if (openWikiItemId) openItemTradingPanel(openWikiItemId, { updateRoute: false });
+      };
+      if (range) range.value = String(wikiPaintSeed);
+      if (input) input.value = String(wikiPaintSeed);
+      range?.addEventListener('input', event => applySeed(event.target.value));
+      input?.addEventListener('input', event => applySeed(event.target.value));
       renderItemWiki();
     }
 
@@ -22717,7 +22989,8 @@
     function inventoryCardButtonHtml(item, entry, condition, wearClass, wearFloat, options = {}) {
       const stateText = entry.status && entry.status !== 'active' ? ` ${entry.status}` : '';
       const displayName = entry.nickname || inventoryDisplayName(item);
-      const acquisitionHtml = options.hideAcquisitionLabel
+      const simpleUtility = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
+      const acquisitionHtml = options.hideAcquisitionLabel || simpleUtility
         ? ''
         : `<span class="inventory-grid-line inventory-date-line">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</span>`;
       return `${inventoryThumbnailHtml(item, entry)}
@@ -22725,8 +22998,7 @@
         <span class="inventory-card-traits">${inventoryTraitBadges(item, entry, { compact: true })}</span>
         <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
         <span class="inventory-class-name">${escapeHtml(entry.nickname ? inventoryDisplayName(item) : inventoryClassName(item))}</span>
-        <span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>
-        ${inventoryMasteryHtml(entry)}
+        ${simpleUtility ? `<span class="inventory-condition">Quantity ×${Math.max(1, Number(entry.qty ?? entry.quantity) || 1)}${entry.traits?.claimValue ? ` · ${escapeHtml(entry.traits.claimValue)}` : ''}</span>` : `<span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>${inventoryMasteryHtml(entry)}`}
         ${acquisitionHtml}`;
     }
 
@@ -22793,16 +23065,18 @@
       }
       const repairText = Number(entry.repairCount) > 0 ? ` | Repairs ${Number(entry.repairCount)}` : '';
       const mastery = inventoryMasteryProgress(entry);
+      const simpleUtility = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
       return `<div class="inventory-hover-preview">
         ${stage}
         <div class="item-name-small" style="color:${inventoryNameColor(item, entry)}">${escapeHtml(inventoryDisplayName(item))}</div>
         <div class="inventory-tags">${inventoryTraitBadges(item, entry)}</div>
-        <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))} | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}</div>
-        <div class="item-meta">Mastery ${mastery.level} · ${Number(entry.useCount) || 0} recorded uses</div>
+        <div class="item-meta">${escapeHtml(inventoryGameLabel(item))} | ${escapeHtml(inventoryClassName(item))}${simpleUtility ? ` | Quantity ×${Math.max(1, Number(entry.qty ?? entry.quantity) || 1)}` : ` | ${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}`}</div>
+        ${simpleUtility ? (entry.traits?.claimValue ? `<div class="item-meta">Claim: ${escapeHtml(entry.traits.claimValue)}</div>` : '') : `<div class="item-meta">Mastery ${mastery.level} · ${Number(entry.useCount) || 0} recorded uses</div>`}
         ${wearClass === 'wear' ? `<div class="item-meta">Condition index ${wearFloat.toFixed(5)}${repairText}</div>` : ''}
         ${item.type !== 'utility' ? `<div class="item-meta">Pattern ${Number(entry.paintIndex) || 0} | Variant ${String(Number(entry.paintSeed) || 0).padStart(4, '0')}${pattern ? ` | ${escapeHtml(pattern)}` : ''}</div>` : ''}
         ${entry.provenance?.origin ? `<div class="item-meta">Origin ${escapeHtml(entry.provenance.origin)}</div>` : ''}
-        ${options.hideAcquisitionLabel ? '' : `<div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>`}
+        ${options.hideAcquisitionLabel || simpleUtility ? '' : `<div class="item-meta">${item.locked ? 'Built-in Default' : escapeHtml(acquisitionLabel(entry))}</div>`}
+        ${options.disclaimer ? `<div class="inventory-preview-disclaimer">${escapeHtml(options.disclaimer)}</div>` : ''}
       </div>`;
     }
 
@@ -23072,7 +23346,24 @@
           : item.type === 'scratcher' ? 'Unopened ticket goes to Inventory'
           : 'Consumable item goes to Inventory'
         : activeListings.length ? `Market: ${communityPrice} listed${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings';
-      return `<div class="shop-card" data-market-item="${escapeHtml(item.id)}">
+      const previewState = {
+        instanceId: `shop-preview-${item.id}`,
+        quality: 'standard',
+        wearClass: isUtilityShopItem(item) ? 'none' : 'wear',
+        wearFloat: 0,
+        repairCount: 0,
+        paintIndex: hashPachinkoSeed(`shop-preview-index:${item.id}:${shopDate().toISOString().slice(0, 10)}`) % 10000,
+        paintSeed: hashPachinkoSeed(`shop-preview-seed:${item.id}:${shopDate().toISOString().slice(0, 10)}`) % 10000,
+        masteryLevel: 1,
+        masteryXp: 0,
+        useCount: 0,
+        qty: 1,
+        traits: {},
+        provenance: { origin: 'Shop preview' }
+      };
+      const previewCondition = isUtilityShopItem(item) ? 'Consumable' : 'Factory New';
+      const previewPattern = paintPatternLabel(item, previewState);
+      return `<div class="shop-card inventory-card" data-market-item="${escapeHtml(item.id)}" tabindex="0">
         <div>${renderBallPreview(item)}</div>
         <div>
           <div class="item-name-small">${escapeHtml(item.name)}</div>
@@ -23083,6 +23374,10 @@
           <div class="market-price">Coins ${item.price}</div>
           <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${buyText}</button>
         </div>
+        ${inventoryPreviewHtml(item, previewState, previewCondition, previewState.wearClass, previewState.wearFloat, previewPattern, {
+          hideAcquisitionLabel: true,
+          disclaimer: 'Preview only. Each purchase rolls independent paint, wear, and quality, including a small chance of Genuine or Vintage.'
+        })}
       </div>`;
     }
 
@@ -23110,7 +23405,7 @@
       return `<section class="shop-section">
         <div class="shop-section-head">
           <div>
-            <div class="shop-section-title">Coupon Code</div>
+            <div class="shop-section-title">Coupon code</div>
             <div class="item-meta">Redeem promos, coupons, and event codes from the shop.</div>
           </div>
           <div class="shop-section-status" id="marketCouponStatus">Ready</div>
@@ -23131,31 +23426,31 @@
         ? (shopRotationData.halloweenWeek ? 'Halloween haunting active' : 'Full Moon haunting active')
         : '';
       const sections = [shopCouponHtml()];
-      if (shopRotationData.showDaily) sections.push(shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
+      if (shopRotationData.showDaily) sections.push(shopGridSectionHtml('Daily items', shopRotationData.dailyItems || [], {
           status: shopRotationData.hauntedDaily ? 'Daily rotation - Haunted' : 'Daily rotation',
           detail: shopRotationData.hauntedDaily
             ? 'Halloween Day daily purchases mint with Haunted durability'
-            : 'Vendor purchases mint Factory New with a random paint index and seed; rare Genuine mints never wear',
-          countdownLabel: 'Nightly Switch',
+            : 'Each purchase rolls independent paint, wear, and quality',
+          countdownLabel: 'Nightly switch',
           refreshAt: shopRotationData.nextNightlySwitchAt || shopRotationData.nextNightlyRefreshAt
         }));
-      if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly Items', shopRotationData.nightlyItems || [], {
+      if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly items', shopRotationData.nightlyItems || [], {
           status: shopRotationData.hauntedNightly ? 'Nightly rotation - Haunted' : 'Nightly rotation',
           detail: shopRotationData.hauntedNightly
             ? `${eventNote || 'Full Moon event'} - nightly purchases gain Haunted durability`
             : 'Night-only cosmetics and bonus vendor picks',
-          countdownLabel: 'Daily Switch',
+          countdownLabel: 'Daily switch',
           refreshAt: shopRotationData.nextDailySwitchAt || shopRotationData.nextDailyRefreshAt
         }));
-      sections.push(shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
+      sections.push(shopGridSectionHtml('Weekly items', shopRotationData.weeklyItems || [], {
           status: shopRotationData.hauntedWeekly ? 'Weekly rotation - Haunted' : 'Weekly rotation',
           detail: shopRotationData.hauntedWeekly
             ? 'Halloween week weekly purchases gain Haunted durability'
-            : 'Featured vendor cosmetics mint Factory New with their own paint index and seed',
+            : 'Featured cosmetics roll independent paint, wear, and quality',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         }));
-      sections.push(shopGridSectionHtml('Utility Items', shopRotationData.utilityItems || [], {
+      sections.push(shopGridSectionHtml('Utility items', shopRotationData.utilityItems || [], {
           status: 'Always available',
           detail: `${shopRotationData.mode === 'nightly' ? 'Nightly Scratcher is active' : 'Daily Scratcher is active'}; seasonal scratchers only appear during their event`,
           hideCountdown: true
@@ -23170,6 +23465,7 @@
         openItemTradingPanel(row.getAttribute('data-market-item'), { switchToWiki: true });
       }));
       grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyMarketItem(btn.getAttribute('data-buy-item'))));
+      installInventoryInspector();
     }
 
     const TRADE_UP_TIERS = new Map([
@@ -23389,16 +23685,16 @@
       });
     }
 
-    function inventoryEquippedItemIds() {
+    function inventoryEquippedInstanceIds() {
       const loadout = getLoadout();
-      return new Set([loadout.ball, loadout.trail, loadout.cue, loadout.cueBall, loadout.felt].filter(Boolean));
+      return new Set([loadout.ballInstanceId, loadout.trailInstanceId, loadout.cueInstanceId, loadout.cueBallInstanceId, loadout.feltInstanceId].filter(Boolean));
     }
 
     function canSelectForSalvage(entry, item = getCatalogItem(entry.id)) {
       if (!entry.instanceId || entry.status !== 'active' || item.locked) return false;
       if (entry.favorite || entry.protected || entry.binding && entry.binding !== 'unbound') return false;
       if (isPermanentQuality(entry.quality)) return false;
-      if (inventoryEquippedItemIds().has(item.id)) return false;
+      if (inventoryEquippedInstanceIds().has(entry.instanceId)) return false;
       return ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'webfishing_tool', 'webfishing_cosmetic', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible'].includes(item.type);
     }
 
@@ -23578,6 +23874,12 @@
       const equippedCue = ownsPlayableItem(loadout.cue) ? loadout.cue : DEFAULT_LOADOUT.cue;
       const equippedCueBall = getEquippedCueBallId();
       const equippedFelt = getEquippedFeltId();
+      const instanceMatchesSlot = (entry, slotItemId, slotInstanceId) => {
+        if (entry.id !== slotItemId) return false;
+        if (slotInstanceId) return entry.instanceId === slotInstanceId;
+        if (!entry.instanceId) return true;
+        return inventoryEntryFor(entry.id)?.instanceId === entry.instanceId;
+      };
       const loadoutGrid = document.getElementById('loadoutGrid');
       if (loadoutGrid) {
         const ballItem = getCatalogItem(equippedBall);
@@ -23609,15 +23911,15 @@
       grid.innerHTML = inventory.length ? inventory.map(entry => {
         const item = getCatalogItem(entry.id);
         const availableQty = availableInventoryQuantity(item.id);
-        const consumableType = ['utility', 'scratcher', 'lottery_ticket'].includes(item.type);
+        const consumableType = ['scratcher', 'lottery_ticket'].includes(item.type) || (item.type === 'utility' && item.claimSlip !== true);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
         const poolCompatibleBall = isPoolCueBallCompatible(item);
-        const betEquipped = betCompatible && equippedBall === item.id;
-        const poolEquipped = poolCompatibleBall && equippedCueBall === item.id;
+        const betEquipped = betCompatible && instanceMatchesSlot(entry, equippedBall, loadout.ballInstanceId);
+        const poolEquipped = poolCompatibleBall && instanceMatchesSlot(entry, equippedCueBall, loadout.cueBallInstanceId);
         const equipped = consumableType ? false
-          : item.type === 'trail' ? equippedTrail === item.id
-          : item.type === 'cue' ? equippedCue === item.id
-          : item.type === 'felt' ? equippedFelt === item.id
+          : item.type === 'trail' ? instanceMatchesSlot(entry, equippedTrail, loadout.trailInstanceId)
+          : item.type === 'cue' ? instanceMatchesSlot(entry, equippedCue, loadout.cueInstanceId)
+          : item.type === 'felt' ? instanceMatchesSlot(entry, equippedFelt, loadout.feltInstanceId)
           : betEquipped || poolEquipped;
         const wearClass = item.locked ? 'default' : consumableType ? 'none' : entry.wearClass || 'vintage';
         const wearFloat = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(entry.wearFloat) || 0)) : 0;
@@ -23629,11 +23931,12 @@
           : universalConditionLabel(itemConditionLabel(wearFloat, wearClass, entry.repairCount, entry.quality));
         const pattern = paintPatternLabel(item, entry);
         const disabled = broken || (availableQty <= 0 && !item.locked) ? 'disabled' : '';
-        const standardEquip = consumableType || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}" ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
-        const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}" ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
-        const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}" ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
-        const utilityUse = item.type === 'utility' && item.profileUtility === true
-          ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}" ${entry.protected ? 'disabled' : ''}>Use</button>`
+        const instanceAttribute = entry.instanceId ? ` data-instance-id="${escapeHtml(entry.instanceId)}"` : '';
+        const standardEquip = consumableType || betCompatible ? '' : `<button type="button" class="omerta-btn" data-equip-item="${item.id}"${instanceAttribute} ${disabled}>${equipped ? 'Equipped' : broken ? 'Broken' : 'Equip'}</button>`;
+        const betEquip = betCompatible ? `<button type="button" class="omerta-btn" data-equip-bet-ball="${item.id}"${instanceAttribute} ${disabled}>${betEquipped ? 'Bet Equipped' : broken ? 'Broken' : 'Equip Bet'}</button>` : '';
+        const poolEquip = poolCompatibleBall ? `<button type="button" class="omerta-btn" data-equip-pool-ball="${item.id}"${instanceAttribute} ${disabled}>${poolEquipped ? 'Pool Equipped' : 'Equip Pool'}</button>` : '';
+        const utilityUse = item.type === 'utility' && (item.profileUtility === true || Number(item.boosterMultiplier) > 1)
+          ? `<button type="button" class="omerta-btn" data-use-utility="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}" ${entry.protected ? 'disabled' : ''}>${Number(item.boosterMultiplier) > 1 ? 'Activate' : 'Use'}</button>`
           : item.type === 'scratcher'
             ? `<button type="button" class="omerta-btn" data-use-scratcher="${escapeHtml(item.id)}" data-instance-id="${escapeHtml(entry.instanceId || '')}" ${entry.protected ? 'disabled' : ''}>Scratch</button>`
           : item.id === 'repairKit'
@@ -23662,7 +23965,7 @@
               ${entry.instanceId ? `<button type="button" class="omerta-btn" data-favorite-instance="${escapeHtml(entry.instanceId)}">${entry.favorite ? 'Remove Favorite' : 'Favorite'}</button><button type="button" class="omerta-btn" data-protect-instance="${escapeHtml(entry.instanceId)}">${entry.protected ? 'Unprotect' : 'Protect'}</button><button type="button" class="omerta-btn" data-rename-instance="${escapeHtml(entry.instanceId)}">${entry.nickname ? 'Change Nickname' : 'Add Nickname'}</button>` : ''}
               ${salvageEligible ? `<button type="button" class="omerta-btn" data-salvage-instance="${escapeHtml(entry.instanceId)}">${salvageSelected ? 'Remove From Salvage' : 'Select For Salvage'}</button>` : ''}
               ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Legacy Exchange' : 'Legacy Exchange'}</button>` : ''}
-              ${!entry.protected && entry.binding === 'unbound' && !item.locked && item.type !== 'utility' && item.type !== 'lottery_ticket' ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
+              ${!entry.protected && entry.binding === 'unbound' && !item.locked && item.type !== 'lottery_ticket' && (item.type !== 'utility' || item.claimSlip === true) ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
               ${feltPreviewActions}
               ${repairable ? `<button type="button" class="omerta-btn" data-repair-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Repair ${estimatedRepairCost(item, wearFloat)}</button>` : ''}
               ${repairable && repairKitCount > 0 ? `<button type="button" class="omerta-btn" data-repair-kit-item="${item.id}" data-instance-id="${escapeHtml(entry.instanceId || '')}">Use Kit (${repairKitCount})</button>` : ''}
@@ -23680,9 +23983,9 @@
         openInventoryMenuInstance = openInventoryMenuInstance === key ? null : key;
         renderInventory();
       }));
-      grid.querySelectorAll('[data-equip-item]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-item'))));
-      grid.querySelectorAll('[data-equip-bet-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-bet-ball'), 'ball')));
-      grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball')));
+      grid.querySelectorAll('[data-equip-item]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-item'), null, btn.getAttribute('data-instance-id'))));
+      grid.querySelectorAll('[data-equip-bet-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-bet-ball'), 'ball', btn.getAttribute('data-instance-id'))));
+      grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball', btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-trade-up-instance]').forEach(input => input.addEventListener('click', () => {
         openTradeUpContract(input.getAttribute('data-trade-up-instance'));
       }));
@@ -23719,7 +24022,7 @@
       grid.querySelectorAll('[data-repair-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-item'), false, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-repair-kit-item]').forEach(btn => btn.addEventListener('click', () => repairInventoryItem(btn.getAttribute('data-repair-kit-item'), true, btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-combine-repair-kit]').forEach(btn => btn.addEventListener('click', () => openRepairKitCombine()));
-      grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'))));
+      grid.querySelectorAll('[data-use-utility]').forEach(btn => btn.addEventListener('click', () => useInventoryUtility(btn.getAttribute('data-use-utility'), btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-use-scratcher]').forEach(btn => btn.addEventListener('click', () => openInventoryScratcher(btn.getAttribute('data-use-scratcher'), btn.getAttribute('data-instance-id'))));
       installInventoryInspector();
       updateTradeUpBar();
@@ -24044,13 +24347,13 @@
       });
     }
 
-    async function useInventoryUtility(itemId) {
+    async function useInventoryUtility(itemId, instanceId = null) {
       if (!requireSignedIn('Inventory utilities')) return;
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Use utilities after it finishes.`, 'warning');
       const item = getCatalogItem(itemId);
-      if (item.type !== 'utility' || item.profileUtility !== true) return showToast('Repair Kits are the only repair utility.', 'warning');
-      const body = { itemId };
+      if (item.type !== 'utility' || (item.profileUtility !== true && !(Number(item.boosterMultiplier) > 1))) return showToast('This utility cannot be activated directly.', 'warning');
+      const body = { itemId, instanceId: instanceId || undefined };
       let skipConfirm = false;
       if (itemId === 'displayNameChange') {
         const value = prompt('New display name');
@@ -24075,7 +24378,11 @@
         body.value = font;
         skipConfirm = true;
       }
-      if (!skipConfirm && !confirm(`${item.name} will be consumed. Continue?`)) return;
+      if (!skipConfirm && !confirm(Number(item.boosterMultiplier) > 1
+        ? `${item.name} lasts 24 hours and only one booster can be active. Activate it?`
+        : item.claimSlip === true
+          ? `${item.name} will reserve this value while the slip is held. Continue?`
+          : `${item.name} will be consumed. Continue?`)) return;
       try {
         const res = await fetch(`${API_BASE}/api/inventory/use`, {
           method: 'POST',
@@ -24258,20 +24565,20 @@
       renderAuction();
     }
 
-    async function equipInventoryItem(id, slotOverride = null) {
+    async function equipInventoryItem(id, slotOverride = null, instanceId = null) {
       if (!requireSignedIn('Inventory')) return;
       const liveSession = getActiveArcadeSession();
       if (liveSession) return showToast(`${liveSession.label} is live. Change equipment after it finishes.`, 'warning');
       const item = getCatalogItem(id);
       if (!item.locked && availableInventoryQuantity(id) <= 0) return showToast('That item is listed on the Market.', 'warning');
       const loadout = getLoadout();
-      if (slotOverride === 'ball') loadout.ball = id;
-      else if (slotOverride === 'cue_ball') loadout.cueBall = id;
-      else if (item.type === 'trail') loadout.trail = id;
-      else if (item.type === 'cue') loadout.cue = id;
-      else if (item.type === 'cue_ball') loadout.cueBall = id;
-      else if (item.type === 'felt') loadout.felt = id;
-      else loadout.ball = id;
+      if (slotOverride === 'ball') { loadout.ball = id; loadout.ballInstanceId = instanceId || null; }
+      else if (slotOverride === 'cue_ball') { loadout.cueBall = id; loadout.cueBallInstanceId = instanceId || null; }
+      else if (item.type === 'trail') { loadout.trail = id; loadout.trailInstanceId = instanceId || null; }
+      else if (item.type === 'cue') { loadout.cue = id; loadout.cueInstanceId = instanceId || null; }
+      else if (item.type === 'cue_ball') { loadout.cueBall = id; loadout.cueBallInstanceId = instanceId || null; }
+      else if (item.type === 'felt') { loadout.felt = id; loadout.feltInstanceId = instanceId || null; }
+      else { loadout.ball = id; loadout.ballInstanceId = instanceId || null; }
       if (currentUser) {
         const token = getSessionToken();
         try {
@@ -24283,11 +24590,12 @@
           const res = await fetch(`${API_BASE}/api/inventory/equip`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ itemId: id, slot })
+            body: JSON.stringify({ itemId: id, instanceId: instanceId || undefined, slot })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'Equip failed');
           serverLoadoutCache = data.loadout || serverLoadoutCache;
+          instanceId = data.equippedInstanceId || instanceId || null;
         } catch (err) {
           showToast(err.message || 'Could not save loadout.', 'warning');
           return;
@@ -24372,7 +24680,8 @@
     let selectedAuctionItem = localStorage.getItem('omerta_auction_item') || 'gball';
 
     function isAuctionableItem(item) {
-      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false && ['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher'].includes(item.type);
+      return isStoreVisibleItem(item) && item.tradable !== false && item.marketable !== false
+        && (['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher'].includes(item.type) || item.claimSlip === true);
     }
 
     function auctionRecordId(prefix) {
@@ -24402,6 +24711,17 @@
       const item = getCatalogItem(id);
       if (item.locked) return ownsItem(id);
       return availableInventoryQuantity(id) > 0 && itemWearFloat(id) < 1;
+    }
+
+    function ownsPlayableInstance(id, instanceId = null) {
+      const item = getCatalogItem(id);
+      if (item.locked && !instanceId) return ownsItem(id);
+      if (!instanceId) return ownsPlayableItem(id);
+      const entry = inventoryEntryFor(id, instanceId);
+      return !!entry
+        && entry.status === 'active'
+        && Number(entry.qty ?? entry.quantity ?? 1) > 0
+        && (entry.wearClass !== 'wear' || Number(entry.wearFloat) < 1);
     }
 
     function pruneUnderfundedBuyOrders(options = {}) {
@@ -24470,12 +24790,12 @@
       const loadout = getLoadout();
       let changed = false;
       const betBallItem = getCatalogItem(loadout.ball);
-      if (!['ball', 'cue_ball'].includes(betBallItem.type) || !ownsPlayableItem(loadout.ball)) { loadout.ball = DEFAULT_LOADOUT.ball; changed = true; }
-      if (loadout.trail !== 'none' && !ownsPlayableItem(loadout.trail)) { loadout.trail = 'none'; changed = true; }
-      if (!ownsPlayableItem(loadout.cue)) { loadout.cue = DEFAULT_LOADOUT.cue; changed = true; }
+      if (!['ball', 'cue_ball'].includes(betBallItem.type) || !ownsPlayableInstance(loadout.ball, loadout.ballInstanceId)) { loadout.ball = DEFAULT_LOADOUT.ball; loadout.ballInstanceId = null; changed = true; }
+      if (loadout.trail !== 'none' && !ownsPlayableInstance(loadout.trail, loadout.trailInstanceId)) { loadout.trail = 'none'; loadout.trailInstanceId = null; changed = true; }
+      if (!ownsPlayableInstance(loadout.cue, loadout.cueInstanceId)) { loadout.cue = DEFAULT_LOADOUT.cue; loadout.cueInstanceId = null; changed = true; }
       const cueBallItem = getCatalogItem(loadout.cueBall);
-      if (!(cueBallItem.type === 'cue_ball' || isPoolCueBallCompatible(cueBallItem)) || !ownsPlayableItem(loadout.cueBall)) { loadout.cueBall = DEFAULT_LOADOUT.cueBall; changed = true; }
-      if (getCatalogItem(loadout.felt).type !== 'felt' || !ownsPlayableItem(loadout.felt)) { loadout.felt = DEFAULT_LOADOUT.felt; changed = true; }
+      if (!(cueBallItem.type === 'cue_ball' || isPoolCueBallCompatible(cueBallItem)) || !ownsPlayableInstance(loadout.cueBall, loadout.cueBallInstanceId)) { loadout.cueBall = DEFAULT_LOADOUT.cueBall; loadout.cueBallInstanceId = null; changed = true; }
+      if (getCatalogItem(loadout.felt).type !== 'felt' || !ownsPlayableInstance(loadout.felt, loadout.feltInstanceId)) { loadout.felt = DEFAULT_LOADOUT.felt; loadout.feltInstanceId = null; changed = true; }
       if (changed) saveLoadout(loadout);
       return changed;
     }
@@ -26729,6 +27049,7 @@
 
     function leaderboardStatsHtml(player = {}) {
       const equippedBall = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
+      const equippedBallState = inventoryPreviewState(player.equipped_ball_state || { source: 'default', quality: 'default', wearClass: 'default' });
       const betsProfit = Number(player.bets_profit ?? player.pachinko_profit) || 0;
       const betsWagered = Number(player.bets_wagered ?? player.pachinko_wagered ?? player.pachinko_drops) || 0;
       const pool8Games = Number(player.pool_8_games) || 0;
@@ -26742,7 +27063,7 @@
       const typingInputDevice = player.typing_input_device === 'mobile' ? 'Mobile' : 'Desktop';
       const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
-      chips.push(leaderboardStatChip(renderBallPreview(equippedBall), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
+      chips.push(leaderboardStatChip(renderBallPreview(equippedBall, equippedBallState), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-Ball Win / Loss', player.show_8ball === false ? '✱/✱' : `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball Win / Loss', player.show_9ball === false ? '✱/✱' : `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
       if (typingRuns > 0) chips.push(leaderboardStatChip(`<span class="leaderboard-icon">${typingInputDevice === 'Mobile' ? '&#128241;' : '&#9000;'}</span>`, `Typing Personal Best · ${typingInputDevice}`, `${formatCompactStat(typingBestWpm)} WPM`));
@@ -26953,7 +27274,10 @@
       const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.1;
       const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
       const sarBonus = Math.max(0, Number(player.sar_bonus_percent ?? player.sarBonusPercent) || 0);
-      const arcadeBonus = Math.max(0, Number(player.coin_bonus_percent ?? player.arcadeBonusPercent) || b1Bonus + sarBonus);
+      const boosterMultiplier = Math.max(1, Number(player.coin_booster_multiplier ?? player.coinBoosterMultiplier) || 1);
+      const boosterExpiresAt = player.coin_booster_expires_at || player.coinBoosterExpiresAt || null;
+      const arcadeBonusFallback = ((1 + ((b1Bonus + sarBonus) / 100)) * boosterMultiplier - 1) * 100;
+      const arcadeBonus = Math.max(0, Number(player.coin_bonus_percent ?? player.arcadeBonusPercent) || arcadeBonusFallback);
       const betsWagered = Number(stats.bets_wagered ?? stats.pachinko_wagered) || 0;
       const betsProfit = Number(stats.bets_profit ?? stats.pachinko_profit) || 0;
       const typingRuns = Math.max(0, Number(stats.typing_runs) || 0);
@@ -27019,6 +27343,10 @@
             <span>${sarLevelIconHtml(sarLevel)} Super Animal Royale · Level ${formatProfileCoins(sarLevel)}</span>
             <strong>+${formatBonus(sarBonus)}%</strong>
           </div>
+          ${boosterMultiplier > 1 ? `<div class="profile-bonus-source is-booster">
+            <span>&#9889; ${formatProfileCoins(boosterMultiplier)}x Coin Booster</span>
+            <strong>${boosterExpiresAt ? `Until ${escapeHtml(new Date(boosterExpiresAt).toLocaleString())}` : 'Active'}</strong>
+          </div>` : ''}
         </div>
       </section>`;
       const typingHtml = `<section class="profile-typing-summary" aria-label="Typing statistics">
@@ -27060,15 +27388,15 @@
 
     function publicLoadoutGrid(loadout = {}, player = {}, inventory = []) {
       const entries = [
-        ['Bet Ball', loadout.ball_item_id || loadout.ball || 'clash'],
-        ['Trail', loadout.trail_item_id || loadout.trail || 'none'],
-        ['Pool Cue', loadout.cue_item_id || loadout.cue || 'defaultCue'],
-        ['Shared Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall'],
-        ['Pool/Roulette Felt', loadout.felt_item_id || loadout.felt || 'greenFelt']
+        ['Bet Ball', loadout.ball_item_id || loadout.ball || 'clash', loadout.ball_instance_id || loadout.ballInstanceId],
+        ['Trail', loadout.trail_item_id || loadout.trail || 'none', loadout.trail_instance_id || loadout.trailInstanceId],
+        ['Pool Cue', loadout.cue_item_id || loadout.cue || 'defaultCue', loadout.cue_instance_id || loadout.cueInstanceId],
+        ['Shared Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall', loadout.cue_ball_instance_id || loadout.cueBallInstanceId],
+        ['Pool/Roulette Felt', loadout.felt_item_id || loadout.felt || 'greenFelt', loadout.felt_instance_id || loadout.feltInstanceId]
       ].filter(([, id]) => id && id !== 'none');
-      return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id]) => {
+      return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id, instanceId]) => {
         const item = catalogItemOrRaw(id);
-        const ownedEntry = publicInventoryEntryForItem(id, inventory);
+        const ownedEntry = publicInventoryEntryForItem(id, inventory, instanceId);
         const state = inventoryPreviewState(ownedEntry || { source: 'default', quality: 'default', wearClass: 'default' });
         const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
         return `<div class="item-card inventory-card loadout-card" tabindex="0">
@@ -30024,7 +30352,7 @@
     let crashFeedSignature = '';
     let crashMarkerSignature = '';
     let crashLoadoutSampleAt = 0;
-    let crashVisualLoadout = { ballId: '', trailName: 'none', feltColor: '' };
+    let crashVisualLoadout = { ballId: '', ballState: null, ballSignature: '', trailName: 'none', feltColor: '' };
     let poolBallsState = [];
     let poolAim = null;
     let poolAnim = null;
@@ -30051,6 +30379,9 @@
     let poolRackAnimTimer = null;
     let poolMatchMode = 'solo';
     let poolOpponentFeltId = DEFAULT_LOADOUT.felt;
+    let poolOpponentBallId = DEFAULT_LOADOUT.ball;
+    let poolOpponentBallState = { paintSeed: 0, paintIndex: 0 };
+    let poolOpponentTrailId = 'none';
     let poolBotDifficulty = 'normal';
     let poolMatchReward = 0;
     let poolMatchStake = 0;
@@ -30105,10 +30436,16 @@
       };
     }
 
-    function typingBallMarkup(ballItemId, size = 25, local = false) {
+    function typingBallMarkup(ballItemId, size = 25, local = false, paintState = null) {
       const item = getCatalogItem(ballItemId || DEFAULT_LOADOUT.ball);
-      const paintState = local ? inventoryEntryFor(item.id) : null;
-      return ballSvg(item, size, paintState);
+      const resolvedState = paintState || (local ? inventoryEntryFor(item.id, getLoadout().ballInstanceId) : null);
+      return ballSvg(item, size, resolvedState);
+    }
+
+    function typingFeltBackground(feltItemId) {
+      const item = getCatalogItem(feltItemId || DEFAULT_LOADOUT.felt);
+      const color = item.felt || item.color || '#1B1212';
+      return `linear-gradient(135deg, rgba(255,255,255,.045) 0 1px, transparent 1px 13px), ${color}`;
     }
 
     function applyTypingRunnerLoadout() {
@@ -30123,6 +30460,8 @@
       runner.style.setProperty('--typing-trail-a', trail.first);
       runner.style.setProperty('--typing-trail-b', trail.second);
       runner.title = `${getCatalogItem(ballItemId).name}${trail.enabled ? ` + ${getCatalogItem(trailItemId).name}` : ''}`;
+      const shell = document.querySelector('#typingPanel .typing-shell');
+      if (shell) shell.style.background = typingFeltBackground(getEquippedFeltId());
     }
 
     function renderTypingRaceSession(race = typingRaceSession) {
@@ -30157,11 +30496,12 @@
         roster.innerHTML = (race.participants || []).map(participant => {
           const progress = Math.max(0, Math.min(100, Number(participant.progress || 0) * 100));
           const trail = typingTrailAppearance(participant.trailItemId);
+          const paintState = { paintSeed: participant.ballPaintSeed, paintIndex: participant.ballPaintIndex };
           return `<div class="typing-racer-row${participant.isSelf ? ' is-self' : ''}">
             <span class="typing-racer-name">${participant.place ? `${participant.place}. ` : ''}${escapeHtml(participant.username || 'Player')}${participant.isBot ? ' [BOT]' : ''}${participant.isHost ? ' *' : ''}</span>
-            <div class="typing-track">
+            <div class="typing-track" style="background:${escapeHtml(typingFeltBackground(participant.feltItemId))}">
               <span class="typing-track-grid"></span>
-              <span class="typing-racer-ball has-equipped-ball${trail.enabled ? ' has-trail' : ''}" style="left:${progress}%;--typing-trail-a:${escapeHtml(trail.first)};--typing-trail-b:${escapeHtml(trail.second)}">${typingBallMarkup(participant.ballItemId, 25)}</span>
+              <span class="typing-racer-ball has-equipped-ball${trail.enabled ? ' has-trail' : ''}" style="left:${progress}%;--typing-trail-a:${escapeHtml(trail.first)};--typing-trail-b:${escapeHtml(trail.second)}">${typingBallMarkup(participant.ballItemId, 25, false, paintState)}</span>
             </div>
             <span class="typing-racer-stat">${participant.status === 'finished' ? `#${participant.place}` : `${Math.round(Number(participant.wpm) || 0)} WPM`}</span>
           </div>`;
@@ -31273,7 +31613,7 @@
       ctx.save();
       ctx.globalAlpha = alpha;
       const mine = !ball.owner || ball.owner === (currentUser?.steamId || currentUser?.id);
-      const ownedEntry = mine ? inventoryEntryFor(item.id) : null;
+      const ownedEntry = mine ? inventoryEntryFor(item.id, getLoadout().ballInstanceId) : null;
       const wearClass = ball.wearClass || ownedEntry?.wearClass || 'none';
       const wear = wearClass === 'wear' ? Math.max(0, Math.min(1, Number(ball.wearFloat ?? ownedEntry?.wearFloat) || 0)) : 0;
       const paintSeed = Math.max(0, Math.min(9999, Number(ball.paintSeed ?? ownedEntry?.paintSeed) || 0));
@@ -32087,7 +32427,7 @@
       }
       selectedPachinkoBall = getEquippedBallId();
       const item = getCatalogItem(selectedPachinkoBall);
-      const itemEntry = inventoryEntryFor(selectedPachinkoBall);
+      const itemEntry = inventoryEntryFor(selectedPachinkoBall, getLoadout().ballInstanceId);
       const risk = getPachinkoRisk();
       const clientIds = [];
       for (let i = 0; i < count; i++) {
@@ -32968,8 +33308,16 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('\u26A1', cx, cy + 1);
-      const item = getCatalogItem(getEquippedBallId());
-      const ball = { x: cx + Math.cos(rouletteAngle * 1.8) * 121, y: cy + Math.sin(rouletteAngle * 1.8) * 121, r: 9.5, rot: rouletteAngle };
+      const rouletteBallId = getEquippedBallId();
+      const item = getCatalogItem(rouletteBallId);
+      const rouletteBallState = loadoutPreviewStateFor(rouletteBallId, getLoadout().ballInstanceId);
+      const ball = {
+        x: cx + Math.cos(rouletteAngle * 1.8) * 121,
+        y: cy + Math.sin(rouletteAngle * 1.8) * 121,
+        r: 9.5,
+        rot: rouletteAngle,
+        ...rouletteBallState
+      };
       drawPachinkoBall(ctx, ball, item, 1);
       ctx.restore();
 
@@ -33202,9 +33550,23 @@
       return alternates[hash % alternates.length].id;
     }
 
+    function choosePoolBotCosmetic(type, fallback) {
+      const candidates = BALL_CATALOG.filter(item => item.type === type && isLiveCatalogItem(item) && item.storeHidden !== true);
+      return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)].id : fallback;
+    }
+
     function setPoolMatchFeltMode(mode = 'solo', opponentFeltId = null) {
       poolMatchMode = mode;
-      poolOpponentFeltId = opponentFeltId || (mode === 'solo' ? getEquippedFeltId() : choosePoolOpponentFeltId(mode));
+      poolOpponentFeltId = opponentFeltId || (mode === 'solo' ? getEquippedFeltId() : choosePoolOpponentFeltId(`${mode}:${Date.now()}:${Math.random()}`));
+      if (mode === 'solo') {
+        poolOpponentBallId = getEquippedBallId();
+        poolOpponentBallState = loadoutPreviewStateFor(poolOpponentBallId, getLoadout().ballInstanceId);
+        poolOpponentTrailId = getEquippedTrailId();
+      } else {
+        poolOpponentBallId = choosePoolBotCosmetic('ball', DEFAULT_LOADOUT.ball);
+        poolOpponentBallState = { paintSeed: Math.floor(Math.random() * 10000), paintIndex: Math.floor(Math.random() * 10000) };
+        poolOpponentTrailId = choosePoolBotCosmetic('trail', 'none');
+      }
       syncPoolFeltToTurn(false);
     }
 
@@ -33975,7 +34337,8 @@
     }
 
     function recordPoolTrailPoint(ball) {
-      const trailName = getEquippedTrailName();
+      const trailId = poolTurn === 'bot' && poolMatchMode !== 'solo' ? poolOpponentTrailId : getEquippedTrailId();
+      const trailName = trailId === 'none' ? 'none' : (getCatalogItem(trailId).trail || 'none');
       if (ball.id !== 'cue' || trailName === 'none') {
         if (ball.trail?.length) ball.trail.length = 0;
         return;
@@ -34151,11 +34514,7 @@
 
     function poolTrayActiveBallItem(owner) {
       if (owner === 'player') return getCatalogItem(getEquippedBallId());
-      const candidates = BALL_CATALOG.filter(item => item.type === 'ball' && isLiveCatalogItem(item));
-      if (!candidates.length) return getCatalogItem(DEFAULT_LOADOUT.ball);
-      const seed = `${poolBotDifficulty}:${poolMode}:${poolOpponentFeltId || 'opponent'}`;
-      const hash = seed.split('').reduce((sum, ch) => ((sum * 31) + ch.charCodeAt(0)) >>> 0, 11);
-      return candidates[hash % candidates.length];
+      return getCatalogItem(poolOpponentBallId || DEFAULT_LOADOUT.ball);
     }
 
     function poolTrayTurnIndicatorHtml(owner) {
@@ -34163,7 +34522,10 @@
       const activeOwner = poolTurn === 'bot' ? 'bot' : 'player';
       if (poolSessionActive && owner === activeOwner) {
         const item = poolTrayActiveBallItem(owner);
-        return `<img class="pool-tray-turn-ball" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 34))}" alt="${escapeHtml(owner === 'player' ? 'Your equipped ball' : 'Opponent equipped ball')}" title="${escapeHtml(item.name || 'Equipped ball')}">`;
+        const state = owner === 'player'
+          ? loadoutPreviewStateFor(item.id, getLoadout().ballInstanceId)
+          : poolOpponentBallState;
+        return `<img class="pool-tray-turn-ball" src="data:image/svg+xml,${encodeURIComponent(ballSvg(item, 34, state))}" alt="${escapeHtml(owner === 'player' ? 'Your equipped ball' : 'Opponent equipped ball')}" title="${escapeHtml(item.name || 'Equipped ball')}">`;
       }
       return poolTrayOwnerHtml(owner);
     }
@@ -34708,8 +35070,13 @@
       const now = performance.now();
       if (!crashVisualLoadout.ballId || now - crashLoadoutSampleAt >= 500) {
         crashLoadoutSampleAt = now;
+        const loadout = getLoadout();
+        const ballId = getEquippedBallId();
+        const ballState = loadoutPreviewStateFor(ballId, loadout.ball === ballId ? loadout.ballInstanceId : null);
         crashVisualLoadout = {
-          ballId: getEquippedBallId(),
+          ballId,
+          ballState,
+          ballSignature: JSON.stringify([ballId, ballState.paintSeed, ballState.paintIndex, ballState.quality, ballState.wearFloat]),
           trailName: getEquippedTrailName(),
           feltColor: getEquippedFeltColor()
         };
@@ -34755,9 +35122,10 @@
       }
       if (rocket) {
         const ballId = visualLoadout.ballId;
-        if (rocket.getAttribute('data-ball-id') !== ballId) {
+        if (rocket.getAttribute('data-ball-signature') !== visualLoadout.ballSignature) {
           rocket.setAttribute('data-ball-id', ballId);
-          rocket.innerHTML = renderBallPreview(getCatalogItem(ballId));
+          rocket.setAttribute('data-ball-signature', visualLoadout.ballSignature);
+          rocket.innerHTML = renderBallPreview(getCatalogItem(ballId), visualLoadout.ballState);
         }
         if (center && rect) {
           rocket.style.left = `${center.x}px`;
@@ -35446,7 +35814,10 @@
     function replaceQueryRoute(key, value = null) {
       if (!window.history?.replaceState) return;
       try {
-        const next = queryRoutePath(key, value);
+        let next = queryRoutePath(key, value);
+        if (String(key || '').toLowerCase() === 'wiki' && Number.isFinite(Number(wikiPaintSeed))) {
+          next += `${next.includes('?') ? '&' : '?'}seed=${Math.max(0, Math.min(9999, Math.round(Number(wikiPaintSeed) || 0)))}`;
+        }
         const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
         if (current !== next) window.history.replaceState({}, document.title, next);
         if (window.parent && window.parent !== window) {
@@ -35664,7 +36035,7 @@
       let displayName = {
         navigation: 'Navigation',
         games: 'Games',
-        music: 'Music + Radio',
+        music: 'Music + radio',
         furry: 'Art',
         profiles: 'Profiles',
         market: 'Shop',
@@ -35708,7 +36079,10 @@
       }
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
-      if (tabName === 'donations') renderDonationPreviews();
+      if (tabName === 'donations') {
+        renderDonationPreviews();
+        renderTipLeaderboard();
+      }
       if (tabName === 'downloads') loadIntegrationDownloads();
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
       resetWidgetScroll();

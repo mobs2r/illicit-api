@@ -626,7 +626,7 @@ for (const marker of [
   "app.post('/api/game/typing/races/:code/join', requireUser",
   "app.post('/api/game/typing/races/:code/start', requireUser",
   "app.post('/api/game/typing/races/:code/progress', requireUser",
-  'ball_item_id, ul.trail_item_id',
+  'ul.ball_item_id, ul.ball_instance_id, ul.trail_item_id',
   'TYPING_RACE_MAX_PLAYERS',
   'TYPING_RACE_BOT_FIELD_SIZE',
   'function fillTypingRaceBots',
@@ -744,7 +744,7 @@ for (const marker of ['Math.floor(Number(level)', 'Math.min(safeLevel * safeRate
 }
 for (const marker of [
   '/player/${encodeURIComponent(steamInventoryId)}/stats',
-  'const multiplier = b1Multiplier + sarMultiplier - 1',
+  'const multiplier = (b1Multiplier + sarMultiplier - 1) * boosterMultiplier',
   "app.post('/api/me/refresh-sar'",
   'sarLevelIconHtml(sarLevel)'
 ]) {
@@ -855,7 +855,8 @@ const serverCatalog = parseCatalog(contentBlock(
 ));
 const browserCatalog = parseCatalog([
   contentBlock(index, 'const BALL_CATALOG = [', 'const SPINNER_RARES = [', 'browser ball catalog'),
-  contentBlock(index, 'const SPINNER_RARES = [', 'const LEGACY_UTILITY_ITEMS = [', 'browser spinner catalog')
+  contentBlock(index, 'const SPINNER_RARES = [', 'const STACKABLE_UTILITY_ITEMS = [', 'browser spinner catalog'),
+  contentBlock(index, 'const STACKABLE_UTILITY_ITEMS = [', 'const CRYPTO_DONATION_ITEM_IDS', 'browser utility catalog')
 ].join('\n'));
 for (const id of serverCatalog.keys()) {
   if (!browserCatalog.has(id)) fail(`Server-only catalog item: ${id}`);
@@ -1052,7 +1053,7 @@ for (const marker of [
   '$25.00 / month · $300.00 / year',
   '$0.00 · included with mmm.page Pro',
   'Railway Hobby',
-  "Kinguin.net KING's Pass"
+  'Kinguin Pass'
 ]) {
   if (!index.includes(marker)) fail(`Annual project cost breakdown is missing: ${marker}`);
 }
