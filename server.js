@@ -761,8 +761,12 @@ function makeApiRateLimiter(options) {
   };
 }
 
-const apiLimiter = makeApiRateLimiter({ name: 'api', windowMs: 15 * 60 * 1000, max: 600 });
-const strictGameLimiter = makeApiRateLimiter({ name: 'strict-game', windowMs: 60 * 1000, max: 10 });
+// The app makes several small API requests while switching tabs and refreshing
+// live widgets. Keep this broad IP guard generous and short-lived; sensitive
+// auth, recovery, chat, promo, and economy routes retain their per-account
+// limits below.
+const apiLimiter = makeApiRateLimiter({ name: 'api', windowMs: 60 * 1000, max: 600 });
+const strictGameLimiter = makeApiRateLimiter({ name: 'strict-game', windowMs: 60 * 1000, max: 60 });
 app.use('/api/', apiLimiter);
 app.use('/api/game/send', strictGameLimiter);
 app.use('/api/game/deduct-coins', strictGameLimiter);
@@ -20075,6 +20079,7 @@ function pachinkoSnapshot(viewerSteamId = null) {
       quality: ball.quality,
       paintIndex: ball.paintIndex,
       paintSeed: ball.paintSeed,
+      rerollCount: Math.max(0, Number(ball.rerollCount) || 0),
       x: Number(ball.x.toFixed(2)),
       y: Number(ball.y.toFixed(2)),
       vx: Number(ball.vx.toFixed(3)),
@@ -20470,6 +20475,8 @@ async function createPachinkoBall(ws, data) {
       r: PACHINKO_BALL_RADIUS,
       rot: 0,
       randomState: securePachinkoRandomState(),
+      rerollCount: 0,
+      lastRerollAt: null,
       scored: false,
       createdAt: Date.now(),
       maxY: 16,
@@ -20519,6 +20526,19 @@ function resolvePachinkoServerPinCollision(ball, pin) {
   return true;
 }
 
+function rerollPachinkoServerBall(ball, id, now, boardId) {
+  ball.rerollCount = Math.max(0, Number(ball.rerollCount) || 0) + 1;
+  const lane = hashPachinkoSeed(`${ball.clientId || id}:reroll:${ball.rerollCount}:${boardId}`) % 3;
+  ball.x = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+  ball.y = 12;
+  ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
+  ball.vy = 0.2;
+  ball.rot = 0;
+  ball.maxY = 16;
+  ball.lastProgressAt = now;
+  ball.lastRerollAt = now;
+}
+
 function stepPachinkoServer() {
   const awards = [];
   pachinkoBalls.forEach((ball, id) => {
@@ -20561,16 +20581,8 @@ function stepPachinkoServer() {
     if (!ball.scored && ball.y > PACHINKO_HEIGHT - 48) {
       const board = pachinkoBoardState(now);
       const slot = pachinkoSlotFromX(ball.x, now);
-      if (board.reverseSlots.has(slot) && !ball.reversed) {
-        const lane = hashPachinkoSeed(`${ball.clientId || id}:reverse`) % 3;
-        ball.x = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
-        ball.y = 12;
-        ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
-        ball.vy = 0.2;
-        ball.rot = 0;
-        ball.reversed = true;
-        ball.maxY = 16;
-        ball.lastProgressAt = now;
+      if (board.reverseSlots.has(slot)) {
+        rerollPachinkoServerBall(ball, id, now, board.id);
         return;
       }
       const itemReward = board.itemSlots.has(slot) ? pachinkoItemSlotReward(ball) : null;
@@ -20593,7 +20605,8 @@ function stepPachinkoServer() {
       });
     }
 
-    if (ball.y > PACHINKO_HEIGHT + 35 || now - ball.createdAt > 25000) {
+    const lifetimeAnchor = Math.max(Number(ball.createdAt) || now, Number(ball.lastRerollAt) || 0);
+    if (ball.y > PACHINKO_HEIGHT + 35 || now - lifetimeAnchor > 25000) {
       pachinkoBalls.delete(id);
     }
   });

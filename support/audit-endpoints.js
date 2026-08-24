@@ -779,6 +779,37 @@ const browserPachinkoSlots = contentBlock(index, 'function pachinkoSlotMetrics',
 if (serverPachinkoSlots.includes('board.offset') || browserPachinkoSlots.includes('board.offset')) {
   fail('Pachinko payout slots must not drift away from their divider pegs');
 }
+const serverPachinkoReroll = sourceBlock('function rerollPachinkoServerBall', 'async function settlePachinkoAwards');
+for (const marker of ['ball.rerollCount', ':reroll:', 'board.reverseSlots.has(slot)', 'board.id', 'ball.lastRerollAt']) {
+  if (!serverPachinkoReroll.includes(marker)) fail(`Repeatable server Pachinko rerolls are missing: ${marker}`);
+}
+if (serverPachinkoReroll.includes('!ball.reversed')) fail('Server Pachinko rerolls are still limited to one hit');
+const browserPachinkoSync = contentBlock(index, 'function syncPachinkoBoardSnapshot', 'function hashPachinkoSeed', 'browser Pachinko board synchronization');
+for (const marker of ['pachinkoServerClockOffsetMs', 'pachinkoSyncedBoard', 'currentPachinkoBoardState', 'receivedAt']) {
+  if (!browserPachinkoSync.includes(marker)) fail(`Browser Pachinko board synchronization is missing: ${marker}`);
+}
+const browserPachinkoUpdate = contentBlock(index, 'function updatePachinko()', 'function runPachinko()', 'browser Pachinko reroll loop');
+if (!browserPachinkoUpdate.includes('ball.rerollCount') || browserPachinkoUpdate.includes('!ball.reversed')) {
+  fail('Browser Pachinko rerolls must remain repeatable');
+}
+for (const marker of ['#pachinkoPanel.active', 'grid-template-rows: minmax(0, 1fr) auto;', 'grid-auto-rows: max-content;', 'overflow-y: auto;']) {
+  if (!index.includes(marker)) fail(`Fixed Pachinko feed viewport is missing: ${marker}`);
+}
+
+const artGalleryMarkup = contentBlock(index, 'class="art-gallery-shell"', 'id="gallery-modal"', 'art gallery directory');
+for (const marker of ['class="art-gallery-main"', 'id="artwork-count"', 'id="artist-count"']) {
+  if (!artGalleryMarkup.includes(marker)) fail(`Art gallery directory shell is missing: ${marker}`);
+}
+const artGalleryRenderer = contentBlock(index, 'function renderCommissionsList()', 'function preloadImageForPreview', 'art gallery card renderer');
+for (const marker of ["document.createElement('button')", "media.className = 'art-card-media'", "image.className = 'art-card-image'", "loading = index < 8 ? 'eager' : 'lazy'"]) {
+  if (!artGalleryRenderer.includes(marker)) fail(`Art gallery image-card renderer is missing: ${marker}`);
+}
+if (artGalleryRenderer.includes('preloadImageForPreview(')) {
+  fail('Art gallery cards must not eagerly preload every full-size artwork');
+}
+for (const marker of ['function populateGalleryFilterOptions()', 'grid-auto-rows: 136px;', 'Select artwork to open']) {
+  if (!index.includes(marker)) fail(`Art gallery usability regression guard is missing: ${marker}`);
+}
 
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
 for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBonus: 'sar'"]) {
@@ -1384,6 +1415,35 @@ for (const marker of [
   'CHAT_EMOTE_PICKER_LIMIT = 2500'
 ]) {
   if (!index.includes(marker)) fail(`DM contact or provider-emote browser UI is missing: ${marker}`);
+}
+
+const broadRateLimitBlock = sourceBlock('const apiLimiter =', 'let dbConnected =');
+for (const marker of [
+  "windowMs: 60 * 1000, max: 600",
+  "name: 'strict-game', windowMs: 60 * 1000, max: 60"
+]) {
+  if (!broadRateLimitBlock.includes(marker)) fail(`Usable broad API rate-limit policy is missing: ${marker}`);
+}
+
+const directoryDependenciesBlock = contentBlock(
+  index,
+  'const DIRECTORY_DEPENDENCIES = Object.freeze([',
+  'function updateDirectoryDependencies()',
+  'canonical dependency directory'
+);
+for (const forbidden of [
+  'developer.spotify.com', 'developers.soundcloud.com', 'developers.google.com',
+  'developer.apple.com', 'developers.deezer.com', 'dev.twitch.tv', 'docs.kick.com',
+  'developers.facebook.com', 'developer.x.com', 'store.steampowered.com/app/3146520'
+]) {
+  if (directoryDependenciesBlock.includes(forbidden)) fail(`Dependency directory still links a developer or duplicate page: ${forbidden}`);
+}
+for (const marker of [
+  "url: 'https://dropbox.com/'",
+  '<span class="item-name">${escapeHtml(dependency.url)}</span>',
+  'const renderedUrls = new Set()'
+]) {
+  if (!directoryDependenciesBlock.includes(marker)) fail(`Canonical dependency-link rendering is missing: ${marker}`);
 }
 
 function walk(directory) {
