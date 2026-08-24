@@ -23,6 +23,18 @@
   (() => {
     const frame = document.getElementById('omerta-mmm-frame');
     if (!frame) return;
+    const faviconUrl = 'https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png';
+    if (document.head && typeof document.createElement === 'function') {
+      let favicon = document.querySelector?.('link[data-omerta-favicon]');
+      if (!favicon) {
+        favicon = document.createElement('link');
+        favicon.rel = 'icon';
+        favicon.type = 'image/png';
+        favicon.dataset.omertaFavicon = 'true';
+        document.head.appendChild(favicon);
+      }
+      favicon.href = faviconUrl;
+    }
 
     const syncRoute = () => {
       const outer = new URL(window.location.href);
@@ -38,6 +50,11 @@
     syncRoute();
     window.addEventListener('message', event => {
       if (event.origin !== 'https://illicit.up.railway.app') return;
+      if (event.data?.type === 'omerta:title' && typeof event.data.title === 'string') {
+        const title = event.data.title.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 512);
+        if (title) document.title = title;
+        return;
+      }
       if (event.data?.type !== 'omerta:route' || typeof event.data.path !== 'string') return;
       if (!/^\/?[?#]/.test(event.data.path)) return;
       const route = new URL(event.data.path, 'https://illicit.up.railway.app');

@@ -42,11 +42,14 @@ for (const target of embedTargets) {
   assert(source.includes('clipboard-write'), `${file} must delegate clipboard writes to the app`);
   assert(source.includes('outer.searchParams.forEach'), `${file} must forward naked and valued query routes`);
   assert(source.includes("type !== 'omerta:route'"), `${file} must mirror safe in-app route updates`);
+  assert(source.includes("type === 'omerta:title'"), `${file} must mirror the live scrolling browser title`);
   assert(source.includes('window.location.pathname'), `${file} must preserve static-host project paths`);
   if (fragment) {
     assert(!/<\/?(?:html|head|body)\b/i.test(source), 'mmm.page Code Embed must remain a fragment');
     assert(/width:\s*100vw/i.test(source) && /margin:[^;]*-50vw/i.test(source), 'mmm.page fragment must escape the canvas width');
     assert(source.includes("event.origin !== 'https://illicit.up.railway.app'"), 'mmm.page route messages must verify the Railway origin');
+    assert(source.includes(sharedFaviconUrl), 'mmm.page fragment must install the shared OMERTA favicon in its parent document');
+    assert(source.includes('data-omerta-favicon'), 'mmm.page fragment must avoid duplicating the shared favicon');
   } else {
     assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
     assert(source.includes("const APP_ORIGIN = 'https://illicit.up.railway.app'"), `${file} must pin the trusted app origin`);
@@ -86,7 +89,7 @@ function runEmbedRoute(target, outerHref) {
   };
 
   new Function('window', 'document', target.script)(windowMock, documentMock);
-  return { frame, historyUpdates, listeners };
+  return { documentMock, frame, historyUpdates, listeners };
 }
 
 for (const target of embedTargets) {
@@ -114,6 +117,10 @@ for (const target of embedTargets) {
   assert(typeof messageListener === 'function', `${target.file} must listen for in-app route changes`);
   messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:route', path: '/?shop' } });
   assert(mirroredRoute.historyUpdates.length === 0, `${target.file} must ignore foreign route messages`);
+  messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:title', title: 'Foreign title' } });
+  assert(mirroredRoute.documentMock.title === 'OMERTA', `${target.file} must ignore foreign title messages`);
+  messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:title', title: 'OMERTA_v1.0.0 | GUEST_LOGGED' } });
+  assert(mirroredRoute.documentMock.title === 'OMERTA_v1.0.0 | GUEST_LOGGED', `${target.file} must mirror the trusted scrolling title`);
   messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:route', path: '/?shop' } });
   assert(mirroredRoute.historyUpdates.at(-1) === '/omerta/?shop', `${target.file} must preserve its project path while mirroring routes`);
 }
@@ -126,6 +133,7 @@ assert(indexHtml.includes("window.open(url, 'omerta_auth'"), 'embedded OAuth mus
 assert(indexHtml.includes("event.origin !== apiOrigin"), 'embedded OAuth messages must verify their origin');
 assert(indexHtml.includes("type: 'omerta-auth-complete'"), 'OAuth popup must notify the embedded application');
 assert(indexHtml.includes("type: 'omerta:route'"), 'application must notify the outer shell when its route changes');
+assert(indexHtml.includes("type: 'omerta:title'"), 'application must publish every scrolling title frame to the outer shell');
 assert(indexHtml.includes("art: 'furry'"), 'application must retain the public art route alias');
 assert(indexHtml.includes("url.searchParams.get('profile') || url.searchParams.get('id') || url.searchParams.get('user')"), 'application must retain public profile query aliases');
 assert(indexHtml.includes("if (/^\\d{1,10}$/.test(value)) return fetchPublicProfileByUid(value)"), 'numeric profile links must resolve through public UIDs');

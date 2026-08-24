@@ -15,6 +15,8 @@ Railway is the application. The other addresses are public shells that display t
 
 Every standalone relay also uses the same OMERTA PNG hosted at `asset.mmm.page` for its browser favicon and Apple touch icon. This keeps the identity consistent on GitHub Pages, Neocities, Cloudflare Pages, Hot Page, and every generated static-host package instead of falling back to a host's generic document icon.
 
+Every relay also mirrors the live application's scrolling browser title. Static hosts cannot execute the PHP entry point themselves, so the Railway application generates the same title frames and sends them to the trusted parent relay. The relay verifies that the message came from `https://illicit.up.railway.app` before updating its own browser tab. The mmm.page Code Embed additionally installs the shared favicon into the parent page when the editor permits it.
+
 ## Required Railway setting
 
 The Railway app deliberately refuses unknown iframe parents. After choosing the final hostnames, set this variable in the Railway service and redeploy:
