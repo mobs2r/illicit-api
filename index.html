@@ -10764,6 +10764,39 @@
       padding: 5px;
     }
 
+    #pachinkoPanel.active {
+      grid-template-rows: minmax(0, 1fr) auto;
+      overflow: hidden;
+      padding-bottom: 2px;
+    }
+
+    #pachinkoPanel .pachinko-layout {
+      height: 100%;
+      max-height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #pachinkoPanel .pachinko-stage,
+    #pachinkoPanel .pachinko-side {
+      height: 100%;
+      max-height: 100%;
+      min-height: 0;
+    }
+
+    #pachinkoPanel .pachinko-side {
+      overflow: hidden;
+    }
+
+    #pachinkoPanel .pachinko-live-feed {
+      align-content: start;
+      grid-auto-rows: max-content;
+      height: 100%;
+      max-height: none;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
     .pachinko-live-feed.is-private {
       color: var(--text-muted);
       place-items: center;
@@ -10775,7 +10808,7 @@
       display: grid;
       font-size: 10px;
       gap: 5px;
-      grid-template-columns: 24px minmax(82px, 1fr) minmax(70px, auto) minmax(62px, auto);
+      grid-template-columns: 22px minmax(0, 1fr) minmax(48px, auto) minmax(34px, auto);
       min-width: 0;
     }
 
@@ -10785,7 +10818,8 @@
       font-size: 8px;
       font-weight: 800;
       gap: 5px;
-      grid-template-columns: 24px minmax(82px, 1fr) minmax(70px, auto) minmax(62px, auto);
+      background: #1C1917;
+      grid-template-columns: 22px minmax(0, 1fr) minmax(48px, auto) minmax(34px, auto);
       letter-spacing: .08em;
       padding: 1px 0 4px;
       position: sticky;
@@ -10839,6 +10873,10 @@
     .pachinko-feed-result.is-neutral,
     .pachinko-feed-result.is-pending {
       color: var(--text-muted);
+    }
+
+    body.omerta-light-mode .pachinko-feed-header {
+      background: #F4EFEA;
     }
 
     #pachinkoPanel .pachinko-controls > .game-stat,
@@ -15849,6 +15887,239 @@
       color: #765600;
     }
 
+    /* Art gallery restoration: the artwork itself is the directory. The old
+       nested browser window and text-only table remain structurally inert so
+       existing gallery data and deep links stay compatible. */
+    #furryView {
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #furryView > .art-gallery-shell {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      height: 100%;
+      max-width: none !important;
+      min-height: 0;
+      overflow: hidden !important;
+      width: 100% !important;
+    }
+
+    #furryView .art-gallery-legacy-menu,
+    #furryView .art-gallery-statusbar,
+    #furryView .art-gallery-column-head {
+      display: none !important;
+    }
+
+    #furryView > .art-gallery-shell > .art-gallery-main {
+      background: transparent !important;
+      box-sizing: border-box;
+      display: grid !important;
+      gap: 8px;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      padding: 2px !important;
+    }
+
+    #furryView .art-summary-row {
+      background: #0A0A0A;
+      border: 1px solid #4A1C1C;
+      border-radius: 8px;
+      color: #CFAEAE;
+      display: flex;
+      font-size: 9px;
+      gap: 12px;
+      margin: 0;
+      padding: 6px 9px;
+    }
+
+    #furryView .art-summary-row strong { color: #FFF; }
+
+    #furryView #mascot-directory-filters {
+      background: #0A0A0A !important;
+      border: 1px solid #4A1C1C !important;
+      border-radius: 8px !important;
+      margin: 0 !important;
+      padding: 7px !important;
+      position: relative;
+      z-index: 4;
+    }
+
+    #furryView #mascot-directory-filters > div:first-child {
+      align-items: center;
+      display: flex !important;
+      gap: 6px !important;
+      margin: 0 !important;
+    }
+
+    #furryView :is(#type-filter-button, #artist-filter-button, #furrySortSelect, #clear-filters) {
+      background: #120909 !important;
+      border: 1px solid #682222 !important;
+      border-radius: 7px !important;
+      box-sizing: border-box;
+      color: #F0CACA !important;
+      font-size: 9px !important;
+      min-height: 28px;
+      padding: 5px 8px !important;
+      white-space: nowrap;
+    }
+
+    #furryView #clear-filters { margin-left: auto !important; }
+    #furryView #active-filters { font-size: 8px; margin-top: 5px; min-height: 10px !important; }
+
+    #furryView #mascot-directory-list {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      margin: 0 !important;
+      min-height: 0;
+      overflow: hidden !important;
+    }
+
+    #furryView #commissions-list {
+      align-content: start;
+      display: grid;
+      gap: 8px;
+      grid-auto-rows: 136px;
+      grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 1px 2px 8px;
+      scrollbar-width: none;
+    }
+
+    #furryView #commissions-list::-webkit-scrollbar { display: none; }
+
+    #furryView .commission-item {
+      appearance: none;
+      background: #090909 !important;
+      border: 1px solid #4A1C1C !important;
+      border-radius: 9px;
+      color: #F4EFEA;
+      cursor: pointer;
+      display: grid;
+      font: inherit;
+      grid-template-rows: 92px auto;
+      height: 136px;
+      min-height: 136px;
+      min-width: 0;
+      overflow: hidden;
+      padding: 0;
+      position: relative;
+      text-align: left;
+      transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+
+    #furryView .commission-item:hover,
+    #furryView .commission-item:focus-visible {
+      background: #090909 !important;
+      border-color: var(--artist-color, #C9402E) !important;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, .35);
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    #furryView .art-card-media {
+      background: radial-gradient(circle at 50% 35%, #281010, #050505 70%);
+      display: block;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #furryView .art-card-image {
+      display: block;
+      height: 100%;
+      object-fit: cover;
+      transition: filter .18s ease, transform .18s ease;
+      width: 100%;
+    }
+
+    #furryView .commission-item:hover .art-card-image { transform: scale(1.025); }
+    #furryView .art-card-image.is-filtered { filter: blur(14px); transform: scale(1.12); }
+
+    #furryView .art-card-fallback {
+      color: #8C6C6C;
+      display: none;
+      font-size: 9px;
+      inset: 0;
+      place-items: center;
+      position: absolute;
+    }
+
+    #furryView .art-card-media.image-failed .art-card-fallback { display: grid; }
+
+    #furryView .art-card-sensitive {
+      background: rgba(8, 8, 8, .78);
+      border: 1px solid #754444;
+      border-radius: 10px;
+      color: #F3D5D5;
+      font-size: 7px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      padding: 3px 5px;
+      position: absolute;
+      right: 5px;
+      text-transform: uppercase;
+      top: 5px;
+    }
+
+    #furryView .art-card-copy { display: grid; gap: 3px; min-width: 0; padding: 7px 8px 8px; }
+    #furryView .art-card-title {
+      color: var(--artist-color, #F4EFEA);
+      font-size: 10px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #furryView .art-card-meta { color: #9B8383; display: flex; font-size: 8px; gap: 5px; justify-content: space-between; min-width: 0; }
+    #furryView .art-card-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #furryView .art-card-type { flex: 0 0 auto; }
+
+    #furryView .art-gallery-list-status {
+      background: #0A0A0A !important;
+      border: 1px solid #4A1C1C !important;
+      border-radius: 7px;
+      color: #B99797 !important;
+      font-size: 8px !important;
+      height: auto !important;
+      min-height: 20px;
+      padding: 4px 7px !important;
+    }
+
+    #furryView .art-gallery-list-status > div:last-child { display: none; }
+
+    .directory-widget[data-theme="light"] #furryView :is(.art-summary-row, #mascot-directory-filters, .commission-item, .art-gallery-list-status) {
+      background: #F6FFF6 !important;
+      border-color: #A5D6A7 !important;
+      color: #315B36 !important;
+    }
+    .directory-widget[data-theme="light"] #furryView .art-summary-row strong { color: #1B5E20; }
+    .directory-widget[data-theme="light"] #furryView .art-card-media { background: #E8F5E9; }
+    .directory-widget[data-theme="light"] #furryView .art-card-meta { color: #557A59; }
+    .directory-widget[data-theme="light"] #furryView :is(#type-filter-button, #artist-filter-button, #furrySortSelect, #clear-filters) {
+      background: #FFF !important;
+      border-color: #81C784 !important;
+      color: #1B5E20 !important;
+    }
+
+    @media (max-width: 560px) {
+      #furryView > .art-gallery-shell > .art-gallery-main { gap: 5px; }
+      #furryView #mascot-directory-filters > div:first-child { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #furryView #clear-filters { margin-left: 0 !important; }
+      #furryView #commissions-list { gap: 5px; grid-auto-rows: 122px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #furryView .commission-item { grid-template-rows: 78px auto; height: 122px; min-height: 122px; }
+    }
+
   </style>
 </head>
 
@@ -16550,10 +16821,10 @@
 
         <!-- Furry Library View -->
         <div id="furryView" style="display: none; position: relative;">
-          <div
+          <div class="art-gallery-shell"
             style="background:#1C1E24;width:100%;max-width:600px;margin:0 auto;font-family:'Questrial','Segoe UI',Tahoma,Verdana,Arial,sans-serif;border:1px solid #332F2B;box-shadow:2px 2px 5px rgba(0,0,0,0.8);">
             <!-- Menu Bar -->
-            <div
+            <div class="art-gallery-legacy-menu"
               style="background:#E0E0E0;border-bottom:1px solid #808080;height:22px;display:flex;align-items:center;padding:0 8px;font-size:11px;">
               <a href="https://illicit.page/"
                 style="color:#0B0908;margin-right:15px;font-weight:bold;padding:2px 6px;text-decoration:none;">Home</a>
@@ -16562,7 +16833,7 @@
             </div>
 
             <!-- Main Content Area -->
-            <div style="padding:15px;background:#0F0F11;position:relative;">
+            <div class="art-gallery-main" style="padding:15px;background:#0F0F11;position:relative;">
               <div class="art-summary-row" aria-label="Art directory summary">
                 <div>🎨 <strong id="artwork-count">48</strong> Artworks</div>
                 <div>👥 <strong id="artist-count">34</strong> Artists</div>
@@ -16844,7 +17115,7 @@
               <!-- Commissions Section -->
               <div id="mascot-directory-list"
                 style="background:#0B0908;border:1px solid #332F2B;font-size:12px;margin-bottom:15px;">
-                <div
+                <div class="art-gallery-column-head"
                   style="background:linear-gradient(to right, #4C5C6D, #2A3A4A);color:#F4EFEA;padding:4px 8px;font-weight:bold;border-bottom:1px solid #0B0908;">
                   <div style="display:flex;">
                     <div style="flex-grow:1;">Artwork</div>
@@ -16855,18 +17126,18 @@
 
                 <div id="commissions-list"><!-- Commission items will be dynamically inserted here --></div>
 
-                <div
+                <div class="art-gallery-list-status"
                 style="background:#131110;border-top:1px solid #7A2318;height:20px;padding:0 8px;display:flex;align-items:center;font-size:10px;color:#C9402E;">
-                  <div id="status-text">Hover over artwork to preview • Click to open gallery</div>
+                  <div id="status-text">Select artwork to open the full gallery</div>
                   <div style="flex-grow:1;text-align:right;">Alyx, the Traitor Fox</div>
                 </div>
               </div>
             </div>
 
             <!-- Status Bar -->
-            <div
+            <div class="art-gallery-statusbar"
               style="background:#131110;height:20px;border-top:1px solid #7A2318;padding:0 8px;font-size:10px;color:#C9402E;display:flex;align-items:center;">
-              <div style="flex-grow:1;" id="status-bar-text">Ready • Hover over artwork to preview</div>
+              <div style="flex-grow:1;" id="status-bar-text">Ready • Select artwork to view</div>
               <div>Alyx Gallery</div>
             </div>
           </div>
@@ -17481,6 +17752,30 @@
               "Drawover": 9
             };
 
+            function populateGalleryFilterOptions() {
+              const appendOption = (container, className, dataName, value, label) => {
+                const option = document.createElement('div');
+                option.className = className;
+                option.setAttribute(`data-${dataName}`, value);
+                option.setAttribute('role', 'option');
+                option.tabIndex = 0;
+                option.textContent = label;
+                container.appendChild(option);
+              };
+
+              typeFilterOptions.replaceChildren();
+              appendOption(typeFilterOptions, 'type-filter-option', 'type', 'all', 'All Types');
+              Object.keys(categoryOrder)
+                .sort((a, b) => categoryOrder[a] - categoryOrder[b])
+                .forEach(type => appendOption(typeFilterOptions, 'type-filter-option', 'type', type, type));
+
+              artistFilterOptions.replaceChildren();
+              appendOption(artistFilterOptions, 'artist-filter-option', 'artist', 'all', 'All Artists');
+              [...new Set(commissions.map(commission => commission.artist))]
+                .sort((a, b) => a.localeCompare(b))
+                .forEach(artist => appendOption(artistFilterOptions, 'artist-filter-option', 'artist', artist, artist));
+            }
+
             function sortCommissionsByArtistBundles(commissionsArray) {
               const artistCounts = {};
               commissionsArray.forEach(comm => {
@@ -17539,6 +17834,7 @@
               commissions.length = 0;
               commissions.push(...sortedCommissions);
 
+              populateGalleryFilterOptions();
               renderCommissionsList();
               setupEventListeners();
             }
@@ -17585,49 +17881,62 @@
               artistCount.textContent = uniqueArtists.size;
 
               filtered.forEach((commission, index) => {
-                const commissionItem = document.createElement('div');
+                const commissionItem = document.createElement('button');
+                commissionItem.type = 'button';
                 commissionItem.className = 'commission-item';
                 commissionItem.setAttribute('data-index', index);
-                commissionItem.setAttribute('data-image', commission.image);
                 commissionItem.setAttribute('data-artist', commission.artist);
-                commissionItem.setAttribute('data-artist-url', commission.artistUrl);
-                commissionItem.setAttribute('data-artist-color', commission.artistColor);
-                commissionItem.setAttribute('data-extra-info', commission.extraInfo);
-                commissionItem.setAttribute('data-sensitive', commission.sensitive || false);
-                commissionItem.setAttribute('data-content-tags', JSON.stringify(commission.contentTags || []));
-                commissionItem.setAttribute('data-aspect-ratio', commission.aspectRatio || 'portrait');
-                commissionItem.style.borderBottom = '1px solid #222';
-                commissionItem.style.cursor = 'pointer';
+                commissionItem.setAttribute('data-type', commission.type);
+                commissionItem.setAttribute('aria-label', `Open ${commission.title} by ${commission.artist}`);
+                commissionItem.style.setProperty('--artist-color', commission.artistColor || '#C9402E');
                 commissionItem.onclick = () => openGallery(commissionItem);
 
-                commissionItem.addEventListener('mouseenter', function() {
-                  this.style.backgroundColor = '#1A1D23';
-                  // Show preview for this specific item
-                  const itemIndex = parseInt(this.getAttribute('data-index'));
-                  showPreviewForItem(itemIndex, this);
+                const media = document.createElement('span');
+                media.className = 'art-card-media';
+                const image = document.createElement('img');
+                image.className = 'art-card-image';
+                image.dataset.galleryIndex = String(index);
+                image.src = commission.image;
+                image.alt = `${commission.title} by ${commission.artist}`;
+                image.loading = index < 8 ? 'eager' : 'lazy';
+                image.decoding = 'async';
+                image.addEventListener('error', () => {
+                  image.hidden = true;
+                  media.classList.add('image-failed');
                 });
+                applySensitiveFilter(image, commission);
+                media.appendChild(image);
 
-                commissionItem.addEventListener('mouseleave', function() {
-                  this.style.backgroundColor = '';
-                  // Hide preview for this specific item
-                  const itemIndex = parseInt(this.getAttribute('data-index'));
-                  hidePreviewForItem(itemIndex);
-                });
+                const fallback = document.createElement('span');
+                fallback.className = 'art-card-fallback';
+                fallback.textContent = 'Preview unavailable';
+                media.appendChild(fallback);
 
-                commissionItem.innerHTML = `
-                  <div style="display:flex;padding:8px;background:linear-gradient(90deg, ${hexToRgba(commission.artistColor, 0.15)}, transparent);align-items:center;">
-                    <div style="flex-grow:1;">
-                      <div style="color:${commission.artistColor};font-weight:bold;">${commission.title}</div>
-                    </div>
-                    <div style="width:100px;text-align:right;color:${commission.artistColor};">${commission.artist}</div>
-                    <div style="width:80px;text-align:right;color:#888;">${commission.type}</div>
-                  </div>
-                `;
+                if (commission.sensitive && !canShowSensitiveContent()) {
+                  const filteredBadge = document.createElement('span');
+                  filteredBadge.className = 'art-card-sensitive';
+                  filteredBadge.textContent = 'Filtered';
+                  media.appendChild(filteredBadge);
+                }
+
+                const copy = document.createElement('span');
+                copy.className = 'art-card-copy';
+                const title = document.createElement('span');
+                title.className = 'art-card-title';
+                title.textContent = commission.title;
+                const meta = document.createElement('span');
+                meta.className = 'art-card-meta';
+                const artist = document.createElement('span');
+                artist.className = 'art-card-artist';
+                artist.textContent = commission.artist;
+                const type = document.createElement('span');
+                type.className = 'art-card-type';
+                type.textContent = commission.type;
+                meta.append(artist, type);
+                copy.append(title, meta);
+                commissionItem.append(media, copy);
 
                 commissionsList.appendChild(commissionItem);
-
-                // Preload image to get dimensions
-                preloadImageForPreview(index, commission);
               });
 
               updateStatusText();
@@ -17793,8 +18102,8 @@
 
               const sortLabel = furrySortSelect?.selectedOptions?.[0]?.textContent?.replace('Sort: ', '') || 'Artist Bundles';
 
-              statusText.textContent = `${filterText} • Sorted by ${sortLabel} • Hover over artwork to preview • Click to open gallery`;
-              statusBarText.textContent = `${filterText} • Hover to preview`;
+              statusText.textContent = `${filterText} • Sorted by ${sortLabel} • Select artwork to open`;
+              statusBarText.textContent = `${filterText} • Select artwork to view`;
 
               let activeFiltersText = '';
               if (typeFilter !== "all" || artistFilter !== "all") {
@@ -17963,7 +18272,7 @@
                 list.style.visibility = open ? 'hidden' : '';
                 list.style.pointerEvents = open ? 'none' : '';
               }
-              statusText.textContent = open ? 'Gallery viewer open' : 'Hover over artwork to preview • Click to open gallery';
+              statusText.textContent = open ? 'Gallery viewer open' : 'Select artwork to open the full gallery';
               if (scroller) requestAnimationFrame(() => {
                 scroller.scrollTop = keepTop;
                 if (open) positionMascotGallery();
@@ -18096,6 +18405,12 @@
             };
 
             window.refreshFurryCensorship = function() {
+              document.querySelectorAll('#commissions-list .art-card-image').forEach(img => {
+                applySensitiveFilter(img, filteredCommissions[Number(img.dataset.galleryIndex)]);
+                const media = img.closest('.art-card-media');
+                const badge = media?.querySelector('.art-card-sensitive');
+                if (badge && canShowSensitiveContent()) badge.remove();
+              });
               Object.entries(previewElements).forEach(([index, previewData]) => {
                 const img = document.getElementById(`preview-img-${index}`);
                 applySensitiveFilter(img, filteredCommissions[Number(index)]);
@@ -20707,81 +21022,86 @@
     }
 
     const DIRECTORY_DEPENDENCIES = Object.freeze([
-      { name: 'Node.js', url: 'https://nodejs.org/', status: 'Runtime' },
-      { name: 'npm / qrcode', url: 'https://www.npmjs.com/package/qrcode', status: 'Package' },
-      { name: 'TOTP / RFC 6238', url: 'https://www.rfc-editor.org/rfc/rfc6238', status: 'Security' },
-      { name: 'Resend', url: 'https://resend.com/', status: 'Email API' },
-      { name: 'Twilio', url: 'https://www.twilio.com/', status: 'SMS API' },
-      { name: 'Super Animal Royale', url: 'https://animalroyale.com/', status: 'Game' },
-      { name: 'Pixile Studios', url: 'https://pixilestudios.com/', status: 'Studio' },
-      { name: 'royale.pet', url: 'https://royale.pet/', status: 'SAR stats' },
-      { name: 'Monkeytype', url: 'https://monkeytype.com/', status: 'Typing API' },
-      { name: 'Last.fm', url: 'https://www.last.fm/api', status: 'Music API' },
-      { name: 'ListenBrainz', url: 'https://listenbrainz.org/', status: 'Music API' },
-      { name: 'MusicBrainz', url: 'https://musicbrainz.org/', status: 'Metadata' },
-      { name: 'Radio Browser', url: 'https://www.radio-browser.info/', status: 'Radio API' },
-      { name: 'Spotify', url: 'https://developer.spotify.com/', status: 'Music API' },
-      { name: 'SoundCloud', url: 'https://developers.soundcloud.com/', status: 'Music API' },
-      { name: 'Yandex Music', url: 'https://music.yandex.com/', status: 'Music' },
-      { name: 'YouTube', url: 'https://developers.google.com/youtube', status: 'Media API' },
-      { name: 'Apple Music', url: 'https://developer.apple.com/musickit/', status: 'Music API' },
-      { name: 'Deezer', url: 'https://developers.deezer.com/', status: 'Music API' },
-      { name: 'Valve', url: 'https://www.valvesoftware.com/', status: 'Studio' },
-      { name: 'Facepunch Studios', url: 'https://facepunch.com/', status: 'Studio' },
-      { name: 'Rockstar Games', url: 'https://www.rockstargames.com/', status: 'Studio' },
-      { name: 'The Indie Stone', url: 'https://theindiestone.com/', status: 'Studio' },
-      { name: 'WEBFISHING', url: 'https://store.steampowered.com/app/3146520/WEBFISHING/', status: 'Game' },
-      { name: 'Twitch', url: 'https://dev.twitch.tv/', status: 'OAuth API' },
-      { name: 'Kick', url: 'https://docs.kick.com/', status: 'OAuth API' },
-      { name: 'Roblox', url: 'https://create.roblox.com/docs/cloud/open-cloud/oauth2-overview', status: 'OAuth API' },
-      { name: 'Facebook', url: 'https://developers.facebook.com/', status: 'OAuth API' },
-      { name: 'GOG', url: 'https://www.gog.com/', status: 'Games' },
-      { name: 'X', url: 'https://developer.x.com/', status: 'OAuth API' },
-      { name: 'Battle.net', url: 'https://develop.battle.net/', status: 'Games API' },
-      { name: 'osu!', url: 'https://osu.ppy.sh/docs/', status: 'Games API' },
-      { name: 'Strava', url: 'https://developers.strava.com/', status: 'Activity API' },
-      { name: 'Bitbucket', url: 'https://developer.atlassian.com/cloud/bitbucket/', status: 'Developer API' },
-      { name: 'Patreon', url: 'https://docs.patreon.com/', status: 'Creator API' },
-      { name: 'TikTok', url: 'https://developers.tiktok.com/', status: 'OAuth API' },
-      { name: 'Riot Games', url: 'https://developer.riotgames.com/', status: 'Games API' },
-      { name: 'GitLab', url: 'https://docs.gitlab.com/api/oauth2/', status: 'Developer API' },
-      { name: 'DigitalOcean', url: 'https://docs.digitalocean.com/reference/api/oauth/', status: 'Cloud API' },
-      { name: 'Heroku', url: 'https://devcenter.heroku.com/articles/oauth', status: 'Cloud API' },
-      { name: 'LinkedIn', url: 'https://learn.microsoft.com/linkedin/shared/authentication/authentication', status: 'OAuth API' },
-      { name: 'Microsoft Entra', url: 'https://learn.microsoft.com/entra/identity-platform/', status: 'OAuth API' },
-      { name: 'Slack', url: 'https://api.slack.com/authentication/oauth-v2', status: 'Workspace API' },
-      { name: 'Atlassian', url: 'https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/', status: 'Workspace API' },
-      { name: 'Stripe', url: 'https://docs.stripe.com/connect/oauth-reference', status: 'Finance API' },
-      { name: 'PayPal', url: 'https://developer.paypal.com/', status: 'Finance API' },
-      { name: 'Coinbase', url: 'https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/oauth2', status: 'Finance API' },
-      { name: 'Pinterest', url: 'https://developers.pinterest.com/', status: 'OAuth API' },
-      { name: 'LINE', url: 'https://developers.line.biz/en/docs/line-login/', status: 'OAuth API' },
-      { name: 'Apple', url: 'https://developer.apple.com/sign-in-with-apple/', status: 'OAuth API' },
-      { name: 'Bungie.net', url: 'https://bungie-net.github.io/', status: 'Games API' },
-      { name: 'EVE Online', url: 'https://developers.eveonline.com/', status: 'Games API' },
-      { name: 'Hugging Face', url: 'https://huggingface.co/docs/hub/oauth', status: 'Developer API' },
-      { name: 'Netlify', url: 'https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/', status: 'Cloud API' },
-      { name: 'Linear', url: 'https://linear.app/developers/oauth-2-0-authentication', status: 'Developer API' },
-      { name: '42 School', url: 'https://api.intra.42.fr/apidoc', status: 'Developer API' },
-      { name: 'Naver', url: 'https://developers.naver.com/docs/login/api/', status: 'OAuth API' },
-      { name: 'Kakao', url: 'https://developers.kakao.com/docs/latest/en/kakaologin/common', status: 'OAuth API' },
-      { name: 'Salesforce', url: 'https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_flows.htm', status: 'Enterprise API' },
-      { name: 'Notion', url: 'https://developers.notion.com/docs/authorization', status: 'Workspace API' },
-      { name: 'Box', url: 'https://developer.box.com/guides/authentication/oauth2/', status: 'Storage API' },
-      { name: 'Dropbox', url: 'https://developers.dropbox.com/oauth-guide', status: 'Storage API' },
-      { name: 'Etsy', url: 'https://developers.etsy.com/documentation/essentials/authentication/', status: 'Commerce API' }
+      { url: 'https://nodejs.org/', status: 'Runtime' },
+      { url: 'https://www.npmjs.com/package/qrcode', status: 'Package' },
+      { url: 'https://www.rfc-editor.org/rfc/rfc6238', status: 'Security' },
+      { url: 'https://resend.com/', status: 'Email API' },
+      { url: 'https://www.twilio.com/', status: 'SMS API' },
+      { url: 'https://animalroyale.com/', status: 'Game' },
+      { url: 'https://pixilestudios.com/', status: 'Studio' },
+      { url: 'https://royale.pet/', status: 'SAR Stats' },
+      { url: 'https://monkeytype.com/', status: 'Typing API' },
+      { url: 'https://www.last.fm/', status: 'Music API' },
+      { url: 'https://listenbrainz.org/', status: 'Music API' },
+      { url: 'https://musicbrainz.org/', status: 'Metadata' },
+      { url: 'https://www.radio-browser.info/', status: 'Radio API' },
+      { url: 'https://www.spotify.com/', status: 'Music API' },
+      { url: 'https://soundcloud.com/', status: 'Music API' },
+      { url: 'https://music.yandex.com/', status: 'Music' },
+      { url: 'https://www.youtube.com/', status: 'Media API' },
+      { url: 'https://music.apple.com/', status: 'Music API' },
+      { url: 'https://www.deezer.com/', status: 'Music API' },
+      { url: 'https://www.valvesoftware.com/', status: 'Studio' },
+      { url: 'https://facepunch.com/', status: 'Studio' },
+      { url: 'https://www.rockstargames.com/', status: 'Studio' },
+      { url: 'https://theindiestone.com/', status: 'Studio' },
+      { url: 'https://www.twitch.tv/', status: 'OAuth API' },
+      { url: 'https://kick.com/', status: 'OAuth API' },
+      { url: 'https://www.roblox.com/', status: 'OAuth API' },
+      { url: 'https://www.facebook.com/', status: 'OAuth API' },
+      { url: 'https://www.gog.com/', status: 'Games' },
+      { url: 'https://x.com/', status: 'OAuth API' },
+      { url: 'https://battle.net/', status: 'Games API' },
+      { url: 'https://osu.ppy.sh/', status: 'Games API' },
+      { url: 'https://www.strava.com/', status: 'Activity API' },
+      { url: 'https://bitbucket.org/', status: 'Developer API' },
+      { url: 'https://www.patreon.com/', status: 'Creator API' },
+      { url: 'https://www.tiktok.com/', status: 'OAuth API' },
+      { url: 'https://www.riotgames.com/', status: 'Games API' },
+      { url: 'https://gitlab.com/', status: 'Developer API' },
+      { url: 'https://www.digitalocean.com/', status: 'Cloud API' },
+      { url: 'https://www.heroku.com/', status: 'Cloud API' },
+      { url: 'https://www.linkedin.com/', status: 'OAuth API' },
+      { url: 'https://www.microsoft.com/', status: 'OAuth API' },
+      { url: 'https://slack.com/', status: 'Workspace API' },
+      { url: 'https://www.atlassian.com/', status: 'Workspace API' },
+      { url: 'https://stripe.com/', status: 'Finance API' },
+      { url: 'https://www.paypal.com/', status: 'Finance API' },
+      { url: 'https://www.coinbase.com/', status: 'Finance API' },
+      { url: 'https://www.pinterest.com/', status: 'OAuth API' },
+      { url: 'https://line.me/', status: 'OAuth API' },
+      { url: 'https://www.apple.com/', status: 'OAuth API' },
+      { url: 'https://www.bungie.net/', status: 'Games API' },
+      { url: 'https://www.eveonline.com/', status: 'Games API' },
+      { url: 'https://huggingface.co/', status: 'Developer API' },
+      { url: 'https://www.netlify.com/', status: 'Cloud API' },
+      { url: 'https://linear.app/', status: 'Developer API' },
+      { url: 'https://42.fr/', status: 'Developer API' },
+      { url: 'https://www.naver.com/', status: 'OAuth API' },
+      { url: 'https://www.kakaocorp.com/', status: 'OAuth API' },
+      { url: 'https://www.salesforce.com/', status: 'Enterprise API' },
+      { url: 'https://www.notion.com/', status: 'Workspace API' },
+      { url: 'https://www.box.com/', status: 'Storage API' },
+      { url: 'https://dropbox.com/', status: 'Storage API' },
+      { url: 'https://www.etsy.com/', status: 'Commerce API' }
     ]);
 
     function renderExpandedDependencies() {
       const container = document.getElementById('expandedDependencyList');
       if (!container || container.dataset.rendered === '1') return;
       container.dataset.rendered = '1';
-      container.innerHTML = DIRECTORY_DEPENDENCIES.map(dependency => {
+      const renderedUrls = new Set();
+      container.innerHTML = DIRECTORY_DEPENDENCIES.filter(dependency => {
+        const url = String(dependency.url || '');
+        if (!url || renderedUrls.has(url)) return false;
+        renderedUrls.add(url);
+        return true;
+      }).map(dependency => {
         let domain = '';
         try { domain = new URL(dependency.url).hostname; } catch (e) {}
         return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
           <div class="item-content"><div class="item-left">
-            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.name)}</span>
+            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.url)}</span>
           </div><span class="item-status">${escapeHtml(dependency.status)}</span></div>
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
@@ -30325,6 +30645,8 @@
     let pachinkoSocket = null;
     let pachinkoSocketReady = false;
     let pachinkoRemoteMode = false;
+    let pachinkoServerClockOffsetMs = 0;
+    let pachinkoSyncedBoard = null;
     let pachinkoReconnectTimer = null;
     let pachinkoLocalFallbackUntil = 0;
     let pachinkoClientSeq = 1;
@@ -31960,6 +32282,35 @@
       };
     }
 
+    function syncPachinkoBoardSnapshot(data = {}) {
+      const serverTime = Number(data.serverTime);
+      if (Number.isFinite(serverTime)) pachinkoServerClockOffsetMs = serverTime - Date.now();
+      const source = data.board;
+      if (!source || !Array.isArray(source.values) || source.values.length !== PACHINKO_SLOT_COUNT) return;
+      const previousId = pachinkoSyncedBoard?.id;
+      pachinkoSyncedBoard = {
+        id: String(source.id || ''),
+        values: source.values.map(value => Number(value) || 0),
+        reverseSlots: (Array.isArray(source.reverseSlots) ? source.reverseSlots : [])
+          .map(Number).filter(slot => Number.isInteger(slot) && slot >= 0 && slot < PACHINKO_SLOT_COUNT),
+        itemSlots: (Array.isArray(source.itemSlots) ? source.itemSlots : [])
+          .map(Number).filter(slot => Number.isInteger(slot) && slot >= 0 && slot < PACHINKO_SLOT_COUNT),
+        moving: source.moving === true,
+        offset: Number(source.offset) || 0,
+        cycleEndsAt: Number(source.cycleEndsAt) || 0,
+        receivedAt: Date.now()
+      };
+      if (previousId && previousId !== pachinkoSyncedBoard.id) {
+        pachinkoStaticCanvas = null;
+        pachinkoStaticSignature = '';
+      }
+    }
+
+    function currentPachinkoBoardState(now = Date.now()) {
+      if (pachinkoSyncedBoard && now - pachinkoSyncedBoard.receivedAt < 500) return pachinkoSyncedBoard;
+      return pachinkoBoardState(now + pachinkoServerClockOffsetMs);
+    }
+
     function pachinkoSlotMetrics(width, now = Date.now()) {
       const scale = width / 520;
       return {
@@ -32001,7 +32352,7 @@
     }
 
     function pachinkoSlotInfo(slot, now = Date.now()) {
-      const board = pachinkoBoardState(now);
+      const board = currentPachinkoBoardState(now);
       return {
         board,
         multiplier: Number(board.values[slot]) || 0,
@@ -32131,6 +32482,7 @@
         quality: ball.quality || 'standard',
         paintIndex: Math.max(0, Number(ball.paintIndex) || 0),
         paintSeed: Math.max(0, Math.min(9999, Number(ball.paintSeed) || 0)),
+        rerollCount: Math.max(0, Number(ball.rerollCount) || 0),
         x,
         y,
         vx: Number(ball.vx) || 0,
@@ -32189,6 +32541,7 @@
     }
 
     function applyPachinkoSnapshot(data) {
+      syncPachinkoBoardSnapshot(data);
       const incomingBalls = (Array.isArray(data.balls) ? data.balls : [])
         .filter(ball => pachinkoSocialBalls || isMinePachinkoOwner(ball.owner));
       const snapshotClientIds = new Set(incomingBalls.map(ball => String(ball.clientId || '')).filter(Boolean));
@@ -32217,6 +32570,7 @@
         existing.quality = incoming.quality;
         existing.paintIndex = incoming.paintIndex;
         existing.paintSeed = incoming.paintSeed;
+        existing.rerollCount = incoming.rerollCount;
         existing.r = incoming.r;
         existing.serverX = incoming.x;
         existing.serverY = incoming.y;
@@ -32457,6 +32811,7 @@
             social: pachinkoSocialBalls,
             rot: 0,
             randomState: hashPachinkoSeed(clientId),
+            rerollCount: 0,
             maxY: 16,
             lastProgressAt: performance.now(),
             pendingRemote: !!options.serverMode,
@@ -32569,7 +32924,7 @@
 
     function getPachinkoStaticBoard(canvas, metrics = preparePachinkoCanvas(canvas)) {
       const now = Date.now();
-      const boardState = pachinkoBoardState(now);
+      const boardState = currentPachinkoBoardState(now);
       const lightTheme = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
       const profile = boardState.values;
       const motionBucket = boardState.moving ? Math.floor(now / 40) : 'still';
@@ -33117,16 +33472,17 @@
           const now = Date.now();
           const slot = pachinkoSlotFromX(ball.x, PACHINKO_LOGICAL_WIDTH, now);
           const slotInfo = pachinkoSlotInfo(slot, now);
-          if (slotInfo.reverse && !ball.reversed) {
-            const lane = hashPachinkoSeed(`${ball.clientId || now}:reverse`) % 3;
+          if (slotInfo.reverse) {
+            ball.rerollCount = Math.max(0, Number(ball.rerollCount) || 0) + 1;
+            const lane = hashPachinkoSeed(`${ball.clientId || now}:reroll:${ball.rerollCount}:${slotInfo.board.id}`) % 3;
             ball.x = PACHINKO_LOGICAL_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
             ball.y = 12;
             ball.vx = (pachinkoRandom(ball) - 0.5) * 1.35;
             ball.vy = 0.2;
             ball.rot = 0;
-            ball.reversed = true;
             ball.maxY = 16;
             ball.lastProgressAt = performance.now();
+            ball.trail = [];
             addPachinkoEffect(ball.x, 18, 'score', '\u21BA');
             continue;
           }
