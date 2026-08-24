@@ -1425,6 +1425,15 @@ for (const marker of [
   if (!broadRateLimitBlock.includes(marker)) fail(`Usable broad API rate-limit policy is missing: ${marker}`);
 }
 
+const databaseReconnectBlock = sourceBlock('let dbReconnectAttempts = 0', 'const ECONOMY_MIN_AMOUNT');
+for (const marker of ['if (dbReconnectTimer) return', "resumeDatabaseBootstrap('reconnect')", "console.error('Database connection failed:', err.message);", 'scheduleDbReconnect();']) {
+  if (!databaseReconnectBlock.includes(marker)) fail(`Persistent database recovery is missing: ${marker}`);
+}
+const healthRouteBlock = sourceBlock('function applicationHealthSnapshot()', 'function sendWidgetHtml');
+for (const marker of ["app.get('/health'", 'res.status(200).json(health.payload)', "app.get('/ready'", 'health.applicationReady ? 200 : 503']) {
+  if (!healthRouteBlock.includes(marker)) fail(`Railway liveness/readiness split is missing: ${marker}`);
+}
+
 const directoryDependenciesBlock = contentBlock(
   index,
   'const DIRECTORY_DEPENDENCIES = Object.freeze([',

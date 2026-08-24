@@ -372,8 +372,12 @@ async function run() {
 
   const health = await fetch(`${baseUrl}/health`);
   const healthBody = await health.json();
-  assert(health.status === 503, `Expected disconnected readiness 503, received ${health.status}`);
-  assert(healthBody.status === 'degraded' && healthBody.db === 'disconnected', 'Readiness payload did not report degraded database state');
+  assert(health.status === 200, `Expected live server health 200, received ${health.status}`);
+  assert(healthBody.liveness === 'ok' && healthBody.status === 'degraded' && healthBody.db === 'disconnected', 'Liveness payload did not preserve degraded database state');
+  const readiness = await fetch(`${baseUrl}/ready`);
+  const readinessBody = await readiness.json();
+  assert(readiness.status === 503, `Expected disconnected strict readiness 503, received ${readiness.status}`);
+  assert(readinessBody.readiness === 'degraded' && readinessBody.db === 'disconnected', 'Strict readiness payload did not report degraded database state');
   assert(healthBody.release?.branch === 'smoke-check', 'Readiness payload omitted the release branch');
   assert(healthBody.release?.commit === '0123456789ab', 'Readiness payload omitted the release commit');
   assert(healthBody.release?.capabilities?.typing === true && healthBody.release?.capabilities?.music === true, 'Readiness payload omitted release capabilities');

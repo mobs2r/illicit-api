@@ -785,23 +785,26 @@ const pool = new Pool({
 });
 
 let dbReconnectAttempts = 0;
+let dbReconnectTimer = null;
 function scheduleDbReconnect() {
-  if (dbReconnectAttempts >= 5) return;
+  if (dbReconnectTimer) return;
   dbReconnectAttempts += 1;
-  const delay = Math.min(30000, 1000 * (2 ** (dbReconnectAttempts - 1)));
-  setTimeout(async () => {
+  const delay = Math.min(30000, 1000 * (2 ** Math.min(5, dbReconnectAttempts - 1)));
+  dbReconnectTimer = setTimeout(async () => {
+    dbReconnectTimer = null;
     try {
       const client = await pool.connect();
       client.release();
       dbConnected = true;
       dbReconnectAttempts = 0;
       console.log('Database connection recovered');
-      ensureArcadeEconomyTables();
+      resumeDatabaseBootstrap('reconnect');
     } catch (err) {
       console.error(`Database reconnect attempt ${dbReconnectAttempts} failed:`, err.message);
       scheduleDbReconnect();
     }
-  }, delay).unref?.();
+  }, delay);
+  dbReconnectTimer.unref?.();
 }
 
 pool.on('error', (err) => {
@@ -813,6 +816,7 @@ pool.on('error', (err) => {
 pool.connect((err, client, release) => {
   if (err) {
     console.error('Database connection failed:', err.message);
+    scheduleDbReconnect();
   } else {
     dbConnected = true;
     console.log('Database connected successfully');
@@ -3144,6 +3148,36 @@ async function ensureArcadeEconomyTables() {
 }
 
 ensureArcadeEconomyTables();
+
+let recoveryBootstrapPromise = null;
+function resumeDatabaseBootstrap(reason = 'recovery') {
+  if (recoveryBootstrapPromise) return recoveryBootstrapPromise;
+  recoveryBootstrapPromise = Promise.allSettled([
+    ensureSessionTable(),
+    ensureAuthSchemaReady(),
+    ensureArcadeEconomyTables()
+  ]).then((results) => {
+    const rejected = results.filter(result => result.status === 'rejected');
+    const checksReady = accountIdSchemaRepairStatus.attempted
+      && accountIdSchemaRepairStatus.failed.length === 0
+      && arcadeEconomySchemaStatus.state === 'ready'
+      && postgresParameterReuseStatus.state === 'passed'
+      && authSessionRoundTripStatus.state === 'passed';
+    if (rejected.length || !checksReady) {
+      const details = rejected.map(result => result.reason?.message || String(result.reason));
+      if (arcadeEconomySchemaStatus.state !== 'ready') details.push(`arcade schema ${arcadeEconomySchemaStatus.state}`);
+      if (postgresParameterReuseStatus.state !== 'passed') details.push(`parameter checks ${postgresParameterReuseStatus.state}`);
+      if (authSessionRoundTripStatus.state !== 'passed') details.push(`auth session ${authSessionRoundTripStatus.state}`);
+      console.error(`Database ${reason} bootstrap incomplete:`, [...new Set(details)].join('; '));
+      return false;
+    }
+    console.log(`Database ${reason} bootstrap complete`);
+    return true;
+  }).finally(() => {
+    recoveryBootstrapPromise = null;
+  });
+  return recoveryBootstrapPromise;
+}
 
 app.use(session({
   store: new pgSession({
@@ -22956,7 +22990,7 @@ app.post('/api/private/create-item', requireApiKey, async (req, res) => {
   }
 });
 
-app.get('/health', (req, res) => {
+function applicationHealthSnapshot() {
   const authConfig = publicAuthConfigSnapshot();
   const applicationReady = dbConnected
     && accountIdSchemaRepairStatus.attempted
@@ -22964,46 +22998,68 @@ app.get('/health', (req, res) => {
     && arcadeEconomySchemaStatus.state === 'ready'
     && postgresParameterReuseStatus.state === 'passed'
     && authSessionRoundTripStatus.state === 'passed';
-  setNoStore(res);
-  res.status(applicationReady ? 200 : 503).json({
-    status: applicationReady ? 'ok' : 'degraded',
-    db: dbConnected ? 'connected' : 'disconnected',
-    websocket_clients: wss.clients.size,
-    uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
-    steam_auth_configured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
-    steam_api_key_configured: Boolean(STEAM_API_KEY),
-    session_secret_configured: Boolean(SESSION_SECRET),
-    account_id_schema_repair: {
-      attempted: accountIdSchemaRepairStatus.attempted,
-      failed_columns: accountIdSchemaRepairStatus.failed.length
-    },
-    database_checks: {
-      arcade_economy_schema: arcadeEconomySchemaStatus,
-      postgres_parameter_reuse: postgresParameterReuseStatus,
-      auth_session_round_trip: authSessionRoundTripStatus,
-      webfishing_item_withdrawal: webfishingItemWithdrawalStatus
-    },
-    release: {
-      branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
-      commit: String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_COMMIT || '').slice(0, 12) || null,
-      capabilities: {
-        typing: true,
-        music: true,
-        chaster_strike: true,
-        inventory_workshop: true,
-        external_api_connections: true
+  return {
+    applicationReady,
+    payload: {
+      status: applicationReady ? 'ok' : 'degraded',
+      liveness: 'ok',
+      readiness: applicationReady ? 'ready' : 'degraded',
+      db: dbConnected ? 'connected' : 'disconnected',
+      websocket_clients: wss.clients.size,
+      uptime_seconds: Math.round((Date.now() - startedAt) / 1000),
+      steam_auth_configured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
+      steam_api_key_configured: Boolean(STEAM_API_KEY),
+      session_secret_configured: Boolean(SESSION_SECRET),
+      account_id_schema_repair: {
+        attempted: accountIdSchemaRepairStatus.attempted,
+        failed_columns: accountIdSchemaRepairStatus.failed.length
+      },
+      database_checks: {
+        arcade_economy_schema: arcadeEconomySchemaStatus,
+        postgres_parameter_reuse: postgresParameterReuseStatus,
+        auth_session_round_trip: authSessionRoundTripStatus,
+        webfishing_item_withdrawal: webfishingItemWithdrawalStatus
+      },
+      release: {
+        branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
+        commit: String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_COMMIT || '').slice(0, 12) || null,
+        capabilities: {
+          typing: true,
+          music: true,
+          chaster_strike: true,
+          inventory_workshop: true,
+          external_api_connections: true
+        }
+      },
+      configuration: {
+        oauth_callback_fallbacks: [...new Set(oauthCallbackConfigurationWarnings)],
+        embed_allowed_origins: configuredEmbedOrigins
+      },
+      auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
+      integrations: {
+        webfishing_ticket_auth_configured: Boolean(STEAM_TICKET_API_KEY),
+        webfishing_app_id: WEBFISHING_STEAM_APP_ID_VALUE
       }
-    },
-    configuration: {
-      oauth_callback_fallbacks: [...new Set(oauthCallbackConfigurationWarnings)],
-      embed_allowed_origins: configuredEmbedOrigins
-    },
-    auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
-    integrations: {
-      webfishing_ticket_auth_configured: Boolean(STEAM_TICKET_API_KEY),
-      webfishing_app_id: WEBFISHING_STEAM_APP_ID_VALUE
     }
-  });
+  };
+}
+
+// Railway needs a liveness probe: if this handler can answer, the Node process
+// is alive and may safely replace the previous release. Postgres readiness is
+// deliberately reported in the payload rather than turning a transient remote
+// database or migration delay into an endless deployment failure.
+app.get('/health', (req, res) => {
+  const health = applicationHealthSnapshot();
+  setNoStore(res);
+  res.status(200).json(health.payload);
+});
+
+// Operators and monitors that require a fully usable database can use this
+// strict readiness endpoint without making Railway promotion depend on it.
+app.get('/ready', (req, res) => {
+  const health = applicationHealthSnapshot();
+  setNoStore(res);
+  res.status(health.applicationReady ? 200 : 503).json(health.payload);
 });
 
 function sendWidgetHtml(res) {
