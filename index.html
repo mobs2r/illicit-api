@@ -4042,6 +4042,147 @@
       gap: 3px;
     }
 
+    .b1-collectors-panel[hidden],
+    .standard-leaderboard-panel[hidden] {
+      display: none !important;
+    }
+
+    .b1-collector-summary {
+      align-items: center;
+      background: linear-gradient(135deg, rgba(217, 169, 74, .12), rgba(19, 17, 16, .92));
+      border: 1px solid #9C7A2E;
+      border-radius: 14px;
+      color: #E6C879;
+      display: grid;
+      font-size: 11px;
+      gap: 9px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding: 9px 11px;
+    }
+
+    .b1-collector-summary-copy { min-width: 0; }
+
+    .b1-collector-summary strong {
+      color: #F4EFEA;
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .b1-collector-refresh {
+      flex: 0 0 auto;
+      min-height: 28px !important;
+      padding: 5px 9px !important;
+      width: auto !important;
+    }
+
+    .b1-collector-head,
+    .b1-collector-row {
+      align-items: center;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 42px minmax(0, 1fr) minmax(88px, auto);
+      padding: 8px 10px;
+    }
+
+    .b1-collector-head {
+      border-bottom: 1px solid #341311;
+      color: #E6A599;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .b1-collector-row {
+      border-bottom: 1px solid #341311;
+      min-height: 54px;
+    }
+
+    .b1-collector-row:last-child { border-bottom: 0; }
+
+    .b1-collector-rank {
+      color: #D9A94A;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .b1-collector-identity {
+      align-items: center;
+      display: flex;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .b1-collector-avatar {
+      background: #0B0908;
+      border: 1px solid #7A2318;
+      border-radius: 9px;
+      height: 38px;
+      object-fit: cover;
+      width: 38px;
+    }
+
+    .b1-collector-copy {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .b1-collector-name {
+      color: #F4EFEA;
+      font-size: 12px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .b1-collector-links {
+      align-items: center;
+      color: #8F8581;
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 9px;
+      gap: 5px;
+    }
+
+    .b1-collector-links a {
+      color: #E08578;
+      text-decoration: none;
+    }
+
+    .b1-claim-pill {
+      border: 1px solid #514B47;
+      border-radius: 999px;
+      color: #AAA09A;
+      padding: 1px 5px;
+    }
+
+    .b1-claim-pill.claimed {
+      border-color: #2E8B57;
+      color: #6FE49A;
+    }
+
+    .b1-collector-count {
+      align-items: center;
+      color: #D9A94A;
+      display: inline-flex;
+      font-size: 14px;
+      font-weight: 800;
+      gap: 6px;
+      justify-content: flex-end;
+      white-space: nowrap;
+    }
+
+    .b1-collector-empty {
+      color: #E08578;
+      padding: 24px 12px;
+      text-align: center;
+    }
+
     .player-sar {
       align-items: center;
       color: #75CFFF;
@@ -4076,6 +4217,19 @@
       .player-b1 {
         font-size: 11px;
       }
+
+      .b1-collector-summary { align-items: start; }
+
+      .b1-collector-head,
+      .b1-collector-row {
+        gap: 7px;
+        grid-template-columns: 30px minmax(0, 1fr) minmax(66px, auto);
+        padding-left: 5px;
+        padding-right: 5px;
+      }
+
+      .b1-collector-avatar { height: 34px; width: 34px; }
+      .b1-collector-count { font-size: 12px; }
     }
 
     .retry-button {
@@ -4682,6 +4836,20 @@
       border-color: #A5D6A7;
       color: #0B6E1F;
     }
+
+    .directory-widget[data-theme="light"] .b1-collector-summary,
+    .directory-widget[data-theme="light"] .b1-collector-row {
+      background: #F7FFF7;
+      border-color: #C8E6C9;
+    }
+
+    .directory-widget[data-theme="light"] .b1-collector-summary strong,
+    .directory-widget[data-theme="light"] .b1-collector-name { color: #183A1B; }
+
+    .directory-widget[data-theme="light"] .b1-collector-summary,
+    .directory-widget[data-theme="light"] .b1-collector-head,
+    .directory-widget[data-theme="light"] .b1-collector-rank,
+    .directory-widget[data-theme="light"] .b1-collector-count { color: #7A5700; }
 
     .directory-widget[data-theme="light"] .notifications-menu {
       background: #F4EFEA;
@@ -18669,29 +18837,39 @@
         <div id="profilesView" style="display: none;">
           <div class="profile-section">
             <div class="profile-content">
-              <div id="globalStatsInside" class="global-economy-card">
-                <div class="global-economy-title">&#127760; Global Economy</div>
-                <div class="global-economy-stats">
-                  <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon">&#129689;</span><span id="globalCoinCountInside">0</span></div>
-                  <div class="global-economy-stat" style="color: #D9A94A;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
-                  <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
-                  <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
-                  <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
-                  <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
+              <div id="standardLeaderboardPanel" class="standard-leaderboard-panel">
+                <div id="globalStatsInside" class="global-economy-card">
+                  <div class="global-economy-title">&#127760; Global Economy</div>
+                  <div class="global-economy-stats">
+                    <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon">&#129689;</span><span id="globalCoinCountInside">0</span></div>
+                    <div class="global-economy-stat" style="color: #D9A94A;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
+                    <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
+                    <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
+                    <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
+                    <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
+                  </div>
+                </div>
+                <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
+                <div class="leaderboard-headings" id="leaderboardSortBar">
+                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
+                  <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
+                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
+                  <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
+                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins">Coins</button>
+                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
+                </div>
+                <div id="publicProfilePanel"></div>
+                <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
+                  <div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>
                 </div>
               </div>
-              <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
-              <div class="leaderboard-headings" id="leaderboardSortBar">
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
-                <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
-                <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins">Coins</button>
-                <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
-              </div>
-              <div id="publicProfilePanel"></div>
-              <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
-                <div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>
+              <div id="b1CollectorsPanel" class="b1-collectors-panel" hidden>
+                <div class="b1-collector-summary">
+                  <div class="b1-collector-summary-copy"><strong>:B1: Collectors</strong>SteamID64 registry. A matching Steam sign-in claims the Illicit profile.</div>
+                  <button type="button" class="omerta-btn b1-collector-refresh" id="refreshB1Collectors">Refresh</button>
+                </div>
+                <div class="b1-collector-head" aria-hidden="true"><span>Rank</span><span>Collector</span><span style="text-align:right;">B1 Count</span></div>
+                <div id="b1CollectorsList" aria-live="polite"><div class="b1-collector-empty">Loading collectors...</div></div>
               </div>
             </div>
           </div>
@@ -27697,6 +27875,11 @@
     let allPlayersRequest = null;
     let allPlayersCooldownUntil = 0;
     let leaderboardSortMode = 'season';
+    let b1CollectorsMode = false;
+    let b1CollectorsData = [];
+    let b1CollectorsRequest = null;
+    let b1CollectorsRefreshVersion = 0;
+    const B1_COLLECTOR_AVATAR_FALLBACK = 'https://avatars.fastly.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
 
     function catalogItemOrRaw(id) {
       const found = ALL_ITEMS.find(item => item.id === id) || webfishingCatalogFallback(id);
@@ -28754,6 +28937,100 @@
       if (!sorted.length) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#E08578;">No players found.</div>'; return; }
       container.innerHTML = sorted.map((player, idx) => publicPlayerRowHtml(player, idx)).join('');
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(sorted[parseInt(row.getAttribute('data-player-index'), 10)]); }));
+    }
+
+    function renderB1Collectors() {
+      const container = document.getElementById('b1CollectorsList');
+      if (!container) return;
+      const sorted = [...b1CollectorsData].sort((a, b) => {
+        const countDelta = (Number(b.b1_count) || 0) - (Number(a.b1_count) || 0);
+        if (countDelta) return countDelta;
+        return (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
+      });
+      if (!sorted.length) {
+        container.innerHTML = '<div class="b1-collector-empty">No collectors are available.</div>';
+        return;
+      }
+      container.innerHTML = sorted.map((collector, index) => {
+        const claimedProfile = collector.claimed && (collector.uid || collector.profile_username);
+        const profileHref = claimedProfile ? queryRouteAbsolute('id', collector.uid || collector.profile_username) : '';
+        const name = escapeHtml(collector.username || 'Steam collector');
+        const nameHtml = claimedProfile
+          ? `<a class="b1-collector-name" href="${escapeHtml(profileHref)}">${name}</a>`
+          : `<span class="b1-collector-name">${name}</span>`;
+        const syncLabel = collector.refreshing
+          ? 'Checking inventory...'
+          : collector.refresh_error ? 'Cached count' : collector.b1_last_synced ? 'Inventory synced' : 'Awaiting inventory';
+        return `<div class="b1-collector-row">
+          <span class="b1-collector-rank">${index + 1}</span>
+          <span class="b1-collector-identity">
+            <img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
+            <span class="b1-collector-copy">
+              ${nameHtml}
+              <span class="b1-collector-links"><a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">Steam</a><span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span><span>${escapeHtml(syncLabel)}</span></span>
+            </span>
+          </span>
+          <span class="b1-collector-count"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${Math.max(0, Number(collector.b1_count) || 0).toLocaleString()}</span>
+        </div>`;
+      }).join('');
+    }
+
+    async function refreshB1CollectorCounts(refreshVersion = ++b1CollectorsRefreshVersion) {
+      for (const collector of b1CollectorsData) {
+        if (!b1CollectorsMode || refreshVersion !== b1CollectorsRefreshVersion) return;
+        collector.refreshing = true;
+        renderB1Collectors();
+        try {
+          const response = await fetch(`${API_BASE}/api/public/b1count/${encodeURIComponent(collector.steam_id)}`);
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || payload.error) throw new Error(payload.error || `HTTP ${response.status}`);
+          collector.b1_count = Math.max(0, Number(payload.count) || 0);
+          collector.b1_last_synced = payload.syncedAt || new Date().toISOString();
+          collector.refresh_error = false;
+        } catch (error) {
+          collector.refresh_error = true;
+        } finally {
+          collector.refreshing = false;
+          renderB1Collectors();
+        }
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    }
+
+    async function loadB1Collectors(options = {}) {
+      const container = document.getElementById('b1CollectorsList');
+      if (!container || b1CollectorsRequest) return b1CollectorsRequest;
+      b1CollectorsRequest = (async () => {
+        if (!b1CollectorsData.length || options.force) container.innerHTML = '<div class="b1-collector-empty">Loading collectors...</div>';
+        try {
+          const response = await fetch(`${API_BASE}/api/public/b1-collectors`, { credentials: 'omit' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
+          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: index }));
+          renderB1Collectors();
+          if (options.refreshCounts !== false) refreshB1CollectorCounts(++b1CollectorsRefreshVersion);
+        } catch (error) {
+          console.warn('B1 collector leaderboard failed:', error);
+          container.innerHTML = `<div class="b1-collector-empty">Could not load collectors. <button type="button" class="retry-button" onclick="loadB1Collectors({ force: true })">Retry</button></div>`;
+        } finally {
+          b1CollectorsRequest = null;
+        }
+      })();
+      return b1CollectorsRequest;
+    }
+
+    function setB1CollectorsMode(enabled) {
+      const nextMode = Boolean(enabled);
+      if (b1CollectorsMode && !nextMode) b1CollectorsRefreshVersion += 1;
+      b1CollectorsMode = nextMode;
+      const standard = document.getElementById('standardLeaderboardPanel');
+      const collectors = document.getElementById('b1CollectorsPanel');
+      if (standard) standard.hidden = b1CollectorsMode;
+      if (collectors) collectors.hidden = !b1CollectorsMode;
+    }
+
+    function openB1CollectorsLeaderboard(options = {}) {
+      switchTab('profiles', { ...options, b1Collectors: true, updateRoute: false });
     }
 
     function loginWithSteam() {
@@ -36718,6 +36995,8 @@
 
     function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return;
+      const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
+      setB1CollectorsMode(hiddenB1Leaderboard);
       const restoreScroll = capturePageScroll();
       playSound('tab');
       if (!currentUser && requiresAccount(tabName)) {
@@ -36725,7 +37004,7 @@
         openAccountSettings();
         tabName = 'navigation';
       }
-      if (tabName !== 'profiles') closePublicProfile({ updateRoute: false });
+      if (tabName !== 'profiles' || hiddenB1Leaderboard) closePublicProfile({ updateRoute: false });
       if (tabName !== 'furry') window.closeArtGalleryViewer?.();
       document.body.classList.toggle('games-view-active', tabName === 'games');
       document.querySelectorAll('.tab').forEach(tab => {
@@ -36811,7 +37090,7 @@
       } else {
         iconContainer.textContent = iconMap[tabName];
       }
-      document.getElementById('currentViewTitle').textContent = displayName;
+      document.getElementById('currentViewTitle').textContent = hiddenB1Leaderboard ? 'B1 Collectors' : displayName;
       document.querySelectorAll('[data-view-action]').forEach(button => {
         button.hidden = button.getAttribute('data-view-action') !== tabName;
       });
@@ -36821,7 +37100,8 @@
         refreshPachinkoTheme();
       }
       if (tabName === 'profile') updateProfileUI();
-      if (tabName === 'profiles') loadAllPlayers();
+      if (hiddenB1Leaderboard) loadB1Collectors();
+      else if (tabName === 'profiles') loadAllPlayers();
       if (tabName === 'market') renderMarket();
       if (tabName === 'inventory') {
         renderInventory();
@@ -36851,6 +37131,7 @@
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
+    safeOn('refreshB1Collectors', 'click', () => loadB1Collectors({ force: true }));
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
@@ -38995,6 +39276,14 @@
       return '';
     }
 
+    function requestedB1CollectorRoute() {
+      try {
+        return new URL(window.location.href).searchParams.has('b1');
+      } catch (e) {
+        return false;
+      }
+    }
+
     function requestedWidgetTab() {
       const pathWord = routeWordFromLocation();
       const pathTab = routeAlias(pathWord);
@@ -39015,6 +39304,10 @@
     }
 
     function syncWidgetRouteFromLocation() {
+      if (requestedB1CollectorRoute()) {
+        openB1CollectorsLeaderboard({ updateRoute: false });
+        return;
+      }
       const requestedGame = requestedArcadeGameRoute();
       const requestedArcadePanel = requestedArcadePanelRoute();
       const requestedTab = requestedWidgetTab();
@@ -39144,10 +39437,14 @@
       const requestedGame = requestedArcadeGameRoute();
       const requestedArcadePanel = requestedArcadePanelRoute();
       const requestedLeaderboardSort = leaderboardSortFromRoute();
+      const requestedB1Collectors = requestedB1CollectorRoute();
       if (requestedLeaderboardSort) leaderboardSortMode = requestedLeaderboardSort;
       const requestedTab = requestedProfile || requestedGame || requestedLeaderboardSort || requestedWidgetTab();
       const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'downloads', 'info'];
-      safeStartupStep('initial tab', () => switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false }));
+      safeStartupStep('initial tab', () => {
+        if (requestedB1Collectors) return openB1CollectorsLeaderboard({ updateRoute: false });
+        return switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false });
+      });
       safeStartupStep('route history', () => {
         window.addEventListener('popstate', syncWidgetRouteFromLocation);
         window.addEventListener('hashchange', syncWidgetRouteFromLocation);

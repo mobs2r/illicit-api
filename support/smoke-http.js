@@ -185,6 +185,14 @@ async function run() {
   });
   assert([401, 503].includes(unauthenticatedPlayerSearch.status), `Expected recipient search to require authentication or report database readiness, received ${unauthenticatedPlayerSearch.status}`);
 
+  const b1CollectorsResponse = await fetch(`${baseUrl}/api/public/b1-collectors`);
+  const b1Collectors = await b1CollectorsResponse.json();
+  assert(b1CollectorsResponse.status === 200, `Expected hidden B1 collector leaderboard 200, received ${b1CollectorsResponse.status}`);
+  assert(Array.isArray(b1Collectors.collectors) && b1Collectors.collectors.length === 8, 'Hidden B1 collector leaderboard did not return the curated SteamID64 registry');
+  assert(b1Collectors.collectors.every(collector => /^\d{17}$/.test(collector.steam_id) && collector.claimed === false), 'Disconnected B1 collector fallback did not preserve unclaimed SteamID64 identities');
+  assert(!JSON.stringify(b1Collectors).includes('steamcommunity.com/id/'), 'Hidden B1 collector payload exposed mutable Steam vanity URLs');
+  assert(!JSON.stringify(b1Collectors).includes('balance'), 'Hidden B1 collector payload exposed normal leaderboard economy fields');
+
   const ownOriginLogin = await fetch(`${baseUrl}/api/auth/local`, {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
@@ -413,7 +421,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, hidden B1 collectors, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()
