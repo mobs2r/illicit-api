@@ -15735,8 +15735,7 @@
       padding: 0 2px 6px;
     }
 
-    #navigationView .section-title,
-    #navigationView .navigation-dependency-title {
+    #navigationView .section-title {
       color: #BDAEAA;
       font-size: 9px;
       font-weight: 800;
@@ -15751,21 +15750,7 @@
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
-    #navigationView .section:last-child > div:last-child {
-      display: block;
-    }
-
     #navigationView #expandedDependencyList {
-      display: grid;
-      gap: 11px;
-    }
-
-    #navigationView .navigation-dependency-group {
-      display: grid;
-      gap: 6px;
-    }
-
-    #navigationView .navigation-dependency-grid {
       display: grid;
       gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -15832,14 +15817,14 @@
 
     @media (max-width: 720px) {
       #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView .navigation-dependency-grid {
+      #navigationView #expandedDependencyList {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 480px) {
       #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView .navigation-dependency-grid {
+      #navigationView #expandedDependencyList {
         grid-template-columns: 1fr;
       }
     }
@@ -15854,7 +15839,7 @@
       border-color: #A95A4D;
     }
 
-    body.omerta-light-mode #navigationView :is(.item-name, .section-title, .navigation-dependency-title) {
+    body.omerta-light-mode #navigationView :is(.item-name, .section-title) {
       color: #4C2924;
     }
 
@@ -21322,15 +21307,6 @@
       { url: 'https://www.etsy.com/', status: 'Commerce API' }
     ]);
 
-    const NAVIGATION_DEPENDENCY_GROUPS = Object.freeze([
-      'Games & Studios',
-      'Music & Media',
-      'Community & Accounts',
-      'Development & Infrastructure',
-      'Commerce & Finance',
-      'Web Services'
-    ]);
-
     const NAVIGATION_AUTH_HOSTS = Object.freeze({
       'steampowered.com': ['steam'],
       'chaster.app': ['chaster'],
@@ -21455,24 +21431,15 @@
       refreshNavigationStatuses();
     }
 
-    function navigationDependencyGroup(row) {
-      const category = String(row?.dataset.directoryCategory || '').trim().toLowerCase();
-      const hostname = navigationRowHostname(row);
-      if (/music|media|metadata|radio/.test(category)) return 'Music & Media';
-      if (/game|studio|sar stats|typing api/.test(category)
-        || /^(animalroyale\.com|pixilestudios\.com|royale\.pet|monkeytype\.com|valvesoftware\.com|facepunch\.com|rockstargames\.com|theindiestone\.com|steampowered\.com|xbox\.com|epicgames\.com|playstation\.com)$/.test(hostname)) {
-        return 'Games & Studios';
+    function navigationVanityLabel(value) {
+      try {
+        const url = new URL(value);
+        const hostname = url.hostname.replace(/^www\./, '');
+        const path = url.pathname.replace(/\/+$/, '');
+        return `${hostname}${path}`;
+      } catch (error) {
+        return String(value || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
       }
-      if (/finance|commerce/.test(category)) return 'Commerce & Finance';
-      if (/oauth|workspace|creator|activity/.test(category)
-        || /^(discord\.com|google\.com|reddit\.com|chaster\.app|api\.chaster\.app|e621\.net|lovense\.com|pishock\.com)$/.test(hostname)) {
-        return 'Community & Accounts';
-      }
-      if (/runtime|package|security|developer|cloud|storage|email|sms/.test(category)
-        || /^(github\.com|mmm\.page|railway\.com|supabase\.com|cdnjs\.cloudflare\.com)$/.test(hostname)) {
-        return 'Development & Infrastructure';
-      }
-      return 'Web Services';
     }
 
     function organizeNavigationDependencies(container) {
@@ -21481,24 +21448,13 @@
       const rows = [
         ...parent.querySelectorAll(':scope > a.section-item'),
         ...container.querySelectorAll(':scope > a.section-item')
-      ].sort((a, b) => String(a.querySelector('.item-name')?.textContent || a.href)
-        .localeCompare(String(b.querySelector('.item-name')?.textContent || b.href), undefined, { sensitivity: 'base' }));
-      const grouped = new Map(NAVIGATION_DEPENDENCY_GROUPS.map(group => [group, []]));
-      rows.forEach(row => grouped.get(navigationDependencyGroup(row))?.push(row));
-      container.replaceChildren();
-      grouped.forEach((items, group) => {
-        if (!items.length) return;
-        const section = document.createElement('section');
-        section.className = 'navigation-dependency-group';
-        const title = document.createElement('h3');
-        title.className = 'navigation-dependency-title';
-        title.textContent = group;
-        const grid = document.createElement('div');
-        grid.className = 'navigation-dependency-grid';
-        items.forEach(item => grid.appendChild(item));
-        section.append(title, grid);
-        container.appendChild(section);
+      ].sort((a, b) => navigationVanityLabel(a.href)
+        .localeCompare(navigationVanityLabel(b.href), undefined, { sensitivity: 'base' }));
+      rows.forEach(row => {
+        const label = row.querySelector('.item-name');
+        if (label) label.textContent = navigationVanityLabel(row.href);
       });
+      container.replaceChildren(...rows);
     }
 
     function renderExpandedDependencies() {
@@ -21514,9 +21470,9 @@
       }).map(dependency => {
         let domain = '';
         try { domain = new URL(dependency.url).hostname; } catch (e) {}
-        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener" data-directory-category="${escapeHtml(dependency.status)}">
+        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
           <div class="item-content"><div class="item-left">
-            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.url)}</span>
+            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>
           </div><span class="item-status disabled">Disabled</span></div>
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
