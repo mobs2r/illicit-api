@@ -849,17 +849,18 @@ for (const marker of [
   '#navigationView #expandedDependencyList',
   'repeat(auto-fit, minmax(250px, 1fr))',
   '#navigationView .section:nth-child(-n + 2) > div:last-child',
-  '.navigation-dependency-grid',
-  'NAVIGATION_DEPENDENCY_GROUPS',
+  'function navigationVanityLabel(value)',
   'organizeNavigationDependencies(container)',
   'NAVIGATION_AUTH_HOSTS',
   'NAVIGATION_EXTERNAL_HOSTS',
   'function refreshNavigationStatuses()',
   'loadNavigationIntegrationStatus',
-  'data-directory-category=',
   '<span class="item-status disabled">Disabled</span>'
 ]) {
   if (!index.includes(marker)) fail(`Full compact navigation directory is missing: ${marker}`);
+}
+for (const obsoleteNavigationGroup of ['NAVIGATION_DEPENDENCY_GROUPS', 'navigation-dependency-group', 'navigation-dependency-title', 'navigation-dependency-grid']) {
+  if (index.includes(obsoleteNavigationGroup)) fail(`Services & Integrations must remain one flat section: ${obsoleteNavigationGroup}`);
 }
 const staticNavigationPills = [...navigationDirectory.matchAll(/class="item-status(?: [^"]*)?">([^<]+)<\/span>/g)]
   .map(match => match[1].trim());
@@ -1548,7 +1549,8 @@ for (const forbidden of [
 }
 for (const marker of [
   "url: 'https://dropbox.com/'",
-  '<span class="item-name">${escapeHtml(dependency.url)}</span>',
+  '<span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>',
+  "url.pathname.replace(/\\/+$/, '')",
   'const renderedUrls = new Set()'
 ]) {
   if (!directoryDependenciesBlock.includes(marker)) fail(`Canonical dependency-link rendering is missing: ${marker}`);
