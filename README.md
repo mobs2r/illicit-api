@@ -476,7 +476,8 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Readiness check. Returns HTTP 200 when Postgres is connected and HTTP 503 with `status: "degraded"` otherwise |
+| GET | `/health` | Railway-safe liveness check. Always returns HTTP 200 while Node can answer; the payload still reports database readiness and any degraded checks |
+| GET | `/ready` | Strict application readiness check. Returns HTTP 200 only after Postgres, schema, parameter-reuse, and auth-session checks pass; otherwise HTTP 503 |
 
 ---
 

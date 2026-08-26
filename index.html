@@ -3352,32 +3352,6 @@
     .repository-language-source a { color: #E29A8E; text-decoration: none; }
     .repository-language-source a:hover { color: #FFF; text-decoration: underline; }
 
-    .live-mirror-grid {
-      display: grid;
-      gap: 6px;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    }
-
-    .live-mirror-link {
-      align-items: center;
-      background: #0D0D0D;
-      border: 1px solid #442323;
-      border-radius: 7px;
-      color: #FFF;
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-      min-width: 0;
-      padding: 7px 8px;
-      text-decoration: none;
-    }
-
-    .live-mirror-link:hover { background: #171010; border-color: #A33; }
-    .live-mirror-link span { min-width: 0; }
-    .live-mirror-link strong { display: block; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .live-mirror-link small { color: #A98E8E; display: block; font-size: 7px; margin-top: 2px; }
-    .live-mirror-link b { border: 1px solid #28683A; border-radius: 999px; color: #7DDE95; flex: 0 0 auto; font-size: 7px; padding: 2px 5px; text-transform: uppercase; }
-
     .repository-language-bar {
       background: #221B1B;
       border-radius: 999px;
@@ -4936,7 +4910,6 @@
       border-top: 1px solid #7A2318 !important;
     }
 
-    #gallery-modal,
     #mascot-directory-filters,
     #mascot-directory-list {
       border-radius: 12px !important;
@@ -8599,34 +8572,6 @@
       color: #1B5E20 !important;
     }
 
-    #gallery-modal {
-      border-radius: 18px !important;
-      box-sizing: border-box;
-      overflow: hidden;
-      z-index: 80;
-    }
-
-    #gallery-modal>div:first-child {
-      border-radius: 17px 17px 0 0;
-    }
-
-    #gallery-modal>div:nth-child(2) {
-      border-radius: 0 0 17px 17px;
-    }
-
-    #gallery-link {
-      background: #0B0908;
-      border: 1px solid #341311;
-      border-radius: 14px;
-      display: block;
-      overflow: hidden;
-    }
-
-    #gallery-image {
-      border-radius: 14px !important;
-      overflow: hidden;
-    }
-
     #gallery-artist {
       cursor: pointer;
     }
@@ -8655,12 +8600,6 @@
     .gallery-action-button:hover {
       background: #341311;
       color: #F4EFEA;
-    }
-
-    .image-preview-item {
-      border-radius: 14px !important;
-      overflow: hidden !important;
-      z-index: 80 !important;
     }
 
     #gallery-artist:hover {
@@ -16098,6 +16037,111 @@
 
     #furryView .art-gallery-list-status > div:last-child { display: none; }
 
+    #art-hover-preview {
+      background: #080808;
+      border: 1px solid var(--artist-color, #C9402E);
+      border-radius: 11px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, .72), 0 0 0 1px rgba(255, 255, 255, .035) inset;
+      color: #F4EFEA;
+      display: none;
+      grid-template-rows: 176px auto;
+      overflow: hidden;
+      pointer-events: none;
+      position: fixed;
+      width: 270px;
+      z-index: 20500;
+    }
+
+    #art-hover-preview.is-visible { display: grid; }
+    #art-hover-preview .art-hover-media { background: #020202; min-height: 0; overflow: hidden; position: relative; }
+    #art-hover-preview .art-hover-image { display: block; height: 100%; object-fit: contain; width: 100%; }
+    #art-hover-preview .art-hover-image.is-filtered { filter: blur(18px); transform: scale(1.12); }
+    #art-hover-preview .art-hover-copy { display: grid; gap: 3px; padding: 8px 10px 9px; }
+    #art-hover-preview .art-hover-title { color: var(--artist-color, #FFF); font-size: 11px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #art-hover-preview .art-hover-meta { color: #A98E8E; display: flex; font-size: 8px; gap: 8px; justify-content: space-between; }
+    #art-hover-preview .art-hover-filtered { background: rgba(5, 5, 5, .82); border: 1px solid #8A4E4E; border-radius: 999px; color: #F7D7D7; font-size: 7px; font-weight: 800; letter-spacing: .08em; padding: 3px 6px; position: absolute; right: 7px; text-transform: uppercase; top: 7px; }
+    #art-hover-preview.is-light { background: #F6FFF6; border-color: var(--artist-color, #2E7D32); color: #183B1D; }
+    #art-hover-preview.is-light .art-hover-media { background: #E8F5E9; }
+    #art-hover-preview.is-light .art-hover-meta { color: #557A59; }
+
+    .directory-widget.art-viewer-open #dynamicContent { overflow: hidden !important; }
+    #gallery-modal {
+      background: #090909;
+      border: 1px solid #8D2D23;
+      border-radius: 12px !important;
+      bottom: var(--art-viewer-bottom, 8px);
+      box-sizing: border-box;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, .82), 0 0 0 1px rgba(255, 91, 72, .08) inset;
+      color: #F4EFEA;
+      display: none;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: auto;
+      left: var(--art-viewer-left, 8px);
+      margin: 0 !important;
+      max-height: none !important;
+      max-width: none !important;
+      overflow: hidden !important;
+      padding: 0;
+      position: fixed !important;
+      right: var(--art-viewer-right, 8px);
+      top: var(--art-viewer-top, 76px);
+      width: auto !important;
+      z-index: 21000 !important;
+    }
+
+    #gallery-modal[open] { display: grid !important; }
+    #gallery-modal::backdrop { background: rgba(0, 0, 0, .42); }
+
+    #gallery-modal .art-viewer-head {
+      align-items: center;
+      background: linear-gradient(90deg, #5B1713, #1B0C0B);
+      border-bottom: 1px solid #8D2D23;
+      color: #F7D9D5;
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 6px 9px;
+    }
+
+    #gallery-counter { font-size: 9px; font-weight: 700; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+    #gallery-modal .art-viewer-body { display: grid; gap: 8px; grid-template-rows: minmax(180px, 1fr) auto; min-height: 0; overflow: hidden; padding: 8px; }
+    #gallery-link { align-items: center; background: #030303; border: 1px solid #3D1E1E; border-radius: 9px; display: grid; justify-items: center; min-height: 0; overflow: hidden; text-decoration: none; }
+    #gallery-image { background: #030303 !important; border-radius: 8px !important; display: block; height: 100%; margin: 0 auto; max-height: 100% !important; max-width: 100%; object-fit: contain !important; padding: 0 !important; width: 100%; }
+    #gallery-image.is-loading { opacity: .34; }
+
+    #gallery-modal .art-viewer-meta {
+      background: #12100F;
+      border: 1px solid #3D2222;
+      border-radius: 9px;
+      color: #F4EFEA;
+      display: grid;
+      gap: 7px;
+      padding: 8px;
+    }
+
+    #gallery-modal .art-viewer-identity { align-items: center; display: flex; gap: 8px; justify-content: space-between; min-width: 0; }
+    #gallery-modal .art-viewer-byline { align-items: baseline; display: flex; gap: 7px; min-width: 0; }
+    #gallery-artist { font-size: 11px; font-weight: 800; min-width: 0; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+    #gallery-extra { color: #A98E8E; font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #gallery-type { border-radius: 999px; flex: 0 0 auto; font-size: 8px; font-weight: 800; padding: 3px 7px; }
+    #gallery-modal .gallery-actions { display: grid; gap: 6px; grid-template-columns: auto 1fr 1fr auto; margin: 0; }
+    #gallery-modal .gallery-action-button { align-items: center; background: #160D0C; border: 1px solid #6B2924; border-radius: 7px; color: #F1C7C1; cursor: pointer; display: inline-flex; font-family: inherit; font-size: 8px; font-weight: 700; justify-content: center; line-height: 1.2; min-height: 28px; padding: 5px 9px; white-space: nowrap; }
+    #gallery-modal .gallery-action-button:hover, #gallery-modal .gallery-action-button:focus-visible { background: #321310; border-color: #D05548; color: #FFF; outline: none; }
+    #gallery-modal .art-viewer-censorship { align-items: center; color: #A98E8E; display: flex; font-size: 8px; gap: 7px; justify-content: center; }
+    #gallery-modal .art-viewer-censorship[hidden] { display: none !important; }
+    #gallery-modal #content-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    #gallery-modal #content-tags span { background: #311A2E !important; border: 1px solid #694263 !important; border-radius: 999px !important; color: #F0D8ED !important; font-size: 7px !important; padding: 2px 6px !important; }
+
+    .directory-widget[data-theme="light"].art-viewer-open #gallery-modal { background: #F4FFF4; border-color: #66A96C; box-shadow: 0 18px 50px rgba(23, 70, 28, .28); }
+    .directory-widget[data-theme="light"] #gallery-modal .art-viewer-head { background: linear-gradient(90deg, #CDECCD, #F7FFF7); border-color: #81C784; color: #183B1D; }
+    .directory-widget[data-theme="light"] #gallery-link { background: #E8F5E9; border-color: #A5D6A7; }
+    .directory-widget[data-theme="light"] #gallery-image { background: #E8F5E9 !important; }
+    .directory-widget[data-theme="light"] #gallery-modal .art-viewer-meta { background: #F7FFF7; border-color: #A5D6A7; color: #183B1D; }
+    .directory-widget[data-theme="light"] #gallery-modal .gallery-action-button { background: #FFF; border-color: #81C784; color: #1B5E20; }
+    .directory-widget[data-theme="light"] #gallery-modal .gallery-action-button:hover { background: #E8F5E9; border-color: #2E7D32; }
+    .directory-widget[data-theme="light"] #gallery-extra, .directory-widget[data-theme="light"] #gallery-modal .art-viewer-censorship { color: #557A59; }
+
     .directory-widget[data-theme="light"] #furryView :is(.art-summary-row, #mascot-directory-filters, .commission-item, .art-gallery-list-status) {
       background: #F6FFF6 !important;
       border-color: #A5D6A7 !important;
@@ -16118,6 +16162,11 @@
       #furryView #clear-filters { margin-left: 0 !important; }
       #furryView #commissions-list { gap: 5px; grid-auto-rows: 122px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #furryView .commission-item { grid-template-rows: 78px auto; height: 122px; min-height: 122px; }
+      #art-hover-preview { display: none !important; }
+      #gallery-modal[open] { border-radius: 8px !important; }
+      #gallery-modal .art-viewer-body { gap: 5px; padding: 5px; }
+      #gallery-modal .gallery-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #gallery-modal .art-viewer-censorship { align-items: stretch; flex-direction: column; text-align: center; }
     }
 
   </style>
@@ -16839,48 +16888,40 @@
                 <div>👥 <strong id="artist-count">34</strong> Artists</div>
               </div>
 
-              <div id="gallery-modal"
-                style="display:none;background:#0B0908;border:1px solid #7A2318;border-radius:14px;margin-bottom:15px;overflow:hidden;box-shadow:0 0 18px rgba(201, 64, 46,.16);">
-                <div
-                  style="background:linear-gradient(145deg,#7A2318,#341311);color:#F4EFEA;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #C9402E;">
-                  <button type="button" id="close-gallery" style="background:#201D1A;border:1px solid #7A2318;color:#E6A599;border-radius:20px;padding:5px 12px;font-family:inherit;cursor:pointer;">← Directory</button>
-                  <div id="gallery-counter" style="color:#EDC4BC;font-size:12px;text-align:right;flex:1;"></div>
+              <dialog id="gallery-modal" aria-hidden="true" aria-labelledby="gallery-counter">
+                <div class="art-viewer-head">
+                  <button type="button" id="close-gallery" class="gallery-action-button">← Gallery</button>
+                  <div id="gallery-counter" aria-live="polite"></div>
                 </div>
-                <div style="padding:12px;background:#131110;">
-                  <a id="gallery-link" target="_blank" rel="noopener" style="display:block;text-decoration:none;">
-                    <img id="gallery-image" src="" style="width:100%;max-height:430px;display:block;margin:0 auto;object-fit:contain;background:#0B0908;border-radius:10px;border:1px solid #341311;">
+                <div class="art-viewer-body">
+                  <a id="gallery-link" target="_blank" rel="noopener" title="Open full-size artwork">
+                    <img id="gallery-image" src="" alt="">
                   </a>
-                  <div
-                    style="background:#201D1A;color:#F4EFEA;padding:10px;margin-top:10px;border:1px solid #341311;border-radius:10px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                      <div style="min-width:0;">
-                        <a id="gallery-artist" target="_blank" rel="noopener" style="font-weight:bold;font-size:15px;text-decoration:none;"></a>
-                        <span id="gallery-extra" style="color:#AAA;font-size:12px;margin-left:8px;"></span>
+                  <div class="art-viewer-meta">
+                    <div class="art-viewer-identity">
+                      <div class="art-viewer-byline">
+                        <a id="gallery-artist" target="_blank" rel="noopener"></a>
+                        <span id="gallery-extra"></span>
                       </div>
-                      <div id="gallery-type"
-                        style="padding:4px 10px;border-radius:15px;font-size:12px;font-weight:bold;"></div>
+                      <div id="gallery-type"></div>
                     </div>
                     <div class="gallery-actions">
+                      <button type="button" id="prev-arrow" class="gallery-action-button" aria-label="Previous artwork">‹ Prev</button>
                       <button type="button" id="gallery-open-full" class="gallery-action-button">Open Full Size</button>
-                      <button type="button" id="gallery-download-full" class="gallery-action-button">Download Full Size</button>
+                      <button type="button" id="gallery-download-full" class="gallery-action-button">Download</button>
+                      <button type="button" id="next-arrow" class="gallery-action-button" aria-label="Next artwork">Next ›</button>
                     </div>
-                    <div style="display:flex;justify-content:center;gap:10px;margin-top:10px;">
-                      <button type="button" id="prev-arrow" style="background:#341311;border:1px solid #7A2318;color:#EDC4BC;border-radius:20px;padding:5px 14px;font-family:inherit;cursor:pointer;">‹ Prev</button>
-                      <button type="button" id="next-arrow" style="background:#341311;border:1px solid #7A2318;color:#EDC4BC;border-radius:20px;padding:5px 14px;font-family:inherit;cursor:pointer;">Next ›</button>
-                    </div>
-                    <div id="censorship-toggle" style="display:none;text-align:center;margin-top:10px;">
-                      <button type="button" id="toggle-censor-btn" style="background:#4A3A4A;color:#F4EFEA;padding:6px 15px;font-size:12px;cursor:pointer;border:1px solid #5C4A5C;border-radius:20px;display:inline-flex;align-items:center;gap:6px;font-family:inherit;">
+                    <div id="censorship-toggle" class="art-viewer-censorship" hidden>
+                      <button type="button" id="toggle-censor-btn" class="gallery-action-button">
                         <span id="eye-icon">◉</span>
                         <span id="censor-text">Show Uncensored</span>
                       </button>
-                      <div style="color:#888;font-size:11px;margin-top:8px;margin-bottom:5px;">Sensitive content is
-                        censored until age access is confirmed.</div>
-                      <div id="content-tags"
-                        style="display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:5px;"></div>
+                      <span>Sensitive content remains filtered until age access is confirmed.</span>
+                      <div id="content-tags"></div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </dialog>
 
               <!-- Filter Controls -->
               <div id="mascot-directory-filters"
@@ -17656,8 +17697,8 @@
             let artistFilter = "all";
             let sortMode = "artist";
             let isCensored = true;
-            let previewElements = {};
-            let imageDimensions = {}; // Store image dimensions for each commission
+            let artHoverPreview = null;
+            let galleryReturnFocus = null;
 
             function getAdultBridge() {
               return window.omertaAdultContent || {
@@ -17673,7 +17714,23 @@
 
             function applySensitiveFilter(img, commission) {
               if (!img) return;
-              img.style.filter = commission?.sensitive && !canShowSensitiveContent() ? 'blur(20px)' : 'none';
+              const filtered = !!commission?.sensitive && !canShowSensitiveContent();
+              img.classList.toggle('is-filtered', filtered);
+              img.style.filter = filtered ? 'blur(20px)' : 'none';
+            }
+
+            function syncArtCardCensorship(image, media, commission) {
+              applySensitiveFilter(image, commission);
+              let badge = media?.querySelector('.art-card-sensitive');
+              const shouldFilter = !!commission?.sensitive && !canShowSensitiveContent();
+              if (shouldFilter && !badge) {
+                badge = document.createElement('span');
+                badge.className = 'art-card-sensitive';
+                badge.textContent = 'Filtered';
+                media.appendChild(badge);
+              } else if (!shouldFilter && badge) {
+                badge.remove();
+              }
             }
 
             function getGalleryImageUrl(commission) {
@@ -17871,10 +17928,7 @@
 
               filteredCommissions = filtered;
 
-              // Clear existing preview elements
-              clearAllPreviewElements();
-              previewElements = {};
-              imageDimensions = {};
+              hidePreviewForItem();
 
               const uniqueArtists = new Set(filtered.map(comm => comm.artist));
               artworkCount.textContent = filtered.length;
@@ -17889,7 +17943,14 @@
                 commissionItem.setAttribute('data-type', commission.type);
                 commissionItem.setAttribute('aria-label', `Open ${commission.title} by ${commission.artist}`);
                 commissionItem.style.setProperty('--artist-color', commission.artistColor || '#C9402E');
-                commissionItem.onclick = () => openGallery(commissionItem);
+                commissionItem.onclick = () => {
+                  hidePreviewForItem();
+                  openGallery(commissionItem);
+                };
+                commissionItem.addEventListener('pointerenter', () => showPreviewForItem(index, commissionItem));
+                commissionItem.addEventListener('pointerleave', () => hidePreviewForItem(index));
+                commissionItem.addEventListener('focus', () => showPreviewForItem(index, commissionItem));
+                commissionItem.addEventListener('blur', () => hidePreviewForItem(index));
 
                 const media = document.createElement('span');
                 media.className = 'art-card-media';
@@ -17904,7 +17965,6 @@
                   image.hidden = true;
                   media.classList.add('image-failed');
                 });
-                applySensitiveFilter(image, commission);
                 media.appendChild(image);
 
                 const fallback = document.createElement('span');
@@ -17912,12 +17972,7 @@
                 fallback.textContent = 'Preview unavailable';
                 media.appendChild(fallback);
 
-                if (commission.sensitive && !canShowSensitiveContent()) {
-                  const filteredBadge = document.createElement('span');
-                  filteredBadge.className = 'art-card-sensitive';
-                  filteredBadge.textContent = 'Filtered';
-                  media.appendChild(filteredBadge);
-                }
+                syncArtCardCensorship(image, media, commission);
 
                 const copy = document.createElement('span');
                 copy.className = 'art-card-copy';
@@ -17942,148 +17997,76 @@
               updateStatusText();
             }
 
-            function preloadImageForPreview(index, commission) {
-              const img = new Image();
-              img.onload = function() {
-                // Store image dimensions
-                imageDimensions[index] = {
-                  width: this.width,
-                  height: this.height,
-                  aspectRatio: this.width / this.height
-                };
-                // Create preview element with proper dimensions
-                createPreviewElement(index, commission, this.width, this.height);
-              };
-              img.onerror = function() {
-                // If image fails to load, use default dimensions
-                imageDimensions[index] = {
-                  width: 300,
-                  height: 300,
-                  aspectRatio: 1
-                };
-                createPreviewElement(index, commission, 300, 300);
-              };
-              img.src = commission.image;
+            function ensureArtHoverPreview() {
+              if (artHoverPreview) return artHoverPreview;
+              artHoverPreview = document.createElement('aside');
+              artHoverPreview.id = 'art-hover-preview';
+              artHoverPreview.setAttribute('role', 'tooltip');
+              artHoverPreview.setAttribute('aria-hidden', 'true');
+              artHoverPreview.innerHTML = `
+                <div class="art-hover-media">
+                  <img class="art-hover-image" alt="">
+                  <span class="art-hover-filtered" hidden>Filtered</span>
+                </div>
+                <div class="art-hover-copy">
+                  <strong class="art-hover-title"></strong>
+                  <span class="art-hover-meta"><span class="art-hover-artist"></span><span class="art-hover-type"></span></span>
+                </div>`;
+              document.body.appendChild(artHoverPreview);
+              return artHoverPreview;
             }
 
-            function clearAllPreviewElements() {
-              // Remove all existing preview elements
-              Object.keys(previewElements).forEach(key => {
-                const preview = document.getElementById(`preview-${key}`);
-                if (preview) {
-                  preview.remove();
-                }
-              });
-              previewElements = {};
-            }
-
-            function createPreviewElement(index, commission, imgWidth, imgHeight) {
-              const previewContainer = document.createElement('div');
-              previewContainer.id = `preview-${index}`;
-              previewContainer.className = 'image-preview-item';
-
-              // Calculate scaled dimensions (max 300px in either dimension)
-              const maxSize = 300;
-              let scaledWidth, scaledHeight;
-
-              if (imgWidth > imgHeight) {
-                // Landscape
-                scaledWidth = Math.min(imgWidth, maxSize);
-                scaledHeight = (imgHeight / imgWidth) * scaledWidth;
-              } else {
-                // Portrait or square
-                scaledHeight = Math.min(imgHeight, maxSize);
-                scaledWidth = (imgWidth / imgHeight) * scaledHeight;
-              }
-
-              previewContainer.style.cssText = `
-                display: none;
-                position: fixed;
-                z-index: 80;
-                background: #0B0908;
-                border: 2px solid ${commission.artistColor};
-                border-radius: 14px;
-                box-shadow: 0 0 20px rgba(0,0,0,0.8);
-                pointer-events: none;
-                width: ${scaledWidth}px;
-                height: ${scaledHeight}px;
-                overflow: hidden;
-                padding: 0;
-              `;
-
-              const img = document.createElement('img');
-              img.id = `preview-img-${index}`;
-              img.src = commission.image;
-              img.style.cssText = `
-                width: 100%;
-                height: 100%;
-                display: block;
-                object-fit: contain;
-                margin: 0;
-                padding: 0;
-                background: #0B0908;
-              `;
-              applySensitiveFilter(img, commission);
-
-              previewContainer.appendChild(img);
-              document.body.appendChild(previewContainer);
-
-              // Store reference
-              previewElements[index] = {
-                container: previewContainer,
-                width: scaledWidth,
-                height: scaledHeight
-              };
+            function positionArtHoverPreview(element) {
+              if (!artHoverPreview?.classList.contains('is-visible') || !element) return;
+              const widget = document.querySelector('.directory-widget');
+              const chat = document.getElementById('chatWrapper');
+              const cardRect = element.getBoundingClientRect();
+              const widgetRect = widget?.getBoundingClientRect() || { left: 8, right: window.innerWidth - 8, top: 8, bottom: window.innerHeight - 8 };
+              const previewRect = artHoverPreview.getBoundingClientRect();
+              const topBound = Math.max(8, widgetRect.top + 72);
+              const chatTop = chat?.getBoundingClientRect().top || widgetRect.bottom;
+              const bottomBound = Math.min(window.innerHeight - 8, widgetRect.bottom - 8, chatTop - 8);
+              let left = cardRect.right + 9;
+              if (left + previewRect.width > widgetRect.right - 8) left = cardRect.left - previewRect.width - 9;
+              left = Math.max(widgetRect.left + 8, Math.min(left, widgetRect.right - previewRect.width - 8));
+              let top = cardRect.top + (cardRect.height - previewRect.height) / 2;
+              top = Math.max(topBound, Math.min(top, bottomBound - previewRect.height));
+              artHoverPreview.style.left = `${Math.round(left)}px`;
+              artHoverPreview.style.top = `${Math.round(top)}px`;
             }
 
             function showPreviewForItem(index, element) {
               clearTimeout(previewTimer);
-
-              const previewData = previewElements[index];
-              if (!previewData) return;
-
-              previewTimer = setTimeout(() => {
-                previewData.container.style.display = 'block';
-
-                // Position preview to the right of the title, aligned with the item
-                const titleElement = element.querySelector('div[style*="flex-grow:1"]');
-                const titleRect = titleElement.getBoundingClientRect();
-
-                // Calculate position
-                let left = titleRect.right + 10;
-                let top = titleRect.top - (previewData.height / 2) + 15;
-
-                // Ensure preview stays within viewport
-                const viewportWidth = window.innerWidth;
-                const viewportHeight = window.innerHeight;
-
-                // Adjust if preview would go off the right edge
-                if (left + previewData.width > viewportWidth) {
-                  left = viewportWidth - previewData.width - 10;
-                }
-
-                // Adjust if preview would go off the bottom edge
-                if (top + previewData.height > viewportHeight) {
-                  top = viewportHeight - previewData.height - 10;
-                }
-
-                // Adjust if preview would go off the top edge
-                if (top < 10) {
-                  top = 10;
-                }
-
-                previewData.container.style.left = left + 'px';
-                previewData.container.style.top = top + 'px';
-                previewData.container.style.zIndex = '80';
-              }, 200);
+              if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+              const commission = filteredCommissions[index];
+              if (!commission) return;
+              previewTimer = window.setTimeout(() => {
+                const preview = ensureArtHoverPreview();
+                const image = preview.querySelector('.art-hover-image');
+                const filtered = preview.querySelector('.art-hover-filtered');
+                preview.dataset.galleryIndex = String(index);
+                preview.style.setProperty('--artist-color', commission.artistColor || '#C9402E');
+                preview.classList.toggle('is-light', document.querySelector('.directory-widget')?.dataset.theme === 'light');
+                preview.querySelector('.art-hover-title').textContent = commission.title;
+                preview.querySelector('.art-hover-artist').textContent = commission.artist;
+                preview.querySelector('.art-hover-type').textContent = commission.type;
+                image.onload = () => positionArtHoverPreview(element);
+                image.onerror = () => hidePreviewForItem();
+                image.src = commission.image;
+                image.alt = `${commission.title} by ${commission.artist}`;
+                applySensitiveFilter(image, commission);
+                filtered.hidden = !(commission.sensitive && !canShowSensitiveContent());
+                preview.classList.add('is-visible');
+                preview.setAttribute('aria-hidden', 'false');
+                positionArtHoverPreview(element);
+              }, 110);
             }
 
-            function hidePreviewForItem(index) {
+            function hidePreviewForItem() {
               clearTimeout(previewTimer);
-              const previewData = previewElements[index];
-              if (previewData && previewData.container) {
-                previewData.container.style.display = 'none';
-              }
+              if (!artHoverPreview) return;
+              artHoverPreview.classList.remove('is-visible');
+              artHoverPreview.setAttribute('aria-hidden', 'true');
             }
 
             function updateStatusText() {
@@ -18118,16 +18101,33 @@
             }
 
             function setupEventListeners() {
+              typeFilterOptions.setAttribute('role', 'listbox');
+              artistFilterOptions.setAttribute('role', 'listbox');
+              [typeFilterButton, artistFilterButton].forEach(button => {
+                button.setAttribute('role', 'button');
+                button.setAttribute('tabindex', '0');
+                button.setAttribute('aria-haspopup', 'listbox');
+                button.setAttribute('aria-expanded', 'false');
+                button.addEventListener('keydown', (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  button.click();
+                });
+              });
               typeFilterButton.addEventListener('click', (e) => {
                 e.stopPropagation();
                 typeFilterOptions.style.display = typeFilterOptions.style.display === 'block' ? 'none' : 'block';
                 artistFilterOptions.style.display = 'none';
+                typeFilterButton.setAttribute('aria-expanded', String(typeFilterOptions.style.display === 'block'));
+                artistFilterButton.setAttribute('aria-expanded', 'false');
               });
 
               artistFilterButton.addEventListener('click', (e) => {
                 e.stopPropagation();
                 artistFilterOptions.style.display = artistFilterOptions.style.display === 'block' ? 'none' : 'block';
                 typeFilterOptions.style.display = 'none';
+                artistFilterButton.setAttribute('aria-expanded', String(artistFilterOptions.style.display === 'block'));
+                typeFilterButton.setAttribute('aria-expanded', 'false');
               });
 
               document.querySelectorAll('.type-filter-option').forEach(option => {
@@ -18135,7 +18135,13 @@
                   typeFilter = e.target.getAttribute('data-type');
                   typeFilterText.textContent = typeFilter === 'all' ? 'All' : typeFilter;
                   typeFilterOptions.style.display = 'none';
+                  typeFilterButton.setAttribute('aria-expanded', 'false');
                   renderCommissionsList();
+                });
+                option.addEventListener('keydown', (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  option.click();
                 });
               });
 
@@ -18144,13 +18150,21 @@
                   artistFilter = e.target.getAttribute('data-artist');
                   artistFilterText.textContent = artistFilter === 'all' ? 'All' : artistFilter;
                   artistFilterOptions.style.display = 'none';
+                  artistFilterButton.setAttribute('aria-expanded', 'false');
                   renderCommissionsList();
+                });
+                option.addEventListener('keydown', (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  option.click();
                 });
               });
 
               document.addEventListener('click', () => {
                 typeFilterOptions.style.display = 'none';
                 artistFilterOptions.style.display = 'none';
+                typeFilterButton.setAttribute('aria-expanded', 'false');
+                artistFilterButton.setAttribute('aria-expanded', 'false');
               });
 
               typeFilterOptions.addEventListener('click', (e) => e.stopPropagation());
@@ -18164,6 +18178,7 @@
               }
 
               toggleCensorBtn.addEventListener('click', toggleCensorship);
+              document.getElementById('commissions-list')?.addEventListener('scroll', hidePreviewForItem, { passive: true });
             }
 
             function clearFilters() {
@@ -18191,6 +18206,7 @@
 
               if (getAdultBridge().isAdultModeEnabled()) {
                 galleryImage.style.filter = 'none';
+                galleryImage.classList.remove('is-filtered');
                 eyeIcon.textContent = '👁️';
                 censorText.textContent = '18+ Mode On';
                 return;
@@ -18205,77 +18221,75 @@
 
               if (isCensored) {
                 galleryImage.style.filter = 'blur(20px)';
+                galleryImage.classList.add('is-filtered');
                 eyeIcon.textContent = '🕶️';
                 censorText.textContent = 'Show Uncensored';
               } else {
                 galleryImage.style.filter = 'none';
+                galleryImage.classList.remove('is-filtered');
                 eyeIcon.textContent = '🔞';
                 censorText.textContent = 'Show Censored';
               }
             }
 
             function positionMascotGallery() {
+              const widget = document.querySelector('.directory-widget');
               const scroller = document.getElementById('dynamicContent');
-              if (!scroller || galleryModal.style.display !== 'block') return;
-              const chat = document.getElementById('chatWrapper');
-              const status = document.querySelector('.directory-widget > .status-bar');
-              const rect = scroller.getBoundingClientRect();
-              const hostRect = (galleryModal.parentElement || scroller).getBoundingClientRect();
-              const pad = 8;
-              const top = Math.round(rect.top + pad);
-              const chatTop = chat ? chat.getBoundingClientRect().top : window.innerHeight;
-              const statusTop = status ? status.getBoundingClientRect().top : window.innerHeight;
-              const availableBottom = Math.min(rect.bottom, chatTop, statusTop, window.innerHeight) - pad;
-              const availableHeight = Math.max(120, Math.round(availableBottom - top));
-              const width = Math.min(
-                Math.max(280, Math.round(hostRect.width)),
-                Math.max(280, Math.round(rect.width - pad * 2))
-              );
-              const minLeft = Math.round(rect.left + pad);
-              const maxLeft = Math.max(minLeft, Math.round(rect.right - pad - width));
-              const left = Math.max(minLeft, Math.min(Math.round(hostRect.left), maxLeft));
-              galleryModal.style.position = 'fixed';
-              galleryModal.style.top = `${top}px`;
-              galleryModal.style.left = `${left}px`;
-              galleryModal.style.width = `${width}px`;
-              galleryModal.style.maxHeight = `${availableHeight}px`;
-              galleryModal.style.overflowY = 'auto';
-              galleryModal.style.zIndex = '80';
+              if (!galleryModal.open || !widget || !scroller) return;
+              const widgetRect = widget.getBoundingClientRect();
+              const contentRect = scroller.getBoundingClientRect();
+              galleryModal.style.setProperty('--art-viewer-top', `${Math.max(4, Math.round(contentRect.top + 6))}px`);
+              galleryModal.style.setProperty('--art-viewer-right', `${Math.max(4, Math.round(window.innerWidth - widgetRect.right + 8))}px`);
+              galleryModal.style.setProperty('--art-viewer-bottom', `${Math.max(4, Math.round(window.innerHeight - widgetRect.bottom + 8))}px`);
+              galleryModal.style.setProperty('--art-viewer-left', `${Math.max(4, Math.round(widgetRect.left + 8))}px`);
             }
 
             function resetMascotGalleryPosition() {
-              galleryModal.style.position = '';
-              galleryModal.style.top = '';
-              galleryModal.style.left = '';
-              galleryModal.style.width = '';
-              galleryModal.style.maxHeight = '';
-              galleryModal.style.overflowY = '';
-              galleryModal.style.zIndex = '';
+              for (const property of ['--art-viewer-top', '--art-viewer-right', '--art-viewer-bottom', '--art-viewer-left']) {
+                galleryModal.style.removeProperty(property);
+              }
+            }
+
+            function isGalleryViewerOpen() {
+              return galleryModal.open;
             }
 
             function setMascotGalleryMode(open) {
               const filters = document.getElementById('mascot-directory-filters');
               const list = document.getElementById('mascot-directory-list');
               const scroller = document.getElementById('dynamicContent');
+              const widget = document.querySelector('.directory-widget');
               const keepTop = scroller ? scroller.scrollTop : 0;
-              galleryModal.style.display = open ? 'block' : 'none';
               if (open) {
+                hidePreviewForItem();
+                galleryReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                widget?.classList.add('art-viewer-open');
+                galleryModal.setAttribute('aria-hidden', 'false');
+                if (!galleryModal.open) galleryModal.showModal();
                 positionMascotGallery();
               } else {
+                if (galleryModal.open) galleryModal.close();
+                widget?.classList.remove('art-viewer-open');
+                galleryModal.setAttribute('aria-hidden', 'true');
                 resetMascotGalleryPosition();
               }
               if (filters) {
-                filters.style.visibility = open ? 'hidden' : '';
-                filters.style.pointerEvents = open ? 'none' : '';
+                filters.inert = open;
+                filters.setAttribute('aria-hidden', String(open));
               }
               if (list) {
-                list.style.visibility = open ? 'hidden' : '';
-                list.style.pointerEvents = open ? 'none' : '';
+                list.inert = open;
+                list.setAttribute('aria-hidden', String(open));
               }
               statusText.textContent = open ? 'Gallery viewer open' : 'Select artwork to open the full gallery';
               if (scroller) requestAnimationFrame(() => {
                 scroller.scrollTop = keepTop;
-                if (open) positionMascotGallery();
+                if (open) {
+                  positionMascotGallery();
+                  closeGallery.focus({ preventScroll: true });
+                } else if (galleryReturnFocus?.isConnected) {
+                  galleryReturnFocus.focus({ preventScroll: true });
+                }
               });
             }
 
@@ -18288,9 +18302,16 @@
 
             function updateGallery() {
               const commission = filteredCommissions[currentIndex];
+              if (!commission) {
+                setMascotGalleryMode(false);
+                return;
+              }
               const imageUrl = getGalleryImageUrl(commission);
 
+              galleryModal.style.setProperty('--artist-color', commission.artistColor || '#C9402E');
+              galleryImage.classList.add('is-loading');
               galleryImage.src = imageUrl;
+              galleryImage.alt = `${commission.title} by ${commission.artist}`;
               galleryLink.href = imageUrl || '#';
               galleryLink.title = 'Open full-size image';
               galleryArtist.textContent = commission.artist;
@@ -18300,7 +18321,7 @@
               galleryArtist.style.color = commission.artistColor;
               galleryType.textContent = commission.type;
               galleryType.style.backgroundColor = commission.artistColor + '40';
-              galleryType.style.color = '#F4EFEA';
+              galleryType.style.color = commission.artistColor;
               galleryExtra.textContent = commission.extraInfo;
               galleryCounter.textContent = `${currentIndex + 1} of ${filteredCommissions.length} - ${commission.title}`;
 
@@ -18313,15 +18334,17 @@
               galleryImage.style.background = '#0B0908';
 
               if (commission.sensitive) {
-                censorshipToggle.style.display = 'block';
+                censorshipToggle.hidden = false;
                 if (canShowSensitiveContent()) {
                   isCensored = false;
                   galleryImage.style.filter = 'none';
+                  galleryImage.classList.remove('is-filtered');
                   eyeIcon.textContent = '👁️';
                   censorText.textContent = getAdultBridge().isAdultModeEnabled() ? '18+ Mode On' : 'Show Censored';
                 } else {
                   isCensored = true;
                   galleryImage.style.filter = 'blur(20px)';
+                  galleryImage.classList.add('is-filtered');
                   eyeIcon.textContent = '🕶️';
                   censorText.textContent = 'Show Uncensored';
                 }
@@ -18331,27 +18354,23 @@
                 if (commission.contentTags && commission.contentTags.length > 0) {
                   commission.contentTags.forEach(tag => {
                     const tagElement = document.createElement('span');
-                    tagElement.style.cssText = `
-                      background: #4A3A4A;
-                      color: #F4EFEA;
-                      padding: 3px 8px;
-                      font-size: 11px;
-                      border-radius: 12px;
-                      border: 1px solid #5C4A5C;
-                    `;
                     tagElement.textContent = tag;
                     contentTags.appendChild(tagElement);
                   });
                 }
               } else {
-                censorshipToggle.style.display = 'none';
+                censorshipToggle.hidden = true;
+                contentTags.replaceChildren();
                 galleryImage.style.filter = 'none';
+                galleryImage.classList.remove('is-filtered');
               }
 
-              const arrowColor = commission.artistColor + '80';
-              prevArrow.style.backgroundColor = arrowColor;
-              nextArrow.style.backgroundColor = arrowColor;
+              prevArrow.disabled = filteredCommissions.length < 2;
+              nextArrow.disabled = filteredCommissions.length < 2;
             }
+
+            galleryImage.addEventListener('load', () => galleryImage.classList.remove('is-loading'));
+            galleryImage.addEventListener('error', () => galleryImage.classList.remove('is-loading'));
 
             prevArrow.onclick = (e) => {
               e.stopPropagation();
@@ -18403,34 +18422,59 @@
             closeGallery.onclick = () => {
               setMascotGalleryMode(false);
             };
+            galleryModal.addEventListener('cancel', (event) => {
+              event.preventDefault();
+              setMascotGalleryMode(false);
+            });
+            window.closeArtGalleryViewer = () => {
+              hidePreviewForItem();
+              if (isGalleryViewerOpen()) setMascotGalleryMode(false);
+            };
 
             window.refreshFurryCensorship = function() {
               document.querySelectorAll('#commissions-list .art-card-image').forEach(img => {
-                applySensitiveFilter(img, filteredCommissions[Number(img.dataset.galleryIndex)]);
                 const media = img.closest('.art-card-media');
-                const badge = media?.querySelector('.art-card-sensitive');
-                if (badge && canShowSensitiveContent()) badge.remove();
+                syncArtCardCensorship(img, media, filteredCommissions[Number(img.dataset.galleryIndex)]);
               });
-              Object.entries(previewElements).forEach(([index, previewData]) => {
-                const img = document.getElementById(`preview-img-${index}`);
-                applySensitiveFilter(img, filteredCommissions[Number(index)]);
-              });
+              if (artHoverPreview?.classList.contains('is-visible')) {
+                const index = Number(artHoverPreview.dataset.galleryIndex);
+                const commission = filteredCommissions[index];
+                const image = artHoverPreview.querySelector('.art-hover-image');
+                applySensitiveFilter(image, commission);
+                const filtered = artHoverPreview.querySelector('.art-hover-filtered');
+                if (filtered) filtered.hidden = !(commission?.sensitive && !canShowSensitiveContent());
+              }
 
-              if (galleryModal.style.display === 'block') {
+              if (isGalleryViewerOpen()) {
                 updateGallery();
               }
             };
 
             document.addEventListener('keydown', (e) => {
-              if (galleryModal.style.display === 'block') {
+              if (isGalleryViewerOpen()) {
                 if (e.key === 'Escape') {
+                  e.preventDefault();
                   setMascotGalleryMode(false);
                 } else if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
                   currentIndex = (currentIndex - 1 + filteredCommissions.length) % filteredCommissions.length;
                   updateGallery();
                 } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
                   currentIndex = (currentIndex + 1) % filteredCommissions.length;
                   updateGallery();
+                } else if (e.key === 'Tab') {
+                  const focusable = [...galleryModal.querySelectorAll('button:not([disabled]), a[href]')].filter(element => !element.hidden && element.offsetParent !== null);
+                  if (!focusable.length) return;
+                  const first = focusable[0];
+                  const last = focusable[focusable.length - 1];
+                  if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                  } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                  }
                 }
               }
             });
@@ -18440,11 +18484,6 @@
             initGallery();
           </script>
 
-          <style>
-            .image-preview-item {
-              transition: opacity 0.3s ease;
-            }
-          </style>
         </div>
 
         <!-- Profiles Tab -->
@@ -18781,18 +18820,6 @@
 
         <div id="downloadsView" style="display: none;">
           <div class="downloads-shell">
-            <section class="repository-language-card live-mirror-card" aria-labelledby="liveMirrorTitle">
-              <div class="repository-language-head">
-                <strong class="repository-language-title" id="liveMirrorTitle">Live Instances</strong>
-                <span class="repository-language-source">Railway app with public relay layers</span>
-              </div>
-              <div class="live-mirror-grid">
-                <a class="live-mirror-link" href="https://illicit.page/" target="_blank" rel="noopener noreferrer"><span><strong>illicit.page</strong><small>mmm.page custom domain</small></span><b>Live</b></a>
-                <a class="live-mirror-link" href="https://mobs2r.mmm.page/" target="_blank" rel="noopener noreferrer"><span><strong>mobs2r.mmm.page</strong><small>mmm.page project domain</small></span><b>Live</b></a>
-                <a class="live-mirror-link" href="https://mobs2r.neocities.org/" target="_blank" rel="noopener noreferrer"><span><strong>mobs2r.neocities.org</strong><small>Neocities relay</small></span><b>Live</b></a>
-                <a class="live-mirror-link" href="https://illicit.up.railway.app/" target="_blank" rel="noopener noreferrer"><span><strong>illicit.up.railway.app</strong><small>Canonical app and API</small></span><b>Live</b></a>
-              </div>
-            </section>
             <section class="repository-language-card" aria-labelledby="repositoryLanguageTitle">
               <div class="repository-language-head">
                 <strong class="repository-language-title" id="repositoryLanguageTitle">Languages:</strong>
@@ -19559,6 +19586,16 @@
     let browserTitleOffset = 0;
     let browserTitleTimer = null;
 
+    function postOmertaEmbedMessage(message) {
+      if (!window.parent || window.parent === window) return;
+      let targetOrigin = '*';
+      try {
+        const referrerOrigin = new URL(document.referrer).origin;
+        if (referrerOrigin && referrerOrigin !== 'null') targetOrigin = referrerOrigin;
+      } catch (_error) {}
+      window.parent.postMessage(message, targetOrigin);
+    }
+
     function browserTitleUsername() {
       const username = String(currentUser?.username || currentUser?.loginUsername || 'GUEST').trim();
       return (username || 'GUEST').replace(/\s+/g, '_').replace(/\|/g, '_').slice(0, 48);
@@ -19576,6 +19613,7 @@
         ? (browserTitleOffset + 1) % browserTitleCycle.length
         : (browserTitleOffset - 1 + browserTitleCycle.length) % browserTitleCycle.length;
       document.title = browserTitleCycle.slice(browserTitleOffset) + browserTitleCycle.slice(0, browserTitleOffset);
+      postOmertaEmbedMessage({ type: 'omerta:title', title: document.title });
     }
 
     function updateBrowserTitleScroller() {
@@ -19585,6 +19623,7 @@
       browserTitleCycle = nextCycle;
       browserTitleOffset = 0;
       document.title = title;
+      postOmertaEmbedMessage({ type: 'omerta:title', title });
       if (!browserTitleTimer) browserTitleTimer = window.setInterval(renderBrowserTitleFrame, OMERTA_BROWSER_TITLE_TICK_MS);
     }
 
@@ -36176,9 +36215,7 @@
         }
         const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
         if (current !== next) window.history.replaceState({}, document.title, next);
-        if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: 'omerta:route', path: next }, '*');
-        }
+        postOmertaEmbedMessage({ type: 'omerta:route', path: next });
       } catch (e) {}
     }
 
@@ -36332,6 +36369,7 @@
         tabName = 'navigation';
       }
       if (tabName !== 'profiles') closePublicProfile({ updateRoute: false });
+      if (tabName !== 'furry') window.closeArtGalleryViewer?.();
       document.body.classList.toggle('games-view-active', tabName === 'games');
       document.querySelectorAll('.tab').forEach(tab => {
         tab.classList.remove('active');

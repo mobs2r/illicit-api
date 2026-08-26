@@ -800,15 +800,29 @@ const artGalleryMarkup = contentBlock(index, 'class="art-gallery-shell"', 'id="g
 for (const marker of ['class="art-gallery-main"', 'id="artwork-count"', 'id="artist-count"']) {
   if (!artGalleryMarkup.includes(marker)) fail(`Art gallery directory shell is missing: ${marker}`);
 }
-const artGalleryRenderer = contentBlock(index, 'function renderCommissionsList()', 'function preloadImageForPreview', 'art gallery card renderer');
+const artGalleryRenderer = contentBlock(index, 'function renderCommissionsList()', 'function ensureArtHoverPreview()', 'art gallery card renderer');
 for (const marker of ["document.createElement('button')", "media.className = 'art-card-media'", "image.className = 'art-card-image'", "loading = index < 8 ? 'eager' : 'lazy'"]) {
   if (!artGalleryRenderer.includes(marker)) fail(`Art gallery image-card renderer is missing: ${marker}`);
 }
-if (artGalleryRenderer.includes('preloadImageForPreview(')) {
-  fail('Art gallery cards must not eagerly preload every full-size artwork');
-}
-for (const marker of ['function populateGalleryFilterOptions()', 'grid-auto-rows: 136px;', 'Select artwork to open']) {
+for (const marker of [
+  "commissionItem.addEventListener('pointerenter'",
+  'function ensureArtHoverPreview()',
+  'function positionArtHoverPreview(',
+  '<dialog id="gallery-modal"',
+  'galleryModal.showModal()',
+  'if (galleryModal.open) galleryModal.close()',
+  "widget?.classList.add('art-viewer-open')",
+  'window.closeArtGalleryViewer',
+  'z-index: 21000',
+  '#gallery-modal::backdrop',
+  'function populateGalleryFilterOptions()',
+  'grid-auto-rows: 136px;',
+  'Select artwork to open'
+]) {
   if (!index.includes(marker)) fail(`Art gallery usability regression guard is missing: ${marker}`);
+}
+for (const removedMarker of ['function preloadImageForPreview', '.image-preview-item', 'widget.appendChild(galleryModal)']) {
+  if (index.includes(removedMarker)) fail(`Obsolete art gallery preview code returned: ${removedMarker}`);
 }
 
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
@@ -1239,7 +1253,6 @@ for (const marker of ['id="tabDownloads"', 'id="downloadsView"', 'loadIntegratio
 }
 for (const marker of [
   'id="repositoryLanguageTitle">Languages:</strong>',
-  'id="liveMirrorTitle">Live Instances</strong>',
   "{ name: 'PHP', percent: 0.1 }",
   "PHP: '#4F5D95'",
   'download-tab-icon',
@@ -1256,7 +1269,8 @@ for (const removedCopy of [
   'Install Resupply Locker integrations',
   'Each ResupplyLocker package contains one game and one runtime only.',
   'Built across the stack',
-  'GitHub language spread'
+  'GitHub language spread',
+  'Live Instances'
 ]) {
   if (index.includes(removedCopy)) fail(`Removed download-directory copy returned: ${removedCopy}`);
 }
@@ -1423,6 +1437,15 @@ for (const marker of [
   "name: 'strict-game', windowMs: 60 * 1000, max: 60"
 ]) {
   if (!broadRateLimitBlock.includes(marker)) fail(`Usable broad API rate-limit policy is missing: ${marker}`);
+}
+
+const databaseReconnectBlock = sourceBlock('let dbReconnectAttempts = 0', 'const ECONOMY_MIN_AMOUNT');
+for (const marker of ['if (dbReconnectTimer) return', "resumeDatabaseBootstrap('reconnect')", "console.error('Database connection failed:', err.message);", 'scheduleDbReconnect();']) {
+  if (!databaseReconnectBlock.includes(marker)) fail(`Persistent database recovery is missing: ${marker}`);
+}
+const healthRouteBlock = sourceBlock('function applicationHealthSnapshot()', 'function sendWidgetHtml');
+for (const marker of ["app.get('/health'", 'res.status(200).json(health.payload)', "app.get('/ready'", 'health.applicationReady ? 200 : 503']) {
+  if (!healthRouteBlock.includes(marker)) fail(`Railway liveness/readiness split is missing: ${marker}`);
 }
 
 const directoryDependenciesBlock = contentBlock(
