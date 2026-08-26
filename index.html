@@ -15657,23 +15657,68 @@
 
     /* Final cross-section polish: keep the public shell compact and make every
        interactive surface honor the active theme. */
-    #navigationView .section:not(:first-child),
-    #navigationView .section:first-child .section-item:not(:first-child),
-    #navigationView .section:first-child .item-hover-url {
+    #navigationView .item-hover-url {
       display: none !important;
     }
 
-    #navigationView .section:first-child {
-      margin: 0;
+    #navigationView .section {
+      border-radius: 8px;
+      margin: 10px;
+      width: calc(100% - 20px);
     }
 
-    #navigationView .section:first-child .section-header {
+    #navigationView .section-header {
       display: none;
     }
 
-    #navigationView .section:first-child .section-item {
-      border-radius: 8px;
-      margin: 10px;
+    #navigationView .section > div:last-child {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #navigationView #expandedDependencyList {
+      display: contents;
+    }
+
+    #navigationView .section-item {
+      border-radius: 0;
+      margin: 0;
+    }
+
+    #navigationView .item-content {
+      min-height: 34px;
+      padding: 6px 8px;
+    }
+
+    #navigationView .item-left {
+      gap: 6px;
+    }
+
+    #navigationView .item-name {
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    #navigationView .item-status {
+      font-size: 9px;
+      padding: 3px 7px;
+    }
+
+    #navigationView .item-favicon {
+      height: 14px;
+      width: 14px;
+    }
+
+    @media (max-width: 720px) {
+      #navigationView .section > div:last-child {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 480px) {
+      #navigationView .section > div:last-child {
+        grid-template-columns: 1fr;
+      }
     }
 
     .inventory-preview-disclaimer {
@@ -16233,7 +16278,7 @@
             <div>
               <a href="https://illicit.page/" class="section-item" target="_blank">
                 <div class="item-content">
-                  <div class="item-left"><span class="item-name">Home</span></div>
+                  <div class="item-left"><span class="item-name">illicit.page</span></div>
                   <span class="item-status">Active</span>
                 </div>
                 <div class="item-hover-url">https://illicit.page/</div>
