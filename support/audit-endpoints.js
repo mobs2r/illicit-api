@@ -847,7 +847,10 @@ for (const marker of [
   '#navigationView .section > div:last-child',
   '#navigationView #expandedDependencyList',
   'repeat(auto-fit, minmax(250px, 1fr))',
-  '#navigationView .section:nth-child(-n + 2) > div:last-child'
+  '#navigationView .section:nth-child(-n + 2) > div:last-child',
+  '.navigation-dependency-grid',
+  'NAVIGATION_DEPENDENCY_GROUPS',
+  'organizeNavigationDependencies(container)'
 ]) {
   if (!index.includes(marker)) fail(`Full compact navigation directory is missing: ${marker}`);
 }
@@ -858,6 +861,30 @@ for (const marker of ['width: 100%;', 'max-width: none;', 'height: 100%;', 'max-
 }
 for (const obsoleteLimit of ['width: min(900px, 100%);', 'width: min(900px, calc(100vw - 20px))']) {
   if (index.includes(obsoleteLimit)) fail(`Obsolete fixed shell limit returned: ${obsoleteLimit}`);
+}
+for (const marker of ['--embed-shell-pad:', 'max(var(--embed-shell-pad), env(safe-area-inset-left))']) {
+  if (!index.includes(marker)) fail(`Embedded shell breathing room is missing: ${marker}`);
+}
+
+for (const marker of [
+  'ROULETTE_LOGICAL_WIDTH',
+  'ROULETTE_LOGICAL_HEIGHT',
+  'function prepareRouletteCanvas(canvas)',
+  'window.devicePixelRatio',
+  'ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0)'
+]) {
+  if (!index.includes(marker)) fail(`High-density Roulette canvas support is missing: ${marker}`);
+}
+
+const typingLoadoutBlock = contentBlock(index, 'function applyTypingRunnerLoadout()', 'function renderTypingRaceSession(', 'typing cosmetic loadout');
+for (const marker of [
+  "shell.style.removeProperty('background')",
+  'prompt.style.background = typingFeltBackground(getEquippedFeltId())'
+]) {
+  if (!typingLoadoutBlock.includes(marker)) fail(`Typing felt containment is missing: ${marker}`);
+}
+if (typingLoadoutBlock.includes('shell.style.background = typingFeltBackground')) {
+  fail('Typing felt must remain inside the typing prompt instead of covering the Arcade shell');
 }
 
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
@@ -1099,6 +1126,13 @@ for (const marker of [
   '.omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser'
 ]) {
   if (!assistantDockCss.includes(marker)) fail(`Alyx dock layering or hover behavior is missing: ${marker}`);
+}
+for (const marker of [
+  '.directory-widget .omerta-assistant.open .assistant-bubble-btn',
+  'display: inline-flex;',
+  "if (els.root.classList.contains('open')) return false;"
+]) {
+  if (!index.includes(marker)) fail(`Alyx embedded-guide repair is missing: ${marker}`);
 }
 const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'age assurance modal CSS');
 if (!ageModalCss.includes('z-index: 32000;')) {
