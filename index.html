@@ -12579,15 +12579,17 @@
 
     }
 
-    /* Classic compact shell recovery.
-       The pre-July layout was intentionally a small desktop widget, not a
-       full-size dashboard. New application features stay intact inside it. */
+    /* Responsive application shell. The old 900 x 700 ceiling existed for the
+       original mmm.page block; modern embeds provide their own viewport, so the
+       app can use the full available canvas without changing its compact UI. */
     .directory-widget {
-      width: min(900px, 100%);
-      max-width: 900px;
-      height: min(700px, 100%);
+      box-sizing: border-box;
+      width: 100%;
+      max-width: none;
+      height: 100%;
       min-height: 0;
-      max-height: 700px !important;
+      max-height: none !important;
+      border-radius: clamp(12px, 1.2vw, 20px) clamp(12px, 1.2vw, 20px) 12px 12px;
     }
 
     /* Every destination is icon-only; the active name lives in the title bar. */
@@ -12600,9 +12602,8 @@
       padding-inline: 8px;
     }
 
-    /* Compact shell polish.
-       Keep the historical 900 x 700 character while giving the chrome one
-       predictable type scale, enough room for every control, and calmer
+    /* Compact-control polish. The application canvas can expand while the
+       chrome keeps one predictable type scale, efficient controls, and calm
        content spacing. */
     .directory-widget {
       --compact-type-xs: 9px;
@@ -12907,18 +12908,19 @@
       }
     }
 
-    /* mmm.page and ?embed=mmm previously forced the widget to fill the whole
-       iframe. On desktop, recover the historical 900 x 700 centered window. */
+    /* Embedded copies fill the dimensions selected by the host. This keeps the
+       same responsive app in mmm.page and every third-party iframe instead of
+       maintaining a separate 900 x 700 layout. */
     @media (min-width: 701px) {
       .page-view .directory-widget,
       html.omerta-embed-mode .directory-widget {
-        width: min(900px, calc(100vw - 20px)) !important;
-        max-width: 900px !important;
-        height: min(700px, calc(100dvh - 20px)) !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: 100% !important;
         min-height: 0 !important;
-        max-height: 700px !important;
+        max-height: none !important;
         border-left: 1px solid #8B0000;
-        border-radius: 25px 25px 15px 15px;
+        border-radius: clamp(12px, 1.2vw, 20px) clamp(12px, 1.2vw, 20px) 12px 12px;
         border-right: 1px solid #8B0000;
       }
     }
@@ -15041,7 +15043,8 @@
         border-radius: 14px 14px 9px 9px;
         height: calc(100dvh - 8px) !important;
         max-height: calc(100dvh - 8px) !important;
-        width: min(900px, calc(100vw - 8px)) !important;
+        width: calc(100vw - 8px) !important;
+        max-width: none !important;
       }
 
       .directory-widget .win-titlebar {
@@ -15655,16 +15658,21 @@
       }
     }
 
-    /* Final cross-section polish: keep the public shell compact and make every
-       interactive surface honor the active theme. */
+    /* Navigation remains dense inside the responsive shell: short directories
+       use five balanced columns while the dependency list chooses columns from
+       the actual available width. */
     #navigationView .item-hover-url {
       display: none !important;
     }
 
     #navigationView .section {
       border-radius: 8px;
-      margin: 10px;
-      width: calc(100% - 20px);
+      margin: 0 0 10px;
+      width: 100%;
+    }
+
+    #navigationView .section:last-child {
+      margin-bottom: 0;
     }
 
     #navigationView .section-header {
@@ -15673,7 +15681,8 @@
 
     #navigationView .section > div:last-child {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
     #navigationView #expandedDependencyList {
@@ -15707,6 +15716,12 @@
     #navigationView .item-favicon {
       height: 14px;
       width: 14px;
+    }
+
+    @media (min-width: 821px) {
+      #navigationView .section:nth-child(-n + 2) > div:last-child {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
     }
 
     @media (max-width: 720px) {

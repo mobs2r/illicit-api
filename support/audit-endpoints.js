@@ -841,8 +841,23 @@ if (index.includes('#navigationView .section:first-child .section-item:not(:firs
 if (index.includes('#navigationView .section:not(:first-child)')) {
   fail('Navigation directory groups must not be hidden');
 }
-for (const marker of ['https://treason.eu/', 'https://guns.lol/', '#navigationView .section > div:last-child', '#navigationView #expandedDependencyList']) {
+for (const marker of [
+  'https://treason.eu/',
+  'https://guns.lol/',
+  '#navigationView .section > div:last-child',
+  '#navigationView #expandedDependencyList',
+  'repeat(auto-fit, minmax(250px, 1fr))',
+  '#navigationView .section:nth-child(-n + 2) > div:last-child'
+]) {
   if (!index.includes(marker)) fail(`Full compact navigation directory is missing: ${marker}`);
+}
+
+const responsiveShell = contentBlock(index, '/* Responsive application shell.', '/* Every destination is icon-only;', 'responsive application shell');
+for (const marker of ['width: 100%;', 'max-width: none;', 'height: 100%;', 'max-height: none !important;']) {
+  if (!responsiveShell.includes(marker)) fail(`Responsive application shell is missing: ${marker}`);
+}
+for (const obsoleteLimit of ['width: min(900px, 100%);', 'width: min(900px, calc(100vw - 20px))']) {
+  if (index.includes(obsoleteLimit)) fail(`Obsolete fixed shell limit returned: ${obsoleteLimit}`);
 }
 
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
