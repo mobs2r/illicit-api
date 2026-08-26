@@ -844,15 +844,31 @@ if (index.includes('#navigationView .section:not(:first-child)')) {
 for (const marker of [
   'https://treason.eu/',
   'https://guns.lol/',
+  'https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64',
   '#navigationView .section > div:last-child',
   '#navigationView #expandedDependencyList',
   'repeat(auto-fit, minmax(250px, 1fr))',
   '#navigationView .section:nth-child(-n + 2) > div:last-child',
   '.navigation-dependency-grid',
   'NAVIGATION_DEPENDENCY_GROUPS',
-  'organizeNavigationDependencies(container)'
+  'organizeNavigationDependencies(container)',
+  'NAVIGATION_AUTH_HOSTS',
+  'NAVIGATION_EXTERNAL_HOSTS',
+  'function refreshNavigationStatuses()',
+  'loadNavigationIntegrationStatus',
+  'data-directory-category=',
+  '<span class="item-status disabled">Disabled</span>'
 ]) {
   if (!index.includes(marker)) fail(`Full compact navigation directory is missing: ${marker}`);
+}
+const staticNavigationPills = [...navigationDirectory.matchAll(/class="item-status(?: [^"]*)?">([^<]+)<\/span>/g)]
+  .map(match => match[1].trim());
+const unexpectedNavigationPills = staticNavigationPills.filter(label => !['Active', 'Disabled', 'Former'].includes(label));
+if (unexpectedNavigationPills.length) {
+  fail(`Navigation status pills must only use Active, Disabled, or Former: ${[...new Set(unexpectedNavigationPills)].join(', ')}`);
+}
+if (index.includes('</div><span class="item-status">${escapeHtml(dependency.status)}</span></div>')) {
+  fail('Navigation dependency categories must not render inside status pills');
 }
 
 const responsiveShell = contentBlock(index, '/* Responsive application shell.', '/* Every destination is icon-only;', 'responsive application shell');

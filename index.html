@@ -15813,6 +15813,12 @@
       color: #77706C;
     }
 
+    #navigationView .item-status.disabled {
+      background: #1B160C;
+      border-color: #66521E;
+      color: #D8B85E;
+    }
+
     #navigationView .item-favicon {
       height: 14px;
       width: 14px;
@@ -15856,6 +15862,12 @@
       background: #F6F0ED;
       border-color: #C9AAA3;
       color: #6B3A33;
+    }
+
+    body.omerta-light-mode #navigationView .item-status.disabled {
+      background: #FFF8DF;
+      border-color: #C8A84B;
+      color: #725A11;
     }
 
     .inventory-preview-disclaimer {
@@ -16466,7 +16478,7 @@
               <a href="https://snksrv.com/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
-                    <img class="item-favicon" src="https://snksrv.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">snksrv.com</span>
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SN</span><span class="item-name">snksrv.com</span>
                   </div>
                   <span class="item-status">Active</span>
                 </div>
@@ -19756,6 +19768,7 @@
       },
       recovery: { recoveryKeys: true, emailEnabled: false, smsEnabled: false, authenticatorApps: true }
     };
+    let navigationIntegrationCatalog = new Map();
     const OMERTA_PHP_TITLE_CONFIG = window.OMERTA_PHP_TITLE_CONFIG && typeof window.OMERTA_PHP_TITLE_CONFIG === 'object'
       ? window.OMERTA_PHP_TITLE_CONFIG
       : {};
@@ -21077,6 +21090,7 @@
         const data = await res.json();
         if (data?.providers) {
           authConfig = data;
+          refreshNavigationStatuses();
           updateBrowserTitleScroller();
           updateSteamUI();
         }
@@ -21317,21 +21331,144 @@
       'Web Services'
     ]);
 
+    const NAVIGATION_AUTH_HOSTS = Object.freeze({
+      'steampowered.com': ['steam'],
+      'chaster.app': ['chaster'],
+      'api.chaster.app': ['chaster'],
+      'discord.com': ['discord'],
+      'google.com': ['google'],
+      'reddit.com': ['reddit'],
+      'xbox.com': ['xbox'],
+      'epicgames.com': ['epic'],
+      'playstation.com': ['psn'],
+      'twitch.tv': ['twitch'],
+      'kick.com': ['kick'],
+      'roblox.com': ['roblox'],
+      'facebook.com': ['facebook'],
+      'gog.com': ['gog'],
+      'x.com': ['x'],
+      'battle.net': ['battlenet'],
+      'osu.ppy.sh': ['osu'],
+      'strava.com': ['strava'],
+      'bitbucket.org': ['bitbucket'],
+      'patreon.com': ['patreon'],
+      'tiktok.com': ['tiktok'],
+      'riotgames.com': ['riot'],
+      'gitlab.com': ['gitlab'],
+      'digitalocean.com': ['digitalocean'],
+      'heroku.com': ['heroku'],
+      'linkedin.com': ['linkedin'],
+      'microsoft.com': ['entra'],
+      'slack.com': ['slack'],
+      'atlassian.com': ['atlassian'],
+      'stripe.com': ['stripe'],
+      'paypal.com': ['paypal'],
+      'coinbase.com': ['coinbase'],
+      'pinterest.com': ['pinterest'],
+      'line.me': ['line'],
+      'apple.com': ['apple'],
+      'music.apple.com': ['apple'],
+      'bungie.net': ['bungie'],
+      'eveonline.com': ['eve'],
+      'huggingface.co': ['huggingface'],
+      'netlify.com': ['netlify'],
+      'linear.app': ['linear'],
+      '42.fr': ['school42'],
+      'naver.com': ['naver'],
+      'kakaocorp.com': ['kakao'],
+      'salesforce.com': ['salesforce'],
+      'notion.com': ['notion'],
+      'box.com': ['box'],
+      'dropbox.com': ['dropbox'],
+      'etsy.com': ['etsy'],
+      'github.com': ['github'],
+      'spotify.com': ['spotify'],
+      'soundcloud.com': ['soundcloud'],
+      'music.yandex.com': ['yandex']
+    });
+
+    const NAVIGATION_EXTERNAL_HOSTS = Object.freeze({
+      'monkeytype.com': ['monkeytype'],
+      'last.fm': ['lastfm'],
+      'listenbrainz.org': ['listenbrainz'],
+      'radio-browser.info': ['radiobrowser'],
+      'youtube.com': ['youtube'],
+      'battle.net': ['battlenet'],
+      'riotgames.com': ['riot'],
+      'playstation.com': ['playstation'],
+      'osu.ppy.sh': ['osu'],
+      'strava.com': ['strava'],
+      'gitlab.com': ['gitlab'],
+      'bitbucket.org': ['bitbucket'],
+      'tiktok.com': ['tiktok'],
+      'patreon.com': ['patreon'],
+      'e621.net': ['e621'],
+      'lovense.com': ['lovense'],
+      'pishock.com': ['pishock']
+    });
+
+    function navigationRowHostname(row) {
+      try { return new URL(row?.href || '').hostname.replace(/^www\./, '').toLowerCase(); }
+      catch (e) { return ''; }
+    }
+
+    function navigationRowStatus(row) {
+      const pill = row?.querySelector('.item-status');
+      if (!pill) return 'Disabled';
+      if (row.dataset.directoryFormer === '1' || pill.classList.contains('inactive') || pill.textContent.trim() === 'Former') {
+        row.dataset.directoryFormer = '1';
+        return 'Former';
+      }
+      const hostname = navigationRowHostname(row);
+      if (hostname === 'resend.com') return authConfig.recovery?.emailEnabled === true ? 'Active' : 'Disabled';
+      if (hostname === 'twilio.com') return authConfig.recovery?.smsEnabled === true ? 'Active' : 'Disabled';
+      const authProviders = NAVIGATION_AUTH_HOSTS[hostname] || [];
+      const externalProviders = NAVIGATION_EXTERNAL_HOSTS[hostname] || [];
+      if (!authProviders.length && !externalProviders.length) return 'Active';
+      const authReady = authProviders.some(provider => authConfig.providers?.[provider]?.enabled === true);
+      const integrationReady = externalProviders.some(provider => navigationIntegrationCatalog.get(provider) === true);
+      return authReady || integrationReady ? 'Active' : 'Disabled';
+    }
+
+    function refreshNavigationStatuses() {
+      document.querySelectorAll('#navigationView a.section-item').forEach(row => {
+        const pill = row.querySelector('.item-status');
+        if (!pill) return;
+        const status = navigationRowStatus(row);
+        pill.textContent = status;
+        pill.classList.toggle('inactive', status === 'Former');
+        pill.classList.toggle('disabled', status === 'Disabled');
+        pill.title = status === 'Disabled' ? 'Integration credentials are not configured' : '';
+      });
+    }
+
+    async function loadNavigationIntegrationStatus() {
+      try {
+        const response = await fetch(`${API_BASE}/api/integrations/catalog`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Integration catalog returned ${response.status}`);
+        const data = await response.json();
+        navigationIntegrationCatalog = new Map((Array.isArray(data?.providers) ? data.providers : [])
+          .map(provider => [provider.id, provider.app?.configured === true]));
+      } catch (error) {
+        console.warn('Could not load integration availability:', error);
+      }
+      refreshNavigationStatuses();
+    }
+
     function navigationDependencyGroup(row) {
-      const status = String(row?.querySelector('.item-status')?.textContent || '').trim().toLowerCase();
-      let hostname = '';
-      try { hostname = new URL(row?.href || '').hostname.replace(/^www\./, ''); } catch (e) {}
-      if (/music|media|metadata|radio/.test(status)) return 'Music & Media';
-      if (/game|studio|sar stats|typing api/.test(status)
+      const category = String(row?.dataset.directoryCategory || '').trim().toLowerCase();
+      const hostname = navigationRowHostname(row);
+      if (/music|media|metadata|radio/.test(category)) return 'Music & Media';
+      if (/game|studio|sar stats|typing api/.test(category)
         || /^(animalroyale\.com|pixilestudios\.com|royale\.pet|monkeytype\.com|valvesoftware\.com|facepunch\.com|rockstargames\.com|theindiestone\.com|steampowered\.com|xbox\.com|epicgames\.com|playstation\.com)$/.test(hostname)) {
         return 'Games & Studios';
       }
-      if (/finance|commerce/.test(status)) return 'Commerce & Finance';
-      if (/oauth|workspace|creator|activity/.test(status)
+      if (/finance|commerce/.test(category)) return 'Commerce & Finance';
+      if (/oauth|workspace|creator|activity/.test(category)
         || /^(discord\.com|google\.com|reddit\.com|chaster\.app|api\.chaster\.app|e621\.net|lovense\.com|pishock\.com)$/.test(hostname)) {
         return 'Community & Accounts';
       }
-      if (/runtime|package|security|developer|cloud|storage|email|sms/.test(status)
+      if (/runtime|package|security|developer|cloud|storage|email|sms/.test(category)
         || /^(github\.com|mmm\.page|railway\.com|supabase\.com|cdnjs\.cloudflare\.com)$/.test(hostname)) {
         return 'Development & Infrastructure';
       }
@@ -21377,10 +21514,10 @@
       }).map(dependency => {
         let domain = '';
         try { domain = new URL(dependency.url).hostname; } catch (e) {}
-        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
+        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener" data-directory-category="${escapeHtml(dependency.status)}">
           <div class="item-content"><div class="item-left">
             <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(dependency.url)}</span>
-          </div><span class="item-status">${escapeHtml(dependency.status)}</span></div>
+          </div><span class="item-status disabled">Disabled</span></div>
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
       }).join('');
@@ -21393,6 +21530,7 @@
       document.querySelectorAll('[data-adult-dependency]').forEach(row => {
         row.hidden = !showAdult;
       });
+      refreshNavigationStatuses();
     }
 
     function saveSettingsToLocal() {
@@ -39028,6 +39166,7 @@
 
       safeStartupStep('auth callback', handleSteamCallback);
       safeStartupStep('auth config', loadAuthConfig);
+      safeStartupStep('integration status', loadNavigationIntegrationStatus);
       safeStartupStep('password recovery link', () => {
         if (passwordResetTokenFromUrl()) setTimeout(() => openAccountSettings(), 350);
       });
