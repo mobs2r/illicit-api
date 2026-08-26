@@ -11257,10 +11257,10 @@
       height: 100dvh !important;
       min-height: 100dvh !important;
       padding:
-        max(4px, env(safe-area-inset-top))
-        max(4px, env(safe-area-inset-right))
-        max(4px, env(safe-area-inset-bottom))
-        max(4px, env(safe-area-inset-left));
+        max(8px, env(safe-area-inset-top))
+        max(8px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom))
+        max(8px, env(safe-area-inset-left));
     }
 
     .page-view .directory-widget,
@@ -11281,19 +11281,25 @@
     }
 
     html.omerta-embed-mode .omerta-page-shell {
+      --embed-shell-pad: clamp(6px, 1vmin, 12px);
+      box-sizing: border-box;
       width: 100vw;
       min-width: 0;
       max-width: 100vw;
       height: 100vh;
       height: 100dvh;
       min-height: 100dvh;
-      padding: 0;
+      padding:
+        max(var(--embed-shell-pad), env(safe-area-inset-top))
+        max(var(--embed-shell-pad), env(safe-area-inset-right))
+        max(var(--embed-shell-pad), env(safe-area-inset-bottom))
+        max(var(--embed-shell-pad), env(safe-area-inset-left));
     }
 
     html.omerta-embed-mode .directory-widget {
-      border-left: 0;
-      border-radius: 0;
-      border-right: 0;
+      border-left: 1px solid #7A2318;
+      border-radius: clamp(12px, 1.2vw, 20px) clamp(12px, 1.2vw, 20px) 12px 12px;
+      border-right: 1px solid #7A2318;
     }
 
     /* Retired dashboard experiment. Kept inert for easy comparison while the
@@ -12928,7 +12934,11 @@
     /* The PNGtuber must keep a measurable toggle while its panel is open.
        Hiding it produced a zero-size rectangle and the dock guard immediately
        closed the guide as cramped. Restore its original interaction state. */
-    .omerta-assistant.open .assistant-bubble-btn {
+    .directory-widget .omerta-assistant.open {
+      z-index: 200;
+    }
+
+    .directory-widget .omerta-assistant.open .assistant-bubble-btn {
       display: inline-flex;
     }
 
@@ -14467,6 +14477,10 @@
       padding: 9px 11px;
     }
 
+    #typingPanel .typing-prompt.is-idle {
+      color: #D2C4C4;
+    }
+
     #typingPanel.focus-mode .typing-prompt,
     #typingPanel.has-race-lobby .typing-prompt { height: 100%; max-height: none; min-height: 80px; }
 
@@ -15589,6 +15603,7 @@
         gap: 4px;
         height: 100%;
         max-height: 100%;
+        min-height: 0;
         overflow: hidden;
         padding: 5px 4px;
       }
@@ -15607,7 +15622,7 @@
 
       html:not(.is-mobile-device) #poolPanel .pool-table {
         margin: 0 auto;
-        width: min(100%, max(380px, calc((100dvh - 330px) * 2)));
+        width: min(100%, max(180px, calc((100dvh - 330px) * 2)));
       }
 
       html:not(.is-mobile-device) #poolPanel .pool-controls {
@@ -15658,16 +15673,53 @@
       }
     }
 
-    /* Navigation remains dense inside the responsive shell: short directories
-       use five balanced columns while the dependency list chooses columns from
-       the actual available width. */
+    /* Large desktop canvases scale the shared Arcade footprint while each
+       bitmap canvas keeps a high-density backing store in JavaScript. */
+    #gamesView canvas {
+      image-rendering: auto;
+    }
+
+    @media (min-width: 1200px) and (min-height: 680px) {
+      .directory-widget {
+        --arcade-stage-height: min(630px, calc(100dvh - 240px));
+        --arcade-stage-width: min(1120px, calc(100vw - 72px));
+      }
+
+      #pachinkoPanel .pachinko-layout,
+      #crashPanel .crash-layout {
+        grid-template-columns: minmax(0, 2fr) minmax(280px, .82fr);
+        max-width: none;
+      }
+
+      #pachinkoPanel .pachinko-stage,
+      #crashPanel .crash-stage {
+        max-width: none;
+        width: 100%;
+      }
+
+      #poolPanel .pool-playfield,
+      #poolPanel .pool-controls {
+        max-width: calc(var(--arcade-stage-width) + 170px);
+      }
+
+      #roulettePanel > :is(.game-controls, .roulette-table, .pool-status, .roulette-bet-terminal, .roulette-felt-mark) {
+        width: min(100%, 980px);
+      }
+    }
+
+    /* Navigation is a calm directory instead of one uninterrupted red table.
+       Lightweight labels preserve organization without restoring title bars. */
     #navigationView .item-hover-url {
       display: none !important;
     }
 
     #navigationView .section {
-      border-radius: 8px;
-      margin: 0 0 10px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      margin: 0 0 14px;
+      overflow: visible;
       width: 100%;
     }
 
@@ -15676,22 +15728,60 @@
     }
 
     #navigationView .section-header {
-      display: none;
+      background: transparent;
+      border: 0;
+      display: flex;
+      min-height: 0;
+      padding: 0 2px 6px;
+    }
+
+    #navigationView .section-title,
+    #navigationView .navigation-dependency-title {
+      color: #BDAEAA;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      line-height: 1.3;
+      text-transform: uppercase;
     }
 
     #navigationView .section > div:last-child {
       display: grid;
-      gap: 1px;
+      gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
+    #navigationView .section:last-child > div:last-child {
+      display: block;
+    }
+
     #navigationView #expandedDependencyList {
-      display: contents;
+      display: grid;
+      gap: 11px;
+    }
+
+    #navigationView .navigation-dependency-group {
+      display: grid;
+      gap: 6px;
+    }
+
+    #navigationView .navigation-dependency-grid {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
     #navigationView .section-item {
-      border-radius: 0;
+      background: #171412;
+      border: 1px solid #302725;
+      border-radius: 7px;
       margin: 0;
+      overflow: hidden;
+    }
+
+    #navigationView .section-item:hover {
+      background: #211817;
+      border-color: #6A2C27;
     }
 
     #navigationView .item-content {
@@ -15704,13 +15794,23 @@
     }
 
     #navigationView .item-name {
+      color: #E6DAD4;
       font-size: 11px;
       line-height: 1.2;
     }
 
     #navigationView .item-status {
+      background: #100E0D;
+      border-color: #4B3430;
+      color: #C6AAA4;
       font-size: 9px;
       padding: 3px 7px;
+    }
+
+    #navigationView .item-status.inactive {
+      background: #151312;
+      border-color: #302B29;
+      color: #77706C;
     }
 
     #navigationView .item-favicon {
@@ -15725,15 +15825,37 @@
     }
 
     @media (max-width: 720px) {
-      #navigationView .section > div:last-child {
+      #navigationView .section:not(:last-child) > div:last-child,
+      #navigationView .navigation-dependency-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 480px) {
-      #navigationView .section > div:last-child {
+      #navigationView .section:not(:last-child) > div:last-child,
+      #navigationView .navigation-dependency-grid {
         grid-template-columns: 1fr;
       }
+    }
+
+    body.omerta-light-mode #navigationView .section-item {
+      background: #FFF;
+      border-color: #D8C9C4;
+    }
+
+    body.omerta-light-mode #navigationView .section-item:hover {
+      background: #F7EFEA;
+      border-color: #A95A4D;
+    }
+
+    body.omerta-light-mode #navigationView :is(.item-name, .section-title, .navigation-dependency-title) {
+      color: #4C2924;
+    }
+
+    body.omerta-light-mode #navigationView .item-status {
+      background: #F6F0ED;
+      border-color: #C9AAA3;
+      color: #6B3A33;
     }
 
     .inventory-preview-disclaimer {
@@ -16289,7 +16411,7 @@
         <!-- Navigation View -->
         <div id="navigationView">
           <div class="section">
-            <div class="section-header"><span class="section-title">🌐 Home</span></div>
+            <div class="section-header"><span class="section-title">Network</span></div>
             <div>
               <a href="https://illicit.page/" class="section-item" target="_blank">
                 <div class="item-content">
@@ -16330,7 +16452,7 @@
           </div>
 
           <div class="section">
-            <div class="section-header"><span class="section-title">🤝 Partners</span></div>
+            <div class="section-header"><span class="section-title">Partners</span></div>
             <div>
               <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -16417,7 +16539,7 @@
           </div>
 
           <div class="section">
-            <div class="section-header"><span class="section-title">⚙️ Dependencies</span></div>
+            <div class="section-header"><span class="section-title">Services &amp; Integrations</span></div>
             <div>
               <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
@@ -20216,6 +20338,7 @@
       const widget = document.querySelector('.directory-widget');
       if (!els.root || !els.toggle || !widget || !isMascotGuideEnabled()) return false;
       if (document.documentElement.classList.contains('chat-popout-mode')) return false;
+      if (els.root.classList.contains('open')) return false;
       const avatarRect = els.toggle.getBoundingClientRect();
       const widgetRect = widget.getBoundingClientRect();
       return avatarRect.top < widgetRect.top + 8;
@@ -21185,6 +21308,62 @@
       { url: 'https://www.etsy.com/', status: 'Commerce API' }
     ]);
 
+    const NAVIGATION_DEPENDENCY_GROUPS = Object.freeze([
+      'Games & Studios',
+      'Music & Media',
+      'Community & Accounts',
+      'Development & Infrastructure',
+      'Commerce & Finance',
+      'Web Services'
+    ]);
+
+    function navigationDependencyGroup(row) {
+      const status = String(row?.querySelector('.item-status')?.textContent || '').trim().toLowerCase();
+      let hostname = '';
+      try { hostname = new URL(row?.href || '').hostname.replace(/^www\./, ''); } catch (e) {}
+      if (/music|media|metadata|radio/.test(status)) return 'Music & Media';
+      if (/game|studio|sar stats|typing api/.test(status)
+        || /^(animalroyale\.com|pixilestudios\.com|royale\.pet|monkeytype\.com|valvesoftware\.com|facepunch\.com|rockstargames\.com|theindiestone\.com|steampowered\.com|xbox\.com|epicgames\.com|playstation\.com)$/.test(hostname)) {
+        return 'Games & Studios';
+      }
+      if (/finance|commerce/.test(status)) return 'Commerce & Finance';
+      if (/oauth|workspace|creator|activity/.test(status)
+        || /^(discord\.com|google\.com|reddit\.com|chaster\.app|api\.chaster\.app|e621\.net|lovense\.com|pishock\.com)$/.test(hostname)) {
+        return 'Community & Accounts';
+      }
+      if (/runtime|package|security|developer|cloud|storage|email|sms/.test(status)
+        || /^(github\.com|mmm\.page|railway\.com|supabase\.com|cdnjs\.cloudflare\.com)$/.test(hostname)) {
+        return 'Development & Infrastructure';
+      }
+      return 'Web Services';
+    }
+
+    function organizeNavigationDependencies(container) {
+      const parent = container?.parentElement;
+      if (!parent) return;
+      const rows = [
+        ...parent.querySelectorAll(':scope > a.section-item'),
+        ...container.querySelectorAll(':scope > a.section-item')
+      ].sort((a, b) => String(a.querySelector('.item-name')?.textContent || a.href)
+        .localeCompare(String(b.querySelector('.item-name')?.textContent || b.href), undefined, { sensitivity: 'base' }));
+      const grouped = new Map(NAVIGATION_DEPENDENCY_GROUPS.map(group => [group, []]));
+      rows.forEach(row => grouped.get(navigationDependencyGroup(row))?.push(row));
+      container.replaceChildren();
+      grouped.forEach((items, group) => {
+        if (!items.length) return;
+        const section = document.createElement('section');
+        section.className = 'navigation-dependency-group';
+        const title = document.createElement('h3');
+        title.className = 'navigation-dependency-title';
+        title.textContent = group;
+        const grid = document.createElement('div');
+        grid.className = 'navigation-dependency-grid';
+        items.forEach(item => grid.appendChild(item));
+        section.append(title, grid);
+        container.appendChild(section);
+      });
+    }
+
     function renderExpandedDependencies() {
       const container = document.getElementById('expandedDependencyList');
       if (!container || container.dataset.rendered === '1') return;
@@ -21205,6 +21384,7 @@
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
       }).join('');
+      organizeNavigationDependencies(container);
     }
 
     function updateDirectoryDependencies() {
@@ -30721,6 +30901,8 @@
     const PACHINKO_RISK_LABELS = { low: 'Low', medium: 'Medium', high: 'High', extreme: 'Extreme' };
     const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
     const ROULETTE_WHEEL_ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+    const ROULETTE_LOGICAL_WIDTH = 900;
+    const ROULETTE_LOGICAL_HEIGHT = 420;
 
     let selectedPachinkoBall = getEquippedBallId();
     let pachinkoTrail = getEquippedTrailName();
@@ -30866,7 +31048,7 @@
     function typingFeltBackground(feltItemId) {
       const item = getCatalogItem(feltItemId || DEFAULT_LOADOUT.felt);
       const color = item.felt || item.color || '#1B1212';
-      return `linear-gradient(135deg, rgba(255,255,255,.045) 0 1px, transparent 1px 13px), ${color}`;
+      return `linear-gradient(rgba(7,7,7,.24), rgba(7,7,7,.38)), linear-gradient(135deg, rgba(255,255,255,.05) 0 1px, transparent 1px 13px), ${color}`;
     }
 
     function applyTypingRunnerLoadout() {
@@ -30882,7 +31064,9 @@
       runner.style.setProperty('--typing-trail-b', trail.second);
       runner.title = `${getCatalogItem(ballItemId).name}${trail.enabled ? ` + ${getCatalogItem(trailItemId).name}` : ''}`;
       const shell = document.querySelector('#typingPanel .typing-shell');
-      if (shell) shell.style.background = typingFeltBackground(getEquippedFeltId());
+      const prompt = document.getElementById('typingPrompt');
+      if (shell) shell.style.removeProperty('background');
+      if (prompt) prompt.style.background = typingFeltBackground(getEquippedFeltId());
     }
 
     function renderTypingRaceSession(race = typingRaceSession) {
@@ -33667,6 +33851,23 @@
       return rouletteSelectedBets.some(bet => bet.kind === kind && bet.value === value);
     }
 
+    function prepareRouletteCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const cssWidth = Math.max(1, rect.width || canvas.clientWidth || ROULETTE_LOGICAL_WIDTH);
+      const cssHeight = Math.max(1, rect.height || canvas.clientHeight || ROULETTE_LOGICAL_HEIGHT);
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+      const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      return {
+        scaleX: pixelWidth / ROULETTE_LOGICAL_WIDTH,
+        scaleY: pixelHeight / ROULETTE_LOGICAL_HEIGHT
+      };
+    }
+
     function drawRoulette() {
       const canvas = document.getElementById('rouletteCanvas');
       if (!canvas) return;
@@ -33678,8 +33879,10 @@
       }
       rouletteHitRegions = [];
       const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
+      const metrics = prepareRouletteCanvas(canvas);
+      const w = ROULETTE_LOGICAL_WIDTH;
+      const h = ROULETTE_LOGICAL_HEIGHT;
+      ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = felt;
       ctx.fillRect(0, 0, w, h);
@@ -33914,8 +34117,8 @@
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
       return {
-        x: (event.clientX - rect.left) * (canvas.width / rect.width),
-        y: (event.clientY - rect.top) * (canvas.height / rect.height),
+        x: (event.clientX - rect.left) * (ROULETTE_LOGICAL_WIDTH / rect.width),
+        y: (event.clientY - rect.top) * (ROULETTE_LOGICAL_HEIGHT / rect.height),
         canvas
       };
     }
