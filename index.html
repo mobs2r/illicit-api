@@ -4910,7 +4910,6 @@
       border-top: 1px solid #7A2318 !important;
     }
 
-    #gallery-modal,
     #mascot-directory-filters,
     #mascot-directory-list {
       border-radius: 12px !important;
@@ -8571,34 +8570,6 @@
 
     .directory-widget[data-theme="light"] #commissions-list .commission-item div {
       color: #1B5E20 !important;
-    }
-
-    #gallery-modal {
-      border-radius: 18px !important;
-      box-sizing: border-box;
-      overflow: hidden;
-      z-index: 80;
-    }
-
-    #gallery-modal>div:first-child {
-      border-radius: 17px 17px 0 0;
-    }
-
-    #gallery-modal>div:nth-child(2) {
-      border-radius: 0 0 17px 17px;
-    }
-
-    #gallery-link {
-      background: #0B0908;
-      border: 1px solid #341311;
-      border-radius: 14px;
-      display: block;
-      overflow: hidden;
-    }
-
-    #gallery-image {
-      border-radius: 14px !important;
-      overflow: hidden;
     }
 
     #gallery-artist {
@@ -16093,28 +16064,33 @@
     #art-hover-preview.is-light .art-hover-media { background: #E8F5E9; }
     #art-hover-preview.is-light .art-hover-meta { color: #557A59; }
 
-    .directory-widget.art-viewer-open { isolation: isolate; }
     .directory-widget.art-viewer-open #dynamicContent { overflow: hidden !important; }
-    #gallery-modal { display: none; }
-
-    .directory-widget.art-viewer-open #gallery-modal {
+    #gallery-modal {
       background: #090909;
       border: 1px solid #8D2D23;
       border-radius: 12px !important;
-      bottom: 8px;
+      bottom: var(--art-viewer-bottom, 8px);
+      box-sizing: border-box;
       box-shadow: 0 18px 60px rgba(0, 0, 0, .82), 0 0 0 1px rgba(255, 91, 72, .08) inset;
-      display: grid !important;
+      color: #F4EFEA;
+      display: none;
       grid-template-rows: auto minmax(0, 1fr);
-      left: 8px;
+      height: auto;
+      left: var(--art-viewer-left, 8px);
       margin: 0 !important;
       max-height: none !important;
+      max-width: none !important;
       overflow: hidden !important;
-      position: absolute !important;
-      right: 8px;
+      padding: 0;
+      position: fixed !important;
+      right: var(--art-viewer-right, 8px);
       top: var(--art-viewer-top, 76px);
       width: auto !important;
       z-index: 21000 !important;
     }
+
+    #gallery-modal[open] { display: grid !important; }
+    #gallery-modal::backdrop { background: rgba(0, 0, 0, .42); }
 
     #gallery-modal .art-viewer-head {
       align-items: center;
@@ -16187,7 +16163,7 @@
       #furryView #commissions-list { gap: 5px; grid-auto-rows: 122px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #furryView .commission-item { grid-template-rows: 78px auto; height: 122px; min-height: 122px; }
       #art-hover-preview { display: none !important; }
-      .directory-widget.art-viewer-open #gallery-modal { bottom: 4px; left: 4px; right: 4px; }
+      #gallery-modal[open] { border-radius: 8px !important; }
       #gallery-modal .art-viewer-body { gap: 5px; padding: 5px; }
       #gallery-modal .gallery-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #gallery-modal .art-viewer-censorship { align-items: stretch; flex-direction: column; text-align: center; }
@@ -16912,7 +16888,7 @@
                 <div>👥 <strong id="artist-count">34</strong> Artists</div>
               </div>
 
-              <div id="gallery-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="gallery-counter" hidden>
+              <dialog id="gallery-modal" aria-hidden="true" aria-labelledby="gallery-counter">
                 <div class="art-viewer-head">
                   <button type="button" id="close-gallery" class="gallery-action-button">← Gallery</button>
                   <div id="gallery-counter" aria-live="polite"></div>
@@ -16945,7 +16921,7 @@
                     </div>
                   </div>
                 </div>
-              </div>
+              </dialog>
 
               <!-- Filter Controls -->
               <div id="mascot-directory-filters"
@@ -18259,19 +18235,23 @@
             function positionMascotGallery() {
               const widget = document.querySelector('.directory-widget');
               const scroller = document.getElementById('dynamicContent');
-              if (!widget?.classList.contains('art-viewer-open') || !scroller) return;
+              if (!galleryModal.open || !widget || !scroller) return;
               const widgetRect = widget.getBoundingClientRect();
               const contentRect = scroller.getBoundingClientRect();
-              const top = Math.max(8, Math.round(contentRect.top - widgetRect.top + 6));
-              widget.style.setProperty('--art-viewer-top', `${top}px`);
+              galleryModal.style.setProperty('--art-viewer-top', `${Math.max(4, Math.round(contentRect.top + 6))}px`);
+              galleryModal.style.setProperty('--art-viewer-right', `${Math.max(4, Math.round(window.innerWidth - widgetRect.right + 8))}px`);
+              galleryModal.style.setProperty('--art-viewer-bottom', `${Math.max(4, Math.round(window.innerHeight - widgetRect.bottom + 8))}px`);
+              galleryModal.style.setProperty('--art-viewer-left', `${Math.max(4, Math.round(widgetRect.left + 8))}px`);
             }
 
             function resetMascotGalleryPosition() {
-              document.querySelector('.directory-widget')?.style.removeProperty('--art-viewer-top');
+              for (const property of ['--art-viewer-top', '--art-viewer-right', '--art-viewer-bottom', '--art-viewer-left']) {
+                galleryModal.style.removeProperty(property);
+              }
             }
 
             function isGalleryViewerOpen() {
-              return document.querySelector('.directory-widget')?.classList.contains('art-viewer-open') === true;
+              return galleryModal.open;
             }
 
             function setMascotGalleryMode(open) {
@@ -18283,14 +18263,13 @@
               if (open) {
                 hidePreviewForItem();
                 galleryReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                if (widget && galleryModal.parentElement !== widget) widget.appendChild(galleryModal);
-                galleryModal.hidden = false;
-                galleryModal.setAttribute('aria-hidden', 'false');
                 widget?.classList.add('art-viewer-open');
+                galleryModal.setAttribute('aria-hidden', 'false');
+                if (!galleryModal.open) galleryModal.showModal();
                 positionMascotGallery();
               } else {
+                if (galleryModal.open) galleryModal.close();
                 widget?.classList.remove('art-viewer-open');
-                galleryModal.hidden = true;
                 galleryModal.setAttribute('aria-hidden', 'true');
                 resetMascotGalleryPosition();
               }
@@ -18443,6 +18422,10 @@
             closeGallery.onclick = () => {
               setMascotGalleryMode(false);
             };
+            galleryModal.addEventListener('cancel', (event) => {
+              event.preventDefault();
+              setMascotGalleryMode(false);
+            });
             window.closeArtGalleryViewer = () => {
               hidePreviewForItem();
               if (isGalleryViewerOpen()) setMascotGalleryMode(false);

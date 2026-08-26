@@ -808,19 +808,20 @@ for (const marker of [
   "commissionItem.addEventListener('pointerenter'",
   'function ensureArtHoverPreview()',
   'function positionArtHoverPreview(',
-  'widget.appendChild(galleryModal)',
+  '<dialog id="gallery-modal"',
+  'galleryModal.showModal()',
+  'if (galleryModal.open) galleryModal.close()',
   "widget?.classList.add('art-viewer-open')",
   'window.closeArtGalleryViewer',
   'z-index: 21000',
-  'role="dialog"',
-  'aria-modal="true"',
+  '#gallery-modal::backdrop',
   'function populateGalleryFilterOptions()',
   'grid-auto-rows: 136px;',
   'Select artwork to open'
 ]) {
   if (!index.includes(marker)) fail(`Art gallery usability regression guard is missing: ${marker}`);
 }
-for (const removedMarker of ['function preloadImageForPreview', '.image-preview-item']) {
+for (const removedMarker of ['function preloadImageForPreview', '.image-preview-item', 'widget.appendChild(galleryModal)']) {
   if (index.includes(removedMarker)) fail(`Obsolete art gallery preview code returned: ${removedMarker}`);
 }
 
