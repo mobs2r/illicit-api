@@ -825,6 +825,26 @@ for (const removedMarker of ['function preloadImageForPreview', '.image-preview-
   if (index.includes(removedMarker)) fail(`Obsolete art gallery preview code returned: ${removedMarker}`);
 }
 
+const navigationDirectory = contentBlock(index, 'id="navigationView"', 'id="gamesView"', 'navigation directory');
+for (const marker of [
+  'https://illicit.page/',
+  'https://crab.quest/',
+  'https://resupply.locker/',
+  'https://vandambash.com/',
+  'https://vandamebash.com/'
+]) {
+  if (!navigationDirectory.includes(marker)) fail(`Compact navigation directory is missing: ${marker}`);
+}
+if (index.includes('#navigationView .section:first-child .section-item:not(:first-child)')) {
+  fail('Navigation directory links must not be collapsed to a single row');
+}
+if (index.includes('#navigationView .section:not(:first-child)')) {
+  fail('Navigation directory groups must not be hidden');
+}
+for (const marker of ['https://treason.eu/', 'https://guns.lol/', '#navigationView .section > div:last-child', '#navigationView #expandedDependencyList']) {
+  if (!index.includes(marker)) fail(`Full compact navigation directory is missing: ${marker}`);
+}
+
 const gameDatabaseBlock = contentBlock(index, 'const gameDB = {', 'const gameLibraryIds = [', 'game database');
 for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBonus: 'sar'"]) {
   if (!gameDatabaseBlock.includes(marker)) fail(`Super Animal Royale game entry is missing: ${marker}`);
