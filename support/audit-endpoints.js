@@ -523,6 +523,48 @@ const leaderboardRoute = sourceBlock("app.get('/api/public/leaderboard'", "app.g
 if (!/\.\.\.\(includeAdultConnections \?/.test(leaderboardRoute)) {
   fail('SFW leaderboard payload must omit adult-only field names');
 }
+const b1CollectorRegistry = sourceBlock('const B1_COLLECTORS = Object.freeze([', 'const PROFILE_NAME_FONTS');
+const b1CollectorRoute = sourceBlock("app.get('/api/public/b1-collectors'", "app.get('/api/public/pachinko-leaderboard'");
+const expectedB1CollectorIds = [
+  '76561198021273387', '76561198044842871', '76561198256998558', '76561198150184195',
+  '76561198059320503', '76561198028938353', '76561198053376127', '76561198181686915'
+];
+for (const steamId of expectedB1CollectorIds) {
+  if (!b1CollectorRegistry.includes(`steamId: '${steamId}'`)) fail(`B1 collector registry omitted SteamID64 ${steamId}`);
+}
+if (/steamcommunity\.com\/id\//i.test(b1CollectorRegistry)) fail('B1 collector registry must not use mutable Steam vanity URLs as identity keys');
+for (const marker of [
+  'const B1_COLLECTOR_STEAM_IDS = Object.freeze(',
+  'p.steam_id <> ALL($4::text[])',
+  'p.steam_id <> ALL($3::text[])',
+  'collector_identity.provider_user_id = p.steam_id'
+]) {
+  if (!server.includes(marker)) fail(`Unclaimed B1 collectors are not excluded from the normal public leaderboard: ${marker}`);
+}
+for (const marker of [
+  "app.get('/api/public/b1-collectors'",
+  'unnest($1::text[]) WITH ORDINALITY',
+  "ai.provider = 'steam'",
+  'ai.provider_user_id = collector_ids.steam_inventory_id',
+  'steamcommunity.com/profiles/${row.steam_inventory_id}',
+  'claimed: false'
+]) {
+  if (!b1CollectorRoute.includes(marker)) fail(`B1 collector claim/cache contract is missing: ${marker}`);
+}
+if (/INSERT\s+INTO\s+players/i.test(b1CollectorRoute)) fail('B1 collector route must not create provisional public player accounts');
+for (const marker of [
+  'id="b1CollectorsPanel"',
+  'function requestedB1CollectorRoute()',
+  "searchParams.has('b1')",
+  'function openB1CollectorsLeaderboard(options = {})',
+  '/api/public/b1-collectors',
+  '/api/public/b1count/${encodeURIComponent(collector.steam_id)}'
+]) {
+  if (!index.includes(marker)) fail(`Hidden B1 leaderboard UI is missing: ${marker}`);
+}
+if (/href=["'][^"']*\?b1(?:[=&"'])/i.test(index) || /data-(?:tab|route)=["']b1["']/i.test(index)) {
+  fail('The direct-link-only B1 collector leaderboard became visible in normal navigation');
+}
 
 const publicWebfishingRoute = sourceBlock("app.get('/api/integrations/webfishing/public-balance/:steamId'", "app.post('/api/integrations/webfishing/presence'");
 for (const forbidden of ['SAVEPOINT', 'ensureWebfishingProfile(', 'ensureWebfishingDefaultItems(']) {

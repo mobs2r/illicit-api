@@ -4928,6 +4928,20 @@ for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '171857344';
 const B1_BONUS_PER_EMOTE = 0.001;
+// Curated collector identities are permanently keyed by SteamID64. Display
+// names and avatars are fallbacks only; signing in through Steam claims the
+// matching row through auth_identities without creating placeholder players.
+const B1_COLLECTORS = Object.freeze([
+  { steamId: '76561198021273387', name: 'ayahuascan therapy animal', avatar: 'https://avatars.fastly.steamstatic.com/2290b71135fb9f866a220fc828fee8792d5a3bb2_full.jpg' },
+  { steamId: '76561198044842871', name: 'Blunt Master G :B1:', avatar: 'https://avatars.fastly.steamstatic.com/bad29f1a3f3a67d9e605750ceae82bfeb8fdeb82_full.jpg' },
+  { steamId: '76561198256998558', name: 'b1', avatar: 'https://avatars.fastly.steamstatic.com/3eb7a2d0abfaed0549d298dd249525e1b6972178_full.jpg' },
+  { steamId: '76561198150184195', name: 'HɅZΞ', avatar: 'https://avatars.fastly.steamstatic.com/73b52336fc20705d509fb2c417b36ea08d9cbc28_full.jpg' },
+  { steamId: '76561198059320503', name: 'kate', avatar: 'https://avatars.fastly.steamstatic.com/29120675764c729add1eb4b1e7a7b886455dd1d1_full.jpg' },
+  { steamId: '76561198028938353', name: 'gulosten', avatar: 'https://avatars.fastly.steamstatic.com/3d333bac75c9eb2047c897aee8d786e4d456a3c1_full.jpg' },
+  { steamId: '76561198053376127', name: 'du', avatar: 'https://avatars.fastly.steamstatic.com/af828fba87eea54471338baae5d79e2ab78e8069_full.jpg' },
+  { steamId: '76561198181686915', name: '¡ VirtualCoins', avatar: 'https://avatars.fastly.steamstatic.com/6680a14b2b92bd6d431cd5972eb01e6fd199203d_full.jpg' }
+]);
+const B1_COLLECTOR_STEAM_IDS = Object.freeze(B1_COLLECTORS.map(collector => collector.steamId));
 const PROFILE_NAME_FONTS = [
   'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
   'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
@@ -15305,10 +15319,21 @@ app.get('/api/public/leaderboard', async (req, res) => {
           FROM locked_launch_sessions
           GROUP BY account_id
         ) chaster_stats ON chaster_stats.account_id = p.steam_id
-        WHERE p.hide_from_leaderboard = false
-          AND p.deleted_at IS NULL
-        ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
-      `, [limit, offset, ECONOMY_INVENTORY_ITEM_IDS]);
+         WHERE p.hide_from_leaderboard = false
+           AND p.deleted_at IS NULL
+           AND (
+             p.steam_id <> ALL($4::text[])
+             OR p.last_login_at IS NOT NULL
+             OR EXISTS (
+               SELECT 1
+               FROM auth_identities collector_identity
+               WHERE collector_identity.provider = 'steam'
+                 AND collector_identity.provider_user_id = p.steam_id
+                 AND collector_identity.account_id = p.steam_id
+             )
+           )
+         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
+      `, [limit, offset, ECONOMY_INVENTORY_ITEM_IDS, B1_COLLECTOR_STEAM_IDS]);
     } catch (err) {
       console.warn('Public leaderboard stat joins skipped:', err.message);
       result = await pool.query(`
@@ -15386,10 +15411,21 @@ app.get('/api/public/leaderboard', async (req, res) => {
                ''::text AS profile_name_font,
                ROUND((COALESCE(p.balance, 0) * 0.55) + (COALESCE(p.b1_count, 0) * 18) + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))) AS season_score
         FROM players p
-        WHERE p.hide_from_leaderboard = false
-          AND p.deleted_at IS NULL
-        ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
-      `, [limit, offset]);
+         WHERE p.hide_from_leaderboard = false
+           AND p.deleted_at IS NULL
+           AND (
+             p.steam_id <> ALL($3::text[])
+             OR p.last_login_at IS NOT NULL
+             OR EXISTS (
+               SELECT 1
+               FROM auth_identities collector_identity
+               WHERE collector_identity.provider = 'steam'
+                 AND collector_identity.provider_user_id = p.steam_id
+                 AND collector_identity.account_id = p.steam_id
+             )
+           )
+         ORDER BY p.uid ASC NULLS LAST, p.created_at ASC NULLS LAST, p.steam_id ASC LIMIT $1 OFFSET $2
+      `, [limit, offset, B1_COLLECTOR_STEAM_IDS]);
     }
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
     const formattedRows = result.rows.map(row => {
@@ -15495,6 +15531,96 @@ app.get('/api/public/leaderboard', async (req, res) => {
     res.json(setCachedValue(cacheKey, formattedRows, 45 * 1000));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/public/b1-collectors', async (req, res) => {
+  setNoStore(res);
+  const fallbackRows = () => B1_COLLECTORS.map(collector => ({
+    steam_id: collector.steamId,
+    username: collector.name,
+    avatar: collector.avatar,
+    steam_profile_url: `https://steamcommunity.com/profiles/${collector.steamId}`,
+    b1_count: 0,
+    b1_last_synced: null,
+    claimed: false,
+    uid: null,
+    profile_username: null
+  }));
+  if (!dbConnected) return res.json({ collectors: fallbackRows() });
+
+  const steamIds = B1_COLLECTOR_STEAM_IDS;
+  try {
+    const result = await pool.query(
+      `WITH collector_ids AS (
+         SELECT steam_inventory_id, sort_order
+         FROM unnest($1::text[]) WITH ORDINALITY AS collector(steam_inventory_id, sort_order)
+       )
+       SELECT collector_ids.steam_inventory_id,
+              collector_ids.sort_order,
+              claimed.steam_id AS account_id,
+              claimed.uid,
+              claimed.username,
+              claimed.login_username,
+              claimed.vanity_slug,
+              claimed.avatar,
+              latest_b1.b1_count,
+              latest_b1.synced_at AS b1_last_synced
+       FROM collector_ids
+       LEFT JOIN LATERAL (
+         SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
+                p.b1_count, p.b1_last_synced
+         FROM players p
+         WHERE p.deleted_at IS NULL
+           AND (
+             (p.steam_id = collector_ids.steam_inventory_id AND p.last_login_at IS NOT NULL)
+             OR EXISTS (
+               SELECT 1
+               FROM auth_identities ai
+               WHERE ai.provider = 'steam'
+                 AND ai.provider_user_id = collector_ids.steam_inventory_id
+                 AND ai.account_id = p.steam_id
+             )
+           )
+         ORDER BY CASE WHEN p.steam_id = collector_ids.steam_inventory_id THEN 0 ELSE 1 END
+         LIMIT 1
+       ) claimed ON true
+       LEFT JOIN LATERAL (
+         SELECT counts.b1_count, counts.synced_at
+         FROM (
+           SELECT cache.b1_count, cache.synced_at
+           FROM b1_inventory_cache cache
+           WHERE cache.steam_inventory_id = collector_ids.steam_inventory_id
+           UNION ALL
+           SELECT claimed.b1_count, claimed.b1_last_synced
+           WHERE claimed.steam_id IS NOT NULL
+         ) counts
+         ORDER BY counts.synced_at DESC NULLS LAST
+         LIMIT 1
+       ) latest_b1 ON true
+       ORDER BY collector_ids.sort_order`,
+      [steamIds]
+    );
+    const fallbackBySteamId = new Map(B1_COLLECTORS.map(collector => [collector.steamId, collector]));
+    const collectors = result.rows.map(row => {
+      const fallback = fallbackBySteamId.get(row.steam_inventory_id);
+      const claimed = Boolean(row.account_id);
+      return {
+        steam_id: row.steam_inventory_id,
+        username: claimed ? (row.username || row.login_username || fallback?.name || 'Steam collector') : (fallback?.name || 'Steam collector'),
+        avatar: claimed ? (row.avatar || fallback?.avatar || null) : (fallback?.avatar || null),
+        steam_profile_url: `https://steamcommunity.com/profiles/${row.steam_inventory_id}`,
+        b1_count: Math.max(0, Number(row.b1_count) || 0),
+        b1_last_synced: row.b1_last_synced || null,
+        claimed,
+        uid: claimed ? (Number(row.uid) || null) : null,
+        profile_username: claimed ? (row.vanity_slug || row.login_username || row.username || null) : null
+      };
+    });
+    return res.json({ collectors });
+  } catch (err) {
+    logEndpointError(req, err, 'B1 collector leaderboard failed');
+    return res.json({ collectors: fallbackRows(), stale: true });
   }
 });
 
