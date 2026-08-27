@@ -308,7 +308,6 @@ const {
   WEBFISHING_STEAM_PUBLISHER_API_KEY,
   SAR_STATS_API_BASE_URL,
   SAR_LEVEL_BONUS_PER_LEVEL,
-  SAR_LEVEL_BONUS_MAX,
   SAR_LEVEL_CACHE_HOURS,
   PORT = 3000
 } = process.env;
@@ -837,7 +836,6 @@ const INACTIVITY_TAX_B1_REDUCTION = 0.0001;
 const WEBFISHING_DAILY_CREDIT_CAP_VALUE = normalizeEnvNumber(WEBFISHING_DAILY_CREDIT_CAP, 2500, 0, 100000);
 const WEBFISHING_MAX_MUTATION_VALUE = normalizeEnvNumber(WEBFISHING_MAX_MUTATION, GAME_MAX_BET, ECONOMY_MIN_AMOUNT, 100000);
 const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_PER_LEVEL, 0.0001, 0, 0.01);
-const SAR_LEVEL_BONUS_MAX_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_MAX, 1, 0, 10);
 const SAR_LEVEL_CACHE_MS = normalizeEnvNumber(SAR_LEVEL_CACHE_HOURS, 6, 0.25, 168) * 60 * 60 * 1000;
 const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const TYPING_MAX_BASE_RESULT_REWARD = 150;
@@ -6641,11 +6639,10 @@ function sarLevelFromStatsPayload(payload) {
   return Math.floor(numericLevel) + 1;
 }
 
-function sarLevelMultiplier(level, bonusPerLevel = 0.0001, maximumBonus = 1) {
+function sarLevelMultiplier(level, bonusPerLevel = 0.0001) {
   const safeLevel = Math.max(0, Math.floor(Number(level) || 0));
   const safeRate = Math.max(0, Number(bonusPerLevel) || 0);
-  const safeMaximum = Math.max(0, Number(maximumBonus) || 0);
-  return 1 + Math.min(safeLevel * safeRate, safeMaximum);
+  return 1 + safeLevel * safeRate;
 }
 
 function applyB1BonusAmount(amount, b1Bonus, extraMultiplier = 1) {
@@ -7319,8 +7316,7 @@ async function refreshSarLevel(accountId, steamInventoryId, options = {}) {
       const b1Multiplier = b1MultiplierFromCount(b1Count);
       const sarMultiplier = sarLevelMultiplier(
         payload.level,
-        SAR_LEVEL_BONUS_PER_LEVEL_VALUE,
-        SAR_LEVEL_BONUS_MAX_VALUE
+        SAR_LEVEL_BONUS_PER_LEVEL_VALUE
       );
       broadcastToUser(accountId, {
         type: 'sar_level_update',
@@ -7366,7 +7362,7 @@ async function getB1BonusForSteamId(steamId, client = pool) {
   const count = await readStoredB1Count(steamId, client);
   const sar = await readStoredSarLevel(steamId, client);
   const b1Multiplier = b1MultiplierFromCount(count);
-  const sarMultiplier = sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE, SAR_LEVEL_BONUS_MAX_VALUE);
+  const sarMultiplier = sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE);
   const activeBooster = await client.query(
     `SELECT multiplier, expires_at FROM active_effects
      WHERE steam_id = $1 AND effect_type = 'coin_booster' AND expires_at > NOW()
@@ -13030,12 +13026,19 @@ app.get('/api/me', requireUser, async (req, res) => {
     const identities = (await getAccountIdentities(steamId))
       .filter(identity => hasAdultAccess || !ADULT_AUTH_PROVIDER_NAMES.has(identity.provider));
     const steamLinkedId = await getLinkedSteamId(steamId);
-    if (steamLinkedId) refreshSarLevel(steamId, steamLinkedId).catch(() => {});
+    const storedSar = {
+      level: Math.max(0, Number(player.rows[0]?.sar_level) || 0),
+      syncedAt: player.rows[0]?.sar_level_synced_at || null,
+      status: player.rows[0]?.sar_level_sync_status || 'pending',
+      source: player.rows[0]?.sar_level_source || 'royale.pet'
+    };
+    const sar = isValidSteamId(steamLinkedId)
+      ? await refreshSarLevel(steamId, steamLinkedId).catch(() => storedSar)
+      : storedSar;
     const b1Multiplier = b1MultiplierFromCount(player.rows[0]?.b1_count);
     const sarMultiplier = sarLevelMultiplier(
-      player.rows[0]?.sar_level,
-      SAR_LEVEL_BONUS_PER_LEVEL_VALUE,
-      SAR_LEVEL_BONUS_MAX_VALUE
+      sar.level,
+      SAR_LEVEL_BONUS_PER_LEVEL_VALUE
     );
     res.json({
       steamId: steamId,
@@ -13054,11 +13057,11 @@ app.get('/api/me', requireUser, async (req, res) => {
       b1Count: Math.max(0, Number(player.rows[0]?.b1_count) || 0),
       b1BonusPercent: Number((Math.max(0, Number(player.rows[0]?.b1_count) || 0) * B1_BONUS_PER_EMOTE * 100).toFixed(3)),
       b1LastSynced: player.rows[0]?.b1_last_synced || null,
-      sarLevel: Math.max(0, Number(player.rows[0]?.sar_level) || 0),
+      sarLevel: sar.level,
       sarBonusPercent: bonusPercentFromMultiplier(sarMultiplier),
-      sarLevelLastSynced: player.rows[0]?.sar_level_synced_at || null,
-      sarLevelStatus: player.rows[0]?.sar_level_sync_status || 'pending',
-      sarLevelSource: player.rows[0]?.sar_level_source || 'royale.pet',
+      sarLevelLastSynced: sar.syncedAt,
+      sarLevelStatus: sar.status,
+      sarLevelSource: sar.source,
       arcadeBonusPercent: bonusPercentFromMultiplier(b1Multiplier + sarMultiplier - 1),
       identities,
       steamLinkedId,
@@ -13118,7 +13121,7 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
       count: parseInt(count) || 0,
       sarLevel: sar.level,
       sarBonusPercent: bonusPercentFromMultiplier(
-        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE, SAR_LEVEL_BONUS_MAX_VALUE)
+        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
       ),
       sarStatus: sar.status
     });
@@ -13143,7 +13146,7 @@ app.post('/api/me/refresh-sar', requireUser, async (req, res) => {
       success: sar.status !== 'error',
       level: sar.level,
       bonusPercent: bonusPercentFromMultiplier(
-        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE, SAR_LEVEL_BONUS_MAX_VALUE)
+        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
       ),
       status: sar.status,
       source: sar.source,
@@ -15273,10 +15276,10 @@ app.get('/api/public/leaderboard', async (req, res) => {
                + GREATEST(0, 250 - LEAST(250, COALESCE(p.uid, 250)))
              ) AS season_score,
               (p.balance * (
-                1
-                + COALESCE(p.b1_count, 0) * ${B1_BONUS_PER_EMOTE}
-                + LEAST(COALESCE(p.sar_level, 0) * ${SAR_LEVEL_BONUS_PER_LEVEL_VALUE}, ${SAR_LEVEL_BONUS_MAX_VALUE})
-              ) * COALESCE(booster.multiplier, 1)) AS effective_balance
+                 1
+                 + COALESCE(p.b1_count, 0) * ${B1_BONUS_PER_EMOTE}
+                 + COALESCE(p.sar_level, 0) * ${SAR_LEVEL_BONUS_PER_LEVEL_VALUE}
+               ) * COALESCE(booster.multiplier, 1)) AS effective_balance
         FROM players p
         LEFT JOIN user_loadout ul ON ul.steam_id = p.steam_id
         LEFT JOIN user_inventory equipped_ball
@@ -15475,13 +15478,13 @@ app.get('/api/public/leaderboard', async (req, res) => {
         sar_level: Math.max(0, parseInt(row.sar_level, 10) || 0),
         sar_level_synced_at: row.sar_level_synced_at || null,
         sar_bonus_percent: bonusPercentFromMultiplier(
-          sarLevelMultiplier(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE, SAR_LEVEL_BONUS_MAX_VALUE)
+          sarLevelMultiplier(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
         ),
         coin_booster_multiplier: Math.max(1, Number(row.coin_booster_multiplier) || 1),
         coin_booster_expires_at: row.coin_booster_expires_at || null,
         coin_bonus_percent: bonusPercentFromMultiplier((
           b1MultiplierFromCount(row.b1_count)
-          + sarLevelMultiplier(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE, SAR_LEVEL_BONUS_MAX_VALUE)
+          + sarLevelMultiplier(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
           - 1
         ) * Math.max(1, Number(row.coin_booster_multiplier) || 1)),
         item_count: publicInventory ? Number(row.item_count) || 0 : null,
@@ -15979,8 +15982,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     const playerSarLevel = Math.max(0, parseInt(player.sar_level, 10) || 0);
     const playerSarMultiplier = sarLevelMultiplier(
       playerSarLevel,
-      SAR_LEVEL_BONUS_PER_LEVEL_VALUE,
-      SAR_LEVEL_BONUS_MAX_VALUE
+      SAR_LEVEL_BONUS_PER_LEVEL_VALUE
     );
     const playerCoinBonus = await getB1BonusForSteamId(steamId).catch(() => ({
       count: playerB1Count,
