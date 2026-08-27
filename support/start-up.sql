@@ -320,7 +320,7 @@ CREATE TABLE IF NOT EXISTS app_config (
 
 INSERT INTO app_config (key, value, description)
 VALUES
-  ('b1_classid', '171857344', 'Steam Community :B1: class ID for app 753 context 6'),
+  ('b1_classid', '2077366083', 'Steam Community :B1: class ID for app 753 context 6'),
   ('arcade_collection', 'Season 0 Collection', 'Current cosmetic catalog collection')
 ON CONFLICT (key) DO UPDATE
 SET value = EXCLUDED.value, description = EXCLUDED.description, updated_at = now();

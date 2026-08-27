@@ -527,7 +527,8 @@ const b1CollectorRegistry = sourceBlock('const B1_COLLECTORS = Object.freeze([',
 const b1CollectorRoute = sourceBlock("app.get('/api/public/b1-collectors'", "app.get('/api/public/pachinko-leaderboard'");
 const expectedB1CollectorIds = [
   '76561198021273387', '76561198044842871', '76561198256998558', '76561198150184195',
-  '76561198059320503', '76561198028938353', '76561198053376127', '76561198181686915'
+  '76561198059320503', '76561198028938353', '76561198053376127', '76561198181686915',
+  '76561199041513241'
 ];
 for (const steamId of expectedB1CollectorIds) {
   if (!b1CollectorRegistry.includes(`steamId: '${steamId}'`)) fail(`B1 collector registry omitted SteamID64 ${steamId}`);
@@ -558,10 +559,17 @@ for (const marker of [
   "searchParams.has('b1')",
   'function openB1CollectorsLeaderboard(options = {})',
   '/api/public/b1-collectors',
-  '/api/public/b1count/${encodeURIComponent(collector.steam_id)}'
+  '/api/public/b1-collectors/refresh',
+  'class="leaderboard-player-avatar"'
 ]) {
   if (!index.includes(marker)) fail(`Hidden B1 leaderboard UI is missing: ${marker}`);
 }
+for (const removedCopy of ['Inventory synced', 'Checking inventory...', 'Awaiting inventory']) {
+  if (index.includes(removedCopy)) fail(`B1 leaderboard still renders removed sync copy: ${removedCopy}`);
+}
+if (!server.includes("const B1_CLASSID_FALLBACK = '2077366083'")) fail('The canonical :B1: Steam class ID is not configured');
+if (server.includes('refreshStaleLeaderboardB1Batch(')) fail('B1 inventories must not be rescanned by a background timer');
+if (!b1CollectorRoute.includes("app.post('/api/public/b1-collectors/refresh'")) fail('The bounded B1 collector refresh endpoint is missing');
 if (/href=["'][^"']*\?b1(?:[=&"'])/i.test(index) || /data-(?:tab|route)=["']b1["']/i.test(index)) {
   fail('The direct-link-only B1 collector leaderboard became visible in normal navigation');
 }

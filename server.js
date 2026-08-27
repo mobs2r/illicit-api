@@ -4926,7 +4926,8 @@ for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
 }
 
 const rateLimits = new Map();
-const B1_CLASSID_FALLBACK = '171857344';
+const B1_CLASSID_FALLBACK = '2077366083';
+const B1_CLASSID_RETIRED = '171857344';
 const B1_BONUS_PER_EMOTE = 0.001;
 // Curated collector identities are permanently keyed by SteamID64. Display
 // names and avatars are fallbacks only; signing in through Steam claims the
@@ -4939,7 +4940,8 @@ const B1_COLLECTORS = Object.freeze([
   { steamId: '76561198059320503', name: 'kate', avatar: 'https://avatars.fastly.steamstatic.com/29120675764c729add1eb4b1e7a7b886455dd1d1_full.jpg' },
   { steamId: '76561198028938353', name: 'gulosten', avatar: 'https://avatars.fastly.steamstatic.com/3d333bac75c9eb2047c897aee8d786e4d456a3c1_full.jpg' },
   { steamId: '76561198053376127', name: 'du', avatar: 'https://avatars.fastly.steamstatic.com/af828fba87eea54471338baae5d79e2ab78e8069_full.jpg' },
-  { steamId: '76561198181686915', name: '¡ VirtualCoins', avatar: 'https://avatars.fastly.steamstatic.com/6680a14b2b92bd6d431cd5972eb01e6fd199203d_full.jpg' }
+  { steamId: '76561198181686915', name: '¡ VirtualCoins', avatar: 'https://avatars.fastly.steamstatic.com/6680a14b2b92bd6d431cd5972eb01e6fd199203d_full.jpg' },
+  { steamId: '76561199041513241', name: 'mobs2r', avatar: 'https://avatars.fastly.steamstatic.com/9fc46e570938f1e3fe4b171e7b4e6745ef5a8136_full.jpg' }
 ]);
 const B1_COLLECTOR_STEAM_IDS = Object.freeze(B1_COLLECTORS.map(collector => collector.steamId));
 const PROFILE_NAME_FONTS = [
@@ -6266,9 +6268,16 @@ function normalizeEmoteName(name) {
 }
 
 function isB1InventoryItem(asset, desc, classId) {
-  if (String(asset?.classid || '') === String(classId || '')) return true;
-  const text = `${desc?.name || ''} ${desc?.market_name || ''} ${desc?.market_hash_name || ''}`.toLowerCase();
-  return text.includes(':b1:') || normalizeEmoteName(text).split('_').includes('b1');
+  const assetClassId = String(asset?.classid || '');
+  const configuredClassId = String(classId || '');
+  if (assetClassId === B1_CLASSID_FALLBACK) return true;
+  if (configuredClassId && configuredClassId !== B1_CLASSID_RETIRED && assetClassId === configuredClassId) return true;
+  return [desc?.name, desc?.market_name, desc?.market_hash_name]
+    .filter(Boolean)
+    .some(value => {
+      const normalized = String(value).trim().toLowerCase();
+      return normalized === ':b1:' || normalized.endsWith('-:b1:');
+    });
 }
 
 function parseSteamInventoryAmount(value) {
@@ -6814,7 +6823,9 @@ async function getB1ClassId() {
   try {
     const result = await pool.query('SELECT value FROM app_config WHERE key = $1', ['b1_classid']);
     if (result.rows.length > 0) {
-      b1ClassIdCache = { value: result.rows[0].value, expiresAt: Date.now() + 5 * 60 * 1000 };
+      const configured = String(result.rows[0].value || '');
+      const value = configured && configured !== B1_CLASSID_RETIRED ? configured : B1_CLASSID_FALLBACK;
+      b1ClassIdCache = { value, expiresAt: Date.now() + 5 * 60 * 1000 };
       return b1ClassIdCache.value;
     }
     b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: Date.now() + 5 * 60 * 1000 };
@@ -6829,16 +6840,16 @@ async function fetchUserInventory(steamId, startAssetId = null, appId = '753', c
   if (startAssetId) params.set('start_assetid', startAssetId);
   const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/?${params.toString()}`;
   let lastError = null;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(url, {
         signal: controller.signal,
         headers: { 'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)' }
       });
-      if (response.status === 429 && attempt < 3) {
-        const retryAfter = Math.max(1, Number(response.headers.get('retry-after')) || attempt + 1);
+      if (response.status === 429 && attempt < 1) {
+        const retryAfter = Math.min(3, Math.max(1, Number(response.headers.get('retry-after')) || attempt + 1));
         await new Promise(resolve => setTimeout(resolve, retryAfter * 1000));
         continue;
       }
@@ -6848,7 +6859,7 @@ async function fetchUserInventory(steamId, startAssetId = null, appId = '753', c
       return payload;
     } catch (err) {
       lastError = err;
-      if (attempt < 3) {
+      if (attempt < 1) {
         await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
         continue;
       }
@@ -6932,7 +6943,7 @@ async function getAllEmotesFromInventory(steamId, retryCount = 0) {
   return new Map(Array.from(detailed.entries()).map(([name, entry]) => [name, entry.count]));
 }
 
-async function countB1Emote(steamId, retryCount = 0) {
+async function countB1Emote(steamId) {
   const B1_CLASSID = await getB1ClassId();
   let totalCount = 0;
   const seenAssets = new Set();
@@ -6943,42 +6954,69 @@ async function countB1Emote(steamId, retryCount = 0) {
     let pages = 0;
     
     while (more && pages < 25) {
-      try {
-        pages++;
-        const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
-        if (!data.assets || !data.assets.length) {
-          break;
-        }
-
-        const descriptionsMap = mapSteamDescriptions(data.descriptions);
-        
-        let pageCount = 0;
-        for (const [assetIndex, asset] of data.assets.entries()) {
-          const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
-          const desc = steamDescriptionForAsset(descriptionsMap, asset);
-          if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
-            seenAssets.add(assetKey);
-            const amount = steamAssetAmount(asset, desc);
-            pageCount += amount;
-          }
-        }
-        
-        totalCount += pageCount;
-        
-        more = data.more_items === 1 || data.more_items === true || data.more_items === '1';
-        startAssetId = more ? data.last_assetid : null;
-        if (more) await new Promise(resolve => setTimeout(resolve, 300));
-      } catch (err) {
-        if (retryCount < 3) {
-          await new Promise(r => setTimeout(r, 1000));
-          return countB1Emote(steamId, retryCount + 1);
-        }
-        throw err;
+      pages++;
+      const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
+      if (!data.assets || !data.assets.length) {
+        break;
       }
+
+      const descriptionsMap = mapSteamDescriptions(data.descriptions);
+        
+      let pageCount = 0;
+      for (const [assetIndex, asset] of data.assets.entries()) {
+        const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
+        const desc = steamDescriptionForAsset(descriptionsMap, asset);
+        if (isB1InventoryItem(asset, desc, B1_CLASSID) && !seenAssets.has(assetKey)) {
+          seenAssets.add(assetKey);
+          const amount = steamAssetAmount(asset, desc);
+          pageCount += amount;
+        }
+      }
+        
+      totalCount += pageCount;
+        
+      more = data.more_items === 1 || data.more_items === true || data.more_items === '1';
+      startAssetId = more ? data.last_assetid : null;
+      if (more) await new Promise(resolve => setTimeout(resolve, 200));
     }
   }
   
   return totalCount;
+}
+
+const b1CollectorRefreshes = new Map();
+
+async function refreshB1CollectorCachedCount(steamId) {
+  if (!isValidSteamId(steamId)) throw new Error('Invalid SteamID64');
+  if (b1CollectorRefreshes.has(steamId)) return b1CollectorRefreshes.get(steamId);
+  const refresh = (async () => {
+    const count = await countB1Emote(steamId);
+    if (dbConnected) {
+      const accountId = await getAccountIdForSteamInventory(steamId);
+      await persistB1CountForSteamInventory(accountId, steamId, count);
+    }
+    return count;
+  })().finally(() => b1CollectorRefreshes.delete(steamId));
+  b1CollectorRefreshes.set(steamId, refresh);
+  return refresh;
+}
+
+async function refreshB1CollectorBatch(concurrency = 2) {
+  const counts = {};
+  const errors = {};
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(3, concurrency)) }, async () => {
+    while (nextIndex < B1_COLLECTORS.length) {
+      const collector = B1_COLLECTORS[nextIndex++];
+      try {
+        counts[collector.steamId] = await refreshB1CollectorCachedCount(collector.steamId);
+      } catch (err) {
+        errors[collector.steamId] = err?.message || 'Steam inventory unavailable';
+      }
+    }
+  });
+  await Promise.all(workers);
+  return { counts, errors };
 }
 
 function clearB1CacheFor(accountId, steamInventoryId = accountId) {
@@ -7013,8 +7051,13 @@ async function readStoredB1Count(accountId, client = pool) {
 }
 
 async function persistB1CountForSteamInventory(accountId, steamInventoryId, count, client = pool) {
-  if (!dbConnected || !accountId || !isValidSteamId(steamInventoryId)) return;
+  if (!dbConnected || !isValidSteamId(steamInventoryId)) return;
   const safeCount = Math.max(0, parseInt(count, 10) || 0);
+  let persistedAccountId = null;
+  if (accountId && isValidPlayerId(accountId)) {
+    const account = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 LIMIT 1', [accountId]);
+    persistedAccountId = account.rows[0]?.steam_id || null;
+  }
   await client.query(
     `INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
      VALUES ($1, $2, $3, NOW(), 'success', NOW())
@@ -7024,20 +7067,22 @@ async function persistB1CountForSteamInventory(accountId, steamInventoryId, coun
            synced_at = EXCLUDED.synced_at,
            sync_status = 'success',
            updated_at = NOW()`,
-    [steamInventoryId, accountId, safeCount]
+    [steamInventoryId, persistedAccountId, safeCount]
   );
-  await client.query(
-    `UPDATE players
-     SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = 'success'
-     WHERE steam_id = $2
-        OR steam_id IN (
-          SELECT account_id
-          FROM auth_identities
-          WHERE provider = 'steam' AND provider_user_id = $3
-        )`,
-    [safeCount, accountId, steamInventoryId]
-  );
-  clearB1CacheFor(accountId, steamInventoryId);
+  if (persistedAccountId) {
+    await client.query(
+      `UPDATE players
+       SET b1_count = $1, b1_last_synced = NOW(), b1_sync_status = 'success'
+       WHERE steam_id = $2
+          OR steam_id IN (
+            SELECT account_id
+            FROM auth_identities
+            WHERE provider = 'steam' AND provider_user_id = $3
+          )`,
+      [safeCount, persistedAccountId, steamInventoryId]
+    );
+  }
+  clearB1CacheFor(persistedAccountId, steamInventoryId);
   invalidatePublicEconomyCache();
 }
 
@@ -7140,7 +7185,6 @@ async function refreshB1Count(accountId, steamInventoryId = accountId) {
       'UPDATE players SET b1_sync_status = $1 WHERE steam_id = $2',
       ['error', accountId]
     ).catch(() => {});
-    queueB1Retry(accountId, steamInventoryId);
     return readStoredB1Count(accountId);
   }
 }
@@ -7173,44 +7217,6 @@ async function refreshB1CountLegacy(steamId) {
     return count;
   } catch (err) {
     return readStoredB1Count(steamId);
-  }
-}
-
-async function refreshStaleLeaderboardB1Batch(limit = 12) {
-  if (!dbConnected) return;
-  try {
-    const stale = await pool.query(`
-      SELECT p.steam_id AS account_id,
-             COALESCE(
-               CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
-               linked.provider_user_id
-             ) AS steam_inventory_id
-      FROM players p
-      LEFT JOIN LATERAL (
-        SELECT provider_user_id
-        FROM auth_identities
-        WHERE account_id = p.steam_id AND provider = 'steam'
-        ORDER BY last_login_at DESC NULLS LAST, linked_at DESC NULLS LAST
-        LIMIT 1
-      ) linked ON true
-      WHERE p.deleted_at IS NULL
-        AND (p.b1_last_synced IS NULL OR p.b1_last_synced < NOW() - INTERVAL '4 hours')
-        AND COALESCE(
-          CASE WHEN p.steam_id ~ '^[0-9]{17}$' THEN p.steam_id END,
-          linked.provider_user_id
-        ) ~ '^[0-9]{17}$'
-      ORDER BY p.b1_last_synced NULLS FIRST
-      LIMIT $1
-    `, [limit]);
-
-    for (const row of stale.rows) {
-      if (!rateLimit('steam-inventory-background', 60 * 1000, 18)) break;
-      await refreshB1Count(row.account_id, row.steam_inventory_id);
-      await refreshSarLevel(row.account_id, row.steam_inventory_id).catch(() => {});
-      await new Promise(resolve => setTimeout(resolve, 1500));
-    }
-  } catch (err) {
-    console.warn('Background B1 refresh failed:', err.message);
   }
 }
 
@@ -15541,7 +15547,7 @@ app.get('/api/public/b1-collectors', async (req, res) => {
     username: collector.name,
     avatar: collector.avatar,
     steam_profile_url: `https://steamcommunity.com/profiles/${collector.steamId}`,
-    b1_count: 0,
+    b1_count: null,
     b1_last_synced: null,
     claimed: false,
     uid: null,
@@ -15610,7 +15616,7 @@ app.get('/api/public/b1-collectors', async (req, res) => {
         username: claimed ? (row.username || row.login_username || fallback?.name || 'Steam collector') : (fallback?.name || 'Steam collector'),
         avatar: claimed ? (row.avatar || fallback?.avatar || null) : (fallback?.avatar || null),
         steam_profile_url: `https://steamcommunity.com/profiles/${row.steam_inventory_id}`,
-        b1_count: Math.max(0, Number(row.b1_count) || 0),
+        b1_count: row.b1_last_synced ? Math.max(0, Number(row.b1_count) || 0) : null,
         b1_last_synced: row.b1_last_synced || null,
         claimed,
         uid: claimed ? (Number(row.uid) || null) : null,
@@ -15621,6 +15627,26 @@ app.get('/api/public/b1-collectors', async (req, res) => {
   } catch (err) {
     logEndpointError(req, err, 'B1 collector leaderboard failed');
     return res.json({ collectors: fallbackRows(), stale: true });
+  }
+});
+
+app.post('/api/public/b1-collectors/refresh', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const requestKey = req.steamId || req.ip || req.socket.remoteAddress || 'unknown';
+  if (!rateLimit(`b1-collectors-refresh:${requestKey}`, 60 * 1000, 3)) {
+    return res.status(429).json({ error: 'Collector counts were refreshed recently' });
+  }
+  try {
+    const refreshed = await refreshB1CollectorBatch(2);
+    return res.json({
+      counts: refreshed.counts,
+      failed: Object.keys(refreshed.errors).length,
+      complete: Object.keys(refreshed.errors).length === 0
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'B1 collector refresh failed');
+    return res.status(502).json({ error: 'Steam inventories are temporarily unavailable' });
   }
 });
 
@@ -23485,12 +23511,6 @@ app.use((req, res) => {
   return sendCustom404(res);
 });
 
-const b1LeaderboardRefreshInterval = setInterval(() => {
-  refreshStaleLeaderboardB1Batch(12);
-}, 4 * 60 * 60 * 1000);
-b1LeaderboardRefreshInterval.unref?.();
-setTimeout(() => refreshStaleLeaderboardB1Batch(6), 60000).unref?.();
-
 const brokenInventoryPurgeInterval = setInterval(() => {
   purgeExpiredBrokenInventory().catch(err => console.warn('Broken inventory purge failed:', err.message));
 }, 60 * 60 * 1000);
@@ -23549,7 +23569,6 @@ server.listen(PORT, '0.0.0.0', () => {
 function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully`);
   clearInterval(websocketHeartbeat);
-  clearInterval(b1LeaderboardRefreshInterval);
   clearInterval(brokenInventoryPurgeInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {

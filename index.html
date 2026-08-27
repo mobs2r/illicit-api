@@ -3929,6 +3929,28 @@
       min-width: 0;
     }
 
+    .leaderboard-player-identity {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .leaderboard-player-avatar {
+      background: #0B0908;
+      border: 1px solid #7A2318;
+      border-radius: 8px;
+      flex: 0 0 34px;
+      height: 34px;
+      object-fit: cover;
+      width: 34px;
+    }
+
+    .leaderboard-player-copy {
+      display: block;
+      min-width: 0;
+    }
+
     .leaderboard-headings {
       align-items: center;
       border-bottom: 1px solid #341311;
@@ -4216,6 +4238,14 @@
       .player-items,
       .player-b1 {
         font-size: 11px;
+      }
+
+      .leaderboard-player-identity { gap: 5px; }
+      .leaderboard-player-avatar {
+        border-radius: 7px;
+        flex-basis: 28px;
+        height: 28px;
+        width: 28px;
       }
 
       .b1-collector-summary { align-items: start; }
@@ -4835,6 +4865,11 @@
       background: #F7FFF7;
       border-color: #A5D6A7;
       color: #0B6E1F;
+    }
+
+    .directory-widget[data-theme="light"] .leaderboard-player-avatar {
+      background: #FFFFFF;
+      border-color: #81C784;
     }
 
     .directory-widget[data-theme="light"] .b1-collector-summary,
@@ -27878,7 +27913,7 @@
     let b1CollectorsMode = false;
     let b1CollectorsData = [];
     let b1CollectorsRequest = null;
-    let b1CollectorsRefreshVersion = 0;
+    let b1CollectorsRefreshRequest = null;
     const B1_COLLECTOR_AVATAR_FALLBACK = 'https://avatars.fastly.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
 
     function catalogItemOrRaw(id) {
@@ -28069,9 +28104,14 @@
       return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
         <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
         <span class="player-name">
-          <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id, { website: player.profile_website, guns: player.profile_guns })}</span>
-          ${playerPresenceLineHtml(player.presence)}
-          ${leaderboardStatsHtml(player)}
+          <span class="leaderboard-player-identity">
+            <img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
+            <span class="leaderboard-player-copy">
+              <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id, { website: player.profile_website, guns: player.profile_guns })}</span>
+              ${playerPresenceLineHtml(player.presence)}
+              ${leaderboardStatsHtml(player)}
+            </span>
+          </span>
         </span>
         <span class="player-items" title="${itemCount === null ? 'Inventory private' : 'Owned items'}"><span class="leaderboard-icon">&#128230;</span> ${itemCountLabel}</span>
         <span class="player-balance" title="Season 0 score"><span class="leaderboard-icon">&#127937;</span> ${formatCompactStat(seasonScore)}</span>
@@ -28943,7 +28983,10 @@
       const container = document.getElementById('b1CollectorsList');
       if (!container) return;
       const sorted = [...b1CollectorsData].sort((a, b) => {
-        const countDelta = (Number(b.b1_count) || 0) - (Number(a.b1_count) || 0);
+        const aKnown = a.b1_count !== null && Number.isFinite(Number(a.b1_count));
+        const bKnown = b.b1_count !== null && Number.isFinite(Number(b.b1_count));
+        if (aKnown !== bKnown) return bKnown ? 1 : -1;
+        const countDelta = bKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
         if (countDelta) return countDelta;
         return (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
       });
@@ -28958,43 +29001,54 @@
         const nameHtml = claimedProfile
           ? `<a class="b1-collector-name" href="${escapeHtml(profileHref)}">${name}</a>`
           : `<span class="b1-collector-name">${name}</span>`;
-        const syncLabel = collector.refreshing
-          ? 'Checking inventory...'
-          : collector.refresh_error ? 'Cached count' : collector.b1_last_synced ? 'Inventory synced' : 'Awaiting inventory';
+        const hasCount = collector.b1_count !== null && Number.isFinite(Number(collector.b1_count));
+        const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
         return `<div class="b1-collector-row">
           <span class="b1-collector-rank">${index + 1}</span>
           <span class="b1-collector-identity">
             <img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
             <span class="b1-collector-copy">
               ${nameHtml}
-              <span class="b1-collector-links"><a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">Steam</a><span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span><span>${escapeHtml(syncLabel)}</span></span>
+              <span class="b1-collector-links"><a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">Steam</a><span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span></span>
             </span>
           </span>
-          <span class="b1-collector-count"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${Math.max(0, Number(collector.b1_count) || 0).toLocaleString()}</span>
+          <span class="b1-collector-count"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span>
         </div>`;
       }).join('');
     }
 
-    async function refreshB1CollectorCounts(refreshVersion = ++b1CollectorsRefreshVersion) {
-      for (const collector of b1CollectorsData) {
-        if (!b1CollectorsMode || refreshVersion !== b1CollectorsRefreshVersion) return;
-        collector.refreshing = true;
-        renderB1Collectors();
-        try {
-          const response = await fetch(`${API_BASE}/api/public/b1count/${encodeURIComponent(collector.steam_id)}`);
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok || payload.error) throw new Error(payload.error || `HTTP ${response.status}`);
-          collector.b1_count = Math.max(0, Number(payload.count) || 0);
-          collector.b1_last_synced = payload.syncedAt || new Date().toISOString();
-          collector.refresh_error = false;
-        } catch (error) {
-          collector.refresh_error = true;
-        } finally {
-          collector.refreshing = false;
-          renderB1Collectors();
+    async function refreshB1CollectorCounts() {
+      if (b1CollectorsRefreshRequest) return b1CollectorsRefreshRequest;
+      const button = document.getElementById('refreshB1Collectors');
+      b1CollectorsRefreshRequest = (async () => {
+        if (button) {
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
         }
-        await new Promise(resolve => setTimeout(resolve, 250));
-      }
+        try {
+          const response = await fetch(`${API_BASE}/api/public/b1-collectors/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+            body: '{}'
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.counts || typeof payload.counts !== 'object') throw new Error(payload.error || `HTTP ${response.status}`);
+          b1CollectorsData = b1CollectorsData.map(collector => Object.prototype.hasOwnProperty.call(payload.counts, collector.steam_id)
+            ? { ...collector, b1_count: Math.max(0, Number(payload.counts[collector.steam_id]) || 0), b1_last_synced: new Date().toISOString() }
+            : collector);
+          renderB1Collectors();
+        } catch (error) {
+          console.warn('B1 collector refresh failed:', error);
+        } finally {
+          if (button) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+          }
+          b1CollectorsRefreshRequest = null;
+        }
+      })();
+      return b1CollectorsRefreshRequest;
     }
 
     async function loadB1Collectors(options = {}) {
@@ -29008,7 +29062,6 @@
           if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
           b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: index }));
           renderB1Collectors();
-          if (options.refreshCounts !== false) refreshB1CollectorCounts(++b1CollectorsRefreshVersion);
         } catch (error) {
           console.warn('B1 collector leaderboard failed:', error);
           container.innerHTML = `<div class="b1-collector-empty">Could not load collectors. <button type="button" class="retry-button" onclick="loadB1Collectors({ force: true })">Retry</button></div>`;
@@ -29021,7 +29074,6 @@
 
     function setB1CollectorsMode(enabled) {
       const nextMode = Boolean(enabled);
-      if (b1CollectorsMode && !nextMode) b1CollectorsRefreshVersion += 1;
       b1CollectorsMode = nextMode;
       const standard = document.getElementById('standardLeaderboardPanel');
       const collectors = document.getElementById('b1CollectorsPanel');
@@ -37131,7 +37183,7 @@
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
-    safeOn('refreshB1Collectors', 'click', () => loadB1Collectors({ force: true }));
+    safeOn('refreshB1Collectors', 'click', refreshB1CollectorCounts);
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
