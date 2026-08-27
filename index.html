@@ -21461,7 +21461,7 @@
       { url: 'https://www.rfc-editor.org/rfc/rfc6238', status: 'Security' },
       { url: 'https://resend.com/', status: 'Email API' },
       { url: 'https://www.twilio.com/', status: 'SMS API' },
-      { url: 'https://animalroyale.com/', status: 'Game' },
+      { url: 'https://animalroyale.com/', status: 'Game', icon: 'https://shared.akamai.steamstatic.com/community_assets/images/apps/843380/91f13a05a1c3c99d6aaa13331ae370ff39f12287.jpg' },
       { url: 'https://pixilestudios.com/', status: 'Studio' },
       { url: 'https://royale.pet/', status: 'SAR Stats' },
       { url: 'https://monkeytype.com/', status: 'Typing API' },
@@ -21683,9 +21683,10 @@
       }).map(dependency => {
         let domain = '';
         try { domain = new URL(dependency.url).hostname; } catch (e) {}
+        const iconUrl = dependency.icon || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
         return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
           <div class="item-content"><div class="item-left">
-            <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>
+            <img class="item-favicon" src="${escapeHtml(iconUrl)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>
           </div><span class="item-status disabled">Disabled</span></div>
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
@@ -29819,7 +29820,8 @@
       csgo: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/4465480/c42651245856bf11a1201a4b521040ae830f2b07.ico",
       cs2: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/730/324b323045b09bace182f928f4104dfcd93cb7f3.ico",
       l4d: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/500/ea8a2db3383f7cece57a82cc1fc37f09b979b65f.ico",
-      l4d2: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/550/90f5052c75a01055500f867ab42d1478d4ab2262.ico"
+      l4d2: "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/550/90f5052c75a01055500f867ab42d1478d4ab2262.ico",
+      super_animal_royale: "https://shared.akamai.steamstatic.com/community_assets/images/apps/843380/91f13a05a1c3c99d6aaa13331ae370ff39f12287.jpg"
     };
 
     function svgSafeText(value) {
@@ -37392,7 +37394,7 @@
         name: 'Super Animal Royale',
         developer: 'Pixile',
         tags: ['Battle Royale', 'Action'],
-        description: 'Your linked Steam profile automatically syncs its Super Animal Royale level. Each displayed level adds 0.01% to coin earnings, up to the configured account bonus cap.',
+        description: 'Your linked Steam profile automatically syncs its Super Animal Royale level. Each displayed level adds 0.01% to coin earnings with no level-bonus cap.',
         releaseDate: '2021-08-26',
         steamId: '843380',
         integration: true,

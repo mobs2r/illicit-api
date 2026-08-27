@@ -789,8 +789,19 @@ for (const marker of ['AccountLevelNew', 'AccountLevel', 'Number.isFinite(numeri
   if (!sarParserBlock.includes(marker)) fail(`SAR level parsing is missing: ${marker}`);
 }
 const sarMultiplierBlock = sourceBlock('function sarLevelMultiplier', 'function applyB1BonusAmount');
-for (const marker of ['Math.floor(Number(level)', 'Math.min(safeLevel * safeRate, safeMaximum)']) {
+for (const marker of ['Math.floor(Number(level)', 'return 1 + safeLevel * safeRate']) {
   if (!sarMultiplierBlock.includes(marker)) fail(`SAR level multiplier is missing: ${marker}`);
+}
+for (const marker of ['safeMaximum', 'SAR_LEVEL_BONUS_MAX_VALUE']) {
+  if (server.includes(marker)) fail(`SAR level multiplier must remain uncapped: ${marker}`);
+}
+const sarAccountRoute = sourceBlock("app.get('/api/me'", "app.post('/api/me/refresh-b1'");
+for (const marker of [
+  'await refreshSarLevel(steamId, steamLinkedId)',
+  'sarLevel: sar.level',
+  'sarLevelLastSynced: sar.syncedAt'
+]) {
+  if (!sarAccountRoute.includes(marker)) fail(`Account response must use the current SAR level: ${marker}`);
 }
 for (const marker of [
   '/player/${encodeURIComponent(steamInventoryId)}/stats',
@@ -1193,6 +1204,10 @@ for (const marker of [
   '.omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser'
 ]) {
   if (!assistantDockCss.includes(marker)) fail(`Alyx dock layering or hover behavior is missing: ${marker}`);
+}
+const sarFoxIconUrl = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/843380/91f13a05a1c3c99d6aaa13331ae370ff39f12287.jpg';
+if ((index.match(new RegExp(sarFoxIconUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length < 2) {
+  fail('Super Animal Royale must use the official fox icon in both dependencies and the game library');
 }
 for (const marker of [
   '.directory-widget .omerta-assistant.open .assistant-bubble-btn',
