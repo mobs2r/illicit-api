@@ -1,17 +1,5 @@
 <?php
 declare(strict_types=1);
-
-/*
- * Optional PHP entry point for conventional PHP hosting.
- *
- * The main Railway deployment is still the Node/Express application. PHP can
- * prepare the initial browser-title configuration, but an HTTP response cannot
- * keep executing after the page is delivered, so index.html's tiny JavaScript
- * timer performs the visible, seamless browser-tab animation. This wrapper
- * deliberately changes document.title only; it does not replace the in-page
- * Windows-style title bar.
- */
-
 function omerta_package_version(string $root): string
 {
     $packagePath = $root . DIRECTORY_SEPARATOR . 'package.json';
