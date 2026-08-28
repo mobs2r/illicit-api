@@ -829,6 +829,17 @@ const LOTTERY_TICKET_PRICE = 10;
 const LOTTERY_TICKET_POOL_SHARE = 0.85;
 const LOTTERY_BASE_JACKPOT = 500;
 const LOTTERY_DRAW_TICKET_CAP = 1000;
+const SHOP_BULK_MAX = 100;
+const LOTTERY_PRIZE_SHARES = Object.freeze({ 5: 0.60, 4: 0.20, 3: 0.10, 2: 0.05 });
+const LOTTERY_RESERVE_SHARE = 0.05;
+const ECONOMY_TREASURY_SHOP_SHARE = 0.05;
+const COMMODITY_MARKET_FEE_RATE = 0.02;
+const ECONOMY_ORDER_MAX_QUANTITY = 1000;
+const COIN_BOND_TERMS = Object.freeze({
+  7: Object.freeze({ days: 7, yieldRate: 0.005, label: '7 Day' }),
+  30: Object.freeze({ days: 30, yieldRate: 0.02, label: '30 Day' })
+});
+const GIFT_VOUCHER_EXPIRY_DAYS = 7;
 const INACTIVITY_TAX_GRACE_DAYS = 30;
 const INACTIVITY_TAX_DAYS = 7;
 const INACTIVITY_TAX_RATE = 0.05;
@@ -1640,7 +1651,7 @@ async function prepareAuthSchema() {
     CREATE TABLE IF NOT EXISTS webfishing_profiles (
       account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
       provider_user_id text NOT NULL,
-      profile_slot text NOT NULL DEFAULT 'slot_0',
+      profile_slot text NOT NULL DEFAULT 'slot_4',
       status text NOT NULL DEFAULT 'illicit_profile',
       avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
       server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1652,7 +1663,7 @@ async function prepareAuthSchema() {
     );
     ALTER TABLE webfishing_profiles
       ADD COLUMN IF NOT EXISTS provider_user_id text,
-      ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+      ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
       ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
       ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1661,6 +1672,8 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
+    UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
     CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
       item_id text PRIMARY KEY,
       name text NOT NULL,
@@ -1715,6 +1728,76 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS completed boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
       ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+    CREATE TABLE IF NOT EXISTS webfishing_game_sessions (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      token_id text NOT NULL REFERENCES integration_access_tokens(id) ON DELETE CASCADE,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      provider_user_id text NOT NULL,
+      device_id text,
+      instance_origin text NOT NULL,
+      instance_key text NOT NULL,
+      mod_version text,
+      game_build text,
+      status text NOT NULL DEFAULT 'active',
+      event_sequence bigint NOT NULL DEFAULT 0,
+      event_nonce_hash text NOT NULL,
+      lobby_id text,
+      lobby_owner_steam_id text,
+      lobby_open boolean NOT NULL DEFAULT false,
+      risk_score integer NOT NULL DEFAULT 0,
+      risk_reason text,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      started_at timestamptz NOT NULL DEFAULT now(),
+      last_seen_at timestamptz NOT NULL DEFAULT now(),
+      ended_at timestamptz
+    );
+    ALTER TABLE webfishing_game_sessions
+      ADD COLUMN IF NOT EXISTS instance_origin text,
+      ADD COLUMN IF NOT EXISTS instance_key text,
+      ADD COLUMN IF NOT EXISTS mod_version text,
+      ADD COLUMN IF NOT EXISTS game_build text,
+      ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+      ADD COLUMN IF NOT EXISTS event_sequence bigint NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS event_nonce_hash text,
+      ADD COLUMN IF NOT EXISTS lobby_id text,
+      ADD COLUMN IF NOT EXISTS lobby_owner_steam_id text,
+      ADD COLUMN IF NOT EXISTS lobby_open boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS risk_score integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS risk_reason text,
+      ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS ended_at timestamptz;
+    CREATE TABLE IF NOT EXISTS webfishing_economy_events (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      client_event_id uuid NOT NULL UNIQUE,
+      session_id uuid NOT NULL REFERENCES webfishing_game_sessions(id) ON DELETE CASCADE,
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      sequence bigint NOT NULL,
+      event_type text NOT NULL,
+      native_item_id text,
+      item_id text,
+      local_ref text,
+      inventory_instance_id uuid,
+      quantity integer NOT NULL DEFAULT 1,
+      declared_amount numeric(20,3) NOT NULL DEFAULT 0,
+      approved_amount numeric(20,3) NOT NULL DEFAULT 0,
+      status text NOT NULL DEFAULT 'pending',
+      reason text,
+      payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      consumed_at timestamptz,
+      UNIQUE (session_id, sequence)
+    );
+    ALTER TABLE webfishing_economy_events
+      ADD COLUMN IF NOT EXISTS local_ref text,
+      ADD COLUMN IF NOT EXISTS inventory_instance_id uuid,
+      ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
+    CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_account_active
+      ON webfishing_game_sessions(account_id, status, last_seen_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_instance_lobby
+      ON webfishing_game_sessions(instance_key, lobby_open, last_seen_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_webfishing_events_account_created
+      ON webfishing_economy_events(account_id, created_at DESC);
     UPDATE players SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE auth_identities SET email_normalized = lower(email) WHERE email IS NOT NULL AND email_normalized IS NULL;
     UPDATE web_sessions SET expires_at = created_at + INTERVAL '${SESSION_TTL_DAYS} days' WHERE expires_at IS NULL;
@@ -1918,6 +2001,14 @@ async function verifyAuthSessionRoundTrip() {
 }
 
 async function withdrawWebfishingItems() {
+  webfishingItemWithdrawalStatus = {
+    state: 'retired',
+    checkedAt: new Date().toISOString(),
+    reason: 'trusted_catalog_enabled'
+  };
+  return;
+  /* Legacy rollback retained below for migration history; it is unreachable
+     now that the installed-build catalog is versioned and verified. */
   const client = await pool.connect();
   webfishingItemWithdrawalStatus = { state: 'preparing', checkedAt: null };
   try {
@@ -2408,7 +2499,7 @@ async function ensureArcadeEconomyTables() {
       CREATE TABLE IF NOT EXISTS webfishing_profiles (
         account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
         provider_user_id text NOT NULL,
-        profile_slot text NOT NULL DEFAULT 'slot_0',
+        profile_slot text NOT NULL DEFAULT 'slot_4',
         status text NOT NULL DEFAULT 'illicit_profile',
         avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
         server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -2420,7 +2511,7 @@ async function ensureArcadeEconomyTables() {
       );
       ALTER TABLE webfishing_profiles
         ADD COLUMN IF NOT EXISTS provider_user_id text,
-        ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+        ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
         ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
         ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -2429,6 +2520,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
         ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+      ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
+      UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
       CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
         item_id text PRIMARY KEY,
         name text NOT NULL,
@@ -2483,6 +2576,76 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS completed boolean NOT NULL DEFAULT false,
         ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
         ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE IF NOT EXISTS webfishing_game_sessions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        token_id text NOT NULL REFERENCES integration_access_tokens(id) ON DELETE CASCADE,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        provider_user_id text NOT NULL,
+        device_id text,
+        instance_origin text NOT NULL,
+        instance_key text NOT NULL,
+        mod_version text,
+        game_build text,
+        status text NOT NULL DEFAULT 'active',
+        event_sequence bigint NOT NULL DEFAULT 0,
+        event_nonce_hash text NOT NULL,
+        lobby_id text,
+        lobby_owner_steam_id text,
+        lobby_open boolean NOT NULL DEFAULT false,
+        risk_score integer NOT NULL DEFAULT 0,
+        risk_reason text,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        started_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz NOT NULL DEFAULT now(),
+        ended_at timestamptz
+      );
+      ALTER TABLE webfishing_game_sessions
+        ADD COLUMN IF NOT EXISTS instance_origin text,
+        ADD COLUMN IF NOT EXISTS instance_key text,
+        ADD COLUMN IF NOT EXISTS mod_version text,
+        ADD COLUMN IF NOT EXISTS game_build text,
+        ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+        ADD COLUMN IF NOT EXISTS event_sequence bigint NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS event_nonce_hash text,
+        ADD COLUMN IF NOT EXISTS lobby_id text,
+        ADD COLUMN IF NOT EXISTS lobby_owner_steam_id text,
+        ADD COLUMN IF NOT EXISTS lobby_open boolean NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS risk_score integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS risk_reason text,
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS ended_at timestamptz;
+      CREATE TABLE IF NOT EXISTS webfishing_economy_events (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        client_event_id uuid NOT NULL UNIQUE,
+        session_id uuid NOT NULL REFERENCES webfishing_game_sessions(id) ON DELETE CASCADE,
+        account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        sequence bigint NOT NULL,
+        event_type text NOT NULL,
+        native_item_id text,
+        item_id text,
+        local_ref text,
+        inventory_instance_id uuid,
+        quantity integer NOT NULL DEFAULT 1,
+        declared_amount numeric(20,3) NOT NULL DEFAULT 0,
+        approved_amount numeric(20,3) NOT NULL DEFAULT 0,
+        status text NOT NULL DEFAULT 'pending',
+        reason text,
+        payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        consumed_at timestamptz,
+        UNIQUE (session_id, sequence)
+      );
+      ALTER TABLE webfishing_economy_events
+        ADD COLUMN IF NOT EXISTS local_ref text,
+        ADD COLUMN IF NOT EXISTS inventory_instance_id uuid,
+        ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
+      CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_account_active
+        ON webfishing_game_sessions(account_id, status, last_seen_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_instance_lobby
+        ON webfishing_game_sessions(instance_key, lobby_open, last_seen_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_webfishing_events_account_created
+        ON webfishing_economy_events(account_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_web_sessions_token_created_at ON web_sessions(token, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_web_sessions_steam_id ON web_sessions(steam_id);
       CREATE UNIQUE INDEX IF NOT EXISTS ux_players_login_username_normalized ON players(login_username_normalized) WHERE login_username_normalized IS NOT NULL;
@@ -2612,6 +2775,13 @@ async function ensureArcadeEconomyTables() {
               WHEN type = 'idler_utility' THEN 'idler'
               ELSE 'arcade'
             END);
+      UPDATE items
+      SET stack_policy = 'stack', category = 'Utility'
+      WHERE id IN (
+        'repairKit', 'nameColorChange', 'nameFontChange',
+        'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
+        'coinBooster25x', 'coinBooster50x', 'coinBooster100x'
+      ) OR lower(id) LIKE '%scratcher';
       ALTER TABLE user_inventory
         ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
         ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'legacy',
@@ -2636,7 +2806,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS traits jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS provenance jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS last_used_at timestamptz,
-        ADD COLUMN IF NOT EXISTS broken_at timestamptz;
+        ADD COLUMN IF NOT EXISTS broken_at timestamptz,
+        ADD COLUMN IF NOT EXISTS stackable boolean NOT NULL DEFAULT false;
       UPDATE user_inventory
       SET item_quality = CASE
             WHEN wear_class = 'default' THEN 'default'
@@ -2744,6 +2915,85 @@ async function ensureArcadeEconomyTables() {
       );
       ALTER TABLE buy_orders
         ADD COLUMN IF NOT EXISTS escrowed boolean NOT NULL DEFAULT false;
+      ALTER TABLE transactions
+        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
+        ADD COLUMN IF NOT EXISTS counterparty_id text,
+        ADD COLUMN IF NOT EXISTS reference_id text;
+      CREATE OR REPLACE FUNCTION capture_transaction_receipt_balance()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      SET search_path = public
+      AS $$
+      BEGIN
+        IF NEW.balance_after IS NULL THEN
+          NEW.balance_after := (SELECT balance FROM public.players WHERE steam_id = NEW.steam_id);
+        END IF;
+        RETURN NEW;
+      END;
+      $$;
+      DROP TRIGGER IF EXISTS transactions_capture_balance ON transactions;
+      CREATE TRIGGER transactions_capture_balance
+        BEFORE INSERT ON transactions
+        FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+      CREATE TABLE IF NOT EXISTS economy_treasury (
+        id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+        balance numeric(20,3) NOT NULL DEFAULT 0 CHECK (balance >= 0),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      INSERT INTO economy_treasury (id, balance) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+      CREATE TABLE IF NOT EXISTS economy_treasury_events (
+        id bigserial PRIMARY KEY,
+        amount numeric(20,3) NOT NULL,
+        reason text NOT NULL,
+        steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        reference_id text,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS coin_bonds (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        principal numeric(20,3) NOT NULL CHECK (principal > 0),
+        yield_rate numeric(8,6) NOT NULL CHECK (yield_rate >= 0),
+        term_days integer NOT NULL CHECK (term_days > 0),
+        matures_at timestamptz NOT NULL,
+        claimed_at timestamptz,
+        principal_paid numeric(20,3) NOT NULL DEFAULT 0,
+        yield_paid numeric(20,3) NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS coin_gift_vouchers (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        sender_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        claimed_by_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        code_hash text NOT NULL UNIQUE,
+        amount numeric(20,3) NOT NULL CHECK (amount > 0),
+        status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','claimed','cancelled','expired')),
+        expires_at timestamptz NOT NULL,
+        claimed_at timestamptz,
+        cancelled_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS commodity_orders (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        creator_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+        side text NOT NULL CHECK (side IN ('buy','sell')),
+        item_id text NOT NULL,
+        unit_price numeric(20,3) NOT NULL CHECK (unit_price > 0),
+        quantity_original integer NOT NULL CHECK (quantity_original > 0),
+        quantity_remaining integer NOT NULL CHECK (quantity_remaining >= 0),
+        escrow_coins numeric(20,3) NOT NULL DEFAULT 0 CHECK (escrow_coins >= 0),
+        status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','filled','cancelled')),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        closed_at timestamptz
+      );
+      CREATE INDEX IF NOT EXISTS idx_coin_bonds_owner ON coin_bonds(steam_id, claimed_at, matures_at);
+      CREATE INDEX IF NOT EXISTS idx_coin_gifts_sender ON coin_gift_vouchers(sender_steam_id, status, expires_at);
+      CREATE INDEX IF NOT EXISTS idx_coin_gifts_recipient ON coin_gift_vouchers(recipient_steam_id, status, expires_at);
+      CREATE INDEX IF NOT EXISTS idx_commodity_orders_book ON commodity_orders(item_id, side, status, unit_price, created_at);
+      CREATE INDEX IF NOT EXISTS idx_transactions_receipts ON transactions(steam_id, created_at DESC, id DESC);
       CREATE TABLE IF NOT EXISTS clicker_stats (
         steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
         clicks bigint NOT NULL DEFAULT 0,
@@ -3018,14 +3268,21 @@ async function ensureArcadeEconomyTables() {
         status text NOT NULL DEFAULT 'active',
         draw_date timestamptz,
         winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
-        created_at timestamptz NOT NULL DEFAULT now()
+        created_at timestamptz NOT NULL DEFAULT now(),
+        winning_numbers jsonb,
+        payout_total numeric(20,3) NOT NULL DEFAULT 0,
+        rollover_amount numeric(20,3) NOT NULL DEFAULT 0,
+        rollover_applied boolean NOT NULL DEFAULT false,
+        settled_at timestamptz
       );
       CREATE TABLE IF NOT EXISTS lottery_tickets (
         id bigserial PRIMARY KEY,
         draw_id text NOT NULL,
         steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
         numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
-        purchased_at timestamptz NOT NULL DEFAULT now()
+        purchased_at timestamptz NOT NULL DEFAULT now(),
+        matches smallint,
+        prize_amount numeric(20,3) NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS lottery_contributions (
         id bigserial PRIMARY KEY,
@@ -3040,7 +3297,9 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS draw_id text,
         ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE CASCADE,
         ADD COLUMN IF NOT EXISTS numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
-        ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now();
+        ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS matches smallint,
+        ADD COLUMN IF NOT EXISTS prize_amount numeric(20,3) NOT NULL DEFAULT 0;
       ALTER TABLE lottery_contributions
         ADD COLUMN IF NOT EXISTS draw_id text,
         ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
@@ -3056,7 +3315,12 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
         ADD COLUMN IF NOT EXISTS draw_date timestamptz,
         ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
-        ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL;
+        ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS winning_numbers jsonb,
+        ADD COLUMN IF NOT EXISTS payout_total numeric(20,3) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS rollover_amount numeric(20,3) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS rollover_applied boolean NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS settled_at timestamptz;
       INSERT INTO lottery_draws (name, ticket_price, jackpot, draw_date, status)
       SELECT 'Community Lottery', ${LOTTERY_TICKET_PRICE}, ${LOTTERY_BASE_JACKPOT}, NOW() + INTERVAL '7 days', 'active'
       WHERE NOT EXISTS (
@@ -3069,19 +3333,47 @@ async function ensureArcadeEconomyTables() {
       CREATE INDEX IF NOT EXISTS idx_buy_orders_item_id ON buy_orders(item_id, status, price DESC);
       CREATE INDEX IF NOT EXISTS idx_trade_offers_users_status ON trade_offers(from_user, to_user, status, created_at DESC);
       DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
+      UPDATE user_inventory
+      SET stackable = true,
+          wear_class = 'none', wear_float = 0, acquisition_float = NULL, broken_at = NULL,
+          item_quality = 'standard', favorite = false, protected = false, nickname = NULL,
+          binding = 'unbound', mastery_xp = 0, mastery_level = 1, use_count = 0
+      WHERE item_id IN (
+        'repairKit', 'nameColorChange', 'nameFontChange',
+        'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
+        'coinBooster25x', 'coinBooster50x', 'coinBooster100x'
+      ) OR lower(item_id) LIKE '%scratcher';
       INSERT INTO user_inventory
         (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
          wear_class, acquisition_float, repair_count, item_quality, paint_index, paint_seed, instance_id, acquisition_season,
-         favorite, protected, nickname, binding, mastery_xp, mastery_level, use_count, traits, provenance, last_used_at, broken_at)
+         favorite, protected, nickname, binding, mastery_xp, mastery_level, use_count, traits, provenance, last_used_at, broken_at, stackable)
       SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.updated_at,
              ui.wear_float, ui.wear_class, ui.acquisition_float, ui.repair_count,
              ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.acquisition_season,
              ui.favorite, ui.protected, ui.nickname, ui.binding, ui.mastery_xp, ui.mastery_level, ui.use_count,
-             ui.traits, ui.provenance, ui.last_used_at, ui.broken_at
+             ui.traits, ui.provenance, ui.last_used_at, ui.broken_at, false
       FROM user_inventory ui
       CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
-      WHERE ui.quantity > 1;
-      UPDATE user_inventory SET quantity = 1 WHERE quantity > 1;
+      WHERE ui.quantity > 1 AND ui.stackable = false;
+      UPDATE user_inventory SET quantity = 1 WHERE quantity > 1 AND stackable = false;
+      WITH stack_totals AS (
+        SELECT steam_id, item_id, status, MIN(id) AS keep_id, SUM(quantity)::integer AS total_quantity
+        FROM user_inventory
+        WHERE stackable = true
+        GROUP BY steam_id, item_id, status
+      )
+      UPDATE user_inventory ui
+      SET quantity = totals.total_quantity, updated_at = NOW()
+      FROM stack_totals totals
+      WHERE ui.id = totals.keep_id;
+      WITH stack_rows AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY steam_id, item_id, status ORDER BY id) AS row_number
+        FROM user_inventory
+        WHERE stackable = true
+      )
+      DELETE FROM user_inventory ui
+      USING stack_rows rows
+      WHERE ui.id = rows.id AND rows.row_number > 1;
       INSERT INTO inventory_discoveries
         (steam_id, item_id, first_acquired_at, last_acquired_at, acquisition_count, mastery_peak)
       SELECT steam_id, item_id, MIN(acquired_at), MAX(acquired_at), COUNT(*)::bigint, MAX(mastery_level)
@@ -3115,6 +3407,8 @@ async function ensureArcadeEconomyTables() {
         END LOOP;
       END $$;
       CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_instance_id ON user_inventory(instance_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_stack
+        ON user_inventory(steam_id, item_id, status) WHERE stackable = true;
       CREATE INDEX IF NOT EXISTS idx_user_inventory_steam_status ON user_inventory(steam_id, status);
       CREATE INDEX IF NOT EXISTS idx_user_inventory_broken_expiry
         ON user_inventory(broken_at)
@@ -5153,6 +5447,10 @@ const ARCADE_CATALOG = [
   { id: 'coinBooster50x', type: 'utility', price: 0, rarity: 'Utility', boosterMultiplier: 50, storeHidden: true, marketable: false, tradable: false },
   { id: 'coinBooster100x', type: 'utility', price: 0, rarity: 'Utility', boosterMultiplier: 100, storeHidden: true, marketable: false, tradable: false },
   { id: 'lotteryTicket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
+  { id: 'pocketScratcher', type: 'scratcher', price: 10, rarity: 'Utility', alwaysShop: true, scratcherTier: 'pocket', commodity: true },
+  { id: 'classicScratcher', type: 'scratcher', price: 25, rarity: 'Utility', alwaysShop: true, scratcherTier: 'classic', commodity: true },
+  { id: 'premiumScratcher', type: 'scratcher', price: 100, rarity: 'Utility', alwaysShop: true, scratcherTier: 'premium', commodity: true },
+  { id: 'vaultScratcher', type: 'scratcher', price: 500, rarity: 'Utility', alwaysShop: true, scratcherTier: 'vault', commodity: true },
   { id: 'dailyScratcher', type: 'scratcher', price: 25, rarity: 'Common', dailyShopOnly: true },
   { id: 'nightlyScratcher', type: 'scratcher', price: 35, rarity: 'Uncommon', nightShopOnly: true },
   { id: 'canadaDayScratcher', type: 'scratcher', price: 50, rarity: 'Rare', eventShopOnly: 'canada_day' },
@@ -5166,12 +5464,60 @@ const ARCADE_CATALOG = [
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
-const WEBFISHING_ITEMS_ENABLED = false;
+const WEBFISHING_NATIVE_CATALOG = require('./support/integrations/webfishing_lure/catalog.json');
+const WEBFISHING_ITEMS_ENABLED = true;
 const WEBFISHING_ITEM_PREFIX = 'webfishing:';
 const WEBFISHING_ITEM_TYPES = new Set(['webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible']);
 const WEBFISHING_RARITIES = new Set(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
 const webfishingDefinitionCache = new Map();
-const WEBFISHING_STATIC_CATALOG = ARCADE_CATALOG.filter(item => String(item.id || '').startsWith(WEBFISHING_ITEM_PREFIX));
+const WEBFISHING_NATIVE_CATEGORY_MAP = Object.freeze({
+  cosmetic: 'cosmetic', fish: 'fish', bug: 'fish', tool: 'tool', bait: 'bait', collectible: 'collectible'
+});
+const WEBFISHING_STABLE_ITEM_IDS = Object.freeze({
+  fishing_rod_simple: 'webfishing:tool:simple_fishing_rod',
+  hat_baseball_cap_green: 'webfishing:cosmetic:angler_hat',
+  accessory_rain_boots_yellow: 'webfishing:cosmetic:raincoat',
+  accessory_shades_gold: 'webfishing:cosmetic:star_glasses'
+});
+const WEBFISHING_TIER_RARITIES = Object.freeze(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
+const WEBFISHING_STATIC_CATALOG = Object.freeze((WEBFISHING_NATIVE_CATALOG.items || []).map(entry => {
+  const category = WEBFISHING_NATIVE_CATEGORY_MAP[String(entry.category || '').toLowerCase()] || 'collectible';
+  const nativeId = cleanWebfishingKey(entry.native_id, 'item');
+  const rarity = WEBFISHING_TIER_RARITIES[Math.max(0, Math.min(WEBFISHING_TIER_RARITIES.length - 1, Number(entry.tier) || 0))];
+  return Object.freeze({
+    id: WEBFISHING_STABLE_ITEM_IDS[nativeId] || `${WEBFISHING_ITEM_PREFIX}${category}:${nativeId}`,
+    name: String(entry.name || nativeId).slice(0, 120),
+    type: webfishingTypeForCategory(category),
+    rarity,
+    price: Math.max(0, Number(entry.buy_price) || 0),
+    tradable: true,
+    marketable: true,
+    repairable: false,
+    webfishing: true,
+    nativeId,
+    properties: Object.freeze({
+      native_id: nativeId,
+      source_path: String(entry.source_path || '').slice(0, 240),
+      trusted: entry.trusted === true,
+      game_build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
+      sell_value: Math.max(0, Number(entry.sell_value) || 0),
+      buy_price: entry.buy_price == null ? null : Math.max(0, Number(entry.buy_price) || 0),
+      tier: Math.max(0, Number(entry.tier) || 0),
+      loot_weight: Number(entry.loot_weight) || 1,
+      average_size: Math.max(0.01, Number(entry.average_size) || 1),
+      generate_worth: entry.generate_worth === true,
+      can_be_sold: entry.can_be_sold === true,
+      stackable: entry.stackable === true,
+      max_stacks: Math.max(1, Number(entry.max_stacks) || 1)
+    })
+  });
+}));
+for (const item of WEBFISHING_STATIC_CATALOG) ARCADE_CATALOG_BY_ID.set(item.id, item);
+const WEBFISHING_TRUSTED_BY_NATIVE_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.nativeId, item]));
+const WEBFISHING_TRUSTED_BY_ITEM_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.id, item]));
+const WEBFISHING_CATALOG_HASH = crypto.createHash('sha256')
+  .update(JSON.stringify(WEBFISHING_NATIVE_CATALOG.items || []))
+  .digest('hex');
 const WEBFISHING_STARTER_ITEM_ID = 'webfishing:tool:simple_fishing_rod';
 const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES]);
 const COIN_BOOSTER_ITEM_IDS = Object.freeze([
@@ -5180,6 +5526,15 @@ const COIN_BOOSTER_ITEM_IDS = Object.freeze([
 ]);
 const STACKABLE_INVENTORY_TYPES = new Set(['scratcher']);
 const STACKABLE_UTILITY_IDS = new Set(['repairKit', 'nameColorChange', 'nameFontChange', ...COIN_BOOSTER_ITEM_IDS]);
+const COMMODITY_ITEM_IDS = new Set(ARCADE_CATALOG
+  .filter(item => item.type === 'scratcher' || item.commodity === true || ['repairKit', 'nameColorChange', 'nameFontChange'].includes(item.id))
+  .map(item => item.id));
+const UTILITY_EXCHANGE_RECIPES = Object.freeze({
+  pocket_to_classic: Object.freeze({ label: '5 Pocket to 1 Classic', inputItemId: 'pocketScratcher', inputQuantity: 5, outputItemId: 'classicScratcher', outputQuantity: 1 }),
+  classic_to_premium: Object.freeze({ label: '5 Classic to 1 Premium', inputItemId: 'classicScratcher', inputQuantity: 5, outputItemId: 'premiumScratcher', outputQuantity: 1 }),
+  premium_to_vault: Object.freeze({ label: '6 Premium to 1 Vault', inputItemId: 'premiumScratcher', inputQuantity: 6, outputItemId: 'vaultScratcher', outputQuantity: 1 }),
+  repairs_to_vault: Object.freeze({ label: '5 Repair Kits to 1 Vault', inputItemId: 'repairKit', inputQuantity: 5, outputItemId: 'vaultScratcher', outputQuantity: 1 })
+});
 const ECONOMY_INVENTORY_ITEM_IDS = ARCADE_CATALOG
   .filter(item => ECONOMY_ITEM_TYPES.has(item.type) && !DEFAULT_ARCADE_ITEM_IDS.has(item.id))
   .map(item => item.id);
@@ -7759,7 +8114,7 @@ function utilityShopItems(rotation) {
       if (!isUtilityShopItem(item)) return false;
       if (Number(item.price) <= 0 || item.retired === true || isCryptoDonationItem(item.id)) return false;
       if (item.eventShopOnly) return isShopEventItemActive(item, rotation);
-      if (item.type === 'scratcher') return item.id === activeScratcherId;
+      if (item.type === 'scratcher') return item.alwaysShop === true || item.id === activeScratcherId;
       return true;
     })
     .sort((a, b) => (order[a.type] || 99) - (order[b.type] || 99) || String(a.name).localeCompare(String(b.name)))
@@ -7986,28 +8341,52 @@ async function settleExpiredLotteryDraws(db) {
      FOR UPDATE`
   );
   for (const draw of expired.rows) {
-    const winner = await db.query(
-      `SELECT steam_id
-       FROM lottery_tickets
-       WHERE draw_id = $1
-       ORDER BY random()
-       LIMIT 1`,
+    const tickets = await db.query(
+      'SELECT id, steam_id, numbers FROM lottery_tickets WHERE draw_id = $1 ORDER BY id ASC FOR UPDATE',
       [draw.id]
     );
-    const winnerSteamId = winner.rows[0]?.steam_id || null;
+    const winningNumbers = randomLotteryNumbers();
     const jackpot = normalizeCoinAmount(draw.jackpot, 0);
-    if (winnerSteamId && jackpot >= ECONOMY_MIN_AMOUNT) {
-      await db.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [jackpot, winnerSteamId]);
-      await db.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [winnerSteamId, jackpot, 'lottery_win']);
-      await db.query(
-        `UPDATE lottery_draws
-         SET status = 'drawn', winner_steam_id = $2
-         WHERE id = $1`,
-        [draw.id, winnerSteamId]
-      );
-    } else {
-      await db.query("UPDATE lottery_draws SET status = 'expired' WHERE id = $1", [draw.id]);
+    let rollover = normalizeCoinAmount(jackpot * LOTTERY_RESERVE_SHARE, 0);
+    let payoutTotal = 0;
+    let topWinner = null;
+    let topPrize = 0;
+    const playerPayouts = new Map();
+    const ticketResults = tickets.rows.map(ticket => {
+      const selected = Array.isArray(ticket.numbers) ? ticket.numbers.map(Number) : [];
+      return { ...ticket, matches: selected.filter(number => winningNumbers.includes(number)).length, prize: 0 };
+    });
+    for (const [matchText, share] of Object.entries(LOTTERY_PRIZE_SHARES)) {
+      const winners = ticketResults.filter(ticket => ticket.matches === Number(matchText));
+      const tierPool = normalizeCoinAmount(jackpot * share, 0);
+      if (!winners.length) {
+        rollover = normalizeCoinAmount(rollover + tierPool, 0);
+        continue;
+      }
+      const prize = normalizeCoinAmount(tierPool / winners.length, 0);
+      const paid = normalizeCoinAmount(prize * winners.length, 0);
+      rollover = normalizeCoinAmount(rollover + Math.max(0, tierPool - paid), 0);
+      payoutTotal = normalizeCoinAmount(payoutTotal + paid, 0);
+      for (const ticket of winners) {
+        ticket.prize = prize;
+        playerPayouts.set(ticket.steam_id, normalizeCoinAmount((playerPayouts.get(ticket.steam_id) || 0) + prize, 0));
+        if (prize > topPrize) { topPrize = prize; topWinner = ticket.steam_id; }
+      }
     }
+    for (const ticket of ticketResults) {
+      await db.query('UPDATE lottery_tickets SET matches = $2, prize_amount = $3 WHERE id = $1', [ticket.id, ticket.matches, ticket.prize]);
+    }
+    for (const [steamId, amount] of playerPayouts) {
+      await db.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [amount, steamId]);
+      await db.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, amount, `lottery_match:${draw.id}`]);
+    }
+    await db.query(
+      `UPDATE lottery_draws
+       SET status = $2, winner_steam_id = $3, winning_numbers = $4::jsonb,
+           payout_total = $5, rollover_amount = $6, settled_at = NOW()
+       WHERE id = $1`,
+      [draw.id, tickets.rows.length ? 'drawn' : 'expired', topWinner, JSON.stringify(winningNumbers), payoutTotal, rollover]
+    );
     invalidatePublicEconomyCache();
   }
 }
@@ -8032,21 +8411,30 @@ async function getOrCreateCurrentLotteryDraw(db) {
     }
     return row;
   }
+  const rolloverRows = await db.query(
+    `SELECT id, rollover_amount FROM lottery_draws
+     WHERE status IN ('drawn', 'expired') AND rollover_applied = false AND rollover_amount > 0
+     ORDER BY id ASC FOR UPDATE`
+  );
+  const rollover = normalizeCoinAmount(rolloverRows.rows.reduce((sum, row) => sum + Number(row.rollover_amount || 0), 0), 0);
   const created = await db.query(
     `INSERT INTO lottery_draws (name, ticket_price, jackpot, draw_date, status)
      VALUES ('Community Lottery', $1, $2, NOW() + INTERVAL '7 days', 'active')
      RETURNING *`,
-    [LOTTERY_TICKET_PRICE, LOTTERY_BASE_JACKPOT]
+    [LOTTERY_TICKET_PRICE, normalizeCoinAmount(LOTTERY_BASE_JACKPOT + rollover, LOTTERY_BASE_JACKPOT)]
   );
+  if (rolloverRows.rows.length) {
+    await db.query('UPDATE lottery_draws SET rollover_applied = true WHERE id = ANY($1::bigint[])', [rolloverRows.rows.map(row => row.id)]);
+  }
   return created.rows[0];
 }
 
-async function addLotteryContribution(db, amount, source, steamId = null, metadata = {}) {
+async function addLotteryContribution(db, amount, source, steamId = null, metadata = {}, requestedDrawId = null) {
   const rawAmount = Number(amount);
   if (!Number.isFinite(rawAmount) || rawAmount < ECONOMY_MIN_AMOUNT) return null;
   const cleanAmount = normalizeCoinAmount(rawAmount, 0);
   if (!Number.isFinite(cleanAmount) || cleanAmount < ECONOMY_MIN_AMOUNT) return null;
-  const draw = await getOrCreateCurrentLotteryDraw(db);
+  const draw = requestedDrawId ? { id: String(requestedDrawId) } : await getOrCreateCurrentLotteryDraw(db);
   await db.query(
     `UPDATE lottery_draws SET jackpot = jackpot + $1 WHERE id = $2`,
     [cleanAmount, draw.id]
@@ -8060,12 +8448,12 @@ async function addLotteryContribution(db, amount, source, steamId = null, metada
   return { drawId: draw.id, amount: cleanAmount };
 }
 
-async function issueLotteryTicket(db, steamId, source = 'lottery_ticket') {
+async function issueLotteryTicket(db, steamId, source = 'lottery_ticket', selectedNumbers = null) {
   const draw = await getOrCreateCurrentLotteryDraw(db);
   if ((Number(draw.tickets_sold) || 0) >= LOTTERY_DRAW_TICKET_CAP) {
     throw new Error('Lottery draw is sold out');
   }
-  const numbers = randomLotteryNumbers();
+  const numbers = selectedNumbers ? normalizeLotteryNumbers(selectedNumbers) : randomLotteryNumbers();
   await db.query(
     `INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3::jsonb)`,
     [draw.id, steamId, JSON.stringify(numbers)]
@@ -8160,45 +8548,64 @@ const SCRATCHER_SYMBOLS = [
   '\u{1F319}', '\u{1F340}', '\u{1F48C}', '\u{1F47B}', '\u{1F384}', '\u{1F386}'
 ];
 
-function scratcherThemeMultiplier(item = {}) {
-  if (item.rarity === 'Epic') return 1.75;
-  if (item.rarity === 'Rare') return 1.35;
-  if (item.id === 'nightlyScratcher') return 1.18;
-  return 1;
+const SCRATCHER_TIERS = Object.freeze({
+  pocket: Object.freeze({ label: 'Pocket', coinRtp: 42.5, outcomes: [
+    { weight: 0.55, type: 'none' }, { weight: 0.25, type: 'coins', multiplier: 0.5 },
+    { weight: 0.12, type: 'coins', multiplier: 1 }, { weight: 0.06, type: 'coins', multiplier: 3 },
+    { weight: 0.015, type: 'lottery_ticket' }, { weight: 0.005, type: 'item', itemId: 'repairKit' }
+  ] }),
+  classic: Object.freeze({ label: 'Classic', coinRtp: 51.2, outcomes: [
+    { weight: 0.50, type: 'none' }, { weight: 0.22, type: 'coins', multiplier: 0.6 },
+    { weight: 0.14, type: 'coins', multiplier: 1 }, { weight: 0.08, type: 'coins', multiplier: 3 },
+    { weight: 0.04, type: 'lottery_ticket' }, { weight: 0.018, type: 'item', itemId: 'repairKit' },
+    { weight: 0.002, type: 'item', itemId: 'coinBooster2x' }
+  ] }),
+  premium: Object.freeze({ label: 'Premium', coinRtp: 85, outcomes: [
+    { weight: 0.44, type: 'none' }, { weight: 0.20, type: 'coins', multiplier: 0.75 },
+    { weight: 0.16, type: 'coins', multiplier: 1 }, { weight: 0.10, type: 'coins', multiplier: 3 },
+    { weight: 0.03, type: 'coins', multiplier: 8 }, { weight: 0.04, type: 'lottery_ticket' },
+    { weight: 0.025, type: 'item', itemId: 'repairKit' }, { weight: 0.005, type: 'item', itemId: 'coinBooster2x' }
+  ] }),
+  vault: Object.freeze({ label: 'Vault', coinRtp: 82, outcomes: [
+    { weight: 0.43, type: 'none' }, { weight: 0.20, type: 'coins', multiplier: 0.5 },
+    { weight: 0.17, type: 'coins', multiplier: 1 }, { weight: 0.10, type: 'coins', multiplier: 3 },
+    { weight: 0.025, type: 'coins', multiplier: 10 }, { weight: 0.03, type: 'lottery_ticket' },
+    { weight: 0.04, type: 'item', itemId: 'repairKit' }, { weight: 0.004, type: 'item', itemId: 'coinBooster2x' },
+    { weight: 0.001, type: 'item', itemId: 'coinBooster3x' }
+  ] })
+});
+
+function scratcherTierForItem(item = {}) {
+  if (SCRATCHER_TIERS[item.scratcherTier]) return item.scratcherTier;
+  if (item.rarity === 'Epic' || Number(item.price) >= 75) return 'premium';
+  return Number(item.price) <= 15 ? 'pocket' : 'classic';
 }
 
-function scratcherPrizeItemPool() {
-  return ARCADE_CATALOG.filter(item =>
-    item.price > 0
-    && ['ball', 'trail', 'cue', 'cue_ball', 'felt'].includes(item.type)
-    && item.marketable !== false
-    && item.tradable !== false
-    && !isCryptoDonationItem(item.id)
-    && !STORE_BLOCKED_RARITIES.has(item.rarity)
-  );
+function scratcherGuide() {
+  return Object.fromEntries(Object.entries(SCRATCHER_TIERS).map(([id, tier]) => [id, {
+    id, label: tier.label, coinRtp: tier.coinRtp, outcomes: tier.outcomes.map(outcome => ({ ...outcome }))
+  }]));
 }
 
 function buildScratcherResult(item = {}) {
   const price = Math.max(ECONOMY_MIN_AMOUNT, Number(item.price) || 25);
-  const multiplier = scratcherThemeMultiplier(item);
-  const winRoll = Math.random();
-  const won = winRoll < Math.min(0.42, 0.28 + multiplier * 0.035);
   const symbols = seededShuffle(SCRATCHER_SYMBOLS, Math.floor(Math.random() * 0xFFFFFFFF)).slice(0, 9);
-  if (!won) return { won: false, symbols, prize: { type: 'none' } };
-
-  const matchSymbol = symbols[0] || SCRATCHER_SYMBOLS[0];
-  symbols[2] = matchSymbol;
-  symbols[4] = matchSymbol;
-  symbols[7] = matchSymbol;
-  if (Math.random() < 0.22) {
-    const pool = scratcherPrizeItemPool();
-    const prizeItem = pool[Math.floor(Math.random() * pool.length)];
-    if (prizeItem) return { won: true, symbols, prize: { type: 'item', itemId: prizeItem.id, quantity: 1 } };
+  const tierId = scratcherTierForItem(item);
+  const tier = SCRATCHER_TIERS[tierId];
+  let roll = Math.random();
+  let outcome = tier.outcomes[tier.outcomes.length - 1];
+  for (const candidate of tier.outcomes) {
+    roll -= candidate.weight;
+    if (roll <= 0) { outcome = candidate; break; }
   }
-  const low = price * (1.2 + Math.random() * 1.8);
-  const high = price * (3.5 + Math.random() * 4.5) * multiplier;
-  const coins = normalizeCoinAmount(Math.random() < 0.75 ? low : high, ECONOMY_MIN_AMOUNT, GAME_MAX_BET);
-  return { won: true, symbols, prize: { type: 'coins', amount: coins } };
+  if (outcome.type === 'none') return { won: false, symbols, tier: tierId, prize: { type: 'none' } };
+  const matchSymbol = symbols[0] || SCRATCHER_SYMBOLS[0];
+  symbols[2] = matchSymbol; symbols[4] = matchSymbol; symbols[7] = matchSymbol;
+  if (outcome.type === 'coins') {
+    return { won: true, symbols, tier: tierId, prize: { type: 'coins', amount: normalizeCoinAmount(price * outcome.multiplier, ECONOMY_MIN_AMOUNT, GAME_MAX_BET) } };
+  }
+  if (outcome.type === 'lottery_ticket') return { won: true, symbols, tier: tierId, prize: { type: 'lottery_ticket', quantity: 1 } };
+  return { won: true, symbols, tier: tierId, prize: { type: 'item', itemId: outcome.itemId, quantity: 1 } };
 }
 
 const SEASON_STAT_FIELDS = new Set([
@@ -8343,6 +8750,93 @@ async function consumeInventoryItem(client, steamId, itemId, status, instanceId 
   return inventoryState(inv.rows[0]);
 }
 
+function requestedItemQuantity(value, maximum = SHOP_BULK_MAX) {
+  const quantity = Number(value ?? 1);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > maximum) {
+    throw new Error(`Quantity must be a whole number from 1 to ${maximum}`);
+  }
+  return quantity;
+}
+
+async function consumeStackableInventoryQuantity(client, steamId, itemId, quantity, status = 'active') {
+  const cleanId = cleanItemId(itemId);
+  const needed = requestedItemQuantity(quantity, ECONOMY_ORDER_MAX_QUANTITY);
+  const item = getArcadeItem(cleanId);
+  if (!cleanId || !isStackableInventoryItem(item)) throw new Error('That item is not a stackable utility');
+  const rows = await client.query(
+    `SELECT id, quantity FROM user_inventory
+     WHERE steam_id = $1 AND item_id = $2 AND status = $3 AND stackable = true AND quantity > 0
+     ORDER BY acquired_at ASC, id ASC FOR UPDATE`,
+    [steamId, cleanId, status]
+  );
+  const available = rows.rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+  if (available < needed) throw new Error(`Not enough ${cleanId}; need ${needed}, have ${available}`);
+  let remaining = needed;
+  for (const row of rows.rows) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, Number(row.quantity) || 0);
+    if (take >= Number(row.quantity)) await client.query('DELETE FROM user_inventory WHERE id = $1', [row.id]);
+    else await client.query('UPDATE user_inventory SET quantity = quantity - $2, updated_at = NOW() WHERE id = $1', [row.id, take]);
+    remaining -= take;
+  }
+  return { itemId: cleanId, quantity: needed, remaining: available - needed };
+}
+
+async function fundEconomyTreasury(client, amount, reason, steamId = null, referenceId = null) {
+  const cleanAmount = normalizeCoinAmount(amount, 0);
+  if (!Number.isFinite(cleanAmount) || cleanAmount < 0.001) return 0;
+  await client.query(
+    `INSERT INTO economy_treasury (id, balance) VALUES (1, $1)
+     ON CONFLICT (id) DO UPDATE SET balance = economy_treasury.balance + EXCLUDED.balance, updated_at = NOW()`,
+    [cleanAmount]
+  );
+  await client.query(
+    'INSERT INTO economy_treasury_events (amount, reason, steam_id, reference_id) VALUES ($1, $2, $3, $4)',
+    [cleanAmount, String(reason || 'economy_sink').slice(0, 80), steamId || null, referenceId || null]
+  );
+  return cleanAmount;
+}
+
+async function payTreasuryYield(client, requestedAmount, steamId, referenceId) {
+  const requested = normalizeCoinAmount(requestedAmount, 0);
+  if (requested < 0.001) return 0;
+  const treasury = await client.query('SELECT balance FROM economy_treasury WHERE id = 1 FOR UPDATE');
+  const available = normalizeCoinAmount(treasury.rows[0]?.balance || 0, 0);
+  const paid = normalizeCoinAmount(Math.min(requested, available), 0);
+  if (paid < 0.001) return 0;
+  await client.query('UPDATE economy_treasury SET balance = balance - $1, updated_at = NOW() WHERE id = 1', [paid]);
+  await client.query(
+    'INSERT INTO economy_treasury_events (amount, reason, steam_id, reference_id) VALUES ($1, $2, $3, $4)',
+    [-paid, 'coin_bond_yield', steamId, referenceId]
+  );
+  return paid;
+}
+
+function giftVoucherHash(code) {
+  return crypto.createHash('sha256').update(`coin-gift:${String(code || '').trim().toUpperCase()}`).digest('hex');
+}
+
+function generateGiftVoucherCode() {
+  return `GIFT-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+async function settleExpiredGiftVouchers(client) {
+  const expired = await client.query(
+    `UPDATE coin_gift_vouchers SET status = 'expired', cancelled_at = NOW()
+     WHERE status = 'active' AND expires_at <= NOW()
+     RETURNING id, sender_steam_id, amount`
+  );
+  for (const voucher of expired.rows) {
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [voucher.amount, voucher.sender_steam_id]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'gift_voucher_refund', $3, $4::jsonb)`,
+      [voucher.sender_steam_id, voucher.amount, voucher.id, JSON.stringify({ expired: true })]
+    );
+  }
+  return expired.rowCount;
+}
+
 async function detachTransferredIdentityClaim(client, previousOwnerSteamId, inventoryInstanceId) {
   if (!previousOwnerSteamId || !inventoryInstanceId) return null;
   const claim = await client.query(
@@ -8481,8 +8975,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
        SET quantity = quantity + $3, updated_at = NOW()
        WHERE id = (
          SELECT id FROM user_inventory
-         WHERE steam_id = $1 AND item_id = $2 AND status = 'active'
-           AND protected = false AND binding = 'unbound'
+          WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND stackable = true
          ORDER BY acquired_at ASC, instance_id
          LIMIT 1 FOR UPDATE
        )
@@ -8524,12 +9017,12 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
     const result = await client.query(
       `INSERT INTO user_inventory
        (steam_id, item_id, quantity, status, source, wear_float, acquisition_float, wear_class,
-        repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at,
-        favorite, protected, nickname, binding, mastery_xp, mastery_level, use_count, traits, provenance, last_used_at, broken_at)
+         repair_count, item_quality, paint_index, paint_seed, acquisition_season, instance_id, acquired_at,
+         favorite, protected, nickname, binding, mastery_xp, mastery_level, use_count, traits, provenance, last_used_at, broken_at, stackable)
        VALUES ($1, $2, $25, 'active', $3, $4::numeric, $5::numeric, $6, $7, $8, $9, $10, $11,
-                COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()),
-                $14, $15, $16, $17, $18, $19, $20, $21::jsonb, $22::jsonb, $23::timestamptz,
-                CASE WHEN $6 = 'wear' AND $4::numeric >= 1 THEN COALESCE($24::timestamptz, now()) ELSE NULL END)
+                 COALESCE($12::uuid, gen_random_uuid()), COALESCE($13::timestamptz, now()),
+                 $14, $15, $16, $17, $18, $19, $20, $21::jsonb, $22::jsonb, $23::timestamptz,
+                 CASE WHEN $6 = 'wear' AND $4::numeric >= 1 THEN COALESCE($24::timestamptz, now()) ELSE NULL END, $26)
        RETURNING instance_id, quantity, wear_float, acquisition_float, wear_class, repair_count, item_quality, paint_index, paint_seed,
                  acquisition_season, acquired_at, favorite, protected, nickname, binding, mastery_xp, mastery_level,
                  use_count, traits, provenance, last_used_at, broken_at`,
@@ -8541,7 +9034,7 @@ async function grantInventoryItem(client, steamId, itemId, quantity = 1, source 
         Math.max(0, Number(requested.masteryXp) || 0), Math.max(1, Math.min(100, Number(requested.masteryLevel) || inventoryMasteryLevel(requested.masteryXp))),
         Math.max(0, Number(requested.useCount) || 0), JSON.stringify(requested.traits || {}),
         JSON.stringify(requested.provenance || { origin: source, firstOwner: steamId }), requested.lastUsedAt || null, requested.brokenAt || null,
-        stackable ? grantQuantity : 1]
+        stackable ? grantQuantity : 1, stackable]
     );
     const state = inventoryState(result.rows[0]);
     granted.push(state);
@@ -18052,7 +18545,7 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
 });
 
 function arcadeShopPayload() {
-  return { week: currentWeekNumber(), ...currentArcadeShopItems() };
+  return { week: currentWeekNumber(), scratchers: scratcherGuide(), ...currentArcadeShopItems() };
 }
 
 app.get('/api/arcade/shop', (req, res) => {
@@ -18064,6 +18557,12 @@ async function purchaseArcadeShopItem(req, res) {
   setNoStore(res);
   const itemId = cleanItemId(req.body?.itemId || req.body?.item_id || req.body?.shop_item_id);
   const item = getArcadeItem(itemId);
+  let quantity;
+  try {
+    quantity = requestedItemQuantity(req.body?.quantity);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
   const shopSnapshot = currentArcadeShopItems();
   const buyableShopItems = [
     ...(shopSnapshot.showDaily ? (shopSnapshot.dailyItems || []) : []),
@@ -18086,48 +18585,62 @@ async function purchaseArcadeShopItem(req, res) {
     await client.query('BEGIN');
     const player = await ensurePlayer(client, req.steamId);
     const balance = parseFloat(player.balance) || 0;
-    ensureBalanceReserve(balance, item.price);
-    const newBalance = balance - item.price;
+    const totalPrice = normalizeCoinAmount(Number(item.price) * quantity, ECONOMY_MIN_AMOUNT, 1000000);
+    ensureBalanceReserve(balance, totalPrice);
+    const newBalance = balance - totalPrice;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -item.price, `arcade_buy:${item.id}`]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, $3, $4, $5::jsonb)`,
+      [req.steamId, -totalPrice, `arcade_buy:${item.id}`, item.id, JSON.stringify({ quantity, unitPrice: Number(item.price) })]
+    );
+    await fundEconomyTreasury(client, totalPrice * ECONOMY_TREASURY_SHOP_SHARE, 'shop_reserve', req.steamId, item.id);
     if (lotteryTicket) {
-      const ticket = await issueLotteryTicket(client, req.steamId, 'shop_ticket');
-      const contribution = await addLotteryContribution(client, normalizeCoinAmount(item.price * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', req.steamId, { itemId: item.id });
+      const tickets = [];
+      for (let index = 0; index < quantity; index += 1) tickets.push(await issueLotteryTicket(client, req.steamId, 'shop_ticket'));
+      const ticket = tickets[0];
+      const contribution = await addLotteryContribution(client, normalizeCoinAmount(totalPrice * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', req.steamId, { itemId: item.id, quantity });
       await client.query('COMMIT');
       invalidatePublicEconomyCache();
       return res.json({
         success: true,
         item_id: item.id,
-        price: item.price,
+        price: totalPrice,
+        unit_price: item.price,
+        quantity,
         new_balance: newBalance,
         lottery: {
           draw_id: ticket.draw.id,
           numbers: ticket.numbers,
+          tickets: tickets.map(entry => entry.numbers),
           contribution: contribution?.amount || 0,
           jackpot: normalizeCoinAmount(Number(ticket.draw.jackpot || 0) + Number(contribution?.amount || 0))
         }
       });
     }
-    const qualityRoll = Math.random();
-    const baseQuality = qualityRoll < SHOP_VINTAGE_MINT_CHANCE
-      ? 'vintage'
-      : qualityRoll < SHOP_VINTAGE_MINT_CHANCE + SHOP_GENUINE_MINT_CHANCE
-        ? 'genuine'
-        : 'standard';
-    const quality = utilityShopItem
-      ? 'standard'
-      : shopPurchaseQualityForItem(shopSnapshot, item.id, baseQuality);
-    const wearFloat = utilityShopItem || isPermanentQuality(quality)
-      ? 0
-      : Math.round(Math.random() * 3500) / 10000;
-    const [granted] = await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
-      quality,
-      wearFloat,
-      acquisitionFloat: wearFloat
-    });
+    const grantedItems = [];
+    if (utilityShopItem) {
+      grantedItems.push(...await grantInventoryItem(client, req.steamId, item.id, quantity, 'arcade_shop', {
+        quality: 'standard', wearClass: 'none', wearFloat: 0, acquisitionFloat: 0
+      }));
+    } else {
+      for (let index = 0; index < quantity; index += 1) {
+        const qualityRoll = Math.random();
+        const baseQuality = qualityRoll < SHOP_VINTAGE_MINT_CHANCE
+          ? 'vintage'
+          : qualityRoll < SHOP_VINTAGE_MINT_CHANCE + SHOP_GENUINE_MINT_CHANCE
+            ? 'genuine'
+            : 'standard';
+        const quality = shopPurchaseQualityForItem(shopSnapshot, item.id, baseQuality);
+        const wearFloat = isPermanentQuality(quality) ? 0 : Math.round(Math.random() * 3500) / 10000;
+        grantedItems.push(...await grantInventoryItem(client, req.steamId, item.id, 1, 'arcade_shop', {
+          quality, wearFloat, acquisitionFloat: wearFloat
+        }));
+      }
+    }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, item_id: item.id, price: item.price, new_balance: newBalance, instance: granted });
+    res.json({ success: true, item_id: item.id, price: totalPrice, unit_price: item.price, quantity, new_balance: newBalance, instance: grantedItems[0] || null, instances: grantedItems });
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
@@ -18929,6 +19442,7 @@ app.post('/api/auction/list', requireUser, async (req, res) => {
     ensureBalanceReserve(balance, fee, 'Insufficient balance for listing fee');
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [fee, req.steamId]);
     await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, -fee, 'auction_listing_fee']);
+    await fundEconomyTreasury(client, fee, 'auction_listing_fee', req.steamId, itemId);
     const moved = await moveInventoryItem(client, req.steamId, itemId, 'active', 'listed', 'auction_escrow', inventoryInstanceId);
     const listing = await client.query(
       `INSERT INTO auction_listings (seller_steam_id, item_id, inventory_instance_id, price) VALUES ($1, $2, $3, $4) RETURNING *`,
@@ -19124,6 +19638,29 @@ function normalizeTradeItems(value) {
     .slice(0, 4);
 }
 
+function tradeHasWebfishingItems(items = []) {
+  return items.some(item => isWebfishingItemId(item.itemId));
+}
+
+async function assertWebfishingWebTradeAvailable(client, accountIds, items = []) {
+  if (!tradeHasWebfishingItems(items)) return;
+  const accounts = [...new Set(accountIds.filter(Boolean))];
+  const active = await client.query(
+    `SELECT account_id
+     FROM webfishing_game_sessions
+     WHERE account_id = ANY($1::text[])
+       AND status = 'active'
+       AND last_seen_at >= NOW() - ($2::int * INTERVAL '1 second')
+     LIMIT 1`,
+    [accounts, WEBFISHING_SESSION_IDLE_SECONDS]
+  );
+  if (active.rows.length) {
+    const err = new Error('Close WEBFISHING before trading its inventory on the web.');
+    err.statusCode = 409;
+    throw err;
+  }
+}
+
 app.get('/api/trades', requireUser, async (req, res) => {
   setNoStore(res);
   try {
@@ -19148,9 +19685,9 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
   const fromItems = normalizeTradeItems(req.body.fromItems || [{ itemId: req.body.offerItemId, instanceId: req.body.offerInstanceId, qty: 1 }]);
   const toItems = normalizeTradeItems(req.body.toItems || (req.body.requestItemId ? [{ itemId: req.body.requestItemId, qty: 1 }] : []));
   if (!isValidPlayerId(toUser) || toUser === req.steamId) return res.status(400).json({ error: 'Invalid trade recipient' });
-  if (fromItems.length !== 1 || fromItems[0].qty !== 1) return res.status(400).json({ error: 'Choose one tradeable item to offer' });
-  if (toItems.length > 1 || (toItems[0] && toItems[0].qty !== 1)) return res.status(400).json({ error: 'Choose at most one requested item' });
-  if (!isTradeableArcadeItem(fromItems[0].itemId) || (toItems[0] && !isTradeableArcadeItem(toItems[0].itemId))) {
+  if (!fromItems.length || fromItems.some(item => item.qty !== 1)) return res.status(400).json({ error: 'Choose 1-4 individual items to offer' });
+  if (toItems.some(item => item.qty !== 1)) return res.status(400).json({ error: 'Choose at most four individual requested items' });
+  if ([...fromItems, ...toItems].some(item => !isTradeableArcadeItem(item.itemId))) {
     return res.status(400).json({ error: 'That item cannot be traded' });
   }
 
@@ -19159,8 +19696,11 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 FOR UPDATE', [toUser]);
     if (recipient.rows.length === 0) throw new Error('Recipient not found');
-    const moved = await moveInventoryItem(client, req.steamId, fromItems[0].itemId, 'active', 'trade_locked', 'trade_offer', fromItems[0].instanceId);
-    fromItems[0].instanceId = moved.instanceId;
+    await assertWebfishingWebTradeAvailable(client, [req.steamId, toUser], [...fromItems, ...toItems]);
+    for (const item of fromItems) {
+      const moved = await moveInventoryItem(client, req.steamId, item.itemId, 'active', 'trade_locked', 'trade_offer', item.instanceId);
+      item.instanceId = moved.instanceId;
+    }
     const trade = await client.query(
       `INSERT INTO trade_offers (from_user, to_user, from_items_json, to_items_json)
        VALUES ($1, $2, $3::jsonb, $4::jsonb)
@@ -19176,7 +19716,7 @@ app.post('/api/trades/create', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     logEndpointError(req, err, 'Trade creation failed');
-    res.status(err.message === 'Recipient not found' ? 404 : 400).json({ error: err.message || 'Failed to create trade' });
+    res.status(err.statusCode || (err.message === 'Recipient not found' ? 404 : 400)).json({ error: err.message || 'Failed to create trade' });
   } finally {
     client.release();
   }
@@ -19196,26 +19736,34 @@ app.post('/api/trades/respond', requireUser, async (req, res) => {
     const trade = result.rows[0];
     const fromItems = normalizeTradeItems(trade.from_items_json);
     const toItems = normalizeTradeItems(trade.to_items_json);
-    const offered = fromItems[0];
-    const requested = toItems[0] || null;
-    if (!offered) throw new Error('Trade has no offered item');
+    if (!fromItems.length) throw new Error('Trade has no offered item');
+    await assertWebfishingWebTradeAvailable(client, [trade.from_user, trade.to_user], [...fromItems, ...toItems]);
 
     if (action === 'cancel') {
       if (trade.from_user !== req.steamId) throw new Error('Only the sender can cancel this trade');
-      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_cancel', offered.instanceId);
+      for (const offered of fromItems) {
+        await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_cancel', offered.instanceId);
+      }
       await client.query(`UPDATE trade_offers SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [tradeId]);
     } else if (action === 'decline') {
       if (trade.to_user !== req.steamId) throw new Error('Only the recipient can decline this trade');
-      await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_decline', offered.instanceId);
+      for (const offered of fromItems) {
+        await moveInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', 'active', 'trade_decline', offered.instanceId);
+      }
       await client.query(`UPDATE trade_offers SET status = 'declined', updated_at = NOW() WHERE id = $1`, [tradeId]);
     } else {
       if (trade.to_user !== req.steamId) throw new Error('Only the recipient can accept this trade');
-      if (requested) await moveInventoryItem(client, trade.to_user, requested.itemId, 'active', 'trade_locked', 'trade_accept');
-      const offeredWear = await consumeInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', offered.instanceId);
-      await detachTransferredIdentityClaim(client, trade.from_user, offeredWear.instanceId);
-      await grantInventoryItem(client, trade.to_user, offered.itemId, 1, 'trade_receive', { ...offeredWear, favorite: false, protected: false });
-      if (requested) {
-        const requestedWear = await consumeInventoryItem(client, trade.to_user, requested.itemId, 'trade_locked');
+      for (const requested of toItems) {
+        const moved = await moveInventoryItem(client, trade.to_user, requested.itemId, 'active', 'trade_locked', 'trade_accept', requested.instanceId);
+        requested.instanceId = moved.instanceId;
+      }
+      for (const offered of fromItems) {
+        const offeredWear = await consumeInventoryItem(client, trade.from_user, offered.itemId, 'trade_locked', offered.instanceId);
+        await detachTransferredIdentityClaim(client, trade.from_user, offeredWear.instanceId);
+        await grantInventoryItem(client, trade.to_user, offered.itemId, 1, 'trade_receive', { ...offeredWear, favorite: false, protected: false });
+      }
+      for (const requested of toItems) {
+        const requestedWear = await consumeInventoryItem(client, trade.to_user, requested.itemId, 'trade_locked', requested.instanceId);
         await detachTransferredIdentityClaim(client, trade.to_user, requestedWear.instanceId);
         await grantInventoryItem(client, trade.from_user, requested.itemId, 1, 'trade_receive', { ...requestedWear, favorite: false, protected: false });
       }
@@ -19229,7 +19777,7 @@ app.post('/api/trades/respond', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     logEndpointError(req, err, 'Trade response failed');
-    res.status(400).json({ error: err.message || 'Failed to update trade' });
+    res.status(err.statusCode || 400).json({ error: err.message || 'Failed to update trade' });
   } finally {
     client.release();
   }
@@ -19372,13 +19920,458 @@ app.post('/api/trade-candidates/hide', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/economy/account', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await settleExpiredGiftVouchers(client);
+    const [player, treasury, bonds, gifts, inventory, booster] = await Promise.all([
+      client.query('SELECT balance FROM players WHERE steam_id = $1', [req.steamId]),
+      client.query('SELECT balance, updated_at FROM economy_treasury WHERE id = 1'),
+      client.query(`SELECT id, principal, yield_rate, term_days, matures_at, claimed_at, principal_paid, yield_paid, created_at
+                    FROM coin_bonds WHERE steam_id = $1 ORDER BY created_at DESC LIMIT 30`, [req.steamId]),
+      client.query(`SELECT id, amount, status, sender_steam_id, recipient_steam_id, claimed_by_steam_id, expires_at, claimed_at, created_at
+                    FROM coin_gift_vouchers WHERE sender_steam_id = $1 OR recipient_steam_id = $1 OR claimed_by_steam_id = $1
+                    ORDER BY created_at DESC LIMIT 30`, [req.steamId]),
+      client.query(`SELECT item_id, SUM(quantity)::integer AS quantity FROM user_inventory
+                    WHERE steam_id = $1 AND status = 'active' AND stackable = true GROUP BY item_id`, [req.steamId]),
+      client.query(`SELECT multiplier, expires_at FROM active_effects
+                    WHERE steam_id = $1 AND effect_type = 'coin_booster' AND expires_at > NOW() LIMIT 1`, [req.steamId])
+    ]);
+    await client.query('COMMIT');
+    const balance = normalizeCoinAmount(player.rows[0]?.balance || 0, -1000000, 1000000);
+    res.json({
+      balance,
+      debt: normalizeCoinAmount(Math.max(0, -balance), 0),
+      wager_locked: balance < 0,
+      debt_policy: 'New earnings reduce the negative balance first. Wagered games unlock at zero.',
+      treasury: { balance: Number(treasury.rows[0]?.balance || 0), updated_at: treasury.rows[0]?.updated_at || null },
+      bond_terms: Object.values(COIN_BOND_TERMS),
+      bonds: bonds.rows,
+      gifts: gifts.rows,
+      inventory: Object.fromEntries(inventory.rows.map(row => [row.item_id, Number(row.quantity) || 0])),
+      exchange_recipes: UTILITY_EXCHANGE_RECIPES,
+      commodity_items: [...COMMODITY_ITEM_IDS],
+      active_booster: booster.rows[0] || null
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Economy account lookup failed');
+    res.status(500).json({ error: 'Failed to load Economy Desk' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/economy/bonds', requireUser, async (req, res) => {
+  setNoStore(res);
+  const termDays = Number(req.body.termDays);
+  const term = COIN_BOND_TERMS[termDays];
+  let amount;
+  try { amount = requestedCoinAmount(req.body.amount, { label: 'Bond amount' }); }
+  catch (err) { return res.status(400).json({ error: err.message }); }
+  if (!term) return res.status(400).json({ error: 'Choose a valid bond term' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await ensurePlayer(client, req.steamId);
+    ensureBalanceReserve(Number(player.balance) || 0, amount);
+    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [amount, req.steamId]);
+    const created = await client.query(
+      `INSERT INTO coin_bonds (steam_id, principal, yield_rate, term_days, matures_at)
+       VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $4))
+       RETURNING *`,
+      [req.steamId, amount, term.yieldRate, term.days]
+    );
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'coin_bond_deposit', $3, $4::jsonb)`,
+      [req.steamId, -amount, created.rows[0].id, JSON.stringify({ termDays: term.days, yieldRate: term.yieldRate })]
+    );
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, bond: created.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Coin Bond creation failed');
+    res.status(500).json({ error: 'Could not create Coin Bond' });
+  } finally { client.release(); }
+});
+
+app.post('/api/economy/bonds/:id/claim', requireUser, async (req, res) => {
+  setNoStore(res);
+  const bondId = cleanAuctionId(req.params.id);
+  if (!bondId) return res.status(400).json({ error: 'Invalid Coin Bond' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT * FROM coin_bonds WHERE id = $1 AND steam_id = $2 FOR UPDATE', [bondId, req.steamId]);
+    const bond = found.rows[0];
+    if (!bond) throw new Error('Coin Bond not found');
+    if (bond.claimed_at) throw new Error('Coin Bond already claimed');
+    if (new Date(bond.matures_at).getTime() > Date.now()) throw new Error('Coin Bond has not matured');
+    const principal = normalizeCoinAmount(bond.principal, 0);
+    const requestedYield = normalizeCoinAmount(principal * Number(bond.yield_rate || 0), 0);
+    const yieldPaid = await payTreasuryYield(client, requestedYield, req.steamId, bondId);
+    const payout = normalizeCoinAmount(principal + yieldPaid, 0);
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [payout, req.steamId]);
+    await client.query(
+      `UPDATE coin_bonds SET claimed_at = NOW(), principal_paid = $2, yield_paid = $3 WHERE id = $1`,
+      [bondId, principal, yieldPaid]
+    );
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'coin_bond_claim', $3, $4::jsonb)`,
+      [req.steamId, payout, bondId, JSON.stringify({ principal, requestedYield, yieldPaid, treasuryLimited: yieldPaid < requestedYield })]
+    );
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, principal, requested_yield: requestedYield, yield_paid: yieldPaid, payout });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/not found|already claimed|not matured/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Coin Bond claim failed');
+    res.status(500).json({ error: 'Could not claim Coin Bond' });
+  } finally { client.release(); }
+});
+
+app.post('/api/economy/gifts', requireUser, async (req, res) => {
+  setNoStore(res);
+  let amount;
+  try { amount = requestedCoinAmount(req.body.amount, { label: 'Gift amount' }); }
+  catch (err) { return res.status(400).json({ error: err.message }); }
+  const recipientSteamId = String(req.body.recipientSteamId || '').trim() || null;
+  if (recipientSteamId && (!isValidPlayerId(recipientSteamId) || recipientSteamId === req.steamId)) return res.status(400).json({ error: 'Invalid gift recipient' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await settleExpiredGiftVouchers(client);
+    const player = await ensurePlayer(client, req.steamId);
+    ensureBalanceReserve(Number(player.balance) || 0, amount);
+    if (recipientSteamId) {
+      const recipient = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 AND deleted_at IS NULL', [recipientSteamId]);
+      if (!recipient.rows.length) throw new Error('Gift recipient not found');
+    }
+    const code = generateGiftVoucherCode();
+    const created = await client.query(
+      `INSERT INTO coin_gift_vouchers (sender_steam_id, recipient_steam_id, code_hash, amount, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $5)) RETURNING id, amount, recipient_steam_id, expires_at`,
+      [req.steamId, recipientSteamId, giftVoucherHash(code), amount, GIFT_VOUCHER_EXPIRY_DAYS]
+    );
+    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [amount, req.steamId]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, counterparty_id, reference_id, metadata)
+       VALUES ($1, $2, 'gift_voucher_created', $3, $4, $5::jsonb)`,
+      [req.steamId, -amount, recipientSteamId, created.rows[0].id, JSON.stringify({ expiresAt: created.rows[0].expires_at })]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, voucher: created.rows[0], code, warning: 'Copy this code now. Only its hash is stored.' });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Insufficient balance|Balance cannot|recipient not found/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Gift Voucher creation failed');
+    res.status(500).json({ error: 'Could not create Gift Voucher' });
+  } finally { client.release(); }
+});
+
+app.post('/api/economy/gifts/claim', requireUser, async (req, res) => {
+  setNoStore(res);
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!/^GIFT-[A-F0-9]{8}-[A-F0-9]{6}$/.test(code)) return res.status(400).json({ error: 'Invalid Gift Voucher code' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await settleExpiredGiftVouchers(client);
+    const found = await client.query('SELECT * FROM coin_gift_vouchers WHERE code_hash = $1 FOR UPDATE', [giftVoucherHash(code)]);
+    const voucher = found.rows[0];
+    if (!voucher || voucher.status !== 'active') throw new Error('Gift Voucher is unavailable or expired');
+    if (voucher.sender_steam_id === req.steamId) throw new Error('You cannot claim your own Gift Voucher');
+    if (voucher.recipient_steam_id && voucher.recipient_steam_id !== req.steamId) throw new Error('This Gift Voucher is assigned to another account');
+    await ensurePlayer(client, req.steamId);
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [voucher.amount, req.steamId]);
+    await client.query(`UPDATE coin_gift_vouchers SET status = 'claimed', claimed_by_steam_id = $2, claimed_at = NOW() WHERE id = $1`, [voucher.id, req.steamId]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, counterparty_id, reference_id)
+       VALUES ($1, $2, 'gift_voucher_claimed', $3, $4)`,
+      [req.steamId, voucher.amount, voucher.sender_steam_id, voucher.id]
+    );
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, amount: Number(voucher.amount), voucher_id: voucher.id });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Gift Voucher|assigned/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Gift Voucher claim failed');
+    res.status(500).json({ error: 'Could not claim Gift Voucher' });
+  } finally { client.release(); }
+});
+
+app.post('/api/economy/gifts/:id/cancel', requireUser, async (req, res) => {
+  setNoStore(res);
+  const voucherId = cleanAuctionId(req.params.id);
+  if (!voucherId) return res.status(400).json({ error: 'Invalid Gift Voucher' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await settleExpiredGiftVouchers(client);
+    const cancelled = await client.query(
+      `UPDATE coin_gift_vouchers SET status = 'cancelled', cancelled_at = NOW()
+       WHERE id = $1 AND sender_steam_id = $2 AND status = 'active' RETURNING amount`,
+      [voucherId, req.steamId]
+    );
+    if (!cancelled.rows.length) throw new Error('Gift Voucher cannot be cancelled');
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [cancelled.rows[0].amount, req.steamId]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id) VALUES ($1, $2, 'gift_voucher_cancelled', $3)`,
+      [req.steamId, cancelled.rows[0].amount, voucherId]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, refunded: Number(cancelled.rows[0].amount) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/cannot be cancelled/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Gift Voucher cancellation failed');
+    res.status(500).json({ error: 'Could not cancel Gift Voucher' });
+  } finally { client.release(); }
+});
+
+app.get('/api/economy/exchange', (req, res) => {
+  setNoStore(res);
+  res.json({ recipes: UTILITY_EXCHANGE_RECIPES });
+});
+
+app.post('/api/economy/exchange', requireUser, async (req, res) => {
+  setNoStore(res);
+  const recipeId = String(req.body.recipeId || '').trim();
+  const recipe = UTILITY_EXCHANGE_RECIPES[recipeId];
+  let batches;
+  try { batches = requestedItemQuantity(req.body.batches, SHOP_BULK_MAX); }
+  catch (err) { return res.status(400).json({ error: err.message }); }
+  if (!recipe) return res.status(400).json({ error: 'Unknown utility exchange recipe' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const inputQuantity = recipe.inputQuantity * batches;
+    const outputQuantity = recipe.outputQuantity * batches;
+    await consumeStackableInventoryQuantity(client, req.steamId, recipe.inputItemId, inputQuantity);
+    const items = await grantInventoryItem(client, req.steamId, recipe.outputItemId, outputQuantity, `utility_exchange:${recipeId}`, { quality: 'standard', wearClass: 'none' });
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, 0, 'utility_exchange', $2, $3::jsonb)`,
+      [req.steamId, recipeId, JSON.stringify({ batches, inputItemId: recipe.inputItemId, inputQuantity, outputItemId: recipe.outputItemId, outputQuantity })]
+    );
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, recipe_id: recipeId, batches, input_quantity: inputQuantity, output_quantity: outputQuantity, items });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Not enough|stackable utility/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Utility exchange failed');
+    res.status(500).json({ error: 'Utility exchange failed' });
+  } finally { client.release(); }
+});
+
+app.get('/api/commodity-market', async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const result = await pool.query(
+      `SELECT co.id, co.creator_steam_id, p.username AS creator_username, co.side, co.item_id,
+              co.unit_price, co.quantity_original, co.quantity_remaining, co.status, co.created_at, co.updated_at
+       FROM commodity_orders co LEFT JOIN players p ON p.steam_id = co.creator_steam_id
+       WHERE co.status = 'active' AND co.quantity_remaining > 0
+       ORDER BY co.item_id, CASE WHEN co.side = 'sell' THEN co.unit_price END ASC,
+                CASE WHEN co.side = 'buy' THEN co.unit_price END DESC, co.created_at ASC LIMIT 250`
+    );
+    res.json({ orders: result.rows, item_ids: [...COMMODITY_ITEM_IDS], fee_rate: COMMODITY_MARKET_FEE_RATE });
+  } catch (err) {
+    logEndpointError(req, err, 'Commodity market lookup failed');
+    res.status(500).json({ error: 'Failed to load utility market' });
+  }
+});
+
+app.post('/api/commodity-market/orders', requireUser, async (req, res) => {
+  setNoStore(res);
+  const side = String(req.body.side || '').toLowerCase();
+  const itemId = cleanItemId(req.body.itemId);
+  let unitPrice;
+  let quantity;
+  try {
+    unitPrice = requestedCoinAmount(req.body.unitPrice, { label: 'Unit price' });
+    quantity = requestedItemQuantity(req.body.quantity, ECONOMY_ORDER_MAX_QUANTITY);
+  }
+  catch (err) { return res.status(400).json({ error: err.message }); }
+  if (!['buy', 'sell'].includes(side) || !COMMODITY_ITEM_IDS.has(itemId) || unitPrice < ECONOMY_MIN_AMOUNT) return res.status(400).json({ error: 'Invalid utility order' });
+  if (unitPrice * quantity > 1000000) return res.status(400).json({ error: 'Utility order total cannot exceed 1,000,000 coins' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let escrowCoins = 0;
+    if (side === 'buy') {
+      const player = await ensurePlayer(client, req.steamId);
+      escrowCoins = normalizeCoinAmount(unitPrice * quantity, ECONOMY_MIN_AMOUNT, 1000000);
+      ensureBalanceReserve(Number(player.balance) || 0, escrowCoins);
+      await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [escrowCoins, req.steamId]);
+    } else {
+      await consumeStackableInventoryQuantity(client, req.steamId, itemId, quantity);
+    }
+    const created = await client.query(
+      `INSERT INTO commodity_orders (creator_steam_id, side, item_id, unit_price, quantity_original, quantity_remaining, escrow_coins)
+       VALUES ($1, $2, $3, $4, $5, $5, $6) RETURNING *`,
+      [req.steamId, side, itemId, unitPrice, quantity, escrowCoins]
+    );
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, $3, $4, $5::jsonb)`,
+      [req.steamId, side === 'buy' ? -escrowCoins : 0, `commodity_${side}_order`, created.rows[0].id, JSON.stringify({ itemId, quantity, unitPrice })]
+    );
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, order: created.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Insufficient balance|Balance cannot|Not enough/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Commodity order creation failed');
+    res.status(500).json({ error: 'Could not create utility order' });
+  } finally { client.release(); }
+});
+
+app.post('/api/commodity-market/orders/:id/fill', requireUser, async (req, res) => {
+  setNoStore(res);
+  const orderId = cleanAuctionId(req.params.id);
+  let quantity;
+  try { quantity = requestedItemQuantity(req.body.quantity, ECONOMY_ORDER_MAX_QUANTITY); }
+  catch (err) { return res.status(400).json({ error: err.message }); }
+  if (!orderId) return res.status(400).json({ error: 'Invalid utility order' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(`SELECT * FROM commodity_orders WHERE id = $1 FOR UPDATE`, [orderId]);
+    const order = found.rows[0];
+    if (!order || order.status !== 'active' || Number(order.quantity_remaining) < quantity) throw new Error('Utility order is unavailable or too small');
+    if (order.creator_steam_id === req.steamId) throw new Error('You cannot fill your own utility order');
+    const gross = normalizeCoinAmount(Number(order.unit_price) * quantity, ECONOMY_MIN_AMOUNT, 1000000);
+    const fee = normalizeCoinAmount(gross * COMMODITY_MARKET_FEE_RATE, 0);
+    const sellerNet = normalizeCoinAmount(gross - fee, 0);
+    const buyerId = order.side === 'sell' ? req.steamId : order.creator_steam_id;
+    const sellerId = order.side === 'sell' ? order.creator_steam_id : req.steamId;
+    if (order.side === 'sell') {
+      const buyer = await ensurePlayer(client, buyerId);
+      ensureBalanceReserve(Number(buyer.balance) || 0, gross);
+      await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [gross, buyerId]);
+    } else {
+      await consumeStackableInventoryQuantity(client, sellerId, order.item_id, quantity);
+      if (Number(order.escrow_coins) + 0.0001 < gross) throw new Error('Utility order escrow is incomplete');
+    }
+    await grantInventoryItem(client, buyerId, order.item_id, quantity, `commodity_fill:${orderId}`, { quality: 'standard', wearClass: 'none' });
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [sellerNet, sellerId]);
+    await fundEconomyTreasury(client, fee, 'commodity_market_fee', sellerId, orderId);
+    const remaining = Number(order.quantity_remaining) - quantity;
+    const escrowRemaining = order.side === 'buy' ? normalizeCoinAmount(Math.max(0, Number(order.escrow_coins) - gross), 0) : 0;
+    await client.query(
+      `UPDATE commodity_orders SET quantity_remaining = $2, escrow_coins = $3,
+              status = CASE WHEN $2 = 0 THEN 'filled' ELSE 'active' END,
+              closed_at = CASE WHEN $2 = 0 THEN NOW() ELSE NULL END, updated_at = NOW()
+       WHERE id = $1`,
+      [orderId, remaining, escrowRemaining]
+    );
+    if (order.side === 'sell') {
+      await client.query(`INSERT INTO transactions (steam_id, amount, reason, counterparty_id, reference_id, metadata)
+                          VALUES ($1, $2, 'commodity_purchase', $3, $4, $5::jsonb)`,
+        [buyerId, -gross, sellerId, orderId, JSON.stringify({ itemId: order.item_id, quantity, unitPrice: Number(order.unit_price) })]);
+    } else {
+      await client.query(`INSERT INTO transactions (steam_id, amount, reason, counterparty_id, reference_id, metadata)
+                          VALUES ($1, 0, 'commodity_escrow_filled', $2, $3, $4::jsonb)`,
+        [buyerId, sellerId, orderId, JSON.stringify({ itemId: order.item_id, quantity, gross })]);
+    }
+    await client.query(`INSERT INTO transactions (steam_id, amount, reason, counterparty_id, reference_id, metadata)
+                        VALUES ($1, $2, 'commodity_sale', $3, $4, $5::jsonb)`,
+      [sellerId, sellerNet, buyerId, orderId, JSON.stringify({ itemId: order.item_id, quantity, gross, fee })]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(buyerId); clearPublicProfileCache(sellerId);
+    res.json({ success: true, quantity, gross, fee, seller_net: sellerNet, remaining });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/unavailable|your own|escrow|Insufficient balance|Balance cannot|Not enough/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Commodity order fill failed');
+    res.status(500).json({ error: 'Could not fill utility order' });
+  } finally { client.release(); }
+});
+
+app.post('/api/commodity-market/orders/:id/cancel', requireUser, async (req, res) => {
+  setNoStore(res);
+  const orderId = cleanAuctionId(req.params.id);
+  if (!orderId) return res.status(400).json({ error: 'Invalid utility order' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT * FROM commodity_orders WHERE id = $1 AND creator_steam_id = $2 FOR UPDATE', [orderId, req.steamId]);
+    const order = found.rows[0];
+    if (!order || order.status !== 'active') throw new Error('Utility order cannot be cancelled');
+    if (order.side === 'buy' && Number(order.escrow_coins) > 0) {
+      await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [order.escrow_coins, req.steamId]);
+      await client.query(`INSERT INTO transactions (steam_id, amount, reason, reference_id) VALUES ($1, $2, 'commodity_escrow_refund', $3)`, [req.steamId, order.escrow_coins, orderId]);
+    } else if (order.side === 'sell' && Number(order.quantity_remaining) > 0) {
+      await grantInventoryItem(client, req.steamId, order.item_id, Number(order.quantity_remaining), `commodity_cancel:${orderId}`, { quality: 'standard', wearClass: 'none' });
+    }
+    await client.query(`UPDATE commodity_orders SET status = 'cancelled', escrow_coins = 0, closed_at = NOW(), updated_at = NOW() WHERE id = $1`, [orderId]);
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/cannot be cancelled/i.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Commodity order cancellation failed');
+    res.status(500).json({ error: 'Could not cancel utility order' });
+  } finally { client.release(); }
+});
+
+app.get('/api/public/economy-dashboard', async (req, res) => {
+  setPublicReadCache(res, 60);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  try {
+    const [flow, reasons, treasury, market, lottery] = await Promise.all([
+      pool.query(`SELECT
+        COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' AND amount > 0 THEN amount ELSE 0 END),0) AS sources_24h,
+        COALESCE(-SUM(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' AND amount < 0 THEN amount ELSE 0 END),0) AS sinks_24h,
+        COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '7 days' AND amount > 0 THEN amount ELSE 0 END),0) AS sources_7d,
+        COALESCE(-SUM(CASE WHEN created_at >= NOW() - INTERVAL '7 days' AND amount < 0 THEN amount ELSE 0 END),0) AS sinks_7d
+        FROM transactions`),
+      pool.query(`SELECT split_part(reason, ':', 1) AS reason,
+                         SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS sources,
+                         -SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END) AS sinks
+                  FROM transactions WHERE created_at >= NOW() - INTERVAL '7 days'
+                  GROUP BY split_part(reason, ':', 1) ORDER BY SUM(ABS(amount)) DESC LIMIT 20`),
+      pool.query('SELECT balance, updated_at FROM economy_treasury WHERE id = 1'),
+      pool.query(`SELECT COALESCE(SUM((quantity_original - quantity_remaining) * unit_price),0) AS volume,
+                         COALESCE(SUM(quantity_original - quantity_remaining),0) AS units
+                  FROM commodity_orders`),
+      pool.query(`SELECT jackpot, tickets_sold, draw_date FROM lottery_draws WHERE status = 'active' ORDER BY id DESC LIMIT 1`)
+    ]);
+    res.json({ flow: flow.rows[0], reasons: reasons.rows, treasury: treasury.rows[0] || { balance: 0 }, commodity_market: market.rows[0], lottery: lottery.rows[0] || null });
+  } catch (err) {
+    logEndpointError(req, err, 'Public economy dashboard failed');
+    res.status(500).json({ error: 'Failed to load economy dashboard' });
+  }
+});
+
 app.get('/api/transactions', requireUser, async (req, res) => {
   setNoStore(res);
   const limit = parseLimit(req.query.limit, 50, 100);
+  const search = String(req.query.search || '').trim().slice(0, 80);
+  const direction = ['all', 'credit', 'debit'].includes(req.query.direction) ? req.query.direction : 'all';
   try {
     const result = await pool.query(
-      'SELECT amount, reason, created_at FROM transactions WHERE steam_id = $1 ORDER BY created_at DESC LIMIT $2',
-      [req.steamId, limit]
+      `SELECT id, amount, reason, created_at, balance_after, counterparty_id, reference_id, metadata
+       FROM transactions WHERE steam_id = $1
+         AND ($2 = '' OR lower(reason) LIKE '%' || lower($2) || '%' OR lower(COALESCE(reference_id,'')) LIKE '%' || lower($2) || '%')
+         AND ($3 = 'all' OR ($3 = 'credit' AND amount > 0) OR ($3 = 'debit' AND amount < 0))
+       ORDER BY created_at DESC, id DESC LIMIT $4`,
+      [req.steamId, search, direction, limit]
     );
     res.json({ transactions: result.rows });
   } catch (err) {
@@ -19410,6 +20403,12 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
         await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, result.prize.amount, `scratcher:${itemId}`]);
       } else if (result.prize.type === 'item') {
         grantedItems = await grantInventoryItem(client, req.steamId, result.prize.itemId, result.prize.quantity || 1, `scratcher:${itemId}`, { quality: 'standard', wearFloat: 0, acquisitionFloat: 0 });
+      } else if (result.prize.type === 'lottery_ticket') {
+        const tickets = [];
+        for (let index = 0; index < Number(result.prize.quantity || 1); index += 1) {
+          tickets.push(await issueLotteryTicket(client, req.steamId, `scratcher:${itemId}`));
+        }
+        result.prize.tickets = tickets.map(ticket => ({ drawId: ticket.draw.id, numbers: ticket.numbers }));
       }
       await client.query('COMMIT');
       invalidatePublicEconomyCache();
@@ -19952,6 +20951,11 @@ app.get('/api/lottery/current', async (req, res) => {
       'SELECT COALESCE(SUM(amount), 0) AS total FROM lottery_contributions WHERE draw_id = $1',
       [draw.id]
     );
+    const lastResult = await client.query(
+      `SELECT id, winning_numbers, payout_total, rollover_amount, settled_at
+       FROM lottery_draws WHERE status IN ('drawn','expired')
+       ORDER BY settled_at DESC NULLS LAST, id DESC LIMIT 1`
+    );
     await client.query('COMMIT');
     const remaining = Math.max(0, LOTTERY_DRAW_TICKET_CAP - parseInt(ticketsSold.rows[0].count, 10));
     res.json({
@@ -19959,7 +20963,10 @@ app.get('/api/lottery/current', async (req, res) => {
       tickets_remaining: remaining,
       ticket_price: Number(draw.ticket_price) || LOTTERY_TICKET_PRICE,
       jackpot: Number(draw.jackpot) || 0,
-      contributions: Number(contributions.rows[0]?.total) || 0
+      contributions: Number(contributions.rows[0]?.total) || 0,
+      prize_shares: LOTTERY_PRIZE_SHARES,
+      reserve_share: LOTTERY_RESERVE_SHARE,
+      last_result: lastResult.rows[0] || null
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -19974,8 +20981,10 @@ app.post('/api/lottery/buy', requireUser, async (req, res) => {
   const steamId = req.steamId;
   const { draw_id } = req.body;
   let requestedNumbers;
+  let quantity;
   try {
     requestedNumbers = normalizeLotteryNumbers(req.body.numbers);
+    quantity = requestedItemQuantity(req.body.quantity);
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Invalid ticket' });
   }
@@ -19989,29 +20998,39 @@ app.post('/api/lottery/buy', requireUser, async (req, res) => {
     
     const draw = await client.query('SELECT * FROM lottery_draws WHERE id = $1 FOR UPDATE', [draw_id]);
     if (draw.rows.length === 0) throw new Error('Draw not found');
+    if (draw.rows[0].status !== 'active') throw new Error('Draw has ended');
     if (new Date(draw.rows[0].draw_date) < new Date()) throw new Error('Draw has ended');
-    if ((Number(draw.rows[0].tickets_sold) || 0) >= LOTTERY_DRAW_TICKET_CAP) throw new Error('Lottery draw is sold out');
+    if ((Number(draw.rows[0].tickets_sold) || 0) + quantity > LOTTERY_DRAW_TICKET_CAP) throw new Error('Not enough tickets remain in this draw');
     
     const ticketPrice = Number(draw.rows[0].ticket_price) || LOTTERY_TICKET_PRICE;
     
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     const balance = parseFloat(player.rows[0]?.balance) || 0;
-    ensureBalanceReserve(balance, ticketPrice);
+    const totalPrice = normalizeCoinAmount(ticketPrice * quantity, ECONOMY_MIN_AMOUNT, 1000000);
+    ensureBalanceReserve(balance, totalPrice);
     
-    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [ticketPrice, steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -ticketPrice, 'lottery_ticket']);
-    await addLotteryContribution(client, normalizeCoinAmount(ticketPrice * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', steamId);
-    
+    await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [totalPrice, steamId]);
     await client.query(
-      'INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3::jsonb)',
-      [draw_id, steamId, JSON.stringify(requestedNumbers)]
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'lottery_ticket', $3, $4::jsonb)`,
+      [steamId, -totalPrice, String(draw_id), JSON.stringify({ quantity, unitPrice: ticketPrice })]
     );
-    
-    await client.query('UPDATE lottery_draws SET tickets_sold = tickets_sold + 1 WHERE id = $1', [draw_id]);
+    await addLotteryContribution(client, normalizeCoinAmount(totalPrice * LOTTERY_TICKET_POOL_SHARE, ECONOMY_MIN_AMOUNT), 'lottery_ticket_sale', steamId, { quantity }, draw_id);
+    await fundEconomyTreasury(client, totalPrice * ECONOMY_TREASURY_SHOP_SHARE, 'lottery_reserve', steamId, String(draw_id));
+    const tickets = [];
+    for (let index = 0; index < quantity; index += 1) {
+      const numbers = index === 0 ? requestedNumbers : randomLotteryNumbers();
+      await client.query(
+        'INSERT INTO lottery_tickets (draw_id, steam_id, numbers) VALUES ($1, $2, $3::jsonb)',
+        [draw_id, steamId, JSON.stringify(numbers)]
+      );
+      tickets.push(numbers);
+    }
+    await client.query('UPDATE lottery_draws SET tickets_sold = tickets_sold + $2 WHERE id = $1', [draw_id, quantity]);
     
     await client.query('COMMIT');
-    const newBalance = normalizeCoinAmount(balance - ticketPrice, 0);
-    res.json({ success: true, numbers: requestedNumbers, new_balance: newBalance });
+    const newBalance = normalizeCoinAmount(balance - totalPrice, -1000000, 1000000);
+    res.json({ success: true, quantity, numbers: requestedNumbers, tickets, total_price: totalPrice, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot|sold out|ended|not found/i.test(err.message)) return res.status(400).json({ error: err.message });
@@ -21528,10 +22547,10 @@ function webfishingMoneyAmount(value) {
 }
 
 function cleanWebfishingProfileSlot(value) {
-  return String(value || 'slot_0')
+  return String(value || 'slot_4')
     .trim()
     .replace(/[^a-zA-Z0-9_.:-]/g, '_')
-    .slice(0, 64) || 'slot_0';
+    .slice(0, 64) || 'slot_4';
 }
 
 const WEBFISHING_PROFILE_FLAGS = Object.freeze({
@@ -21540,7 +22559,9 @@ const WEBFISHING_PROFILE_FLAGS = Object.freeze({
   delete_local_save: false,
   native_save_preserved: true,
   preserve_native_save: true,
-  override_native_save: true,
+  override_native_save: false,
+  native_save_slots_preserved: 4,
+  resupply_profile_slot: 4,
   skip_tutorial: true,
   restrict_servers: true,
   requires_resupply_locker: true
@@ -21585,8 +22606,116 @@ const WEBFISHING_AVATAR_VALUE_ALIASES = new Map([
 const WEBFISHING_DEFAULT_SERVER_POLICY = Object.freeze({
   require_illicit_profile: true,
   require_resupply_locker: true,
-  block_external_economy: true
+  block_external_economy: true,
+  native_save_slots_preserved: 4,
+  resupply_profile_slot: 4,
+  authoritative_events: true,
+  same_instance_lobbies_only: true
 });
+
+const WEBFISHING_SESSION_IDLE_SECONDS = 180;
+const WEBFISHING_EVENT_TYPES = new Set(['item_acquired', 'item_sale', 'shop_purchase', 'balance_reconcile']);
+const WEBFISHING_QUALITY_WORTH = Object.freeze([1, 1.8, 4, 6, 10, 15]);
+
+function normalizeWebfishingInstanceOrigin(value = API_ORIGIN) {
+  try {
+    const parsed = new URL(String(value || API_ORIGIN));
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    parsed.pathname = '';
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.origin.toLowerCase();
+  } catch (err) {
+    return null;
+  }
+}
+
+function webfishingInstanceKey(origin = API_ORIGIN) {
+  const normalized = normalizeWebfishingInstanceOrigin(origin);
+  if (!normalized) return null;
+  return crypto.createHash('sha256').update(normalized).digest('base64url').slice(0, 22);
+}
+
+function cleanWebfishingSessionId(value) {
+  const id = String(value || '').trim().toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ? id : null;
+}
+
+function cleanWebfishingEventId(value) {
+  return cleanWebfishingSessionId(value);
+}
+
+function cleanWebfishingLocalRef(value) {
+  const ref = String(value ?? '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 80);
+  return ref || null;
+}
+
+function cleanWebfishingLobbyId(value) {
+  const id = String(value || '').trim();
+  return /^\d{1,24}$/.test(id) ? id : null;
+}
+
+function makeWebfishingEventNonce() {
+  return makeIntegrationToken('wfn');
+}
+
+function webfishingNonceHash(nonce) {
+  return integrationTokenHash(`webfishing-event:${nonce}`);
+}
+
+function safeEqualText(left, right) {
+  const a = Buffer.from(String(left || ''));
+  const b = Buffer.from(String(right || ''));
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
+function trustedWebfishingItem(nativeId) {
+  return WEBFISHING_TRUSTED_BY_NATIVE_ID.get(cleanWebfishingKey(nativeId, '')) || null;
+}
+
+function webfishingSaleValue(item, sizeValue, qualityValue) {
+  if (!item?.properties?.trusted || item.properties.can_be_sold !== true) return 0;
+  const size = Math.max(0.01, Number(sizeValue) || item.properties.average_size || 1);
+  const average = Math.max(0.01, Number(item.properties.average_size) || 1);
+  const ratio = size / average;
+  const sizeSteps = [[0.1, 1.75], [0.25, 0.6], [0.5, 0.8], [1, 1], [1.5, 1.5], [2, 2.5], [3, 4.25]];
+  let sizeMultiplier = 1;
+  for (const [threshold, multiplier] of sizeSteps) {
+    if (threshold > ratio) break;
+    sizeMultiplier = multiplier;
+  }
+  let value = Math.max(0, Number(item.properties.sell_value) || 0);
+  if (item.properties.generate_worth === true) {
+    const tierMultiplier = 1 + (0.25 * Math.max(0, Number(item.properties.tier) || 0));
+    const weight = Number(item.properties.loot_weight) || 1;
+    value = Math.pow(5 * tierMultiplier, 2.5 - weight);
+    if (weight < 0.4) value *= 1.1;
+    if (weight < 0.15) value *= 1.25;
+    if (weight < 0.05) value *= 1.5;
+  }
+  const quality = Math.max(0, Math.min(WEBFISHING_QUALITY_WORTH.length - 1, Math.floor(Number(qualityValue) || 0)));
+  return Math.max(0, Math.min(WEBFISHING_MAX_MUTATION_VALUE, Math.ceil(value * sizeMultiplier * WEBFISHING_QUALITY_WORTH[quality])));
+}
+
+function webfishingSessionPayload(row = {}) {
+  const open = row.status === 'active' && row.lobby_open === true && Boolean(row.lobby_id && row.lobby_owner_steam_id);
+  return {
+    id: row.id || null,
+    status: row.status || null,
+    instance_origin: row.instance_origin || null,
+    instance_key: row.instance_key || null,
+    mod_version: row.mod_version || null,
+    game_build: row.game_build || null,
+    sequence: Number(row.event_sequence) || 0,
+    lobby_id: row.lobby_id || null,
+    lobby_open: open,
+    join_url: open ? `${API_ORIGIN}/api/integrations/webfishing/join/${row.id}` : null,
+    risk_score: Number(row.risk_score) || 0,
+    risk_reason: row.risk_reason || null,
+    started_at: row.started_at || null,
+    last_seen_at: row.last_seen_at || null
+  };
+}
 
 function isPlainJsonObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value);
@@ -21632,7 +22761,7 @@ function webfishingProfileContract(profile = null, balancePayload = null) {
   return {
     ...WEBFISHING_PROFILE_FLAGS,
     initialized: Boolean(profile),
-    profile_slot: profile?.profile_slot || 'slot_0',
+    profile_slot: profile?.profile_slot || 'slot_4',
     status: profile?.status || 'needs_illicit_profile',
     avatar_loadout: webfishingAvatarLoadoutForClient(profile?.avatar_loadout),
     server_policy: serverPolicy,
@@ -21778,9 +22907,50 @@ function webfishingStaticDefinition(entry = {}) {
 
 async function seedStaticWebfishingDefinitions(client) {
   if (!WEBFISHING_ITEMS_ENABLED) return [];
-  const definitions = [];
-  for (const entry of WEBFISHING_STATIC_CATALOG) {
-    definitions.push(await upsertWebfishingDefinition(client, webfishingStaticDefinition(entry)));
+  const definitions = WEBFISHING_STATIC_CATALOG.map(entry => normalizeWebfishingItemDefinition(webfishingStaticDefinition(entry)));
+  await client.query(
+    `INSERT INTO webfishing_item_definitions (
+       item_id, name, category, rarity, tradable, marketable, repairable, properties, updated_at
+     )
+     SELECT x.item_id, x.name, x.category, x.rarity, x.tradable, x.marketable,
+            x.repairable, x.properties, NOW()
+     FROM jsonb_to_recordset($1::jsonb) AS x(
+       item_id text, name text, category text, rarity text, tradable boolean,
+       marketable boolean, repairable boolean, properties jsonb
+     )
+     ON CONFLICT (item_id) DO UPDATE
+     SET name = EXCLUDED.name,
+         category = EXCLUDED.category,
+         rarity = EXCLUDED.rarity,
+         tradable = EXCLUDED.tradable,
+         marketable = EXCLUDED.marketable,
+         repairable = EXCLUDED.repairable,
+         properties = EXCLUDED.properties,
+         updated_at = NOW()`,
+    [JSON.stringify(definitions.map(definition => ({
+      item_id: definition.id,
+      name: definition.name,
+      category: definition.category,
+      rarity: definition.rarity,
+      tradable: definition.tradable,
+      marketable: definition.marketable,
+      repairable: definition.repairable,
+      properties: definition.properties
+    })))]
+  );
+  for (const definition of definitions) {
+    webfishingDefinitionCache.set(definition.id, {
+      id: definition.id,
+      name: definition.name,
+      type: definition.type,
+      rarity: definition.rarity,
+      price: Math.max(0, Number(definition.properties?.buy_price) || 0),
+      tradable: definition.tradable,
+      marketable: definition.marketable,
+      repairable: definition.repairable,
+      properties: definition.properties || {},
+      webfishing: true
+    });
   }
   return definitions;
 }
@@ -21811,14 +22981,14 @@ async function ensureWebfishingDefaultItems(client, accountId) {
 }
 
 async function ensureWebfishingProfile(client, integration, options = {}) {
-  const profileSlot = cleanWebfishingProfileSlot(options.profileSlot || options.profile_slot || options.saveSlot || options.save_slot || 'slot_0');
+  const profileSlot = cleanWebfishingProfileSlot(options.profileSlot || options.profile_slot || options.saveSlot || options.save_slot || 'slot_4');
   const metadata = {
     import_allowed: false,
     save_sync: false,
     delete_local_save: options.localSaveDeleted === true,
     native_save_preserved: options.localSaveDeleted !== true,
     preserve_native_save: options.localSaveDeleted !== true,
-    override_native_save: true,
+    override_native_save: false,
     skip_tutorial: true,
     ...(isPlainJsonObject(options.metadata) ? cloneJsonObject(options.metadata) : {})
   };
@@ -22058,8 +23228,9 @@ function normalizeWebfishingStatsPatch(body = {}) {
 }
 
 async function touchWebfishingPresence(client, accountId, metadata = {}) {
+  const inGame = metadata?.in_game !== false;
   const safeMetadata = {
-    in_game: true,
+    in_game: inGame,
     last_game_presence_at: new Date().toISOString(),
     ...(isPlainJsonObject(metadata) ? cloneJsonObject(metadata) : {})
   };
@@ -22079,6 +23250,42 @@ async function touchWebfishingPresence(client, accountId, metadata = {}) {
      RETURNING *`,
     [accountId]
   );
+  if (inGame) {
+    const sessionId = cleanWebfishingSessionId(metadata?.session_id || metadata?.sessionId);
+    const lobbyOpen = metadata?.lobby_open === true || metadata?.lobbyOpen === true;
+    const joinUrl = lobbyOpen && sessionId ? `${API_ORIGIN}/api/integrations/webfishing/join/${sessionId}` : null;
+    await client.query(
+      `INSERT INTO user_presence (
+         account_id, game_provider, game_id, game_name, game_url, game_icon_url,
+         game_started_at, game_earnings_enabled, game_updated_at, updated_at
+       )
+       VALUES ($1, 'webfishing', $2, 'WEBFISHING', $3, $4, NOW(), true, NOW(), NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET game_provider = 'webfishing',
+           game_id = EXCLUDED.game_id,
+           game_name = EXCLUDED.game_name,
+           game_url = EXCLUDED.game_url,
+           game_icon_url = EXCLUDED.game_icon_url,
+           game_started_at = CASE
+             WHEN user_presence.game_provider IS DISTINCT FROM 'webfishing'
+             THEN NOW()
+             ELSE COALESCE(user_presence.game_started_at, NOW())
+           END,
+           game_earnings_enabled = true,
+           game_updated_at = NOW(),
+           updated_at = NOW()`,
+      [accountId, WEBFISHING_STEAM_APP_ID_VALUE, joinUrl, steamGameIconUrl(WEBFISHING_STEAM_APP_ID_VALUE)]
+    );
+  } else {
+    await client.query(
+      `UPDATE user_presence
+       SET game_provider = NULL, game_id = NULL, game_name = NULL, game_url = NULL,
+           game_icon_url = NULL, game_started_at = NULL, game_earnings_enabled = false,
+           game_updated_at = NOW(), updated_at = NOW()
+       WHERE account_id = $1 AND game_provider = 'webfishing'`,
+      [accountId]
+    );
+  }
   return webfishingStatsJson(result.rows[0] || {});
 }
 
@@ -22163,7 +23370,7 @@ app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
       metadata: {
         steam_auth: true,
         native_save_preserved: req.body?.native_save_preserved !== false,
-        override_native_save: true,
+        override_native_save: false,
         client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60)
       }
     });
@@ -22282,6 +23489,435 @@ app.post('/api/integrations/webfishing/presence', requireWebfishingToken, async 
   }
 });
 
+app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, async (req, res) => {
+  const modVersion = String(req.body?.mod_version || req.body?.modVersion || '').trim().slice(0, 60);
+  const gameBuild = String(req.body?.game_build || req.body?.gameBuild || '').trim().slice(0, 60);
+  const expectedBuild = String(WEBFISHING_NATIVE_CATALOG.game_build || '');
+  const supported = Boolean(modVersion && gameBuild && gameBuild === expectedBuild);
+  const nonce = makeWebfishingEventNonce();
+  const instanceOrigin = normalizeWebfishingInstanceOrigin(API_ORIGIN);
+  const instanceKey = webfishingInstanceKey(instanceOrigin);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureWebfishingProfile(client, req.integration, {
+      create: true,
+      profileSlot: 'slot_4',
+      metadata: { gdweave: true, mod_version: modVersion, game_build: gameBuild, native_save_preserved: true }
+    });
+    await client.query(
+      `UPDATE webfishing_game_sessions
+       SET status = 'closed', lobby_open = false, ended_at = NOW(), last_seen_at = NOW(),
+           metadata = metadata || '{"close_reason":"superseded"}'::jsonb
+       WHERE account_id = $1 AND status = 'active'`,
+      [req.integration.accountId]
+    );
+    const inserted = await client.query(
+      `INSERT INTO webfishing_game_sessions (
+         token_id, account_id, provider_user_id, device_id, instance_origin, instance_key,
+         mod_version, game_build, status, event_nonce_hash, risk_score, risk_reason, metadata
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
+       RETURNING *`,
+      [
+        req.integration.tokenId,
+        req.integration.accountId,
+        req.integration.providerUserId,
+        req.integration.deviceId,
+        instanceOrigin,
+        instanceKey,
+        modVersion,
+        gameBuild,
+        supported ? 'active' : 'quarantined',
+        webfishingNonceHash(nonce),
+        supported ? 0 : 100,
+        supported ? null : (!modVersion ? 'missing_mod_version' : `unsupported_game_build:${gameBuild || 'unknown'}`),
+        JSON.stringify({ catalog_hash: WEBFISHING_CATALOG_HASH, native_save_slot: 4 })
+      ]
+    );
+    const balance = await webfishingBalancePayload(req.integration.accountId, client);
+    const inventory = await webfishingInventoryPayload(req.integration.accountId, client);
+    await touchWebfishingPresence(client, req.integration.accountId, {
+      in_game: supported,
+      session_id: inserted.rows[0].id,
+      instance_key: instanceKey,
+      mod_version: modVersion,
+      game_build: gameBuild,
+      lobby_open: false
+    });
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.integration.accountId);
+    res.status(supported ? 200 : 409).json({
+      success: supported,
+      session: webfishingSessionPayload(inserted.rows[0]),
+      event_nonce: supported ? nonce : null,
+      next_sequence: supported ? 1 : null,
+      catalog_hash: WEBFISHING_CATALOG_HASH,
+      catalog_build: expectedBuild,
+      native_save_slot: 4,
+      native_save_slots_preserved: [0, 1, 2, 3],
+      balance,
+      inventory: inventory.inventory,
+      error: supported ? undefined : 'This WEBFISHING build is not approved for economy mutations yet.'
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'WEBFISHING session start failed');
+    res.status(err.statusCode || 500).json({ error: err.message || 'Could not start WEBFISHING session' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/webfishing/session/heartbeat', requireWebfishingToken, async (req, res) => {
+  const sessionId = cleanWebfishingSessionId(req.body?.session_id || req.body?.sessionId);
+  if (!sessionId) return res.status(400).json({ error: 'Invalid WEBFISHING session' });
+  const lobbyId = cleanWebfishingLobbyId(req.body?.lobby_id || req.body?.lobbyId);
+  const lobbyOwner = String(req.body?.lobby_owner_steam_id || req.body?.lobbyOwnerSteamId || '').trim();
+  const lobbyOpen = req.body?.lobby_open === true || req.body?.lobbyOpen === true;
+  if (lobbyOwner && !isValidSteamId(lobbyOwner)) return res.status(400).json({ error: 'Invalid lobby owner' });
+  try {
+    const updated = await pool.query(
+      `UPDATE webfishing_game_sessions
+       SET last_seen_at = NOW(),
+           lobby_id = $4,
+           lobby_owner_steam_id = $5,
+           lobby_open = $6,
+           metadata = metadata || $7::jsonb
+       WHERE id = $1 AND account_id = $2 AND token_id = $3 AND status = 'active'
+       RETURNING *`,
+      [
+        sessionId,
+        req.integration.accountId,
+        req.integration.tokenId,
+        lobbyId,
+        lobbyOwner || null,
+        Boolean(lobbyOpen && lobbyId && lobbyOwner),
+        JSON.stringify({ scene: String(req.body?.scene || '').slice(0, 80) || null })
+      ]
+    );
+    if (!updated.rows.length) return res.status(409).json({ error: 'WEBFISHING session is no longer active' });
+    await touchWebfishingPresence(pool, req.integration.accountId, {
+      in_game: true,
+      session_id: sessionId,
+      instance_key: updated.rows[0].instance_key,
+      lobby_id: lobbyId,
+      lobby_open: Boolean(lobbyOpen && lobbyId && lobbyOwner)
+    });
+    clearPublicProfileCache(req.integration.accountId);
+    res.json({ success: true, session: webfishingSessionPayload(updated.rows[0]) });
+  } catch (err) {
+    logEndpointError(req, err, 'WEBFISHING heartbeat failed');
+    res.status(500).json({ error: 'Could not update WEBFISHING session' });
+  }
+});
+
+app.post('/api/integrations/webfishing/session/end', requireWebfishingToken, async (req, res) => {
+  const sessionId = cleanWebfishingSessionId(req.body?.session_id || req.body?.sessionId);
+  if (!sessionId) return res.status(400).json({ error: 'Invalid WEBFISHING session' });
+  try {
+    const ended = await pool.query(
+      `UPDATE webfishing_game_sessions
+       SET status = CASE WHEN status = 'quarantined' THEN status ELSE 'closed' END,
+           lobby_open = false, last_seen_at = NOW(), ended_at = COALESCE(ended_at, NOW())
+       WHERE id = $1 AND account_id = $2 AND token_id = $3
+       RETURNING *`,
+      [sessionId, req.integration.accountId, req.integration.tokenId]
+    );
+    await touchWebfishingPresence(pool, req.integration.accountId, { in_game: false, session_id: sessionId });
+    clearPublicProfileCache(req.integration.accountId);
+    res.json({ success: true, session: webfishingSessionPayload(ended.rows[0] || {}) });
+  } catch (err) {
+    logEndpointError(req, err, 'WEBFISHING session end failed');
+    res.status(500).json({ error: 'Could not close WEBFISHING session' });
+  }
+});
+
+app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, async (req, res) => {
+  const event = isPlainJsonObject(req.body?.event) ? req.body.event : (req.body || {});
+  const sessionId = cleanWebfishingSessionId(req.body?.session_id || req.body?.sessionId || event.session_id || event.sessionId);
+  const clientEventId = cleanWebfishingEventId(event.client_event_id || event.clientEventId);
+  const sequence = Math.floor(Number(event.sequence));
+  const suppliedNonce = String(event.event_nonce || event.eventNonce || req.body?.event_nonce || req.body?.eventNonce || '');
+  const eventType = cleanWebfishingKey(event.type || event.event_type || event.eventType, '');
+  if (!sessionId || !clientEventId || !Number.isSafeInteger(sequence) || sequence < 1 || !suppliedNonce || !WEBFISHING_EVENT_TYPES.has(eventType)) {
+    return res.status(400).json({ error: 'Invalid WEBFISHING event envelope' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const duplicate = await client.query(
+      `SELECT id, status, reason, approved_amount, sequence
+       FROM webfishing_economy_events
+       WHERE client_event_id = $1 AND account_id = $2
+       LIMIT 1`,
+      [clientEventId, req.integration.accountId]
+    );
+    if (duplicate.rows.length) {
+      const balance = await webfishingBalancePayload(req.integration.accountId, client);
+      await client.query('COMMIT');
+      return res.json({ success: duplicate.rows[0].status === 'approved', duplicate: true, event: duplicate.rows[0], balance });
+    }
+    const sessionResult = await client.query(
+      `SELECT *, EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS idle_seconds
+       FROM webfishing_game_sessions
+       WHERE id = $1 AND account_id = $2 AND token_id = $3
+       LIMIT 1 FOR UPDATE`,
+      [sessionId, req.integration.accountId, req.integration.tokenId]
+    );
+    const session = sessionResult.rows[0];
+    if (!session || session.status !== 'active') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'WEBFISHING session is not active' });
+    }
+    if ((Number(session.idle_seconds) || 0) > WEBFISHING_SESSION_IDLE_SECONDS) {
+      await client.query(
+        `UPDATE webfishing_game_sessions SET status = 'closed', lobby_open = false, ended_at = NOW() WHERE id = $1`,
+        [sessionId]
+      );
+      await client.query('COMMIT');
+      return res.status(409).json({ error: 'WEBFISHING session expired; reconnect the ResupplyLocker profile' });
+    }
+    if (sequence !== Number(session.event_sequence) + 1) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'WEBFISHING event sequence is out of order', expected_sequence: Number(session.event_sequence) + 1 });
+    }
+    if (!safeEqualText(webfishingNonceHash(suppliedNonce), session.event_nonce_hash)) {
+      await client.query('ROLLBACK');
+      return res.status(401).json({ error: 'WEBFISHING event nonce is invalid' });
+    }
+
+    const nativeId = cleanWebfishingKey(event.native_item_id || event.nativeItemId || event.item_key || event.itemKey, '');
+    const item = nativeId ? trustedWebfishingItem(nativeId) : null;
+    const localRef = cleanWebfishingLocalRef(event.local_ref || event.localRef || event.ref);
+    const quantity = Math.max(1, Math.min(25, Math.floor(Number(event.quantity) || 1)));
+    const declaredAmount = normalizeCoinAmount(Math.max(0, Number(event.amount ?? event.cost ?? 0) || 0), 0, WEBFISHING_MAX_MUTATION_VALUE);
+    const payload = isPlainJsonObject(event.payload) ? cloneJsonObject(event.payload) : {};
+    if (event.size != null) payload.size = Number(event.size);
+    if (event.quality != null) payload.quality = Math.floor(Number(event.quality));
+    payload.instance_key = session.instance_key;
+    payload.catalog_hash = WEBFISHING_CATALOG_HASH;
+
+    let status = 'approved';
+    let reason = 'verified';
+    let approvedAmount = 0;
+    let inventoryInstanceId = null;
+    let riskDelta = 0;
+
+    if (eventType === 'item_acquired') {
+      if (!item || !item.properties?.trusted || !localRef) {
+        status = 'rejected';
+        reason = !item ? 'unknown_native_item' : 'missing_local_ref';
+        riskDelta = 10;
+      } else {
+        const existingReceipt = await client.query(
+          `SELECT id FROM webfishing_economy_events
+           WHERE session_id = $1 AND local_ref = $2 AND event_type = 'item_acquired' AND status = 'approved'
+           LIMIT 1`,
+          [sessionId, localRef]
+        );
+        const recent = await client.query(
+          `SELECT EXTRACT(EPOCH FROM (NOW() - created_at)) AS seconds
+           FROM webfishing_economy_events
+           WHERE session_id = $1 AND event_type = 'item_acquired' AND status = 'approved'
+           ORDER BY created_at DESC LIMIT 1`,
+          [sessionId]
+        );
+        if (existingReceipt.rows.length) {
+          status = 'rejected';
+          reason = 'duplicate_local_item_ref';
+          riskDelta = 15;
+        } else if (recent.rows.length && Number(recent.rows[0].seconds) < 0.65) {
+          status = 'rejected';
+          reason = 'acquisition_rate_exceeded';
+          riskDelta = 8;
+        } else {
+          const size = Math.max(0.01, Math.min(999999999, Number(payload.size) || item.properties.average_size || 1));
+          const quality = Math.max(0, Math.min(5, Math.floor(Number(payload.quality) || 0)));
+          payload.size = size;
+          payload.quality = quality;
+          const [granted] = await grantInventoryItem(client, req.integration.accountId, item.id, quantity, 'webfishing_verified_acquisition', {
+            quality: 'standard',
+            wearClass: 'none',
+            acquisitionSeason: 'WEBFISHING',
+            binding: 'game',
+            traits: { native_item_id: nativeId, size, quality },
+            provenance: { origin: 'webfishing_session', sessionId, localRef, clientEventId, instanceKey: session.instance_key }
+          });
+          inventoryInstanceId = granted?.instanceId || null;
+          if (item.type === 'webfishing_fish') {
+            await client.query(
+              `INSERT INTO webfishing_season_stats (season_id, steam_id, fish_caught, last_seen_at, updated_at)
+               VALUES ('season-0', $1, $2, NOW(), NOW())
+               ON CONFLICT (season_id, steam_id) DO UPDATE
+               SET fish_caught = webfishing_season_stats.fish_caught + EXCLUDED.fish_caught,
+                   last_seen_at = NOW(), updated_at = NOW()`,
+              [req.integration.accountId, quantity]
+            );
+          }
+        }
+      }
+    } else if (eventType === 'item_sale') {
+      const receipt = localRef ? await client.query(
+        `SELECT id, item_id, inventory_instance_id, payload
+         FROM webfishing_economy_events
+         WHERE session_id = $1 AND account_id = $2 AND local_ref = $3
+           AND event_type = 'item_acquired' AND status = 'approved' AND consumed_at IS NULL
+         ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [sessionId, req.integration.accountId, localRef]
+      ) : { rows: [] };
+      const acquired = receipt.rows[0];
+      const acquiredItem = acquired ? WEBFISHING_TRUSTED_BY_ITEM_ID.get(acquired.item_id) : null;
+      const expected = acquiredItem ? webfishingSaleValue(acquiredItem, acquired.payload?.size, acquired.payload?.quality) : 0;
+      if (!acquired || !acquiredItem || expected <= 0) {
+        status = 'rejected';
+        reason = 'missing_verified_acquisition';
+        riskDelta = 15;
+      } else if (Math.abs(declaredAmount - expected) > Math.max(1, expected * 0.02)) {
+        status = 'rejected';
+        reason = 'sale_value_mismatch';
+        riskDelta = 15;
+      } else {
+        const earned = await client.query(
+          `SELECT COALESCE(SUM(amount), 0) AS earned
+           FROM transactions
+           WHERE steam_id = $1 AND amount > 0 AND reason LIKE 'webfishing_%'
+             AND created_at >= NOW() - INTERVAL '24 hours'`,
+          [req.integration.accountId]
+        );
+        const alreadyEarned = Number(earned.rows[0]?.earned) || 0;
+        if (WEBFISHING_DAILY_CREDIT_CAP_VALUE > 0 && alreadyEarned + expected > WEBFISHING_DAILY_CREDIT_CAP_VALUE) {
+          status = 'rejected';
+          reason = 'daily_credit_cap';
+        } else {
+          approvedAmount = expected;
+          const player = await ensurePlayer(client, req.integration.accountId);
+          const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + approvedAmount, ECONOMY_MIN_AMOUNT, 1000000);
+          await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.integration.accountId]);
+          await client.query(
+            `INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)`,
+            [req.integration.accountId, approvedAmount, `webfishing_verified_sale:${acquiredItem.nativeId}`]
+          );
+          await client.query('UPDATE webfishing_economy_events SET consumed_at = NOW() WHERE id = $1', [acquired.id]);
+          if (acquired.inventory_instance_id) {
+            await client.query(
+              `UPDATE user_inventory SET status = 'consumed', quantity = 0, updated_at = NOW()
+               WHERE steam_id = $1 AND instance_id = $2`,
+              [req.integration.accountId, acquired.inventory_instance_id]
+            );
+          }
+          await client.query(
+            `INSERT INTO webfishing_season_stats (season_id, steam_id, fish_sold, total_sales, last_seen_at, updated_at)
+             VALUES ('season-0', $1, 1, $2, NOW(), NOW())
+             ON CONFLICT (season_id, steam_id) DO UPDATE
+             SET fish_sold = webfishing_season_stats.fish_sold + 1,
+                 total_sales = webfishing_season_stats.total_sales + EXCLUDED.total_sales,
+                 last_seen_at = NOW(), updated_at = NOW()`,
+            [req.integration.accountId, approvedAmount]
+          );
+        }
+      }
+    } else if (eventType === 'shop_purchase') {
+      const expected = item && item.properties.buy_price != null ? Number(item.properties.buy_price) : null;
+      if (declaredAmount <= 0) {
+        status = 'rejected';
+        reason = 'missing_purchase_cost';
+        riskDelta = 5;
+      } else if (expected != null && expected > 0 && Math.abs(declaredAmount - expected) > Math.max(1, expected * 0.02)) {
+        status = 'rejected';
+        reason = 'purchase_value_mismatch';
+        riskDelta = 10;
+      } else {
+        approvedAmount = declaredAmount;
+        const player = await ensurePlayer(client, req.integration.accountId);
+        ensureBalanceReserve(player.balance, approvedAmount);
+        const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - approvedAmount, ECONOMY_MIN_AMOUNT, 1000000);
+        await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.integration.accountId]);
+        await client.query(
+          `INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)`,
+          [req.integration.accountId, -approvedAmount, `webfishing_verified_purchase:${nativeId || 'upgrade'}`]
+        );
+        await client.query(
+          `INSERT INTO webfishing_season_stats (season_id, steam_id, shop_purchases, shop_spent, last_seen_at, updated_at)
+           VALUES ('season-0', $1, 1, $2, NOW(), NOW())
+           ON CONFLICT (season_id, steam_id) DO UPDATE
+           SET shop_purchases = webfishing_season_stats.shop_purchases + 1,
+               shop_spent = webfishing_season_stats.shop_spent + EXCLUDED.shop_spent,
+               last_seen_at = NOW(), updated_at = NOW()`,
+          [req.integration.accountId, approvedAmount]
+        );
+      }
+    }
+
+    const inserted = await client.query(
+      `INSERT INTO webfishing_economy_events (
+         client_event_id, session_id, account_id, sequence, event_type, native_item_id, item_id,
+         local_ref, inventory_instance_id, quantity, declared_amount, approved_amount, status, reason, payload
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $10, $11, $12, $13, $14, $15::jsonb)
+       RETURNING id, client_event_id, sequence, event_type, item_id, local_ref, approved_amount, status, reason, created_at`,
+      [
+        clientEventId, sessionId, req.integration.accountId, sequence, eventType, nativeId || null,
+        item?.id || null, localRef, inventoryInstanceId, quantity, declaredAmount, approvedAmount,
+        status, reason, JSON.stringify(payload)
+      ]
+    );
+    const nextNonce = makeWebfishingEventNonce();
+    const nextRisk = Math.max(0, Number(session.risk_score) + riskDelta);
+    const nextStatus = nextRisk >= 25 ? 'quarantined' : 'active';
+    const updatedSession = await client.query(
+      `UPDATE webfishing_game_sessions
+       SET event_sequence = $2, event_nonce_hash = $3, last_seen_at = NOW(),
+           risk_score = $4, risk_reason = CASE WHEN $5::text = 'verified' THEN risk_reason ELSE $5 END,
+           status = $6, lobby_open = CASE WHEN $6 = 'active' THEN lobby_open ELSE false END,
+           ended_at = CASE WHEN $6 = 'active' THEN ended_at ELSE NOW() END
+       WHERE id = $1
+       RETURNING *`,
+      [sessionId, sequence, webfishingNonceHash(nextNonce), nextRisk, reason, nextStatus]
+    );
+    const balance = await webfishingBalancePayload(req.integration.accountId, client);
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.integration.accountId);
+    invalidatePublicEconomyCache();
+    res.status(status === 'approved' ? 200 : 422).json({
+      success: status === 'approved',
+      event: inserted.rows[0],
+      session: webfishingSessionPayload(updatedSession.rows[0]),
+      event_nonce: nextStatus === 'active' ? nextNonce : null,
+      next_sequence: nextStatus === 'active' ? sequence + 1 : null,
+      balance
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'WEBFISHING economy event failed');
+    res.status(err.statusCode || 500).json({ error: err.message || 'Could not commit WEBFISHING event' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/webfishing/join/:sessionId', async (req, res) => {
+  const sessionId = cleanWebfishingSessionId(req.params.sessionId);
+  if (!sessionId || !dbConnected) return res.status(404).send('WEBFISHING lobby is unavailable.');
+  try {
+    const result = await pool.query(
+      `SELECT lobby_id, lobby_owner_steam_id
+       FROM webfishing_game_sessions
+       WHERE id = $1 AND status = 'active' AND lobby_open = true
+         AND last_seen_at >= NOW() - ($2::int * INTERVAL '1 second')
+       LIMIT 1`,
+      [sessionId, WEBFISHING_SESSION_IDLE_SECONDS]
+    );
+    const lobbyId = cleanWebfishingLobbyId(result.rows[0]?.lobby_id);
+    const ownerId = String(result.rows[0]?.lobby_owner_steam_id || '');
+    if (!lobbyId || !isValidSteamId(ownerId)) return res.status(404).send('WEBFISHING lobby is no longer open.');
+    const steamUrl = `steam://joinlobby/${WEBFISHING_STEAM_APP_ID_VALUE}/${lobbyId}/${ownerId}`;
+    res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Join WEBFISHING</title></head><body style="background:#080808;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh"><main><p>Opening WEBFISHING through Steam...</p><p><a style="color:#ff4b3e" href="${steamUrl}">Join lobby</a></p></main><script>location.href=${JSON.stringify(steamUrl)}</script></body></html>`);
+  } catch (err) {
+    res.status(500).send('Could not open WEBFISHING lobby.');
+  }
+});
+
 app.get('/api/integrations/webfishing/stats', requireWebfishingToken, async (req, res) => {
   try {
     res.json({ success: true, stats: await webfishingStatsPayload(req.integration.accountId) });
@@ -22380,14 +24016,14 @@ app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, as
     await client.query('BEGIN');
     const profile = await ensureWebfishingProfile(client, req.integration, {
       create: true,
-      profileSlot: req.body?.profile_slot || req.body?.profileSlot || req.body?.save_slot || req.body?.saveSlot || 'slot_0',
+      profileSlot: req.body?.profile_slot || req.body?.profileSlot || req.body?.save_slot || req.body?.saveSlot || 'slot_4',
       localSaveDeleted: req.body?.local_save_deleted === true || req.body?.localSaveDeleted === true,
       metadata: {
         client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60),
         gdweave: req.body?.gdweave === true,
         lure: req.body?.lure === true,
         native_save_preserved: req.body?.native_save_preserved !== false && req.body?.local_save_deleted !== true,
-        override_native_save: req.body?.override_native_save !== false
+        override_native_save: false
       }
     });
     await ensureWebfishingDefaultItems(client, req.integration.accountId);
@@ -22399,10 +24035,10 @@ app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, as
       profile,
       reset_local_profile: false,
       preserve_native_save: true,
-      override_native_save: true,
+      override_native_save: false,
       message: profile.created
-        ? 'Created a distinct Illicit WEBFISHING profile. Native saves are preserved but ignored while the mod is enabled.'
-        : 'Using existing Illicit WEBFISHING profile. Native saves remain preserved in the background.'
+        ? 'Created the distinct ResupplyLocker profile in slot 5. Native slots 1-4 remain unchanged.'
+        : 'Using the ResupplyLocker profile in slot 5. Native slots 1-4 remain unchanged.'
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -22528,50 +24164,18 @@ function requireWebfishingItemsEnabled(req, res, next) {
 }
 
 app.post('/api/integrations/webfishing/definitions', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
-  const entries = Array.isArray(req.body?.definitions) ? req.body.definitions : [req.body || {}];
-  if (!entries.length || entries.length > 200) return res.status(400).json({ error: 'Send 1-200 WEBFISHING item definitions' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await ensureWebfishingProfile(client, req.integration, { create: false });
-    const definitions = [];
-    for (const entry of entries) definitions.push(await upsertWebfishingDefinition(client, entry));
-    await client.query('COMMIT');
-    res.json({ success: true, definitions });
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    logEndpointError(req, err, 'WEBFISHING definition sync failed');
-    res.status(err.statusCode || 400).json({ error: err.message || 'Could not sync WEBFISHING definitions' });
-  } finally {
-    client.release();
-  }
+  res.status(403).json({
+    error: 'Client-supplied WEBFISHING definitions are not accepted.',
+    catalog_hash: WEBFISHING_CATALOG_HASH,
+    catalog_build: WEBFISHING_NATIVE_CATALOG.game_build,
+    item_count: WEBFISHING_STATIC_CATALOG.length
+  });
 });
 
 app.post('/api/integrations/webfishing/items/grant', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await ensureWebfishingProfile(client, req.integration, { create: false });
-    const definition = await upsertWebfishingDefinition(client, req.body?.definition || req.body || {});
-    const quantity = Math.max(1, Math.min(25, Math.floor(Number(req.body?.quantity || 1))));
-    const granted = await grantInventoryItem(client, req.integration.accountId, definition.id, quantity, webfishingReason(req.body?.source, 'webfishing_item_grant'), {
-      quality: 'standard',
-      wearFloat: 0,
-      acquisitionFloat: 0,
-      acquisitionSeason: 'WEBFISHING',
-      wearClass: definition.repairable === false ? 'none' : 'wear'
-    });
-    await client.query('COMMIT');
-    clearPublicProfileCache(req.integration.accountId);
-    invalidatePublicEconomyCache();
-    res.json({ success: true, item: definition, granted });
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    logEndpointError(req, err, 'WEBFISHING item grant failed');
-    res.status(err.statusCode || 400).json({ error: err.message || 'Could not grant WEBFISHING item' });
-  } finally {
-    client.release();
-  }
+  res.status(403).json({
+    error: 'Direct WEBFISHING grants are disabled. Use a verified active-session acquisition event.'
+  });
 });
 
 app.post('/api/integrations/webfishing/items/wear', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
@@ -22702,6 +24306,10 @@ app.post('/api/integrations/webfishing/trades/create', requireWebfishingToken, r
 });
 
 app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async (req, res) => {
+  return res.status(410).json({
+    error: 'Unsigned WEBFISHING sales are retired. Update ResupplyLocker and use the session event endpoint.'
+  });
+  /* Legacy compatibility implementation retained below for migration history. */
   const accountId = req.integration.accountId;
   if (!rateLimit(`wf-add:${accountId}`, 60 * 1000, 30)) return res.status(429).json({ error: 'WEBFISHING credits are being updated too quickly' });
   let amount;
@@ -22767,6 +24375,10 @@ app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async
 });
 
 app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
+  return res.status(410).json({
+    error: 'Unsigned WEBFISHING purchases are retired. Update ResupplyLocker and use the session event endpoint.'
+  });
+  /* Legacy compatibility implementation retained below for migration history. */
   const accountId = req.integration.accountId;
   if (!rateLimit(`wf-deduct:${accountId}`, 60 * 1000, 60)) return res.status(429).json({ error: 'WEBFISHING purchases are being updated too quickly' });
   let amount;

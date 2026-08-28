@@ -44,6 +44,30 @@ CREATE TABLE IF NOT EXISTS transactions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE transactions
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
+  ADD COLUMN IF NOT EXISTS counterparty_id text,
+  ADD COLUMN IF NOT EXISTS reference_id text;
+
+CREATE OR REPLACE FUNCTION capture_transaction_receipt_balance()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.balance_after IS NULL THEN
+    NEW.balance_after := (SELECT balance FROM public.players WHERE steam_id = NEW.steam_id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS transactions_capture_balance ON transactions;
+CREATE TRIGGER transactions_capture_balance
+  BEFORE INSERT ON transactions
+  FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+
 CREATE TABLE IF NOT EXISTS items (
   id text PRIMARY KEY,
   name text NOT NULL,
@@ -65,8 +89,108 @@ CREATE TABLE IF NOT EXISTS user_inventory (
   source text NOT NULL DEFAULT 'legacy',
   acquired_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  broken_at timestamptz
+  broken_at timestamptz,
+  stackable boolean NOT NULL DEFAULT false
 );
+
+ALTER TABLE user_inventory ADD COLUMN IF NOT EXISTS stackable boolean NOT NULL DEFAULT false;
+
+UPDATE user_inventory
+SET stackable = true,
+    source = COALESCE(NULLIF(source, ''), 'legacy'),
+    updated_at = NOW()
+WHERE item_id IN (
+  'repairKit', 'nameColorChange', 'nameFontChange',
+  'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
+  'coinBooster25x', 'coinBooster50x', 'coinBooster100x'
+) OR lower(item_id) LIKE '%scratcher';
+
+WITH stack_totals AS (
+  SELECT steam_id, item_id, status, MIN(id) AS keep_id, SUM(quantity)::integer AS total_quantity
+  FROM user_inventory
+  WHERE stackable = true
+  GROUP BY steam_id, item_id, status
+)
+UPDATE user_inventory ui
+SET quantity = totals.total_quantity, updated_at = NOW()
+FROM stack_totals totals
+WHERE ui.id = totals.keep_id;
+
+WITH stack_rows AS (
+  SELECT id, ROW_NUMBER() OVER (PARTITION BY steam_id, item_id, status ORDER BY id) AS row_number
+  FROM user_inventory
+  WHERE stackable = true
+)
+DELETE FROM user_inventory ui
+USING stack_rows rows
+WHERE ui.id = rows.id AND rows.row_number > 1;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_stack
+  ON user_inventory(steam_id, item_id, status) WHERE stackable = true;
+
+CREATE TABLE IF NOT EXISTS economy_treasury (
+  id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  balance numeric(20,3) NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO economy_treasury (id, balance) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS economy_treasury_events (
+  id bigserial PRIMARY KEY,
+  amount numeric(20,3) NOT NULL,
+  reason text NOT NULL,
+  steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  reference_id text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS coin_bonds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  principal numeric(20,3) NOT NULL CHECK (principal > 0),
+  yield_rate numeric(8,6) NOT NULL CHECK (yield_rate >= 0),
+  term_days integer NOT NULL CHECK (term_days > 0),
+  matures_at timestamptz NOT NULL,
+  claimed_at timestamptz,
+  principal_paid numeric(20,3) NOT NULL DEFAULT 0,
+  yield_paid numeric(20,3) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS coin_gift_vouchers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  recipient_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  claimed_by_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  code_hash text NOT NULL UNIQUE,
+  amount numeric(20,3) NOT NULL CHECK (amount > 0),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','claimed','cancelled','expired')),
+  expires_at timestamptz NOT NULL,
+  claimed_at timestamptz,
+  cancelled_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS commodity_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  side text NOT NULL CHECK (side IN ('buy','sell')),
+  item_id text NOT NULL,
+  unit_price numeric(20,3) NOT NULL CHECK (unit_price > 0),
+  quantity_original integer NOT NULL CHECK (quantity_original > 0),
+  quantity_remaining integer NOT NULL CHECK (quantity_remaining >= 0),
+  escrow_coins numeric(20,3) NOT NULL DEFAULT 0 CHECK (escrow_coins >= 0),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','filled','cancelled')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_coin_bonds_owner ON coin_bonds(steam_id, claimed_at, matures_at);
+CREATE INDEX IF NOT EXISTS idx_coin_gifts_sender ON coin_gift_vouchers(sender_steam_id, status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_coin_gifts_recipient ON coin_gift_vouchers(recipient_steam_id, status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_commodity_orders_book ON commodity_orders(item_id, side, status, unit_price, created_at);
+CREATE INDEX IF NOT EXISTS idx_transactions_receipts ON transactions(steam_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS user_settings (
   steam_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -567,7 +691,12 @@ CREATE TABLE IF NOT EXISTS lottery_draws (
   status text NOT NULL DEFAULT 'active',
   draw_date timestamptz,
   winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  winning_numbers jsonb,
+  payout_total numeric(20,3) NOT NULL DEFAULT 0,
+  rollover_amount numeric(20,3) NOT NULL DEFAULT 0,
+  rollover_applied boolean NOT NULL DEFAULT false,
+  settled_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS lottery_tickets (
@@ -575,7 +704,9 @@ CREATE TABLE IF NOT EXISTS lottery_tickets (
   draw_id text NOT NULL,
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
-  purchased_at timestamptz NOT NULL DEFAULT now()
+  purchased_at timestamptz NOT NULL DEFAULT now(),
+  matches smallint,
+  prize_amount numeric(20,3) NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS lottery_contributions (
@@ -592,7 +723,9 @@ ALTER TABLE lottery_tickets
   ADD COLUMN IF NOT EXISTS draw_id text,
   ADD COLUMN IF NOT EXISTS steam_id text REFERENCES players(steam_id) ON DELETE CASCADE,
   ADD COLUMN IF NOT EXISTS numbers jsonb NOT NULL DEFAULT '[]'::jsonb,
-  ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now();
+  ADD COLUMN IF NOT EXISTS purchased_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS matches smallint,
+  ADD COLUMN IF NOT EXISTS prize_amount numeric(20,3) NOT NULL DEFAULT 0;
 
 ALTER TABLE lottery_contributions
   ADD COLUMN IF NOT EXISTS draw_id text,
@@ -610,7 +743,12 @@ ALTER TABLE lottery_draws
   ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
   ADD COLUMN IF NOT EXISTS draw_date timestamptz,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
-  ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS winner_steam_id text REFERENCES players(steam_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS winning_numbers jsonb,
+  ADD COLUMN IF NOT EXISTS payout_total numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS rollover_amount numeric(20,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS rollover_applied boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS settled_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS weekly_leaderboard (
   week_start date NOT NULL,
@@ -917,7 +1055,7 @@ DROP TABLE IF EXISTS integration_save_mirrors;
 CREATE TABLE IF NOT EXISTS webfishing_profiles (
   account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
   provider_user_id text NOT NULL,
-  profile_slot text NOT NULL DEFAULT 'slot_0',
+  profile_slot text NOT NULL DEFAULT 'slot_4',
   status text NOT NULL DEFAULT 'illicit_profile',
   avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
   server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -930,7 +1068,7 @@ CREATE TABLE IF NOT EXISTS webfishing_profiles (
 
 ALTER TABLE webfishing_profiles
   ADD COLUMN IF NOT EXISTS provider_user_id text,
-  ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_0',
+  ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
   ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
   ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -939,6 +1077,9 @@ ALTER TABLE webfishing_profiles
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
+
+ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
+UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
 
 CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
   item_id text PRIMARY KEY,
@@ -997,6 +1138,74 @@ ALTER TABLE webfishing_season_stats
   ADD COLUMN IF NOT EXISTS completed boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS last_seen_at timestamptz,
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS webfishing_game_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token_id text NOT NULL REFERENCES integration_access_tokens(id) ON DELETE CASCADE,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  provider_user_id text NOT NULL,
+  device_id text,
+  instance_origin text NOT NULL,
+  instance_key text NOT NULL,
+  mod_version text,
+  game_build text,
+  status text NOT NULL DEFAULT 'active',
+  event_sequence bigint NOT NULL DEFAULT 0,
+  event_nonce_hash text NOT NULL,
+  lobby_id text,
+  lobby_owner_steam_id text,
+  lobby_open boolean NOT NULL DEFAULT false,
+  risk_score integer NOT NULL DEFAULT 0,
+  risk_reason text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+
+ALTER TABLE webfishing_game_sessions
+  ADD COLUMN IF NOT EXISTS instance_origin text,
+  ADD COLUMN IF NOT EXISTS instance_key text,
+  ADD COLUMN IF NOT EXISTS mod_version text,
+  ADD COLUMN IF NOT EXISTS game_build text,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS event_sequence bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS event_nonce_hash text,
+  ADD COLUMN IF NOT EXISTS lobby_id text,
+  ADD COLUMN IF NOT EXISTS lobby_owner_steam_id text,
+  ADD COLUMN IF NOT EXISTS lobby_open boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS risk_score integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS risk_reason text,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS ended_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS webfishing_economy_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_event_id uuid NOT NULL UNIQUE,
+  session_id uuid NOT NULL REFERENCES webfishing_game_sessions(id) ON DELETE CASCADE,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  sequence bigint NOT NULL,
+  event_type text NOT NULL,
+  native_item_id text,
+  item_id text,
+  local_ref text,
+  inventory_instance_id uuid,
+  quantity integer NOT NULL DEFAULT 1,
+  declared_amount numeric(20,3) NOT NULL DEFAULT 0,
+  approved_amount numeric(20,3) NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'pending',
+  reason text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  consumed_at timestamptz,
+  UNIQUE (session_id, sequence)
+);
+
+ALTER TABLE webfishing_economy_events
+  ADD COLUMN IF NOT EXISTS local_ref text,
+  ADD COLUMN IF NOT EXISTS inventory_instance_id uuid,
+  ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS oauth_tokens (
   provider text NOT NULL,
@@ -1329,6 +1538,17 @@ ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_paint_index_check CHECK
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_paint_seed_check;
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_paint_seed_check CHECK (paint_seed >= 0 AND paint_seed <= 9999);
 
+UPDATE user_inventory
+SET stackable = true,
+    wear_class = 'none', wear_float = 0, acquisition_float = NULL, broken_at = NULL,
+    item_quality = 'standard', repair_count = 0, paint_index = 0, paint_seed = 0,
+    updated_at = NOW()
+WHERE item_id IN (
+  'repairKit', 'nameColorChange', 'nameFontChange',
+  'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
+  'coinBooster25x', 'coinBooster50x', 'coinBooster100x'
+) OR lower(item_id) LIKE '%scratcher';
+
 DROP INDEX IF EXISTS ux_user_inventory_steam_item_status;
 INSERT INTO user_inventory
   (steam_id, item_id, quantity, status, source, acquired_at, updated_at, wear_float,
@@ -1338,9 +1558,11 @@ SELECT ui.steam_id, ui.item_id, 1, ui.status, ui.source, ui.acquired_at, ui.upda
        ui.item_quality, ui.paint_index, ui.paint_seed, gen_random_uuid(), ui.broken_at
 FROM user_inventory ui
 CROSS JOIN LATERAL generate_series(2, ui.quantity) copy_number
-WHERE ui.quantity > 1;
-UPDATE user_inventory SET quantity = 1 WHERE quantity > 1;
+WHERE ui.quantity > 1 AND ui.stackable = false;
+UPDATE user_inventory SET quantity = 1 WHERE quantity > 1 AND stackable = false;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_instance_id ON user_inventory(instance_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_stack
+  ON user_inventory(steam_id, item_id, status) WHERE stackable = true;
 
 ALTER TABLE auction_listings
   ADD COLUMN IF NOT EXISTS inventory_instance_id uuid;
@@ -1503,6 +1725,15 @@ CREATE INDEX IF NOT EXISTS idx_webfishing_item_definitions_category
 
 CREATE INDEX IF NOT EXISTS idx_webfishing_season_stats_seen
   ON webfishing_season_stats(last_seen_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_account_active
+  ON webfishing_game_sessions(account_id, status, last_seen_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_sessions_instance_lobby
+  ON webfishing_game_sessions(instance_key, lobby_open, last_seen_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_webfishing_events_account_created
+  ON webfishing_economy_events(account_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_account_id
   ON locked_launch_sessions(account_id, created_at DESC);
@@ -1694,6 +1925,13 @@ SET domain = CASE
         WHEN type = 'idler_utility' THEN 'idler'
         ELSE 'arcade'
       END);
+UPDATE items
+SET stack_policy = 'stack', category = 'Utility'
+WHERE id IN (
+  'repairKit', 'nameColorChange', 'nameFontChange',
+  'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
+  'coinBooster25x', 'coinBooster50x', 'coinBooster100x'
+) OR lower(id) LIKE '%scratcher';
 ALTER TABLE user_inventory
   ADD COLUMN IF NOT EXISTS favorite boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS protected boolean NOT NULL DEFAULT false,
@@ -1709,6 +1947,11 @@ ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_binding_chec
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_binding_check CHECK (binding IN ('unbound', 'account', 'game'));
 ALTER TABLE user_inventory DROP CONSTRAINT IF EXISTS user_inventory_mastery_level_check;
 ALTER TABLE user_inventory ADD CONSTRAINT user_inventory_mastery_level_check CHECK (mastery_level BETWEEN 1 AND 100);
+UPDATE user_inventory
+SET favorite = false, protected = false, nickname = NULL, binding = 'unbound',
+    mastery_xp = 0, mastery_level = 1, use_count = 0, traits = '{}'::jsonb,
+    last_used_at = NULL, acquisition_season = 'Season 0'
+WHERE stackable = true;
 UPDATE user_inventory
 SET provenance = jsonb_build_object(
       'origin', COALESCE(NULLIF(source, ''), 'legacy'),
@@ -1832,49 +2075,6 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-
--- WEBFISHING merchandise is temporarily withdrawn until its catalog can be
--- rebuilt from verified game definitions. Preserve profiles/stats, but remove
--- all item ownership and refund any still-escrowed buy orders exactly once.
-INSERT INTO transactions (steam_id, amount, reason)
-SELECT buyer_steam_id, price, 'webfishing_catalog_withdrawal_refund'
-FROM buy_orders
-WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%';
-
-WITH refunds AS (
-  SELECT buyer_steam_id, SUM(price)::numeric AS amount
-  FROM buy_orders
-  WHERE status = 'active' AND escrowed = true AND item_id::text LIKE 'webfishing:%'
-  GROUP BY buyer_steam_id
-)
-UPDATE players
-SET balance = players.balance + refunds.amount
-FROM refunds
-WHERE players.steam_id = refunds.buyer_steam_id;
-
-UPDATE buy_orders
-SET status = 'cancelled', escrowed = false, updated_at = NOW()
-WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
-
-UPDATE auction_listings
-SET status = 'cancelled', updated_at = NOW()
-WHERE status = 'active' AND item_id::text LIKE 'webfishing:%';
-
-UPDATE trade_offers
-SET status = 'cancelled', updated_at = NOW()
-WHERE status = 'pending'
-  AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%');
-
-DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%';
-DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%';
-DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%';
-DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%';
-DELETE FROM webfishing_item_definitions;
-UPDATE webfishing_profiles
-SET avatar_loadout = '{}'::jsonb,
-    metadata = metadata || '{"items_temporarily_withdrawn":true}'::jsonb,
-    last_synced_at = NOW()
-WHERE avatar_loadout <> '{}'::jsonb;
 
 -- Harden optional database helpers that may already exist on an upgraded
 -- Supabase project. The RLS event-trigger helper remains usable internally,

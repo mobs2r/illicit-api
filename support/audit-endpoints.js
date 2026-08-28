@@ -154,7 +154,11 @@ for (const route of routes) {
     fail(`Private route lacks API-key middleware: ${key} (line ${route.line})`);
   }
   if (route.path.startsWith('/api/integrations/webfishing/')
-      && !['/api/integrations/webfishing/steam-auth', '/api/integrations/webfishing/public-balance/:steamId'].includes(route.path)
+      && ![
+        '/api/integrations/webfishing/steam-auth',
+        '/api/integrations/webfishing/public-balance/:steamId',
+        '/api/integrations/webfishing/join/:sessionId'
+      ].includes(route.path)
       && !/\brequireWebfishingToken\b/.test(route.handlers)) {
     fail(`WEBFISHING route lacks scoped-token middleware: ${key} (line ${route.line})`);
   }
@@ -1065,36 +1069,38 @@ for (const [id, serverItem] of serverCatalog) {
 }
 
 for (const [id, item] of serverCatalog) {
-  if (id.startsWith('webfishing:') || String(item.type || '').startsWith('webfishing_')) {
-    fail(`Withdrawn WEBFISHING server catalog item remains: ${id}`);
-  }
   if (item.type === 'idler_utility') fail(`Withdrawn Idler catalog item remains: ${id}`);
 }
 for (const [id, item] of browserCatalog) {
-  if (id.startsWith('webfishing:') || String(item.type || '').startsWith('webfishing_')) {
-    fail(`Withdrawn WEBFISHING browser catalog item remains: ${id}`);
-  }
   if (item.type === 'idler_utility') fail(`Withdrawn Idler browser item remains: ${id}`);
 }
 for (const marker of [
-  'const WEBFISHING_ITEMS_ENABLED = false',
-  'async function withdrawWebfishingItems()',
-  "SET LOCAL lock_timeout = '10s'",
-  "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
-  "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
-  'webfishing_catalog_withdrawal_refund',
-  'WEBFISHING item withdrawal deferred:',
-  'requireWebfishingItemsEnabled'
+  'const WEBFISHING_ITEMS_ENABLED = true',
+  "require('./support/integrations/webfishing_lure/catalog.json')",
+  'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
+  'CREATE TABLE IF NOT EXISTS webfishing_economy_events',
+  "app.post('/api/integrations/webfishing/session/start'",
+  "app.post('/api/integrations/webfishing/events/commit'",
+  "app.get('/api/integrations/webfishing/join/:sessionId'",
+  'same_instance_lobbies_only: true',
+  'resupply_profile_slot: 4'
 ]) {
-  if (!server.includes(marker)) fail(`WEBFISHING withdrawal runtime is missing: ${marker}`);
+  if (!server.includes(marker)) fail(`WEBFISHING authoritative release runtime is missing: ${marker}`);
 }
 for (const marker of [
+  'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
+  'CREATE TABLE IF NOT EXISTS webfishing_economy_events',
+  "profile_slot text NOT NULL DEFAULT 'slot_4'"
+]) {
+  if (!startupSql.includes(marker)) fail(`WEBFISHING release bootstrap is missing: ${marker}`);
+}
+for (const forbidden of [
   "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
   "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
   'webfishing_catalog_withdrawal_refund',
-  "DELETE FROM webfishing_item_definitions"
+  'DELETE FROM webfishing_item_definitions'
 ]) {
-  if (!startupSql.includes(marker)) fail(`WEBFISHING bootstrap cleanup is missing: ${marker}`);
+  if (startupSql.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in bootstrap SQL: ${forbidden}`);
 }
 const prizeBlock = sourceBlock('function choosePrize', 'async function ensurePlayer');
 if (prizeBlock.includes('webfishing:')) fail('WEBFISHING items remain in server prize drops');
@@ -1126,8 +1132,55 @@ for (const marker of ['item.storeHidden !== true', 'item.spinnerOnly !== true', 
   if (!rotationBlock.includes(marker)) fail(`Server shop rotation is missing exclusion: ${marker}`);
 }
 const purchaseBlock = sourceBlock('async function purchaseArcadeShopItem', "app.post('/api/arcade/buy'");
-for (const marker of ['item.storeHidden === true', 'item.spinnerOnly === true', 'item.retired === true', 'inCurrentShop']) {
+for (const marker of ['item.storeHidden === true', 'item.spinnerOnly === true', 'item.retired === true', 'inCurrentShop', 'requestedItemQuantity', 'quantity', 'totalPrice']) {
   if (!purchaseBlock.includes(marker)) fail(`Shop purchase validation is missing: ${marker}`);
+}
+for (const marker of ['data-buy-quantity=', 'shop-quantity-input', 'buyMarketItem(itemId, quantity)']) {
+  if (!index.includes(marker)) fail(`Shop bulk-buy UI is missing: ${marker}`);
+}
+for (const [source, label] of [[server, 'runtime schema'], [startupSql, 'startup SQL']]) {
+  for (const marker of [
+    'ADD COLUMN IF NOT EXISTS stackable boolean',
+    "lower(item_id) LIKE '%scratcher'",
+    'SUM(quantity)::integer AS total_quantity',
+    'WHERE ui.quantity > 1 AND ui.stackable = false',
+    'ux_user_inventory_stack'
+  ]) {
+    if (!source.includes(marker)) fail(`Stack repair is missing from ${label}: ${marker}`);
+  }
+}
+const scratcherBlock = sourceBlock('const SCRATCHER_TIERS', 'const SEASON_STAT_FIELDS');
+for (const marker of ['coinRtp', "type: 'lottery_ticket'", "itemId: 'repairKit'", 'scratcherGuide']) {
+  if (!scratcherBlock.includes(marker)) fail(`Economy-only Scratcher configuration is missing: ${marker}`);
+}
+if (/type:\s*'item'[\s\S]{0,80}itemId:\s*'(?:gball|rubyBall|slimeBall|plasmaBall)'/.test(scratcherBlock)) {
+  fail('Scratchers must not mint cosmetics');
+}
+const lotterySettlementBlock = sourceBlock('async function settleExpiredLotteryDraws', 'async function getOrCreateCurrentLotteryDraw');
+for (const marker of ['winningNumbers', 'ticket.matches', 'LOTTERY_PRIZE_SHARES', 'rollover_amount', 'prize_amount']) {
+  if (!lotterySettlementBlock.includes(marker)) fail(`Number-matching lottery settlement is missing: ${marker}`);
+}
+for (const marker of [
+  'CREATE TABLE IF NOT EXISTS economy_treasury',
+  'CREATE TABLE IF NOT EXISTS coin_bonds',
+  'CREATE TABLE IF NOT EXISTS coin_gift_vouchers',
+  'CREATE TABLE IF NOT EXISTS commodity_orders',
+  'capture_transaction_receipt_balance'
+]) {
+  if (!server.includes(marker) || !startupSql.includes(marker)) fail(`Economy schema parity is missing: ${marker}`);
+}
+for (const marker of [
+  "app.get('/api/economy/account'",
+  "app.post('/api/economy/bonds'",
+  "app.post('/api/economy/gifts'",
+  "app.post('/api/economy/exchange'",
+  "app.get('/api/commodity-market'",
+  "app.get('/api/public/economy-dashboard'"
+]) {
+  if (!server.includes(marker)) fail(`Economy route is missing: ${marker}`);
+}
+for (const marker of ['id="economyDeskTitle"', 'id="commodityDeskTitle"', 'id="receiptList"', 'id="lotteryNumbers"']) {
+  if (!index.includes(marker)) fail(`Economy UI is missing: ${marker}`);
 }
 const browserRotationBlock = contentBlock(
   index,
