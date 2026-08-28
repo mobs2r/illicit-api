@@ -397,13 +397,13 @@ module.exports = function createIntegrationDownloads(rootDir) {
       game: 'WEBFISHING',
       iconUrl: steamHeader('3146520'),
       iconLabel: 'WF',
-      summary: 'Reviewed WEBFISHING bridge DLL, manifest, and optional fork configuration. Native saves remain untouched.',
+      summary: 'Steam-authenticated WEBFISHING profile, authoritative wallet events, isolated lobbies, and web inventory trades. Native saves remain untouched.',
       status: 'ready',
       format: 'zip',
       downloadFileName: 'ResupplyLocker-WEBFISHING-GDWeave.zip',
       installTarget: '<WEBFISHING>/GDWeave/mods/ResupplyLocker/',
       steps: [
-        'Install GDWeave and its Lure dependency for WEBFISHING.',
+        'Install GDWeave for WEBFISHING. Lure is not required by this package.',
         'Extract the ResupplyLocker folder from this ZIP into GDWeave/mods.',
         'Start WEBFISHING through Steam and sign in with the same Steam account used on illicit.page.'
       ],

@@ -4322,6 +4322,252 @@
       padding: 20px;
     }
 
+    .steam-trade-panel {
+      border-radius: 14px;
+      max-height: min(820px, 92vh);
+      overflow: hidden;
+      width: min(920px, 94vw);
+    }
+
+    .steam-trade-note {
+      color: #A69D95;
+      font-size: 10px;
+      line-height: 1.4;
+      margin: -4px 2px 10px;
+      text-align: center;
+    }
+
+    .steam-trade-recipient {
+      align-items: center;
+      background: #100E0D;
+      border: 1px solid #49211B;
+      border-radius: 9px;
+      display: grid;
+      gap: 2px 8px;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      margin-bottom: 8px;
+      min-height: 44px;
+      padding: 5px 8px;
+    }
+
+    .steam-trade-recipient-avatar {
+      border: 1px solid #7A2318;
+      border-radius: 6px;
+      grid-row: 1 / 3;
+      height: 32px;
+      object-fit: cover;
+      width: 32px;
+    }
+
+    .steam-trade-recipient-name {
+      color: #F4EFEA;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .steam-trade-recipient-state {
+      color: #A69D95;
+      font-size: 9px;
+      grid-column: 2 / 4;
+    }
+
+    .steam-trade-recipient-badge {
+      border: 1px solid #7A2318;
+      border-radius: 999px;
+      color: #E6A599;
+      font-size: 8px;
+      padding: 3px 6px;
+      white-space: nowrap;
+    }
+
+    .steam-trade-columns {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .steam-trade-side {
+      background: #131110;
+      border: 1px solid #7A2318;
+      border-radius: 10px;
+      min-width: 0;
+      padding: 9px;
+    }
+
+    .steam-trade-side-title {
+      align-items: center;
+      color: #E6A599;
+      display: flex;
+      font-size: 11px;
+      font-weight: 800;
+      justify-content: space-between;
+      margin: 2px 1px 7px;
+      text-transform: uppercase;
+    }
+
+    .steam-trade-side-tools {
+      align-items: center;
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .steam-trade-clear {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      color: #A69D95;
+      cursor: pointer;
+      font: inherit;
+      font-size: 8px;
+      padding: 1px;
+      text-transform: uppercase;
+    }
+
+    .steam-trade-clear:hover,
+    .steam-trade-clear:focus-visible {
+      color: #FF8B7A;
+      outline: none;
+      text-decoration: underline;
+    }
+
+    .steam-trade-clear:disabled {
+      cursor: default;
+      opacity: .35;
+      text-decoration: none;
+    }
+
+    .steam-trade-search.send-input {
+      border-radius: 7px;
+      margin-bottom: 7px;
+      padding: 6px 8px;
+    }
+
+    .steam-trade-grid {
+      align-content: start;
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      height: 260px;
+      overflow: auto;
+      padding: 2px;
+      scrollbar-width: thin;
+    }
+
+    .steam-trade-item {
+      background: #080808;
+      border: 1px solid #49211B;
+      border-radius: 7px;
+      color: #EDC4BC;
+      cursor: grab;
+      display: grid;
+      gap: 3px;
+      min-height: 86px;
+      padding: 6px;
+      place-items: center;
+      text-align: center;
+      user-select: none;
+    }
+
+    .steam-trade-item:hover,
+    .steam-trade-item:focus-visible {
+      border-color: #C9402E;
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    .steam-trade-item.is-selected {
+      opacity: .38;
+      pointer-events: none;
+    }
+
+    .steam-trade-item .inventory-thumb {
+      height: 36px;
+      width: 42px;
+    }
+
+    .steam-trade-item-name {
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    .steam-trade-item-meta {
+      color: #A69D95;
+      font-size: 8px;
+      line-height: 1.2;
+    }
+
+    .steam-trade-tray {
+      align-content: start;
+      background: #080808;
+      border: 1px dashed #7A2318;
+      border-radius: 8px;
+      display: grid;
+      gap: 6px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      min-height: 104px;
+      padding: 6px;
+    }
+
+    .steam-trade-tray.is-dragover {
+      background: #1A0000;
+      border-color: #FF5A45;
+    }
+
+    .steam-trade-empty {
+      align-self: center;
+      color: #765D58;
+      font-size: 9px;
+      grid-column: 1 / -1;
+      justify-self: center;
+      text-align: center;
+    }
+
+    .steam-trade-actions {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 10px;
+    }
+
+    .steam-trade-actions :is(.send-btn, .send-close) {
+      margin: 0;
+      width: 100%;
+    }
+
+    body.omerta-light-mode .steam-trade-side {
+      background: #F4EFEA;
+      border-color: #2F8F46;
+    }
+
+    body.omerta-light-mode :is(.steam-trade-grid, .steam-trade-tray, .steam-trade-item) {
+      background: #FFF;
+      border-color: #8DBA97;
+      color: #17351E;
+    }
+
+    body.omerta-light-mode .steam-trade-recipient {
+      background: #FFF;
+      border-color: #8DBA97;
+    }
+
+    body.omerta-light-mode .steam-trade-recipient-name { color: #17351E; }
+
+    @media (max-width: 680px) {
+      .steam-trade-panel { max-height: 96vh; overflow: auto; padding: 12px; }
+      .steam-trade-columns { grid-template-columns: 1fr; }
+      .steam-trade-grid { height: 170px; }
+      .steam-trade-tray { min-height: 86px; }
+      .steam-trade-recipient { grid-template-columns: 34px minmax(0, 1fr); }
+      .steam-trade-recipient-badge { display: none; }
+      .steam-trade-recipient-state { grid-column: 2; }
+    }
+
     .send-header {
       color: #E08578;
       font-size: 18px;
@@ -10904,6 +11150,122 @@
       min-height: 0;
       overflow: auto;
       padding: 5px;
+    }
+
+    .shop-buy-controls {
+      display: grid;
+      grid-template-columns: minmax(48px, 66px) minmax(84px, 1fr);
+      gap: 5px;
+      align-items: center;
+      margin-top: 5px;
+    }
+
+    .shop-quantity-input {
+      min-width: 0;
+      width: 100%;
+      height: 28px;
+      text-align: center;
+    }
+
+    .economy-desk,
+    .commodity-desk {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .economy-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .economy-stat,
+    .economy-card,
+    .commodity-order-row {
+      background: var(--card-bg, #171412);
+      border: 1px solid var(--border, #5b1a16);
+      border-radius: 9px;
+      padding: 8px;
+      min-width: 0;
+    }
+
+    .economy-stat strong,
+    .economy-card strong {
+      display: block;
+      color: var(--text, #fff);
+      overflow-wrap: anywhere;
+    }
+
+    .economy-desk-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .economy-form,
+    .commodity-order-form {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .economy-form .wide,
+    .commodity-order-form .wide {
+      grid-column: span 2;
+    }
+
+    .economy-list,
+    .commodity-order-list {
+      display: grid;
+      gap: 5px;
+      margin-top: 7px;
+      max-height: 210px;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+
+    .economy-list-row,
+    .commodity-order-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+    }
+
+    .economy-code-output {
+      color: #ffd76d;
+      font-family: Consolas, monospace;
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+
+    .economy-positive { color: #70e58b; }
+    .economy-negative { color: #ff7777; }
+
+    body.omerta-light-mode .economy-stat,
+    body.omerta-light-mode .economy-card,
+    body.omerta-light-mode .commodity-order-row {
+      background: #fffaf6;
+      border-color: #d7a69e;
+      color: #371512;
+    }
+
+    body.omerta-light-mode .economy-stat strong,
+    body.omerta-light-mode .economy-card strong,
+    body.omerta-light-mode .commodity-order-row strong {
+      color: #174B25;
+    }
+
+    @media (max-width: 700px) {
+      .economy-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .economy-desk-grid { grid-template-columns: 1fr; }
+      .economy-form,
+      .commodity-order-form { grid-template-columns: 1fr; }
+      .economy-form .wide,
+      .commodity-order-form .wide { grid-column: auto; }
     }
 
     #pachinkoPanel.active {
@@ -18914,6 +19276,69 @@
           <div class="tool-section">
             <div class="tool-body">
               <div id="marketGrid"></div>
+              <section class="economy-desk" aria-labelledby="economyDeskTitle">
+                <div class="settings-section-title" id="economyDeskTitle">Economy Desk</div>
+                <div class="economy-summary-grid" id="economySummary"><div class="economy-stat">Sign in to load account tools.</div></div>
+                <div class="economy-desk-grid">
+                  <section class="economy-card">
+                    <strong>Coin Bonds</strong>
+                    <div class="item-meta">Lock coins for a fixed term. Yield is paid only from the public treasury reserve.</div>
+                    <div class="economy-form">
+                      <input id="bondAmount" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Coins">
+                      <select id="bondTerm" class="filter-select"><option value="7">7 Days · 0.5%</option><option value="30">30 Days · 2%</option></select>
+                      <button id="createBondBtn" class="omerta-btn" type="button">Create</button>
+                    </div>
+                    <div class="economy-list" id="bondList"></div>
+                  </section>
+                  <section class="economy-card">
+                    <strong>Gift Vouchers</strong>
+                    <div class="item-meta">Create a 7-day claim code. Unclaimed vouchers refund automatically.</div>
+                    <div class="economy-form">
+                      <input id="giftAmount" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Coins">
+                      <input id="giftRecipient" class="setting-input" type="text" placeholder="Account ID (optional)">
+                      <button id="createGiftBtn" class="omerta-btn" type="button">Create</button>
+                      <input id="giftClaimCode" class="setting-input wide" type="text" placeholder="GIFT-..." autocomplete="off">
+                      <button id="claimGiftBtn" class="omerta-btn" type="button">Claim</button>
+                    </div>
+                    <div class="economy-code-output" id="giftCodeOutput"></div>
+                    <div class="economy-list" id="giftList"></div>
+                  </section>
+                  <section class="economy-card">
+                    <strong>Utility Exchange</strong>
+                    <div class="item-meta">Convert stacked utilities in deterministic batches.</div>
+                    <div class="economy-form">
+                      <select id="exchangeRecipe" class="filter-select wide"></select>
+                      <input id="exchangeBatches" class="setting-input" type="number" min="1" max="100" value="1">
+                      <button id="exchangeBtn" class="omerta-btn" type="button">Exchange</button>
+                    </div>
+                    <div class="economy-list" id="exchangeInventory"></div>
+                  </section>
+                  <section class="economy-card">
+                    <strong>Lottery and Scratchers</strong>
+                    <div class="item-meta">Lottery: pick 5 numbers from 1-50; extra bulk tickets are Quick Picks. Scratchers publish their coin RTP and award economy utilities only.</div>
+                    <div class="economy-form">
+                      <input id="lotteryNumbers" class="setting-input wide" type="text" placeholder="5, 12, 23, 34, 45" inputmode="numeric">
+                      <input id="lotteryQuantity" class="setting-input" type="number" min="1" max="100" value="1" aria-label="Lottery ticket quantity">
+                      <button id="lotteryBuyBtn" class="omerta-btn" type="button">Buy Tickets</button>
+                    </div>
+                    <div class="economy-list" id="lotteryEconomyPanel"></div>
+                  </section>
+                </div>
+                <section class="economy-card">
+                  <strong>Public Economy Flow</strong>
+                  <div class="item-meta">Seven-day wallet inflows and outflows by ledger reason. Escrow movements appear in both directions when released.</div>
+                  <div class="economy-list" id="economyFlowList"></div>
+                </section>
+                <section class="economy-card">
+                  <strong>Transaction Receipts</strong>
+                  <div class="economy-form">
+                    <input id="receiptSearch" class="setting-input wide" type="search" placeholder="Search reason or reference">
+                    <select id="receiptDirection" class="filter-select"><option value="all">All</option><option value="credit">Credits</option><option value="debit">Debits</option></select>
+                    <button id="refreshReceiptsBtn" class="omerta-btn" type="button">Refresh</button>
+                  </div>
+                  <div class="economy-list" id="receiptList"></div>
+                </section>
+              </section>
               <div class="settings-section-title" style="margin-top:10px;">Repair Shop</div>
               <div class="item-card">
                 <div class="item-name-small">Arcade Repair Bench</div>
@@ -19094,6 +19519,18 @@
                       <div class="market-list-body" id="allBuyOrders"></div>
                     </section>
                   </div>
+                </section>
+                <section class="commodity-desk market-activity-panel" aria-labelledby="commodityDeskTitle">
+                  <div class="auction-global-head"><span id="commodityDeskTitle">Stackable Utility Market</span><span>Partial fills · 2% fee</span></div>
+                  <div class="commodity-order-form">
+                    <select id="commoditySide" class="filter-select"><option value="sell">Sell</option><option value="buy">Buy</option></select>
+                    <select id="commodityItem" class="filter-select"></select>
+                    <input id="commodityPrice" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Unit price">
+                    <input id="commodityQuantity" class="setting-input" type="number" min="1" max="1000" value="1" placeholder="Quantity">
+                    <button id="commodityCreateBtn" class="omerta-btn" type="button">Create Order</button>
+                    <button id="commodityRefreshBtn" class="omerta-btn" type="button">Refresh</button>
+                  </div>
+                  <div class="commodity-order-list" id="commodityOrderList"></div>
                 </section>
               </div>
             </div>
@@ -19454,13 +19891,36 @@
   </div>
 
   <div id="tradeModal" class="send-modal">
-    <div class="send-panel">
-      <div class="send-header">Arcade Trade</div>
-      <input type="text" id="tradeRecipientSteamId" class="send-input" placeholder="Recipient account ID">
-      <select id="tradeOfferItemSelect" class="send-input"></select>
-      <select id="tradeRequestItemSelect" class="send-input"></select>
-      <button id="tradeSubmitBtn" class="send-btn">Send Trade</button>
-      <button id="closeTradeModal" class="send-close">Cancel</button>
+    <div class="send-panel steam-trade-panel" role="dialog" aria-modal="true" aria-labelledby="steamTradeTitle">
+      <div class="send-header" id="steamTradeTitle">Trade Items</div>
+      <div id="tradeRecipientSummary" class="steam-trade-recipient" aria-live="polite">
+        <img class="steam-trade-recipient-avatar" src="https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg" alt="">
+        <span class="steam-trade-recipient-name">Loading recipient...</span>
+        <span class="steam-trade-recipient-badge">Trade Partner</span>
+        <span class="steam-trade-recipient-state">Checking public inventory.</span>
+      </div>
+      <input type="text" id="tradeRecipientSteamId" class="send-input" placeholder="Recipient account ID" readonly>
+      <div class="steam-trade-note">Double-click an item or drag it into a tray. Up to four items per side. WEBFISHING inventory unlocks here after the game session closes.</div>
+      <div class="steam-trade-columns">
+        <section class="steam-trade-side" aria-labelledby="tradeYourInventoryTitle">
+          <div class="steam-trade-side-title" id="tradeYourInventoryTitle">Your Inventory</div>
+          <input type="search" id="tradeOfferSearch" class="send-input steam-trade-search" placeholder="Filter your items">
+          <div id="tradeOfferInventoryGrid" class="steam-trade-grid" data-trade-drop="offer-source"></div>
+          <div class="steam-trade-side-title">You Offer <span class="steam-trade-side-tools"><button type="button" class="steam-trade-clear" data-trade-clear="offer">Clear</button><span id="tradeOfferCount">0/4</span></span></div>
+          <div id="tradeOfferTray" class="steam-trade-tray" data-trade-drop="offer"></div>
+        </section>
+        <section class="steam-trade-side" aria-labelledby="tradeTheirInventoryTitle">
+          <div class="steam-trade-side-title" id="tradeTheirInventoryTitle">Requested Items</div>
+          <input type="search" id="tradeRequestSearch" class="send-input steam-trade-search" placeholder="Filter requestable items">
+          <div id="tradeRequestInventoryGrid" class="steam-trade-grid" data-trade-drop="request-source"></div>
+          <div class="steam-trade-side-title">You Request <span class="steam-trade-side-tools"><button type="button" class="steam-trade-clear" data-trade-clear="request">Clear</button><span id="tradeRequestCount">0/4</span></span></div>
+          <div id="tradeRequestTray" class="steam-trade-tray" data-trade-drop="request"></div>
+        </section>
+      </div>
+      <div class="steam-trade-actions">
+        <button id="tradeSubmitBtn" class="send-btn">Send Trade</button>
+        <button id="closeTradeModal" class="send-close">Cancel</button>
+      </div>
     </div>
   </div>
 
@@ -22429,6 +22889,10 @@
       { id: 'nameColorChange', name: 'Name Color Change', type: 'utility', price: 350, color: '#F472B6', symbol: 'CLR', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'nameFontChange', name: 'Name Font Change', type: 'utility', price: 450, color: '#A78BFA', symbol: 'Aa', rarity: 'Utility', profileUtility: true, marketable: false, tradable: false },
       { id: 'lotteryTicket', name: 'Lottery Ticket', type: 'lottery_ticket', price: LOTTERY_TICKET_PRICE, color: '#FACC15', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, marketable: false, tradable: false },
+      { id: 'pocketScratcher', name: 'Pocket Scratcher', type: 'scratcher', price: 10, color: '#D8B46A', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, scratcherTier: 'pocket', commodity: true },
+      { id: 'classicScratcher', name: 'Classic Scratcher', type: 'scratcher', price: 25, color: '#D9A94A', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, scratcherTier: 'classic', commodity: true },
+      { id: 'premiumScratcher', name: 'Premium Scratcher', type: 'scratcher', price: 100, color: '#60A5FA', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, scratcherTier: 'premium', commodity: true },
+      { id: 'vaultScratcher', name: 'Vault Scratcher', type: 'scratcher', price: 500, color: '#A78BFA', symbol: '\u{1F39F}', rarity: 'Utility', alwaysShop: true, scratcherTier: 'vault', commodity: true },
       { id: 'dailyScratcher', name: 'Daily Scratcher', type: 'scratcher', price: 25, color: '#F59E0B', symbol: '\u{1F39F}', rarity: 'Common', dailyShopOnly: true },
       { id: 'nightlyScratcher', name: 'Nightly Scratcher', type: 'scratcher', price: 35, color: '#7C3AED', symbol: '\u{1F319}', rarity: 'Uncommon', nightShopOnly: true },
       { id: 'canadaDayScratcher', name: 'Canada Day Scratcher', type: 'scratcher', price: 50, color: '#EF4444', symbol: '\u{1F341}', rarity: 'Rare', eventShopOnly: 'canada_day' },
@@ -22572,7 +23036,7 @@
       Null: { color: '#646464', chance: '0%' }
     };
 
-    const WEBFISHING_ITEMS_ENABLED = false;
+    const WEBFISHING_ITEMS_ENABLED = true;
     const WITHDRAWN_IDLER_ITEM_IDS = new Set(['crabBaitTin', 'tideLedger', 'moltingShell', 'pearlClawCharm', 'kingCrabContract']);
 
     function isWithdrawnInventoryItem(id) {
@@ -24250,7 +24714,7 @@
         : ownsItem(item.id) ? 'Buy Another' : 'Buy';
       const marketMeta = isUtilityShopItem(item)
         ? item.type === 'lottery_ticket' ? 'Adds one lottery entry'
-          : item.type === 'scratcher' ? 'Unopened ticket goes to Inventory'
+          : item.type === 'scratcher' ? `${item.scratcherTier ? `${item.scratcherTier[0].toUpperCase()}${item.scratcherTier.slice(1)} tier · ` : ''}Economy rewards only · stacks in Inventory`
           : 'Consumable item goes to Inventory'
         : activeListings.length ? `Market: ${communityPrice} listed${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings';
       const previewState = {
@@ -24279,7 +24743,10 @@
         </div>
         <div>
           <div class="market-price">Coins ${item.price}</div>
-          <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${buyText}</button>
+          <div class="shop-buy-controls">
+            <input class="setting-input shop-quantity-input" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" data-buy-quantity="${escapeHtml(item.id)}" aria-label="Quantity of ${escapeHtml(item.name)}">
+            <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${buyText}</button>
+          </div>
         </div>
         ${inventoryPreviewHtml(item, previewState, previewCondition, previewState.wearClass, previewState.wearFloat, previewPattern, {
           hideAcquisitionLabel: true,
@@ -24322,6 +24789,245 @@
           <button type="button" class="omerta-btn" id="marketCouponRedeem">Redeem</button>
         </div>
       </section>`;
+    }
+
+    function economyCoins(value) {
+      return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    }
+
+    function scratcherOutcomeText(outcome = {}) {
+      if (outcome.type === 'none') return 'No Prize';
+      if (outcome.type === 'coins') return `${Number(outcome.multiplier || 0)}× Coins`;
+      if (outcome.type === 'lottery_ticket') return 'Lottery Ticket';
+      if (outcome.type === 'item') return getCatalogItem(outcome.itemId).name || outcome.itemId;
+      return 'Economy Reward';
+    }
+
+    function currentAccountId() {
+      return String(currentUser?.steam_id || currentUser?.steamId || currentUser?.id || '');
+    }
+
+    async function economyRequest(path, options = {}) {
+      const token = getSessionToken();
+      const response = await fetch(`${API_BASE}${path}`, {
+        credentials: 'include',
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+      return data;
+    }
+
+    function bindEconomyDeskControls() {
+      const desk = document.querySelector('.economy-desk');
+      if (!desk || desk.dataset.bound === 'true') return;
+      desk.dataset.bound = 'true';
+      document.getElementById('createBondBtn')?.addEventListener('click', async () => {
+        try {
+          await economyRequest('/api/economy/bonds', { method: 'POST', body: JSON.stringify({
+            amount: document.getElementById('bondAmount')?.value,
+            termDays: Number(document.getElementById('bondTerm')?.value)
+          }) });
+          showToast('Coin Bond created.', 'success');
+          await renderEconomyDesk();
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('createGiftBtn')?.addEventListener('click', async () => {
+        try {
+          const data = await economyRequest('/api/economy/gifts', { method: 'POST', body: JSON.stringify({
+            amount: document.getElementById('giftAmount')?.value,
+            recipientSteamId: document.getElementById('giftRecipient')?.value
+          }) });
+          const output = document.getElementById('giftCodeOutput');
+          if (output) output.innerHTML = `Copy once: <strong>${escapeHtml(data.code)}</strong>`;
+          showToast('Gift Voucher created. Copy the code now.', 'success');
+          await renderEconomyDesk({ preserveGiftCode: true });
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('claimGiftBtn')?.addEventListener('click', async () => {
+        try {
+          const data = await economyRequest('/api/economy/gifts/claim', { method: 'POST', body: JSON.stringify({ code: document.getElementById('giftClaimCode')?.value }) });
+          showToast(`Gift claimed: ${economyCoins(data.amount)} coins.`, 'success');
+          await renderEconomyDesk();
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('exchangeBtn')?.addEventListener('click', async () => {
+        try {
+          await economyRequest('/api/economy/exchange', { method: 'POST', body: JSON.stringify({
+            recipeId: document.getElementById('exchangeRecipe')?.value,
+            batches: Number(document.getElementById('exchangeBatches')?.value || 1)
+          }) });
+          showToast('Utility exchange complete.', 'success');
+          await Promise.all([renderEconomyDesk(), refreshServerInventory()]);
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('lotteryBuyBtn')?.addEventListener('click', async event => {
+        try {
+          const rawNumbers = String(document.getElementById('lotteryNumbers')?.value || '').trim();
+          const numbers = rawNumbers ? rawNumbers.split(/[^0-9]+/).filter(Boolean).map(Number) : undefined;
+          const quantity = Number(document.getElementById('lotteryQuantity')?.value || 1);
+          const drawId = event.currentTarget.dataset.drawId;
+          const data = await economyRequest('/api/lottery/buy', { method: 'POST', body: JSON.stringify({ draw_id: drawId, numbers, quantity }) });
+          showToast(`${data.quantity} lottery ${data.quantity === 1 ? 'ticket' : 'tickets'} purchased.`, 'success');
+          await renderEconomyDesk();
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('refreshReceiptsBtn')?.addEventListener('click', () => renderEconomyReceipts());
+      document.getElementById('receiptSearch')?.addEventListener('keydown', event => { if (event.key === 'Enter') renderEconomyReceipts(); });
+      document.getElementById('receiptDirection')?.addEventListener('change', () => renderEconomyReceipts());
+      document.getElementById('bondList')?.addEventListener('click', async event => {
+        const button = event.target.closest('[data-claim-bond]');
+        if (!button) return;
+        try {
+          const data = await economyRequest(`/api/economy/bonds/${encodeURIComponent(button.dataset.claimBond)}/claim`, { method: 'POST', body: '{}' });
+          showToast(`Bond paid ${economyCoins(data.payout)} coins.`, 'success');
+          await renderEconomyDesk();
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('giftList')?.addEventListener('click', async event => {
+        const button = event.target.closest('[data-cancel-gift]');
+        if (!button) return;
+        try {
+          const data = await economyRequest(`/api/economy/gifts/${encodeURIComponent(button.dataset.cancelGift)}/cancel`, { method: 'POST', body: '{}' });
+          showToast(`Voucher cancelled; ${economyCoins(data.refunded)} refunded.`, 'success');
+          await renderEconomyDesk();
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+    }
+
+    async function renderEconomyReceipts() {
+      const root = document.getElementById('receiptList');
+      if (!root || !currentUser) return;
+      try {
+        const search = document.getElementById('receiptSearch')?.value || '';
+        const direction = document.getElementById('receiptDirection')?.value || 'all';
+        const data = await economyRequest(`/api/transactions?limit=60&direction=${encodeURIComponent(direction)}&search=${encodeURIComponent(search)}`);
+        root.innerHTML = data.transactions?.length ? data.transactions.map(tx => {
+          const amount = Number(tx.amount || 0);
+          const receipt = `R-${String(tx.id).padStart(8, '0')}`;
+          const balance = tx.balance_after === null ? '' : ` · Balance ${economyCoins(tx.balance_after)}`;
+          return `<div class="economy-list-row"><div><strong>${escapeHtml(tx.reason)}</strong><div class="item-meta">${escapeHtml(receipt)} · ${escapeHtml(new Date(tx.created_at).toLocaleString())}${escapeHtml(balance)}</div></div><strong class="${amount >= 0 ? 'economy-positive' : 'economy-negative'}">${amount >= 0 ? '+' : ''}${economyCoins(amount)}</strong></div>`;
+        }).join('') : '<div class="item-meta">No matching receipts.</div>';
+      } catch (err) { root.innerHTML = `<div class="item-meta">${escapeHtml(err.message)}</div>`; }
+    }
+
+    async function renderEconomyDesk(options = {}) {
+      const summary = document.getElementById('economySummary');
+      if (!summary) return;
+      bindEconomyDeskControls();
+      if (!currentUser) {
+        summary.innerHTML = '<div class="economy-stat">Sign in to use Economy Desk.</div>';
+        return;
+      }
+      summary.innerHTML = '<div class="economy-stat">Loading economy...</div>';
+      try {
+        const [account, dashboard, lottery, shop] = await Promise.all([
+          economyRequest('/api/economy/account'),
+          economyRequest('/api/public/economy-dashboard'),
+          economyRequest('/api/lottery/current'),
+          economyRequest('/api/arcade/shop')
+        ]);
+        summary.innerHTML = [
+          `<div class="economy-stat"><span class="item-meta">Balance</span><strong>${economyCoins(account.balance)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Debt</span><strong class="${account.debt > 0 ? 'economy-negative' : 'economy-positive'}">${economyCoins(account.debt)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Treasury</span><strong>${economyCoins(account.treasury?.balance)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">7-Day Net Flow</span><strong>${economyCoins(Number(dashboard.flow?.sources_7d || 0) - Number(dashboard.flow?.sinks_7d || 0))}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">7-Day Sources</span><strong class="economy-positive">+${economyCoins(dashboard.flow?.sources_7d)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">7-Day Sinks</span><strong class="economy-negative">-${economyCoins(dashboard.flow?.sinks_7d)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Utility Market Volume</span><strong>${economyCoins(dashboard.commodity_market?.volume)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Active Booster</span><strong>${account.active_booster ? `${Number(account.active_booster.multiplier)}×` : 'None'}</strong></div>`
+        ].join('');
+        if (account.debt > 0) summary.insertAdjacentHTML('beforeend', `<div class="economy-stat" style="grid-column:1/-1"><strong>Wagers Locked</strong><span class="item-meta">${escapeHtml(account.debt_policy)}</span></div>`);
+        const recipeSelect = document.getElementById('exchangeRecipe');
+        if (recipeSelect) recipeSelect.innerHTML = Object.entries(account.exchange_recipes || {}).map(([id, recipe]) => `<option value="${escapeHtml(id)}">${escapeHtml(recipe.label)}</option>`).join('');
+        const exchangeInventory = document.getElementById('exchangeInventory');
+        if (exchangeInventory) exchangeInventory.innerHTML = Object.entries(account.inventory || {}).filter(([id]) => id === 'repairKit' || /Scratcher$/.test(id)).map(([id, quantity]) => `<div class="economy-list-row"><span>${escapeHtml(getCatalogItem(id).name || id)}</span><strong>×${quantity}</strong></div>`).join('') || '<div class="item-meta">No exchange utilities in inventory.</div>';
+        const bondList = document.getElementById('bondList');
+        if (bondList) bondList.innerHTML = account.bonds?.length ? account.bonds.map(bond => {
+          const mature = new Date(bond.matures_at).getTime() <= Date.now();
+          const state = bond.claimed_at ? `Paid ${economyCoins(Number(bond.principal_paid) + Number(bond.yield_paid))}` : mature ? 'Matured' : `Matures ${new Date(bond.matures_at).toLocaleString()}`;
+          return `<div class="economy-list-row"><div><strong>${economyCoins(bond.principal)} · ${Number(bond.yield_rate) * 100}%</strong><div class="item-meta">${escapeHtml(state)}</div></div>${!bond.claimed_at ? `<button class="omerta-btn" data-claim-bond="${escapeHtml(bond.id)}" ${mature ? '' : 'disabled'}>Claim</button>` : ''}</div>`;
+        }).join('') : '<div class="item-meta">No Coin Bonds.</div>';
+        const giftList = document.getElementById('giftList');
+        if (giftList) giftList.innerHTML = account.gifts?.length ? account.gifts.map(gift => `<div class="economy-list-row"><div><strong>${economyCoins(gift.amount)} · ${escapeHtml(gift.status)}</strong><div class="item-meta">Expires ${escapeHtml(new Date(gift.expires_at).toLocaleString())}</div></div>${gift.status === 'active' && String(gift.sender_steam_id) === currentAccountId() ? `<button class="omerta-btn" data-cancel-gift="${escapeHtml(gift.id)}">Cancel</button>` : ''}</div>`).join('') : '<div class="item-meta">No Gift Vouchers.</div>';
+        const lotteryRoot = document.getElementById('lotteryEconomyPanel');
+        if (lotteryRoot) {
+          const lotteryBuy = document.getElementById('lotteryBuyBtn');
+          if (lotteryBuy) lotteryBuy.dataset.drawId = lottery.draw?.id || '';
+          const scratchers = Object.values(shop.scratchers || {});
+          const lastNumbers = lottery.last_result?.winning_numbers;
+          lotteryRoot.innerHTML = `<div class="economy-list-row"><span>Current Jackpot</span><strong>${economyCoins(lottery.jackpot)}</strong></div>
+            <div class="economy-list-row"><span>Tickets Remaining</span><strong>${Number(lottery.tickets_remaining || 0)}</strong></div>
+            <div class="item-meta">Prize pools: 5 matches 60% · 4 matches 20% · 3 matches 10% · 2 matches 5% · 5% reserve.</div>
+            ${lastNumbers ? `<div class="item-meta">Last draw: ${escapeHtml(lastNumbers.join(' · '))}</div>` : ''}
+            ${scratchers.map(tier => `<div class="economy-list-row"><div><strong>${escapeHtml(tier.label)} Scratcher</strong><div class="item-meta">${(tier.outcomes || []).map(outcome => `${escapeHtml(scratcherOutcomeText(outcome))} ${(Number(outcome.weight || 0) * 100).toFixed(Number(outcome.weight || 0) < 0.01 ? 1 : 0)}%`).join(' · ')}</div></div><strong>${Number(tier.coinRtp)}% coin RTP</strong></div>`).join('')}`;
+        }
+        const flowRoot = document.getElementById('economyFlowList');
+        if (flowRoot) flowRoot.innerHTML = dashboard.reasons?.length ? dashboard.reasons.map(row => `<div class="economy-list-row"><span>${escapeHtml(String(row.reason || 'other').replaceAll('_', ' '))}</span><span><strong class="economy-positive">+${economyCoins(row.sources)}</strong> <strong class="economy-negative">-${economyCoins(row.sinks)}</strong></span></div>`).join('') : '<div class="item-meta">No seven-day activity yet.</div>';
+        if (!options.preserveGiftCode) {
+          const codeOutput = document.getElementById('giftCodeOutput');
+          if (codeOutput) codeOutput.textContent = '';
+        }
+        await renderEconomyReceipts();
+      } catch (err) {
+        summary.innerHTML = `<div class="economy-stat">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function bindCommodityMarketControls() {
+      const desk = document.querySelector('.commodity-desk');
+      if (!desk || desk.dataset.bound === 'true') return;
+      desk.dataset.bound = 'true';
+      document.getElementById('commodityRefreshBtn')?.addEventListener('click', renderCommodityMarket);
+      document.getElementById('commodityCreateBtn')?.addEventListener('click', async () => {
+        if (!currentUser) return requireSignedInFeature('the Utility Market');
+        try {
+          await economyRequest('/api/commodity-market/orders', { method: 'POST', body: JSON.stringify({
+            side: document.getElementById('commoditySide')?.value,
+            itemId: document.getElementById('commodityItem')?.value,
+            unitPrice: document.getElementById('commodityPrice')?.value,
+            quantity: Number(document.getElementById('commodityQuantity')?.value || 1)
+          }) });
+          showToast('Utility order created.', 'success');
+          await Promise.all([renderCommodityMarket(), refreshServerInventory()]);
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+      document.getElementById('commodityOrderList')?.addEventListener('click', async event => {
+        const fill = event.target.closest('[data-fill-commodity]');
+        const cancel = event.target.closest('[data-cancel-commodity]');
+        if (!fill && !cancel) return;
+        if (!currentUser) return requireSignedInFeature('the Utility Market');
+        try {
+          if (fill) {
+            const row = fill.closest('[data-commodity-row]');
+            await economyRequest(`/api/commodity-market/orders/${encodeURIComponent(fill.dataset.fillCommodity)}/fill`, { method: 'POST', body: JSON.stringify({ quantity: Number(row?.querySelector('[data-fill-quantity]')?.value || 1) }) });
+            showToast('Utility order filled.', 'success');
+          } else {
+            await economyRequest(`/api/commodity-market/orders/${encodeURIComponent(cancel.dataset.cancelCommodity)}/cancel`, { method: 'POST', body: '{}' });
+            showToast('Utility order cancelled.', 'success');
+          }
+          await Promise.all([renderCommodityMarket(), refreshServerInventory()]);
+        } catch (err) { showToast(err.message, 'warning'); }
+      });
+    }
+
+    async function renderCommodityMarket() {
+      const root = document.getElementById('commodityOrderList');
+      if (!root) return;
+      bindCommodityMarketControls();
+      root.innerHTML = '<div class="item-meta">Loading utility orders...</div>';
+      try {
+        const data = await economyRequest('/api/commodity-market');
+        const itemSelect = document.getElementById('commodityItem');
+        if (itemSelect) itemSelect.innerHTML = (data.item_ids || []).map(id => `<option value="${escapeHtml(id)}">${escapeHtml(getCatalogItem(id).name || id)}</option>`).join('');
+        const accountId = currentAccountId();
+        root.innerHTML = data.orders?.length ? data.orders.map(order => {
+          const own = accountId && String(order.creator_steam_id) === accountId;
+          const item = getCatalogItem(order.item_id);
+          return `<div class="commodity-order-row" data-commodity-row><div><strong>${escapeHtml(item.name || order.item_id)} · ${escapeHtml(order.side.toUpperCase())}</strong><div class="item-meta">${economyCoins(order.unit_price)} each · ${Number(order.quantity_remaining)} remaining · ${escapeHtml(order.creator_username || 'Collector')}</div></div><div class="shop-buy-controls">${own ? `<button class="omerta-btn" data-cancel-commodity="${escapeHtml(order.id)}">Cancel</button>` : `<input class="setting-input shop-quantity-input" data-fill-quantity type="number" min="1" max="${Number(order.quantity_remaining)}" value="1"><button class="omerta-btn" data-fill-commodity="${escapeHtml(order.id)}">Fill</button>`}</div></div>`;
+        }).join('') : '<div class="item-meta">No active utility orders.</div>';
+      } catch (err) { root.innerHTML = `<div class="item-meta">${escapeHtml(err.message)}</div>`; }
     }
 
     async function renderMarket() {
@@ -24371,8 +25077,13 @@
         if (e.target.closest('button')) return;
         openItemTradingPanel(row.getAttribute('data-market-item'), { switchToWiki: true });
       }));
-      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyMarketItem(btn.getAttribute('data-buy-item'))));
+      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => {
+        const itemId = btn.getAttribute('data-buy-item');
+        const quantity = Number(grid.querySelector(`[data-buy-quantity="${CSS.escape(itemId)}"]`)?.value || 1);
+        buyMarketItem(itemId, quantity);
+      }));
       installInventoryInspector();
+      renderEconomyDesk();
     }
 
     const TRADE_UP_TIERS = new Map([
@@ -25414,11 +26125,13 @@
       }
     }
 
-    async function buyMarketItem(id) {
+    async function buyMarketItem(id, requestedQuantity = 1) {
       if (!requireSignedIn('the Market')) return;
       const item = getCatalogItem(id);
+      const quantity = Math.max(1, Math.min(100, Math.floor(Number(requestedQuantity) || 1)));
+      const totalPrice = Number(item.price) * quantity;
       const walletBalance = accountBalanceSnapshot();
-      if (walletBalance < item.price || !hasSpendableBalance(item.price)) {
+      if (walletBalance < totalPrice || !hasSpendableBalance(totalPrice)) {
         showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after buying.`, 'warning');
         return;
       }
@@ -25429,7 +26142,7 @@
           const res = await fetch(`${API_BASE}/api/arcade/buy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ itemId: item.id })
+            body: JSON.stringify({ itemId: item.id, quantity })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'Could not buy item');
@@ -25439,7 +26152,7 @@
             if (currentUser) currentUser.balance = Number(data.new_balance);
           }
           if (data.lottery) {
-            showToast(`Lottery ticket bought: ${(data.lottery.numbers || []).join(', ')}.`, 'success');
+            showToast(`${quantity} lottery ${quantity === 1 ? 'ticket' : 'tickets'} bought${quantity === 1 ? `: ${(data.lottery.numbers || []).join(', ')}` : '.'}`, 'success');
             updateStatusBar();
             renderMarket();
             return;
@@ -25465,7 +26178,7 @@
         renderAuction();
         return;
       }
-      showToast(`${purchasedInstance?.quality === 'genuine' ? 'Genuine ' : ''}${item.name} added${condition ? ` · ${condition}` : ''}.`, 'success');
+      showToast(`${quantity > 1 ? `${quantity}× ` : ''}${purchasedInstance?.quality === 'genuine' ? 'Genuine ' : ''}${item.name} added${quantity === 1 && condition ? ` · ${condition}` : ''}.`, 'success');
       confettiBurst();
       renderMarket();
       renderInventory();
@@ -25763,6 +26476,7 @@
     }
 
     async function renderAuction(options = {}) {
+      renderCommodityMarket();
       if (!currentUser) {
         ['auctionListings', 'buyOrders', 'allAuctionListings', 'allBuyOrders'].forEach(id => {
           const el = document.getElementById(id);
@@ -28332,40 +29046,207 @@
         .filter(({ item }) => isAuctionableItem(item));
     }
 
-    function openTradeModal(targetSteamId) {
+    let steamTradeOfferSelection = [];
+    let steamTradeRequestSelection = [];
+    let steamTradeRequestableInventory = [];
+    let steamTradeRequestLoading = false;
+    let steamTradeSubmitting = false;
+
+    function steamTradeItemKey(entry = {}, request = false) {
+      return request
+        ? String(entry.instanceId || entry.instance_id || entry.id || entry.item_id || '')
+        : String(entry.instanceId || entry.instance_id || entry.id || entry.item_id || '');
+    }
+
+    function steamTradeCardHtml(entry, item, side, selected = false) {
+      const request = side.startsWith('request');
+      const key = steamTradeItemKey(entry, request);
+      const state = inventoryPreviewState(entry || { source: 'trade', quality: 'standard', wearClass: 'none' });
+      const condition = request ? inventoryGameLabel(item) : itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
+      const action = selected ? 'remove' : 'add';
+      return `<div class="steam-trade-item${selected ? ' is-selected' : ''}" role="button" aria-label="${action === 'add' ? 'Add' : 'Remove'} ${escapeHtml(inventoryDisplayName(item))}" tabindex="0" draggable="${selected ? 'false' : 'true'}" data-trade-side="${side}" data-trade-key="${escapeHtml(key)}" title="Double-click to ${action}">
+        ${inventoryThumbnailHtml(item, state)}
+        <span class="steam-trade-item-name" style="color:${inventoryNameColor(item, state)}">${escapeHtml(inventoryDisplayName(item))}</span>
+        <span class="steam-trade-item-meta">${escapeHtml(condition)}</span>
+      </div>`;
+    }
+
+    function renderSteamTradePicker() {
+      const offerGrid = document.getElementById('tradeOfferInventoryGrid');
+      const requestGrid = document.getElementById('tradeRequestInventoryGrid');
+      const offerTray = document.getElementById('tradeOfferTray');
+      const requestTray = document.getElementById('tradeRequestTray');
+      if (!offerGrid || !requestGrid || !offerTray || !requestTray) return;
+      const offerFilter = String(document.getElementById('tradeOfferSearch')?.value || '').trim().toLowerCase();
+      const requestFilter = String(document.getElementById('tradeRequestSearch')?.value || '').trim().toLowerCase();
+      const owned = tradeableInventoryItems();
+      const filteredOwned = owned.filter(({ item }) => !offerFilter || `${item.name} ${item.id}`.toLowerCase().includes(offerFilter));
+      offerGrid.innerHTML = filteredOwned.length
+        ? filteredOwned.map(({ entry, item }) => steamTradeCardHtml(entry, item, 'offer', steamTradeOfferSelection.some(selected => selected.key === steamTradeItemKey(entry, false)))).join('')
+        : '<div class="steam-trade-empty">No matching tradeable items.</div>';
+      const requestable = steamTradeRequestableInventory
+        .map(entry => ({ entry, item: getCatalogItem(entry.id || entry.item_id) }))
+        .filter(({ item }) => isAuctionableItem(item))
+        .filter(({ item }) => !requestFilter || `${item.name} ${item.id}`.toLowerCase().includes(requestFilter))
+        .slice(0, 180);
+      requestGrid.innerHTML = steamTradeRequestLoading
+        ? '<div class="steam-trade-empty">Loading recipient inventory...</div>'
+        : requestable.length
+        ? requestable.map(({ entry, item }) => steamTradeCardHtml(entry, item, 'request', steamTradeRequestSelection.some(selected => selected.key === steamTradeItemKey(entry, true)))).join('')
+        : '<div class="steam-trade-empty">No public matching items.</div>';
+      offerTray.innerHTML = steamTradeOfferSelection.length
+        ? steamTradeOfferSelection.map(selected => steamTradeCardHtml(selected.entry, selected.item, 'offer-selected')).join('')
+        : '<div class="steam-trade-empty">Drop your offered items here.</div>';
+      requestTray.innerHTML = steamTradeRequestSelection.length
+        ? steamTradeRequestSelection.map(selected => steamTradeCardHtml(selected.entry, selected.item, 'request-selected')).join('')
+        : '<div class="steam-trade-empty">Drop requested items here.</div>';
+      document.getElementById('tradeOfferCount').textContent = `${steamTradeOfferSelection.length}/4`;
+      document.getElementById('tradeRequestCount').textContent = `${steamTradeRequestSelection.length}/4`;
+      document.querySelector('[data-trade-clear="offer"]')?.toggleAttribute('disabled', steamTradeOfferSelection.length === 0);
+      document.querySelector('[data-trade-clear="request"]')?.toggleAttribute('disabled', steamTradeRequestSelection.length === 0);
+      const submit = document.getElementById('tradeSubmitBtn');
+      if (submit) {
+        submit.disabled = steamTradeSubmitting || steamTradeOfferSelection.length === 0;
+        submit.textContent = steamTradeSubmitting
+          ? 'Sending...'
+          : `Send Trade · ${steamTradeOfferSelection.length} for ${steamTradeRequestSelection.length}`;
+      }
+    }
+
+    function updateSteamTradeSelection(side, key, add = true) {
+      const request = side === 'request';
+      const selection = request ? steamTradeRequestSelection : steamTradeOfferSelection;
+      const source = request
+        ? steamTradeRequestableInventory.map(entry => ({ entry, item: getCatalogItem(entry.id || entry.item_id) }))
+        : tradeableInventoryItems();
+      if (!add) {
+        const index = selection.findIndex(item => item.key === key);
+        if (index >= 0) selection.splice(index, 1);
+        renderSteamTradePicker();
+        return;
+      }
+      if (selection.length >= 4) return showToast('A trade side can contain up to four items.', 'warning');
+      if (selection.some(item => item.key === key)) return;
+      const found = source.find(({ entry }) => steamTradeItemKey(entry, request) === key);
+      if (!found) return;
+      selection.push({ ...found, key });
+      renderSteamTradePicker();
+    }
+
+    function bindSteamTradePicker() {
+      const modal = document.getElementById('tradeModal');
+      if (!modal || modal.dataset.tradeBound === 'true') return;
+      modal.dataset.tradeBound = 'true';
+      modal.addEventListener('dblclick', event => {
+        const card = event.target.closest?.('[data-trade-side][data-trade-key]');
+        if (!card) return;
+        const rawSide = card.dataset.tradeSide;
+        const selected = rawSide.endsWith('-selected');
+        const side = rawSide.startsWith('request') ? 'request' : 'offer';
+        updateSteamTradeSelection(side, card.dataset.tradeKey, !selected);
+      });
+      modal.addEventListener('keydown', event => {
+        const card = event.target.closest?.('[data-trade-side][data-trade-key]');
+        if (card && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          const rawSide = card.dataset.tradeSide;
+          updateSteamTradeSelection(rawSide.startsWith('request') ? 'request' : 'offer', card.dataset.tradeKey, !rawSide.endsWith('-selected'));
+          return;
+        }
+        if (event.key === 'Escape') modal.classList.remove('active');
+      });
+      modal.addEventListener('click', event => {
+        if (event.target === modal) modal.classList.remove('active');
+      });
+      modal.addEventListener('dragstart', event => {
+        const card = event.target.closest?.('[data-trade-side][data-trade-key]');
+        if (!card || card.dataset.tradeSide.endsWith('-selected')) return;
+        event.dataTransfer?.setData('application/x-omerta-trade', JSON.stringify({
+          side: card.dataset.tradeSide,
+          key: card.dataset.tradeKey
+        }));
+      });
+      modal.querySelectorAll('[data-trade-drop="offer"], [data-trade-drop="request"]').forEach(tray => {
+        tray.addEventListener('dragover', event => { event.preventDefault(); tray.classList.add('is-dragover'); });
+        tray.addEventListener('dragleave', () => tray.classList.remove('is-dragover'));
+        tray.addEventListener('drop', event => {
+          event.preventDefault();
+          tray.classList.remove('is-dragover');
+          try {
+            const payload = JSON.parse(event.dataTransfer?.getData('application/x-omerta-trade') || '{}');
+            const expected = tray.dataset.tradeDrop;
+            if (payload.side !== expected) return showToast('Drop items on their matching side.', 'warning');
+            updateSteamTradeSelection(expected, payload.key, true);
+          } catch (err) { /* ignore malformed drag payloads */ }
+        });
+      });
+      document.getElementById('tradeOfferSearch')?.addEventListener('input', renderSteamTradePicker);
+      document.getElementById('tradeRequestSearch')?.addEventListener('input', renderSteamTradePicker);
+      modal.querySelectorAll('[data-trade-clear]').forEach(button => button.addEventListener('click', () => {
+        if (button.dataset.tradeClear === 'request') steamTradeRequestSelection = [];
+        else steamTradeOfferSelection = [];
+        renderSteamTradePicker();
+      }));
+    }
+
+    async function openTradeModal(targetSteamId) {
       if (!currentUser) return showToast('Sign in before sending trade offers.', 'warning');
       if (!targetSteamId || targetSteamId === currentUser.steamId) return showToast('You cannot trade with yourself.', 'warning');
       const modal = document.getElementById('tradeModal');
       const recipient = document.getElementById('tradeRecipientSteamId');
-      const offerSelect = document.getElementById('tradeOfferItemSelect');
-      const requestSelect = document.getElementById('tradeRequestItemSelect');
-      if (!modal || !recipient || !offerSelect || !requestSelect) return;
+      if (!modal || !recipient) return;
       const owned = tradeableInventoryItems();
       if (!owned.length) return showToast('You need a tradeable item first.', 'warning');
       recipient.value = targetSteamId;
-      offerSelect.innerHTML = owned.map(({ entry, item }) => {
-        const condition = itemConditionLabel(entry.wearFloat, entry.wearClass, entry.repairCount, entry.quality);
-        return `<option value="${escapeHtml(entry.instanceId || item.id)}">Offer: ${escapeHtml(item.name)} · ${escapeHtml(condition)} · Seed ${String(entry.paintSeed || 0).padStart(4, '0')}</option>`;
-      }).join('');
-      const requestable = ALL_ITEMS.filter(isAuctionableItem);
-      requestSelect.innerHTML = '<option value="">Request: nothing</option>' + requestable.map(item => `<option value="${item.id}">Request: ${escapeHtml(item.name)}</option>`).join('');
+      steamTradeOfferSelection = [];
+      steamTradeRequestSelection = [];
+      steamTradeRequestableInventory = [];
+      steamTradeRequestLoading = true;
+      steamTradeSubmitting = false;
+      document.getElementById('tradeOfferSearch').value = '';
+      document.getElementById('tradeRequestSearch').value = '';
+      const summary = document.getElementById('tradeRecipientSummary');
+      if (summary) summary.innerHTML = `<img class="steam-trade-recipient-avatar" src="https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg" alt=""><span class="steam-trade-recipient-name">Loading recipient...</span><span class="steam-trade-recipient-badge">Trade Partner</span><span class="steam-trade-recipient-state">Checking public inventory for ${escapeHtml(targetSteamId)}.</span>`;
+      bindSteamTradePicker();
+      renderSteamTradePicker();
       modal.classList.add('active');
+      try {
+        const profile = await fetchPublicProfileData(targetSteamId);
+        const player = profile.player || profile.user || {};
+        const username = player.username || player.profile_username || targetSteamId;
+        const avatar = player.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
+        if (Array.isArray(profile.inventory) && profile.inventory.length) {
+          steamTradeRequestableInventory = profile.inventory
+            .filter(entry => Number(entry.quantity || entry.qty || 0) > 0)
+            .map(entry => ({ ...entry, id: entry.item_id || entry.id }));
+        }
+        steamTradeRequestLoading = false;
+        if (summary) summary.innerHTML = `<img class="steam-trade-recipient-avatar" src="${escapeHtml(avatar)}" alt=""><span class="steam-trade-recipient-name">${escapeHtml(username)}</span><span class="steam-trade-recipient-badge">Trade Partner</span><span class="steam-trade-recipient-state">${steamTradeRequestableInventory.length ? `${steamTradeRequestableInventory.length.toLocaleString()} public tradeable item${steamTradeRequestableInventory.length === 1 ? '' : 's'}.` : 'No public tradeable items.'}</span>`;
+        renderSteamTradePicker();
+      } catch (err) {
+        steamTradeRequestLoading = false;
+        steamTradeRequestableInventory = ALL_ITEMS.filter(isAuctionableItem).map(item => ({ id: item.id }));
+        if (summary) summary.querySelector('.steam-trade-recipient-state').textContent = 'Inventory is private; catalog requests are still available.';
+        renderSteamTradePicker();
+      }
     }
 
     async function submitTradeOffer() {
       if (!currentUser) return showToast('Sign in before sending trade offers.', 'warning');
       const recipient = document.getElementById('tradeRecipientSteamId')?.value.trim();
-      const offerSelection = document.getElementById('tradeOfferItemSelect')?.value;
-      const offerEntry = getLocalInventory().find(entry => entry.instanceId === offerSelection) || getLocalInventory().find(entry => entry.id === offerSelection);
-      const offerItemId = offerEntry?.id;
-      const requestItemId = document.getElementById('tradeRequestItemSelect')?.value;
-      if (!recipient || !offerItemId) return showToast('Choose a recipient and an item.', 'warning');
+      const fromItems = steamTradeOfferSelection.map(({ entry, item }) => ({ itemId: item.id, instanceId: entry.instanceId || entry.instance_id || null, qty: 1 }));
+      const toItems = steamTradeRequestSelection.map(({ entry, item }) => ({ itemId: item.id, instanceId: entry.instanceId || entry.instance_id || null, qty: 1 }));
+      if (!recipient || !fromItems.length) return showToast('Choose a recipient and at least one offered item.', 'warning');
+      if (steamTradeSubmitting) return;
       const token = getSessionToken();
+      const submit = document.getElementById('tradeSubmitBtn');
+      steamTradeSubmitting = true;
+      renderSteamTradePicker();
       try {
         const res = await fetch(`${API_BASE}/api/trades/create`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ toUser: recipient, offerItemId, offerInstanceId: offerEntry?.instanceId || null, requestItemId: requestItemId || null })
+          body: JSON.stringify({ toUser: recipient, fromItems, toItems })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not send trade');
@@ -28376,6 +29257,9 @@
         await loadTradeOffers();
       } catch (err) {
         showToast(err.message || 'Could not send trade.', 'warning');
+      } finally {
+        steamTradeSubmitting = false;
+        renderSteamTradePicker();
       }
     }
 

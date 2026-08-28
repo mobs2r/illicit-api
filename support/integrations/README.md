@@ -23,25 +23,22 @@ Most trusted server-side integrations use the same private API shape:
 - `POST /api/private/add-inventory-item` for player item grants
 - `POST /api/private/refresh-emotes` for Steam backpack emote syncs; standard Steam chat emotes still require a linked Steam identity
 
-WEBFISHING is different because it is distributed as a public client mod. It
-must not ship `API_SECRET`. It preserves the native local save, overlays the
-Illicit WEBFISHING profile while enabled, and calls Steam-authenticated scoped
-routes instead:
+WEBFISHING is different because it is distributed as a public GDWeave client
+mod. It must not ship `API_SECRET`. The selected ResupplyLocker profile uses
+isolated slot 5 while the four native save slots remain untouched. Economy
+mutations use a Steam-authenticated, build-bound session with ordered event
+receipts:
 
 - `POST /api/integrations/webfishing/steam-auth`
+- `POST /api/integrations/webfishing/session/start`
+- `POST /api/integrations/webfishing/session/heartbeat`
+- `POST /api/integrations/webfishing/session/end`
+- `POST /api/integrations/webfishing/events/commit`
 - `GET /api/integrations/webfishing/profile`
-- `POST /api/integrations/webfishing/profile/init`
 - `GET /api/integrations/webfishing/balance`
 - `GET /api/integrations/webfishing/inventory`
 - `GET /api/integrations/webfishing/avatar`
-- `PATCH /api/integrations/webfishing/avatar`
-- `POST /api/integrations/webfishing/server/check`
-- `POST /api/integrations/webfishing/definitions`
-- `POST /api/integrations/webfishing/items/wear`
-- `POST /api/integrations/webfishing/items/repair`
-- `POST /api/integrations/webfishing/trades/create`
-- `POST /api/integrations/webfishing/sell-fish`
-- `POST /api/integrations/webfishing/shop-purchase`
+- `GET /api/integrations/webfishing/join/:sessionId`
 
 The `steam_id` field is the canonical account key used by the current API. For
 non-Steam games, use a stable namespaced id such as `minecraft:<uuid>` or
@@ -58,7 +55,7 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 - `fivem_redm_altv` - shared FXServer logic with target-specific FiveM and RedM manifests, plus a separate alt:V resource
 - `counter_strike` - SourceMod, CounterStrikeSharp, and custom HTTP bridge layers
 - `project_zomboid` - Lua helper and Workshop-style packaging files
-- `webfishing_lure` - Lure/GDWeave and BepInEx-style WEBFISHING bridge files
+- `webfishing_lure` - release GDWeave bridge plus legacy Lure/BepInEx reference files
 
 ## Security notes
 
