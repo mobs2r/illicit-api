@@ -1651,7 +1651,7 @@ async function prepareAuthSchema() {
     CREATE TABLE IF NOT EXISTS webfishing_profiles (
       account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
       provider_user_id text NOT NULL,
-      profile_slot text NOT NULL DEFAULT 'slot_4',
+      profile_slot text NOT NULL DEFAULT 'cloud',
       status text NOT NULL DEFAULT 'illicit_profile',
       avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
       server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1663,7 +1663,7 @@ async function prepareAuthSchema() {
     );
     ALTER TABLE webfishing_profiles
       ADD COLUMN IF NOT EXISTS provider_user_id text,
-      ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
+      ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'cloud',
       ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
       ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1672,8 +1672,8 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
-    ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
-    UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
+    ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'cloud';
+    UPDATE webfishing_profiles SET profile_slot = 'cloud' WHERE profile_slot IN ('slot_0', 'slot_4') AND status = 'illicit_profile';
     CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
       item_id text PRIMARY KEY,
       name text NOT NULL,
@@ -2006,77 +2006,6 @@ async function withdrawWebfishingItems() {
     checkedAt: new Date().toISOString(),
     reason: 'trusted_catalog_enabled'
   };
-  return;
-  /* Legacy rollback retained below for migration history; it is unreachable
-     now that the installed-build catalog is versioned and verified. */
-  const client = await pool.connect();
-  webfishingItemWithdrawalStatus = { state: 'preparing', checkedAt: null };
-  try {
-    await client.query('BEGIN');
-    await client.query("SET LOCAL lock_timeout = '10s'");
-    await client.query("SET LOCAL statement_timeout = '45s'");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('omerta:webfishing-item-withdrawal'))");
-    const activeOrders = await client.query(
-      `SELECT id, buyer_steam_id, price
-       FROM buy_orders
-       WHERE status = 'active'
-         AND escrowed = true
-         AND item_id::text LIKE 'webfishing:%'
-       FOR UPDATE`
-    );
-    for (const order of activeOrders.rows) {
-      await client.query('UPDATE players SET balance = balance + $1::numeric WHERE steam_id = $2', [order.price, order.buyer_steam_id]);
-      await client.query(
-        'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
-        [order.buyer_steam_id, order.price, 'webfishing_catalog_withdrawal_refund']
-      );
-    }
-    await client.query(
-      `UPDATE buy_orders
-       SET status = 'cancelled', escrowed = false, updated_at = NOW()
-       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
-    );
-    await client.query(
-      `UPDATE auction_listings
-       SET status = 'cancelled', updated_at = NOW()
-       WHERE status = 'active' AND item_id::text LIKE 'webfishing:%'`
-    );
-    await client.query(
-      `UPDATE trade_offers
-       SET status = 'cancelled', updated_at = NOW()
-       WHERE status = 'pending'
-         AND (from_items_json::text LIKE '%webfishing:%' OR to_items_json::text LIKE '%webfishing:%')`
-    );
-    const removed = await client.query("DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'");
-    await client.query("DELETE FROM inventory_discoveries WHERE item_id::text LIKE 'webfishing:%'");
-    await client.query("DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'");
-    await client.query("DELETE FROM items WHERE id::text LIKE 'webfishing:%' OR type::text LIKE 'webfishing_%'");
-    await client.query('DELETE FROM webfishing_item_definitions');
-    await client.query(
-      `UPDATE webfishing_profiles
-       SET avatar_loadout = '{}'::jsonb,
-           metadata = metadata || '{"items_temporarily_withdrawn":true}'::jsonb,
-           last_synced_at = NOW()
-       WHERE avatar_loadout <> '{}'::jsonb`
-    );
-    await client.query('COMMIT');
-    webfishingItemWithdrawalStatus = { state: 'ready', checkedAt: new Date().toISOString() };
-    if (removed.rowCount || activeOrders.rowCount) {
-      console.log(`WEBFISHING item withdrawal ready: removed ${removed.rowCount} inventory rows and refunded ${activeOrders.rowCount} buy orders`);
-    } else {
-      console.log('WEBFISHING item withdrawal ready');
-    }
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    webfishingItemWithdrawalStatus = {
-      state: 'deferred',
-      checkedAt: new Date().toISOString(),
-      code: err.code || null
-    };
-    throw err;
-  } finally {
-    client.release();
-  }
 }
 
 async function ensureArcadeEconomyTables() {
@@ -2499,7 +2428,7 @@ async function ensureArcadeEconomyTables() {
       CREATE TABLE IF NOT EXISTS webfishing_profiles (
         account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
         provider_user_id text NOT NULL,
-        profile_slot text NOT NULL DEFAULT 'slot_4',
+        profile_slot text NOT NULL DEFAULT 'cloud',
         status text NOT NULL DEFAULT 'illicit_profile',
         avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
         server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -2511,7 +2440,7 @@ async function ensureArcadeEconomyTables() {
       );
       ALTER TABLE webfishing_profiles
         ADD COLUMN IF NOT EXISTS provider_user_id text,
-        ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
+        ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'cloud',
         ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
         ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -2520,8 +2449,8 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
         ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
-      ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
-      UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
+      ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'cloud';
+      UPDATE webfishing_profiles SET profile_slot = 'cloud' WHERE profile_slot IN ('slot_0', 'slot_4') AND status = 'illicit_profile';
       CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
         item_id text PRIMARY KEY,
         name text NOT NULL,
@@ -3357,7 +3286,9 @@ async function ensureArcadeEconomyTables() {
       WHERE ui.quantity > 1 AND ui.stackable = false;
       UPDATE user_inventory SET quantity = 1 WHERE quantity > 1 AND stackable = false;
       WITH stack_totals AS (
-        SELECT steam_id, item_id, status, MIN(id) AS keep_id, SUM(quantity)::integer AS total_quantity
+        SELECT steam_id, item_id, status,
+               (array_agg(id ORDER BY acquired_at NULLS LAST, id::text))[1] AS keep_id,
+               SUM(quantity)::integer AS total_quantity
         FROM user_inventory
         WHERE stackable = true
         GROUP BY steam_id, item_id, status
@@ -3367,7 +3298,10 @@ async function ensureArcadeEconomyTables() {
       FROM stack_totals totals
       WHERE ui.id = totals.keep_id;
       WITH stack_rows AS (
-        SELECT id, ROW_NUMBER() OVER (PARTITION BY steam_id, item_id, status ORDER BY id) AS row_number
+        SELECT id, ROW_NUMBER() OVER (
+          PARTITION BY steam_id, item_id, status
+          ORDER BY acquired_at NULLS LAST, id::text
+        ) AS row_number
         FROM user_inventory
         WHERE stackable = true
       )
@@ -8954,7 +8888,9 @@ async function ensurePlayer(client, steamId) {
 async function grantInventoryItem(client, steamId, itemId, quantity = 1, source = 'grant', options = {}) {
   const cleanId = cleanItemId(itemId);
   if (!cleanId || quantity <= 0) throw new Error('Invalid item');
-  const account = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [steamId]);
+  // Serialize grants per account so two simultaneous first-time utility grants
+  // cannot race each other before the partial stack index has a row to update.
+  const account = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1 FOR UPDATE', [steamId]);
   if (account.rows[0]?.deleted_at) throw accountDeletedError();
   const item = getArcadeItem(cleanId);
   const requested = options && typeof options === 'object' ? options : {};
@@ -16306,12 +16242,15 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
 
     let [inventoryRows, loadoutRows, statsRows, identityRows, privacyRows, typingRows, presenceRows, externalConnectionRows] = await Promise.all([
       optionalRows('inventory', `
-        SELECT instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-               wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at,
-               favorite, nickname, mastery_xp, mastery_level, use_count, last_used_at
-        FROM user_inventory
-        WHERE steam_id = $1 AND status = 'active' AND quantity > 0
-        ORDER BY updated_at DESC
+        SELECT ui.instance_id, ui.item_id, ui.quantity, ui.status, ui.source, ui.wear_float, ui.acquisition_float,
+               ui.wear_class, ui.repair_count, ui.item_quality, ui.paint_index, ui.paint_seed, ui.acquisition_season,
+               ui.acquired_at, ui.updated_at, ui.favorite, ui.nickname, ui.mastery_xp, ui.mastery_level,
+               ui.use_count, ui.last_used_at, wf.name AS catalog_name, wf.category AS catalog_category,
+               wf.rarity AS catalog_rarity, wf.properties AS catalog_properties
+        FROM user_inventory ui
+        LEFT JOIN webfishing_item_definitions wf ON wf.item_id = ui.item_id
+        WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.quantity > 0
+        ORDER BY ui.updated_at DESC
         LIMIT 120
       `, [steamId]),
       optionalRows('loadout', `
@@ -18961,12 +18900,17 @@ app.get('/api/inventory', requireUser, async (req, res) => {
   const steamId = req.steamId;
   try {
     const result = await pool.query(`
-      SELECT id, instance_id, item_id, quantity, status, source, wear_float, acquisition_float,
-             wear_class, repair_count, item_quality, paint_index, paint_seed, acquisition_season, acquired_at, updated_at,
-             favorite, protected, nickname, binding, mastery_xp, mastery_level, use_count, traits, provenance, last_used_at, broken_at
-      FROM user_inventory
-      WHERE steam_id = $1 AND status = 'active' AND quantity > 0 AND item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
-      ORDER BY acquired_at DESC
+      SELECT ui.id, ui.instance_id, ui.item_id, ui.quantity, ui.status, ui.source, ui.wear_float, ui.acquisition_float,
+             ui.wear_class, ui.repair_count, ui.item_quality, ui.paint_index, ui.paint_seed, ui.acquisition_season,
+             ui.acquired_at, ui.updated_at, ui.favorite, ui.protected, ui.nickname, ui.binding, ui.mastery_xp,
+             ui.mastery_level, ui.use_count, ui.traits, ui.provenance, ui.last_used_at, ui.broken_at,
+             wf.name AS catalog_name, wf.category AS catalog_category, wf.rarity AS catalog_rarity,
+             wf.properties AS catalog_properties
+      FROM user_inventory ui
+      LEFT JOIN webfishing_item_definitions wf ON wf.item_id = ui.item_id
+      WHERE ui.steam_id = $1 AND ui.status = 'active' AND ui.quantity > 0
+        AND ui.item_id NOT IN ('clash', 'defaultCue', 'defaultCueBall', 'greenFelt')
+      ORDER BY ui.acquired_at DESC
     `, [steamId]);
     const loadout = await pool.query(
       `SELECT ball_item_id, ball_instance_id, trail_item_id, trail_instance_id,
@@ -22547,10 +22491,10 @@ function webfishingMoneyAmount(value) {
 }
 
 function cleanWebfishingProfileSlot(value) {
-  return String(value || 'slot_4')
+  return String(value || 'cloud')
     .trim()
     .replace(/[^a-zA-Z0-9_.:-]/g, '_')
-    .slice(0, 64) || 'slot_4';
+    .slice(0, 64) || 'cloud';
 }
 
 const WEBFISHING_PROFILE_FLAGS = Object.freeze({
@@ -22561,7 +22505,7 @@ const WEBFISHING_PROFILE_FLAGS = Object.freeze({
   preserve_native_save: true,
   override_native_save: false,
   native_save_slots_preserved: 4,
-  resupply_profile_slot: 4,
+  profile_mode: 'cloud',
   skip_tutorial: true,
   restrict_servers: true,
   requires_resupply_locker: true
@@ -22608,7 +22552,7 @@ const WEBFISHING_DEFAULT_SERVER_POLICY = Object.freeze({
   require_resupply_locker: true,
   block_external_economy: true,
   native_save_slots_preserved: 4,
-  resupply_profile_slot: 4,
+  profile_mode: 'cloud',
   authoritative_events: true,
   same_instance_lobbies_only: true
 });
@@ -22761,7 +22705,7 @@ function webfishingProfileContract(profile = null, balancePayload = null) {
   return {
     ...WEBFISHING_PROFILE_FLAGS,
     initialized: Boolean(profile),
-    profile_slot: profile?.profile_slot || 'slot_4',
+    profile_slot: profile?.profile_slot || 'cloud',
     status: profile?.status || 'needs_illicit_profile',
     avatar_loadout: webfishingAvatarLoadoutForClient(profile?.avatar_loadout),
     server_policy: serverPolicy,
@@ -22981,16 +22925,16 @@ async function ensureWebfishingDefaultItems(client, accountId) {
 }
 
 async function ensureWebfishingProfile(client, integration, options = {}) {
-  const profileSlot = cleanWebfishingProfileSlot(options.profileSlot || options.profile_slot || options.saveSlot || options.save_slot || 'slot_4');
+  const profileSlot = cleanWebfishingProfileSlot(options.profileSlot || options.profile_slot || options.saveSlot || options.save_slot || 'cloud');
   const metadata = {
     import_allowed: false,
     save_sync: false,
-    delete_local_save: options.localSaveDeleted === true,
-    native_save_preserved: options.localSaveDeleted !== true,
-    preserve_native_save: options.localSaveDeleted !== true,
-    override_native_save: false,
     skip_tutorial: true,
-    ...(isPlainJsonObject(options.metadata) ? cloneJsonObject(options.metadata) : {})
+    ...(isPlainJsonObject(options.metadata) ? cloneJsonObject(options.metadata) : {}),
+    delete_local_save: false,
+    native_save_preserved: true,
+    preserve_native_save: true,
+    override_native_save: false
   };
   const existing = await client.query(
     `SELECT account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
@@ -23008,7 +22952,6 @@ async function ensureWebfishingProfile(client, integration, options = {}) {
            profile_slot = COALESCE(NULLIF($3, ''), profile_slot),
            server_policy = server_policy || $5::jsonb,
            tutorial_skipped = true,
-           local_save_deleted_at = CASE WHEN $6::boolean THEN NOW() ELSE local_save_deleted_at END,
            metadata = metadata || $4::jsonb,
            last_synced_at = NOW()
        WHERE account_id = $1
@@ -23019,8 +22962,7 @@ async function ensureWebfishingProfile(client, integration, options = {}) {
         integration.providerUserId,
         profileSlot,
         JSON.stringify(metadata),
-        JSON.stringify(WEBFISHING_DEFAULT_SERVER_POLICY),
-        options.localSaveDeleted === true
+        JSON.stringify(WEBFISHING_DEFAULT_SERVER_POLICY)
       ]
     );
     return { ...updated.rows[0], exists: true, created: false };
@@ -23035,7 +22977,7 @@ async function ensureWebfishingProfile(client, integration, options = {}) {
        account_id, provider_user_id, profile_slot, avatar_loadout, server_policy,
        tutorial_skipped, local_save_deleted_at, metadata
      )
-     VALUES ($1, $2, $3, '{}'::jsonb, $4::jsonb, true, CASE WHEN $6::boolean THEN NOW() ELSE NULL END, $5::jsonb)
+     VALUES ($1, $2, $3, '{}'::jsonb, $4::jsonb, true, NULL, $5::jsonb)
      RETURNING account_id, provider_user_id, profile_slot, status, avatar_loadout, server_policy,
                tutorial_skipped, local_save_deleted_at, metadata, created_at, last_synced_at`,
     [
@@ -23043,8 +22985,7 @@ async function ensureWebfishingProfile(client, integration, options = {}) {
       integration.providerUserId,
       profileSlot,
       JSON.stringify(WEBFISHING_DEFAULT_SERVER_POLICY),
-      JSON.stringify(metadata),
-      options.localSaveDeleted === true
+      JSON.stringify(metadata)
     ]
   );
   return { ...created.rows[0], exists: false, created: true };
@@ -23300,12 +23241,24 @@ async function webfishingProfilePayload(accountId, client = pool) {
   );
   const inventoryPayload = await webfishingInventoryPayload(accountId, client);
   const balancePayload = await webfishingBalancePayload(accountId, client);
+  const activeSession = await client.query(
+    `SELECT id, instance_origin, instance_key, lobby_id, lobby_open, last_seen_at
+     FROM webfishing_game_sessions
+     WHERE account_id = $1
+       AND status = 'active'
+       AND last_seen_at > NOW() - ($2::text || ' seconds')::interval
+     ORDER BY last_seen_at DESC
+     LIMIT 1`,
+    [accountId, WEBFISHING_SESSION_IDLE_SECONDS]
+  );
   const profile = profileResult.rows[0] || null;
   return {
     success: true,
     ...webfishingProfileContract(profile, balancePayload),
     profile,
     initialized: Boolean(profile),
+    in_game: activeSession.rows.length > 0,
+    active_session: activeSession.rows[0] || null,
     stats: await webfishingStatsPayload(accountId, client),
     definitions: inventoryPayload.definitions,
     inventory: inventoryPayload.inventory
@@ -23366,10 +23319,9 @@ app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
       providerUserId: ticket.steamId
     }, {
       create: true,
-      localSaveDeleted: req.body?.local_save_deleted === true || req.body?.localSaveDeleted === true,
       metadata: {
         steam_auth: true,
-        native_save_preserved: req.body?.native_save_preserved !== false,
+        native_save_preserved: true,
         override_native_save: false,
         client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60)
       }
@@ -23502,7 +23454,7 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
     await client.query('BEGIN');
     await ensureWebfishingProfile(client, req.integration, {
       create: true,
-      profileSlot: 'slot_4',
+      profileSlot: 'cloud',
       metadata: { gdweave: true, mod_version: modVersion, game_build: gameBuild, native_save_preserved: true }
     });
     await client.query(
@@ -23532,7 +23484,7 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
         webfishingNonceHash(nonce),
         supported ? 0 : 100,
         supported ? null : (!modVersion ? 'missing_mod_version' : `unsupported_game_build:${gameBuild || 'unknown'}`),
-        JSON.stringify({ catalog_hash: WEBFISHING_CATALOG_HASH, native_save_slot: 4 })
+        JSON.stringify({ catalog_hash: WEBFISHING_CATALOG_HASH, profile_mode: 'cloud', native_save_slot: null })
       ]
     );
     const balance = await webfishingBalancePayload(req.integration.accountId, client);
@@ -23554,7 +23506,8 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
       next_sequence: supported ? 1 : null,
       catalog_hash: WEBFISHING_CATALOG_HASH,
       catalog_build: expectedBuild,
-      native_save_slot: 4,
+      profile_mode: 'cloud',
+      native_save_slot: null,
       native_save_slots_preserved: [0, 1, 2, 3],
       balance,
       inventory: inventory.inventory,
@@ -24016,13 +23969,12 @@ app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, as
     await client.query('BEGIN');
     const profile = await ensureWebfishingProfile(client, req.integration, {
       create: true,
-      profileSlot: req.body?.profile_slot || req.body?.profileSlot || req.body?.save_slot || req.body?.saveSlot || 'slot_4',
-      localSaveDeleted: req.body?.local_save_deleted === true || req.body?.localSaveDeleted === true,
+      profileSlot: req.body?.profile_slot || req.body?.profileSlot || req.body?.save_slot || req.body?.saveSlot || 'cloud',
       metadata: {
         client_version: String(req.body?.client_version || req.body?.clientVersion || '').slice(0, 60),
         gdweave: req.body?.gdweave === true,
         lure: req.body?.lure === true,
-        native_save_preserved: req.body?.native_save_preserved !== false && req.body?.local_save_deleted !== true,
+        native_save_preserved: true,
         override_native_save: false
       }
     });
@@ -24037,8 +23989,8 @@ app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, as
       preserve_native_save: true,
       override_native_save: false,
       message: profile.created
-        ? 'Created the distinct ResupplyLocker profile in slot 5. Native slots 1-4 remain unchanged.'
-        : 'Using the ResupplyLocker profile in slot 5. Native slots 1-4 remain unchanged.'
+        ? 'Created the ResupplyLocker cloud profile. Native slots 1-4 remain unchanged.'
+        : 'Using the ResupplyLocker cloud profile. Native slots 1-4 remain unchanged.'
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

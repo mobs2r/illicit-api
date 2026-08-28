@@ -43,9 +43,10 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
             auth_ticket = steamAuthTicket,
             device_id = _deviceId,
             display_name = displayName,
-            local_save_deleted = localSaveDeleted,
-            native_save_preserved = !localSaveDeleted,
-            override_native_save = true
+            local_save_deleted = false,
+            native_save_preserved = true,
+            override_native_save = false,
+            profile_mode = "cloud"
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_apiUrl}/api/integrations/webfishing/steam-auth");
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
@@ -137,17 +138,18 @@ public sealed class IllicitWebfishingBridge : BaseUnityPlugin
         return balance;
     }
 
-    public async Task<JsonDocument> InitProfile(string profileSlot = "slot_0", bool localSaveDeleted = false)
+    public async Task<JsonDocument> InitProfile(string profileSlot = "cloud", bool localSaveDeleted = false)
         => await PostJson("/api/integrations/webfishing/profile/init", new
         {
             profile_slot = profileSlot,
-            local_save_deleted = localSaveDeleted,
-            native_save_preserved = !localSaveDeleted,
-            override_native_save = true,
-            gdweave = true
+            local_save_deleted = false,
+            native_save_preserved = true,
+            override_native_save = false,
+            profile_mode = "cloud",
+            bepinex = true
         });
 
-    public async Task<JsonDocument> ForceIllicitProfile(string profileSlot = "slot_0", params string[] localSavePaths)
+    public async Task<JsonDocument> ForceIllicitProfile(string profileSlot = "cloud", params string[] localSavePaths)
     {
         CountLocalSaveData(localSavePaths);
         return await InitProfile(profileSlot, false);

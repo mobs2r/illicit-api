@@ -41,6 +41,9 @@ public sealed class Mod : IMod, IDisposable
     public Mod(IModInterface modInterface)
     {
         this.modInterface = modInterface;
+        // Cloud mode is opt-in for each game launch. A stale marker must never
+        // make the bridge overlay a user's native save before they click Cloud.
+        WriteText(GetProfileModePath(), "0");
         ReloadConfiguration(force: true);
         RegisterScriptMods(modInterface);
         modInterface.Logger.Information("ResupplyLocker WEBFISHING {Version} loaded.", ModVersion);
@@ -197,7 +200,8 @@ public sealed class Mod : IMod, IDisposable
         {
             mod_version = ModVersion,
             game_build = ResolveGameBuild(),
-            native_save_slot = 4,
+            profile_mode = "cloud",
+            native_save_slot = (int?)null,
             native_save_preserved = true
         };
         var response = await SendJson(HttpMethod.Post, "/api/integrations/webfishing/session/start", payload, token);
@@ -240,6 +244,7 @@ public sealed class Mod : IMod, IDisposable
         var response = await SendJson(HttpMethod.Get, "/api/integrations/webfishing/profile", null, token);
         if (response.Status == HttpStatusCode.Unauthorized) { InvalidateCredential(); return; }
         if (!response.Success) throw new InvalidOperationException(response.Error);
+        WriteText(GetProfileCachePath(), response.Body);
         using var document = JsonDocument.Parse(response.Body);
         UpdateMoneyCache(document.RootElement);
         UpdateAvatarCache(document.RootElement);
@@ -425,7 +430,9 @@ public sealed class Mod : IMod, IDisposable
             instance_key = instanceKey,
             session_id = string.IsNullOrWhiteSpace(sessionId) ? null : sessionId,
             next_sequence = nextSequence,
-            profile_slot = 4,
+            profile_mode = "cloud",
+            native_save_slot = (int?)null,
+            native_save_preserved = true,
             native_slots_preserved = new[] { 0, 1, 2, 3 },
             error = string.IsNullOrWhiteSpace(lastError) ? null : lastError,
             updated_at = DateTimeOffset.UtcNow
@@ -490,6 +497,7 @@ public sealed class Mod : IMod, IDisposable
 
     private static string GetMoneyCachePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_money.txt");
     private static string GetAvatarCachePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_avatar.json");
+    private static string GetProfileCachePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_profile.json");
     private static string GetServerTitleCachePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_server_title.txt");
     private static string GetBridgeStatePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_bridge_state.json");
     private static string GetLobbyCachePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_lobby.json");
@@ -547,6 +555,9 @@ public sealed class Mod : IMod, IDisposable
 
     private static IEnumerable<string> CandidateConfigFiles()
     {
+        // The in-game Cloud dialog writes this file. It intentionally wins over
+        // the packaged default while environment variables remain authoritative.
+        yield return Path.Combine(GetUserDataPath(), "illicit_webfishing_config.json");
         var assemblyDirectory = Path.GetDirectoryName(typeof(Mod).Assembly.Location);
         if (!string.IsNullOrWhiteSpace(assemblyDirectory))
         {
@@ -555,7 +566,6 @@ public sealed class Mod : IMod, IDisposable
         }
         yield return Path.Combine(AppContext.BaseDirectory, "config.json");
         yield return Path.Combine(AppContext.BaseDirectory, "IllicitWebfishingBridge.config.json");
-        yield return Path.Combine(GetUserDataPath(), "illicit_webfishing_config.json");
     }
 
     private string ResolveLocalSteamId()
@@ -735,7 +745,9 @@ public sealed class Mod : IMod, IDisposable
 
 var _illicit_profile_timer = 0.0
 var _illicit_avatar_cache = ""
+var _illicit_inventory_cache = ""
 var _illicit_profile_mode_cache = -1
+var _illicit_hydrating = false
 
 func _ready():
 	set_process(true)
@@ -745,7 +757,7 @@ func _process(delta):
 	_illicit_profile_timer += delta
 	if _illicit_profile_timer >= 0.5:
 		_illicit_profile_timer = 0.0
-		_illicit_write_profile_mode()
+		_illicit_read_profile_mode()
 		_illicit_apply_profile()
 
 func _illicit_read_text(path):
@@ -756,17 +768,16 @@ func _illicit_read_text(path):
 	file.close()
 	return text.strip_edges()
 
-func _illicit_write_profile_mode():
-	var active = 1 if UserSave.current_loaded_slot == 4 else 0
+func _illicit_read_profile_mode():
+	var active = 1 if _illicit_read_text("user://illicit_webfishing_profile_active.txt") == "1" else 0
 	if active == _illicit_profile_mode_cache: return
 	_illicit_profile_mode_cache = active
-	var file = File.new()
-	if file.open("user://illicit_webfishing_profile_active.txt", File.WRITE) == OK:
-		file.store_string(str(active))
-		file.close()
+	if active == 0:
+		_illicit_avatar_cache = ""
+		_illicit_inventory_cache = ""
 
 func _illicit_profile_enabled():
-	return UserSave.current_loaded_slot == 4
+	return _illicit_profile_mode_cache == 1
 
 func _illicit_queue_event(data):
 	if !_illicit_profile_enabled() or typeof(data) != TYPE_DICTIONARY: return
@@ -779,7 +790,7 @@ func _illicit_queue_event(data):
 	file.close()
 
 func _illicit_queue_acquisition(item_id, ref, size, quality):
-	if !_illicit_profile_enabled() or !Globals.item_data.has(item_id): return
+	if _illicit_hydrating or !_illicit_profile_enabled() or !Globals.item_data.has(item_id): return
 	_illicit_queue_event({"type":"item_acquired", "native_item_id":str(item_id), "local_ref":str(ref), "quantity":1, "size":float(size), "quality":int(quality)})
 
 func _illicit_queue_sale(ref):
@@ -803,7 +814,48 @@ func _illicit_apply_profile():
 	if !_illicit_profile_enabled(): return
 	var text = _illicit_read_text("user://illicit_webfishing_money.txt")
 	if text != "": money = max(0, int(ceil(float(text))))
+	_illicit_apply_inventory()
 	_illicit_apply_avatar()
+
+func _illicit_apply_inventory():
+	var text = _illicit_read_text("user://illicit_webfishing_profile.json")
+	if text == "": return
+	var parsed = JSON.parse(text)
+	if parsed.error != OK or typeof(parsed.result) != TYPE_DICTIONARY: return
+	var rows = parsed.result.get("inventory", [])
+	if typeof(rows) != TYPE_ARRAY: return
+	var inventory_text = to_json(rows)
+	if inventory_text == _illicit_inventory_cache: return
+	_illicit_hydrating = true
+	inventory = []
+	hotbar = {0: 1, 1: 0, 2: 0, 3: 0, 4: 0}
+	var empty_ref = _add_item("empty_hand", 1, 1.0, 0, [], false)
+	hotbar[0] = empty_ref
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY or str(row.get("status", "active")) != "active": continue
+		var properties = row.get("properties", {})
+		var traits = row.get("traits", {})
+		var provenance = row.get("provenance", {})
+		if typeof(properties) != TYPE_DICTIONARY: properties = {}
+		if typeof(traits) != TYPE_DICTIONARY: traits = {}
+		if typeof(provenance) != TYPE_DICTIONARY: provenance = {}
+		var native_id = str(properties.get("native_id", traits.get("native_item_id", "")))
+		if native_id == "": continue
+		if str(row.get("type", "")).begins_with("webfishing_cosmetic"):
+			if Globals.cosmetic_data.has(native_id) and !cosmetics_unlocked.has(native_id): cosmetics_unlocked.append(native_id)
+			continue
+		if !Globals.item_data.has(native_id): continue
+		var quantity = clamp(int(row.get("quantity", 1)), 1, 100)
+		var local_ref = str(provenance.get("localRef", provenance.get("local_ref", "")))
+		var base_ref = int(local_ref) if local_ref.is_valid_integer() else abs(str(row.get("instance_id", native_id)).hash())
+		var size = float(traits.get("size", properties.get("average_size", 1.0)))
+		var quality = clamp(int(traits.get("quality", 0)), 0, 5)
+		for copy in quantity:
+			_add_item(native_id, base_ref + copy, size, quality, [], false)
+	_illicit_hydrating = false
+	_illicit_inventory_cache = inventory_text
+	emit_signal("_inventory_refresh")
+	emit_signal("_hotbar_refresh")
 
 func _illicit_slot_id(slot, value):
 	var clean = str(value).strip_edges().to_lower()
@@ -859,7 +911,7 @@ func _illicit_apply_avatar():
                 if (ready.Check(token))
                 {
                     yield return token;
-                    foreach (var injected in InjectLine(1, "call_deferred(\"_illicit_install_marker\")\ncall_deferred(\"_illicit_apply_server_title\")")) yield return injected;
+                    foreach (var injected in InjectLine(1, "call_deferred(\"_illicit_install_marker\")\ncall_deferred(\"_illicit_install_cloud_button\")\ncall_deferred(\"_illicit_apply_server_title\")")) yield return injected;
                     continue;
                 }
                 if (startLobby.Check(token))
@@ -886,16 +938,108 @@ func _illicit_read_text(path):
 	return text.strip_edges()
 
 func _illicit_install_marker():
-	if has_node("ResupplyLockerLoaded"): return
-	var marker = Label.new()
+	if has_node("ResupplyLockerOverlay"): return
+	var overlay = CanvasLayer.new()
+	overlay.name = "ResupplyLockerOverlay"
+	overlay.layer = 120
+	add_child(overlay)
+	var marker = Polygon2D.new()
 	marker.name = "ResupplyLockerLoaded"
-	marker.text = "ϟ"
-	marker.hint_tooltip = "ResupplyLocker loaded"
-	marker.modulate = Color("ef271b")
-	marker.rect_position = Vector2(14, 12)
-	marker.rect_min_size = Vector2(28, 28)
-	marker.align = Label.ALIGN_CENTER
-	add_child(marker)
+	marker.polygon = PoolVector2Array([
+		Vector2(10, 0), Vector2(1, 14), Vector2(8, 14),
+		Vector2(5, 28), Vector2(21, 10), Vector2(13, 10), Vector2(18, 0)
+	])
+	marker.color = Color("ef271b")
+	marker.position = Vector2(14, 12)
+	overlay.add_child(marker)
+
+func _illicit_cloud_icon():
+	var icon = Polygon2D.new()
+	icon.name = "CloudIcon"
+	icon.polygon = PoolVector2Array([
+		Vector2(10, 31), Vector2(10, 25), Vector2(14, 21), Vector2(20, 20),
+		Vector2(22, 14), Vector2(28, 11), Vector2(34, 13), Vector2(38, 19),
+		Vector2(43, 19), Vector2(48, 23), Vector2(48, 31)
+	])
+	icon.color = Color("ffeed5")
+	icon.position = Vector2(2, 5)
+	return icon
+
+func _illicit_install_cloud_button():
+	if has_node("resupply_cloud_button") or !has_node("save_select_button"): return
+	var native_button = $save_select_button
+	var cloud = native_button.duplicate(0)
+	cloud.name = "resupply_cloud_button"
+	cloud.icon = null
+	cloud.anchor_left = native_button.anchor_left - 0.043
+	cloud.anchor_right = native_button.anchor_right - 0.043
+	cloud.hint_tooltip = "Connect a ResupplyLocker cloud profile"
+	for child in cloud.get_children(): child.queue_free()
+	cloud.add_child(_illicit_cloud_icon())
+	cloud.connect("pressed", self, "_illicit_open_cloud_dialog")
+	add_child(cloud)
+
+func _illicit_config_origin():
+	var file = File.new()
+	if !file.file_exists("user://illicit_webfishing_config.json") or file.open("user://illicit_webfishing_config.json", File.READ) != OK: return "https://illicit.up.railway.app"
+	var parsed = JSON.parse(file.get_as_text())
+	file.close()
+	if parsed.error == OK and typeof(parsed.result) == TYPE_DICTIONARY: return str(parsed.result.get("api_url", "https://illicit.up.railway.app"))
+	return "https://illicit.up.railway.app"
+
+func _illicit_open_cloud_dialog():
+	if has_node("ResupplyLockerCloudDialog"):
+		$ResupplyLockerCloudDialog.popup_centered(Vector2(500, 176))
+		return
+	var dialog = WindowDialog.new()
+	dialog.name = "ResupplyLockerCloudDialog"
+	dialog.window_title = "ResupplyLocker Cloud"
+	var content = VBoxContainer.new()
+	content.name = "Content"
+	content.anchor_right = 1.0
+	content.anchor_bottom = 1.0
+	content.margin_left = 18
+	content.margin_top = 18
+	content.margin_right = -18
+	content.margin_bottom = -18
+	var label = Label.new()
+	label.text = "Cloud API host"
+	var host = LineEdit.new()
+	host.name = "Host"
+	host.text = _illicit_config_origin()
+	host.placeholder_text = "https://illicit.up.railway.app"
+	var connect_button = Button.new()
+	connect_button.text = "Connect Cloud Profile"
+	connect_button.connect("pressed", self, "_illicit_connect_cloud", [dialog, host])
+	content.add_child(label)
+	content.add_child(host)
+	content.add_child(connect_button)
+	dialog.add_child(content)
+	add_child(dialog)
+	dialog.popup_centered(Vector2(500, 176))
+
+func _illicit_set_profile_mode(active):
+	var file = File.new()
+	if file.open("user://illicit_webfishing_profile_active.txt", File.WRITE) == OK:
+		file.store_string("1" if active else "0")
+		file.close()
+
+func _illicit_connect_cloud(dialog, host):
+	var origin = str(host.text).strip_edges()
+	while origin.ends_with("/"): origin = origin.substr(0, origin.length() - 1)
+	if !origin.begins_with("https://") and !origin.begins_with("http://localhost"):
+		host.text = "https://illicit.up.railway.app"
+		return
+	var file = File.new()
+	if file.open("user://illicit_webfishing_config.json", File.WRITE) != OK: return
+	file.store_string(to_json({"api_url":origin, "fork_name":"illicit.page"}))
+	file.close()
+	UserSave._quick_save()
+	UserSave.current_loaded_slot = -1
+	_illicit_set_profile_mode(true)
+	PlayerData._reset_save()
+	dialog.hide()
+	PopupMessage._show_popup("Connecting ResupplyLocker cloud profile...")
 
 func _illicit_apply_server_title():
 	var title = _illicit_read_text("user://illicit_webfishing_server_title.txt")
@@ -913,20 +1057,13 @@ func _illicit_apply_server_title():
 
         public IEnumerable<Token> Modify(string path, IEnumerable<Token> tokens)
         {
-            var refresh = new FunctionWaiter("_refresh");
             var selected = new FunctionWaiter("_save_selected");
             foreach (var token in tokens)
             {
-                if (refresh.Check(token))
-                {
-                    yield return token;
-                    foreach (var injected in InjectLine(1, "call_deferred(\"_illicit_add_resupply_profile\")")) yield return injected;
-                    continue;
-                }
                 if (selected.Check(token))
                 {
                     yield return token;
-                    foreach (var injected in InjectLine(1, "_illicit_set_profile_mode(slot == 4)")) yield return injected;
+                    foreach (var injected in InjectLine(1, "_illicit_set_profile_mode(false)")) yield return injected;
                     continue;
                 }
                 yield return token;
@@ -939,50 +1076,6 @@ func _illicit_set_profile_mode(active):
 		file.store_string("1" if active else "0")
 		file.close()
 
-func _illicit_config_origin():
-	var file = File.new()
-	if !file.file_exists("user://illicit_webfishing_config.json") or file.open("user://illicit_webfishing_config.json", File.READ) != OK: return "https://illicit.up.railway.app"
-	var parsed = JSON.parse(file.get_as_text())
-	file.close()
-	if parsed.error == OK and typeof(parsed.result) == TYPE_DICTIONARY: return str(parsed.result.get("api_url", "https://illicit.up.railway.app"))
-	return "https://illicit.up.railway.app"
-
-func _illicit_add_resupply_profile():
-	if !is_instance_valid(box) or box.has_node("ResupplyLockerProfile"): return
-	var profile = Button.new()
-	profile.name = "ResupplyLockerProfile"
-	profile.text = "ϟ  ResupplyLocker Profile"
-	profile.hint_tooltip = "Uses isolated save slot 5; native slots 1-4 stay untouched."
-	profile.connect("pressed", self, "_save_selected", [4])
-	box.add_child(profile)
-	box.move_child(profile, 0)
-	var row = HBoxContainer.new()
-	row.name = "ResupplyLockerHost"
-	var host = LineEdit.new()
-	host.name = "Host"
-	host.text = _illicit_config_origin()
-	host.placeholder_text = "https://illicit.up.railway.app"
-	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var apply = Button.new()
-	apply.text = "Use Host"
-	apply.connect("pressed", self, "_illicit_save_host", [host])
-	row.add_child(host)
-	row.add_child(apply)
-	box.add_child(row)
-	box.move_child(row, 1)
-
-func _illicit_save_host(host):
-	var origin = str(host.text).strip_edges()
-	while origin.ends_with("/"): origin = origin.substr(0, origin.length() - 1)
-	if !origin.begins_with("https://") and !origin.begins_with("http://localhost"):
-		host.text = "https://illicit.up.railway.app"
-		return
-	var file = File.new()
-	if file.open("user://illicit_webfishing_config.json", File.WRITE) == OK:
-		file.store_string(to_json({"api_url":origin, "fork_name":"illicit.page"}))
-		file.close()
-	host.text = origin
-
 """)) yield return token;
         }
     }
@@ -993,31 +1086,37 @@ func _illicit_save_host(host):
 
         public IEnumerable<Token> Modify(string path, IEnumerable<Token> tokens)
         {
+            var configuredHooks = LoadConfigValue("ILLICIT_WEBFISHING_DEBUG_NETWORK_HOOKS", ["debug_network_hooks", "debugNetworkHooks"]);
+            var selectedHooks = string.IsNullOrWhiteSpace(configuredHooks)
+                ? null
+                : configuredHooks.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bool HookEnabled(string name) => selectedHooks == null || selectedHooks.Contains("all") || selectedHooks.Contains(name);
             var created = new FunctionWaiter("_on_Lobby_Created");
             var connect = new FunctionWaiter("_connect_to_lobby");
             var joined = new FunctionWaiter("_on_Lobby_Joined");
             var leave = new FunctionWaiter("_leave_lobby");
             foreach (var token in tokens)
             {
-                if (created.Check(token))
+                if (HookEnabled("created") && created.Check(token))
                 {
                     yield return token;
                     foreach (var injected in InjectLine(1, "call_deferred(\"_illicit_stamp_lobby\", lobby_id, connect)")) yield return injected;
                     continue;
                 }
-                if (connect.Check(token))
+                if (HookEnabled("connect") && connect.Check(token))
                 {
                     yield return token;
-                    foreach (var injected in InjectLine(1, "if !_illicit_lobby_allowed(id):\n\tPopupMessage._show_popup(\"This lobby uses a different ResupplyLocker instance.\")\n\treturn")) yield return injected;
+                    foreach (var injected in InjectLine(1, "if !_illicit_lobby_allowed(id): return")) yield return injected;
                     continue;
                 }
-                if (joined.Check(token))
+                if (HookEnabled("joined") && joined.Check(token))
                 {
                     yield return token;
                     foreach (var injected in InjectLine(1, "call_deferred(\"_illicit_write_lobby_state\", lobby_id, response == 1)")) yield return injected;
                     continue;
                 }
-                if (leave.Check(token))
+                if (HookEnabled("leave") && leave.Check(token))
                 {
                     yield return token;
                     foreach (var injected in InjectLine(1, "_illicit_write_lobby_state(STEAM_LOBBY_ID, false)")) yield return injected;
@@ -1047,7 +1146,9 @@ func _illicit_filter_lobbies(lobbies):
 
 func _illicit_lobby_allowed(lobby_id):
 	var key = _illicit_instance_key()
-	return key != "" and Steam.getLobbyData(lobby_id, "resupply_instance") == key
+	var allowed = key != "" and Steam.getLobbyData(lobby_id, "resupply_instance") == key
+	if !allowed: PopupMessage._show_popup("This lobby uses a different ResupplyLocker instance.")
+	return allowed
 
 func _illicit_stamp_lobby(lobby_id, connect):
 	if connect != 1: return

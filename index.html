@@ -9731,7 +9731,9 @@
     }
 
     .inventory-thumb .ball-preview,
-    .inventory-thumb .inventory-thumb-mark {
+    .inventory-thumb .inventory-thumb-mark,
+    .inventory-thumb .inventory-thumb-webfishing-icon,
+    .inventory-thumb .inventory-thumb-webfishing-fallback {
       position: relative;
       z-index: 1;
     }
@@ -9739,6 +9741,35 @@
     .inventory-thumb .ball-preview {
       height: 38px;
       margin: 0;
+      width: 38px;
+    }
+
+    .inventory-thumb.is-webfishing {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255,255,255,.12), transparent 48%),
+        linear-gradient(145deg, #203327, #0B1710 72%);
+    }
+
+    .inventory-thumb.is-webfishing::before {
+      background: linear-gradient(135deg, rgba(167,212,111,.12), transparent 58%);
+    }
+
+    .inventory-thumb-webfishing-icon {
+      height: 38px;
+      image-rendering: pixelated;
+      object-fit: contain;
+      width: 38px;
+    }
+
+    .inventory-thumb-webfishing-fallback {
+      align-items: center;
+      color: #DDF2C8;
+      display: flex;
+      font-size: 24px;
+      height: 38px;
+      justify-content: center;
+      line-height: 1;
+      text-shadow: 0 1px 0 #000;
       width: 38px;
     }
 
@@ -19364,7 +19395,7 @@
                 <div class="settings-section-title" id="inventoryItemsTitle">Backpack</div>
                 <div class="inventory-filter-bar" role="search" aria-label="Filter Backpack">
                   <input class="setting-input" id="inventorySearch" type="search" placeholder="Search name, nickname, source, or ID" autocomplete="off">
-                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option></select>
+                  <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option><option value="WEBFISHING">WEBFISHING</option></select>
                   <select class="filter-select" id="inventoryCategoryFilter" aria-label="Category"><option value="all">All categories</option><option value="Style">Style</option><option value="Equipment">Equipment</option><option value="Utility">Utility</option><option value="Collectible">Collectible</option></select>
                   <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option></select>
                   <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option></select>
@@ -23041,7 +23072,7 @@
 
     function isWithdrawnInventoryItem(id) {
       const cleanId = String(id || '');
-      return cleanId.startsWith('webfishing:') || WITHDRAWN_IDLER_ITEM_IDS.has(cleanId);
+      return WITHDRAWN_IDLER_ITEM_IDS.has(cleanId);
     }
 
     function webfishingCatalogFallback(id) {
@@ -23087,6 +23118,36 @@
 
     function getCatalogItem(id) {
       return ALL_ITEMS.find(item => item.id === id) || webfishingCatalogFallback(id) || BALL_CATALOG[0];
+    }
+
+    function inventoryCatalogItem(entry = {}) {
+      const itemId = entry.id || entry.item_id;
+      const fallback = getCatalogItem(itemId);
+      if (!String(itemId || '').startsWith('webfishing:')) return fallback;
+      const category = String(entry.catalogCategory || entry.catalog_category || '').toLowerCase();
+      const type = entry.catalogType || entry.catalog_type || ({
+        cosmetic: 'webfishing_cosmetic',
+        tool: 'webfishing_tool',
+        bait: 'webfishing_bait',
+        fish: 'webfishing_fish',
+        collectible: 'webfishing_collectible'
+      }[category]) || fallback.type;
+      const properties = {
+        ...(fallback.properties || {}),
+        ...(entry.properties && typeof entry.properties === 'object' ? entry.properties : {})
+      };
+      const iconUrl = entry.iconUrl || entry.icon_url || properties.wiki_icon_url || properties.icon_url || fallback.iconUrl || '';
+      const wikiPageUrl = entry.wikiPageUrl || entry.wiki_page_url || properties.wiki_page_url || fallback.wikiPageUrl || '';
+      return {
+        ...fallback,
+        name: entry.catalogName || entry.catalog_name || entry.name || fallback.name,
+        type,
+        rarity: entry.catalogRarity || entry.catalog_rarity || entry.rarity || fallback.rarity,
+        properties,
+        iconUrl,
+        wikiPageUrl,
+        webfishing: true
+      };
     }
 
     function isExperimentalCatalogItem(item) {
@@ -23229,6 +23290,38 @@
       return item.felt || item.color || '#0B6E35';
     }
 
+    function isStackableBrowserInventoryItem(itemId) {
+      const id = String(itemId || '');
+      const item = getCatalogItem(id);
+      return item.type === 'scratcher'
+        || ['repairKit', 'nameColorChange', 'nameFontChange'].includes(id)
+        || STACKABLE_UTILITY_ITEMS.some(candidate => candidate.id === id);
+    }
+
+    function consolidateCachedInventoryStacks(rows = []) {
+      const normalized = [];
+      const stacks = new Map();
+      rows.forEach(row => {
+        if (!isStackableBrowserInventoryItem(row.id)) {
+          normalized.push(row);
+          return;
+        }
+        const key = `${row.id}:${row.status || 'active'}`;
+        const existing = stacks.get(key);
+        if (existing) {
+          existing.qty += Math.max(1, Number(row.qty) || 1);
+          if (new Date(row.acquiredAt || 0) < new Date(existing.acquiredAt || 0)) {
+            existing.acquiredAt = row.acquiredAt;
+          }
+          return;
+        }
+        const stack = { ...row, qty: Math.max(1, Number(row.qty) || 1) };
+        stacks.set(key, stack);
+        normalized.push(stack);
+      });
+      return normalized;
+    }
+
     function getLocalInventory() {
       const defaults = [
         { id: DEFAULT_LOADOUT.ball, qty: 1, status: 'active', source: 'default', wearFloat: 0, wearClass: 'default', quality: 'default', repairCount: 0, paintIndex: 0, paintSeed: 0 },
@@ -23264,10 +23357,16 @@
             useCount: Math.max(0, Number(item.useCount ?? item.use_count) || 0),
             traits: item.traits && typeof item.traits === 'object' ? item.traits : {},
             provenance: item.provenance && typeof item.provenance === 'object' ? item.provenance : {},
+            catalogName: item.catalogName || item.catalog_name || item.name || null,
+            catalogCategory: item.catalogCategory || item.catalog_category || null,
+            catalogRarity: item.catalogRarity || item.catalog_rarity || item.rarity || null,
+            properties: item.properties && typeof item.properties === 'object' ? item.properties : {},
+            iconUrl: item.iconUrl || item.icon_url || null,
+            wikiPageUrl: item.wikiPageUrl || item.wiki_page_url || null,
             lastUsedAt: item.lastUsedAt || item.last_used_at || null,
             brokenAt: item.brokenAt || item.broken_at || null
           }));
-        return [...defaults, ...rows];
+        return [...defaults, ...consolidateCachedInventoryStacks(rows)];
       }
       return defaults;
     }
@@ -23371,6 +23470,14 @@
           useCount: Math.max(0, Number(row.use_count ?? row.useCount) || 0),
           traits: row.traits && typeof row.traits === 'object' ? row.traits : {},
           provenance: row.provenance && typeof row.provenance === 'object' ? row.provenance : {},
+          catalogName: row.catalog_name || row.catalogName || row.name || null,
+          catalogCategory: row.catalog_category || row.catalogCategory || null,
+          catalogRarity: row.catalog_rarity || row.catalogRarity || row.rarity || null,
+          properties: row.catalog_properties && typeof row.catalog_properties === 'object'
+            ? row.catalog_properties
+            : row.properties && typeof row.properties === 'object' ? row.properties : {},
+          iconUrl: row.icon_url || row.iconUrl || row.catalog_properties?.wiki_icon_url || row.catalog_properties?.icon_url || null,
+          wikiPageUrl: row.wiki_page_url || row.wikiPageUrl || row.catalog_properties?.wiki_page_url || null,
           lastUsedAt: row.last_used_at || row.lastUsedAt || null,
           brokenAt: row.broken_at || row.brokenAt || null
         }));
@@ -24352,6 +24459,19 @@
     }
 
     function inventoryThumbnailHtml(item, entry = {}) {
+      if (String(item.id || entry.id || entry.item_id || '').startsWith('webfishing:')) {
+        const resolved = inventoryCatalogItem({ ...entry, id: item.id || entry.id || entry.item_id });
+        const iconUrl = resolved.iconUrl || resolved.properties?.wiki_icon_url || resolved.properties?.icon_url || '';
+        const type = String(resolved.type || 'webfishing_cosmetic');
+        const fallback = type === 'webfishing_tool' ? '&#127907;'
+          : type === 'webfishing_fish' ? '&#128031;'
+          : type === 'webfishing_bait' ? '&#129422;'
+          : type === 'webfishing_collectible' ? '&#127890;'
+          : '&#128062;';
+        return `<span class="inventory-thumb is-webfishing">${iconUrl
+          ? `<img class="inventory-thumb-webfishing-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false;"><span class="inventory-thumb-webfishing-fallback" hidden aria-hidden="true">${fallback}</span>`
+          : `<span class="inventory-thumb-webfishing-fallback" aria-hidden="true">${fallback}</span>`}</span>`;
+      }
       const feltItem = item.type === 'felt' ? item : getEquippedFeltItem();
       const felt = safePreviewColor(feltItem.felt || feltItem.color, '#176B3A');
       return `<span class="inventory-thumb" style="--thumb-felt:${felt}">${renderBallPreview(item, entry)}</span>`;
@@ -25119,7 +25239,7 @@
       if (slots) slots.innerHTML = Array.from({ length: 5 }, (_, index) => {
         const entry = selected[index];
         if (!entry) return '<div class="trade-up-slot">Empty</div>';
-        const item = getCatalogItem(entry.id);
+        const item = inventoryCatalogItem(entry);
         return `<div class="trade-up-slot filled" style="border-color:${inventoryNameColor(item, entry)}">${escapeHtml(item.name)}</div>`;
       }).join('');
       if (status) status.textContent = selected.length === 0
@@ -25290,8 +25410,8 @@
       });
       const rarityTier = item => TRADE_UP_TIERS.get(item.rarity) ?? -1;
       return entries.sort((a, b) => {
-        const itemA = getCatalogItem(a.id);
-        const itemB = getCatalogItem(b.id);
+        const itemA = inventoryCatalogItem(a);
+        const itemB = inventoryCatalogItem(b);
         if (sort === 'newest') return new Date(b.acquiredAt || 0) - new Date(a.acquiredAt || 0);
         if (sort === 'name') return String(a.nickname || itemA.name).localeCompare(String(b.nickname || itemB.name));
         if (sort === 'mastery') return Number(b.masteryLevel || 1) - Number(a.masteryLevel || 1) || Number(b.masteryXp || 0) - Number(a.masteryXp || 0);
@@ -25308,7 +25428,7 @@
       return new Set([loadout.ballInstanceId, loadout.trailInstanceId, loadout.cueInstanceId, loadout.cueBallInstanceId, loadout.feltInstanceId].filter(Boolean));
     }
 
-    function canSelectForSalvage(entry, item = getCatalogItem(entry.id)) {
+    function canSelectForSalvage(entry, item = inventoryCatalogItem(entry)) {
       if (!entry.instanceId || entry.status !== 'active' || item.locked) return false;
       if (entry.favorite || entry.protected || entry.binding && entry.binding !== 'unbound') return false;
       if (isPermanentQuality(entry.quality)) return false;
@@ -25527,7 +25647,7 @@
         .filter(entry => entry.id === 'repairKit' && entry.status === 'active' && !entry.protected)
         .reduce((sum, entry) => sum + (Number(entry.qty) || 0), 0);
       grid.innerHTML = inventory.length ? inventory.map(entry => {
-        const item = getCatalogItem(entry.id);
+        const item = inventoryCatalogItem(entry);
         const availableQty = availableInventoryQuantity(item.id);
         const consumableType = ['scratcher', 'lottery_ticket'].includes(item.type) || (item.type === 'utility' && item.claimSlip !== true);
         const betCompatible = item.type === 'ball' || item.type === 'cue_ball';
@@ -29042,7 +29162,7 @@
     function tradeableInventoryItems() {
       return getLocalInventory()
         .filter(entry => availableInventoryQuantity(entry.id) > 0)
-        .map(entry => ({ entry, item: getCatalogItem(entry.id) }))
+        .map(entry => ({ entry, item: inventoryCatalogItem(entry) }))
         .filter(({ item }) => isAuctionableItem(item));
     }
 
@@ -29085,7 +29205,7 @@
         ? filteredOwned.map(({ entry, item }) => steamTradeCardHtml(entry, item, 'offer', steamTradeOfferSelection.some(selected => selected.key === steamTradeItemKey(entry, false)))).join('')
         : '<div class="steam-trade-empty">No matching tradeable items.</div>';
       const requestable = steamTradeRequestableInventory
-        .map(entry => ({ entry, item: getCatalogItem(entry.id || entry.item_id) }))
+        .map(entry => ({ entry, item: inventoryCatalogItem({ ...entry, id: entry.id || entry.item_id }) }))
         .filter(({ item }) => isAuctionableItem(item))
         .filter(({ item }) => !requestFilter || `${item.name} ${item.id}`.toLowerCase().includes(requestFilter))
         .slice(0, 180);
@@ -29117,7 +29237,7 @@
       const request = side === 'request';
       const selection = request ? steamTradeRequestSelection : steamTradeOfferSelection;
       const source = request
-        ? steamTradeRequestableInventory.map(entry => ({ entry, item: getCatalogItem(entry.id || entry.item_id) }))
+        ? steamTradeRequestableInventory.map(entry => ({ entry, item: inventoryCatalogItem({ ...entry, id: entry.id || entry.item_id }) }))
         : tradeableInventoryItems();
       if (!add) {
         const index = selection.findIndex(item => item.key === key);
@@ -38592,6 +38712,8 @@
       }
       const loadout = profileData.avatar_loadout || profileData.profile?.avatar_loadout || {};
       const choices = webfishingInventoryChoices(profileData);
+      const cloudMode = String(profileData.profile_slot || profileData.profile?.profile_slot || 'cloud') === 'cloud';
+      const activeItems = choices.filter(choice => choice.status === 'active').length;
       const slotHtml = WEBFISHING_AVATAR_SLOTS.map(([slot, label]) => {
         const selectedValue = selectedWebfishingValue(slot, loadout);
         const config = WEBFISHING_CHARACTER_OPTIONS[slot];
@@ -38613,14 +38735,22 @@
       }).join('');
       panel.innerHTML = `
         <div class="webfishing-editor-head">
-          <div class="webfishing-editor-title">Character Editor</div>
+          <div>
+            <div class="webfishing-editor-title">Character Editor</div>
+            <div class="webfishing-contract-strip" aria-label="WEBFISHING cloud profile state">
+              <span>${cloudMode ? '☁ Cloud Profile' : 'Local Migration'}</span>
+              <span>${activeItems} Synced Item${activeItems === 1 ? '' : 's'}</span>
+              <span>Trade${profileData.in_game || profileData.webfishing_in_game ? ' Locked In-Game' : ' Ready'}</span>
+            </div>
+          </div>
           <div class="webfishing-editor-actions">
             <span class="webfishing-owned-pill" title="WEBFISHING items owned"><span aria-hidden="true">&#128230;</span><span>${choices.length}</span></span>
             <button type="button" class="webfishing-icon-btn" onclick="loadWebfishingProfileEditor(true)" title="Refresh" aria-label="Refresh WEBFISHING items">&#8635;</button>
             <button type="button" class="webfishing-icon-btn" onclick="saveWebfishingAvatarEditor()" title="Save" aria-label="Save WEBFISHING loadout">&#128190;</button>
           </div>
         </div>
-        ${choices.length ? `<div class="webfishing-editor-grid">${slotHtml}</div>` : '<div class="item-meta">No WEBFISHING items yet.</div>'}
+        <div class="webfishing-editor-grid">${slotHtml}</div>
+        ${choices.length ? '' : '<div class="item-meta">Your cloud character is ready; items appear here after the first game sync.</div>'}
       `;
     }
 

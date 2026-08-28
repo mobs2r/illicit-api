@@ -14,6 +14,9 @@ const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
 const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
 const embedLayerGuide = fs.readFileSync(path.join(root, 'support', 'EMBED-LAYERS.md'), 'utf8');
 const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
+const webfishingReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'webfishing_lure', 'README.md'), 'utf8');
+const webfishingBridge = fs.readFileSync(path.join(root, 'support', 'integrations', 'webfishing_lure', 'gdweave', 'bridge', 'Mod.cs'), 'utf8');
+const webfishingBepInExBridge = fs.readFileSync(path.join(root, 'support', 'integrations', 'webfishing_lure', 'bepinex', 'IllicitWebfishingBridge.cs'), 'utf8');
 const genericHttpReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'generic_http', 'README.md'), 'utf8');
 const integrationDownloads = fs.readFileSync(path.join(root, 'support', 'integration-downloads.js'), 'utf8');
 const phpEntrypoint = fs.readFileSync(path.join(root, 'index.php'), 'utf8');
@@ -1083,17 +1086,60 @@ for (const marker of [
   "app.post('/api/integrations/webfishing/events/commit'",
   "app.get('/api/integrations/webfishing/join/:sessionId'",
   'same_instance_lobbies_only: true',
-  'resupply_profile_slot: 4'
+  "profile_mode: 'cloud'",
+  'native_save_slots_preserved: 4'
 ]) {
   if (!server.includes(marker)) fail(`WEBFISHING authoritative release runtime is missing: ${marker}`);
 }
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
   'CREATE TABLE IF NOT EXISTS webfishing_economy_events',
-  "profile_slot text NOT NULL DEFAULT 'slot_4'"
+  "profile_slot text NOT NULL DEFAULT 'cloud'",
+  "UPDATE webfishing_profiles SET profile_slot = 'cloud' WHERE profile_slot IN ('slot_0', 'slot_4')"
 ]) {
   if (!startupSql.includes(marker)) fail(`WEBFISHING release bootstrap is missing: ${marker}`);
 }
+for (const marker of [
+  'func _illicit_install_cloud_button()',
+  'func _illicit_connect_cloud(dialog, host)',
+  'UserSave.current_loaded_slot = -1',
+  'WriteText(GetProfileCachePath(), response.Body)',
+  'yield return Path.Combine(GetUserDataPath(), "illicit_webfishing_config.json")'
+]) {
+  if (!webfishingBridge.includes(marker)) fail(`WEBFISHING cloud bridge is missing: ${marker}`);
+}
+for (const forbidden of ['UserSave.current_loaded_slot == 4', 'slot == 4', 'profile_slot = 4', 'save slot 5']) {
+  if (webfishingBridge.includes(forbidden) || webfishingBepInExBridge.includes(forbidden) || webfishingReadme.toLowerCase().includes(forbidden)) {
+    fail(`WEBFISHING still treats cloud mode as a fifth local save: ${forbidden}`);
+  }
+}
+for (const forbidden of ['profileSlot = "slot_0"', 'override_native_save = true']) {
+  if (webfishingBepInExBridge.includes(forbidden)) fail(`BepInEx WEBFISHING bridge still overrides native saves: ${forbidden}`);
+}
+for (const marker of ['<option value="WEBFISHING">WEBFISHING</option>', '☁ Cloud Profile', 'Locked In-Game']) {
+  if (!index.includes(marker)) fail(`WEBFISHING front-end cloud presentation is missing: ${marker}`);
+}
+const withdrawnInventoryBlock = contentBlock(index, 'function isWithdrawnInventoryItem', 'function webfishingCatalogFallback', 'withdrawn inventory filter');
+if (withdrawnInventoryBlock.includes("startsWith('webfishing:')")) {
+  fail('WEBFISHING items are still filtered out of the browser inventory and trade UI');
+}
+if (continuedDevSql) {
+  for (const marker of [
+    "profile_slot text NOT NULL DEFAULT 'cloud'",
+    'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
+    'CREATE TABLE IF NOT EXISTS webfishing_economy_events',
+    'CREATE UNIQUE INDEX IF NOT EXISTS ux_user_inventory_stack'
+  ]) {
+    if (!continuedDevSql.includes(marker)) fail(`Continued-development SQL is missing WEBFISHING/stack migration: ${marker}`);
+  }
+  for (const forbidden of ['webfishing_catalog_withdrawal_refund', "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'"]) {
+    if (continuedDevSql.includes(forbidden)) fail(`Continued-development SQL still withdraws WEBFISHING data: ${forbidden}`);
+  }
+}
+for (const [label, sqlSource] of [['startup SQL', startupSql], ['continued-development SQL', continuedDevSql]]) {
+  if (/\bmin\s*\(\s*id\s*\)/i.test(sqlSource)) fail(`${label} uses min(id), which fails when inventory ids are UUIDs`);
+}
+if (/\bMIN\s*\(\s*id\s*\)/.test(server)) fail('Runtime stack repair uses MIN(id), which fails on UUID inventory schemas');
 for (const forbidden of [
   "DELETE FROM user_inventory WHERE item_id::text LIKE 'webfishing:%'",
   "DELETE FROM shop_items WHERE item_id::text LIKE 'webfishing:%' OR id::text LIKE 'webfishing:%'",
@@ -1101,6 +1147,7 @@ for (const forbidden of [
   'DELETE FROM webfishing_item_definitions'
 ]) {
   if (startupSql.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in bootstrap SQL: ${forbidden}`);
+  if (server.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in runtime code: ${forbidden}`);
 }
 const prizeBlock = sourceBlock('function choosePrize', 'async function ensurePlayer');
 if (prizeBlock.includes('webfishing:')) fail('WEBFISHING items remain in server prize drops');
@@ -1148,6 +1195,17 @@ for (const [source, label] of [[server, 'runtime schema'], [startupSql, 'startup
   ]) {
     if (!source.includes(marker)) fail(`Stack repair is missing from ${label}: ${marker}`);
   }
+}
+for (const marker of [
+  "const STACKABLE_INVENTORY_TYPES = new Set(['scratcher'])",
+  "const STACKABLE_UTILITY_IDS = new Set(['repairKit', 'nameColorChange', 'nameFontChange'",
+  'SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1 FOR UPDATE',
+  'SET quantity = quantity + $3'
+]) {
+  if (!server.includes(marker)) fail(`Runtime utility stacking is missing: ${marker}`);
+}
+for (const marker of ['function consolidateCachedInventoryStacks', 'consolidateCachedInventoryStacks(rows)']) {
+  if (!index.includes(marker)) fail(`Browser utility stack consolidation is missing: ${marker}`);
 }
 const scratcherBlock = sourceBlock('const SCRATCHER_TIERS', 'const SEASON_STAT_FIELDS');
 for (const marker of ['coinRtp', "type: 'lottery_ticket'", "itemId: 'repairKit'", 'scratcherGuide']) {
