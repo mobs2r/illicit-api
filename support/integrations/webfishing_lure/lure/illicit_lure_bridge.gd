@@ -11,7 +11,7 @@ var token_path = "user://illicit_webfishing_token.json"
 var money_cache_path = "user://illicit_webfishing_money.txt"
 var avatar_cache_path = "user://illicit_webfishing_avatar.json"
 var server_title_path = "user://illicit_webfishing_server_title.txt"
-var fork_name = "resupply.locker"
+var fork_name = "illicit.page"
 var local_money_setter = null
 var local_avatar_setter = null
 var balance_mirror_timer = null
@@ -35,7 +35,7 @@ func _ready():
 	load_local_token()
 
 func set_fork_name(value):
-	var clean = _clean_title_segment(str(value), "resupply.locker", 40)
+	var clean = _clean_title_segment(str(value), "illicit.page", 40)
 	fork_name = clean
 	return fork_name
 
@@ -43,7 +43,7 @@ func format_resupply_server_title(username, coins, custom_fork_name = ""):
 	var fork = fork_name
 	if str(custom_fork_name).strip_edges() != "":
 		fork = str(custom_fork_name)
-	return _clean_title_segment(fork, "resupply.locker", 40) + " | " + _clean_title_segment(str(username), "Player", 32)
+	return _clean_title_segment(fork, "illicit.page", 40) + " | " + _clean_title_segment(str(username), "Player", 32)
 
 func get_cached_resupply_server_title(fallback_username = "Player", fallback_coins = 0):
 	var file = File.new()
@@ -177,7 +177,8 @@ func authorize_with_steam(steam_id, steam_auth_ticket, callback = null, display_
 		"local_save_deleted": false,
 		"native_save_preserved": true,
 		"preserved_save_paths": preserved,
-		"override_native_save": true
+		"override_native_save": false,
+		"profile_mode": "cloud"
 	}
 	_json_request("/api/integrations/webfishing/steam-auth", HTTPClient.METHOD_POST, payload, callback, false)
 
@@ -209,18 +210,19 @@ func list_native_save_data(extra_paths = []):
 func delete_local_save_data(extra_paths = []):
 	return list_native_save_data(extra_paths)
 
-func init_illicit_profile(callback = null, profile_slot = "slot_0", local_save_deleted = false):
+func init_illicit_profile(callback = null, profile_slot = "cloud", local_save_deleted = false):
 	if not _has_token(callback):
 		return
 	_json_request("/api/integrations/webfishing/profile/init", HTTPClient.METHOD_POST, {
 		"profile_slot": str(profile_slot),
-		"local_save_deleted": local_save_deleted == true,
-		"native_save_preserved": local_save_deleted != true,
-		"override_native_save": true,
+		"local_save_deleted": false,
+		"native_save_preserved": true,
+		"override_native_save": false,
+		"profile_mode": "cloud",
 		"lure": true
 	}, callback, true)
 
-func force_illicit_profile(callback = null, profile_slot = "slot_0", extra_save_paths = []):
+func force_illicit_profile(callback = null, profile_slot = "cloud", extra_save_paths = []):
 	var preserved = list_native_save_data(extra_save_paths)
 	init_illicit_profile(callback, profile_slot, false)
 	return preserved

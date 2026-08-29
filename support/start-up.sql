@@ -106,7 +106,9 @@ WHERE item_id IN (
 ) OR lower(item_id) LIKE '%scratcher';
 
 WITH stack_totals AS (
-  SELECT steam_id, item_id, status, MIN(id) AS keep_id, SUM(quantity)::integer AS total_quantity
+  SELECT steam_id, item_id, status,
+         (array_agg(id ORDER BY acquired_at NULLS LAST, id::text))[1] AS keep_id,
+         SUM(quantity)::integer AS total_quantity
   FROM user_inventory
   WHERE stackable = true
   GROUP BY steam_id, item_id, status
@@ -117,7 +119,10 @@ FROM stack_totals totals
 WHERE ui.id = totals.keep_id;
 
 WITH stack_rows AS (
-  SELECT id, ROW_NUMBER() OVER (PARTITION BY steam_id, item_id, status ORDER BY id) AS row_number
+  SELECT id, ROW_NUMBER() OVER (
+    PARTITION BY steam_id, item_id, status
+    ORDER BY acquired_at NULLS LAST, id::text
+  ) AS row_number
   FROM user_inventory
   WHERE stackable = true
 )
@@ -1055,7 +1060,7 @@ DROP TABLE IF EXISTS integration_save_mirrors;
 CREATE TABLE IF NOT EXISTS webfishing_profiles (
   account_id text PRIMARY KEY REFERENCES players(steam_id) ON DELETE CASCADE,
   provider_user_id text NOT NULL,
-  profile_slot text NOT NULL DEFAULT 'slot_4',
+  profile_slot text NOT NULL DEFAULT 'cloud',
   status text NOT NULL DEFAULT 'illicit_profile',
   avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
   server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1068,7 +1073,7 @@ CREATE TABLE IF NOT EXISTS webfishing_profiles (
 
 ALTER TABLE webfishing_profiles
   ADD COLUMN IF NOT EXISTS provider_user_id text,
-  ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'slot_4',
+  ADD COLUMN IF NOT EXISTS profile_slot text NOT NULL DEFAULT 'cloud',
   ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'illicit_profile',
   ADD COLUMN IF NOT EXISTS avatar_loadout jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS server_policy jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -1078,8 +1083,8 @@ ALTER TABLE webfishing_profiles
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS last_synced_at timestamptz NOT NULL DEFAULT now();
 
-ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'slot_4';
-UPDATE webfishing_profiles SET profile_slot = 'slot_4' WHERE profile_slot = 'slot_0' AND status = 'illicit_profile';
+ALTER TABLE webfishing_profiles ALTER COLUMN profile_slot SET DEFAULT 'cloud';
+UPDATE webfishing_profiles SET profile_slot = 'cloud' WHERE profile_slot IN ('slot_0', 'slot_4') AND status = 'illicit_profile';
 
 CREATE TABLE IF NOT EXISTS webfishing_item_definitions (
   item_id text PRIMARY KEY,

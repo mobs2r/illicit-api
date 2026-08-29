@@ -7,10 +7,10 @@ ResupplyLocker is a public GDWeave mod that connects WEBFISHING to one Illicit A
 1. Install GDWeave for WEBFISHING.
 2. Download `ResupplyLocker-WEBFISHING-GDWeave.zip` from `https://illicit.page/?downloads`.
 3. Extract `ResupplyLocker` into `<WEBFISHING>/GDWeave/mods/`.
-4. Start the game through Steam. A red `ϟ` in the main menu confirms that the bridge loaded.
-5. Open the save selector and choose `ϟ ResupplyLocker Profile`. This is isolated save slot 5 internally (`slot_4`); the game's four normal save slots remain untouched.
+4. Start the game through Steam. A red lightning marker in the main menu confirms that the bridge loaded.
+5. Click the cloud icon beside WEBFISHING's save selector, confirm the Illicit API host, and choose **Connect Cloud Profile**.
 
-The default API host is `https://illicit.up.railway.app`, branded as `illicit.page`. The host field above the normal save options can point the profile at another HTTPS Illicit API instance. Tokens, sessions, balances, inventories, presence, and compatible lobbies are isolated by normalized API origin.
+The cloud button does not create or overwrite a fifth local save. It saves the active native slot before switching, then runs with local saving disabled while the server profile supplies the wallet, character, and WEBFISHING inventory. The game's four normal save slots remain untouched. The default API host is `https://illicit.up.railway.app`, branded as `illicit.page`; the Cloud dialog can point the profile at another HTTPS Illicit API instance. Tokens, sessions, balances, inventories, presence, and compatible lobbies are isolated by normalized API origin.
 
 The GDWeave bridge does not require Lure and the release archive contains one runtime only.
 
@@ -18,15 +18,15 @@ The GDWeave bridge does not require Lure and the release archive contains one ru
 
 The client requests a Steam user-auth ticket from the running Steam client and exchanges it at `POST /api/integrations/webfishing/steam-auth`. The returned token is scoped to the linked Steam account and WEBFISHING routes. It cannot call private or administrator APIs.
 
-When the ResupplyLocker profile is selected, the bridge:
+When the ResupplyLocker cloud profile is connected, the bridge:
 
 - starts an authenticated, build-bound game session;
 - mirrors the API wallet into WEBFISHING's money display;
-- applies the profile's supported avatar loadout;
+- hydrates the server-owned WEBFISHING inventory and applies the profile's supported avatar loadout;
 - reports lobby presence and publishes a Steam join link while the lobby is open;
 - stamps lobbies with a hashed instance key and hides or rejects lobbies from other instances;
 - records item acquisition, sale, and shop-purchase events using a rotating nonce and monotonic sequence;
-- closes presence when the profile is left or the game exits.
+- closes presence when a native save is selected or the game exits.
 
 Native profiles do not start an economy session and do not write ResupplyLocker item events.
 
