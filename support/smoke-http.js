@@ -371,7 +371,9 @@ async function run() {
     headers: { Origin: 'https://allowed-smoke.example' }
   });
   assert(missing.status === 404, `Expected unknown API route 404, received ${missing.status}`);
-  assert((await missing.json()).error === 'Not found', 'Unknown API route did not return JSON');
+  const missingBody = await missing.json();
+  assert(missingBody.error === 'Not found', 'Unknown API route did not return JSON');
+  assert(missingBody.request_id === missing.headers.get('x-request-id'), 'Unknown API route did not return its trace id');
 
   const retiredAiOpinion = await fetch(`${baseUrl}/api/ai-opinion`, {
     method: 'POST',
@@ -387,6 +389,8 @@ async function run() {
   const readiness = await fetch(`${baseUrl}/ready`);
   const readinessBody = await readiness.json();
   assert(readiness.status === 503, `Expected disconnected strict readiness 503, received ${readiness.status}`);
+  assert(readiness.headers.get('retry-after') === '10', 'Degraded readiness omitted its retry hint');
+  assert(readiness.headers.get('x-app-version') === '1.0.0', 'Response omitted the application version');
   assert(readinessBody.readiness === 'degraded' && readinessBody.db === 'disconnected', 'Strict readiness payload did not report degraded database state');
   assert(healthBody.release?.branch === 'smoke-check', 'Readiness payload omitted the release branch');
   assert(healthBody.release?.commit === '0123456789ab', 'Readiness payload omitted the release commit');
