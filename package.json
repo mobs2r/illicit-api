@@ -6,6 +6,11 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "dev": "node --watch server.js",
+    "doctor": "node support/doctor.js",
+    "doctor:strict": "node support/doctor.js --strict",
+    "check:quick": "node --check server.js && node support/doctor.js",
+    "test": "npm run check",
     "check": "node --check server.js && node support/auth/totp.test.js && node support/chasterstrike/rules.test.js && node support/chasterstrike/share-codes.test.js && node support/typing-content.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
     "check:postgres": "node support/check-postgres-parameter-reuse.js",
     "smoke": "node support/smoke-http.js"
