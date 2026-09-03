@@ -691,6 +691,25 @@ app.use(cors((req, callback) => {
 }));
 
 app.use((req, res, next) => {
+  res.setHeader('X-App-Version', APP_VERSION);
+
+  const started = process.hrtime.bigint();
+  res.once('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    if (durationMs >= 1500) {
+      console.warn('Slow request', {
+        request_id: req.requestId,
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        duration_ms: Math.round(durationMs)
+      });
+    }
+  });
+  next();
+});
+
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -714,7 +733,10 @@ app.use((req, res, next) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
-  req.requestId = crypto.randomUUID();
+  const suppliedRequestId = String(req.get('x-request-id') || '').trim();
+  req.requestId = /^[A-Za-z0-9._:-]{1,96}$/.test(suppliedRequestId)
+    ? suppliedRequestId
+    : crypto.randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
   const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
@@ -24777,6 +24799,7 @@ app.get('/health', (req, res) => {
 app.get('/ready', (req, res) => {
   const health = applicationHealthSnapshot();
   setNoStore(res);
+  if (!health.applicationReady) res.setHeader('Retry-After', '10');
   res.status(health.applicationReady ? 200 : 503).json(health.payload);
 });
 
@@ -25069,11 +25092,14 @@ app.use((err, req, res, next) => {
   const malformedJson = err?.type === 'entity.parse.failed';
   const status = malformedJson ? 400 : Math.max(400, Math.min(599, Number(err?.statusCode || err?.status) || 500));
   if (status >= 500) console.error(`Request ${req.requestId || 'unknown'} failed:`, err?.message || err);
-  return res.status(status).json({ error: malformedJson ? 'Malformed JSON body' : (status === 403 ? 'Request blocked' : 'Request failed') });
+  return res.status(status).json({
+    error: malformedJson ? 'Malformed JSON body' : (status === 403 ? 'Request blocked' : 'Request failed'),
+    request_id: req.requestId
+  });
 });
 
 app.use((req, res) => {
-  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found', request_id: req.requestId });
   return sendCustom404(res);
 });
 
