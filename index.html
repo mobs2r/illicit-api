@@ -4070,34 +4070,89 @@
     }
 
     .b1-collector-summary {
-      align-items: center;
-      background: linear-gradient(135deg, rgba(217, 169, 74, .12), rgba(19, 17, 16, .92));
+      background:
+        radial-gradient(circle at 92% 8%, rgba(217, 169, 74, .22), transparent 34%),
+        linear-gradient(135deg, rgba(63, 24, 17, .97), rgba(13, 12, 11, .98));
       border: 1px solid #9C7A2E;
-      border-radius: 14px;
+      border-radius: 16px;
       color: #E6C879;
       display: grid;
-      font-size: 11px;
-      gap: 9px;
+      gap: 13px;
+      margin-bottom: 12px;
+      padding: 14px;
+    }
+
+    .b1-collector-summary-top {
+      align-items: center;
+      display: grid;
+      gap: 12px;
       grid-template-columns: minmax(0, 1fr) auto;
-      justify-content: space-between;
-      margin-bottom: 10px;
-      padding: 9px 11px;
     }
 
-    .b1-collector-summary-copy { min-width: 0; }
+    .b1-collector-summary-copy { font-size: 11px; line-height: 1.55; min-width: 0; }
 
-    .b1-collector-summary strong {
+    .b1-collector-summary-copy strong {
+      align-items: center;
       color: #F4EFEA;
-      display: block;
-      font-size: 13px;
-      margin-bottom: 2px;
+      display: flex;
+      font-size: 16px;
+      gap: 7px;
+      margin-bottom: 3px;
     }
+
+    .b1-collector-summary-copy strong img { height: 22px; object-fit: contain; width: 22px; }
+
+    .b1-collector-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
 
     .b1-collector-refresh {
       flex: 0 0 auto;
-      min-height: 28px !important;
-      padding: 5px 9px !important;
+      min-height: 32px !important;
+      padding: 6px 10px !important;
       width: auto !important;
+    }
+
+    .b1-collector-stats {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .b1-collector-stat {
+      background: rgba(8, 7, 7, .54);
+      border: 1px solid rgba(217, 169, 74, .28);
+      border-radius: 10px;
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      padding: 8px 9px;
+    }
+
+    .b1-collector-stat strong { color: #F4EFEA; font-size: 15px; line-height: 1.1; }
+    .b1-collector-stat span { color: #A89A92; font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
+
+    .b1-collector-status-line {
+      align-items: center;
+      color: #A89A92;
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 10px;
+      gap: 6px;
+    }
+
+    .b1-collector-controls {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(180px, 1fr) minmax(130px, 180px) minmax(130px, 180px);
+      margin-bottom: 9px;
+    }
+
+    .b1-collector-controls .search-input,
+    .b1-collector-controls .filter-select { margin: 0; width: 100%; }
+
+    .b1-collector-table {
+      border: 1px solid #341311;
+      border-radius: 12px;
+      overflow: hidden;
     }
 
     .b1-collector-head,
@@ -4105,8 +4160,8 @@
       align-items: center;
       display: grid;
       gap: 10px;
-      grid-template-columns: 42px minmax(0, 1fr) minmax(88px, auto);
-      padding: 8px 10px;
+      grid-template-columns: 42px minmax(0, 1fr) minmax(125px, .55fr) minmax(105px, auto);
+      padding: 9px 10px;
     }
 
     .b1-collector-head {
@@ -4118,9 +4173,13 @@
     }
 
     .b1-collector-row {
+      background: rgba(18, 14, 13, .72);
       border-bottom: 1px solid #341311;
-      min-height: 54px;
+      min-height: 66px;
+      transition: background .15s ease, transform .15s ease;
     }
+
+    .b1-collector-row:hover { background: rgba(64, 24, 18, .52); }
 
     .b1-collector-row:last-child { border-bottom: 0; }
 
@@ -4155,6 +4214,7 @@
 
     .b1-collector-name {
       color: #F4EFEA;
+      display: inline-block;
       font-size: 12px;
       font-weight: 800;
       overflow: hidden;
@@ -4176,6 +4236,19 @@
       text-decoration: none;
     }
 
+    .b1-collector-links a:hover { color: #F4EFEA; text-decoration: underline; }
+
+    .b1-steam-id {
+      background: transparent;
+      border: 0;
+      color: #746C68;
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+    }
+
+    .b1-steam-id:hover { color: #E6C879; }
+
     .b1-claim-pill {
       border: 1px solid #514B47;
       border-radius: 999px;
@@ -4188,16 +4261,49 @@
       color: #6FE49A;
     }
 
+    .b1-profile-pill.live { border-color: #2E6C8B; color: #75CFFF; }
+
+    .b1-persona {
+      align-items: center;
+      color: #AAA09A;
+      display: flex;
+      font-size: 10px;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .b1-persona-dot {
+      background: #625B57;
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(98, 91, 87, .12);
+      flex: 0 0 7px;
+      height: 7px;
+      width: 7px;
+    }
+
+    .b1-persona.online .b1-persona-dot { background: #57CBDE; box-shadow: 0 0 0 3px rgba(87, 203, 222, .14); }
+    .b1-persona.in-game .b1-persona-dot { background: #78C65A; box-shadow: 0 0 0 3px rgba(120, 198, 90, .14); }
+    .b1-persona-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     .b1-collector-count {
       align-items: center;
       color: #D9A94A;
+      display: grid;
+      justify-items: end;
+    }
+
+    .b1-collector-count-value {
+      align-items: center;
       display: inline-flex;
       font-size: 14px;
       font-weight: 800;
       gap: 6px;
-      justify-content: flex-end;
       white-space: nowrap;
     }
+
+    .b1-collector-count-meta { color: #756C68; font-size: 8px; font-weight: 600; margin-top: 2px; text-align: right; }
+    .b1-collector-count-meta.error { color: #E08578; }
+    .b1-collector-count-meta.stale { color: #C79A55; }
 
     .b1-collector-empty {
       color: #E08578;
@@ -4248,7 +4354,11 @@
         width: 28px;
       }
 
-      .b1-collector-summary { align-items: start; }
+      .b1-collector-summary-top { align-items: start; grid-template-columns: 1fr; }
+      .b1-collector-actions { justify-content: flex-start; }
+      .b1-collector-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .b1-collector-stat:last-child { grid-column: 1 / -1; }
+      .b1-collector-controls { grid-template-columns: 1fr; }
 
       .b1-collector-head,
       .b1-collector-row {
@@ -4257,6 +4367,13 @@
         padding-left: 5px;
         padding-right: 5px;
       }
+
+      .b1-collector-head span:nth-child(3) { display: none; }
+      .b1-collector-head span:nth-child(4) { grid-column: 3; }
+      .b1-collector-row .b1-collector-rank { grid-column: 1; grid-row: 1 / span 2; }
+      .b1-collector-row .b1-collector-identity { grid-column: 2; grid-row: 1; }
+      .b1-collector-row .b1-persona { grid-column: 2; grid-row: 2; }
+      .b1-collector-row .b1-collector-count { grid-column: 3; grid-row: 1 / span 2; }
 
       .b1-collector-avatar { height: 34px; width: 34px; }
       .b1-collector-count { font-size: 12px; }
@@ -5123,6 +5240,15 @@
       background: #F7FFF7;
       border-color: #C8E6C9;
     }
+
+    .directory-widget[data-theme="light"] .b1-collector-stat {
+      background: #FFFFFF;
+      border-color: #DCCB91;
+    }
+
+    .directory-widget[data-theme="light"] .b1-collector-stat strong { color: #183A1B; }
+    .directory-widget[data-theme="light"] .b1-collector-table { border-color: #C8E6C9; }
+    .directory-widget[data-theme="light"] .b1-collector-row:hover { background: #EFF9EF; }
 
     .directory-widget[data-theme="light"] .b1-collector-summary strong,
     .directory-widget[data-theme="light"] .b1-collector-name { color: #183A1B; }
@@ -19368,11 +19494,34 @@
               </div>
               <div id="b1CollectorsPanel" class="b1-collectors-panel" hidden>
                 <div class="b1-collector-summary">
-                  <div class="b1-collector-summary-copy"><strong>:B1: Collectors</strong>SteamID64 registry. A matching Steam sign-in claims the Illicit profile.</div>
-                  <button type="button" class="omerta-btn b1-collector-refresh" id="refreshB1Collectors">Refresh</button>
+                  <div class="b1-collector-summary-top">
+                    <div class="b1-collector-summary-copy">
+                      <strong><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="">B1 Collector Registry</strong>
+                      Every registered SteamID64 is resolved directly through Steam. Claiming only adds an Illicit profile link; it does not control whether a Steam collector appears.
+                    </div>
+                    <div class="b1-collector-actions">
+                      <button type="button" class="omerta-btn b1-collector-refresh" id="copyB1Registry">Copy SteamIDs</button>
+                      <button type="button" class="omerta-btn b1-collector-refresh" id="refreshB1Collectors">Refresh counts</button>
+                    </div>
+                  </div>
+                  <div class="b1-collector-stats" aria-label="B1 registry summary">
+                    <div class="b1-collector-stat"><strong id="b1RegisteredCount">—</strong><span>Registered</span></div>
+                    <div class="b1-collector-stat"><strong id="b1SteamProfilesCount">—</strong><span>Steam parsed</span></div>
+                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Claimed</span></div>
+                    <div class="b1-collector-stat"><strong id="b1InventoriesCounted">—</strong><span>Inventories counted</span></div>
+                    <div class="b1-collector-stat"><strong id="b1RegistryTotal">—</strong><span>Known B1 total</span></div>
+                  </div>
+                  <div class="b1-collector-status-line" id="b1CollectorsStatus" role="status">Loading the Steam registry…</div>
                 </div>
-                <div class="b1-collector-head" aria-hidden="true"><span>Rank</span><span>Collector</span><span style="text-align:right;">B1 Count</span></div>
-                <div id="b1CollectorsList" aria-live="polite"><div class="b1-collector-empty">Loading collectors...</div></div>
+                <div class="b1-collector-controls">
+                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search Steam name or SteamID64" autocomplete="off" aria-label="Search B1 collectors">
+                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All collectors</option><option value="claimed">Claimed</option><option value="unclaimed">Unclaimed</option><option value="online">Online / in game</option><option value="unresolved">Needs refresh</option></select>
+                  <select class="filter-select" id="b1CollectorSort" aria-label="Sort B1 collectors"><option value="count">B1 count</option><option value="name">Steam name</option><option value="status">Steam status</option><option value="registry">Registry order</option></select>
+                </div>
+                <div class="b1-collector-table">
+                  <div class="b1-collector-head" aria-hidden="true"><span>Rank</span><span>Steam collector</span><span>Status</span><span style="text-align:right;">B1 count</span></div>
+                  <div id="b1CollectorsList" aria-live="polite"><div class="b1-collector-empty">Loading every Steam profile…</div></div>
+                </div>
               </div>
             </div>
           </div>
@@ -28952,8 +29101,11 @@
     let leaderboardSortMode = 'season';
     let b1CollectorsMode = false;
     let b1CollectorsData = [];
+    let b1CollectorsSummary = {};
     let b1CollectorsRequest = null;
     let b1CollectorsRefreshRequest = null;
+    let b1CollectorsPollTimer = null;
+    let b1CollectorsPollAttempts = 0;
     const B1_COLLECTOR_AVATAR_FALLBACK = 'https://avatars.fastly.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
 
     function catalogItemOrRaw(id) {
@@ -30189,50 +30341,151 @@
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(sorted[parseInt(row.getAttribute('data-player-index'), 10)]); }));
     }
 
+    function b1CollectorDateLabel(value, fallback = 'Never') {
+      const date = value ? new Date(value) : null;
+      if (!date || Number.isNaN(date.getTime())) return fallback;
+      const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+      if (seconds < 60) return 'Just now';
+      if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+      if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+      if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+      return date.toLocaleDateString();
+    }
+
+    function b1CollectorHasCount(collector = {}) {
+      return collector.b1_count !== null && collector.b1_count !== undefined && Number.isFinite(Number(collector.b1_count));
+    }
+
+    function b1CollectorFilteredRows() {
+      const search = String(document.getElementById('b1CollectorSearch')?.value || '').trim().toLowerCase();
+      const scope = document.getElementById('b1CollectorScope')?.value || 'all';
+      const sort = document.getElementById('b1CollectorSort')?.value || 'count';
+      return b1CollectorsData.filter(collector => {
+        const haystack = [collector.steam_username, collector.username, collector.illicit_username, collector.steam_id, collector.game_name]
+          .filter(Boolean).join(' ').toLowerCase();
+        if (search && !haystack.includes(search)) return false;
+        if (scope === 'claimed' && !collector.claimed) return false;
+        if (scope === 'unclaimed' && collector.claimed) return false;
+        if (scope === 'online' && !(collector.game_id || Number(collector.persona_state) > 0)) return false;
+        if (scope === 'unresolved' && collector.steam_profile_loaded && b1CollectorHasCount(collector) && !collector.b1_count_stale) return false;
+        return true;
+      }).sort((a, b) => {
+        if (sort === 'registry') return Number(a.registry_order) - Number(b.registry_order);
+        if (sort === 'name') return String(a.steam_username || a.username || '').localeCompare(String(b.steam_username || b.username || ''));
+        if (sort === 'status') {
+          const rank = collector => collector.game_id ? 0 : Number(collector.persona_state) > 0 ? 1 : collector.steam_profile_loaded ? 2 : 3;
+          return rank(a) - rank(b) || String(a.steam_username || '').localeCompare(String(b.steam_username || ''));
+        }
+        const aKnown = b1CollectorHasCount(a);
+        const bKnown = b1CollectorHasCount(b);
+        if (aKnown !== bKnown) return bKnown ? 1 : -1;
+        const countDelta = bKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
+        return countDelta || Number(a.registry_order) - Number(b.registry_order);
+      });
+    }
+
+    function updateB1CollectorSummary() {
+      const summary = b1CollectorsSummary || {};
+      const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+      };
+      setText('b1RegisteredCount', Number(summary.registered ?? b1CollectorsData.length).toLocaleString());
+      setText('b1SteamProfilesCount', Number(summary.steam_profiles_loaded ?? b1CollectorsData.filter(row => row.steam_profile_loaded).length).toLocaleString());
+      setText('b1ClaimedCount', Number(summary.claimed ?? b1CollectorsData.filter(row => row.claimed).length).toLocaleString());
+      setText('b1InventoriesCounted', Number(summary.counted ?? b1CollectorsData.filter(b1CollectorHasCount).length).toLocaleString());
+      setText('b1RegistryTotal', Number(summary.total_b1 ?? b1CollectorsData.reduce((total, row) => total + (b1CollectorHasCount(row) ? Number(row.b1_count) : 0), 0)).toLocaleString());
+      const status = document.getElementById('b1CollectorsStatus');
+      if (!status) return;
+      const parsed = Number(summary.steam_profiles_loaded ?? 0);
+      const total = Number(summary.registered ?? b1CollectorsData.length);
+      const counted = Number(summary.counted ?? 0);
+      const notes = [`${parsed}/${total} Steam profiles parsed`, `${counted}/${total} inventories counted`];
+      if (summary.steam_profiles_refreshed_at) notes.push(`profiles ${b1CollectorDateLabel(summary.steam_profiles_refreshed_at)}`);
+      if (summary.last_b1_sync) notes.push(`counts ${b1CollectorDateLabel(summary.last_b1_sync)}`);
+      if (b1CollectorsData.some(row => row.b1_count_stale)) notes.push('refreshing missing or stale counts');
+      status.textContent = notes.join(' · ');
+    }
+
     function renderB1Collectors() {
       const container = document.getElementById('b1CollectorsList');
       if (!container) return;
-      const sorted = [...b1CollectorsData].sort((a, b) => {
-        const aKnown = a.b1_count !== null && Number.isFinite(Number(a.b1_count));
-        const bKnown = b.b1_count !== null && Number.isFinite(Number(b.b1_count));
-        if (aKnown !== bKnown) return bKnown ? 1 : -1;
-        const countDelta = bKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
-        if (countDelta) return countDelta;
-        return (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
-      });
+      updateB1CollectorSummary();
+      const sorted = b1CollectorFilteredRows();
       if (!sorted.length) {
-        container.innerHTML = '<div class="b1-collector-empty">No collectors are available.</div>';
+        container.innerHTML = '<div class="b1-collector-empty">No collectors match these filters.</div>';
         return;
       }
       container.innerHTML = sorted.map((collector, index) => {
         const claimedProfile = collector.claimed && (collector.uid || collector.profile_username);
         const profileHref = claimedProfile ? queryRouteAbsolute('id', collector.uid || collector.profile_username) : '';
-        const name = escapeHtml(collector.username || 'Steam collector');
-        const nameHtml = claimedProfile
-          ? `<a class="b1-collector-name" href="${escapeHtml(profileHref)}">${name}</a>`
-          : `<span class="b1-collector-name">${name}</span>`;
-        const hasCount = collector.b1_count !== null && Number.isFinite(Number(collector.b1_count));
+        const steamName = escapeHtml(collector.steam_username || collector.username || 'Steam collector');
+        const illicitName = collector.illicit_username && collector.illicit_username !== collector.steam_username
+          ? `<span title="Illicit account">Illicit: ${escapeHtml(collector.illicit_username)}</span>`
+          : '';
+        const personaClass = collector.game_id ? 'in-game' : Number(collector.persona_state) > 0 ? 'online' : 'offline';
+        const personaCopy = collector.game_name
+          ? `Playing ${collector.game_name}`
+          : collector.persona_label === 'Offline' && collector.last_logoff
+            ? `Offline · ${b1CollectorDateLabel(collector.last_logoff)}`
+            : collector.persona_label || 'Steam status unavailable';
+        const hasCount = b1CollectorHasCount(collector);
         const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
-        return `<div class="b1-collector-row">
+        const countStatus = collector.b1_sync_status === 'error'
+          ? ['Inventory unavailable', 'error']
+          : !hasCount
+            ? ['Waiting for inventory', 'stale']
+            : collector.b1_count_stale
+              ? [`Stale · ${b1CollectorDateLabel(collector.b1_last_synced)}`, 'stale']
+              : [`Synced ${b1CollectorDateLabel(collector.b1_last_synced)}`, ''];
+        return `<div class="b1-collector-row" data-b1-steam-id="${escapeHtml(collector.steam_id)}">
           <span class="b1-collector-rank">${index + 1}</span>
           <span class="b1-collector-identity">
-            <img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
+            <a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer" title="Open ${steamName} on Steam"><img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
             <span class="b1-collector-copy">
-              ${nameHtml}
-              <span class="b1-collector-links"><a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">Steam</a><span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span></span>
+              <a class="b1-collector-name" href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">${steamName}</a>
+              <span class="b1-collector-links">
+                <button type="button" class="b1-steam-id" data-copy-b1-steam-id="${escapeHtml(collector.steam_id)}" title="Copy SteamID64">${escapeHtml(collector.steam_id)}</button>
+                <span class="b1-claim-pill b1-profile-pill ${collector.steam_profile_loaded ? 'live' : ''}">${collector.steam_profile_loaded ? 'Steam parsed' : 'Registry fallback'}</span>
+                <span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span>
+                ${claimedProfile ? `<a href="${escapeHtml(profileHref)}">Illicit profile</a>` : ''}${illicitName}
+              </span>
             </span>
           </span>
-          <span class="b1-collector-count"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span>
+          <span class="b1-persona ${personaClass}" title="${escapeHtml(personaCopy)}"><span class="b1-persona-dot"></span><span class="b1-persona-copy">${escapeHtml(personaCopy)}</span></span>
+          <span class="b1-collector-count"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><span class="b1-collector-count-meta ${countStatus[1]}">${escapeHtml(countStatus[0])}</span></span>
         </div>`;
       }).join('');
+      container.querySelectorAll('[data-copy-b1-steam-id]').forEach(button => button.addEventListener('click', async () => {
+        const steamId = button.getAttribute('data-copy-b1-steam-id') || '';
+        try {
+          await navigator.clipboard.writeText(steamId);
+          showToast('SteamID64 copied.', 'success');
+        } catch (err) {
+          showToast(steamId, 'success');
+        }
+      }));
+    }
+
+    function scheduleB1CollectorPoll(payload = {}) {
+      if (b1CollectorsPollTimer) clearTimeout(b1CollectorsPollTimer);
+      const incomplete = payload.refreshing === true || b1CollectorsData.some(collector => !b1CollectorHasCount(collector) && collector.b1_sync_status !== 'error');
+      if (!b1CollectorsMode || !incomplete || b1CollectorsPollAttempts >= 8) return;
+      b1CollectorsPollAttempts += 1;
+      b1CollectorsPollTimer = setTimeout(() => loadB1Collectors({ poll: true }), 3500);
     }
 
     async function refreshB1CollectorCounts() {
       if (b1CollectorsRefreshRequest) return b1CollectorsRefreshRequest;
       const button = document.getElementById('refreshB1Collectors');
       b1CollectorsRefreshRequest = (async () => {
+        if (!currentUser) {
+          showToast('Sign in to request a full inventory refresh. Checking server progress.', 'warning');
+          return loadB1Collectors({ force: true });
+        }
         if (button) {
           button.disabled = true;
+          button.textContent = 'Refreshing…';
           button.setAttribute('aria-busy', 'true');
         }
         try {
@@ -30243,16 +30496,20 @@
             body: '{}'
           });
           const payload = await response.json().catch(() => ({}));
-          if (!response.ok || !payload.counts || typeof payload.counts !== 'object') throw new Error(payload.error || `HTTP ${response.status}`);
-          b1CollectorsData = b1CollectorsData.map(collector => Object.prototype.hasOwnProperty.call(payload.counts, collector.steam_id)
-            ? { ...collector, b1_count: Math.max(0, Number(payload.counts[collector.steam_id]) || 0), b1_last_synced: new Date().toISOString() }
-            : collector);
+          if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
+          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : index }));
+          b1CollectorsSummary = payload.summary || {};
+          b1CollectorsPollAttempts = 0;
           renderB1Collectors();
+          const failed = Math.max(0, Number(payload.failed) || 0);
+          showToast(failed ? `B1 refresh finished with ${failed} unavailable ${failed === 1 ? 'inventory' : 'inventories'}.` : 'Every B1 collector was refreshed.', failed ? 'warning' : 'success');
         } catch (error) {
           console.warn('B1 collector refresh failed:', error);
+          showToast(error.message || 'B1 collector refresh failed.', 'warning');
         } finally {
           if (button) {
             button.disabled = false;
+            button.textContent = 'Refresh counts';
             button.removeAttribute('aria-busy');
           }
           b1CollectorsRefreshRequest = null;
@@ -30265,16 +30522,19 @@
       const container = document.getElementById('b1CollectorsList');
       if (!container || b1CollectorsRequest) return b1CollectorsRequest;
       b1CollectorsRequest = (async () => {
-        if (!b1CollectorsData.length || options.force) container.innerHTML = '<div class="b1-collector-empty">Loading collectors...</div>';
+        if (!b1CollectorsData.length || (options.force && !options.poll)) container.innerHTML = '<div class="b1-collector-empty">Loading every Steam profile…</div>';
         try {
-          const response = await fetch(`${API_BASE}/api/public/b1-collectors`, { credentials: 'omit' });
+          const response = await fetch(`${API_BASE}/api/public/b1-collectors`, { credentials: 'omit', cache: 'no-store' });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
-          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: index }));
+          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : index }));
+          b1CollectorsSummary = payload.summary || {};
           renderB1Collectors();
+          scheduleB1CollectorPoll(payload);
         } catch (error) {
           console.warn('B1 collector leaderboard failed:', error);
-          container.innerHTML = `<div class="b1-collector-empty">Could not load collectors. <button type="button" class="retry-button" onclick="loadB1Collectors({ force: true })">Retry</button></div>`;
+          container.innerHTML = '<div class="b1-collector-empty">Could not load the Steam registry. <button type="button" class="retry-button" data-b1-retry>Retry</button></div>';
+          container.querySelector('[data-b1-retry]')?.addEventListener('click', () => loadB1Collectors({ force: true }));
         } finally {
           b1CollectorsRequest = null;
         }
@@ -30289,6 +30549,11 @@
       const collectors = document.getElementById('b1CollectorsPanel');
       if (standard) standard.hidden = b1CollectorsMode;
       if (collectors) collectors.hidden = !b1CollectorsMode;
+      if (!b1CollectorsMode && b1CollectorsPollTimer) {
+        clearTimeout(b1CollectorsPollTimer);
+        b1CollectorsPollTimer = null;
+      }
+      if (b1CollectorsMode) b1CollectorsPollAttempts = 0;
     }
 
     function openB1CollectorsLeaderboard(options = {}) {
@@ -38413,6 +38678,19 @@
     safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
     safeOn('refreshB1Collectors', 'click', refreshB1CollectorCounts);
+    safeOn('b1CollectorSearch', 'input', renderB1Collectors);
+    safeOn('b1CollectorScope', 'change', renderB1Collectors);
+    safeOn('b1CollectorSort', 'change', renderB1Collectors);
+    safeOn('copyB1Registry', 'click', async () => {
+      const steamIds = b1CollectorsData.map(collector => collector.steam_id).filter(Boolean).join('\n');
+      if (!steamIds) return showToast('The B1 registry has not loaded yet.', 'warning');
+      try {
+        await navigator.clipboard.writeText(steamIds);
+        showToast(`${b1CollectorsData.length} SteamIDs copied.`, 'success');
+      } catch (err) {
+        showToast('Could not copy the B1 registry.', 'warning');
+      }
+    });
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
