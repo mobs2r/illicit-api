@@ -18942,7 +18942,34 @@ app.get('/api/inventory', requireUser, async (req, res) => {
       [steamId]
     );
     
-    res.json({ inventory: result.rows, loadout: loadout.rows[0] || { ball_item_id: 'clash', trail_item_id: 'none', cue_item_id: 'defaultCue', cue_ball_item_id: 'defaultCueBall', felt_item_id: 'greenFelt' } });
+    const summary = result.rows.reduce((totals, row) => {
+      const quantity = Math.max(1, Number(row.quantity) || 1);
+      totals.quantity += quantity;
+      if (row.favorite === true) totals.favorites += 1;
+      if (row.protected === true) totals.protected += 1;
+      if (row.wear_class === 'wear' && Number(row.wear_float) > 0) totals.damaged += 1;
+      if (Number(row.mastery_level) >= 10) totals.mastered += 1;
+      const updatedAt = row.updated_at || row.acquired_at;
+      if (updatedAt && (!totals.last_updated_at || new Date(updatedAt) > new Date(totals.last_updated_at))) {
+        totals.last_updated_at = updatedAt;
+      }
+      return totals;
+    }, {
+      instances: result.rows.length,
+      quantity: 0,
+      favorites: 0,
+      protected: 0,
+      damaged: 0,
+      mastered: 0,
+      last_updated_at: null
+    });
+    res.setHeader('X-Inventory-Count', String(summary.instances));
+    res.json({
+      inventory: result.rows,
+      loadout: loadout.rows[0] || { ball_item_id: 'clash', trail_item_id: 'none', cue_item_id: 'defaultCue', cue_ball_item_id: 'defaultCueBall', felt_item_id: 'greenFelt' },
+      summary,
+      synced_at: new Date().toISOString()
+    });
   } catch (err) {
     logEndpointError(req, err, 'Inventory list failed');
     res.status(500).json({ error: 'Failed to fetch inventory' });
