@@ -16986,6 +16986,37 @@
     .back-to-top:focus-visible { background: #234D31; }
     .back-to-top[hidden] { display: none !important; }
 
+    .inventory-result-actions {
+      flex-wrap: wrap;
+    }
+    #inventoryGrid.inventory-grid-compact {
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+      gap: 8px;
+    }
+    #inventoryGrid.inventory-grid-compact .inventory-card {
+      min-height: 0;
+      padding: 8px;
+    }
+    #inventoryGrid.inventory-grid-compact .inventory-preview-details,
+    #inventoryGrid.inventory-grid-compact .inventory-condition,
+    #inventoryGrid.inventory-grid-compact .inventory-mastery {
+      display: none;
+    }
+    #inventoryGrid.inventory-grid-compact .inventory-thumb {
+      transform: scale(.88);
+      transform-origin: center;
+    }
+    @media (max-width: 680px) {
+      .inventory-result-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+      }
+      .inventory-result-actions .omerta-btn {
+        min-height: 40px;
+      }
+    }
+
   </style>
 </head>
 
@@ -19441,10 +19472,10 @@
                   <input class="setting-input" id="inventorySearch" type="search" placeholder="Search name, nickname, source, or ID" autocomplete="off">
                   <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option><option value="WEBFISHING">WEBFISHING</option></select>
                   <select class="filter-select" id="inventoryCategoryFilter" aria-label="Category"><option value="all">All categories</option><option value="Style">Style</option><option value="Equipment">Equipment</option><option value="Utility">Utility</option><option value="Collectible">Collectible</option></select>
-                  <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option></select>
-                  <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option></select>
+                  <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="equipped">Equipped</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="unprotected">Unprotected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option><option value="salvageable">Salvageable</option></select>
+                  <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option><option value="condition">Best condition</option><option value="quantity">Quantity</option></select>
                 </div>
-                <div class="inventory-result-line"><span id="inventoryResultCount">0 items</span><div class="inventory-result-actions"><button type="button" class="omerta-btn" id="reviewSalvageBtn" disabled>Review Salvage (0)</button><button type="button" class="omerta-btn" id="clearInventoryFiltersBtn">Clear filters</button></div></div>
+                <div class="inventory-result-line"><span id="inventoryResultCount" aria-live="polite">0 items</span><div class="inventory-result-actions"><button type="button" class="omerta-btn" id="selectShownSalvageBtn" disabled>Select salvageable</button><button type="button" class="omerta-btn" id="reviewSalvageBtn" disabled>Review Salvage (0)</button><button type="button" class="omerta-btn" id="inventoryDensityBtn" aria-pressed="false">Compact view</button><button type="button" class="omerta-btn" id="exportInventoryBtn">Export</button><button type="button" class="omerta-btn" id="clearInventoryFiltersBtn">Clear filters</button></div></div>
                 <div class="item-grid" id="inventoryGrid"></div>
               </section>
               <details class="inventory-workspace" open>
@@ -20560,6 +20591,7 @@
     let inventoryOverviewAccountId = null;
     const salvageSelection = new Set();
     const tradeUpSelection = new Set();
+    let inventoryCompactMode = localStorage.getItem('omerta_inventory_compact') === 'true';
     let openInventoryMenuInstance = null;
     const inventoryPreviewModes = new Map();
     let serverLoadoutCache = null;
@@ -25434,22 +25466,113 @@
       }
     }
 
+
+    const INVENTORY_FILTER_STORAGE_KEY = 'omerta_inventory_filters_v2';
+
+    function inventoryFilterSnapshot() {
+      return {
+        search: String(document.getElementById('inventorySearch')?.value || '').slice(0, 120),
+        domain: document.getElementById('inventoryDomainFilter')?.value || 'all',
+        category: document.getElementById('inventoryCategoryFilter')?.value || 'all',
+        state: document.getElementById('inventoryStateFilter')?.value || 'all',
+        sort: document.getElementById('inventorySort')?.value || 'smart'
+      };
+    }
+
+    function saveInventoryFilters() {
+      try {
+        localStorage.setItem(INVENTORY_FILTER_STORAGE_KEY, JSON.stringify(inventoryFilterSnapshot()));
+      } catch (err) {}
+    }
+
+    function restoreInventoryFilters() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(INVENTORY_FILTER_STORAGE_KEY) || 'null');
+        if (!saved || typeof saved !== 'object') return;
+        const values = {
+          inventorySearch: saved.search,
+          inventoryDomainFilter: saved.domain,
+          inventoryCategoryFilter: saved.category,
+          inventoryStateFilter: saved.state,
+          inventorySort: saved.sort
+        };
+        Object.entries(values).forEach(([id, value]) => {
+          const control = document.getElementById(id);
+          if (!control || typeof value !== 'string') return;
+          if (control.matches('select') && ![...control.options].some(option => option.value === value)) return;
+          control.value = value;
+        });
+      } catch (err) {
+        localStorage.removeItem(INVENTORY_FILTER_STORAGE_KEY);
+      }
+    }
+
+    function inventoryFiltersActive() {
+      const filters = inventoryFilterSnapshot();
+      return Boolean(filters.search || filters.domain !== 'all' || filters.category !== 'all' || filters.state !== 'all' || filters.sort !== 'smart');
+    }
+
+    function exportInventorySnapshot() {
+      const inventory = getLocalInventory().filter(entry => entry.source !== 'default').map(entry => {
+        const item = inventoryCatalogItem(entry);
+        return {
+          item_id: entry.id,
+          instance_id: entry.instanceId || null,
+          name: item.name,
+          nickname: entry.nickname || null,
+          quantity: Number(entry.qty) || 1,
+          world: inventoryGameLabel(item),
+          category: inventoryCategoryLabel(item),
+          rarity: item.rarity || null,
+          quality: entry.quality || null,
+          condition_percent: inventoryConditionPercent(entry),
+          favorite: entry.favorite === true,
+          protected: entry.protected === true,
+          binding: entry.binding || 'unbound',
+          mastery_level: Number(entry.masteryLevel) || 1,
+          acquired_at: entry.acquiredAt || null
+        };
+      });
+      const payload = {
+        exported_at: new Date().toISOString(),
+        account: currentUser?.username || currentUser?.displayName || null,
+        total_instances: inventory.length,
+        total_quantity: inventory.reduce((sum, entry) => sum + entry.quantity, 0),
+        inventory
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = 'illicit-inventory-' + new Date().toISOString().slice(0, 10) + '.json';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      showToast('Inventory export created.', 'success');
+    }
+
     function backpackEntries() {
       const search = String(document.getElementById('inventorySearch')?.value || '').trim().toLowerCase();
       const domain = document.getElementById('inventoryDomainFilter')?.value || 'all';
       const category = document.getElementById('inventoryCategoryFilter')?.value || 'all';
       const state = document.getElementById('inventoryStateFilter')?.value || 'all';
       const sort = document.getElementById('inventorySort')?.value || 'smart';
+      const equippedInstances = inventoryEquippedInstanceIds();
       const entries = getLocalInventory().filter(entry => entry.source !== 'default').filter(entry => {
-        const item = getCatalogItem(entry.id);
-        const haystack = [item.name, item.id, entry.nickname, entry.source, inventoryGameLabel(item), inventoryCategoryLabel(item)].filter(Boolean).join(' ').toLowerCase();
+        const item = inventoryCatalogItem(entry);
+        const haystack = [
+          item.name, item.id, item.type, item.rarity, entry.nickname, entry.source,
+          entry.quality, entry.binding, inventoryGameLabel(item), inventoryCategoryLabel(item)
+        ].filter(Boolean).join(' ').toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (domain !== 'all' && inventoryGameLabel(item) !== domain) return false;
         if (category !== 'all' && inventoryCategoryLabel(item) !== category) return false;
+        if (state === 'equipped' && !equippedInstances.has(entry.instanceId)) return false;
         if (state === 'favorite' && !entry.favorite) return false;
         if (state === 'protected' && !entry.protected) return false;
+        if (state === 'unprotected' && entry.protected) return false;
         if (state === 'mastered' && Number(entry.masteryLevel) < 10) return false;
         if (state === 'damaged' && !((entry.wearClass === 'wear') && Number(entry.wearFloat) > 0)) return false;
+        if (state === 'salvageable' && !canSelectForSalvage(entry, item)) return false;
         return true;
       });
       const rarityTier = item => TRADE_UP_TIERS.get(item.rarity) ?? -1;
@@ -25460,6 +25583,8 @@
         if (sort === 'name') return String(a.nickname || itemA.name).localeCompare(String(b.nickname || itemB.name));
         if (sort === 'mastery') return Number(b.masteryLevel || 1) - Number(a.masteryLevel || 1) || Number(b.masteryXp || 0) - Number(a.masteryXp || 0);
         if (sort === 'rarity') return rarityTier(itemB) - rarityTier(itemA) || String(itemA.name).localeCompare(String(itemB.name));
+        if (sort === 'condition') return inventoryConditionPercent(b) - inventoryConditionPercent(a) || String(itemA.name).localeCompare(String(itemB.name));
+        if (sort === 'quantity') return (Number(b.qty) || 1) - (Number(a.qty) || 1) || String(itemA.name).localeCompare(String(itemB.name));
         return Number(b.favorite) - Number(a.favorite)
           || Number(b.protected) - Number(a.protected)
           || Number(b.masteryLevel || 1) - Number(a.masteryLevel || 1)
@@ -25638,12 +25763,34 @@
       }
       const allInventory = getLocalInventory();
       const inventory = backpackEntries();
+      grid.classList.toggle('inventory-grid-compact', inventoryCompactMode);
+      const densityButton = document.getElementById('inventoryDensityBtn');
+      if (densityButton) {
+        densityButton.textContent = inventoryCompactMode ? 'Comfortable view' : 'Compact view';
+        densityButton.setAttribute('aria-pressed', String(inventoryCompactMode));
+      }
       renderInventoryOverview(allInventory);
       [...salvageSelection].forEach(instanceId => {
         if (!allInventory.some(entry => entry.instanceId === instanceId && canSelectForSalvage(entry))) salvageSelection.delete(instanceId);
       });
       const resultCount = document.getElementById('inventoryResultCount');
-      if (resultCount) resultCount.textContent = `${inventory.length} ${inventory.length === 1 ? 'item' : 'items'} shown · ${allInventory.filter(entry => entry.source !== 'default').length} total`;
+      if (resultCount) {
+        const totalEntries = allInventory.filter(entry => entry.source !== 'default');
+        const shownQuantity = inventory.reduce((sum, entry) => sum + (Number(entry.qty) || 1), 0);
+        const totalQuantity = totalEntries.reduce((sum, entry) => sum + (Number(entry.qty) || 1), 0);
+        resultCount.textContent = `${inventory.length} ${inventory.length === 1 ? 'stack' : 'stacks'} / ${shownQuantity} items shown · ${totalEntries.length} / ${totalQuantity} total`;
+      }
+      const clearFiltersButton = document.getElementById('clearInventoryFiltersBtn');
+      if (clearFiltersButton) clearFiltersButton.disabled = !inventoryFiltersActive();
+      const shownSalvageable = inventory.filter(entry => canSelectForSalvage(entry, inventoryCatalogItem(entry)));
+      const allShownSalvageableSelected = shownSalvageable.length > 0 && shownSalvageable.every(entry => salvageSelection.has(entry.instanceId));
+      const selectShownButton = document.getElementById('selectShownSalvageBtn');
+      if (selectShownButton) {
+        selectShownButton.disabled = shownSalvageable.length === 0;
+        selectShownButton.textContent = allShownSalvageableSelected
+          ? `Clear shown (${shownSalvageable.length})`
+          : `Select salvageable (${shownSalvageable.length})`;
+      }
       const salvageButton = document.getElementById('reviewSalvageBtn');
       if (salvageButton) {
         salvageButton.textContent = `Review Salvage (${salvageSelection.size})`;
@@ -25744,7 +25891,7 @@
             ${inventoryPreviewHtml(item, entry, condition, wearClass, wearFloat, pattern)}
             <div class="inventory-action-menu" aria-label="${escapeHtml(item.name)} actions">
               ${utilityUse}${standardEquip}${betEquip}${poolEquip}
-              ${entry.instanceId ? `<button type="button" class="omerta-btn" data-favorite-instance="${escapeHtml(entry.instanceId)}">${entry.favorite ? 'Remove Favorite' : 'Favorite'}</button><button type="button" class="omerta-btn" data-protect-instance="${escapeHtml(entry.instanceId)}">${entry.protected ? 'Unprotect' : 'Protect'}</button><button type="button" class="omerta-btn" data-rename-instance="${escapeHtml(entry.instanceId)}">${entry.nickname ? 'Change Nickname' : 'Add Nickname'}</button>` : ''}
+              ${entry.instanceId ? `<button type="button" class="omerta-btn" data-copy-item-id="${escapeHtml(item.id)}">Copy Item ID</button><button type="button" class="omerta-btn" data-favorite-instance="${escapeHtml(entry.instanceId)}">${entry.favorite ? 'Remove Favorite' : 'Favorite'}</button><button type="button" class="omerta-btn" data-protect-instance="${escapeHtml(entry.instanceId)}">${entry.protected ? 'Unprotect' : 'Protect'}</button><button type="button" class="omerta-btn" data-rename-instance="${escapeHtml(entry.instanceId)}">${entry.nickname ? 'Change Nickname' : 'Add Nickname'}</button>` : ''}
               ${salvageEligible ? `<button type="button" class="omerta-btn" data-salvage-instance="${escapeHtml(entry.instanceId)}">${salvageSelected ? 'Remove From Salvage' : 'Select For Salvage'}</button>` : ''}
               ${tradeEligible ? `<button type="button" class="omerta-btn" data-trade-up-instance="${escapeHtml(entry.instanceId)}">${tradeSelected ? 'Continue Legacy Exchange' : 'Legacy Exchange'}</button>` : ''}
               ${!entry.protected && entry.binding === 'unbound' && !item.locked && item.type !== 'lottery_ticket' && (item.type !== 'utility' || item.claimSlip === true) ? `<button type="button" class="omerta-btn" data-view-market-item="${escapeHtml(item.id)}">View Market</button>` : ''}
@@ -25770,6 +25917,15 @@
       grid.querySelectorAll('[data-equip-pool-ball]').forEach(btn => btn.addEventListener('click', () => equipInventoryItem(btn.getAttribute('data-equip-pool-ball'), 'cue_ball', btn.getAttribute('data-instance-id'))));
       grid.querySelectorAll('[data-trade-up-instance]').forEach(input => input.addEventListener('click', () => {
         openTradeUpContract(input.getAttribute('data-trade-up-instance'));
+      }));
+      grid.querySelectorAll('[data-copy-item-id]').forEach(button => button.addEventListener('click', async () => {
+        const itemId = button.getAttribute('data-copy-item-id') || '';
+        try {
+          await navigator.clipboard.writeText(itemId);
+          showToast('Item ID copied.', 'success');
+        } catch (err) {
+          showToast(itemId, 'success');
+        }
       }));
       grid.querySelectorAll('[data-favorite-instance]').forEach(button => button.addEventListener('click', () => {
         const entry = allInventory.find(candidate => candidate.instanceId === button.getAttribute('data-favorite-instance'));
@@ -37876,9 +38032,14 @@
         renderInventory();
         showToast('Inventory sync finished.', 'success');
       });
+      restoreInventoryFilters();
       ['inventorySearch', 'inventoryDomainFilter', 'inventoryCategoryFilter', 'inventoryStateFilter', 'inventorySort'].forEach(id => {
         const control = document.getElementById(id);
-        control?.addEventListener(id === 'inventorySearch' ? 'input' : 'change', renderInventory);
+        control?.addEventListener(id === 'inventorySearch' ? 'input' : 'change', () => {
+          saveInventoryFilters();
+          openInventoryMenuInstance = null;
+          renderInventory();
+        });
       });
       document.getElementById('clearInventoryFiltersBtn')?.addEventListener('click', () => {
         const search = document.getElementById('inventorySearch');
@@ -37887,8 +38048,21 @@
           const control = document.getElementById(id);
           if (control) control.value = id === 'inventorySort' ? 'smart' : 'all';
         });
+        saveInventoryFilters();
         renderInventory();
         document.getElementById('inventorySearch')?.focus();
+      });
+      document.getElementById('inventoryDensityBtn')?.addEventListener('click', () => {
+        inventoryCompactMode = !inventoryCompactMode;
+        localStorage.setItem('omerta_inventory_compact', String(inventoryCompactMode));
+        renderInventory();
+      });
+      document.getElementById('exportInventoryBtn')?.addEventListener('click', exportInventorySnapshot);
+      document.getElementById('selectShownSalvageBtn')?.addEventListener('click', () => {
+        const shown = backpackEntries().filter(entry => canSelectForSalvage(entry, inventoryCatalogItem(entry)));
+        const allSelected = shown.length > 0 && shown.every(entry => salvageSelection.has(entry.instanceId));
+        shown.forEach(entry => allSelected ? salvageSelection.delete(entry.instanceId) : salvageSelection.add(entry.instanceId));
+        renderInventory();
       });
       document.getElementById('reviewSalvageBtn')?.addEventListener('click', reviewSalvageSelection);
       document.getElementById('openTradeUpContractBtn')?.addEventListener('click', () => openTradeUpContract());
