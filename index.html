@@ -25512,6 +25512,11 @@
       return Boolean(filters.search || filters.domain !== 'all' || filters.category !== 'all' || filters.state !== 'all' || filters.sort !== 'smart');
     }
 
+    function inventoryConditionScore(entry = {}) {
+      if (entry.wearClass !== 'wear') return 100;
+      return Math.max(0, Math.min(100, Math.round((1 - (Number(entry.wearFloat) || 0)) * 100)));
+    }
+
     function exportInventorySnapshot() {
       const inventory = getLocalInventory().filter(entry => entry.source !== 'default').map(entry => {
         const item = inventoryCatalogItem(entry);
@@ -25525,7 +25530,7 @@
           category: inventoryCategoryLabel(item),
           rarity: item.rarity || null,
           quality: entry.quality || null,
-          condition_percent: inventoryConditionPercent(entry),
+          condition_percent: inventoryConditionScore(entry),
           favorite: entry.favorite === true,
           protected: entry.protected === true,
           binding: entry.binding || 'unbound',
@@ -25583,7 +25588,7 @@
         if (sort === 'name') return String(a.nickname || itemA.name).localeCompare(String(b.nickname || itemB.name));
         if (sort === 'mastery') return Number(b.masteryLevel || 1) - Number(a.masteryLevel || 1) || Number(b.masteryXp || 0) - Number(a.masteryXp || 0);
         if (sort === 'rarity') return rarityTier(itemB) - rarityTier(itemA) || String(itemA.name).localeCompare(String(itemB.name));
-        if (sort === 'condition') return inventoryConditionPercent(b) - inventoryConditionPercent(a) || String(itemA.name).localeCompare(String(itemB.name));
+        if (sort === 'condition') return inventoryConditionScore(b) - inventoryConditionScore(a) || String(itemA.name).localeCompare(String(itemB.name));
         if (sort === 'quantity') return (Number(b.qty) || 1) - (Number(a.qty) || 1) || String(itemA.name).localeCompare(String(itemB.name));
         return Number(b.favorite) - Number(a.favorite)
           || Number(b.protected) - Number(a.protected)
