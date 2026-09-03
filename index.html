@@ -16944,11 +16944,55 @@
       #gallery-modal .art-viewer-censorship { align-items: stretch; flex-direction: column; text-align: center; }
     }
 
+    /* Global quality-of-life controls */
+    .connection-status {
+      position: fixed;
+      z-index: 10020;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      max-width: min(90vw, 520px);
+      padding: 9px 14px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 999px;
+      background: rgba(14, 34, 20, .94);
+      color: #E9FFE9;
+      box-shadow: 0 8px 28px rgba(0,0,0,.35);
+      font-size: 13px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+    .connection-status.is-offline {
+      background: rgba(74, 18, 18, .96);
+      color: #FFE4E4;
+    }
+    .connection-status[hidden] { display: none !important; }
+    .back-to-top {
+      position: fixed;
+      z-index: 10010;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 50%;
+      background: rgba(11, 23, 16, .92);
+      color: #F4FFF4;
+      box-shadow: 0 6px 22px rgba(0,0,0,.3);
+      cursor: pointer;
+      font: 700 18px/1 inherit;
+    }
+    .back-to-top:hover,
+    .back-to-top:focus-visible { background: #234D31; }
+    .back-to-top[hidden] { display: none !important; }
+
   </style>
 </head>
 
 <body>
   <a class="skip-link" href="#dynamicContent">Skip to main content</a>
+  <div class="connection-status" id="connectionStatus" role="status" aria-live="polite" hidden></div>
+  <button class="back-to-top" id="backToTop" type="button" aria-label="Back to top" title="Back to top" hidden>↑</button>
   <div class="omerta-page-shell">
   <div class="directory-widget">
     <div class="win-titlebar">
@@ -40617,7 +40661,75 @@
         bootOmertaWidgetScript();
       }
     })();
-  </script>
+  
+    // Small global conveniences shared by every view.
+    (function setupGlobalQualityOfLife() {
+      const connectionStatus = document.getElementById('connectionStatus');
+      const backToTop = document.getElementById('backToTop');
+      let connectionTimer = null;
+      let scrollFrame = null;
+
+      function updateConnectionStatus(event) {
+        if (!connectionStatus) return;
+        window.clearTimeout(connectionTimer);
+        const offline = !navigator.onLine;
+        connectionStatus.hidden = false;
+        connectionStatus.classList.toggle('is-offline', offline);
+        connectionStatus.textContent = offline
+          ? 'You are offline. Changes will resume when the connection returns.'
+          : event ? 'Connection restored.' : '';
+        if (!offline) {
+          connectionTimer = window.setTimeout(() => {
+            connectionStatus.hidden = true;
+          }, event ? 3200 : 0);
+        }
+      }
+
+      window.addEventListener('offline', updateConnectionStatus);
+      window.addEventListener('online', updateConnectionStatus);
+      updateConnectionStatus();
+
+      function updateBackToTop() {
+        scrollFrame = null;
+        if (backToTop) backToTop.hidden = window.scrollY < 640;
+      }
+
+      window.addEventListener('scroll', () => {
+        if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateBackToTop);
+      }, { passive: true });
+      backToTop?.addEventListener('click', () => {
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      });
+      updateBackToTop();
+
+      document.querySelectorAll('a[target="_blank"]').forEach(link => {
+        const rel = new Set(String(link.rel || '').split(/\s+/).filter(Boolean));
+        rel.add('noopener');
+        rel.add('noreferrer');
+        link.rel = [...rel].join(' ');
+      });
+
+      document.addEventListener('keydown', event => {
+        const target = event.target;
+        const editing = target?.matches?.('input, textarea, select, [contenteditable="true"]');
+        if (event.key === '/' && !editing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const search = [...document.querySelectorAll('input[type="search"]')]
+            .find(input => !input.disabled && input.offsetParent !== null);
+          if (search) {
+            event.preventDefault();
+            search.focus();
+            search.select();
+          }
+          return;
+        }
+        if (event.key === 'Escape') {
+          const dialogs = [...document.querySelectorAll('dialog[open]')];
+          dialogs.at(-1)?.close();
+        }
+      });
+    })();
+</script>
 </body>
 
 </html>
