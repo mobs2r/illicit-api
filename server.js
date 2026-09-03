@@ -5192,6 +5192,13 @@ const B1_COLLECTORS = Object.freeze([
   { steamId: '76561199041513241', name: 'mobs2r', avatar: 'https://avatars.fastly.steamstatic.com/9fc46e570938f1e3fe4b171e7b4e6745ef5a8136_full.jpg' }
 ]);
 const B1_COLLECTOR_STEAM_IDS = Object.freeze(B1_COLLECTORS.map(collector => collector.steamId));
+const B1_COLLECTOR_PROFILE_CACHE_MS = 10 * 60 * 1000;
+const B1_COLLECTOR_REFRESH_COOLDOWN_MS = 15 * 60 * 1000;
+const B1_COLLECTOR_COUNT_STALE_MS = 6 * 60 * 60 * 1000;
+let b1CollectorProfileCache = { profiles: new Map(), fetchedAt: null, expiresAt: 0 };
+let b1CollectorProfileRequest = null;
+let b1CollectorRegistryRefresh = null;
+let b1CollectorRegistryRefreshAllowedAt = 0;
 const PROFILE_NAME_FONTS = [
   'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
   'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
@@ -5896,6 +5903,15 @@ function cleanPublicUsername(username) {
   const value = String(username || '').trim().replace(/^@+/, '').slice(0, 80);
   if (!/^[a-zA-Z0-9_. -]{2,80}$/.test(value)) return null;
   return value;
+}
+
+function cleanSteamPersonaName(username) {
+  const value = String(username || '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return value || null;
 }
 
 function cleanVanitySlug(value, { allowEmpty = false } = {}) {
@@ -7320,11 +7336,37 @@ async function refreshB1CollectorBatch(concurrency = 2) {
         counts[collector.steamId] = await refreshB1CollectorCachedCount(collector.steamId);
       } catch (err) {
         errors[collector.steamId] = err?.message || 'Steam inventory unavailable';
+        if (dbConnected) {
+          await pool.query(
+            `INSERT INTO b1_inventory_cache (steam_inventory_id, sync_status, updated_at)
+             VALUES ($1, 'error', NOW())
+             ON CONFLICT (steam_inventory_id) DO UPDATE
+             SET sync_status = 'error', updated_at = NOW()`,
+            [collector.steamId]
+          ).catch(() => {});
+        }
       }
     }
   });
   await Promise.all(workers);
   return { counts, errors };
+}
+
+function queueB1CollectorRegistryRefresh(options = {}) {
+  if (!dbConnected) return null;
+  const now = Date.now();
+  if (b1CollectorRegistryRefresh) return b1CollectorRegistryRefresh;
+  if (options.force !== true && now < b1CollectorRegistryRefreshAllowedAt) return null;
+  b1CollectorRegistryRefreshAllowedAt = now + B1_COLLECTOR_REFRESH_COOLDOWN_MS;
+  b1CollectorRegistryRefresh = refreshB1CollectorBatch(2)
+    .catch(err => {
+      console.warn('Background B1 collector refresh failed:', err.message || err);
+      return { counts: {}, errors: { registry: err.message || 'Steam inventory unavailable' } };
+    })
+    .finally(() => {
+      b1CollectorRegistryRefresh = null;
+    });
+  return b1CollectorRegistryRefresh;
 }
 
 function clearB1CacheFor(accountId, steamInventoryId = accountId) {
@@ -15994,93 +16036,146 @@ app.get('/api/public/leaderboard', async (req, res) => {
   }
 });
 
+function b1CollectorPublicRow(registry, row = {}, steamProfile = null) {
+  const steamId = registry.steamId;
+  const sortOrder = Number(row.sort_order);
+  const claimed = Boolean(row.account_id);
+  const accountSyncAt = row.account_b1_last_synced ? new Date(row.account_b1_last_synced).getTime() : 0;
+  const cacheSyncAt = row.cache_b1_last_synced ? new Date(row.cache_b1_last_synced).getTime() : 0;
+  const useAccountCount = accountSyncAt > cacheSyncAt;
+  const lastSynced = useAccountCount ? row.account_b1_last_synced : row.cache_b1_last_synced;
+  const count = useAccountCount ? row.account_b1_count : row.cache_b1_count;
+  const syncStatus = useAccountCount ? row.account_b1_sync_status : row.cache_b1_sync_status;
+  const illicitUsername = claimed ? (row.username || row.login_username || null) : null;
+  const steamUsername = steamProfile?.username || registry.name || 'Steam collector';
+  const lastSyncedMs = lastSynced ? new Date(lastSynced).getTime() : 0;
+  return {
+    steam_id: steamId,
+    username: steamUsername,
+    steam_username: steamUsername,
+    illicit_username: illicitUsername,
+    avatar: steamProfile?.avatar || registry.avatar || row.avatar || null,
+    illicit_avatar: claimed ? (row.avatar || null) : null,
+    steam_profile_url: steamProfile?.profileUrl || `https://steamcommunity.com/profiles/${steamId}`,
+    steam_profile_loaded: Boolean(steamProfile),
+    steam_profile_source: steamProfile ? 'steam_api' : 'registry_fallback',
+    steam_profile_visibility: steamProfile?.communityVisibilityState || null,
+    steam_profile_created_at: steamProfile?.createdAt ? new Date(steamProfile.createdAt * 1000).toISOString() : null,
+    persona_state: steamProfile?.personaState ?? null,
+    persona_label: steamProfile?.personaLabel || 'Status unavailable',
+    last_logoff: steamProfile?.lastLogoff ? new Date(steamProfile.lastLogoff * 1000).toISOString() : null,
+    game_id: steamProfile?.gameId || null,
+    game_name: steamProfile?.gameName || null,
+    b1_count: lastSynced ? Math.max(0, Number(count) || 0) : null,
+    b1_last_synced: lastSynced || null,
+    b1_sync_status: syncStatus || (lastSynced ? 'success' : 'pending'),
+    b1_count_stale: !lastSyncedMs || Date.now() - lastSyncedMs > B1_COLLECTOR_COUNT_STALE_MS,
+    claimed,
+    account_id: claimed ? row.account_id : null,
+    uid: claimed ? (Number(row.uid) || null) : null,
+    profile_username: claimed ? (row.vanity_slug || row.login_username || row.username || null) : null,
+    registry_order: Number.isFinite(sortOrder) && sortOrder > 0
+      ? sortOrder - 1
+      : Math.max(0, B1_COLLECTOR_STEAM_IDS.indexOf(steamId))
+  };
+}
+
+function b1CollectorsPublicSummary(collectors, profileState = {}) {
+  const counted = collectors.filter(collector => Number.isFinite(Number(collector.b1_count)));
+  const syncDates = counted.map(collector => new Date(collector.b1_last_synced).getTime()).filter(Number.isFinite);
+  return {
+    registered: collectors.length,
+    steam_profiles_loaded: collectors.filter(collector => collector.steam_profile_loaded).length,
+    claimed: collectors.filter(collector => collector.claimed).length,
+    counted: counted.length,
+    total_b1: counted.reduce((total, collector) => total + Math.max(0, Number(collector.b1_count) || 0), 0),
+    last_b1_sync: syncDates.length ? new Date(Math.max(...syncDates)).toISOString() : null,
+    steam_profiles_refreshed_at: profileState.fetchedAt || null,
+    steam_profiles_stale: profileState.stale === true
+  };
+}
+
+async function loadB1CollectorsPublicPayload(options = {}) {
+  const profileState = await loadB1CollectorSteamProfiles({ force: options.forceProfiles === true });
+  const profiles = profileState.profiles || new Map();
+  const fallbackRows = () => B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(registry, { sort_order: index + 1 }, profiles.get(registry.steamId)));
+  if (!dbConnected) {
+    const collectors = fallbackRows();
+    return { collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false };
+  }
+
+  const result = await pool.query(
+    `WITH collector_ids AS (
+       SELECT steam_inventory_id, sort_order
+       FROM unnest($1::text[]) WITH ORDINALITY AS collector(steam_inventory_id, sort_order)
+     )
+     SELECT collector_ids.steam_inventory_id,
+            collector_ids.sort_order,
+            claimed.steam_id AS account_id,
+            claimed.uid,
+            claimed.username,
+            claimed.login_username,
+            claimed.vanity_slug,
+            claimed.avatar,
+            claimed.b1_count AS account_b1_count,
+            claimed.b1_last_synced AS account_b1_last_synced,
+            claimed.b1_sync_status AS account_b1_sync_status,
+            cache.b1_count AS cache_b1_count,
+            cache.synced_at AS cache_b1_last_synced,
+            cache.sync_status AS cache_b1_sync_status
+     FROM collector_ids
+     LEFT JOIN LATERAL (
+       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
+              p.b1_count, p.b1_last_synced, p.b1_sync_status
+       FROM players p
+       WHERE p.deleted_at IS NULL
+         AND (
+           (p.steam_id = collector_ids.steam_inventory_id AND p.last_login_at IS NOT NULL)
+           OR EXISTS (
+             SELECT 1
+             FROM auth_identities ai
+             WHERE ai.provider = 'steam'
+               AND ai.provider_user_id = collector_ids.steam_inventory_id
+               AND ai.account_id = p.steam_id
+           )
+         )
+       ORDER BY CASE WHEN p.steam_id = collector_ids.steam_inventory_id THEN 0 ELSE 1 END
+       LIMIT 1
+     ) claimed ON true
+     LEFT JOIN b1_inventory_cache cache
+       ON cache.steam_inventory_id = collector_ids.steam_inventory_id
+     ORDER BY collector_ids.sort_order`,
+    [B1_COLLECTOR_STEAM_IDS]
+  );
+  const fallbackBySteamId = new Map(B1_COLLECTORS.map(collector => [collector.steamId, collector]));
+  const collectors = result.rows.map(row => b1CollectorPublicRow(
+    fallbackBySteamId.get(row.steam_inventory_id),
+    row,
+    profiles.get(row.steam_inventory_id)
+  ));
+  const shouldRefreshCounts = collectors.some(collector => collector.b1_count_stale);
+  if (shouldRefreshCounts) queueB1CollectorRegistryRefresh();
+  return {
+    collectors,
+    summary: b1CollectorsPublicSummary(collectors, profileState),
+    stale: profileState.stale === true,
+    refreshing: Boolean(b1CollectorRegistryRefresh)
+  };
+}
+
 app.get('/api/public/b1-collectors', async (req, res) => {
   setNoStore(res);
-  const fallbackRows = () => B1_COLLECTORS.map(collector => ({
-    steam_id: collector.steamId,
-    username: collector.name,
-    avatar: collector.avatar,
-    steam_profile_url: `https://steamcommunity.com/profiles/${collector.steamId}`,
-    b1_count: null,
-    b1_last_synced: null,
-    claimed: false,
-    uid: null,
-    profile_username: null
-  }));
-  if (!dbConnected) return res.json({ collectors: fallbackRows() });
-
-  const steamIds = B1_COLLECTOR_STEAM_IDS;
   try {
-    const result = await pool.query(
-      `WITH collector_ids AS (
-         SELECT steam_inventory_id, sort_order
-         FROM unnest($1::text[]) WITH ORDINALITY AS collector(steam_inventory_id, sort_order)
-       )
-       SELECT collector_ids.steam_inventory_id,
-              collector_ids.sort_order,
-              claimed.steam_id AS account_id,
-              claimed.uid,
-              claimed.username,
-              claimed.login_username,
-              claimed.vanity_slug,
-              claimed.avatar,
-              latest_b1.b1_count,
-              latest_b1.synced_at AS b1_last_synced
-       FROM collector_ids
-       LEFT JOIN LATERAL (
-         SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
-                p.b1_count, p.b1_last_synced
-         FROM players p
-         WHERE p.deleted_at IS NULL
-           AND (
-             (p.steam_id = collector_ids.steam_inventory_id AND p.last_login_at IS NOT NULL)
-             OR EXISTS (
-               SELECT 1
-               FROM auth_identities ai
-               WHERE ai.provider = 'steam'
-                 AND ai.provider_user_id = collector_ids.steam_inventory_id
-                 AND ai.account_id = p.steam_id
-             )
-           )
-         ORDER BY CASE WHEN p.steam_id = collector_ids.steam_inventory_id THEN 0 ELSE 1 END
-         LIMIT 1
-       ) claimed ON true
-       LEFT JOIN LATERAL (
-         SELECT counts.b1_count, counts.synced_at
-         FROM (
-           SELECT cache.b1_count, cache.synced_at
-           FROM b1_inventory_cache cache
-           WHERE cache.steam_inventory_id = collector_ids.steam_inventory_id
-           UNION ALL
-           SELECT claimed.b1_count, claimed.b1_last_synced
-           WHERE claimed.steam_id IS NOT NULL
-         ) counts
-         ORDER BY counts.synced_at DESC NULLS LAST
-         LIMIT 1
-       ) latest_b1 ON true
-       ORDER BY collector_ids.sort_order`,
-      [steamIds]
-    );
-    const fallbackBySteamId = new Map(B1_COLLECTORS.map(collector => [collector.steamId, collector]));
-    const collectors = result.rows.map(row => {
-      const fallback = fallbackBySteamId.get(row.steam_inventory_id);
-      const claimed = Boolean(row.account_id);
-      return {
-        steam_id: row.steam_inventory_id,
-        username: claimed ? (row.username || row.login_username || fallback?.name || 'Steam collector') : (fallback?.name || 'Steam collector'),
-        avatar: claimed ? (row.avatar || fallback?.avatar || null) : (fallback?.avatar || null),
-        steam_profile_url: `https://steamcommunity.com/profiles/${row.steam_inventory_id}`,
-        b1_count: row.b1_last_synced ? Math.max(0, Number(row.b1_count) || 0) : null,
-        b1_last_synced: row.b1_last_synced || null,
-        claimed,
-        uid: claimed ? (Number(row.uid) || null) : null,
-        profile_username: claimed ? (row.vanity_slug || row.login_username || row.username || null) : null
-      };
-    });
-    return res.json({ collectors });
+    return res.json(await loadB1CollectorsPublicPayload());
   } catch (err) {
     logEndpointError(req, err, 'B1 collector leaderboard failed');
-    return res.json({ collectors: fallbackRows(), stale: true });
+    const profileState = await loadB1CollectorSteamProfiles().catch(() => ({ profiles: new Map(), stale: true }));
+    const collectors = B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(
+      registry,
+      { sort_order: index + 1 },
+      profileState.profiles?.get(registry.steamId)
+    ));
+    return res.json({ collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false });
   }
 });
 
@@ -16092,11 +16187,16 @@ app.post('/api/public/b1-collectors/refresh', requireUser, async (req, res) => {
     return res.status(429).json({ error: 'Collector counts were refreshed recently' });
   }
   try {
-    const refreshed = await refreshB1CollectorBatch(2);
+    const refreshed = await (queueB1CollectorRegistryRefresh({ force: true }) || refreshB1CollectorBatch(2));
+    await loadB1CollectorSteamProfiles({ force: true });
+    const payload = await loadB1CollectorsPublicPayload();
     return res.json({
       counts: refreshed.counts,
+      errors: refreshed.errors,
       failed: Object.keys(refreshed.errors).length,
-      complete: Object.keys(refreshed.errors).length === 0
+      complete: Object.keys(refreshed.errors).length === 0,
+      ...payload,
+      refreshing: false
     });
   } catch (err) {
     logEndpointError(req, err, 'B1 collector refresh failed');
@@ -22267,25 +22367,93 @@ async function verifySteamAuthTicket(authTicket, expectedSteamId = '') {
   return { steamId, ownerSteamId, raw: params };
 }
 
-async function fetchSteamProfileSummary(steamId) {
+function steamPersonaLabel(state, gameId = '') {
+  if (gameId) return 'In game';
+  return ({
+    0: 'Offline',
+    1: 'Online',
+    2: 'Busy',
+    3: 'Away',
+    4: 'Snooze',
+    5: 'Looking to trade',
+    6: 'Looking to play'
+  })[Math.max(0, Number(state) || 0)] || 'Offline';
+}
+
+function steamProfileSummaryPayload(player, fallbackSteamId = '') {
+  const steamId = String(player?.steamid || fallbackSteamId || '').trim();
+  if (!isValidSteamId(steamId)) return null;
+  const gameId = String(player?.gameid || '').trim().slice(0, 40);
+  const personaState = Math.max(0, Number(player?.personastate) || 0);
+  return {
+    steamId,
+    username: cleanSteamPersonaName(player?.personaname) || 'Steam User',
+    avatar: sanitizeProfileUrl(player?.avatarfull || player?.avatarmedium || player?.avatar || '') || null,
+    profileUrl: sanitizeProfileUrl(player?.profileurl || '') || `https://steamcommunity.com/profiles/${steamId}`,
+    gameId,
+    gameName: String(player?.gameextrainfo || '').trim().slice(0, 120),
+    personaState,
+    personaLabel: steamPersonaLabel(personaState, gameId),
+    communityVisibilityState: Math.max(0, Number(player?.communityvisibilitystate) || 0),
+    profileState: Math.max(0, Number(player?.profilestate) || 0),
+    lastLogoff: Number(player?.lastlogoff) || null,
+    createdAt: Number(player?.timecreated) || null
+  };
+}
+
+async function fetchSteamProfileSummaries(steamIds = []) {
   const key = STEAM_API_KEY || STEAM_TICKET_API_KEY;
-  if (!key || !isValidSteamId(steamId)) return null;
-  try {
+  const ids = [...new Set((Array.isArray(steamIds) ? steamIds : [steamIds])
+    .map(value => String(value || '').trim())
+    .filter(isValidSteamId))];
+  const profiles = new Map();
+  if (!key || !ids.length) return profiles;
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const chunk = ids.slice(offset, offset + 100);
     const url = new URL('https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/');
     url.searchParams.set('key', key);
-    url.searchParams.set('steamids', steamId);
+    url.searchParams.set('steamids', chunk.join(','));
     const data = await fetchJsonWithTimeout(url.toString(), 8000);
-    const player = data?.response?.players?.[0];
-    if (!player) return null;
-    return {
-      username: cleanPublicUsername(player.personaname) || 'Steam User',
-      avatar: player.avatarfull || player.avatarmedium || player.avatar || null,
-      profileUrl: player.profileurl || `https://steamcommunity.com/profiles/${steamId}`,
-      gameId: String(player.gameid || '').trim(),
-      gameName: String(player.gameextrainfo || '').trim().slice(0, 120),
-      personaState: Math.max(0, Number(player.personastate) || 0),
-      lastLogoff: Number(player.lastlogoff) || null
-    };
+    for (const player of Array.isArray(data?.response?.players) ? data.response.players : []) {
+      const profile = steamProfileSummaryPayload(player);
+      if (profile) profiles.set(profile.steamId, profile);
+    }
+  }
+  return profiles;
+}
+
+async function loadB1CollectorSteamProfiles(options = {}) {
+  const now = Date.now();
+  if (options.force !== true && b1CollectorProfileCache.expiresAt > now && b1CollectorProfileCache.profiles.size) {
+    return { ...b1CollectorProfileCache, stale: false };
+  }
+  if (b1CollectorProfileRequest) return b1CollectorProfileRequest;
+  b1CollectorProfileRequest = (async () => {
+    try {
+      const profiles = await fetchSteamProfileSummaries(B1_COLLECTOR_STEAM_IDS);
+      if (profiles.size) {
+        b1CollectorProfileCache = {
+          profiles,
+          fetchedAt: new Date().toISOString(),
+          expiresAt: Date.now() + B1_COLLECTOR_PROFILE_CACHE_MS
+        };
+      }
+      return { ...b1CollectorProfileCache, stale: profiles.size === 0 };
+    } catch (err) {
+      console.warn('Could not refresh B1 Steam profiles:', err.message || err);
+      return { ...b1CollectorProfileCache, stale: true, error: err.message || 'Steam profiles unavailable' };
+    } finally {
+      b1CollectorProfileRequest = null;
+    }
+  })();
+  return b1CollectorProfileRequest;
+}
+
+async function fetchSteamProfileSummary(steamId) {
+  if (!isValidSteamId(steamId)) return null;
+  try {
+    const profiles = await fetchSteamProfileSummaries([steamId]);
+    return profiles.get(steamId) || null;
   } catch (err) {
     console.error(`Could not fetch Steam profile summary for ${steamId}: ${err.message}`);
     return null;
