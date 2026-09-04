@@ -16081,7 +16081,9 @@ function b1CollectorPublicRow(registry, row = {}, steamProfile = null) {
 }
 
 function b1CollectorsPublicSummary(collectors, profileState = {}) {
-  const counted = collectors.filter(collector => Number.isFinite(Number(collector.b1_count)));
+  const counted = collectors.filter(collector => collector.b1_count !== null
+    && collector.b1_count !== undefined
+    && Number.isFinite(Number(collector.b1_count)));
   const syncDates = counted.map(collector => new Date(collector.b1_last_synced).getTime()).filter(Number.isFinite);
   return {
     registered: collectors.length,
