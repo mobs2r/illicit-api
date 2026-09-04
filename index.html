@@ -11742,8 +11742,11 @@
       }
     }
 
-    /* SFW-first launchpad and accessibility pass. Keep this block last so it
+    /* Default launchpad and accessibility pass. Keep this block last so it
        remains authoritative when the mmm.page embed adds its own dimensions. */
+    [data-adult-dependency][hidden] {
+      display: none !important;
+    }
     .skip-link {
       background: #FFF;
       border: 2px solid #111;
@@ -17905,51 +17908,6 @@
                 <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
               </a>
               <div id="expandedDependencyList"></div>
-              <a href="https://chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://chaster.app/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CH</span><span class="item-name">chaster.app</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://chaster.app/</div>
-              </a>
-              <a href="https://api.chaster.app/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://chaster.app/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">api.chaster.app</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://api.chaster.app/</div>
-              </a>
-              <a href="https://e621.net/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://e621.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">E6</span><span class="item-name">e621.net</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://e621.net/</div>
-              </a>
-              <a href="https://www.lovense.com/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.lovense.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">LV</span><span class="item-name">lovense.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.lovense.com/</div>
-              </a>
-              <a href="https://pishock.com/" class="section-item external-favicon" target="_blank" data-adult-dependency hidden>
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://pishock.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PI</span><span class="item-name">pishock.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://pishock.com/</div>
-              </a>
             </div>
           </div>
         </div>
@@ -18297,9 +18255,9 @@
                     <div id="censorship-toggle" class="art-viewer-censorship" hidden>
                       <button type="button" id="toggle-censor-btn" class="gallery-action-button">
                         <span id="eye-icon">◉</span>
-                        <span id="censor-text">Show Uncensored</span>
+                        <span id="censor-text">Unlock Preview</span>
                       </button>
-                      <span>Sensitive content remains filtered until age access is confirmed.</span>
+                      <span>Restricted previews remain filtered until access is confirmed.</span>
                       <div id="content-tags"></div>
                     </div>
                   </div>
@@ -19058,6 +19016,7 @@
                 artistColor: "#9370DB",
                 extraInfo: "",
                 sensitive: true,
+                adultOnly: true,
                 contentTags: ["Sexual Themes"],
                 aspectRatio: "portrait"
               },
@@ -19297,7 +19256,7 @@
               const commissionsList = document.getElementById('commissions-list');
               commissionsList.innerHTML = '';
 
-              let filtered = [...commissions];
+              let filtered = commissions.filter(commission => canShowSensitiveContent() || !commission.adultOnly);
 
               if (typeFilter !== "all") {
                 filtered = filtered.filter(comm => comm.type === typeFilter);
@@ -19606,7 +19565,7 @@
                 galleryImage.style.filter = 'blur(20px)';
                 galleryImage.classList.add('is-filtered');
                 eyeIcon.textContent = '🕶️';
-                censorText.textContent = 'Show Uncensored';
+                censorText.textContent = 'Unlock Preview';
               } else {
                 galleryImage.style.filter = 'none';
                 galleryImage.classList.remove('is-filtered');
@@ -19729,12 +19688,12 @@
                   galleryImage.style.filter = 'blur(20px)';
                   galleryImage.classList.add('is-filtered');
                   eyeIcon.textContent = '🕶️';
-                  censorText.textContent = 'Show Uncensored';
+                  censorText.textContent = 'Unlock Preview';
                 }
 
-                // Update content tags
+                // Reveal detailed tags only after the restricted-content gate succeeds.
                 contentTags.innerHTML = '';
-                if (commission.contentTags && commission.contentTags.length > 0) {
+                if (canShowSensitiveContent() && commission.contentTags && commission.contentTags.length > 0) {
                   commission.contentTags.forEach(tag => {
                     const tagElement = document.createElement('span');
                     tagElement.textContent = tag;
@@ -19815,6 +19774,7 @@
             };
 
             window.refreshFurryCensorship = function() {
+              renderCommissionsList();
               document.querySelectorAll('#commissions-list .art-card-image').forEach(img => {
                 const media = img.closest('.art-card-media');
                 syncArtCardCensorship(img, media, filteredCommissions[Number(img.dataset.galleryIndex)]);
@@ -20382,12 +20342,12 @@
                 <h2>Privacy Policy</h2>
                 <p>This policy explains what Illicit collects, why it is used, how it is stored, and what happens when account data is removed. The short version is that Omerta Chat, Resupply Locker, and Illicit API need account, economy, inventory, chat, social, session, and integration data to keep persistent profiles, Steam emotes, Arcade games, trades, leaderboards, and connected game servers working.</p>
                 <p>Account data may include your internal account ID, permanent UID, username, avatar, profile settings, privacy choices, linked-provider identities, session records, recovery email where provided, password hash for local login, OAuth connection state, and display preferences. Economy and Arcade data may include coins, B1 counts, item ownership, loadouts, repair state, scratchers, utility items, trades, market listings, lottery records, tips, transfers, promo redemptions, daily spins, game results, achievements, quests, active effects, and audit reasons for balance or inventory changes.</p>
-                <p>Chat and social data may include public channel messages, direct messages, trade messages, reactions, edits, deleted-message state, emote metadata, GIF metadata, moderation state, bans, blocked-term matches, friends, friend requests, followers, following, hidden trade candidates, and trade notifications. Connected integrations may include Steam profile data, Steam backpack and emote cache, current Steam game, selected or currently playing music and radio station metadata, Google profile or email data where linked, Spotify or SoundCloud identity and encrypted OAuth tokens where linked, external API usernames, encrypted personal API credentials, normalized activity statistics, Discord or other provider IDs where configured, and adult-only profile links only when a user explicitly connects them inside adult-enabled areas.</p>
+                <p>Chat and social data may include public channel messages, direct messages, trade messages, reactions, edits, deleted-message state, emote metadata, GIF metadata, moderation state, bans, blocked-term matches, friends, friend requests, followers, following, hidden trade candidates, and trade notifications. Connected integrations may include Steam profile data, Steam backpack and emote cache, current Steam game, selected or currently playing music and radio station metadata, Google profile or email data where linked, Spotify or SoundCloud identity and encrypted OAuth tokens where linked, external API usernames, encrypted personal API credentials, normalized activity statistics, Discord or other provider IDs where configured, and restricted profile links only when a user explicitly enables verified 18+ access.</p>
                 <p>Illicit uses this data to sign users in, keep sessions persistent, sync eligible emotes, run the economy, protect balances and item ownership, prevent spam or exploits, moderate harmful content, and let Resupply Locker mirror selected coins, ranks, stats, or profile data inside third-party games. Passwords are hashed, sensitive connection tokens are encrypted when storage is required, and public data may be cached briefly.</p>
-                <p>Public profile data may show your username, avatar, linked public accounts, bio, style choices, leaderboard position, public stats, public inventory, loadout, and chat name styling depending on your settings. Public chat is visible to users who can access that channel. Direct messages and trade DMs are intended for the participants, site operators, and moderation tools needed to enforce rules and debug abuse. Adult-only channels, links, and dependencies are hidden unless 18+ mode is enabled and allowed by the current session.</p>
+                <p>Public profile data may show your username, avatar, linked public accounts, bio, style choices, leaderboard position, public stats, public inventory, loadout, and chat name styling depending on your settings. Public chat is visible to users who can access that channel. Direct messages and trade DMs are intended for the participants, site operators, and moderation tools needed to enforce rules and debug abuse. Restricted channels, links, and dependencies are omitted unless 18+ mode is enabled and allowed by the current session.</p>
                 <p>Account, economy, inventory, chat, and social records are kept while the account exists because they are required for persistent gameplay, ownership, and audit trails. Sessions expire after their configured lifetime and can be cleared from Danger Zone. External provider data may remain cached until replaced, disconnected, deleted, or expired by maintenance. Backups, hosting logs, provider logs, CDN logs, screenshots, exported data, and copies retained by third-party services may remain for the retention periods controlled by those providers.</p>
                 <div class="legal-critical"><strong>Deletion does not erase transferred mints.</strong> UID values are permanent and only scale upward, so your UID remains reserved after account deletion. A deleted-account disclaimer appears anywhere that UID link is opened. Coins and items still inside your own wallet/backpack at deletion are permanently burned from the economy. Coins or items already transferred to another user's wallet or inventory are not deleted, because they now belong to that user.</div>
-                <p>Delete Connections removes linked OAuth/API connections, OAuth token rows, adult integration profile links, and related locked-launch connection state while keeping the account intact. Delete Socials removes friend rows, friend requests, trade follows, follower/following rows, and hidden trade candidates involving the account. Clear Sessions removes active web sessions and signs browsers out.</p>
+                <p>Delete Connections removes linked OAuth/API connections, OAuth token rows, restricted integration profile links, and related locked-launch connection state while keeping the account intact. Delete Socials removes friend rows, friend requests, trade follows, follower/following rows, and hidden trade candidates involving the account. Clear Sessions removes active web sessions and signs browsers out.</p>
                 <p>Delete Account requires the confirmation phrase DELETE ACCOUNT. It tombstones the UID, burns the remaining wallet balance and backpack inventory, removes active account access, and attempts to remove account-owned live records across sessions, settings, inventory, loadout, daily spins, retired arcade stats, pool sessions, activity logs, trade offers, market listings, buy orders, transactions, promo redemptions, pachinko scores, emotes, sent chat messages, active effects, friends, quests, achievements, lottery rows, leaderboard rows, and locked-launch records. Records created by other users may remain with the deleted account reference removed or nulled where another user's history, moderation trail, market audit, or message context would otherwise break.</p>
                 <p>You can change profile visibility, inventory visibility, game stat visibility, linked account display, and public profile settings inside Settings. You can edit or delete your own chat messages where chat tools allow it. You can disconnect providers, clear sessions, delete socials, or delete the full account from Danger Zone. Do not place passwords, private keys, payment data, home addresses, or sensitive personal details into public profiles, chat, trade notes, usernames, or bios.</p>
                 <div class="legal-note">This is a practical project privacy notice for the current service. If the open-source version or provider stack changes, this policy should be reviewed with the code and database schema.</div>
@@ -20398,7 +20358,7 @@
                 <p>By using illicit.page, Omerta Chat, Resupply Locker, Illicit API, or the connected Arcade economy, you agree that the service is experimental, early access, and provided as-is. Features may change, break, be reset, be restricted, or be removed while the project is developed. No uninterrupted access, permanent feature availability, market value, cash value, or future compatibility is promised.</p>
                 <p>Coins, items, tickets, cosmetics, ranks, stats, emotes, and other account features are digital service records for this ecosystem. They are not legal tender, securities, stored-value accounts, or promises of real-world payout. You may not exploit bugs, duplicate items, automate abuse, evade moderation, harass users, use slurs, spam links, launder compromised assets, or interfere with the economy. Illicit may reverse abusive activity, moderate messages, limit accounts, remove access, or burn illegitimate assets when needed to protect the service.</p>
                 <p>Account deletion follows the Privacy Policy. Your UID is retained as a deleted-account tombstone, remaining coins and items in your own wallet/backpack are permanently burned, and mints already transferred to other users remain with their current owners. Market, trade, chat, moderation, and audit records may preserve enough context to keep other users' histories and the economy consistent.</p>
-                <p>Adult-only features and adult-only integrations are only for users who enable and are permitted to access 18+ mode. Safe-for-work sections should not contain adult-only integration content. Users are responsible for what they connect, display, trade, say, upload, or send through the service.</p>
+                <p>Restricted features require verified 18+ access. Users are responsible for what they connect, display, trade, say, upload, or send through the service.</p>
                 <p>External brands, trademarks, game names, screenshots, emotes, profile images, logos, and cultural references remain the property of their respective owners. They are used for identification, interoperability, commentary, fair use, or user-driven profile/integration behavior unless another relationship is clearly stated. Illicit is independent and is not endorsed by, sponsored by, or officially affiliated with third-party platforms, providers, or games listed on the site.</p>
                 <p>Physical goods, if offered, are final sale. Claims for damaged goods must be made within thirty days of delivery. No refund is owed for buyer's remorse, cosmetic preference, incompatibility with future services, or changes to the Arcade economy. If open-source versions are published later, they may differ from the live illicit.page server and may not include private branding, partner content, secrets, production assets, or server-specific data.</p>
               </article>
@@ -20409,7 +20369,7 @@
                 <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
                 <p>Kinguin is credited as a game-server host provider for Resupply Locker. Hover, GitHub, MMM.page, Railway, and Supabase help the project stay online and continue development.</p>
                 <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
-                <p>Adult-only integrations are isolated from the default experience and only appear inside a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search. SteamDB and Steam store assets may be used for game references and Arcade artwork. Open-source dependencies retain their original licenses; the complete dependency and implementation notes live in the GitHub README.</p>
+                <p>Restricted integrations are omitted from the default experience and returned only during a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search. SteamDB and Steam store assets may be used for game references and Arcade artwork. Open-source dependencies retain their original licenses; the complete dependency and implementation notes live in the GitHub README.</p>
                 <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
                 <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA</div>
               </article>
@@ -20882,10 +20842,7 @@
           </div>
         </div>
 
-        <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden>
-          <div class="settings-section-title">18+ Profile Connections</div>
-          <div class="setting-description">Optional profile links only appear after a verified adult session.</div>
-        </div>
+        <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden></div>
 
         <div class="settings-section danger-zone" data-account-required>
           <div class="settings-section-title">⚠️ Danger Zone</div>
@@ -22643,6 +22600,14 @@
       { url: 'https://www.etsy.com/', status: 'Commerce API' }
     ]);
 
+    const RESTRICTED_DIRECTORY_DEPENDENCIES = Object.freeze([
+      { url: 'https://chaster.app/', status: 'OAuth API', restricted: true },
+      { url: 'https://api.chaster.app/', status: 'Service API', restricted: true, icon: 'https://chaster.app/favicon.ico' },
+      { url: 'https://e621.net/', status: 'Profile API', restricted: true },
+      { url: 'https://www.lovense.com/', status: 'Device API', restricted: true },
+      { url: 'https://pishock.com/', status: 'Device API', restricted: true }
+    ]);
+
     const NAVIGATION_AUTH_HOSTS = Object.freeze({
       'steampowered.com': ['steam'],
       'chaster.app': ['chaster'],
@@ -22795,13 +22760,27 @@
       container.replaceChildren(...rows.sort(compareNavigationRows));
     }
 
+    function normalizedDirectoryUrl(value) {
+      try { return new URL(String(value || '')).href; }
+      catch (error) { return ''; }
+    }
+
     function renderExpandedDependencies() {
       const container = document.getElementById('expandedDependencyList');
-      if (!container || container.dataset.rendered === '1') return;
-      container.dataset.rendered = '1';
-      const renderedUrls = new Set();
-      container.innerHTML = DIRECTORY_DEPENDENCIES.filter(dependency => {
-        const url = String(dependency.url || '');
+      if (!container) return;
+      container.querySelectorAll(':scope > [data-directory-generated="1"]').forEach(row => row.remove());
+
+      const parent = container.parentElement;
+      const preservedRows = [
+        ...(parent ? parent.querySelectorAll(':scope > a.section-item') : []),
+        ...container.querySelectorAll(':scope > a.section-item')
+      ];
+      const renderedUrls = new Set(preservedRows.map(row => normalizedDirectoryUrl(row.href)).filter(Boolean));
+      const dependencies = canViewAdultContent()
+        ? [...DIRECTORY_DEPENDENCIES, ...RESTRICTED_DIRECTORY_DEPENDENCIES]
+        : DIRECTORY_DEPENDENCIES;
+      const markup = dependencies.filter(dependency => {
+        const url = normalizedDirectoryUrl(dependency.url);
         if (!url || renderedUrls.has(url)) return false;
         renderedUrls.add(url);
         return true;
@@ -22809,13 +22788,15 @@
         let domain = '';
         try { domain = new URL(dependency.url).hostname; } catch (e) {}
         const iconUrl = dependency.icon || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
-        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener">
+        const restrictedAttributes = dependency.restricted ? ' data-adult-dependency' : '';
+        return `<a href="${escapeHtml(dependency.url)}" class="section-item external-favicon" target="_blank" rel="noopener" data-directory-generated="1"${restrictedAttributes}>
           <div class="item-content"><div class="item-left">
             <img class="item-favicon" src="${escapeHtml(iconUrl)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">API</span><span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>
           </div><span class="item-status disabled">Disabled</span></div>
           <div class="item-hover-url">${escapeHtml(dependency.url)}</div>
         </a>`;
       }).join('');
+      container.insertAdjacentHTML('beforeend', markup);
       organizeNavigationDependencies(container);
     }
 
@@ -22824,6 +22805,7 @@
       const showAdult = canViewAdultContent();
       document.querySelectorAll('[data-adult-dependency]').forEach(row => {
         row.hidden = !showAdult;
+        row.setAttribute('aria-hidden', String(!showAdult));
       });
       refreshNavigationStatuses();
     }
@@ -22887,6 +22869,7 @@
 
     function refreshAdultContentUI() {
       updateDirectoryDependencies();
+      renderAdultConnections();
       if (window.omertaCommunityChatReady) applyCommunityChatChannelUI?.();
       if (typeof window.refreshFurryCensorship === 'function') {
         window.refreshFurryCensorship();
@@ -22994,9 +22977,17 @@
       if (!container) return;
       if (!canViewAdultContent()) {
         container.innerHTML = '';
+        container.hidden = true;
+        container.setAttribute('aria-hidden', 'true');
         return;
       }
-      container.innerHTML = adultConnectionsHtml();
+      container.hidden = false;
+      container.setAttribute('aria-hidden', 'false');
+      container.innerHTML = `
+        <div class="settings-section-title">18+ Profile Connections</div>
+        <div class="setting-description">Optional profile links are available for this verified session.</div>
+        ${adultConnectionsHtml()}
+      `;
       bindAdultConnectionControls(container);
       hardenAutocomplete(container);
     }
@@ -27774,7 +27765,10 @@
       const selected = document.getElementById('apiConnectionCategory')?.value || 'connected';
       const connections = apiConnectionMap();
       const featured = new Set(['monkeytype', 'lastfm', 'listenbrainz', 'spotify', 'soundcloud', 'yandexmusic', 'youtube']);
-      const visible = apiConnectionCatalog.filter(provider => !provider.connectProvider).filter(provider => {
+      const visible = apiConnectionCatalog
+        .filter(provider => canViewAdultContent() || !isAdultAuthProvider(provider.connectProvider || provider.id))
+        .filter(provider => !provider.connectProvider)
+        .filter(provider => {
         if (selected === 'all') return true;
         if (selected === 'connected') return featured.has(provider.id) || connections.has(provider.id) || (provider.connectProvider && hasLinkedProvider(provider.connectProvider));
         return provider.category === selected;
@@ -27924,18 +27918,18 @@
         { id: 'developer', label: 'Developer Connections', providers: DEVELOPER_CONNECTION_PROVIDERS },
         { id: 'enterprise', label: 'Enterprise Connections', providers: ENTERPRISE_CONNECTION_PROVIDERS },
         { id: 'finance', label: 'Finance Connections', providers: FINANCE_CONNECTION_PROVIDERS },
-        { id: 'music', label: 'Music Connections', providers: MUSIC_CONNECTION_PROVIDERS },
-        { id: 'adult', label: '18+ Connections', providers: ADULT_OAUTH_CONNECTION_PROVIDERS, adult: true }
+        { id: 'music', label: 'Music Connections', providers: MUSIC_CONNECTION_PROVIDERS }
       ];
+      if (canViewAdultContent()) {
+        tabs.push({ id: 'adult', label: '18+ Connections', providers: ADULT_OAUTH_CONNECTION_PROVIDERS, adult: true });
+      }
       return `
         <div class="connection-tabs" role="tablist">
           ${tabs.map((tab, index) => `<button type="button" class="connection-tab ${index === 0 ? 'active' : ''}" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" data-connection-tab="${tab.id}">${escapeHtml(tab.label)}</button>`).join('')}
         </div>
         ${tabs.map((tab, index) => `<div class="connection-panel" data-connection-panel="${tab.id}" ${index === 0 ? '' : 'hidden'}>
           <div class="settings-section-title" style="margin-top:4px;">${escapeHtml(tab.label)}</div>
-          ${tab.adult && !canViewAdultContent()
-            ? '<div class="item-meta">Turn on verified 18+ mode to manage adult connections.</div>'
-            : `${linkButtonGroupHtml(tab.providers)}${tab.adult ? adultConnectionsHtml() : ''}`}
+          ${linkButtonGroupHtml(tab.providers)}${tab.adult ? adultConnectionsHtml() : ''}
         </div>`).join('')}
       `;
     }
@@ -39252,7 +39246,7 @@
         name: 'Counter-Strike 2',
         developer: 'Valve Corporation',
         tags: ['FPS'],
-        description: 'Optional SFW test path for mirrored wallet balances, rewards, entry fees, and account-linked inventory on private servers.',
+        description: 'Optional test path for mirrored wallet balances, rewards, entry fees, and account-linked inventory on private servers.',
         releaseDate: '2023-09-27',
         steamId: '730',
         integration: true,
