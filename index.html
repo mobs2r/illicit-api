@@ -17143,6 +17143,404 @@
       }
     }
 
+    /* Navigation and inventory geometry: one predictable rhythm at every width. */
+    #navigationView .nav-section-toggle {
+      appearance: none;
+      align-items: center;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    #navigationView .nav-section-toggle:hover .section-title,
+    #navigationView .nav-section-toggle:focus-visible .section-title {
+      color: #F4EFEA;
+    }
+
+    #navigationView .nav-section-toggle:focus-visible {
+      border-radius: 7px;
+      box-shadow: 0 0 0 2px #D00000;
+      outline: 2px solid transparent;
+    }
+
+    #navigationView .nav-section-summary {
+      align-items: center;
+      color: #8F8580;
+      display: inline-flex;
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 700;
+      gap: 8px;
+      letter-spacing: .02em;
+      text-transform: none;
+    }
+
+    #navigationView .nav-section-chevron {
+      border-bottom: 2px solid currentColor;
+      border-right: 2px solid currentColor;
+      display: block;
+      height: 7px;
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform .16s ease;
+      width: 7px;
+    }
+
+    #navigationView .nav-section-toggle[aria-expanded="false"] .nav-section-chevron {
+      transform: rotate(-45deg);
+    }
+
+    #navigationView .nav-section-grid,
+    #navigationView #expandedDependencyList {
+      align-items: stretch;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    }
+
+    #navigationView .nav-section-grid[hidden] {
+      display: none !important;
+    }
+
+    #navigationView .section-item {
+      box-sizing: border-box;
+      display: block;
+      height: 100%;
+      min-width: 0;
+    }
+
+    #navigationView .section-item[data-directory-status="disabled"],
+    #navigationView .section-item[data-directory-status="former"] {
+      background: #13110F;
+    }
+
+    #navigationView .section-item[data-directory-status="former"] {
+      opacity: .72;
+    }
+
+    #navigationView .item-content {
+      align-items: center;
+      box-sizing: border-box;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      height: 100%;
+      min-height: 48px;
+      padding: 8px 10px;
+    }
+
+    #navigationView .item-left {
+      align-items: center;
+      display: flex;
+      min-width: 0;
+    }
+
+    #navigationView .item-name {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #navigationView :is(.item-favicon, .favicon-error, .nav-link-mark) {
+      align-items: center;
+      box-sizing: border-box;
+      display: inline-flex;
+      flex: 0 0 20px;
+      height: 20px;
+      justify-content: center;
+      margin: 0;
+      max-height: 20px;
+      max-width: 20px;
+      object-fit: contain;
+      width: 20px;
+    }
+
+    #navigationView .favicon-error,
+    #navigationView .nav-link-mark {
+      background: #211C19;
+      border: 1px solid #3C322D;
+      border-radius: 5px;
+      color: #CFC3BD;
+      font-size: 9px;
+      font-style: normal;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    #navigationView .item-status {
+      align-items: center;
+      box-sizing: border-box;
+      display: inline-flex;
+      height: 24px;
+      justify-content: center;
+      min-width: 58px;
+      white-space: nowrap;
+    }
+
+    #inventoryGrid,
+    #loadoutGrid {
+      align-items: stretch;
+      grid-auto-rows: 1fr;
+    }
+
+    .directory-widget #inventoryGrid {
+      grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+    }
+
+    .directory-widget #loadoutGrid {
+      grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) > .inventory-card {
+      box-sizing: border-box;
+      display: flex;
+      height: 100%;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button {
+      align-content: start;
+      box-sizing: border-box;
+      gap: 4px;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 56px minmax(32px, auto) 14px 14px minmax(16px, auto) 18px minmax(14px, auto);
+      height: 100%;
+      justify-items: stretch;
+      min-height: 184px;
+      padding: 12px;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button > * {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-thumb {
+      align-self: center;
+      aspect-ratio: 1;
+      box-sizing: border-box;
+      display: grid;
+      flex: 0 0 54px;
+      height: 54px;
+      justify-self: center;
+      margin: 0;
+      place-items: center;
+      width: 54px;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-thumb :is(
+      .ball-preview,
+      .inventory-thumb-mark,
+      .inventory-thumb-webfishing-icon,
+      .inventory-thumb-webfishing-fallback
+    ) {
+      aspect-ratio: 1;
+      box-sizing: border-box;
+      display: grid;
+      height: 46px;
+      margin: 0;
+      max-height: 46px;
+      max-width: 46px;
+      object-fit: contain;
+      place-items: center;
+      width: 46px;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) :is(
+      .inventory-skin-name,
+      .inventory-class-name,
+      .inventory-condition,
+      .inventory-grid-line
+    ) {
+      margin-inline: auto;
+      overflow: hidden;
+      text-align: center;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-skin-name {
+      align-self: center;
+      display: -webkit-box;
+      line-height: 1.25;
+      min-height: 32px;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) :is(.inventory-class-name, .inventory-grid-line) {
+      display: block;
+      line-height: 14px;
+      min-height: 14px;
+      white-space: nowrap;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-condition {
+      align-self: center;
+      line-height: 16px;
+      margin-top: 0;
+      min-height: 16px;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-mastery {
+      align-self: center;
+      box-sizing: border-box;
+      margin: 0;
+      width: 100%;
+    }
+
+    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-slot-label {
+      align-self: end;
+      border-top: 1px solid var(--ui-border);
+      font-weight: 800;
+      letter-spacing: .04em;
+      padding-top: 5px;
+      text-transform: uppercase;
+    }
+
+    .directory-widget .inventory-card-state {
+      gap: 4px;
+      right: 8px;
+      top: 8px;
+    }
+
+    .directory-widget .inventory-state-mark {
+      box-sizing: border-box;
+      height: 22px;
+      min-width: 22px;
+      padding: 0 5px;
+    }
+
+    .directory-widget #inventoryGrid.inventory-grid-compact {
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    }
+
+    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card {
+      padding: 0;
+    }
+
+    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card-button {
+      grid-template-rows: 48px minmax(30px, auto) 14px 14px minmax(14px, auto);
+      min-height: 138px;
+      padding: 9px;
+    }
+
+    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-thumb {
+      height: 46px;
+      transform: none;
+      width: 46px;
+    }
+
+    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-thumb :is(
+      .ball-preview,
+      .inventory-thumb-mark,
+      .inventory-thumb-webfishing-icon,
+      .inventory-thumb-webfishing-fallback
+    ) {
+      height: 40px;
+      max-height: 40px;
+      max-width: 40px;
+      width: 40px;
+    }
+
+    .directory-widget .inventory-filter-bar :is(.setting-input, .filter-select) {
+      box-sizing: border-box;
+      min-height: 38px;
+      width: 100%;
+    }
+
+    .directory-widget .inventory-result-line {
+      align-items: center;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: minmax(180px, 1fr) auto;
+    }
+
+    .directory-widget .inventory-result-actions {
+      align-items: stretch;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .directory-widget .inventory-result-actions .omerta-btn {
+      box-sizing: border-box;
+      flex: 0 1 auto;
+      min-height: 36px;
+      width: auto;
+    }
+
+    .directory-widget :is(.inventory-summary-card, .inventory-material-card, .inventory-collection-card, .inventory-recipe-card) {
+      box-sizing: border-box;
+      height: 100%;
+      min-width: 0;
+    }
+
+    @media (max-width: 720px) {
+      #navigationView .nav-section-grid,
+      #navigationView #expandedDependencyList {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .directory-widget #inventoryGrid,
+      .directory-widget #loadoutGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .directory-widget .inventory-result-line {
+        align-items: stretch;
+        grid-template-columns: 1fr;
+      }
+
+      .directory-widget .inventory-result-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      .directory-widget .inventory-result-actions .omerta-btn {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 420px) {
+      #navigationView .nav-section-grid,
+      #navigationView #expandedDependencyList {
+        grid-template-columns: 1fr;
+      }
+
+      #navigationView .nav-section-count {
+        display: none;
+      }
+
+      .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button {
+        min-height: 176px;
+        padding: 10px 8px;
+      }
+
+      .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card-button {
+        min-height: 136px;
+        padding: 8px 6px;
+      }
+    }
+
+    body.omerta-light-mode #navigationView .nav-section-toggle:hover .section-title,
+    body.omerta-light-mode #navigationView .nav-section-toggle:focus-visible .section-title {
+      color: #1C1917;
+    }
+
+    body.omerta-light-mode #navigationView :is(.favicon-error, .nav-link-mark) {
+      background: #F4EFEA;
+      border-color: #D8C9C4;
+      color: #4C2924;
+    }
+
   </style>
 </head>
 
@@ -17205,8 +17603,11 @@
         <!-- Navigation View -->
         <div id="navigationView">
           <div class="section">
-            <div class="section-header"><span class="section-title">Network</span></div>
-            <div>
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
+              <span class="section-title">Network</span>
+              <span class="nav-section-summary"><span class="nav-section-count">5 active</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationNetworkLinks">
               <a href="https://illicit.page/" class="section-item" target="_blank">
                 <div class="item-content">
                   <div class="item-left"><span class="item-name">illicit.page</span></div>
@@ -17246,8 +17647,11 @@
           </div>
 
           <div class="section">
-            <div class="section-header"><span class="section-title">Partners</span></div>
-            <div>
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationPartnerLinks">
+              <span class="section-title">Partners</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationPartnerLinks">
               <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
@@ -17333,8 +17737,11 @@
           </div>
 
           <div class="section">
-            <div class="section-header"><span class="section-title">Services &amp; Integrations</span></div>
-            <div>
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationServiceLinks">
+              <span class="section-title">Services &amp; Integrations</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationServiceLinks">
               <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
                 <div class="item-content">
                   <div class="item-left">
@@ -22340,11 +22747,14 @@
         const pill = row.querySelector('.item-status');
         if (!pill) return;
         const status = navigationRowStatus(row);
+        row.dataset.directoryStatus = status.toLowerCase();
         pill.textContent = status;
         pill.classList.toggle('inactive', status === 'Former');
         pill.classList.toggle('disabled', status === 'Disabled');
         pill.title = status === 'Disabled' ? 'Integration credentials are not configured' : '';
       });
+      sortNavigationLinks();
+      updateNavigationCategorySummaries();
     }
 
     async function loadNavigationIntegrationStatus() {
@@ -22377,13 +22787,12 @@
       const rows = [
         ...parent.querySelectorAll(':scope > a.section-item'),
         ...container.querySelectorAll(':scope > a.section-item')
-      ].sort((a, b) => navigationVanityLabel(a.href)
-        .localeCompare(navigationVanityLabel(b.href), undefined, { sensitivity: 'base' }));
+      ];
       rows.forEach(row => {
         const label = row.querySelector('.item-name');
         if (label) label.textContent = navigationVanityLabel(row.href);
       });
-      container.replaceChildren(...rows);
+      container.replaceChildren(...rows.sort(compareNavigationRows));
     }
 
     function renderExpandedDependencies() {
@@ -25976,7 +26385,7 @@
           return `<div class="item-card inventory-card loadout-card" tabindex="0">
             <div class="inventory-card-button">
               ${item ? inventoryCardButtonHtml(item, state, condition, state.wearClass, state.wearFloat) : '<div class="inventory-thumb"><div class="ball-preview" style="background:#1C1917;color:#777;">--</div></div><div class="inventory-skin-name">No Trail</div>'}
-              <div class="inventory-grid-line">${escapeHtml(label)}</div>
+              <div class="inventory-grid-line inventory-slot-label">${escapeHtml(label)}</div>
             </div>
           </div>`;
         };
@@ -40903,28 +41312,102 @@
       return link.querySelector('.item-status.inactive') || status === 'former';
     }
 
+    function navigationLinkStatus(link) {
+      if (isFormerNavigationLink(link)) return 'former';
+      const status = String(link?.dataset?.directoryStatus || link?.querySelector('.item-status')?.textContent || '').trim().toLowerCase();
+      return status === 'active' ? 'active' : 'disabled';
+    }
+
+    function navigationStatusRank(link) {
+      return ({ active: 0, disabled: 1, former: 2 })[navigationLinkStatus(link)] ?? 1;
+    }
+
+    function compareNavigationRows(a, b) {
+      const statusDelta = navigationStatusRank(a) - navigationStatusRank(b);
+      if (statusDelta) return statusDelta;
+      const labelA = navigationVanityLabel(navigationLinkSortUrl(a));
+      const labelB = navigationVanityLabel(navigationLinkSortUrl(b));
+      return labelA.localeCompare(labelB, undefined, { sensitivity: 'base', numeric: true });
+    }
+
+    function updateNavigationCategorySummaries() {
+      document.querySelectorAll('#navigationView .section').forEach(section => {
+        const counter = section.querySelector(':scope > .nav-section-toggle .nav-section-count');
+        if (!counter) return;
+        const rows = [...section.querySelectorAll('a.section-item[href]')].filter(row => !row.hidden);
+        const counts = rows.reduce((summary, row) => {
+          summary[navigationLinkStatus(row)] += 1;
+          return summary;
+        }, { active: 0, disabled: 0, former: 0 });
+        const parts = [];
+        if (counts.active) parts.push(`${counts.active} active`);
+        if (counts.disabled) parts.push(`${counts.disabled} disabled`);
+        if (counts.former) parts.push(`${counts.former} former`);
+        counter.textContent = parts.join(' · ') || 'No links';
+      });
+    }
+
+    function setNavigationCategoryExpanded(toggle, expanded, options = {}) {
+      const contentId = toggle?.getAttribute('aria-controls');
+      const content = contentId ? document.getElementById(contentId) : null;
+      if (!toggle || !content) return;
+      toggle.setAttribute('aria-expanded', String(expanded));
+      content.hidden = !expanded;
+      if (options.persist === false) return;
+      const collapsed = [...document.querySelectorAll('#navigationView .nav-section-toggle[aria-expanded="false"]')]
+        .map(button => button.getAttribute('aria-controls'))
+        .filter(Boolean);
+      localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed));
+    }
+
+    function setupNavigationCategories() {
+      let collapsed = new Set();
+      try {
+        const stored = JSON.parse(localStorage.getItem('omerta_navigation_collapsed') || '[]');
+        if (Array.isArray(stored)) collapsed = new Set(stored.map(String));
+      } catch (error) {}
+      document.querySelectorAll('#navigationView .nav-section-toggle').forEach(toggle => {
+        const contentId = toggle.getAttribute('aria-controls');
+        setNavigationCategoryExpanded(toggle, !collapsed.has(contentId), { persist: false });
+        toggle.addEventListener('click', () => {
+          const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+          setNavigationCategoryExpanded(toggle, expanded);
+          playSound('click');
+        });
+      });
+      document.querySelectorAll('#navigationView .item-left').forEach(item => {
+        if (item.querySelector('.item-favicon, .favicon-error, .nav-link-mark')) return;
+        const mark = document.createElement('span');
+        mark.className = 'nav-link-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = '↗';
+        item.prepend(mark);
+      });
+      sortNavigationLinks();
+      updateNavigationCategorySummaries();
+    }
+
     function sortNavigationLinks() {
       const nav = document.getElementById('navigationView');
       if (!nav) return;
-      nav.querySelectorAll('.section > div:not(.section-header)').forEach(container => {
-        const links = Array.from(container.children).filter(child => child.matches?.('a.section-item[href]'));
+      nav.querySelectorAll('.section').forEach(section => {
+        const container = section.querySelector(':scope > .nav-section-grid');
+        if (!container) return;
+        const target = container.querySelector(':scope > #expandedDependencyList') || container;
+        const links = Array.from(container.querySelectorAll('a.section-item[href]'));
         if (links.length < 2) return;
         links
           .map((link, index) => ({
             link,
             index,
-            url: navigationLinkSortUrl(link),
-            former: isFormerNavigationLink(link)
+            status: navigationStatusRank(link),
+            label: navigationVanityLabel(navigationLinkSortUrl(link))
           }))
           .sort((a, b) => {
-            if (a.former !== b.former) return a.former ? 1 : -1;
-            const lengthDelta = a.former
-              ? b.url.length - a.url.length
-              : a.url.length - b.url.length;
-            if (lengthDelta) return lengthDelta;
-            return a.url.localeCompare(b.url) || a.index - b.index;
+            if (a.status !== b.status) return a.status - b.status;
+            return a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }) || a.index - b.index;
           })
-          .forEach(({ link }) => container.appendChild(link));
+          .forEach(({ link }) => target.appendChild(link));
       });
     }
 
@@ -41050,6 +41533,7 @@
       safeStartupStep('wiki render', renderItemWiki);
       safeStartupStep('auction render', renderAuction);
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
+      safeStartupStep('navigation categories', setupNavigationCategories);
       safeStartupStep('navigation sort', sortNavigationLinks);
       safeStartupStep('guide assistant', initOmertaAssistant);
       safeStartupStep('browser title scroller', updateBrowserTitleScroller);
