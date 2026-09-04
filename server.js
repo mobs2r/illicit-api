@@ -5885,7 +5885,7 @@ function clearPublicProfileCache(accountId) {
   const id = String(accountId || '');
   if (!id) return;
   publicCache.delete(`profile:${id}`);
-  publicCache.delete(`profile:${id}:sfw`);
+  publicCache.delete(`profile:${id}:standard`);
   publicCache.delete(`profile:${id}:adult`);
 }
 
@@ -15679,7 +15679,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
   const limit = parseLimit(req.query.limit, 100, 250);
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
   const includeAdultConnections = await allowsAdultPublicConnections(req);
-  const cacheKey = `leaderboard:${limit}:${offset}:${includeAdultConnections ? 'adult' : 'sfw'}`;
+  const cacheKey = `leaderboard:${limit}:${offset}:${includeAdultConnections ? 'adult' : 'standard'}`;
   const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
   try {
@@ -16278,7 +16278,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
   const includeAdultConnections = await allowsAdultPublicConnections(req);
   const requesterId = await getUserFromToken(getBearerToken(req)).catch(() => null);
   const isSelfRequest = requesterId === steamId;
-  const cacheKey = isSelfRequest ? null : `profile:${steamId}:${includeAdultConnections ? 'adult' : 'sfw'}`;
+  const cacheKey = isSelfRequest ? null : `profile:${steamId}:${includeAdultConnections ? 'adult' : 'standard'}`;
   const cached = cacheKey ? getCachedValue(cacheKey) : null;
   if (cached) return res.json(cached);
 
