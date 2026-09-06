@@ -15045,6 +15045,296 @@
       grid-auto-rows: max-content;
     }
 
+    #dailyPanel,
+    #dailyPanel.active {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .daily-board-shell {
+      display: grid;
+      gap: 12px;
+      margin: 0 auto;
+      max-width: 980px;
+      min-height: 100%;
+      padding: 4px;
+      width: 100%;
+    }
+
+    .daily-board-hero {
+      align-items: center;
+      background:
+        linear-gradient(112deg, rgba(117, 20, 15, .94), rgba(30, 12, 10, .96) 58%, rgba(11, 9, 9, .98)),
+        repeating-linear-gradient(135deg, transparent 0 15px, rgba(255,255,255,.025) 15px 16px);
+      border: 1px solid #91392F;
+      border-radius: 10px;
+      box-shadow: inset 0 1px rgba(255,255,255,.06), 0 10px 24px rgba(0,0,0,.28);
+      display: flex;
+      gap: 16px;
+      justify-content: space-between;
+      min-height: 96px;
+      padding: 16px;
+    }
+
+    .daily-board-kicker {
+      color: #F0BE64;
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .13em;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .daily-board-hero h2 {
+      color: #FFF8EE;
+      font-size: clamp(20px, 3vw, 29px);
+      line-height: 1.05;
+      margin: 0 0 5px;
+    }
+
+    .daily-board-hero p {
+      color: #D8C9BE;
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 0;
+      max-width: 570px;
+    }
+
+    .daily-board-reset {
+      align-items: flex-end;
+      display: flex;
+      flex: 0 0 auto;
+      flex-direction: column;
+      gap: 6px;
+      text-align: right;
+    }
+
+    .daily-board-reset span {
+      color: #BDA89D;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .daily-board-reset strong {
+      color: #FFF4DE;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-board-summary {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .daily-summary-card,
+    .daily-route-card,
+    .daily-quest-card,
+    .daily-board-state {
+      background: linear-gradient(180deg, #171315, #0E0C0D);
+      border: 1px solid #3D2928;
+      border-radius: 9px;
+      box-shadow: inset 0 1px rgba(255,255,255,.025);
+    }
+
+    .daily-summary-card {
+      display: grid;
+      gap: 4px;
+      min-height: 72px;
+      padding: 11px 12px;
+    }
+
+    .daily-summary-card span {
+      color: #A9948A;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    .daily-summary-card strong {
+      color: #F7EBDD;
+      font-size: 19px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .daily-summary-card[data-tone="good"] strong { color: #7DDF9A; }
+    .daily-summary-card[data-tone="gold"] strong { color: #F0BE64; }
+
+    .daily-route-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.95fr);
+    }
+
+    .daily-route-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: space-between;
+      min-height: 154px;
+      padding: 14px;
+    }
+
+    .daily-route-card-head,
+    .daily-quest-heading,
+    .daily-quest-foot,
+    .daily-next-actions {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .daily-route-card-head span,
+    .daily-quest-eyebrow {
+      color: #BEA79A;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .daily-route-card h3,
+    .daily-quest-card h3 {
+      color: #F7EBDD;
+      font-size: 16px;
+      line-height: 1.25;
+      margin: 0;
+    }
+
+    .daily-route-card p,
+    .daily-quest-card p,
+    .daily-board-state p {
+      color: #BFAEA4;
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .daily-streak-badge,
+    .daily-ready-badge {
+      background: #2A1714;
+      border: 1px solid #63352D;
+      border-radius: 999px;
+      color: #F0BE64;
+      flex: 0 0 auto;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 8px;
+    }
+
+    .daily-quest-list {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .daily-quest-card {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 154px;
+      padding: 12px;
+    }
+
+    .daily-quest-card[data-state="ready"] { border-color: #9A6B2D; }
+    .daily-quest-card[data-state="claimed"] { border-color: #315D3D; }
+
+    .daily-quest-card p {
+      flex: 1 1 auto;
+      min-height: 40px;
+    }
+
+    .daily-progress-track {
+      background: #291E1D;
+      border-radius: 999px;
+      height: 7px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .daily-progress-fill {
+      background: linear-gradient(90deg, #A62D23, #E4A044);
+      border-radius: inherit;
+      height: 100%;
+      transition: width .25s ease;
+    }
+
+    .daily-quest-card[data-state="claimed"] .daily-progress-fill { background: #4FA868; }
+
+    .daily-quest-progress {
+      color: #C8B7AD;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-board-button {
+      align-items: center;
+      background: #7F211A;
+      border: 1px solid #B94A3D;
+      border-radius: 6px;
+      color: #FFF8F1;
+      cursor: pointer;
+      display: inline-flex;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      justify-content: center;
+      min-height: 34px;
+      padding: 7px 11px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .daily-board-button:hover,
+    .daily-board-button:focus-visible { background: #A02B21; outline: 2px solid rgba(240,190,100,.35); outline-offset: 1px; }
+    .daily-board-button.secondary { background: #251D1C; border-color: #59403C; color: #E4D5CC; }
+    .daily-board-button.secondary:hover { background: #332625; }
+    .daily-board-button:disabled { cursor: default; filter: saturate(.55); opacity: .58; }
+
+    .daily-board-state {
+      align-items: center;
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+      min-height: 250px;
+      padding: 28px;
+      text-align: center;
+    }
+
+    .daily-board-state strong { color: #F7EBDD; font-size: 19px; }
+    .daily-board-skeleton { animation: daily-board-pulse 1.1s ease-in-out infinite alternate; opacity: .68; }
+    @keyframes daily-board-pulse { to { opacity: .34; } }
+
+    body.omerta-light-mode :is(.daily-summary-card, .daily-route-card, .daily-quest-card, .daily-board-state) {
+      background: linear-gradient(180deg, #FFF, #F7EEEE);
+      border-color: #D9B5B5;
+    }
+    body.omerta-light-mode :is(.daily-summary-card strong, .daily-route-card h3, .daily-quest-card h3, .daily-board-state strong) { color: #2A1717; }
+    body.omerta-light-mode :is(.daily-route-card p, .daily-quest-card p, .daily-board-state p, .daily-quest-progress) { color: #604B4B; }
+    body.omerta-light-mode .daily-progress-track { background: #E7D7D7; }
+
+    @media (max-width: 760px) {
+      .daily-board-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .daily-route-grid { grid-template-columns: 1fr; }
+      .daily-quest-list { grid-template-columns: repeat(3, minmax(180px, 1fr)); overflow-x: auto; padding-bottom: 3px; scroll-snap-type: x mandatory; }
+      .daily-quest-card { scroll-snap-align: start; }
+    }
+
+    @media (max-width: 480px) {
+      .daily-board-hero { align-items: flex-start; flex-direction: column; }
+      .daily-board-reset { align-items: flex-start; text-align: left; }
+      .daily-board-summary { grid-template-columns: 1fr 1fr; }
+      .daily-next-actions { align-items: stretch; flex-direction: column; }
+      .daily-board-button { width: 100%; }
+    }
+
     #roulettePanel {
       gap: 6px;
     }
@@ -15889,6 +16179,14 @@
       overflow: hidden;
       scrollbar-gutter: auto;
       scrollbar-width: none;
+    }
+
+    #gamesView #dailyPanel,
+    #gamesView #dailyPanel.active {
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
     }
 
     #gamesView > .tool-section { margin-bottom: 0; }
@@ -17544,6 +17842,386 @@
       color: #4C2924;
     }
 
+    /* Precision-cockpit discovery: one restrained control language for global
+       navigation, service filtering, keyboard hints, and recent destinations. */
+    .nav-discovery {
+      align-items: center;
+      background: linear-gradient(145deg, #171412, #100E0D);
+      border: 1px solid #302725;
+      border-radius: 10px;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(190px, 1fr) auto auto;
+      margin: 0 0 12px;
+      padding: 9px;
+    }
+
+    .nav-search-field {
+      align-items: center;
+      background: #0C0B0A;
+      border: 1px solid #3C322D;
+      border-radius: 7px;
+      color: #8F8580;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      min-height: 36px;
+      padding: 0 9px;
+    }
+
+    .nav-search-field:focus-within {
+      border-color: #C9402E;
+      box-shadow: 0 0 0 2px rgba(201, 64, 46, .18);
+    }
+
+    #navigationSearch {
+      background: transparent;
+      border: 0;
+      color: #F4EFEA;
+      font: inherit;
+      font-size: 14px;
+      min-width: 0;
+      outline: 0;
+      padding: 0;
+      width: 100%;
+    }
+
+    #navigationSearch::placeholder { color: #756D69; }
+
+    .nav-key-hint,
+    .command-key,
+    .command-result-shortcut {
+      background: #211C19;
+      border: 1px solid #463A35;
+      border-bottom-color: #6A554E;
+      border-radius: 5px;
+      color: #BDAEAA;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 4px 6px;
+    }
+
+    .nav-status-filters {
+      display: flex;
+      gap: 5px;
+    }
+
+    .nav-filter-chip,
+    .nav-filter-clear {
+      align-items: center;
+      background: #171412;
+      border: 1px solid #3C322D;
+      border-radius: 999px;
+      color: #AFA39E;
+      cursor: pointer;
+      display: inline-flex;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      justify-content: center;
+      min-height: 32px;
+      padding: 0 10px;
+    }
+
+    .nav-filter-chip:hover,
+    .nav-filter-chip:focus-visible,
+    .nav-filter-clear:hover,
+    .nav-filter-clear:focus-visible {
+      border-color: #A33A2D;
+      color: #FFF;
+      outline: 0;
+    }
+
+    .nav-filter-chip[aria-pressed="true"] {
+      background: #341311;
+      border-color: #C9402E;
+      color: #FFD8D2;
+      box-shadow: inset 0 0 0 1px rgba(255, 116, 93, .12);
+    }
+
+    .nav-filter-clear {
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+
+    .nav-filter-clear[hidden] { display: none !important; }
+
+    .nav-filter-meta {
+      color: #8F8580;
+      font-size: 12px;
+      grid-column: 1 / -1;
+      min-height: 15px;
+      text-align: right;
+    }
+
+    .nav-filter-empty {
+      background: #100E0D;
+      border: 1px dashed #4A3934;
+      border-radius: 10px;
+      color: #9B8E89;
+      font-size: 13px;
+      margin: 0 0 12px;
+      padding: 22px 14px;
+      text-align: center;
+    }
+
+    .nav-filter-empty[hidden] { display: none !important; }
+
+    #navigationView .section-item[data-nav-filtered="true"],
+    #navigationView .section[data-nav-empty="true"] {
+      display: none !important;
+    }
+
+    .command-palette-overlay {
+      align-items: flex-start;
+      background: rgba(5, 4, 4, .74);
+      backdrop-filter: blur(8px);
+      display: none;
+      inset: 0;
+      justify-content: center;
+      padding: min(12vh, 92px) 12px 12px;
+      position: fixed;
+      z-index: 34000;
+    }
+
+    .command-palette-overlay.active { display: flex; }
+
+    body.command-palette-open { overflow: hidden; }
+
+    .command-palette-panel {
+      background: #171412;
+      border: 1px solid #6A2C27;
+      border-radius: 14px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 102, 82, .08);
+      color: #F4EFEA;
+      display: grid;
+      max-height: min(72vh, 620px);
+      overflow: hidden;
+      width: min(640px, calc(100vw - 24px));
+    }
+
+    .command-palette-head {
+      align-items: center;
+      border-bottom: 1px solid #302725;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding: 12px 14px;
+    }
+
+    .command-palette-title {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .command-palette-close {
+      align-items: center;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      color: #AFA39E;
+      cursor: pointer;
+      display: inline-flex;
+      font-size: 22px;
+      height: 30px;
+      justify-content: center;
+      width: 30px;
+    }
+
+    .command-palette-close:hover,
+    .command-palette-close:focus-visible {
+      background: #341311;
+      color: #FFF;
+      outline: 0;
+    }
+
+    .command-search-wrap {
+      align-items: center;
+      border-bottom: 1px solid #302725;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: auto minmax(0, 1fr);
+      padding: 13px 15px;
+    }
+
+    .command-search-icon {
+      color: #DB6F5F;
+      font-size: 20px;
+    }
+
+    #commandPaletteSearch {
+      background: transparent;
+      border: 0;
+      color: #FFF;
+      font: inherit;
+      font-size: 16px;
+      outline: 0;
+      padding: 0;
+      width: 100%;
+    }
+
+    #commandPaletteSearch::placeholder { color: #756D69; }
+
+    .command-results {
+      min-height: 120px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 7px;
+    }
+
+    .command-group-label {
+      color: #887C77;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      padding: 9px 9px 5px;
+      text-transform: uppercase;
+    }
+
+    .command-result {
+      align-items: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #E6DAD4;
+      cursor: pointer;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 32px minmax(0, 1fr) auto;
+      min-height: 52px;
+      padding: 7px 9px;
+      text-align: left;
+      width: 100%;
+    }
+
+    .command-result:hover,
+    .command-result.active,
+    .command-result[aria-selected="true"] {
+      background: #241817;
+      border-color: #6A2C27;
+      color: #FFF;
+      outline: 0;
+    }
+
+    .command-result-icon {
+      align-items: center;
+      background: #211C19;
+      border: 1px solid #3C322D;
+      border-radius: 7px;
+      display: inline-flex;
+      font-size: 16px;
+      height: 30px;
+      justify-content: center;
+      width: 30px;
+    }
+
+    .command-result-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .command-result-name {
+      font-size: 14px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .command-result-description {
+      color: #918681;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .command-empty {
+      color: #918681;
+      display: grid;
+      font-size: 14px;
+      min-height: 150px;
+      place-items: center;
+      text-align: center;
+    }
+
+    .command-palette-foot {
+      align-items: center;
+      border-top: 1px solid #302725;
+      color: #887C77;
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 11px;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 9px 14px;
+    }
+
+    .command-help-set { display: flex; flex-wrap: wrap; gap: 10px; }
+    .command-help-set span { align-items: center; display: inline-flex; gap: 5px; }
+
+    body.omerta-light-mode .nav-discovery,
+    body.omerta-light-mode .command-palette-panel {
+      background: #FFF;
+      border-color: #C9AAA3;
+      color: #2E211E;
+    }
+
+    body.omerta-light-mode .nav-search-field,
+    body.omerta-light-mode .command-result-icon,
+    body.omerta-light-mode :is(.nav-key-hint, .command-key, .command-result-shortcut) {
+      background: #F4EFEA;
+      border-color: #D8C9C4;
+      color: #5E443E;
+    }
+
+    body.omerta-light-mode #navigationSearch,
+    body.omerta-light-mode #commandPaletteSearch { color: #1C1917; }
+
+    body.omerta-light-mode .nav-filter-chip,
+    body.omerta-light-mode .nav-filter-clear {
+      background: #FFF;
+      border-color: #D8C9C4;
+      color: #5E443E;
+    }
+
+    body.omerta-light-mode .nav-filter-empty {
+      background: #FAF7F4;
+      border-color: #D8C9C4;
+      color: #715B55;
+    }
+
+    body.omerta-light-mode .nav-filter-chip[aria-pressed="true"],
+    body.omerta-light-mode .command-result:hover,
+    body.omerta-light-mode .command-result.active,
+    body.omerta-light-mode .command-result[aria-selected="true"] {
+      background: #F8E9E5;
+      border-color: #A95A4D;
+      color: #3F201B;
+    }
+
+    body.omerta-light-mode :is(.command-palette-head, .command-search-wrap, .command-palette-foot) {
+      border-color: #E3D7D2;
+    }
+
+    @media (max-width: 680px) {
+      .nav-discovery { grid-template-columns: 1fr; }
+      .nav-status-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .nav-filter-chip { padding-inline: 6px; }
+      .nav-filter-clear { justify-self: start; }
+      .nav-filter-meta { grid-column: 1; text-align: left; }
+      .command-palette-overlay { padding-top: max(8px, env(safe-area-inset-top)); }
+      .command-palette-panel { max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
+      .command-result-shortcut { display: none; }
+      .command-result { grid-template-columns: 32px minmax(0, 1fr); }
+      .command-palette-foot { justify-content: center; }
+    }
+
   </style>
 </head>
 
@@ -17559,6 +18237,7 @@
         <span id="currentViewTitle">Navigation</span>
       </div>
       <div class="win-view-actions" aria-label="Current section actions">
+        <button type="button" class="win-context-btn" id="commandPaletteBtn" title="Quick Find (Ctrl+K)" aria-label="Open Quick Find">&#8981;</button>
         <button type="button" class="win-context-btn" id="refreshMarketBtn" data-view-action="market" title="Refresh Shop" aria-label="Refresh Shop" hidden>&#8635;</button>
         <button type="button" class="win-context-btn" id="refreshInventoryBtn" data-view-action="inventory" title="Refresh Inventory" aria-label="Refresh Inventory" hidden>&#8635;</button>
       </div>
@@ -17605,6 +18284,22 @@
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
         <!-- Navigation View -->
         <div id="navigationView">
+          <div class="nav-discovery" role="search" aria-label="Filter navigation links">
+            <label class="nav-search-field" for="navigationSearch">
+              <span aria-hidden="true">&#8981;</span>
+              <input id="navigationSearch" type="search" placeholder="Find a site or integration" autocomplete="off" spellcheck="false">
+              <kbd class="nav-key-hint" aria-hidden="true">/</kbd>
+            </label>
+            <div class="nav-status-filters" role="group" aria-label="Link status">
+              <button type="button" class="nav-filter-chip" data-nav-status="all" aria-pressed="true">All</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
+            </div>
+            <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
+            <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
+          </div>
+          <div class="nav-filter-empty" id="navigationFilterEmpty" role="status" hidden>No links match this search and status filter.</div>
           <div class="section">
             <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
               <span class="section-title">Network</span>
@@ -17951,7 +18646,8 @@
           <div class="tool-section">
             <div class="tool-body">
               <div class="mini-tabs" role="tablist" aria-label="Arcade games">
-                <button type="button" class="mini-tab active" data-mini-tab="poolPanel" role="tab" aria-controls="poolPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
+                <button type="button" class="mini-tab active" data-mini-tab="dailyPanel" role="tab" aria-controls="dailyPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#9733;</span><span>Daily</span></button>
+                <button type="button" class="mini-tab" data-mini-tab="poolPanel" role="tab" aria-controls="poolPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="typingPanel" role="tab" aria-controls="typingPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9000;</span><span>Typing</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel" role="tab" aria-controls="pachinkoPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9679;</span><span>Pachinko</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="roulettePanel" role="tab" aria-controls="roulettePanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9678;</span><span>Roulette</span></button>
@@ -17961,6 +18657,14 @@
               <div class="arcade-debt-notice" id="arcadeDebtNotice" hidden>
                 <strong>Wagering locked</strong>
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
+              </div>
+              <div id="dailyPanel" class="game-panel active" aria-label="Daily CrabCoin board">
+                <div class="daily-board-shell" id="dailyBoardContent" aria-live="polite">
+                  <div class="daily-board-state daily-board-skeleton">
+                    <strong>Opening the Daily Board…</strong>
+                    <p>Checking today’s route, rewards, and wallet activity.</p>
+                  </div>
+                </div>
               </div>
               <div id="typingPanel" class="game-panel" aria-label="Type Run typing game">
                 <div class="typing-shell" id="typingShell">
@@ -18155,7 +18859,7 @@
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
-              <div id="poolPanel" class="game-panel active">
+              <div id="poolPanel" class="game-panel">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
                 <div class="pool-playfield">
                   <div class="pool-ball-tray" id="poolBallTray"></div>
@@ -20575,6 +21279,29 @@
     </div>
   </div>
 
+  <div class="command-palette-overlay" id="commandPaletteModal" aria-hidden="true">
+    <section class="command-palette-panel" role="dialog" aria-modal="true" aria-labelledby="commandPaletteTitle">
+      <header class="command-palette-head">
+        <div class="command-palette-title" id="commandPaletteTitle">Quick Find</div>
+        <kbd class="command-key" aria-hidden="true">Ctrl K</kbd>
+        <button type="button" class="command-palette-close" id="closeCommandPalette" aria-label="Close Quick Find">&times;</button>
+      </header>
+      <label class="command-search-wrap" for="commandPaletteSearch">
+        <span class="command-search-icon" aria-hidden="true">&#8981;</span>
+        <input id="commandPaletteSearch" type="search" placeholder="Go to a section or run an action" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="commandPaletteResults">
+      </label>
+      <div class="command-results" id="commandPaletteResults" role="listbox" aria-label="Quick Find results"></div>
+      <footer class="command-palette-foot">
+        <span id="commandPaletteMeta" aria-live="polite"></span>
+        <span class="command-help-set" aria-label="Keyboard shortcuts">
+          <span><kbd class="command-key">&uarr;&darr;</kbd> Move</span>
+          <span><kbd class="command-key">Enter</kbd> Open</span>
+          <span><kbd class="command-key">Esc</kbd> Close</span>
+        </span>
+      </footer>
+    </section>
+  </div>
+
   <div class="settings-modal" id="tradeUpContractModal" aria-hidden="true">
     <div class="settings-panel trade-contract-panel" role="dialog" aria-modal="true" aria-labelledby="tradeUpContractTitle">
       <div class="settings-header">
@@ -22719,7 +23446,7 @@
         pill.title = status === 'Disabled' ? 'Integration credentials are not configured' : '';
       });
       sortNavigationLinks();
-      updateNavigationCategorySummaries();
+      applyNavigationFilters();
     }
 
     async function loadNavigationIntegrationStatus() {
@@ -31578,6 +32305,7 @@
               checkSpinStatus();
               checkLoginStatus();
               loadAllPlayers();
+              loadDailyBoard({ force: true, silent: true });
           });
         } else {
           showToast(apiErrorMessage(data, 'Daily spin failed.'), 'warning');
@@ -34466,6 +35194,7 @@
         );
         if (Number(data.reward || 0) > 0) playSound('coin');
         await refreshTypingStats({ silent: true });
+        loadDailyBoard({ force: true, silent: true });
       } catch (err) {
         setTypingStatus(`${err.message || 'The result could not be saved.'} Local stats are shown.`, 'Start a new run');
       } finally {
@@ -38409,8 +39138,206 @@
       confettiBurst();
     }
 
+    let dailyBoardData = null;
+    let dailyBoardRequest = null;
+    let dailyBoardCountdownTimer = null;
+
+    function formatDailyBoardCoins(value) {
+      return (Number(value) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+    }
+
+    function dailyBoardCountdown(target) {
+      const remaining = Math.max(0, new Date(target || 0).getTime() - Date.now());
+      if (!remaining) return 'Refreshing…';
+      const totalSeconds = Math.floor(remaining / 1000);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    function updateDailyBoardCountdown() {
+      const target = document.getElementById('dailyBoardResetCountdown');
+      if (!target || !dailyBoardData?.reset_at) return;
+      target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
+      if (new Date(dailyBoardData.reset_at).getTime() <= Date.now()) loadDailyBoard({ force: true, silent: true });
+    }
+
+    function startDailyBoardCountdown() {
+      clearInterval(dailyBoardCountdownTimer);
+      updateDailyBoardCountdown();
+      dailyBoardCountdownTimer = setInterval(updateDailyBoardCountdown, 1000);
+    }
+
+    function dailyQuestAction(quest) {
+      if (quest.claimed) return { action: '', label: 'Claimed', disabled: true };
+      if (quest.completed) return { action: 'claim', label: `Claim +${formatDailyBoardCoins(quest.reward_coins)}` };
+      return ({
+        daily_spin: { action: 'spin', label: 'Open wheel' },
+        typing_run: { action: 'typing', label: 'Start Type Run' },
+        community_message: { action: 'chat', label: 'Open chat' }
+      })[quest.quest_type] || { action: 'refresh', label: 'Check progress' };
+    }
+
+    function renderDailyBoard(data) {
+      const root = document.getElementById('dailyBoardContent');
+      if (!root) return;
+      dailyBoardData = data;
+      const wallet = data.wallet || {};
+      const spin = data.spin || {};
+      const summary = data.summary || {};
+      const quests = Array.isArray(data.quests) ? data.quests : [];
+      const spinCopy = spin.can_spin
+        ? 'Your daytime wheel is ready. Spin once before the window closes.'
+        : spin.window_open
+          ? 'Today’s wheel is banked. Keep the streak moving tomorrow.'
+          : 'The daytime wheel opens at 8:00 AM Regina time.';
+      root.innerHTML = `
+        <section class="daily-board-hero">
+          <div>
+            <span class="daily-board-kicker">Daily operations</span>
+            <h2>Your CrabCoin route</h2>
+            <p>One clean circuit through rewards, a skill run, and the community. Progress comes from verified activity already inside Omerta.</p>
+          </div>
+          <div class="daily-board-reset">
+            <span>Board resets in</span>
+            <strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong>
+            <button type="button" class="daily-board-button secondary" data-daily-action="refresh">Refresh</button>
+          </div>
+        </section>
+        <section class="daily-board-summary" aria-label="Today’s account activity">
+          <div class="daily-summary-card" data-tone="gold"><span>Wallet</span><strong>${formatDailyBoardCoins(wallet.balance)} coins</strong></div>
+          <div class="daily-summary-card" data-tone="good"><span>Earned today</span><strong>+${formatDailyBoardCoins(wallet.earned_today)}</strong></div>
+          <div class="daily-summary-card"><span>Spent today</span><strong>${formatDailyBoardCoins(wallet.spent_today)}</strong></div>
+          <div class="daily-summary-card"><span>Route</span><strong>${Number(summary.completed) || 0}/${Number(summary.total) || 0} complete</strong></div>
+        </section>
+        <section class="daily-route-grid">
+          <article class="daily-route-card">
+            <div class="daily-route-card-head">
+              <span>Daytime wheel</span>
+              <span class="daily-streak-badge">${Number(spin.streak) || 0} day streak</span>
+            </div>
+            <h3>${spin.can_spin ? 'A reward is waiting.' : spin.window_open ? 'Today’s spin is secured.' : 'The wheel is off-hours.'}</h3>
+            <p>${spinCopy}</p>
+            <button type="button" class="daily-board-button${spin.can_spin ? '' : ' secondary'}" data-daily-action="spin"${spin.window_open ? '' : ' disabled'}>${spin.can_spin ? 'Open reward wheel' : spin.window_open ? 'View reward wheel' : 'Opens at 8:00 AM'}</button>
+          </article>
+          <div class="daily-quest-list" aria-label="Daily objectives">
+            ${quests.length ? quests.map(quest => {
+              const action = dailyQuestAction(quest);
+              const target = Math.max(1, Number(quest.target) || 1);
+              const progress = Math.max(0, Math.min(target, Number(quest.progress) || 0));
+              const state = quest.claimed ? 'claimed' : quest.completed ? 'ready' : 'active';
+              const width = Math.round((progress / target) * 100);
+              return `<article class="daily-quest-card" data-state="${state}">
+                <div class="daily-quest-heading"><span class="daily-quest-eyebrow">Objective</span><span class="daily-ready-badge">+${formatDailyBoardCoins(quest.reward_coins)}</span></div>
+                <h3>${escapeHtml(quest.name)}</h3>
+                <p>${escapeHtml(quest.description)}</p>
+                <div class="daily-progress-track" aria-label="${progress} of ${target} complete"><div class="daily-progress-fill" style="width:${width}%"></div></div>
+                <div class="daily-quest-foot">
+                  <span class="daily-quest-progress">${progress}/${target}</span>
+                  <button type="button" class="daily-board-button${quest.completed ? '' : ' secondary'}" data-daily-action="${action.action}"${action.action === 'claim' ? ` data-quest-id="${escapeHtml(String(quest.id))}"` : ''}${action.disabled ? ' disabled' : ''}>${escapeHtml(action.label)}</button>
+                </div>
+              </article>`;
+            }).join('') : '<div class="daily-board-state"><strong>No objectives are posted.</strong><p>The reward desk is between rotations. Your wallet and wheel remain available.</p></div>'}
+          </div>
+        </section>
+        <section class="daily-route-card">
+          <div class="daily-route-card-head"><span>Next moves</span>${Number(summary.ready) ? `<span class="daily-ready-badge">${Number(summary.ready)} reward${Number(summary.ready) === 1 ? '' : 's'} ready</span>` : '<span class="daily-ready-badge">Build momentum</span>'}</div>
+          <h3>Earn freely, then put the balance to work.</h3>
+          <p>Type Run is the reliable no-wager earner. The Shop turns progress into collectibles, and Game Integrations carries your identity into supported titles.</p>
+          <div class="daily-next-actions">
+            <button type="button" class="daily-board-button" data-daily-action="typing">Start Type Run</button>
+            <button type="button" class="daily-board-button secondary" data-daily-action="shop">Browse Shop</button>
+            <button type="button" class="daily-board-button secondary" data-daily-action="integrations">Game Integrations</button>
+          </div>
+        </section>`;
+      startDailyBoardCountdown();
+    }
+
+    function renderDailyBoardState(title, detail, action = '') {
+      const root = document.getElementById('dailyBoardContent');
+      if (!root) return;
+      root.innerHTML = `<div class="daily-board-state"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p>${action ? `<button type="button" class="daily-board-button" data-daily-action="${escapeHtml(action)}">${action === 'signin' ? 'Sign in' : 'Try again'}</button>` : ''}</div>`;
+    }
+
+    async function loadDailyBoard(options = {}) {
+      const token = getSessionToken();
+      if (!token) {
+        dailyBoardData = null;
+        renderDailyBoardState('Your route starts after sign-in.', 'Sign in to sync your wallet, daily objectives, and verified progress across devices.', 'signin');
+        return null;
+      }
+      if (dailyBoardRequest && !options.force) return dailyBoardRequest;
+      if (!options.silent && !dailyBoardData) renderDailyBoardState('Opening the Daily Board…', 'Checking today’s route, rewards, and wallet activity.');
+      dailyBoardRequest = (async () => {
+        try {
+          const response = await fetch(`${API_BASE}/api/engagement/daily`, {
+            credentials: 'include',
+            headers: getSessionAuthHeaders(),
+            cache: 'no-store'
+          });
+          const data = await readApiJson(response, 'Could not load the Daily Board.');
+          if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not load the Daily Board.'));
+          renderDailyBoard(data);
+          return data;
+        } catch (error) {
+          if (!options.silent || !dailyBoardData) renderDailyBoardState('The board missed a connection.', error.message || 'Try again in a moment.', 'refresh');
+          return null;
+        } finally {
+          dailyBoardRequest = null;
+        }
+      })();
+      return dailyBoardRequest;
+    }
+
+    async function claimDailyQuest(questId, button) {
+      if (!requireSignedIn('daily rewards')) return;
+      if (!questId || button?.disabled) return;
+      const previousLabel = button?.textContent || 'Claim';
+      if (button) { button.disabled = true; button.textContent = 'Claiming…'; }
+      try {
+        const response = await fetch(`${API_BASE}/api/quests/claim`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ questId })
+        });
+        const data = await readApiJson(response, 'Could not claim this reward.');
+        if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not claim this reward.'));
+        if (currentUser && Number.isFinite(Number(data.new_balance))) {
+          currentUser.balance = Number(data.new_balance);
+          updateStatusBar();
+        }
+        playSound('coin');
+        confettiBurst();
+        showToast(`Daily objective paid ${formatDailyBoardCoins(data.reward)} coins.`, 'success');
+        await loadDailyBoard({ force: true, silent: true });
+      } catch (error) {
+        showToast(error.message || 'Could not claim this reward.', 'warning');
+        if (button) { button.disabled = false; button.textContent = previousLabel; }
+      }
+    }
+
+    function handleDailyBoardAction(event) {
+      const button = event.target.closest('[data-daily-action]');
+      if (!button) return;
+      const action = button.dataset.dailyAction;
+      if (action === 'refresh') loadDailyBoard({ force: true });
+      else if (action === 'signin') openAccountSettings();
+      else if (action === 'spin') openSpinModal();
+      else if (action === 'typing') activateArcadePanel('typingPanel');
+      else if (action === 'integrations') activateArcadePanel('libraryPanel');
+      else if (action === 'shop') switchTab('market');
+      else if (action === 'chat') {
+        if (document.getElementById('chatWrapper')?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
+        document.querySelector('[data-chat-channel="general"]')?.click();
+        setTimeout(() => document.getElementById('communityChatInput')?.focus(), 80);
+      } else if (action === 'claim') claimDailyQuest(button.dataset.questId, button);
+    }
+
     function arcadePanelRouteValue(panelId) {
       return {
+        dailyPanel: 'daily',
         pachinkoPanel: 'pachinko',
         roulettePanel: 'roulette',
         poolPanel: 'pool',
@@ -38433,6 +39360,7 @@
     function arcadePanelIdFromRoute(value) {
       const normalized = String(value || '').trim().toLowerCase();
       return {
+        daily: 'dailyPanel',
         pachinko: 'pachinkoPanel',
         roulette: 'roulettePanel',
         pool: 'poolPanel',
@@ -38466,7 +39394,7 @@
 
     function activateArcadePanel(targetPanelId, options = {}) {
       return safeArcadeStep('tab switch', () => {
-        if (!document.getElementById(targetPanelId)) targetPanelId = 'poolPanel';
+        if (!document.getElementById(targetPanelId)) targetPanelId = 'dailyPanel';
         if (blockArcadeNavigation(targetPanelId)) return false;
         if (options.sound !== false) playSound('tab');
         const targetButton = document.querySelector(`[data-mini-tab="${targetPanelId}"]`);
@@ -38475,7 +39403,7 @@
           tab.setAttribute('aria-selected', 'false');
           tab.tabIndex = -1;
         });
-        document.querySelectorAll('#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel').forEach(panel => {
+        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel').forEach(panel => {
           panel.classList.remove('active');
           panel.setAttribute('aria-hidden', 'true');
           panel.setAttribute('role', 'tabpanel');
@@ -38504,7 +39432,9 @@
           runCrashLoop();
         }
         if (targetPanelId === 'typingPanel') initTyping();
+        if (targetPanelId === 'dailyPanel') loadDailyBoard({ silent: Boolean(dailyBoardData) });
         const arcadeNames = {
+          dailyPanel: 'Omerta Daily Board',
           poolPanel: 'Omerta Pool',
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
@@ -38518,7 +39448,7 @@
           saveArcadeGamePresence(
             targetPanelId.replace(/Panel$/, ''),
             arcadeNames[targetPanelId] || 'Omerta Arcade',
-            queryRouteAbsolute('arcade', arcadePanelRouteValue(targetPanelId) || 'pool')
+            queryRouteAbsolute('arcade', arcadePanelRouteValue(targetPanelId) || 'daily')
           );
         }
         return true;
@@ -38546,6 +39476,7 @@
           activateArcadePanel(next.getAttribute('data-mini-tab'));
         });
       });
+      document.getElementById('dailyBoardContent')?.addEventListener('click', handleDailyBoardAction);
       document.getElementById('pachinkoDropOne')?.addEventListener('click', dropSinglePachinkoBall);
       document.getElementById('pachinkoAutoDrop')?.addEventListener('click', startPachinkoAutoDrop);
       document.getElementById('rouletteCanvas')?.addEventListener('click', handleRouletteCanvasClick);
@@ -38990,7 +39921,7 @@
         const chatToggle = document.getElementById('chatHeader');
         chat?.classList.add('collapsed');
         chatToggle?.setAttribute('aria-expanded', 'false');
-        const activePanel = document.querySelector('[data-mini-tab].active')?.getAttribute('data-mini-tab') || 'poolPanel';
+        const activePanel = document.querySelector('[data-mini-tab].active')?.getAttribute('data-mini-tab') || 'dailyPanel';
         activateArcadePanel(activePanel, { sound: false, updateRoute: false });
       } else {
         clearArcadeGamePresence();
@@ -39040,6 +39971,7 @@
         iconContainer.textContent = iconMap[tabName];
       }
       document.getElementById('currentViewTitle').textContent = hiddenB1Leaderboard ? 'B1 Collectors' : displayName;
+      if (!hiddenB1Leaderboard) recordCommandView(tabName);
       document.querySelectorAll('[data-view-action]').forEach(button => {
         button.hidden = button.getAttribute('data-view-action') !== tabName;
       });
@@ -41328,7 +42260,8 @@
       document.querySelectorAll('#navigationView .section').forEach(section => {
         const counter = section.querySelector(':scope > .nav-section-toggle .nav-section-count');
         if (!counter) return;
-        const rows = [...section.querySelectorAll('a.section-item[href]')].filter(row => !row.hidden);
+        const rows = [...section.querySelectorAll('a.section-item[href]')]
+          .filter(row => !row.hidden && row.dataset.navFiltered !== 'true');
         const counts = rows.reduce((summary, row) => {
           summary[navigationLinkStatus(row)] += 1;
           return summary;
@@ -41339,6 +42272,119 @@
         if (counts.former) parts.push(`${counts.former} former`);
         counter.textContent = parts.join(' · ') || 'No links';
       });
+    }
+
+    const NAVIGATION_FILTER_STORAGE_KEY = 'omerta_navigation_status_filter';
+    const NAVIGATION_FILTER_STATUSES = new Set(['all', 'active', 'disabled', 'former']);
+    let navigationStatusFilter = (() => {
+      try {
+        const saved = localStorage.getItem(NAVIGATION_FILTER_STORAGE_KEY) || 'all';
+        return NAVIGATION_FILTER_STATUSES.has(saved) ? saved : 'all';
+      } catch (error) {
+        return 'all';
+      }
+    })();
+
+    function persistedCollapsedNavigationCategories() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('omerta_navigation_collapsed') || '[]');
+        return new Set(Array.isArray(saved) ? saved.map(String) : []);
+      } catch (error) {
+        return new Set();
+      }
+    }
+
+    function navigationRowMatchesFilter(row, query, status) {
+      if (!row || row.hidden) return false;
+      const sectionLabel = row.closest('.section')?.querySelector(':scope > .nav-section-toggle .section-title')?.textContent || '';
+      const searchText = [
+        row.querySelector('.item-name')?.textContent || '',
+        row.querySelector('.item-hover-url')?.textContent || '',
+        navigationLinkSortUrl(row),
+        sectionLabel
+      ].join(' ').toLowerCase();
+      const matchesQuery = !query || query.split(/\s+/).filter(Boolean).every(token => searchText.includes(token));
+      return matchesQuery && (status === 'all' || navigationLinkStatus(row) === status);
+    }
+
+    function applyNavigationFilters() {
+      const navigation = document.getElementById('navigationView');
+      if (!navigation) return;
+      const input = document.getElementById('navigationSearch');
+      const query = String(input?.value || '').trim().toLowerCase();
+      const status = NAVIGATION_FILTER_STATUSES.has(navigationStatusFilter) ? navigationStatusFilter : 'all';
+      const filtering = Boolean(query || status !== 'all');
+      const eligibleRows = [...navigation.querySelectorAll('a.section-item[href]')].filter(row => !row.hidden);
+      let visibleCount = 0;
+
+      eligibleRows.forEach(row => {
+        const matches = navigationRowMatchesFilter(row, query, status);
+        row.dataset.navFiltered = String(!matches);
+        if (matches) visibleCount += 1;
+      });
+      navigation.querySelectorAll('a.section-item[href][hidden]').forEach(row => {
+        row.dataset.navFiltered = 'false';
+      });
+
+      const persistedCollapsed = persistedCollapsedNavigationCategories();
+      navigation.querySelectorAll('.section').forEach(section => {
+        const matchingRows = [...section.querySelectorAll('a.section-item[href]')]
+          .filter(row => !row.hidden && row.dataset.navFiltered !== 'true');
+        section.dataset.navEmpty = String(filtering && matchingRows.length === 0);
+        const toggle = section.querySelector(':scope > .nav-section-toggle');
+        const contentId = toggle?.getAttribute('aria-controls');
+        if (!toggle || !contentId) return;
+        if (filtering && matchingRows.length) {
+          setNavigationCategoryExpanded(toggle, true, { persist: false });
+        } else if (!filtering) {
+          setNavigationCategoryExpanded(toggle, !persistedCollapsed.has(contentId), { persist: false });
+        }
+      });
+
+      navigation.querySelectorAll('[data-nav-status]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.navStatus === status));
+      });
+      const clearButton = document.getElementById('clearNavigationFilters');
+      if (clearButton) clearButton.hidden = !filtering;
+      const emptyState = document.getElementById('navigationFilterEmpty');
+      if (emptyState) emptyState.hidden = !filtering || visibleCount !== 0;
+      const meta = document.getElementById('navigationFilterMeta');
+      if (meta) meta.textContent = filtering ? `${visibleCount} of ${eligibleRows.length} links` : `${eligibleRows.length} links`;
+      updateNavigationCategorySummaries();
+    }
+
+    function setNavigationFilter(status = 'all', query = null) {
+      navigationStatusFilter = NAVIGATION_FILTER_STATUSES.has(status) ? status : 'all';
+      try { localStorage.setItem(NAVIGATION_FILTER_STORAGE_KEY, navigationStatusFilter); } catch (error) {}
+      const input = document.getElementById('navigationSearch');
+      if (input && query !== null) input.value = String(query);
+      applyNavigationFilters();
+    }
+
+    function clearNavigationFilters(options = {}) {
+      setNavigationFilter('all', '');
+      if (options.focus !== false) document.getElementById('navigationSearch')?.focus({ preventScroll: true });
+    }
+
+    function setupNavigationFilters() {
+      const input = document.getElementById('navigationSearch');
+      input?.addEventListener('input', applyNavigationFilters);
+      input?.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !input.value) return;
+        event.preventDefault();
+        clearNavigationFilters();
+      });
+      document.querySelectorAll('#navigationView [data-nav-status]').forEach(button => {
+        button.addEventListener('click', () => {
+          setNavigationFilter(button.dataset.navStatus || 'all');
+          playSound('click');
+        });
+      });
+      document.getElementById('clearNavigationFilters')?.addEventListener('click', () => {
+        clearNavigationFilters();
+        playSound('click');
+      });
+      setNavigationFilter(navigationStatusFilter);
     }
 
     function setNavigationCategoryExpanded(toggle, expanded, options = {}) {
@@ -41378,7 +42424,7 @@
         item.prepend(mark);
       });
       sortNavigationLinks();
-      updateNavigationCategorySummaries();
+      applyNavigationFilters();
     }
 
     function sortNavigationLinks() {
@@ -41402,6 +42448,408 @@
             return a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }) || a.index - b.index;
           })
           .forEach(({ link }) => target.appendChild(link));
+      });
+    }
+
+    function setAllNavigationCategoriesExpanded(expanded) {
+      const toggles = [...document.querySelectorAll('#navigationView .nav-section-toggle')];
+      toggles.forEach(toggle => setNavigationCategoryExpanded(toggle, expanded, { persist: false }));
+      const collapsed = expanded ? [] : toggles.map(toggle => toggle.getAttribute('aria-controls')).filter(Boolean);
+      try { localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed)); } catch (error) {}
+      showToast(expanded ? 'All navigation categories expanded.' : 'All navigation categories collapsed.', 'success');
+    }
+
+    const COMMAND_RECENTS_STORAGE_KEY = 'omerta_command_recent_views';
+    const COMMAND_VIEW_DEFINITIONS = Object.freeze([
+      { id: 'navigation', label: 'Navigation', icon: '⌕', description: 'Sites, partners, and integrations', keywords: 'home links services dependencies directory' },
+      { id: 'games', label: 'Games', icon: '🎮', description: 'Arcade, pool, pachinko, and play tools', keywords: 'arcade pool pachinko games play' },
+      { id: 'music', label: 'Music + radio', icon: '♫', description: 'Stations, streams, and listening activity', keywords: 'music radio stations streams audio' },
+      { id: 'furry', label: 'Art', icon: '🦊', description: 'Browse the community art gallery', keywords: 'art gallery community images' },
+      { id: 'profiles', label: 'Profiles', icon: '◆', description: 'Find players and inspect public profiles', keywords: 'players people search steam social leaderboard' },
+      { id: 'market', label: 'Shop', icon: '🛒', description: 'Browse the item shop and receipts', keywords: 'shop store items receipts economy' },
+      { id: 'inventory', label: 'Inventory', icon: '📦', description: 'Manage, sort, and inspect your collection', keywords: 'inventory backpack collection items favorites compact' },
+      { id: 'wiki', label: 'Item Wiki', icon: '📚', description: 'Research items, rarity, and market context', keywords: 'wiki catalog knowledge items rarity prices' },
+      { id: 'auction', label: 'Player Market', icon: '🏷', description: 'Auctions, listings, and buy orders', keywords: 'market auction listings trading buy orders' },
+      { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },
+      { id: 'downloads', label: 'Integration Downloads', icon: '⇩', description: 'Download companion integrations', keywords: 'downloads integrations tools desktop' },
+      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'Policies, terms, and project information', keywords: 'legal privacy terms information policies' }
+    ]);
+    let commandPaletteItems = [];
+    let commandPaletteActiveIndex = 0;
+    let commandPaletteReturnFocus = null;
+
+    function readCommandRecents() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(COMMAND_RECENTS_STORAGE_KEY) || '[]');
+        const allowed = new Set(COMMAND_VIEW_DEFINITIONS.map(view => view.id));
+        return Array.isArray(saved) ? [...new Set(saved.map(String).filter(id => allowed.has(id)))].slice(0, 5) : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function recordCommandView(tabName) {
+      if (!COMMAND_VIEW_DEFINITIONS.some(view => view.id === tabName)) return;
+      const recent = [tabName, ...readCommandRecents().filter(id => id !== tabName)].slice(0, 5);
+      try { localStorage.setItem(COMMAND_RECENTS_STORAGE_KEY, JSON.stringify(recent)); } catch (error) {}
+    }
+
+    function currentCommandView() {
+      return COMMAND_VIEW_DEFINITIONS.find(view => {
+        const suffix = `${view.id.charAt(0).toUpperCase()}${view.id.slice(1)}`;
+        return document.getElementById(`tab${suffix}`)?.classList.contains('active');
+      })?.id || 'navigation';
+    }
+
+    function currentCommandSearchInput() {
+      const view = currentCommandView();
+      const inputId = view === 'profiles' && b1CollectorsMode ? 'b1CollectorSearch' : ({
+        navigation: 'navigationSearch',
+        music: 'radioSearchInput',
+        profiles: 'playerSearch',
+        inventory: 'inventorySearch',
+        wiki: 'wikiSearch',
+        auction: 'auctionSearch'
+      })[view];
+      const input = inputId ? document.getElementById(inputId) : null;
+      return input && !input.disabled && !input.hidden ? input : null;
+    }
+
+    async function copyCommandText(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      const copied = document.execCommand('copy');
+      helper.remove();
+      if (!copied) throw new Error('Clipboard unavailable');
+    }
+
+    function commandPaletteActions() {
+      const currentView = currentCommandView();
+      const currentViewDefinition = COMMAND_VIEW_DEFINITIONS.find(view => view.id === currentView);
+      const refreshButton = [...document.querySelectorAll('[data-view-action]')]
+        .find(button => !button.hidden && button.getAttribute('data-view-action') === currentView);
+      const searchInput = currentCommandSearchInput();
+      const actions = [
+        {
+          id: 'open-settings', group: 'Actions', icon: '⚙', label: 'Open account + settings',
+          description: 'Identity, appearance, sound, and privacy', keywords: 'account preferences settings theme audio privacy',
+          run: () => openAccountSettings()
+        },
+        {
+          id: 'copy-view-link', group: 'Actions', icon: '↗', label: 'Copy this view link',
+          description: `Share a direct link to ${currentViewDefinition?.label || 'this section'}`, keywords: 'copy share url link deep link',
+          run: async () => {
+            await copyCommandText(window.location.href);
+            showToast('View link copied.', 'success');
+          }
+        },
+        {
+          id: 'toggle-theme', group: 'Actions', icon: userSettings.theme === 'light' ? '🌙' : '☀',
+          label: `Switch to ${userSettings.theme === 'light' ? 'dark' : 'light'} mode`,
+          description: 'Change the interface appearance', keywords: 'toggle theme appearance light dark mode',
+          run: () => {
+            const nextTheme = userSettings.theme === 'light' ? 'dark' : 'light';
+            applyTheme(nextTheme);
+            persistUserSettings();
+            showToast(`${nextTheme === 'light' ? 'Light' : 'Dark'} mode enabled.`, 'success');
+          }
+        },
+        {
+          id: 'toggle-sound', group: 'Actions', icon: audioEnabled ? '🔇' : '🔊',
+          label: audioEnabled ? 'Mute interface sounds' : 'Enable interface sounds',
+          description: 'Toggle UI audio feedback', keywords: 'sound audio mute unmute toggle',
+          run: () => window.toggleAudio()
+        },
+        {
+          id: 'daily-board', group: 'Arcade tools', icon: '★', label: 'Open Daily Board',
+          description: 'Check today’s route, rewards, streak, and wallet activity', keywords: 'daily quests objectives rewards streak coins economy engagement',
+          run: () => {
+            switchTab('games');
+            activateArcadePanel('dailyPanel');
+          }
+        },
+        {
+          id: 'type-run', group: 'Arcade tools', icon: '⌨', label: 'Start Type Run',
+          description: 'Open the verified no-wager earning mode', keywords: 'typing free earn coins arcade skill run',
+          run: () => {
+            switchTab('games');
+            activateArcadePanel('typingPanel');
+          }
+        },
+        {
+          id: 'active-integrations', group: 'Navigation tools', icon: '●', label: 'Show active integrations',
+          description: 'Open Navigation with only ready links', keywords: 'active enabled live services dependencies filter',
+          run: () => {
+            switchTab('navigation');
+            setNavigationFilter('active', '');
+          }
+        },
+        {
+          id: 'all-integrations', group: 'Navigation tools', icon: '◎', label: 'Show all integrations',
+          description: 'Open the complete service directory', keywords: 'all links services dependencies reset clear filter',
+          run: () => {
+            switchTab('navigation');
+            clearNavigationFilters({ focus: false });
+          }
+        },
+        {
+          id: 'expand-navigation', group: 'Navigation tools', icon: '+', label: 'Expand all navigation categories',
+          description: 'Open every service group', keywords: 'expand open categories navigation',
+          run: () => {
+            switchTab('navigation');
+            setAllNavigationCategoriesExpanded(true);
+          }
+        },
+        {
+          id: 'collapse-navigation', group: 'Navigation tools', icon: '−', label: 'Collapse all navigation categories',
+          description: 'Fold every service group', keywords: 'collapse close categories navigation',
+          run: () => {
+            switchTab('navigation');
+            setAllNavigationCategoriesExpanded(false);
+          }
+        },
+        {
+          id: 'inventory-favorites', group: 'Inventory tools', icon: '★', label: 'Show favorite inventory',
+          description: 'Jump directly to favorited items', keywords: 'inventory favorites starred items filter',
+          run: () => {
+            switchTab('inventory');
+            const stateFilter = document.getElementById('inventoryStateFilter');
+            if (stateFilter) stateFilter.value = 'favorite';
+            saveInventoryFilters();
+            renderInventory();
+          }
+        },
+        {
+          id: 'inventory-density', group: 'Inventory tools', icon: '▦',
+          label: inventoryCompactMode ? 'Use comfortable inventory view' : 'Use compact inventory view',
+          description: 'Change backpack card density', keywords: 'inventory grid compact comfortable density layout',
+          run: () => {
+            inventoryCompactMode = !inventoryCompactMode;
+            localStorage.setItem('omerta_inventory_compact', String(inventoryCompactMode));
+            if (currentCommandView() === 'inventory') renderInventory();
+            showToast(`${inventoryCompactMode ? 'Compact' : 'Comfortable'} inventory view enabled.`, 'success');
+          }
+        }
+      ];
+
+      if (searchInput) {
+        actions.unshift({
+          id: 'focus-search', group: 'Actions', icon: '⌕', label: `Search ${currentViewDefinition?.label || 'this section'}`,
+          description: 'Move focus to the current section search', keywords: 'find focus search filter current', shortcut: '/',
+          run: () => {
+            searchInput.focus({ preventScroll: false });
+            searchInput.select?.();
+          }
+        });
+      }
+      if (refreshButton || currentView === 'navigation') {
+        actions.unshift({
+          id: 'refresh-view', group: 'Actions', icon: '↻', label: `Refresh ${currentViewDefinition?.label || 'this section'}`,
+          description: 'Fetch the latest available data', keywords: 'reload refresh sync update current',
+          run: async () => {
+            if (refreshButton) refreshButton.click();
+            else await loadNavigationIntegrationStatus();
+          }
+        });
+      }
+      return actions;
+    }
+
+    function commandMatchesQuery(item, query) {
+      if (!query) return true;
+      const haystack = `${item.label} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();
+      return query.split(/\s+/).filter(Boolean).every(token => haystack.includes(token));
+    }
+
+    function commandViewItem(view, group) {
+      return {
+        ...view,
+        id: `view-${view.id}`,
+        group,
+        run: () => {
+          switchTab(view.id);
+          setTimeout(() => document.getElementById('dynamicContent')?.focus({ preventScroll: true }), 0);
+        }
+      };
+    }
+
+    function renderCommandPalette() {
+      const results = document.getElementById('commandPaletteResults');
+      const input = document.getElementById('commandPaletteSearch');
+      if (!results || !input) return;
+      const query = input.value.trim().toLowerCase();
+      const recentIds = query ? [] : readCommandRecents();
+      const recentSet = new Set(recentIds);
+      const viewsById = new Map(COMMAND_VIEW_DEFINITIONS.map(view => [view.id, view]));
+      const groups = [];
+      if (recentIds.length) {
+        groups.push(['Recent', recentIds.map(id => viewsById.get(id)).filter(Boolean).map(view => commandViewItem(view, 'Recent'))]);
+      }
+      groups.push(['Go to', COMMAND_VIEW_DEFINITIONS
+        .filter(view => query || !recentSet.has(view.id))
+        .map(view => commandViewItem(view, 'Go to'))]);
+      const actions = commandPaletteActions();
+      ['Actions', 'Arcade tools', 'Navigation tools', 'Inventory tools'].forEach(group => {
+        groups.push([group, actions.filter(action => action.group === group)]);
+      });
+
+      commandPaletteItems = groups.flatMap(([group, items]) => items
+        .filter(item => commandMatchesQuery(item, query))
+        .map(item => ({ ...item, group })));
+      commandPaletteActiveIndex = Math.min(commandPaletteActiveIndex, Math.max(0, commandPaletteItems.length - 1));
+
+      if (!commandPaletteItems.length) {
+        results.innerHTML = '<div class="command-empty">No matching section or action.</div>';
+        input.removeAttribute('aria-activedescendant');
+      } else {
+        let previousGroup = '';
+        results.innerHTML = commandPaletteItems.map((item, index) => {
+          const groupLabel = item.group !== previousGroup
+            ? `<div class="command-group-label" role="presentation">${escapeHtml(item.group)}</div>`
+            : '';
+          previousGroup = item.group;
+          return `${groupLabel}<button type="button" class="command-result${index === commandPaletteActiveIndex ? ' active' : ''}" id="command-result-${index}" role="option" aria-selected="${index === commandPaletteActiveIndex}" data-command-index="${index}" tabindex="-1"><span class="command-result-icon" aria-hidden="true">${escapeHtml(item.icon)}</span><span class="command-result-copy"><span class="command-result-name">${escapeHtml(item.label)}</span><span class="command-result-description">${escapeHtml(item.description)}</span></span>${item.shortcut ? `<kbd class="command-result-shortcut" aria-hidden="true">${escapeHtml(item.shortcut)}</kbd>` : ''}</button>`;
+        }).join('');
+        input.setAttribute('aria-activedescendant', `command-result-${commandPaletteActiveIndex}`);
+      }
+      const meta = document.getElementById('commandPaletteMeta');
+      if (meta) meta.textContent = `${commandPaletteItems.length} ${commandPaletteItems.length === 1 ? 'result' : 'results'}`;
+    }
+
+    function setCommandPaletteActive(index, options = {}) {
+      if (!commandPaletteItems.length) return;
+      commandPaletteActiveIndex = (index + commandPaletteItems.length) % commandPaletteItems.length;
+      document.querySelectorAll('#commandPaletteResults .command-result').forEach((result, resultIndex) => {
+        const active = resultIndex === commandPaletteActiveIndex;
+        result.classList.toggle('active', active);
+        result.setAttribute('aria-selected', String(active));
+      });
+      const activeResult = document.getElementById(`command-result-${commandPaletteActiveIndex}`);
+      document.getElementById('commandPaletteSearch')?.setAttribute('aria-activedescendant', activeResult?.id || '');
+      if (options.scroll !== false) activeResult?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function openCommandPalette(initialQuery = '') {
+      const modal = document.getElementById('commandPaletteModal');
+      const input = document.getElementById('commandPaletteSearch');
+      if (!modal || !input) return;
+      commandPaletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('command-palette-open');
+      input.setAttribute('aria-expanded', 'true');
+      input.value = String(initialQuery || '');
+      commandPaletteActiveIndex = 0;
+      renderCommandPalette();
+      requestAnimationFrame(() => {
+        input.focus({ preventScroll: true });
+        input.select();
+      });
+      playSound('click');
+    }
+
+    function closeCommandPalette(options = {}) {
+      const modal = document.getElementById('commandPaletteModal');
+      if (!modal?.classList.contains('active')) return;
+      modal.classList.remove('active');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('command-palette-open');
+      const input = document.getElementById('commandPaletteSearch');
+      input?.setAttribute('aria-expanded', 'false');
+      input?.removeAttribute('aria-activedescendant');
+      if (options.restoreFocus !== false && commandPaletteReturnFocus?.isConnected) {
+        commandPaletteReturnFocus.focus({ preventScroll: true });
+      }
+      commandPaletteReturnFocus = null;
+    }
+
+    async function executeCommandPaletteItem(index) {
+      const item = commandPaletteItems[index];
+      if (!item) return;
+      closeCommandPalette({ restoreFocus: false });
+      try {
+        await item.run();
+      } catch (error) {
+        console.warn('Quick Find action failed:', error);
+        showToast(error?.message || 'That action could not be completed.', 'warning');
+      }
+    }
+
+    function setupCommandPalette() {
+      const modal = document.getElementById('commandPaletteModal');
+      const input = document.getElementById('commandPaletteSearch');
+      const results = document.getElementById('commandPaletteResults');
+      if (!modal || !input || !results) return;
+      const shortcutHint = modal.querySelector('.command-palette-head .command-key');
+      if (shortcutHint) shortcutHint.textContent = /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘ K' : 'Ctrl K';
+
+      document.getElementById('commandPaletteBtn')?.addEventListener('click', () => openCommandPalette());
+      document.getElementById('closeCommandPalette')?.addEventListener('click', () => closeCommandPalette());
+      modal.addEventListener('click', event => {
+        if (event.target === modal) closeCommandPalette();
+      });
+      input.addEventListener('input', () => {
+        commandPaletteActiveIndex = 0;
+        renderCommandPalette();
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          setCommandPaletteActive(commandPaletteActiveIndex + 1);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          setCommandPaletteActive(commandPaletteActiveIndex - 1);
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          setCommandPaletteActive(0);
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          setCommandPaletteActive(commandPaletteItems.length - 1);
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          executeCommandPaletteItem(commandPaletteActiveIndex);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closeCommandPalette();
+        }
+      });
+      results.addEventListener('mousemove', event => {
+        const result = event.target.closest('[data-command-index]');
+        if (result) setCommandPaletteActive(Number(result.dataset.commandIndex), { scroll: false });
+      });
+      results.addEventListener('click', event => {
+        const result = event.target.closest('[data-command-index]');
+        if (result) executeCommandPaletteItem(Number(result.dataset.commandIndex));
+      });
+      modal.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const focusable = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled])')]
+          .filter(element => element.tabIndex !== -1);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+      document.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') return;
+        event.preventDefault();
+        if (modal.classList.contains('active')) closeCommandPalette();
+        else openCommandPalette();
       });
     }
 
@@ -41529,6 +42977,8 @@
       safeStartupStep('autocomplete hardening', hardenAutocomplete);
       safeStartupStep('navigation categories', setupNavigationCategories);
       safeStartupStep('navigation sort', sortNavigationLinks);
+      safeStartupStep('navigation filters', setupNavigationFilters);
+      safeStartupStep('quick find', setupCommandPalette);
       safeStartupStep('guide assistant', initOmertaAssistant);
       safeStartupStep('browser title scroller', updateBrowserTitleScroller);
       safeStartupStep('status bar', updateStatusBar);

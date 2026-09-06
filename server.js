@@ -796,7 +796,7 @@ let dbConnected = false;
 let arcadeEconomySchemaStatus = { state: 'pending', checkedAt: null };
 let postgresParameterReuseStatus = { state: 'pending', checks: [], checkedAt: null };
 let authSessionRoundTripStatus = { state: 'pending', checkedAt: null };
-let webfishingItemWithdrawalStatus = { state: 'pending', checkedAt: null };
+let webfishingCatalogStatus = { state: 'pending', checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
   ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
@@ -2020,14 +2020,6 @@ async function verifyAuthSessionRoundTrip() {
     if (transactionStarted) await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
-}
-
-async function withdrawWebfishingItems() {
-  webfishingItemWithdrawalStatus = {
-    state: 'retired',
-    checkedAt: new Date().toISOString(),
-    reason: 'trusted_catalog_enabled'
-  };
 }
 
 async function ensureArcadeEconomyTables() {
@@ -3377,14 +3369,13 @@ async function ensureArcadeEconomyTables() {
     await verifyAuthSessionRoundTrip();
     arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     console.log('Arcade economy tables ready');
-    // WEBFISHING items are disabled in every public/runtime path already. Keep
-    // the one-time data withdrawal observable, but never let marketplace row
-    // locks prevent Railway from promoting an otherwise healthy release.
-    try {
-      await withdrawWebfishingItems();
-    } catch (err) {
-      console.error('WEBFISHING item withdrawal deferred:', err.message);
-    }
+    webfishingCatalogStatus = {
+      state: WEBFISHING_ITEMS_ENABLED ? 'ready' : 'disabled',
+      checkedAt: new Date().toISOString(),
+      hash: WEBFISHING_CATALOG_HASH,
+      build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
+      itemCount: WEBFISHING_STATIC_CATALOG.length
+    };
   } catch (err) {
     arcadeEconomySchemaStatus = {
       state: 'failed',
@@ -20939,19 +20930,176 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
   }
 });
 
-app.get('/api/quests/daily', requireUser, async (req, res) => {
+function dailyQuestDate(resetSlot = reginaDailyResetSlot()) {
+  const parts = getReginaParts(resetSlot.slotStart);
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
+function normalizeDailyQuestRow(row = {}) {
+  const target = Math.max(1, Number(row.target) || 1);
+  const progress = Math.max(0, Math.min(target, Number(row.progress) || 0));
+  return {
+    id: row.id,
+    name: String(row.name || 'Daily objective'),
+    description: String(row.description || ''),
+    quest_type: String(row.quest_type || ''),
+    target,
+    progress,
+    reward_coins: normalizeCoinAmount(Number(row.reward_coins) || 0, 0, 1000000),
+    completed: row.completed === true || progress >= target,
+    claimed: row.claimed === true
+  };
+}
+
+async function syncDailyQuestProgress(client, steamId, resetSlot = reginaDailyResetSlot()) {
+  const questDate = dailyQuestDate(resetSlot);
+  const activityResult = await client.query(
+    `SELECT
+       (SELECT COUNT(*)::int
+        FROM daily_spins
+        WHERE steam_id = $1 AND spin_type = 'day' AND last_spin >= $2) AS daily_spin,
+       (SELECT COUNT(*)::int
+        FROM arcade_typing_results
+        WHERE steam_id = $1 AND completed = true AND created_at >= $2) AS typing_run,
+       (SELECT COUNT(*)::int
+        FROM chat_messages
+        WHERE steam_id = $1
+          AND recipient_steam_id IS NULL
+          AND deleted_at IS NULL
+          AND moderation_status = 'visible'
+          AND created_at >= $2) AS community_message`,
+    [steamId, resetSlot.slotStart]
+  );
+  const activity = {
+    daily_spin: Number(activityResult.rows[0]?.daily_spin) || 0,
+    typing_run: Number(activityResult.rows[0]?.typing_run) || 0,
+    community_message: Number(activityResult.rows[0]?.community_message) || 0
+  };
+  const catalog = await client.query(`
+    SELECT dq.id, dq.name, COALESCE(dq.description, '') AS description,
+           COALESCE(NULLIF(to_jsonb(dq)->>'target_type', ''), NULLIF(to_jsonb(dq)->>'quest_type', '')) AS quest_type,
+           GREATEST(1, COALESCE(NULLIF(to_jsonb(dq)->>'target_value', '')::int,
+                                NULLIF(to_jsonb(dq)->>'target', '')::int, 1)) AS target,
+           dq.reward_coins
+    FROM daily_quests dq
+    WHERE dq.active = true
+    ORDER BY dq.reward_coins DESC, dq.name ASC
+  `);
+
+  for (const quest of catalog.rows) {
+    if (!Object.prototype.hasOwnProperty.call(activity, quest.quest_type)) continue;
+    const target = Math.max(1, Number(quest.target) || 1);
+    const progress = Math.min(target, activity[quest.quest_type]);
+    await client.query(
+      `INSERT INTO user_daily_quests (steam_id, quest_id, quest_date, progress, completed, claimed)
+       VALUES ($1, $2, $3::date, $4, $5, false)
+       ON CONFLICT (steam_id, quest_id, quest_date) DO UPDATE
+       SET progress = GREATEST(user_daily_quests.progress, EXCLUDED.progress),
+           completed = user_daily_quests.completed OR EXCLUDED.completed`,
+      [steamId, quest.id, questDate, progress, progress >= target]
+    );
+  }
+
+  const questState = await client.query(`
+    SELECT dq.id, dq.name, COALESCE(dq.description, '') AS description,
+           COALESCE(NULLIF(to_jsonb(dq)->>'target_type', ''), NULLIF(to_jsonb(dq)->>'quest_type', '')) AS quest_type,
+           GREATEST(1, COALESCE(NULLIF(to_jsonb(dq)->>'target_value', '')::int,
+                                NULLIF(to_jsonb(dq)->>'target', '')::int, 1)) AS target,
+           dq.reward_coins,
+           COALESCE(uq.progress, 0) AS progress,
+           COALESCE(uq.completed, false) AS completed,
+           COALESCE(uq.claimed, false) AS claimed
+    FROM daily_quests dq
+    LEFT JOIN user_daily_quests uq
+      ON dq.id = uq.quest_id AND uq.steam_id = $1 AND uq.quest_date = $2::date
+    WHERE dq.active = true
+    ORDER BY dq.reward_coins DESC, dq.name ASC
+  `, [steamId, questDate]);
+  return { activity, questDate, quests: questState.rows.map(normalizeDailyQuestRow) };
+}
+
+app.get('/api/engagement/daily', requireUser, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const steamId = req.steamId;
+  const resetSlot = reginaDailyResetSlot();
+  const client = await pool.connect();
   try {
-    const quests = await pool.query(`
-      SELECT dq.*, COALESCE(uq.progress, 0) as progress, uq.completed
-      FROM daily_quests dq
-      LEFT JOIN user_daily_quests uq ON dq.id = uq.quest_id AND uq.steam_id = $1 AND uq.quest_date = CURRENT_DATE
-      WHERE dq.active = true
-    `, [steamId]);
-    res.json(quests.rows);
+    await client.query('BEGIN');
+    const questState = await syncDailyQuestProgress(client, steamId, resetSlot);
+    const walletResult = await client.query(
+      `SELECT p.balance,
+              COALESCE(SUM(t.amount) FILTER (WHERE t.amount > 0 AND t.created_at >= $2), 0) AS earned_today,
+              COALESCE(ABS(SUM(t.amount) FILTER (WHERE t.amount < 0 AND t.created_at >= $2)), 0) AS spent_today
+       FROM players p
+       LEFT JOIN transactions t ON t.steam_id = p.steam_id AND t.created_at >= $2
+       WHERE p.steam_id = $1 AND p.deleted_at IS NULL
+       GROUP BY p.balance`,
+      [steamId, resetSlot.slotStart]
+    );
+    const spinResult = await client.query(
+      `SELECT spin_type, last_spin, streak
+       FROM daily_spins
+       WHERE steam_id = $1 AND spin_type IN ('day', 'night')`,
+      [steamId]
+    );
+    const dayWindow = reginaSlotInfo('day');
+    const daySpin = spinResult.rows.find(row => row.spin_type === 'day') || {};
+    const lastDaySpin = daySpin.last_spin ? new Date(daySpin.last_spin) : null;
+    const canSpin = dayWindow.allowed && (!lastDaySpin || lastDaySpin < dayWindow.slotStart);
+    await client.query('COMMIT');
+    const wallet = walletResult.rows[0] || {};
+    res.json({
+      success: true,
+      reset_at: resetSlot.nextStart.toISOString(),
+      window_started_at: resetSlot.slotStart.toISOString(),
+      quest_date: questState.questDate,
+      wallet: {
+        balance: normalizeCoinAmount(Number(wallet.balance) || 0, -1000000, 1000000),
+        earned_today: normalizeCoinAmount(Number(wallet.earned_today) || 0, 0, 1000000),
+        spent_today: normalizeCoinAmount(Number(wallet.spent_today) || 0, 0, 1000000)
+      },
+      spin: {
+        can_spin: canSpin,
+        window_open: dayWindow.allowed,
+        last_spin: lastDaySpin?.toISOString() || null,
+        next_spin_at: canSpin ? null : dayWindow.nextStart.toISOString(),
+        streak: Number(daySpin.streak) || 0
+      },
+      activity: questState.activity,
+      quests: questState.quests,
+      summary: {
+        total: questState.quests.length,
+        completed: questState.quests.filter(quest => quest.completed).length,
+        claimed: questState.quests.filter(quest => quest.claimed).length,
+        ready: questState.quests.filter(quest => quest.completed && !quest.claimed).length,
+        available_reward: normalizeCoinAmount(questState.quests
+          .filter(quest => quest.completed && !quest.claimed)
+          .reduce((sum, quest) => sum + quest.reward_coins, 0), 0, 1000000)
+      }
+    });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Daily engagement lookup failed');
+    res.status(500).json({ error: 'Failed to load the Daily Board' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/quests/daily', requireUser, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const state = await syncDailyQuestProgress(client, req.steamId);
+    await client.query('COMMIT');
+    res.json(state.quests);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     logEndpointError(req, err, 'Daily quest lookup failed');
     res.status(500).json({ error: 'Failed to fetch quests' });
+  } finally {
+    client.release();
   }
 });
 
@@ -20963,7 +21111,9 @@ app.post('/api/quests/claim', requireUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    
+    const resetSlot = reginaDailyResetSlot();
+    const questDate = dailyQuestDate(resetSlot);
+    await syncDailyQuestProgress(client, steamId, resetSlot);
     const quest = await client.query(
       'SELECT * FROM daily_quests WHERE id = $1 AND active = true',
       [questId]
@@ -20971,9 +21121,10 @@ app.post('/api/quests/claim', requireUser, async (req, res) => {
     if (quest.rows.length === 0) throw new Error('Quest not found');
     
     const userQuest = await client.query(
-      `SELECT * FROM user_daily_quests 
-       WHERE steam_id = $1 AND quest_id = $2 AND quest_date = CURRENT_DATE`,
-      [steamId, questId]
+      `SELECT * FROM user_daily_quests
+       WHERE steam_id = $1 AND quest_id = $2 AND quest_date = $3::date
+       FOR UPDATE`,
+      [steamId, questId, questDate]
     );
     
     if (userQuest.rows.length === 0 || !userQuest.rows[0].completed) {
@@ -20984,24 +21135,28 @@ app.post('/api/quests/claim', requireUser, async (req, res) => {
       throw new Error('Reward already claimed');
     }
     
-    const reward = quest.rows[0].reward_coins;
-    
-    await client.query(
-      'UPDATE players SET balance = balance + $1 WHERE steam_id = $2',
+    const reward = normalizeCoinAmount(Number(quest.rows[0].reward_coins) || 0, 0, 1000000);
+    const claimed = await client.query(
+      `UPDATE user_daily_quests
+       SET claimed = true
+       WHERE id = $1 AND completed = true AND claimed = false
+       RETURNING id`,
+      [userQuest.rows[0].id]
+    );
+    if (!claimed.rows.length) throw new Error('Reward already claimed');
+    await ensurePlayer(client, steamId);
+    const balance = await client.query(
+      'UPDATE players SET balance = balance + $1 WHERE steam_id = $2 RETURNING balance',
       [reward, steamId]
     );
     await client.query(
       'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
       [steamId, reward, 'daily_quest']
     );
-    
-    await client.query(
-      'UPDATE user_daily_quests SET claimed = true WHERE id = $1',
-      [userQuest.rows[0].id]
-    );
-    
     await client.query('COMMIT');
-    res.json({ success: true, reward });
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
+    res.json({ success: true, reward, new_balance: Number(balance.rows[0]?.balance) || 0 });
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.message === 'Quest not found') return res.status(404).json({ error: err.message });
@@ -22777,6 +22932,8 @@ const WEBFISHING_DEFAULT_SERVER_POLICY = Object.freeze({
 });
 
 const WEBFISHING_SESSION_IDLE_SECONDS = 180;
+const WEBFISHING_CONTRACT_VERSION = '1.0';
+const WEBFISHING_HEARTBEAT_SECONDS = 60;
 const WEBFISHING_EVENT_TYPES = new Set(['item_acquired', 'item_sale', 'shop_purchase', 'balance_reconcile']);
 const WEBFISHING_QUALITY_WORTH = Object.freeze([1, 1.8, 4, 6, 10, 15]);
 
@@ -23519,6 +23676,48 @@ async function saveWebfishingAvatarLoadout(client, integration, rawLoadout) {
   return updated.rows[0];
 }
 
+app.get('/api/integrations/webfishing/manifest', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+  res.json({
+    provider: 'webfishing',
+    contract_version: WEBFISHING_CONTRACT_VERSION,
+    steam_app_id: WEBFISHING_STEAM_APP_ID_VALUE,
+    catalog: {
+      enabled: WEBFISHING_ITEMS_ENABLED,
+      hash: WEBFISHING_CATALOG_HASH,
+      game_build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
+      item_count: WEBFISHING_STATIC_CATALOG.length
+    },
+    session: {
+      required_for_mutations: true,
+      idle_timeout_seconds: WEBFISHING_SESSION_IDLE_SECONDS,
+      heartbeat_seconds: WEBFISHING_HEARTBEAT_SECONDS,
+      authoritative_events: true,
+      supported_event_types: [...WEBFISHING_EVENT_TYPES]
+    },
+    profile: {
+      mode: 'cloud',
+      flags: WEBFISHING_PROFILE_FLAGS,
+      native_save_slots_preserved: WEBFISHING_DEFAULT_SERVER_POLICY.native_save_slots_preserved
+    },
+    server_policy: WEBFISHING_DEFAULT_SERVER_POLICY,
+    endpoints: {
+      authenticate: '/api/integrations/webfishing/steam-auth',
+      session_start: '/api/integrations/webfishing/session/start',
+      session_heartbeat: '/api/integrations/webfishing/session/heartbeat',
+      session_end: '/api/integrations/webfishing/session/end',
+      event_commit: '/api/integrations/webfishing/events/commit',
+      profile: '/api/integrations/webfishing/profile',
+      inventory: '/api/integrations/webfishing/inventory',
+      stats: '/api/integrations/webfishing/stats'
+    },
+    retired_endpoints: [
+      '/api/integrations/webfishing/sell-fish',
+      '/api/integrations/webfishing/shop-purchase'
+    ]
+  });
+});
+
 app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const requestedSteamId = String(req.body?.steam_id || req.body?.steamId || '').trim();
@@ -23562,6 +23761,7 @@ app.post('/api/integrations/webfishing/steam-auth', async (req, res) => {
     };
     res.json({
       success: true,
+      contract_version: WEBFISHING_CONTRACT_VERSION,
       ...webfishingProfileContract(webfishingProfile, balancePayload),
       token_type: 'Bearer',
       access_token: issued.token,
@@ -23720,6 +23920,7 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
     clearPublicProfileCache(req.integration.accountId);
     res.status(supported ? 200 : 409).json({
       success: supported,
+      contract_version: WEBFISHING_CONTRACT_VERSION,
       session: webfishingSessionPayload(inserted.rows[0]),
       event_nonce: supported ? nonce : null,
       next_sequence: supported ? 1 : null,
@@ -24477,140 +24678,15 @@ app.post('/api/integrations/webfishing/trades/create', requireWebfishingToken, r
 });
 
 app.post('/api/integrations/webfishing/sell-fish', requireWebfishingToken, async (req, res) => {
-  return res.status(410).json({
+  res.status(410).json({
     error: 'Unsigned WEBFISHING sales are retired. Update ResupplyLocker and use the session event endpoint.'
   });
-  /* Legacy compatibility implementation retained below for migration history. */
-  const accountId = req.integration.accountId;
-  if (!rateLimit(`wf-add:${accountId}`, 60 * 1000, 30)) return res.status(429).json({ error: 'WEBFISHING credits are being updated too quickly' });
-  let amount;
-  try {
-    amount = requestedCoinAmount(req.body?.amount, { maximum: WEBFISHING_MAX_MUTATION_VALUE, label: 'Sale amount' });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-  const reason = webfishingReason(req.body?.reason, 'webfishing_sell_fish');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const earned = await client.query(
-      `SELECT COALESCE(SUM(amount), 0) AS earned
-       FROM transactions
-       WHERE steam_id = $1
-         AND amount > 0
-         AND reason LIKE 'webfishing_%'
-         AND created_at >= NOW() - INTERVAL '24 hours'`,
-      [accountId]
-    );
-    const alreadyEarned = Number(earned.rows[0]?.earned) || 0;
-    if (WEBFISHING_DAILY_CREDIT_CAP_VALUE > 0 && alreadyEarned + amount > WEBFISHING_DAILY_CREDIT_CAP_VALUE) {
-      await client.query('ROLLBACK');
-      return res.status(429).json({
-        error: 'WEBFISHING daily credit cap reached',
-        daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE,
-        remaining: Math.max(0, normalizeCoinAmount(WEBFISHING_DAILY_CREDIT_CAP_VALUE - alreadyEarned, 0))
-      });
-    }
-    const player = await ensurePlayer(client, accountId);
-    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + amount, -1000000, 1000000);
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, amount, reason]);
-    await client.query(
-      `INSERT INTO webfishing_season_stats (season_id, steam_id, fish_sold, total_sales, last_seen_at, updated_at)
-       VALUES ('season-0', $1, 1, $2, NOW(), NOW())
-       ON CONFLICT (season_id, steam_id) DO UPDATE
-       SET fish_sold = webfishing_season_stats.fish_sold + 1,
-           total_sales = webfishing_season_stats.total_sales + EXCLUDED.total_sales,
-           last_seen_at = NOW(),
-           updated_at = NOW()`,
-      [accountId, amount]
-    );
-    await client.query('COMMIT');
-    clearPublicProfileCache(accountId);
-    res.json({
-      success: true,
-      new_balance: newBalance,
-      balance: newBalance,
-      crabcoin_balance: newBalance,
-      webfishing_money: webfishingMoneyAmount(newBalance),
-      amount,
-      daily_cap: WEBFISHING_DAILY_CREDIT_CAP_VALUE
-    });
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    console.error('WEBFISHING sell fish failed:', err.message);
-    res.status(500).json({ error: 'Could not credit WEBFISHING sale' });
-  } finally {
-    client.release();
-  }
 });
 
 app.post('/api/integrations/webfishing/shop-purchase', requireWebfishingToken, requireWebfishingItemsEnabled, async (req, res) => {
-  return res.status(410).json({
+  res.status(410).json({
     error: 'Unsigned WEBFISHING purchases are retired. Update ResupplyLocker and use the session event endpoint.'
   });
-  /* Legacy compatibility implementation retained below for migration history. */
-  const accountId = req.integration.accountId;
-  if (!rateLimit(`wf-deduct:${accountId}`, 60 * 1000, 60)) return res.status(429).json({ error: 'WEBFISHING purchases are being updated too quickly' });
-  let amount;
-  try {
-    amount = requestedCoinAmount(req.body?.amount || req.body?.cost, { maximum: WEBFISHING_MAX_MUTATION_VALUE, label: 'Purchase amount' });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-  const itemKey = webfishingReason(req.body?.item_key || req.body?.itemKey || 'item', 'item');
-  const reason = webfishingReason(req.body?.reason, `webfishing_shop_purchase:${itemKey}`);
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const player = await ensurePlayer(client, accountId);
-    ensureBalanceReserve(player.balance, amount);
-    const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - amount, ECONOMY_MIN_AMOUNT, 1000000);
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, -amount, reason]);
-    await client.query(
-      `INSERT INTO webfishing_season_stats (season_id, steam_id, shop_purchases, shop_spent, last_seen_at, updated_at)
-       VALUES ('season-0', $1, 1, $2, NOW(), NOW())
-       ON CONFLICT (season_id, steam_id) DO UPDATE
-       SET shop_purchases = webfishing_season_stats.shop_purchases + 1,
-           shop_spent = webfishing_season_stats.shop_spent + EXCLUDED.shop_spent,
-           last_seen_at = NOW(),
-           updated_at = NOW()`,
-      [accountId, amount]
-    );
-    let grantedItem = null;
-    const grantEntry = req.body?.grant_item || req.body?.grantItem || req.body?.definition || null;
-    if (grantEntry && typeof grantEntry === 'object') {
-      await ensureWebfishingProfile(client, req.integration, { create: false });
-      const definition = await upsertWebfishingDefinition(client, grantEntry);
-      const [granted] = await grantInventoryItem(client, accountId, definition.id, 1, 'webfishing_shop_purchase', {
-        quality: 'standard',
-        wearFloat: 0,
-        acquisitionFloat: 0,
-        acquisitionSeason: 'WEBFISHING',
-        wearClass: definition.repairable === false ? 'none' : 'wear'
-      });
-      grantedItem = { definition, instance: granted };
-    }
-    await client.query('COMMIT');
-    clearPublicProfileCache(accountId);
-    res.json({
-      success: true,
-      new_balance: newBalance,
-      balance: newBalance,
-      crabcoin_balance: newBalance,
-      webfishing_money: webfishingMoneyAmount(newBalance),
-      amount,
-      granted_item: grantedItem
-    });
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
-    logEndpointError(req, err, 'WEBFISHING shop purchase failed');
-    res.status(500).json({ error: 'Could not deduct WEBFISHING purchase' });
-  } finally {
-    client.release();
-  }
 });
 
 app.post('/api/integrations/webfishing/revoke', requireWebfishingToken, async (req, res) => {
@@ -24955,7 +25031,7 @@ function applicationHealthSnapshot() {
         arcade_economy_schema: arcadeEconomySchemaStatus,
         postgres_parameter_reuse: postgresParameterReuseStatus,
         auth_session_round_trip: authSessionRoundTripStatus,
-        webfishing_item_withdrawal: webfishingItemWithdrawalStatus
+        webfishing_item_catalog: webfishingCatalogStatus
       },
       release: {
         branch: String(process.env.RAILWAY_GIT_BRANCH || process.env.GIT_BRANCH || 'local').slice(0, 120),
@@ -24963,7 +25039,7 @@ function applicationHealthSnapshot() {
         capabilities: {
           typing: true,
           music: true,
-          chaster_strike: true,
+          restricted_features: true,
           inventory_workshop: true,
           external_api_connections: true
         }
