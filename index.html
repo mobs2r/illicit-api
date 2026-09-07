@@ -1135,6 +1135,28 @@
       scrollbar-width: thin;
     }
 
+    .chat-jump-latest {
+      position: absolute;
+      right: 5px;
+      bottom: calc(100% + 8px);
+      z-index: 5;
+      border: 1px solid #A54232;
+      border-radius: 999px;
+      background: #32130F;
+      color: #FFE8D5;
+      box-shadow: 0 3px 12px #0006;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      padding: 7px 12px;
+    }
+
+    .chat-jump-latest[hidden] { display: none; }
+    .chat-jump-latest:hover, .chat-jump-latest:focus-visible { background: #542018; outline: 2px solid #E57A56; outline-offset: 2px; }
+    .directory-widget[data-theme="light"] .chat-jump-latest { background: #FFF8EB; color: #41220C; border-color: #B98252; }
+
     .chat-resize-handle {
       background: linear-gradient(90deg, transparent, #8B0000 35%, #8B0000 65%, transparent);
       background-position: center;
@@ -1228,9 +1250,10 @@
       display: grid;
       flex: 0 0 auto;
       gap: 6px;
-      grid-template-columns: 26px minmax(74px, auto);
+      grid-template-columns: 28px minmax(0, 1fr);
       max-width: 176px;
-      min-height: 36px;
+      min-height: 42px;
+      width: 176px;
       padding: 4px 7px 4px 5px;
       text-align: left;
     }
@@ -1238,10 +1261,10 @@
     .chat-dm-contact:hover,
     .chat-dm-contact:focus-visible,
     .chat-dm-contact.active { border-color: #C9402E; background: #25100E; }
-    .chat-dm-contact-avatar { border-radius: 50%; height: 26px; object-fit: cover; width: 26px; }
-    .chat-dm-contact-copy { min-width: 0; }
-    .chat-dm-contact-name { font-size: 10px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chat-dm-contact-meta { color: #9A7772; font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-dm-contact-avatar { border-radius: 50%; height: 28px; object-fit: cover; width: 28px; }
+    .chat-dm-contact-copy { display: grid; gap: 3px; min-width: 0; }
+    .chat-dm-contact-name { display: block; font-size: 11px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-dm-contact-meta { color: #B49892; display: block; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .chat-gif-results {
       display: grid;
@@ -1508,19 +1531,20 @@
       display: none;
       gap: 7px;
       left: 0;
-      max-height: min(214px, 45dvh);
+      height: min(260px, var(--chat-emote-space, 45dvh));
       min-height: 0;
       overflow: hidden;
       padding: 8px;
       position: absolute;
-      right: 0;
       scrollbar-width: thin;
+      width: min(640px, 100%);
       z-index: 8;
     }
 
     .chat-emote-toolbar.open {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
     }
 
     .chat-emote-controls {
@@ -1577,6 +1601,43 @@
       gap: 5px;
       min-width: 0;
     }
+
+    .chat-utility-controls .chat-emote-btn {
+      align-self: stretch;
+      border-radius: 7px;
+      color: #E6A599;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      height: 32px;
+      min-width: 32px;
+    }
+
+    #chatEmotePickerIcon { display: inline-flex; }
+
+    .chat-composer-field {
+      display: grid;
+      min-width: 0;
+      position: relative;
+    }
+
+    .chat-composer-field .chat-input { padding-right: 66px; width: 100%; box-sizing: border-box; }
+
+    .chat-character-count {
+      color: #A58D87;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .chat-character-count.near-limit { color: #FFD166; }
+
+    .directory-widget[data-theme="light"] .chat-character-count { color: #54715A; }
+    .directory-widget[data-theme="light"] .chat-character-count.near-limit { color: #935300; }
 
     .chat-input {
       background: #0B0908;
@@ -6875,6 +6936,7 @@
     .shop-price-row {
       align-items: baseline;
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
       justify-content: space-between;
       min-height: 16px;
@@ -11652,6 +11714,12 @@
       outline: none;
     }
 
+    .shop-quantity-step:disabled,
+    .shop-quantity-input:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
     .shop-quantity-input {
       appearance: textfield;
       background: #0B0908;
@@ -12426,9 +12494,9 @@
       gap: 5px;
       grid-template-columns: repeat(auto-fill, 32px);
       justify-content: start;
-      max-height: 108px;
-      min-height: 32px;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 1px 3px 2px 1px;
       scrollbar-color: #7A2318 #17110F;
       scrollbar-gutter: stable;
@@ -12462,6 +12530,8 @@
       line-height: 1.35;
       min-height: 42px;
       padding: 7px 10px;
+      gap: 12px;
+      overflow-wrap: anywhere;
     }
 
     .directory-widget[data-theme="light"] .chat-emote-toolbar,
@@ -12506,6 +12576,33 @@
       color: #456848;
     }
 
+    .directory-widget[data-theme="light"] :is(.chat-emote-provider-count, .chat-emote-load-more, .chat-emote-clear-search),
+    body.omerta-light-mode :is(.chat-emote-provider-count, .chat-emote-load-more, .chat-emote-clear-search) {
+      color: #286631;
+    }
+
+    .directory-widget[data-theme="light"] .chat-emote-grid .chat-emote-btn {
+      border-color: #A5D6A7;
+    }
+
+    .directory-widget[data-theme="light"] .chat-emote-btn:hover:not(:disabled) {
+      background: #DDF0DF;
+      border-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .chat-dm-contact {
+      background: #F6FFF6;
+      border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .chat-dm-contact.active {
+      background: #DDF0DF;
+      border-color: #2E7D32;
+    }
+
+    .directory-widget[data-theme="light"] .chat-dm-contact-meta { color: #54715A; }
+
     .chat-emote-btn.sync-emotes {
       color: #FFCCCC;
       font-size: 9px;
@@ -12515,16 +12612,12 @@
     }
 
     @media (max-width: 700px) {
-      .chat-emote-toolbar {
-        max-height: min(248px, 48dvh);
-      }
-
       .chat-emote-picker-head {
         grid-template-columns: minmax(0, 1fr) 40px;
       }
 
       .chat-emote-picker-title {
-        grid-column: 1 / -1;
+        display: none;
       }
 
       .chat-emote-search {
@@ -12546,7 +12639,6 @@
       .chat-emote-grid {
         gap: 6px;
         grid-template-columns: repeat(auto-fill, 38px);
-        max-height: 90px;
       }
 
       .chat-emote-grid .chat-emote-btn {
@@ -21885,6 +21977,7 @@
             <div class="chat-empty">Open chat to sync messages.</div>
           </div>
           <div class="chat-composer">
+            <button type="button" class="chat-jump-latest" id="communityChatJumpLatest" aria-controls="communityChatMessages" hidden>Jump to Latest ↓</button>
             <div class="chat-emote-toolbar" id="communityChatEmotes" aria-label="Connected provider emotes"></div>
             <div class="chat-input-row">
               <div class="chat-utility-controls">
@@ -21894,7 +21987,10 @@
                 <button type="button" class="chat-emote-btn" id="refreshChatEmotesBtn" title="Refresh chat" aria-label="Refresh chat">&#8635;</button>
                 <button type="button" class="chat-emote-btn" id="chatGifToggle" title="GIFs" aria-label="GIFs">GIF</button>
               </div>
-              <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat...">
+              <div class="chat-composer-field">
+                <input id="communityChatInput" class="chat-input" maxlength="300" placeholder="Sign in to chat..." aria-label="Chat message" aria-describedby="communityChatCharacterCount">
+                <span class="chat-character-count" id="communityChatCharacterCount" title="Message length">0 / 300</span>
+              </div>
               <button type="button" id="communityChatSend" class="chat-send">Send</button>
             </div>
           </div>
@@ -26890,6 +26986,7 @@
       ownership: 'all',
       sort: 'rotation'
     };
+    let shopPurchasePending = null;
 
     function shopItemCategory(item = {}) {
       if (isUtilityShopItem(item)) return 'utility';
@@ -26919,12 +27016,12 @@
             <span class="shop-toolbar-copy">Browse live rotations, compare prices, and choose an exact quantity before buying.</span>
           </div>
           <div class="shop-toolbar-stats" aria-label="Shop summary">
-            <div class="shop-toolbar-stat"><span>Wallet</span><strong>${escapeHtml(wallet)}</strong></div>
-            <div class="shop-toolbar-stat"><span>Owned Here</span><strong>${ownedItems.toLocaleString()} / ${uniqueItems.length.toLocaleString()}</strong></div>
+            <div class="shop-toolbar-stat"><span>Wallet</span><strong data-shop-wallet>${escapeHtml(wallet)}</strong></div>
+            <div class="shop-toolbar-stat"><span>Owned Here</span><strong data-shop-owned-count>${ownedItems.toLocaleString()} / ${uniqueItems.length.toLocaleString()}</strong></div>
           </div>
         </div>
         <div class="shop-filter-bar" role="search" aria-label="Filter Shop items">
-          <input class="setting-input" id="shopSearch" type="search" value="${escapeHtml(shopFilterState.query)}" placeholder="Search items or rarity" autocomplete="off">
+          <input class="setting-input" id="shopSearch" type="search" value="${escapeHtml(shopFilterState.query)}" placeholder="Search items or rarity" aria-label="Search Shop items" autocomplete="off">
           <select class="filter-select" id="shopCategory" aria-label="Item category">
             <option value="all" ${selected(shopFilterState.category, 'all')}>All Categories</option>
             <option value="balls" ${selected(shopFilterState.category, 'balls')}>Balls</option>
@@ -26967,12 +27064,23 @@
         unit.classList.toggle('is-visible', quantity > 1);
       }
       const rotationLocked = card.dataset.shopLocked === 'true';
+      const purchasePending = shopPurchasePending !== null;
+      const purchasingItem = purchasePending && shopPurchasePending === card.dataset.marketItem;
       const insufficient = !!currentUser && !hasSpendableBalance(totalPrice);
-      button.disabled = rotationLocked || insufficient;
+      card.dataset.shopAffordable = String(!!currentUser && !rotationLocked && hasSpendableBalance(price));
+      card.setAttribute('aria-busy', String(purchasingItem));
+      input.disabled = purchasingItem || rotationLocked;
+      card.querySelectorAll('[data-shop-quantity-step]').forEach(step => {
+        const direction = Number(step.dataset.shopQuantityStep);
+        step.disabled = input.disabled || (direction < 0 ? quantity <= 1 : quantity >= 100);
+      });
+      button.disabled = purchasePending || rotationLocked || insufficient;
       button.setAttribute('aria-disabled', String(button.disabled));
       const baseText = button.dataset.shopBuyText || 'Buy';
-      button.textContent = !currentUser ? 'Sign In to Buy' : quantity > 1 ? `Buy ×${quantity}` : baseText;
-      if (rotationLocked) {
+      button.textContent = purchasingItem ? 'Buying…' : !currentUser ? 'Sign In to Buy' : quantity > 1 ? `Buy ×${quantity}` : baseText;
+      if (purchasePending) {
+        button.title = purchasingItem ? 'Your purchase is being processed.' : 'Wait for your current purchase to finish.';
+      } else if (rotationLocked) {
         button.title = button.dataset.shopLockedTitle || 'This item is not purchasable right now.';
       } else if (insufficient) {
         const needed = Math.max(0, totalPrice + ECONOMY_MIN_AMOUNT - accountBalanceSnapshot());
@@ -26982,9 +27090,60 @@
       }
     }
 
+    function refreshShopPurchaseState() {
+      const root = document.getElementById('marketGrid');
+      if (!root) return;
+      const cards = [...root.querySelectorAll('.shop-card[data-market-item]')];
+      const uniqueItems = new Set();
+      const ownedItems = new Set();
+      cards.forEach(card => {
+        const itemId = card.dataset.marketItem;
+        const owned = ownedQuantity(itemId);
+        uniqueItems.add(itemId);
+        if (owned > 0) ownedItems.add(itemId);
+        card.dataset.shopOwned = String(owned > 0);
+        const tags = card.querySelector('.shop-card-tags');
+        let badge = tags?.querySelector('.shop-owned-badge');
+        if (owned > 0 && tags) {
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'shop-owned-badge';
+            tags.appendChild(badge);
+          }
+          badge.textContent = `Owned ×${owned.toLocaleString()}`;
+        } else {
+          badge?.remove();
+        }
+        const button = card.querySelector('[data-buy-item]');
+        const item = getCatalogItem(itemId);
+        if (button && !['lottery_ticket', 'scratcher'].includes(item.type)) {
+          button.dataset.shopBuyText = owned > 0 ? 'Buy Again' : 'Buy';
+        }
+        updateShopCardPurchase(card);
+      });
+      const wallet = root.querySelector('[data-shop-wallet]');
+      if (wallet) wallet.textContent = currentUser
+        ? `${accountBalanceSnapshot().toLocaleString(undefined, { maximumFractionDigits: 3 })} CC`
+        : 'Sign In';
+      const ownership = root.querySelector('[data-shop-owned-count]');
+      if (ownership) ownership.textContent = `${ownedItems.size.toLocaleString()} / ${uniqueItems.size.toLocaleString()}`;
+      applyShopFilters();
+    }
+
+    function buyShopCardItem(button) {
+      if (!button || button.disabled) return;
+      const card = button.closest('.shop-card');
+      if (!card) return;
+      updateShopCardPurchase(card, { normalize: true });
+      if (button.disabled) return;
+      const quantity = Number(card.querySelector('[data-buy-quantity]')?.value || 1);
+      return buyMarketItem(button.dataset.buyItem, quantity);
+    }
+
     function applyShopFilters() {
       const root = document.getElementById('marketGrid');
       if (!root) return;
+      const focusedCard = document.activeElement?.closest('.shop-card');
       const query = shopFilterState.query.trim().toLowerCase();
       const cards = [...root.querySelectorAll('.shop-card[data-market-item]')];
       let visibleCount = 0;
@@ -27012,7 +27171,9 @@
           if (shopFilterState.sort === 'price-high') return Number(b.dataset.shopPrice) - Number(a.dataset.shopPrice) || a.dataset.shopName.localeCompare(b.dataset.shopName);
           if (shopFilterState.sort === 'name') return a.dataset.shopName.localeCompare(b.dataset.shopName);
           return Number(a.dataset.shopOrder) - Number(b.dataset.shopOrder);
-        }).forEach(card => grid.appendChild(card));
+        }).forEach((card, index) => {
+          if (grid.children[index] !== card) grid.insertBefore(card, grid.children[index] || null);
+        });
       });
 
       const result = document.getElementById('shopFilterResult');
@@ -27023,6 +27184,7 @@
       if (empty) empty.hidden = visibleCount > 0;
       const clear = document.getElementById('clearShopFilters');
       if (clear) clear.disabled = !query && shopFilterState.category === 'all' && shopFilterState.ownership === 'all' && shopFilterState.sort === 'rotation';
+      if (focusedCard?.hidden) document.getElementById('shopSearch')?.focus();
     }
 
     function bindShopControls() {
@@ -27464,11 +27626,7 @@
         if (e.target.closest('button, input, select, a, label')) return;
         openItemTradingPanel(row.getAttribute('data-market-item'), { switchToWiki: true });
       }));
-      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => {
-        const itemId = btn.getAttribute('data-buy-item');
-        const quantity = Number(grid.querySelector(`[data-buy-quantity="${CSS.escape(itemId)}"]`)?.value || 1);
-        buyMarketItem(itemId, quantity);
-      }));
+      grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyShopCardItem(btn)));
       bindShopControls();
       installInventoryInspector();
       renderEconomyDesk();
@@ -28643,8 +28801,12 @@
     }
 
     async function buyMarketItem(id, requestedQuantity = 1) {
+      if (shopPurchasePending !== null) return;
       if (!requireSignedIn('the Shop')) return;
       const item = getCatalogItem(id);
+      if (!item || item.id !== id || !Number.isFinite(Number(item.price)) || Number(item.price) < 0) {
+        return showToast('This item is unavailable. Refresh the Shop and try again.', 'warning');
+      }
       const quantity = Math.max(1, Math.min(100, Math.floor(Number(requestedQuantity) || 1)));
       const totalPrice = Number(item.price) * quantity;
       const walletBalance = accountBalanceSnapshot();
@@ -28652,6 +28814,8 @@
         showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after buying.`, 'warning');
         return;
       }
+      shopPurchasePending = item.id;
+      refreshShopPurchaseState();
       let purchasedInstance = null;
       try {
         if (currentUser) {
@@ -28667,11 +28831,12 @@
           if (Number.isFinite(Number(data.new_balance))) {
             setPachinkoBalance(Number(data.new_balance));
             if (currentUser) currentUser.balance = Number(data.new_balance);
+            refreshShopPurchaseState();
           }
           if (data.lottery) {
             showToast(`${quantity} lottery ${quantity === 1 ? 'ticket' : 'tickets'} bought${quantity === 1 ? `: ${(data.lottery.numbers || []).join(', ')}` : '.'}`, 'success');
             updateStatusBar();
-            renderMarket();
+            renderEconomyDesk();
             return;
           }
           await refreshServerInventory();
@@ -28679,6 +28844,9 @@
       } catch (err) {
         showToast(err.message || 'Could not buy item.', 'warning');
         return;
+      } finally {
+        shopPurchasePending = null;
+        refreshShopPurchaseState();
       }
       const condition = purchasedInstance ? itemConditionLabel(purchasedInstance.wearFloat, purchasedInstance.wearClass, purchasedInstance.repairCount, purchasedInstance.quality) : '';
       const toastQuality = qualityParts(purchasedInstance?.quality || 'standard');
@@ -28690,14 +28858,14 @@
         ].filter(Boolean).join(' ');
         showToast(`${qualityLabel ? `${qualityLabel} ` : ''}${item.name} added${condition ? ` - ${condition}` : ''}.`, 'success');
         confettiBurst();
-        renderMarket();
+        renderEconomyDesk();
         renderInventory();
         renderAuction();
         return;
       }
       showToast(`${quantity > 1 ? `${quantity}× ` : ''}${purchasedInstance?.quality === 'genuine' ? 'Genuine ' : ''}${item.name} added${quantity === 1 && condition ? ` · ${condition}` : ''}.`, 'success');
       confettiBurst();
-      renderMarket();
+      renderEconomyDesk();
       renderInventory();
       renderAuction();
     }
@@ -33702,7 +33870,6 @@
     const chatGifSearchBtn = document.getElementById('communityChatGifSearchBtn');
     const chatGifResultsEl = document.getElementById('communityChatGifResults');
     const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick' };
-    const CHAT_EMOTE_PICKER_LIMIT = 2500;
     const CHAT_EMOTE_RENDER_BATCH = 240;
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
@@ -33723,6 +33890,14 @@
     let communityChatEmoteQuery = '';
     let communityChatEmoteProviderFilter = 'all';
     let communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
+    let communityChatEmoteLoadVersion = 0;
+    let communityChatEmotesLoading = false;
+    const communityChatDrafts = new Map();
+    const communityChatPendingSends = new Map();
+    let communityChatDraftAccount = '';
+    let communityChatHistoryRequest = null;
+    let communityChatDmResolveVersion = 0;
+    let communityChatUnreadCount = 0;
     window.omertaCommunityChatReady = true;
 
     const primaryTabLabels = {
@@ -33933,9 +34108,102 @@
 
     function scrollCommunityChatToBottom() {
       if (!chatMessagesEl) return;
+      const threadKey = currentCommunityChatThreadKey();
       requestAnimationFrame(() => {
+        if (threadKey !== currentCommunityChatThreadKey()) return;
         chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+        communityChatUnreadCount = 0;
+        updateCommunityChatJumpButton();
       });
+    }
+
+    function currentCommunityChatThreadKey() {
+      return JSON.stringify([String(currentChatAccountId()), communityChatChannel, communityChatChannel === 'dm' ? communityChatRecipientSteamId : '']);
+    }
+
+    function communityChatMessageMatchesThread(message) {
+      if (!message) return false;
+      const recipient = String(message.recipientSteamId || '');
+      if (communityChatChannel === 'dm') {
+        const sender = String(message.steamId || message.user?.steamId || '');
+        const ownId = String(currentChatAccountId());
+        const otherId = String(communityChatRecipientSteamId);
+        return !!ownId && !!otherId && ((sender === ownId && recipient === otherId) || (recipient === ownId && sender === otherId));
+      }
+      return !recipient && String(message.channel || 'general') === communityChatChannel;
+    }
+
+    function saveCommunityChatDraft() {
+      if (!chatInputEl || !currentChatAccountId()) return;
+      const key = currentCommunityChatThreadKey();
+      if (chatInputEl.value) communityChatDrafts.set(key, chatInputEl.value);
+      else communityChatDrafts.delete(key);
+    }
+
+    function restoreCommunityChatDraft() {
+      if (!chatInputEl) return;
+      chatInputEl.value = communityChatDrafts.get(currentCommunityChatThreadKey()) || '';
+      chatInputEl.dispatchEvent(new Event('input'));
+    }
+
+    function updateCommunityChatComposerState() {
+      if (!chatSendBtn) return;
+      const pending = communityChatPendingSends.has(currentCommunityChatThreadKey());
+      const canSend = !!currentUser && !!getSessionToken() && (communityChatChannel !== 'dm' || !!communityChatRecipientSteamId);
+      const body = String(chatInputEl?.value || '');
+      chatSendBtn.disabled = !canSend || pending || !body.trim() || body.trim().length > 300;
+      chatSendBtn.textContent = pending ? 'Sending…' : 'Send';
+      chatSendBtn.setAttribute('aria-busy', String(pending));
+      const counter = document.getElementById('communityChatCharacterCount');
+      if (counter) {
+        counter.textContent = `${body.length} / 300`;
+        counter.classList.toggle('near-limit', body.length >= 270);
+      }
+    }
+
+    function captureCommunityChatViewport() {
+      if (!chatMessagesEl) return null;
+      const top = chatMessagesEl.getBoundingClientRect().top;
+      const anchor = Array.from(chatMessagesEl.querySelectorAll('[data-chat-id]')).find(node => node.getBoundingClientRect().bottom > top);
+      return {
+        threadKey: currentCommunityChatThreadKey(),
+        atBottom: chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight <= 40,
+        scrollTop: chatMessagesEl.scrollTop,
+        anchorId: anchor?.getAttribute('data-chat-id'),
+        anchorOffset: anchor ? anchor.getBoundingClientRect().top - top : 0
+      };
+    }
+
+    function restoreCommunityChatViewport(viewport, forceBottom = false) {
+      if (!chatMessagesEl || !viewport) return;
+      requestAnimationFrame(() => {
+        if (viewport.threadKey !== currentCommunityChatThreadKey()) return;
+        if (forceBottom || viewport.atBottom) {
+          chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+          communityChatUnreadCount = 0;
+        } else {
+          const anchor = viewport.anchorId && chatMessagesEl.querySelector(communityChatMessageSelector(viewport.anchorId));
+          if (anchor) {
+            chatMessagesEl.scrollTop += anchor.getBoundingClientRect().top - chatMessagesEl.getBoundingClientRect().top - viewport.anchorOffset;
+          } else chatMessagesEl.scrollTop = viewport.scrollTop;
+        }
+        updateCommunityChatJumpButton();
+      });
+    }
+
+    function updateCommunityChatJumpButton() {
+      const button = document.getElementById('communityChatJumpLatest');
+      if (!button || !chatMessagesEl) return;
+      const atBottom = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight <= 40;
+      if (atBottom) communityChatUnreadCount = 0;
+      button.hidden = atBottom;
+      button.textContent = communityChatUnreadCount ? `${communityChatUnreadCount} New · Jump to Latest ↓` : 'Jump to Latest ↓';
+    }
+
+    function rememberCommunityChatHistoryUpdate(id, message) {
+      if (communityChatHistoryRequest?.threadKey === currentCommunityChatThreadKey()) {
+        communityChatHistoryRequest.updates.set(String(id), message);
+      }
     }
 
     function currentCommunityChatThreadPayload() {
@@ -33964,9 +34232,7 @@
         button.classList.toggle('active', channel === communityChatChannel && (channel !== 'nsfw' || canUseNsfw));
       });
       if (!canUseNsfw && communityChatChannel === 'nsfw') {
-        communityChatChannel = 'general';
-        if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
-        setTimeout(() => switchCommunityChatChannel('general'), 0);
+        switchCommunityChatChannel('general');
         return;
       }
       if (chatDmRow) chatDmRow.hidden = communityChatChannel !== 'dm';
@@ -33977,6 +34243,7 @@
         chatInputEl.placeholder = currentUser ? label : 'Sign in to chat...';
         chatInputEl.disabled = !currentUser || (communityChatChannel === 'dm' && !communityChatRecipientSteamId);
       }
+      updateCommunityChatComposerState();
       updateCommunityChatContext();
     }
 
@@ -34047,41 +34314,40 @@
       });
     }
 
-    function renderCommunityChatMessages(messages = []) {
+    function renderCommunityChatMessages(messages = [], options = {}) {
       if (!chatMessagesEl) return;
-      communityChatMessages = Array.isArray(messages) ? messages : [];
-      if (!Array.isArray(messages) || !messages.length) {
+      const viewport = captureCommunityChatViewport();
+      communityChatMessages = (Array.isArray(messages) ? messages : []).filter(communityChatMessageMatchesThread);
+      if (!communityChatMessages.length) {
         chatMessagesEl.innerHTML = '<div class="chat-empty">No messages yet.</div>';
+        updateCommunityChatJumpButton();
         return;
       }
-      messages.forEach(message => rememberCommunityChatEmotes(message.emotes || []));
-      chatMessagesEl.innerHTML = messages.map(communityChatMessageHtml).join('');
+      communityChatMessages.forEach(message => rememberCommunityChatEmotes(message.emotes || []));
+      chatMessagesEl.innerHTML = communityChatMessages.map(communityChatMessageHtml).join('');
       bindCommunityChatActions();
-      scrollCommunityChatToBottom();
+      restoreCommunityChatViewport(viewport, options.forceBottom === true);
     }
 
     function rerenderCommunityChatMessages() {
       if (!chatMessagesEl) return;
-      if (!communityChatMessages.length) {
-        chatMessagesEl.innerHTML = '<div class="chat-empty">No messages yet.</div>';
-        return;
-      }
-      chatMessagesEl.innerHTML = communityChatMessages.map(communityChatMessageHtml).join('');
-      bindCommunityChatActions();
-      scrollCommunityChatToBottom();
+      renderCommunityChatMessages(communityChatMessages);
     }
 
     function appendCommunityChatMessage(message) {
-      if (!chatMessagesEl || !message) return;
+      if (!chatMessagesEl || !communityChatMessageMatchesThread(message)) return;
+      rememberCommunityChatHistoryUpdate(message.id, message);
       rememberCommunityChatEmotes(message.emotes || []);
       if (communityChatMessages.some(existing => String(existing.id) === String(message.id))) return;
+      const viewport = captureCommunityChatViewport();
       communityChatMessages.push(message);
       while (communityChatMessages.length > 80) communityChatMessages.shift();
       if (chatMessagesEl.querySelector('.chat-empty')) chatMessagesEl.innerHTML = '';
       chatMessagesEl.insertAdjacentHTML('beforeend', communityChatMessageHtml(message));
       bindCommunityChatActions(chatMessagesEl.lastElementChild);
       while (chatMessagesEl.querySelectorAll('.chat-message').length > 80) chatMessagesEl.querySelector('.chat-message')?.remove();
-      scrollCommunityChatToBottom();
+      if (!viewport.atBottom) communityChatUnreadCount += 1;
+      restoreCommunityChatViewport(viewport);
     }
 
     function communityChatMessageSelector(id) {
@@ -34090,49 +34356,71 @@
     }
 
     function updateCommunityChatMessage(message) {
-      if (!message) return;
+      if (!communityChatMessageMatchesThread(message)) return;
+      rememberCommunityChatHistoryUpdate(message.id, message);
       rememberCommunityChatEmotes(message.emotes || []);
       const index = communityChatMessages.findIndex(existing => String(existing.id) === String(message.id));
-      if (index === -1) {
-        appendCommunityChatMessage(message);
-        return;
-      }
+      if (index === -1) return;
+      const viewport = captureCommunityChatViewport();
       communityChatMessages[index] = message;
       const node = chatMessagesEl?.querySelector(communityChatMessageSelector(message.id));
       if (node) {
         node.outerHTML = communityChatMessageHtml(message);
         bindCommunityChatActions(chatMessagesEl?.querySelector(communityChatMessageSelector(message.id)));
-        scrollCommunityChatToBottom();
+        restoreCommunityChatViewport(viewport);
       } else {
         rerenderCommunityChatMessages();
       }
     }
 
     function removeCommunityChatMessage(id) {
+      const viewport = captureCommunityChatViewport();
+      rememberCommunityChatHistoryUpdate(id, null);
       communityChatMessages = communityChatMessages.filter(message => String(message.id) !== String(id));
       chatMessagesEl?.querySelector(communityChatMessageSelector(id))?.remove();
       if (!communityChatMessages.length && chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">No messages yet.</div>';
-      else scrollCommunityChatToBottom();
+      restoreCommunityChatViewport(viewport);
     }
 
     async function loadCommunityChatHistory() {
       if (!chatMessagesEl) return;
+      if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return;
+      communityChatHistoryRequest?.controller.abort();
+      const request = {
+        threadKey: currentCommunityChatThreadKey(),
+        controller: new AbortController(),
+        updates: new Map(),
+        initial: !communityChatLoaded
+      };
+      communityChatHistoryRequest = request;
       setCommunityChatStatus('Loading', 'loading');
-      chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
+      if (!communityChatMessages.length) chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
       try {
-        const res = await fetch(`${API_BASE}/api/chat/history?${currentCommunityChatThreadQuery()}`, { cache: 'no-store', headers: getSessionAuthHeaders() });
+        const res = await fetch(`${API_BASE}/api/chat/history?${currentCommunityChatThreadQuery()}`, {
+          cache: 'no-store', headers: getSessionAuthHeaders(), signal: request.controller.signal
+        });
         const data = await res.json().catch(() => ({}));
+        if (communityChatHistoryRequest !== request || request.threadKey !== currentCommunityChatThreadKey()) return;
         if (!res.ok) throw new Error(data.error || 'Chat unavailable');
-        renderCommunityChatMessages(data.messages || []);
+        const merged = new Map((Array.isArray(data.messages) ? data.messages : []).map(message => [String(message.id), message]));
+        request.updates.forEach((message, id) => {
+          if (message) merged.set(id, message);
+          else merged.delete(id);
+        });
+        renderCommunityChatMessages(Array.from(merged.values()).sort((a, b) => Number(a.id) - Number(b.id)).slice(-80), { forceBottom: request.initial });
         communityChatLoaded = true;
         if (!communityChatSocket
             || (communityChatSocket.readyState !== WebSocket.OPEN
               && communityChatSocket.readyState !== WebSocket.CONNECTING)) {
           setCommunityChatStatus('Ready', 'idle');
-        }
+        } else if (communityChatSocket.readyState === WebSocket.OPEN) setCommunityChatStatus('Live', 'live');
       } catch (err) {
-        chatMessagesEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'Chat unavailable.')}</div>`;
+        if (err.name === 'AbortError' || communityChatHistoryRequest !== request || request.threadKey !== currentCommunityChatThreadKey()) return;
+        if (!communityChatMessages.length) chatMessagesEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'Chat unavailable.')}</div>`;
+        else showToast(err.message || 'Chat could not refresh. Your messages are still here.', 'warning');
         setCommunityChatStatus('Unavailable', 'offline');
+      } finally {
+        if (communityChatHistoryRequest === request) communityChatHistoryRequest = null;
       }
     }
 
@@ -34156,18 +34444,45 @@
       </button>`;
     }
 
+    function filterCommunityChatEmotes(emotes, query = '', provider = 'all') {
+      const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+      return emotes.filter(emote => {
+        if (provider !== 'all' && emote.provider !== provider) return false;
+        const searchable = `${emote.displayName || ''} ${emote.name || ''} ${emote.code || ''} ${emote.provider || ''}`.toLowerCase();
+        return terms.every(term => searchable.includes(term));
+      });
+    }
+
+    function chatEmoteInsertion(value, code, start, end, maxLength = 300) {
+      const from = Math.max(0, Math.min(value.length, Number.isFinite(start) ? start : value.length));
+      const to = Math.max(from, Math.min(value.length, Number.isFinite(end) ? end : from));
+      const before = value.slice(0, from);
+      const after = value.slice(to);
+      const prefix = before && !/\s$/.test(before) ? ' ' : '';
+      let suffix = !after || !/^\s/.test(after) ? ' ' : '';
+      if (!after && before.length + prefix.length + code.length + suffix.length > maxLength) suffix = '';
+      const insertion = `${prefix}${code}${suffix}`;
+      const result = before + insertion + after;
+      return result.length <= maxLength ? { value: result, cursor: before.length + insertion.length } : null;
+    }
+
+    function fitCommunityChatEmotePicker() {
+      if (!communityChatEmotePickerOpen || !chatEmotesEl) return;
+      const panel = document.getElementById('communityChatPanel');
+      const composer = chatEmotesEl.closest('.chat-composer');
+      if (!panel || !composer) return;
+      const space = composer.getBoundingClientRect().top - Math.max(0, panel.getBoundingClientRect().top) - 12;
+      chatEmotesEl.style.setProperty('--chat-emote-space', `${Math.max(0, space)}px`);
+    }
+
     function renderCommunityChatEmoteResults(options = {}) {
       const grid = document.getElementById('communityChatEmoteGrid');
       const meta = document.getElementById('communityChatEmoteResultMeta');
       const action = document.getElementById('communityChatEmoteResultAction');
       if (!grid || !meta || !action) return;
-      const pickerEmotes = communityChatEmotes.slice(0, CHAT_EMOTE_PICKER_LIMIT);
+      const pickerEmotes = communityChatEmotes;
       const query = communityChatEmoteQuery.trim().toLowerCase();
-      const scopedEmotes = pickerEmotes.filter(emote => {
-        if (communityChatEmoteProviderFilter !== 'all' && emote.provider !== communityChatEmoteProviderFilter) return false;
-        if (!query) return true;
-        return `${emote.displayName || ''} ${emote.name || ''} ${emote.code || ''} ${emote.provider || ''}`.toLowerCase().includes(query);
-      });
+      const scopedEmotes = filterCommunityChatEmotes(pickerEmotes, query, communityChatEmoteProviderFilter);
       const visibleEmotes = scopedEmotes.slice(0, communityChatEmoteVisibleLimit);
       const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
       const scopeLabel = communityChatEmoteProviderFilter === 'all'
@@ -34175,9 +34490,16 @@
         : `${CHAT_EMOTE_PROVIDER_LABELS[communityChatEmoteProviderFilter] || 'provider'} emotes`;
 
       if (visibleEmotes.length) {
-        grid.innerHTML = visibleEmotes.map(communityChatEmoteButtonHtml).join('');
+        if (options.append) {
+          const previousCount = Number(grid.dataset.renderedCount) || 0;
+          grid.insertAdjacentHTML('beforeend', visibleEmotes.slice(previousCount).map(communityChatEmoteButtonHtml).join(''));
+        } else {
+          grid.innerHTML = visibleEmotes.map(communityChatEmoteButtonHtml).join('');
+        }
       } else {
-        const emptyText = query
+        const emptyText = communityChatEmotesLoading && !pickerEmotes.length
+          ? 'Loading connected emotes…'
+          : query
           ? `No ${scopeLabel} match “${communityChatEmoteQuery.trim()}”.`
           : communityChatEmoteProviderFilter === 'all'
             ? 'No connected emotes are available yet.'
@@ -34193,19 +34515,25 @@
         ? `Showing ${visibleEmotes.length.toLocaleString()} of ${scopedEmotes.length.toLocaleString()} ${scopeLabel}${matchCopy}`
         : `0 ${scopeLabel}${matchCopy}`;
       const remaining = Math.max(0, scopedEmotes.length - visibleEmotes.length);
-      action.innerHTML = remaining
-        ? `<button type="button" class="chat-emote-load-more" data-chat-emote-load-more>Show ${Math.min(CHAT_EMOTE_RENDER_BATCH, remaining).toLocaleString()} More</button>`
-        : '';
+      grid.dataset.renderedCount = String(visibleEmotes.length);
+      action.hidden = !remaining;
+      action.textContent = `Show ${Math.min(CHAT_EMOTE_RENDER_BATCH, remaining).toLocaleString()} More`;
       chatEmotesEl.querySelectorAll('[data-chat-emote-provider-filter]').forEach(button => {
         const active = button.dataset.chatEmoteProviderFilter === communityChatEmoteProviderFilter;
         button.classList.toggle('active', active);
-        button.setAttribute('aria-selected', String(active));
+        button.setAttribute('aria-pressed', String(active));
       });
       if (options.resetScroll) grid.scrollTop = 0;
     }
 
-    function renderCommunityChatEmotes() {
+    function renderCommunityChatEmotes(options = {}) {
       if (!chatEmotesEl) return;
+      const focused = chatEmotesEl.contains(document.activeElement) ? document.activeElement : null;
+      const focusId = focused?.id;
+      const focusCode = focused?.dataset.chatEmote;
+      const focusProvider = focused?.dataset.chatEmoteProviderFilter;
+      const selection = focusId === 'communityChatEmoteSearch' ? [focused.selectionStart, focused.selectionEnd] : null;
+      const oldScroll = document.getElementById('communityChatEmoteGrid')?.scrollTop || 0;
       chatEmotesEl.classList.toggle('open', communityChatEmotePickerOpen);
       if (chatEmotePickerToggle) {
         chatEmotePickerToggle.classList.toggle('active', communityChatEmotePickerOpen);
@@ -34228,8 +34556,9 @@
         return;
       }
 
-      const pickerEmotes = communityChatEmotes.slice(0, CHAT_EMOTE_PICKER_LIMIT);
+      const pickerEmotes = communityChatEmotes;
       rememberCommunityChatEmotes(pickerEmotes);
+      chatEmotesEl.setAttribute('aria-busy', String(communityChatEmotesLoading));
       const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
       const providerTabs = ['steam', 'kick', 'twitch'].map(providerId => {
         const provider = providerMap.get(providerId) || { id: providerId, state: 'needs_link' };
@@ -34237,7 +34566,7 @@
         const providerTitle = providerCount
           ? `${providerCount.toLocaleString()} ${CHAT_EMOTE_PROVIDER_LABELS[providerId]} emotes`
           : communityChatEmoteProviderEmptyText(providerId, provider);
-        return `<button type="button" class="chat-emote-provider-tab" role="tab" data-chat-emote-provider-filter="${providerId}" aria-selected="false" title="${escapeHtml(providerTitle)}">
+        return `<button type="button" class="chat-emote-provider-tab" data-chat-emote-provider-filter="${providerId}" aria-pressed="false" title="${escapeHtml(providerTitle)}">
           ${providerFaviconImg(providerId, CHAT_EMOTE_PROVIDER_LABELS[providerId])}
           <span>${CHAT_EMOTE_PROVIDER_LABELS[providerId]}</span>
           <span class="chat-emote-provider-count">${providerCount.toLocaleString()}</span>
@@ -34248,11 +34577,11 @@
         <input class="chat-emote-search" id="communityChatEmoteSearch" type="search" value="${escapeHtml(communityChatEmoteQuery)}" placeholder="Search by name or code" autocomplete="off" spellcheck="false" aria-label="Search connected emotes">
         <button type="button" class="chat-emote-picker-close" data-chat-emote-close aria-label="Close emote picker" title="Close">×</button>
       </div>
-      <div class="chat-emote-provider-tabs" role="tablist" aria-label="Emote providers">
-        <button type="button" class="chat-emote-provider-tab" role="tab" data-chat-emote-provider-filter="all" aria-selected="false"><span aria-hidden="true">✦</span><span>All</span><span class="chat-emote-provider-count">${pickerEmotes.length.toLocaleString()}</span></button>
+      <div class="chat-emote-provider-tabs" role="group" aria-label="Emote providers">
+        <button type="button" class="chat-emote-provider-tab" data-chat-emote-provider-filter="all" aria-pressed="false"><span aria-hidden="true">✦</span><span>All</span><span class="chat-emote-provider-count">${pickerEmotes.length.toLocaleString()}</span></button>
         ${providerTabs}
       </div>
-      <div class="chat-emote-results-head"><span class="chat-emote-results-meta" id="communityChatEmoteResultMeta" aria-live="polite"></span><span id="communityChatEmoteResultAction"></span></div>
+      <div class="chat-emote-results-head"><span class="chat-emote-results-meta" id="communityChatEmoteResultMeta" aria-live="polite"></span><button type="button" class="chat-emote-load-more" id="communityChatEmoteResultAction" data-chat-emote-load-more hidden></button></div>
       <div class="chat-emote-grid" id="communityChatEmoteGrid" aria-label="Available emotes"></div>`;
 
       document.getElementById('communityChatEmoteSearch')?.addEventListener('input', event => {
@@ -34285,38 +34614,77 @@
           return;
         }
         if (event.target.closest('[data-chat-emote-load-more]')) {
+          const grid = document.getElementById('communityChatEmoteGrid');
+          const previousCount = Number(grid?.dataset.renderedCount) || 0;
           communityChatEmoteVisibleLimit += CHAT_EMOTE_RENDER_BATCH;
-          renderCommunityChatEmoteResults();
+          renderCommunityChatEmoteResults({ append: true });
+          const next = grid?.querySelectorAll('[data-chat-emote]')[previousCount];
+          next?.focus({ preventScroll: true });
+          next?.scrollIntoView({ block: 'nearest' });
           return;
         }
         const emoteButton = event.target.closest('[data-chat-emote]');
         const code = emoteButton?.getAttribute('data-chat-emote') || '';
         if (!chatInputEl || !code) return;
-        const spacer = chatInputEl.value && !chatInputEl.value.endsWith(' ') ? ' ' : '';
-        chatInputEl.value = `${chatInputEl.value}${spacer}${code} `;
-        chatInputEl.focus();
+        const insertion = chatEmoteInsertion(chatInputEl.value, code, chatInputEl.selectionStart, chatInputEl.selectionEnd, chatInputEl.maxLength);
+        if (!insertion) return showToast('That emote will not fit. Shorten your message first.', 'warning');
+        chatInputEl.value = insertion.value;
+        chatInputEl.setSelectionRange(insertion.cursor, insertion.cursor);
+        chatInputEl.dispatchEvent(new Event('input', { bubbles: true }));
         communityChatEmotePickerOpen = false;
         renderCommunityChatEmotes();
+        chatInputEl.focus();
       };
       chatEmotesEl.onkeydown = event => {
-        if (event.key !== 'Escape') return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          communityChatEmotePickerOpen = false;
+          renderCommunityChatEmotes();
+          chatEmotePickerToggle?.focus();
+          return;
+        }
+        const grid = document.getElementById('communityChatEmoteGrid');
+        const buttons = [...(grid?.querySelectorAll('[data-chat-emote]') || [])];
+        if (event.key === 'ArrowDown' && event.target.id === 'communityChatEmoteSearch') {
+          if (buttons.length) { event.preventDefault(); buttons[0].focus(); }
+          return;
+        }
+        const index = buttons.indexOf(event.target.closest('[data-chat-emote]'));
+        if (index < 0 || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+        const nextRow = buttons.findIndex(button => button.offsetTop > buttons[0].offsetTop);
+        const columns = nextRow > 0 ? nextRow : buttons.length;
+        const target = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+          : index + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key]);
         event.preventDefault();
-        communityChatEmotePickerOpen = false;
-        renderCommunityChatEmotes();
-        chatEmotePickerToggle?.focus();
+        buttons[Math.max(0, Math.min(buttons.length - 1, target))]?.focus();
       };
       renderCommunityChatEmoteResults();
-      requestAnimationFrame(() => document.getElementById('communityChatEmoteSearch')?.focus());
+      fitCommunityChatEmotePicker();
+      document.getElementById('communityChatEmoteGrid').scrollTop = oldScroll;
+      const restoreFocus = focusId ? document.getElementById(focusId)
+        : focusCode ? [...chatEmotesEl.querySelectorAll('[data-chat-emote]')].find(button => button.dataset.chatEmote === focusCode)
+        : focusProvider ? [...chatEmotesEl.querySelectorAll('[data-chat-emote-provider-filter]')].find(button => button.dataset.chatEmoteProviderFilter === focusProvider) : null;
+      const nextFocus = options.focusSearch ? document.getElementById('communityChatEmoteSearch') : restoreFocus;
+      nextFocus?.focus({ preventScroll: true });
+      if (selection && nextFocus?.setSelectionRange) nextFocus.setSelectionRange(...selection);
     }
 
     async function loadCommunityChatEmotes() {
       if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
+      const accountId = String(currentChatAccountId());
+      const sessionToken = getSessionToken();
+      const version = ++communityChatEmoteLoadVersion;
+      const isCurrent = () => version === communityChatEmoteLoadVersion && accountId === String(currentChatAccountId()) && sessionToken === getSessionToken();
+      communityChatEmotesLoading = true;
+      renderCommunityChatEmotes();
       try {
         const res = await fetch(`${API_BASE}/api/chat/emotes`, {
           headers: getSessionAuthHeaders(),
           cache: 'no-store'
         });
         const data = await res.json().catch(() => ({}));
+        if (!isCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Emotes unavailable');
         communityChatEmotes = mergeCommunityChatEmotes(Array.isArray(data.emotes) ? data.emotes : []);
         communityChatEmoteProviders = Array.isArray(data.emoteProviders?.providers) ? data.emoteProviders.providers : [];
@@ -34326,10 +34694,15 @@
         updateCommunityChatContext();
         if (communityChatEmotePickerOpen && (data.syncError || data.error)) showToast(data.syncError || data.error, 'warning');
       } catch (err) {
+        if (!isCurrent()) return;
         communityChatEmotes = mergeCommunityChatEmotes(communityChatEmotes);
         console.error('Connected emote load failed:', err);
+      } finally {
+        if (isCurrent()) {
+          communityChatEmotesLoading = false;
+          renderCommunityChatEmotes();
+        }
       }
-      renderCommunityChatEmotes();
     }
 
     function renderCommunityChatDmContacts() {
@@ -34368,6 +34741,7 @@
         return renderCommunityChatDmContacts();
       }
       communityChatDmContactsLoading = true;
+      const accountId = String(currentChatAccountId());
       renderCommunityChatDmContacts();
       try {
         const res = await fetch(`${API_BASE}/api/chat/dm-contacts`, {
@@ -34375,66 +34749,85 @@
           cache: 'no-store'
         });
         const data = await res.json().catch(() => ({}));
+        if (accountId !== String(currentChatAccountId())) return;
         if (!res.ok) throw new Error(data.error || 'DM contacts unavailable');
         communityChatDmContacts = Array.isArray(data.contacts) ? data.contacts : [];
       } catch (err) {
+        if (accountId !== String(currentChatAccountId())) return;
         console.error('DM contact load failed:', err);
         communityChatDmContacts = [];
       } finally {
-        communityChatDmContactsLoading = false;
-        renderCommunityChatDmContacts();
+        if (accountId === String(currentChatAccountId())) {
+          communityChatDmContactsLoading = false;
+          renderCommunityChatDmContacts();
+        }
       }
     }
 
     async function switchCommunityChatChannel(channel, options = {}) {
       let normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) ? String(channel).toLowerCase() : 'general';
       if (normalized === 'nsfw' && !(typeof canViewAdultContent === 'function' && canViewAdultContent())) normalized = 'general';
+      const previousThread = currentCommunityChatThreadKey();
+      saveCommunityChatDraft();
+      communityChatDmResolveVersion += 1;
       communityChatChannel = normalized;
-      if (normalized !== 'dm' && !options.keepDm) {
-        communityChatRecipientSteamId = '';
-        communityChatDmUser = null;
+      if (normalized === 'dm' && options.dmUser) {
+        communityChatDmUser = options.dmUser;
+        communityChatRecipientSteamId = String(options.dmUser.steamId || '');
+        if (chatDmTargetInput) chatDmTargetInput.value = options.dmUser.username || communityChatRecipientSteamId;
       }
+      restoreCommunityChatDraft();
+      applyCommunityChatChannelUI();
+      renderCommunityChatDmContacts();
+      if (previousThread === currentCommunityChatThreadKey() && communityChatLoaded) return;
+      communityChatHistoryRequest?.controller.abort();
+      communityChatHistoryRequest = null;
       communityChatReactionMessageId = null;
+      communityChatUnreadCount = 0;
       communityChatMessages = [];
       communityChatLoaded = false;
       if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Loading chat...</div>';
-      applyCommunityChatChannelUI();
-      if (normalized === 'dm') await loadCommunityChatDmContacts();
+      updateCommunityChatJumpButton();
+      if (normalized === 'dm') loadCommunityChatDmContacts();
       if (normalized === 'dm' && !communityChatRecipientSteamId) {
+        sendCommunityChatSocket({ type: 'chat_leave' });
         if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Open a DM to start.</div>';
         return;
       }
-      if (communityChatSocket?.readyState === WebSocket.OPEN) {
+      if (communityChatSocket?.readyState === WebSocket.OPEN && (!getSessionToken() || communityChatSocket.omertaChatAuthenticated)) {
         sendCommunityChatSocket({ type: 'chat_join', ...currentCommunityChatThreadPayload() });
-      } else {
-        await loadCommunityChatHistory();
       }
+      await loadCommunityChatHistory();
     }
 
     async function openCommunityChatDm(target) {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to use DMs.', 'warning');
       const query = String(target || chatDmTargetInput?.value || '').trim();
       if (!query) return showToast('Choose a user first.', 'warning');
+      const requestVersion = ++communityChatDmResolveVersion;
+      const accountId = String(currentChatAccountId());
       try {
         const res = await fetch(`${API_BASE}/api/chat/resolve-user?q=${encodeURIComponent(query)}`, {
           headers: getSessionAuthHeaders(),
           cache: 'no-store'
         });
         const data = await res.json().catch(() => ({}));
+        if (requestVersion !== communityChatDmResolveVersion || accountId !== String(currentChatAccountId())) return;
         if (!res.ok) throw new Error(data.error || 'User not found');
-        communityChatDmUser = data.user || null;
-        communityChatRecipientSteamId = communityChatDmUser?.steamId || '';
-        if (chatDmTargetInput) chatDmTargetInput.value = communityChatDmUser?.username || communityChatRecipientSteamId;
-        const rememberRes = await fetch(`${API_BASE}/api/chat/dm-threads`, {
+        if (!data.user?.steamId) throw new Error('User not found');
+        const opening = switchCommunityChatChannel('dm', { dmUser: data.user });
+        const threadKey = currentCommunityChatThreadKey();
+        fetch(`${API_BASE}/api/chat/dm-threads`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ contactAccountId: communityChatRecipientSteamId })
-        });
-        const rememberData = await rememberRes.json().catch(() => ({}));
-        if (!rememberRes.ok) console.error('DM thread save failed:', rememberData.error || rememberRes.status);
-        await switchCommunityChatChannel('dm', { keepDm: true });
-        if (chatWrapper?.classList.contains('collapsed')) chatHeader?.click();
+          body: JSON.stringify({ contactAccountId: data.user.steamId })
+        }).then(res => {
+          if (!res.ok) console.error('DM thread save failed:', res.status);
+        }).catch(err => console.error('DM thread save failed:', err));
+        await opening;
+        if (threadKey === currentCommunityChatThreadKey() && chatWrapper?.classList.contains('collapsed')) chatHeader?.click();
       } catch (err) {
+        if (requestVersion !== communityChatDmResolveVersion || accountId !== String(currentChatAccountId())) return;
         showToast(err.message || 'Could not open DM.', 'warning');
       }
     }
@@ -34487,11 +34880,13 @@
     async function sendCommunityChatGif(gifUrl) {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
       if (!gifUrl) return;
-      const payload = { type: 'chat_message', body: '', gifUrl, ...currentCommunityChatThreadPayload() };
-      communityChatGifPickerOpen = false;
-      if (chatGifRow) chatGifRow.hidden = true;
-      renderCommunityChatGifs([]);
-      if (sendCommunityChatSocket(payload)) return;
+      if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return showToast('Open a DM first.', 'warning');
+      const threadKey = currentCommunityChatThreadKey();
+      if (communityChatPendingSends.has(threadKey)) return;
+      const pending = {};
+      communityChatPendingSends.set(threadKey, pending);
+      updateCommunityChatComposerState();
+      const payload = { body: '', gifUrl, ...currentCommunityChatThreadPayload() };
       try {
         const res = await fetch(`${API_BASE}/api/chat/message`, {
           method: 'POST',
@@ -34500,27 +34895,43 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'GIF failed');
-        appendCommunityChatMessage(data.message);
+        if (!data.message?.id) throw new Error('Could not confirm GIF delivery. Check chat before trying again.');
+        if (communityChatPendingSends.get(threadKey) !== pending) return;
+        if (threadKey === currentCommunityChatThreadKey()) {
+          appendCommunityChatMessage(data.message);
+          communityChatGifPickerOpen = false;
+          if (chatGifRow) chatGifRow.hidden = true;
+          renderCommunityChatGifs([]);
+          scrollCommunityChatToBottom();
+        }
       } catch (err) {
-        showToast(err.message || 'GIF failed.', 'warning');
+        if (communityChatPendingSends.get(threadKey) === pending) showToast(err.name === 'TypeError' ? 'Could not confirm GIF delivery. Check chat before trying again.' : err.message || 'GIF failed. Try again when chat is available.', 'warning');
+      } finally {
+        if (communityChatPendingSends.get(threadKey) === pending) communityChatPendingSends.delete(threadKey);
+        updateCommunityChatComposerState();
       }
     }
 
     function applyCommunityChatHeight(value) {
       if (!chatWrapper) return;
+      const viewport = captureCommunityChatViewport();
       const min = 190;
       const max = Math.max(min, Math.min(window.innerHeight - 120, 620));
       const height = Math.max(min, Math.min(max, Number(value) || 320));
       chatWrapper.style.setProperty('--chat-panel-height', `${height}px`);
       localStorage.setItem('omerta_chat_panel_height', String(height));
-      scrollCommunityChatToBottom();
+      restoreCommunityChatViewport(viewport);
       requestAnimationFrame(updateAssistantDockState);
     }
 
     function sendCommunityChatSocket(message) {
       if (!communityChatSocket || communityChatSocket.readyState !== WebSocket.OPEN) return false;
-      communityChatSocket.send(JSON.stringify(message));
-      return true;
+      try {
+        communityChatSocket.send(JSON.stringify(message));
+        return true;
+      } catch (err) {
+        return false;
+      }
     }
 
     function connectCommunityChat() {
@@ -34536,7 +34947,15 @@
         setCommunityChatStatus('Unavailable', 'offline');
         return;
       }
-      communityChatSocket.addEventListener('open', () => {
+      const socket = communityChatSocket;
+      const joinCurrentThread = () => {
+        if (socket !== communityChatSocket) return;
+        if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return;
+        sendCommunityChatSocket({ type: 'chat_join', ...currentCommunityChatThreadPayload() });
+        if (!communityChatHistoryRequest) loadCommunityChatHistory();
+      };
+      socket.addEventListener('open', () => {
+        if (socket !== communityChatSocket) return;
         setCommunityChatStatus('Live', 'live');
         const token = getSessionToken();
         if (token) sendCommunityChatSocket({
@@ -34544,12 +34963,18 @@
           token,
           adultSession: hasCurrentAdultServerProof() ? sessionStorage.getItem(ADULT_SESSION_PROOF_KEY) || '' : ''
         });
-        sendCommunityChatSocket({ type: 'chat_join', ...currentCommunityChatThreadPayload() });
+        else joinCurrentThread();
       });
-      communityChatSocket.addEventListener('message', event => {
+      socket.addEventListener('message', event => {
+        if (socket !== communityChatSocket) return;
         let data;
         try { data = JSON.parse(event.data); } catch (e) { return; }
-        if (data.type === 'chat_history') { renderCommunityChatMessages(data.messages || []); communityChatLoaded = true; }
+        if (data.type === 'auth_success') {
+          socket.omertaChatAuthenticated = true;
+          joinCurrentThread();
+        }
+        // Socket history has no thread identity. Versioned HTTP snapshots own history;
+        // live events carry their channel/recipient and are filtered before rendering.
         if (data.type === 'chat_message') appendCommunityChatMessage(data.message);
         if (data.type === 'chat_message_update') updateCommunityChatMessage(data.message);
         if (data.type === 'chat_message_delete') removeCommunityChatMessage(data.id);
@@ -34557,7 +34982,8 @@
         if (data.type === 'presence_update' && data.presence?.music !== undefined) renderMusicDock(data.presence.music);
         if (data.type === 'chat_error') showToast(data.error || 'Chat error.', 'warning');
       });
-      communityChatSocket.addEventListener('close', () => {
+      socket.addEventListener('close', () => {
+        if (socket !== communityChatSocket) return;
         communityChatSocket = null;
         if (!chatWrapper || chatWrapper.classList.contains('collapsed')) {
           setCommunityChatStatus('Open', 'idle');
@@ -34575,15 +35001,20 @@
 
     async function sendCommunityChatMessage() {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to chat.', 'warning');
-      const body = (chatInputEl?.value || '').trim();
+      if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return showToast('Open a DM first.', 'warning');
+      const draft = chatInputEl?.value || '';
+      const body = draft.trim();
       if (!body) return;
       if (body.length > 300) return showToast('Message is too long.', 'warning');
       if (/\b(?:https?:\/\/|www\.)\S+/i.test(body)) return showToast('External links are moderated and cannot be sent in chat.', 'warning');
-      const payload = { type: 'chat_message', body, ...currentCommunityChatThreadPayload() };
-      if (sendCommunityChatSocket(payload)) {
-        chatInputEl.value = '';
-        return;
-      }
+      const threadKey = currentCommunityChatThreadKey();
+      if (communityChatPendingSends.has(threadKey)) return;
+      const pending = {};
+      const accountId = String(currentChatAccountId());
+      communityChatPendingSends.set(threadKey, pending);
+      saveCommunityChatDraft();
+      updateCommunityChatComposerState();
+      const payload = { body, ...currentCommunityChatThreadPayload() };
       try {
         const res = await fetch(`${API_BASE}/api/chat/message`, {
           method: 'POST',
@@ -34592,10 +35023,22 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Message failed');
-        appendCommunityChatMessage(data.message);
-        chatInputEl.value = '';
+        if (!data.message?.id) throw new Error('Could not confirm delivery. Your draft is saved; check chat before trying again.');
+        if (communityChatPendingSends.get(threadKey) !== pending) return;
+        if (accountId !== String(currentChatAccountId())) return;
+        if (threadKey === currentCommunityChatThreadKey()) {
+          appendCommunityChatMessage(data.message);
+          if (chatInputEl.value === draft) {
+            chatInputEl.value = '';
+            chatInputEl.dispatchEvent(new Event('input'));
+          }
+          scrollCommunityChatToBottom();
+        } else if (communityChatDrafts.get(threadKey) === draft) communityChatDrafts.delete(threadKey);
       } catch (err) {
-        showToast(err.message || 'Message failed.', 'warning');
+        if (communityChatPendingSends.get(threadKey) === pending && accountId === String(currentChatAccountId())) showToast(err.name === 'TypeError' ? 'Could not confirm delivery. Your draft is saved; check chat before trying again.' : err.message || 'Message failed. Your draft is saved.', 'warning');
+      } finally {
+        if (communityChatPendingSends.get(threadKey) === pending) communityChatPendingSends.delete(threadKey);
+        updateCommunityChatComposerState();
       }
     }
 
@@ -34661,8 +35104,45 @@
     }
 
     function refreshCommunityChatControls() {
+      const accountId = String(currentChatAccountId());
+      if (accountId !== communityChatDraftAccount) {
+        communityChatDraftAccount = accountId;
+        communityChatDrafts.clear();
+        communityChatPendingSends.clear();
+        communityChatEmoteLoadVersion += 1;
+        communityChatEmotesLoading = false;
+        communityChatEmotes = [];
+        communityChatEmoteProviders = [];
+        communityChatEmoteLookup.clear();
+        communityChatOwnedEmoteTotal = 0;
+        closeCommunityChatOverlays();
+        communityChatDmContacts = [];
+        communityChatDmContactsLoading = false;
+        communityChatRecipientSteamId = '';
+        communityChatDmUser = null;
+        communityChatDmResolveVersion += 1;
+        communityChatHistoryRequest?.controller.abort();
+        communityChatHistoryRequest = null;
+        communityChatMessages = [];
+        communityChatLoaded = false;
+        communityChatUnreadCount = 0;
+        if (communityChatChannel === 'dm') communityChatChannel = 'general';
+        if (chatInputEl) chatInputEl.value = '';
+        if (chatDmTargetInput) chatDmTargetInput.value = '';
+        if (chatMessagesEl) chatMessagesEl.innerHTML = '<div class="chat-empty">Open chat to sync messages.</div>';
+        const previousSocket = communityChatSocket;
+        communityChatSocket = null;
+        previousSocket?.close();
+        clearTimeout(communityChatReconnectTimer);
+        communityChatReconnectTimer = null;
+        if (chatWrapper && !chatWrapper.classList.contains('collapsed')) {
+          loadCommunityChatHistory();
+          connectCommunityChat();
+        }
+      }
       applyCommunityChatChannelUI();
-      if (chatSendBtn) chatSendBtn.disabled = !currentUser || (communityChatChannel === 'dm' && !communityChatRecipientSteamId);
+      updateCommunityChatComposerState();
+      updateCommunityChatJumpButton();
       renderCommunityChatEmotes();
       renderCommunityChatDmContacts();
       updateCommunityChatContext();
@@ -34822,19 +35302,38 @@
         communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
       }
       communityChatEmotePickerOpen = willOpen;
-      renderCommunityChatEmotes();
+      renderCommunityChatEmotes({ focusSearch: willOpen });
       if (communityChatEmotePickerOpen && !communityChatEmoteProviders.length) await loadCommunityChatEmotes();
     });
+    document.addEventListener('pointerdown', event => {
+      if (!communityChatEmotePickerOpen || chatEmotesEl?.contains(event.target) || chatEmotePickerToggle?.contains(event.target)) return;
+      communityChatEmotePickerOpen = false;
+      renderCommunityChatEmotes();
+    });
+    if (typeof ResizeObserver === 'function') {
+      const emotePickerResize = new ResizeObserver(fitCommunityChatEmotePicker);
+      const panel = document.getElementById('communityChatPanel');
+      const composer = chatEmotesEl?.closest('.chat-composer');
+      if (panel) emotePickerResize.observe(panel);
+      if (composer) emotePickerResize.observe(composer);
+    }
+    window.addEventListener('resize', fitCommunityChatEmotePicker);
     refreshChatEmotesBtn?.addEventListener('click', async () => {
       closeCommunityChatOverlays();
       await loadCommunityChatHistory();
       if (communityChatSocket?.readyState !== WebSocket.OPEN) connectCommunityChat();
     });
     chatInputEl?.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.shiftKey) return;
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229 || event.repeat) return;
       event.preventDefault();
       sendCommunityChatMessage();
     });
+    chatInputEl?.addEventListener('input', () => {
+      saveCommunityChatDraft();
+      updateCommunityChatComposerState();
+    });
+    chatMessagesEl?.addEventListener('scroll', updateCommunityChatJumpButton, { passive: true });
+    document.getElementById('communityChatJumpLatest')?.addEventListener('click', scrollCommunityChatToBottom);
     refreshCommunityChatControls();
 
     let audioEnabled = true;

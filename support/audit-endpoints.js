@@ -1182,7 +1182,7 @@ const purchaseBlock = sourceBlock('async function purchaseArcadeShopItem', "app.
 for (const marker of ['item.storeHidden === true', 'item.spinnerOnly === true', 'item.retired === true', 'inCurrentShop', 'requestedItemQuantity', 'quantity', 'totalPrice']) {
   if (!purchaseBlock.includes(marker)) fail(`Shop purchase validation is missing: ${marker}`);
 }
-for (const marker of ['data-buy-quantity=', 'shop-quantity-input', 'buyMarketItem(itemId, quantity)']) {
+for (const marker of ['data-buy-quantity=', 'shop-quantity-input', 'buyShopCardItem(btn)', 'buyMarketItem(button.dataset.buyItem, quantity)']) {
   if (!index.includes(marker)) fail(`Shop bulk-buy UI is missing: ${marker}`);
 }
 for (const [source, label] of [[server, 'runtime schema'], [startupSql, 'startup SQL']]) {
@@ -1668,9 +1668,9 @@ for (const marker of [
   "item.emote_type || '').toLowerCase() !== 'subscriptions'",
   "state: 'api_unavailable'",
   "['steam', 'kick', 'twitch'].map",
-  'data-emote-provider='
+  'data-chat-emote-provider-filter='
 ]) {
-  const source = marker === "['steam', 'kick', 'twitch'].map" || marker === 'data-emote-provider=' ? index : server;
+  const source = marker === "['steam', 'kick', 'twitch'].map" || marker === 'data-chat-emote-provider-filter=' ? index : server;
   if (!source.includes(marker)) fail(`Provider-owned chat emote contract is missing: ${marker}`);
 }
 for (const marker of [
@@ -1687,8 +1687,10 @@ for (const marker of [
   'id="communityChatDmContacts"',
   'function loadCommunityChatDmContacts',
   'data-chat-dm-contact=',
-  'chat-emote-provider-title',
-  'CHAT_EMOTE_PICKER_LIMIT = 2500'
+  'chat-emote-provider-tab',
+  'CHAT_EMOTE_RENDER_BATCH = 240',
+  'function filterCommunityChatEmotes(',
+  'function chatEmoteInsertion('
 ]) {
   if (!index.includes(marker)) fail(`DM contact or provider-emote browser UI is missing: ${marker}`);
 }
