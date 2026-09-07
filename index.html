@@ -6600,11 +6600,103 @@
       gap: 12px;
     }
 
+    .shop-toolbar {
+      background: #100E0D;
+      border: 1px solid #5A0000;
+      border-radius: 10px;
+      display: grid;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 12px;
+    }
+
+    .shop-toolbar-head {
+      align-items: center;
+      display: flex;
+      gap: 14px;
+      justify-content: space-between;
+    }
+
+    .shop-toolbar-title {
+      color: #F4EFEA;
+      display: block;
+      font-size: 16px;
+      font-weight: 850;
+      letter-spacing: 0.01em;
+    }
+
+    .shop-toolbar-copy {
+      color: #AFA19A;
+      display: block;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 3px;
+    }
+
+    .shop-toolbar-stats {
+      display: grid;
+      flex: 0 0 auto;
+      gap: 6px;
+      grid-template-columns: repeat(2, minmax(100px, 1fr));
+    }
+
+    .shop-toolbar-stat {
+      background: #1C1513;
+      border: 1px solid #4A2A24;
+      border-radius: 8px;
+      min-width: 0;
+      padding: 7px 9px;
+    }
+
+    .shop-toolbar-stat span {
+      color: #9D8D86;
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .shop-toolbar-stat strong {
+      color: #FFD39A;
+      display: block;
+      font-size: 13px;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shop-filter-bar {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: minmax(190px, 1.4fr) repeat(3, minmax(125px, 0.72fr)) auto;
+    }
+
+    .shop-filter-bar :is(.setting-input, .filter-select, .omerta-btn) {
+      box-sizing: border-box;
+      height: 34px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .shop-filter-meta {
+      align-items: center;
+      color: #9F918A;
+      display: flex;
+      font-size: 11px;
+      justify-content: space-between;
+      min-height: 16px;
+    }
+
     .shop-section {
       border: 1px solid #5A0000;
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
       background: #070707;
+    }
+
+    .shop-section[hidden] {
+      display: none;
     }
 
     .shop-section-head {
@@ -6623,47 +6715,193 @@
       font-weight: 800;
     }
 
+    .shop-section-title-line {
+      align-items: center;
+      display: flex;
+      gap: 7px;
+    }
+
+    .shop-section-count {
+      background: #241411;
+      border: 1px solid #643029;
+      border-radius: 999px;
+      color: #EBA499;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+    }
+
     .shop-section-status {
       color: #E6A599;
-      font-size: 11px;
+      font-size: 12px;
+      line-height: 1.4;
       text-align: right;
     }
 
     .shop-card-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
       gap: 10px;
       padding: 10px;
     }
 
+    .shop-card-grid.shop-coupon-body {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .shop-coupon-body > :is(.setting-input, .omerta-btn) {
+      box-sizing: border-box;
+      height: 34px;
+    }
+
     .shop-card {
-      min-height: 196px;
+      box-sizing: border-box;
+      min-height: 238px;
       display: grid;
-      grid-template-rows: auto 1fr auto;
-      gap: 8px;
-      align-items: center;
-      justify-items: center;
+      grid-template-rows: 46px minmax(86px, 1fr) auto;
+      gap: 9px;
+      align-items: stretch;
       text-align: center;
       background: linear-gradient(180deg, #180B0D, #100E0D);
       border: 1px solid #5A0000;
-      border-radius: 8px;
-      padding: 10px;
+      border-radius: 9px;
+      padding: 11px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
     }
 
     .shop-card:hover {
       border-color: #C00000;
       background: linear-gradient(180deg, #22090C, #0B0000);
+      transform: translateY(-1px);
+    }
+
+    .shop-card:focus-visible {
+      border-color: #E14A37;
+      box-shadow: 0 0 0 2px rgba(225, 74, 55, 0.25);
+      outline: none;
+    }
+
+    .shop-card[hidden] {
+      display: none;
     }
 
     .shop-card .ball-preview {
       margin: 0 auto;
-      transform: scale(1.12);
+      transform: scale(1.08);
+    }
+
+    .shop-card-visual {
+      align-items: center;
+      display: flex;
+      justify-content: center;
+      min-height: 46px;
+    }
+
+    .shop-card-copy {
+      align-content: start;
+      display: grid;
+      gap: 5px;
+      justify-items: center;
+      min-width: 0;
+    }
+
+    .shop-card-tags {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+      min-height: 20px;
+    }
+
+    .shop-card .item-name-small {
+      color: #F5ECE7;
+      display: -webkit-box;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.28;
+      min-height: 33px;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .shop-owned-badge {
+      background: #142218;
+      border: 1px solid #285F35;
+      border-radius: 999px;
+      color: #83D396;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 4px 7px;
     }
 
     .shop-card-meta {
-      color: #888;
+      color: #A4958E;
+      display: -webkit-box;
+      font-size: 11px;
+      line-height: 1.38;
+      min-height: 31px;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .shop-card-purchase {
+      align-self: end;
+      border-top: 1px solid #37231F;
+      display: grid;
+      gap: 7px;
+      padding-top: 8px;
+      width: 100%;
+    }
+
+    .shop-price-row {
+      align-items: baseline;
+      display: flex;
+      gap: 6px;
+      justify-content: space-between;
+      min-height: 16px;
+    }
+
+    .shop-price-label,
+    .shop-unit-price {
+      color: #8E8079;
       font-size: 10px;
-      line-height: 1.35;
+    }
+
+    .shop-price-total {
+      color: #FFD39A;
+      font-size: 13px;
+      font-weight: 850;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .shop-unit-price {
+      display: none;
+    }
+
+    .shop-unit-price.is-visible {
+      display: inline;
+    }
+
+    .shop-no-results {
+      background: #100E0D;
+      border: 1px dashed #663028;
+      border-radius: 10px;
+      color: #B9A7A0;
+      font-size: 12px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .shop-no-results[hidden] {
+      display: none;
     }
 
     .auction-board {
@@ -8930,6 +9168,8 @@
     .directory-widget[data-theme="light"] .server-item,
     .directory-widget[data-theme="light"] .server-address,
     .directory-widget[data-theme="light"] .market-listing,
+    .directory-widget[data-theme="light"] .shop-toolbar,
+    .directory-widget[data-theme="light"] .shop-toolbar-stat,
     .directory-widget[data-theme="light"] .shop-section,
     .directory-widget[data-theme="light"] .shop-card,
     .directory-widget[data-theme="light"] .auction-panel,
@@ -8940,6 +9180,36 @@
     .directory-widget[data-theme="light"] .spin-result {
       background: #F6FFF6;
       border-color: #A5D6A7;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .shop-toolbar-title,
+    .directory-widget[data-theme="light"] .shop-card .item-name-small {
+      color: #173B20;
+    }
+
+    .directory-widget[data-theme="light"] .shop-toolbar-copy,
+    .directory-widget[data-theme="light"] .shop-filter-meta,
+    .directory-widget[data-theme="light"] .shop-card-meta,
+    .directory-widget[data-theme="light"] .shop-price-label,
+    .directory-widget[data-theme="light"] .shop-unit-price {
+      color: #54715A;
+    }
+
+    .directory-widget[data-theme="light"] .shop-card-purchase {
+      border-color: #CFE0D0;
+    }
+
+    .directory-widget[data-theme="light"] .shop-quantity-step,
+    .directory-widget[data-theme="light"] .shop-quantity-input {
+      background: #FFF;
+      border-color: #74A87B;
+      color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .shop-buy-button.omerta-btn:not(:disabled) {
+      background: #E5F3E5;
+      border-color: #2E7D32;
       color: #1B5E20;
     }
 
@@ -11311,17 +11581,170 @@
 
     .shop-buy-controls {
       display: grid;
-      grid-template-columns: minmax(48px, 66px) minmax(84px, 1fr);
-      gap: 5px;
+      grid-template-columns: minmax(70px, 0.76fr) minmax(87px, 1.24fr);
+      gap: 6px;
       align-items: center;
-      margin-top: 5px;
+      margin-top: 0;
+      width: 100%;
+    }
+
+    /* Shop cards also use the inventory inspector. Keep inventory-card's
+       generic spacing rules from flattening the dedicated shop layout. */
+    .shop-card.inventory-card {
+      align-items: stretch;
+      display: grid;
+      grid-template-rows: 46px minmax(86px, 1fr) auto;
+      min-height: 238px;
+      overflow: visible;
+      padding: 11px;
+      text-align: center;
+    }
+
+    .shop-quantity-control {
+      align-items: stretch;
+      display: grid;
+      grid-template-columns: 24px minmax(22px, 1fr) 24px;
+      height: 32px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .shop-quantity-step {
+      align-items: center;
+      background: #171311;
+      border: 1px solid #612118;
+      color: #E59A8E;
+      cursor: pointer;
+      display: inline-flex;
+      font: 800 15px/1 inherit;
+      justify-content: center;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .shop-quantity-step:first-child {
+      border-radius: 7px 0 0 7px;
+    }
+
+    .shop-quantity-step:last-child {
+      border-radius: 0 7px 7px 0;
+    }
+
+    .shop-quantity-step:hover,
+    .shop-quantity-step:focus-visible {
+      background: #341311;
+      border-color: #C9402E;
+      color: #FFF;
+      outline: none;
     }
 
     .shop-quantity-input {
+      appearance: textfield;
+      background: #0B0908;
+      border: 1px solid #612118;
+      border-left: 0;
+      border-radius: 0;
+      border-right: 0;
+      box-sizing: border-box;
+      color: #F4EFEA;
+      font-size: 12px;
+      font-weight: 800;
+      height: 32px;
       min-width: 0;
+      padding: 0 2px;
       width: 100%;
-      height: 28px;
       text-align: center;
+    }
+
+    .shop-quantity-input::-webkit-inner-spin-button,
+    .shop-quantity-input::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
+    .shop-buy-button.omerta-btn {
+      border-radius: 7px;
+      box-sizing: border-box;
+      font-size: 12px;
+      height: 32px;
+      overflow: hidden;
+      padding: 0 8px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      width: 100%;
+    }
+
+    .shop-buy-button.omerta-btn:not(:disabled) {
+      background: #34100D;
+      border-color: #A52C20;
+      color: #F7C1B8;
+    }
+
+    .shop-buy-button.omerta-btn:not(:disabled):hover,
+    .shop-buy-button.omerta-btn:not(:disabled):focus-visible {
+      background: #761E16;
+      border-color: #E04B38;
+      color: #FFF;
+    }
+
+    @media (max-width: 900px) {
+      .shop-filter-bar {
+        grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(120px, 0.68fr));
+      }
+
+      .shop-filter-bar #shopSort,
+      .shop-filter-bar #clearShopFilters {
+        grid-column: auto;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .shop-toolbar-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .shop-toolbar-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .shop-filter-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .shop-filter-bar #shopSearch {
+        grid-column: 1 / -1;
+      }
+
+      .shop-card-grid {
+        grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+      }
+
+      .shop-card.inventory-card {
+        min-height: 232px;
+      }
+
+      .shop-buy-controls {
+        grid-template-columns: 1fr;
+      }
+
+      .shop-card-grid.shop-coupon-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 390px) {
+      .shop-filter-bar {
+        grid-template-columns: 1fr;
+      }
+
+      .shop-filter-bar #shopSearch {
+        grid-column: auto;
+      }
+
+      .shop-card-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .economy-desk,
@@ -24206,7 +24629,7 @@
       { id: 'smokeTrail', name: 'Smoke Trail', type: 'trail', price: 110, trail: 'smoke', color: '#888888', symbol: '', rarity: 'Common' },
       { id: 'rainbowTrail', name: 'Rainbow Pride Trail', type: 'trail', price: 220, trail: 'rainbow', color: '#FF69B4', symbol: '', rarity: 'Epic' },
       { id: 'transTrail', name: 'Trans Pride Trail', type: 'trail', price: 220, trail: 'trans', color: '#5BCEFA', symbol: '', rarity: 'Epic' },
-      { id: 'nonbinaryTrail', name: 'Non-binary Pride Trail', type: 'trail', price: 220, trail: 'nonbinary', color: '#FCF434', symbol: '', rarity: 'Epic' },
+      { id: 'nonbinaryTrail', name: 'Non-Binary Pride Trail', type: 'trail', price: 220, trail: 'nonbinary', color: '#FCF434', symbol: '', rarity: 'Epic' },
       { id: 'lesbianTrail', name: 'Lesbian Pride Trail', type: 'trail', price: 220, trail: 'lesbian', color: '#D52D00', symbol: '', rarity: 'Epic' },
       { id: 'biTrail', name: 'Bisexual Pride Trail', type: 'trail', price: 220, trail: 'bi', color: '#D60270', symbol: '', rarity: 'Epic' },
       { id: 'panTrail', name: 'Pansexual Pride Trail', type: 'trail', price: 220, trail: 'pan', color: '#FF218C', symbol: '', rarity: 'Epic' },
@@ -24283,7 +24706,7 @@
       { id: 'stPatricksScratcher', name: "St. Patrick's Scratcher", type: 'scratcher', price: 45, color: '#16A34A', symbol: '\u{1F340}', rarity: 'Rare', eventShopOnly: 'st_patricks' },
       { id: 'easterScratcher', name: 'Easter Scratcher', type: 'scratcher', price: 45, color: '#F9A8D4', symbol: '\u{1F95A}', rarity: 'Rare', eventShopOnly: 'easter' },
       { id: 'christmasScratcher', name: 'Christmas Scratcher', type: 'scratcher', price: 75, color: '#DC2626', symbol: '\u{1F384}', rarity: 'Epic', eventShopOnly: 'christmas' },
-      { id: 'newYearsScratcher', name: 'New Years Scratcher', type: 'scratcher', price: 75, color: '#FACC15', symbol: '\u{1F386}', rarity: 'Epic', eventShopOnly: 'new_years' },
+      { id: 'newYearsScratcher', name: "New Year's Scratcher", type: 'scratcher', price: 75, color: '#FACC15', symbol: '\u{1F386}', rarity: 'Epic', eventShopOnly: 'new_years' },
       { id: 'birthdayScratcher', name: 'Birthday Scratcher', type: 'scratcher', price: 60, color: '#FB7185', symbol: '\u{1F382}', rarity: 'Rare', eventShopOnly: 'birthday' },
       { id: 'valentinesScratcher', name: "Valentine's Scratcher", type: 'scratcher', price: 45, color: '#F43F5E', symbol: '\u{1F48C}', rarity: 'Rare', eventShopOnly: 'valentines' },
       { id: 'halloweenScratcher', name: 'Halloween Scratcher', type: 'scratcher', price: 75, color: '#F97316', symbol: '\u{1F383}', rarity: 'Epic', eventShopOnly: 'halloween' },
@@ -26066,7 +26489,7 @@
               <div class="item-meta">${activeListings.length ? `Market: ${communityPrice} listed${discount ? ` - ${discount}% off` : ''}` : 'No active market listings'}</div>
             </div>
             <div class="market-price">🪙 ${item.price}</div>
-            <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${ownsItem(item.id) ? 'Buy Another' : 'Buy'}</button>
+            <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${ownsItem(item.id) ? 'Buy Again' : 'Buy'}</button>
           </div>`;
         }).join('')
         : '<div class="item-card"><div class="item-name-small">No items in this rotation.</div><div class="item-meta">Refresh the shop or check the next window.</div></div>';
@@ -26153,7 +26576,7 @@
         const owned = getLocalInventory().find(entry => entry.id === selected.id)?.qty || 0;
         detail.innerHTML = `<div class="market-hero"><div>${renderBallPreview(selected)}</div><div><div style="color:#F4EFEA;font-size:16px;font-weight:700;">${escapeHtml(selected.name)}</div><div style="margin:4px 0;">${rarityBadge(selected)}</div><div class="item-meta">${escapeHtml(marketItemRole(selected))} · Owned: ${owned}</div><div class="item-meta">${selected.locked ? 'Default item · not marketable · not tradable' : selected.spinnerOnly ? 'Rare drop item · browse pricing only' : 'Buy from the weekly store when listed'}</div></div></div>`;
       }
-      grid.innerHTML = `<div class="market-list">${shop.map(item => `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div style="margin-top:4px;">${rarityBadge(item)}</div></div><div class="market-price">🪙 ${item.price}</div><button type="button" class="omerta-btn" data-buy-item="${item.id}">${ownsItem(item.id) ? 'Buy Another' : 'Buy'}</button></div>`).join('')}</div>`;
+      grid.innerHTML = `<div class="market-list">${shop.map(item => `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div style="margin-top:4px;">${rarityBadge(item)}</div></div><div class="market-price">🪙 ${item.price}</div><button type="button" class="omerta-btn" data-buy-item="${item.id}">${ownsItem(item.id) ? 'Buy Again' : 'Buy'}</button></div>`).join('')}</div>`;
       const list = grid.querySelector('.market-list');
       if (list) {
         list.insertAdjacentHTML('afterbegin', `<div class="market-hero"><div><div class="item-name-small">${rotation.mode === 'nightly' ? 'Nightly Shop' : 'Daily Shop'}</div><div class="item-meta">Refreshes at ${rotation.mode === 'nightly' ? '8 AM' : '8 PM'} Regina time - ${formatCountdown(rotation.featuredEnd)}</div><div class="item-meta">Weekly refresh: Sunday 8 AM - ${formatCountdown(rotation.weeklyEnd)}</div></div><div class="market-price">${rotation.mode === 'nightly' ? 'Night override active' : 'Daily active'}</div></div>`);
@@ -26174,21 +26597,220 @@
       grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => buyMarketItem(btn.getAttribute('data-buy-item'))));
     }
 
+    const shopFilterState = {
+      query: '',
+      category: 'all',
+      ownership: 'all',
+      sort: 'rotation'
+    };
+
+    function shopItemCategory(item = {}) {
+      if (isUtilityShopItem(item)) return 'utility';
+      if (item.type === 'trail') return 'trails';
+      if (['cue', 'cue_ball', 'felt'].includes(item.type)) return 'pool-gear';
+      if (item.type === 'ball') return 'balls';
+      return 'other';
+    }
+
+    function shopToolbarHtml(snapshot = {}) {
+      const liveItems = [
+        ...(snapshot.showDaily ? snapshot.dailyItems || [] : []),
+        ...(snapshot.showNightly ? snapshot.nightlyItems || [] : []),
+        ...(snapshot.weeklyItems || []),
+        ...(snapshot.utilityItems || [])
+      ];
+      const uniqueItems = [...new Map(liveItems.map(item => [item.id, item])).values()];
+      const ownedItems = uniqueItems.filter(item => ownsItem(item.id)).length;
+      const wallet = currentUser
+        ? `${accountBalanceSnapshot().toLocaleString(undefined, { maximumFractionDigits: 3 })} CC`
+        : 'Sign In';
+      const selected = (value, expected) => value === expected ? 'selected' : '';
+      return `<section class="shop-toolbar" aria-labelledby="shopToolbarTitle">
+        <div class="shop-toolbar-head">
+          <div>
+            <strong class="shop-toolbar-title" id="shopToolbarTitle">CrabCoin Shop</strong>
+            <span class="shop-toolbar-copy">Browse live rotations, compare prices, and choose an exact quantity before buying.</span>
+          </div>
+          <div class="shop-toolbar-stats" aria-label="Shop summary">
+            <div class="shop-toolbar-stat"><span>Wallet</span><strong>${escapeHtml(wallet)}</strong></div>
+            <div class="shop-toolbar-stat"><span>Owned Here</span><strong>${ownedItems.toLocaleString()} / ${uniqueItems.length.toLocaleString()}</strong></div>
+          </div>
+        </div>
+        <div class="shop-filter-bar" role="search" aria-label="Filter Shop items">
+          <input class="setting-input" id="shopSearch" type="search" value="${escapeHtml(shopFilterState.query)}" placeholder="Search items or rarity" autocomplete="off">
+          <select class="filter-select" id="shopCategory" aria-label="Item category">
+            <option value="all" ${selected(shopFilterState.category, 'all')}>All Categories</option>
+            <option value="balls" ${selected(shopFilterState.category, 'balls')}>Balls</option>
+            <option value="trails" ${selected(shopFilterState.category, 'trails')}>Trails</option>
+            <option value="pool-gear" ${selected(shopFilterState.category, 'pool-gear')}>Pool Gear</option>
+            <option value="utility" ${selected(shopFilterState.category, 'utility')}>Utility</option>
+          </select>
+          <select class="filter-select" id="shopOwnership" aria-label="Ownership and affordability">
+            <option value="all" ${selected(shopFilterState.ownership, 'all')}>All Items</option>
+            <option value="affordable" ${selected(shopFilterState.ownership, 'affordable')} ${currentUser ? '' : 'disabled'}>Affordable</option>
+            <option value="unowned" ${selected(shopFilterState.ownership, 'unowned')}>Not Owned</option>
+            <option value="owned" ${selected(shopFilterState.ownership, 'owned')}>Already Owned</option>
+          </select>
+          <select class="filter-select" id="shopSort" aria-label="Sort Shop items">
+            <option value="rotation" ${selected(shopFilterState.sort, 'rotation')}>Rotation Order</option>
+            <option value="price-low" ${selected(shopFilterState.sort, 'price-low')}>Price: Low to High</option>
+            <option value="price-high" ${selected(shopFilterState.sort, 'price-high')}>Price: High to Low</option>
+            <option value="name" ${selected(shopFilterState.sort, 'name')}>Name: A to Z</option>
+          </select>
+          <button type="button" class="omerta-btn" id="clearShopFilters">Clear</button>
+        </div>
+        <div class="shop-filter-meta"><span id="shopFilterResult" aria-live="polite">${uniqueItems.length.toLocaleString()} items</span><span>Click a card for details</span></div>
+      </section>`;
+    }
+
+    function updateShopCardPurchase(card, options = {}) {
+      if (!card) return;
+      const input = card.querySelector('[data-buy-quantity]');
+      const button = card.querySelector('[data-buy-item]');
+      const total = card.querySelector('[data-shop-total]');
+      const unit = card.querySelector('[data-shop-unit]');
+      if (!input || !button || !total) return;
+      const quantity = Math.max(1, Math.min(100, Math.floor(Number(input.value) || 1)));
+      if (options.normalize === true) input.value = String(quantity);
+      const price = Math.max(0, Number(card.dataset.shopPrice) || 0);
+      const totalPrice = price * quantity;
+      total.textContent = `${totalPrice.toLocaleString()} CC`;
+      if (unit) {
+        unit.textContent = `${price.toLocaleString()} each`;
+        unit.classList.toggle('is-visible', quantity > 1);
+      }
+      const rotationLocked = card.dataset.shopLocked === 'true';
+      const insufficient = !!currentUser && !hasSpendableBalance(totalPrice);
+      button.disabled = rotationLocked || insufficient;
+      button.setAttribute('aria-disabled', String(button.disabled));
+      const baseText = button.dataset.shopBuyText || 'Buy';
+      button.textContent = !currentUser ? 'Sign In to Buy' : quantity > 1 ? `Buy ×${quantity}` : baseText;
+      if (rotationLocked) {
+        button.title = button.dataset.shopLockedTitle || 'This item is not purchasable right now.';
+      } else if (insufficient) {
+        const needed = Math.max(0, totalPrice + ECONOMY_MIN_AMOUNT - accountBalanceSnapshot());
+        button.title = `You need ${needed.toLocaleString(undefined, { maximumFractionDigits: 3 })} more CC.`;
+      } else {
+        button.removeAttribute('title');
+      }
+    }
+
+    function applyShopFilters() {
+      const root = document.getElementById('marketGrid');
+      if (!root) return;
+      const query = shopFilterState.query.trim().toLowerCase();
+      const cards = [...root.querySelectorAll('.shop-card[data-market-item]')];
+      let visibleCount = 0;
+      cards.forEach(card => {
+        const matchesQuery = !query || String(card.dataset.shopSearch || '').includes(query);
+        const matchesCategory = shopFilterState.category === 'all' || card.dataset.shopCategory === shopFilterState.category;
+        const matchesOwnership = shopFilterState.ownership === 'all'
+          || (shopFilterState.ownership === 'owned' && card.dataset.shopOwned === 'true')
+          || (shopFilterState.ownership === 'unowned' && card.dataset.shopOwned !== 'true')
+          || (shopFilterState.ownership === 'affordable' && card.dataset.shopAffordable === 'true');
+        card.hidden = !(matchesQuery && matchesCategory && matchesOwnership);
+        if (!card.hidden) visibleCount += 1;
+      });
+
+      root.querySelectorAll('.shop-section[data-shop-items-section]').forEach(section => {
+        const sectionCards = [...section.querySelectorAll('.shop-card[data-market-item]')];
+        const shown = sectionCards.filter(card => !card.hidden).length;
+        const count = section.querySelector('[data-shop-section-count]');
+        if (count) count.textContent = shown === sectionCards.length ? String(sectionCards.length) : `${shown} / ${sectionCards.length}`;
+        section.hidden = sectionCards.length > 0 && shown === 0;
+        const grid = section.querySelector('.shop-card-grid');
+        if (!grid) return;
+        sectionCards.sort((a, b) => {
+          if (shopFilterState.sort === 'price-low') return Number(a.dataset.shopPrice) - Number(b.dataset.shopPrice) || a.dataset.shopName.localeCompare(b.dataset.shopName);
+          if (shopFilterState.sort === 'price-high') return Number(b.dataset.shopPrice) - Number(a.dataset.shopPrice) || a.dataset.shopName.localeCompare(b.dataset.shopName);
+          if (shopFilterState.sort === 'name') return a.dataset.shopName.localeCompare(b.dataset.shopName);
+          return Number(a.dataset.shopOrder) - Number(b.dataset.shopOrder);
+        }).forEach(card => grid.appendChild(card));
+      });
+
+      const result = document.getElementById('shopFilterResult');
+      if (result) result.textContent = visibleCount === cards.length
+        ? `${cards.length.toLocaleString()} items across live rotations`
+        : `Showing ${visibleCount.toLocaleString()} of ${cards.length.toLocaleString()} items`;
+      const empty = document.getElementById('shopNoResults');
+      if (empty) empty.hidden = visibleCount > 0;
+      const clear = document.getElementById('clearShopFilters');
+      if (clear) clear.disabled = !query && shopFilterState.category === 'all' && shopFilterState.ownership === 'all' && shopFilterState.sort === 'rotation';
+    }
+
+    function bindShopControls() {
+      const root = document.getElementById('marketGrid');
+      if (!root) return;
+      const search = document.getElementById('shopSearch');
+      const category = document.getElementById('shopCategory');
+      const ownership = document.getElementById('shopOwnership');
+      const sort = document.getElementById('shopSort');
+      search?.addEventListener('input', () => {
+        shopFilterState.query = search.value;
+        applyShopFilters();
+      });
+      category?.addEventListener('change', () => {
+        shopFilterState.category = category.value;
+        applyShopFilters();
+      });
+      ownership?.addEventListener('change', () => {
+        shopFilterState.ownership = ownership.value;
+        applyShopFilters();
+      });
+      sort?.addEventListener('change', () => {
+        shopFilterState.sort = sort.value;
+        applyShopFilters();
+      });
+      document.getElementById('clearShopFilters')?.addEventListener('click', () => {
+        shopFilterState.query = '';
+        shopFilterState.category = 'all';
+        shopFilterState.ownership = 'all';
+        shopFilterState.sort = 'rotation';
+        if (search) search.value = '';
+        if (category) category.value = 'all';
+        if (ownership) ownership.value = 'all';
+        if (sort) sort.value = 'rotation';
+        applyShopFilters();
+        search?.focus();
+      });
+      root.querySelectorAll('[data-shop-quantity-step]').forEach(button => button.addEventListener('click', event => {
+        event.stopPropagation();
+        const card = button.closest('.shop-card');
+        const input = card?.querySelector('[data-buy-quantity]');
+        if (!input) return;
+        input.value = String(Math.max(1, Math.min(100, Math.floor(Number(input.value) || 1) + Number(button.dataset.shopQuantityStep || 0))));
+        updateShopCardPurchase(card, { normalize: true });
+      }));
+      root.querySelectorAll('[data-buy-quantity]').forEach(input => {
+        input.addEventListener('input', () => updateShopCardPurchase(input.closest('.shop-card')));
+        input.addEventListener('change', () => updateShopCardPurchase(input.closest('.shop-card'), { normalize: true }));
+      });
+      root.querySelectorAll('.shop-card[data-market-item]').forEach(card => {
+        updateShopCardPurchase(card, { normalize: true });
+        card.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' || event.target.closest('button, input, select, a')) return;
+          event.preventDefault();
+          openItemTradingPanel(card.getAttribute('data-market-item'), { switchToWiki: true });
+        });
+      });
+      applyShopFilters();
+    }
+
     function shopCardHtml(item, options = {}) {
       const activeListings = (getAuctionState().listings || []).filter(listing => listing.itemId === item.id && Number(listing.price) > 0);
       const communityPrice = activeListings.length ? Math.min(...activeListings.map(listing => Number(listing.price))) : 0;
       const discount = activeListings.length && communityPrice > 0 && item.price > 0 ? Math.max(0, Math.round((1 - item.price / communityPrice) * 100)) : 0;
-      const disabled = options.disabled ? 'disabled aria-disabled="true"' : '';
-      const buyTitle = options.disabled ? `title="${escapeHtml(options.disabledTitle || 'This item is not purchasable right now')}"` : '';
-      const buyText = !currentUser ? 'Sign In to Buy'
-        : item.type === 'lottery_ticket' ? 'Buy Ticket'
+      const owned = ownedQuantity(item.id);
+      const affordable = !!currentUser && hasSpendableBalance(Number(item.price) || 0);
+      const disabled = options.disabled || (currentUser && !affordable) ? 'disabled aria-disabled="true"' : '';
+      const buyText = item.type === 'lottery_ticket' ? 'Buy Ticket'
         : item.type === 'scratcher' ? 'Buy Scratcher'
-        : ownsItem(item.id) ? 'Buy Another' : 'Buy';
+        : owned > 0 ? 'Buy Again' : 'Buy';
       const marketMeta = isUtilityShopItem(item)
         ? item.type === 'lottery_ticket' ? 'Adds one lottery entry'
-          : item.type === 'scratcher' ? `${item.scratcherTier ? `${item.scratcherTier[0].toUpperCase()}${item.scratcherTier.slice(1)} tier · ` : ''}Economy rewards only · stacks in Inventory`
-          : 'Consumable item goes to Inventory'
-        : activeListings.length ? `Market: ${communityPrice} listed${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings';
+          : item.type === 'scratcher' ? `${item.scratcherTier ? `${item.scratcherTier[0].toUpperCase()}${item.scratcherTier.slice(1)} Tier · ` : ''}Economy rewards · stacks in Inventory`
+          : 'Consumable · delivered to Inventory'
+        : activeListings.length ? `Market floor: ${communityPrice.toLocaleString()} CC${discount ? `<br>${discount}% below market` : ''}` : 'No active market listings';
       const previewState = {
         instanceId: `shop-preview-${item.id}`,
         quality: 'standard',
@@ -26206,18 +26828,23 @@
       };
       const previewCondition = isUtilityShopItem(item) ? 'Consumable' : 'Factory New';
       const previewPattern = paintPatternLabel(item, previewState);
-      return `<div class="shop-card inventory-card" data-market-item="${escapeHtml(item.id)}" tabindex="0">
-        <div>${renderBallPreview(item)}</div>
-        <div>
+      const searchText = `${item.name} ${item.rarity} ${marketItemRole(item)} ${shopItemCategory(item)}`.toLowerCase();
+      return `<div class="shop-card inventory-card" data-market-item="${escapeHtml(item.id)}" data-shop-name="${escapeHtml(item.name.toLowerCase())}" data-shop-search="${escapeHtml(searchText)}" data-shop-category="${escapeHtml(shopItemCategory(item))}" data-shop-price="${Number(item.price) || 0}" data-shop-owned="${owned > 0}" data-shop-affordable="${affordable}" data-shop-order="${Math.max(0, Number(options.rotationIndex) || 0)}" data-shop-locked="${options.disabled === true}" tabindex="0">
+        <div class="shop-card-visual">${renderBallPreview(item)}</div>
+        <div class="shop-card-copy">
           <div class="item-name-small">${escapeHtml(item.name)}</div>
-          <div style="margin-top:4px;">${rarityBadge(item)}</div>
+          <div class="shop-card-tags">${rarityBadge(item)}${owned > 0 ? `<span class="shop-owned-badge">Owned ×${owned.toLocaleString()}</span>` : ''}</div>
           <div class="shop-card-meta">${marketMeta}</div>
         </div>
-        <div>
-          <div class="market-price">Coins ${item.price}</div>
+        <div class="shop-card-purchase">
+          <div class="shop-price-row"><span class="shop-price-label">Price</span><span class="shop-unit-price" data-shop-unit></span><strong class="shop-price-total" data-shop-total>${Number(item.price).toLocaleString()} CC</strong></div>
           <div class="shop-buy-controls">
-            <input class="setting-input shop-quantity-input" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" data-buy-quantity="${escapeHtml(item.id)}" aria-label="Quantity of ${escapeHtml(item.name)}">
-            <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${buyText}</button>
+            <div class="shop-quantity-control">
+              <button type="button" class="shop-quantity-step" data-shop-quantity-step="-1" aria-label="Decrease ${escapeHtml(item.name)} quantity">−</button>
+              <input class="shop-quantity-input" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" data-buy-quantity="${escapeHtml(item.id)}" aria-label="Quantity of ${escapeHtml(item.name)}">
+              <button type="button" class="shop-quantity-step" data-shop-quantity-step="1" aria-label="Increase ${escapeHtml(item.name)} quantity">+</button>
+            </div>
+            <button type="button" class="omerta-btn shop-buy-button" data-buy-item="${escapeHtml(item.id)}" data-shop-buy-text="${escapeHtml(buyText)}" data-shop-locked-title="${escapeHtml(options.disabledTitle || 'This item is not purchasable right now.')}" ${disabled}>${currentUser ? buyText : 'Sign In to Buy'}</button>
           </div>
         </div>
         ${inventoryPreviewHtml(item, previewState, previewCondition, previewState.wearClass, previewState.wearFloat, previewPattern, {
@@ -26230,15 +26857,15 @@
     function shopGridSectionHtml(title, items, options = {}) {
       const target = shopDate(options.refreshAt);
       const body = items.length
-        ? items.map(item => shopCardHtml(item, options)).join('')
+        ? items.map((item, index) => shopCardHtml(item, { ...options, rotationIndex: index })).join('')
         : '<div class="item-card"><div class="item-name-small">No items in this rotation.</div><div class="item-meta">Refresh the shop or check the next window.</div></div>';
       const statusHtml = options.hideCountdown
         ? `<div class="shop-section-status">${escapeHtml(options.status || 'Open')}</div>`
         : `<div class="shop-section-status" data-shop-countdown="${escapeHtml(target.toISOString())}" data-shop-label="${escapeHtml(options.countdownLabel || 'Refreshes in')}" data-shop-status="${escapeHtml(options.status || 'Open')}">${escapeHtml(options.status || 'Open')}<br>${escapeHtml(options.countdownLabel || 'Refreshes in')}: ${formatMarketCountdown(target)}</div>`;
-      return `<section class="shop-section">
+      return `<section class="shop-section" data-shop-items-section>
         <div class="shop-section-head">
           <div>
-            <div class="shop-section-title">${escapeHtml(title)}</div>
+            <div class="shop-section-title-line"><div class="shop-section-title">${escapeHtml(title)}</div><span class="shop-section-count" data-shop-section-count>${items.length}</span></div>
             <div class="item-meta">${escapeHtml(options.detail || '')}</div>
           </div>
           ${statusHtml}
@@ -26251,12 +26878,12 @@
       return `<section class="shop-section">
         <div class="shop-section-head">
           <div>
-            <div class="shop-section-title">Coupon code</div>
+            <div class="shop-section-title">Coupon Code</div>
             <div class="item-meta">Redeem promos, coupons, and event codes from the shop.</div>
           </div>
           <div class="shop-section-status" id="marketCouponStatus">Ready</div>
         </div>
-        <div class="shop-card-grid" style="grid-template-columns:minmax(0,1fr) auto;">
+        <div class="shop-card-grid shop-coupon-body">
           <input id="marketCouponCode" class="setting-input" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter coupon code">
           <button type="button" class="omerta-btn" id="marketCouponRedeem">Redeem</button>
         </div>
@@ -26510,43 +27137,44 @@
       const eventNote = shopRotationData.fullMoonEvent
         ? (shopRotationData.halloweenWeek ? 'Halloween haunting active' : 'Full Moon haunting active')
         : '';
-      const sections = [shopCouponHtml()];
-      if (shopRotationData.showDaily) sections.push(shopGridSectionHtml('Daily items', shopRotationData.dailyItems || [], {
-          status: shopRotationData.hauntedDaily ? 'Daily rotation - Haunted' : 'Daily rotation',
+      const sections = [];
+      if (shopRotationData.showDaily) sections.push(shopGridSectionHtml('Daily Items', shopRotationData.dailyItems || [], {
+          status: shopRotationData.hauntedDaily ? 'Daily Rotation · Haunted' : 'Daily Rotation',
           detail: shopRotationData.hauntedDaily
             ? 'Halloween Day daily purchases mint with Haunted durability'
             : 'Each purchase rolls independent paint, wear, and quality',
           countdownLabel: 'Nightly switch',
           refreshAt: shopRotationData.nextNightlySwitchAt || shopRotationData.nextNightlyRefreshAt
         }));
-      if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly items', shopRotationData.nightlyItems || [], {
-          status: shopRotationData.hauntedNightly ? 'Nightly rotation - Haunted' : 'Nightly rotation',
+      if (shopRotationData.showNightly) sections.push(shopGridSectionHtml('Nightly Items', shopRotationData.nightlyItems || [], {
+          status: shopRotationData.hauntedNightly ? 'Nightly Rotation · Haunted' : 'Nightly Rotation',
           detail: shopRotationData.hauntedNightly
-            ? `${eventNote || 'Full Moon event'} - nightly purchases gain Haunted durability`
+            ? `${eventNote || 'Full Moon event'} · Nightly purchases gain Haunted durability`
             : 'Night-only cosmetics and bonus vendor picks',
           countdownLabel: 'Daily switch',
           refreshAt: shopRotationData.nextDailySwitchAt || shopRotationData.nextDailyRefreshAt
         }));
-      sections.push(shopGridSectionHtml('Weekly items', shopRotationData.weeklyItems || [], {
-          status: shopRotationData.hauntedWeekly ? 'Weekly rotation - Haunted' : 'Weekly rotation',
+      sections.push(shopGridSectionHtml('Weekly Items', shopRotationData.weeklyItems || [], {
+          status: shopRotationData.hauntedWeekly ? 'Weekly Rotation · Haunted' : 'Weekly Rotation',
           detail: shopRotationData.hauntedWeekly
             ? 'Halloween week weekly purchases gain Haunted durability'
-            : 'Featured cosmetics roll independent paint, wear, and quality',
+            : 'Each weekly purchase rolls independent paint, wear, and quality',
           countdownLabel: 'Refreshes in',
           refreshAt: shopRotationData.nextWeeklyRefreshAt
         }));
-      sections.push(shopGridSectionHtml('Utility items', shopRotationData.utilityItems || [], {
+      sections.push(shopGridSectionHtml('Utility Items', shopRotationData.utilityItems || [], {
           status: 'Always available',
           detail: `${shopRotationData.mode === 'nightly' ? 'Nightly Scratcher is active' : 'Daily Scratcher is active'}; seasonal scratchers only appear during their event`,
           hideCountdown: true
         }));
-      grid.innerHTML = `<div class="shop-rotations">${sections.join('')}</div>`;
+      sections.push(shopCouponHtml());
+      grid.innerHTML = `${shopToolbarHtml(shopRotationData)}<div class="shop-no-results" id="shopNoResults" hidden>No items match those filters. Clear a filter or try a broader search.</div><div class="shop-rotations">${sections.join('')}</div>`;
       document.getElementById('marketCouponRedeem')?.addEventListener('click', redeemMarketCouponCode);
       document.getElementById('marketCouponCode')?.addEventListener('keydown', event => {
         if (event.key === 'Enter') redeemMarketCouponCode();
       });
       grid.querySelectorAll('[data-market-item]').forEach(row => row.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button, input, select, a, label')) return;
         openItemTradingPanel(row.getAttribute('data-market-item'), { switchToWiki: true });
       }));
       grid.querySelectorAll('[data-buy-item]').forEach(btn => btn.addEventListener('click', () => {
@@ -26554,6 +27182,7 @@
         const quantity = Number(grid.querySelector(`[data-buy-quantity="${CSS.escape(itemId)}"]`)?.value || 1);
         buyMarketItem(itemId, quantity);
       }));
+      bindShopControls();
       installInventoryInspector();
       renderEconomyDesk();
     }
@@ -27727,7 +28356,7 @@
     }
 
     async function buyMarketItem(id, requestedQuantity = 1) {
-      if (!requireSignedIn('the Market')) return;
+      if (!requireSignedIn('the Shop')) return;
       const item = getCatalogItem(id);
       const quantity = Math.max(1, Math.min(100, Math.floor(Number(requestedQuantity) || 1)));
       const totalPrice = Number(item.price) * quantity;
