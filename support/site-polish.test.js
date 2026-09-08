@@ -68,3 +68,32 @@ test('market filters combine search terms and sort non-wearing items last', () =
   assert.equal(filter(rows, 'listing', { ...defaults, minFloat: .2 }).length, 1);
   assert.equal(filter(rows, 'order', { ...defaults, quality: 'vintage' }).length, 0);
 });
+
+test('artist discovery suppresses unavailable, gated and unsafe links without losing credits', () => {
+  const socials = JSON.parse(html.match(/const ARTIST_SOCIALS = (\{[^\n]+\});/)[1]);
+  const flags = JSON.parse(html.match(/const ARTIST_LINK_FLAGS = (\{[^\n]+\});/)[1]);
+  const start = html.indexOf('            function artistSocialLinks(');
+  const end = html.indexOf('\n            function ', start + 1);
+  let adult = false;
+  const links = vm.runInNewContext(html.slice(start, end) + ';artistSocialLinks', {
+    ARTIST_SOCIALS: socials, ARTIST_LINK_FLAGS: flags, URL,
+    canShowSensitiveContent: () => adult
+  });
+  assert.equal(links({ artist: 'cycringz', artistUrl: 'https://x.com/cycringz' }).length, 0);
+  assert.equal(links({ artist: 'wolfspell', artistUrl: 'https://bsky.app/profile/wolfspell.bsky.social' }).length, 0);
+  adult = true;
+  assert.equal(links({ artist: 'wolfspell', artistUrl: 'https://bsky.app/profile/wolfspell.bsky.social' }).length, 1);
+  assert.equal(links({ artist: 'unknown', artistUrl: 'javascript:alert(1)' }).length, 0);
+  assert.equal(links({ artist: 'unknown', artistUrl: 'https://name:secret@example.com' }).length, 0);
+  const duplicate = links({ artist: 'NiixARTs', artistUrl: 'https://bsky.app/profile/niixarts.bsky.social' });
+  assert.equal(duplicate.filter(link => link.url.includes('bsky.app')).length, 1);
+  assert.ok(html.includes('const artistLink = artistSocialLinks(commission)[0]?.url'));
+  assert.ok(html.includes("galleryArtist.removeAttribute('href')"));
+});
+
+test('art layout budgets a row for discovery and contains expanded content', () => {
+  assert.doesNotMatch(html, /The Artists Behind Illicit|Original characters\. Unmistakable style/);
+  assert.match(html, /art-gallery-main \{ grid-template-rows: auto auto auto minmax\(0, 1fr\); \}/);
+  assert.match(html, /artist-discovery \{[^}]*max-height:[^}]*overflow: auto/);
+  assert.match(html, /artist-social-links a \{[^}]*height: 28px/);
+});
