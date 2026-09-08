@@ -14314,12 +14314,12 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
         if (savedPlan.confidence !== 'high' && currentContract.officialOnly) throw chasterStrikeHttpError(403, 'The current contract refuses relief for unverified modes.');
       }
       claimed = await claimClient.query(
-      `UPDATE chasterstrike_demo_logs
-       SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
-       WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
-       RETURNING *`,
-      [lockId, analysisId, req.steamId]
-    );
+        `UPDATE chasterstrike_demo_logs
+         SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
+         WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
+         RETURNING *`,
+        [lockId, analysisId, req.steamId]
+      );
       await claimClient.query('COMMIT');
     } catch (error) {
       await claimClient.query('ROLLBACK').catch(() => {});

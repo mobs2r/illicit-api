@@ -42,7 +42,7 @@ function findPlayer(players, query) {
   throw new Error('That player was not found in the demo. Check the Steam ID or use the exact in-game name.');
 }
 
-function buildRoundTape(events, ticks, steamId) {
+function buildRoundTape(events, ticks, steamId, rosterIds = []) {
   const ordered = asRows(events).slice().sort((a, b) => numberValue(a, 'tick') - numberValue(b, 'tick'));
   const snapshots = new Map();
   for (const row of asRows(ticks)) {
@@ -52,22 +52,24 @@ function buildRoundTape(events, ticks, steamId) {
   }
   const blank = n => ({ n, won: null, kills: 0, deaths: 0, assists: 0, headshots: 0, firstDeath: false, multiKill: 0, clutchAlive: 0, clutchWon: false, planted: false, defused: false, matchPoint: false });
   const rounds = [];
-  let round = blank(1), alive = new Map(), team = 0, deathCount = 0;
+  let round = blank(1), alive = new Map(), team = 0, deathCount = 0, started = false;
   const userId = row => stringValue(row, 'user_steamid', 'userid_steamid', 'user_xuid', 'userid_xuid');
   for (const event of ordered) {
     const name = eventName(event), tick = numberValue(event, 'tick');
     if (name === 'round_start') {
       round = blank(rounds.length + 1);
+      started = true;
       deathCount = 0;
       alive = new Map((snapshots.get(tick) || []).filter(row => boolValue(row, 'is_alive')).map(row => [stringValue(row, 'steamid', 'steam_id'), numberValue(row, 'team_num')]));
       team = alive.get(steamId) || 0;
+      if (rosterIds.some(id => !alive.has(id))) team = 0;
     } else if (name === 'player_death') {
       const victim = userId(event), attacker = stringValue(event, 'attacker_steamid', 'attacker_xuid');
-      if (attacker === steamId && victim !== steamId) {
+      if (victim && attacker === steamId && victim !== steamId) {
         round.kills += 1;
         if (boolValue(event, 'headshot')) round.headshots += 1;
       }
-      if (victim === steamId) { round.deaths += 1; round.firstDeath = deathCount === 0; }
+      if (victim === steamId) { round.deaths += 1; round.firstDeath = started && deathCount === 0; }
       if (stringValue(event, 'assister_steamid', 'assister_xuid') === steamId) round.assists += 1;
       deathCount += 1;
       alive.delete(victim);
@@ -88,7 +90,7 @@ function buildRoundTape(events, ticks, steamId) {
       round.clutchWon = round.clutchAlive > 0 && round.won === true;
       rounds.push(round);
       round = blank(rounds.length + 1);
-      alive = new Map(); team = 0; deathCount = 0;
+      alive = new Map(); team = 0; deathCount = 0; started = false;
     } else if (name === 'cs_win_panel_match' && rounds.length) {
       // Only a recorded match-end event proves that the previous round was decisive.
       rounds[rounds.length - 1].matchPoint = true;
@@ -114,7 +116,7 @@ function main() {
   const kills = deaths.filter(event => {
     const attacker = stringValue(event, 'attacker_steamid', 'attacker_xuid');
     const victim = stringValue(event, 'user_steamid', 'userid_steamid', 'user_xuid');
-    return attacker === steamId && victim !== steamId;
+    return Boolean(victim) && attacker === steamId && victim !== steamId;
   });
   const playerDeaths = deaths.filter(event => stringValue(event, 'user_steamid', 'userid_steamid', 'user_xuid') === steamId).length;
   const assists = deaths.filter(event => stringValue(event, 'assister_steamid', 'assister_xuid') === steamId).length;
@@ -126,7 +128,8 @@ function main() {
     try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
     catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
   }
-  const tape = buildRoundTape(events, ticks, steamId);
+  const rosterIds = players.map(row => stringValue(row, 'steamid', 'steam_id')).filter(id => id && id !== '0');
+  const tape = buildRoundTape(events, ticks, steamId, rosterIds);
   const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
   const kdRatio = playerDeaths === 0 ? kills.length : kills.length / playerDeaths;
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';

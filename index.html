@@ -42648,6 +42648,10 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike connections.');
+        if (!chasterStrikeDashboard && data.contract?.preset) {
+          const preset = document.getElementById('chasterStrikePreset');
+          if (preset) preset.value = data.contract.preset;
+        }
         chasterStrikeDashboard = data;
         renderChasterStrikeDashboard(data);
       } catch (error) {

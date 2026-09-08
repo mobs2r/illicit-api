@@ -4,6 +4,9 @@ const assert = require('assert/strict');
 const { buildPunishmentPlan, normalizeContract, contractIsTighter } = require('./rules');
 const { buildRoundTape } = require('./parse-demo-worker.cjs');
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 const base = {
   mapName: 'de_mirage', playerName: 'Player', playerSteamId: '76561198000000000',
@@ -97,7 +100,100 @@ test('synthetic worker rows count combat, objectives and decisive clutch without
   const [missing] = buildRoundTape(events, [], 'me');
   assert.equal(missing.won, null);
   assert.equal(missing.clutchAlive, 0);
+  const [incompleteRoster] = buildRoundTape(events, ticks, 'me', ['me', 'friend', 'missing-friend']);
+  assert.equal(incompleteRoster.clutchAlive, 0);
   const [death] = buildRoundTape([{ event_name: 'player_death', tick: 1, user_steamid: 'me' }, { event_name: 'round_end', tick: 2 }], [], 'me');
-  assert.equal(death.firstDeath, true);
+  assert.equal(death.firstDeath, false, 'Partial rounds do not invent a first-death tax');
   assert.equal(death.deaths, 1);
+});
+
+function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', canRemoveTime = true } = {}) {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8');
+  const start = source.indexOf("app.post('/api/chasterstrike/:analysisId/apply',");
+  const end = source.indexOf('\n});', start) + 4;
+  const logs = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'].map(id => ({
+    id, account_id: 'me', action_status: 'pending', chaster_lock_id: 'private-test-lock',
+    planned_actions: [{ name: 'remove_time', seconds }], stats: { judgement: { confidence, modeWarning: confidence === 'high' ? '' : 'Unknown mode' } }
+  }));
+  let route, remoteCalls = 0, lockTail = Promise.resolve();
+  const query = async (sql, args = []) => {
+    if (/SELECT \* FROM chasterstrike_demo_logs/.test(sql)) return { rows: logs.filter(l => l.id === args[0] && l.account_id === args[1]).map(l => structuredClone(l)) };
+    if (/SELECT contract/.test(sql)) return { rows: [{ contract: normalizeContract({ dailyReliefCapSeconds: 60 }) }] };
+    if (/SELECT 1 FROM chasterstrike_lock_profiles/.test(sql)) return { rows: [], rowCount: 0 };
+    if (/SELECT COALESCE\(SUM/.test(sql)) return { rows: [{ seconds: logs.filter(l => l.reserved).reduce((sum, l) => sum + l.planned_actions[0].seconds, 0) }] };
+    if (/SET action_status = 'processing'/.test(sql)) {
+      const log = logs.find(l => l.id === args[1] && l.account_id === args[2] && l.action_status === 'pending');
+      if (!log) return { rows: [] };
+      log.action_status = 'processing'; log.reserved = true;
+      return { rows: [structuredClone(log)] };
+    }
+    if (/SET action_status = \$1/.test(sql)) {
+      const log = logs.find(l => l.id === args[4]);
+      log.action_status = args[0];
+      return { rows: [structuredClone(log)] };
+    }
+    throw new Error(`Unexpected Strike query: ${sql}`);
+  };
+  const context = vm.createContext({
+    console, rateLimit: () => true, setNoStore() {}, requireUser() {}, requireAdultAccess() {},
+    app: { post(_path, ...handlers) { route = handlers.at(-1); } },
+    cleanChasterStrikeLockId: value => value || '',
+    normalizeChasterStrikeLog: log => log,
+    savedChasterStrikePlan: log => log.stats.judgement,
+    loadChasterStrikeContract: async () => normalizeContract({ dailyReliefCapSeconds: 60 }),
+    contractIsTighter,
+    chasterStrikeHttpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }),
+    fetchChasterLocks: async () => [{ id: 'private-test-lock', active: true, canRemoveTime }],
+    applyChasterStrikeAction: async () => { remoteCalls++; if (failRemote) throw new Error('Synthetic remote failure'); },
+    pool: { query, connect: async () => {
+      let unlock;
+      return { release() {}, query: async (sql, args) => {
+        if (sql === 'BEGIN') return { rows: [] };
+        if (sql === 'COMMIT' || sql === 'ROLLBACK') { unlock?.(); return { rows: [] }; }
+        if (sql.includes('pg_advisory_xact_lock')) {
+          const previous = lockTail;
+          lockTail = new Promise(resolve => { unlock = resolve; });
+          await previous; return { rows: [] };
+        }
+        return query(sql, args);
+      } };
+    } }
+  });
+  vm.runInContext(source.slice(start, end), context);
+  return { logs, remoteCalls: () => remoteCalls, request: async (index = 0, body = {}) => {
+    const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(data) { this.body = data; return this; } };
+    await route({ steamId: 'me', params: { analysisId: logs[index].id }, body }, res);
+    return res;
+  } };
+}
+
+test('concurrent Apply requests cannot exceed daily relief or repeat a judgement', async () => {
+  const h = applyHarness();
+  const results = await Promise.all([h.request(0), h.request(1)]);
+  assert.deepEqual(results.map(r => r.statusCode).sort(), [200, 409]);
+  assert.equal(h.remoteCalls(), 1);
+  const applied = h.logs.findIndex(l => l.action_status === 'applied');
+  assert.equal((await h.request(applied)).statusCode, 409);
+  assert.equal(h.remoteCalls(), 1);
+});
+
+test('failed remote action is terminal and keeps its relief reservation', async () => {
+  const h = applyHarness({ failRemote: true });
+  assert.equal((await h.request()).statusCode, 502);
+  assert.equal(h.logs[0].action_status, 'failed');
+  assert.equal((await h.request()).statusCode, 409);
+  assert.equal((await h.request(1)).statusCode, 409);
+  assert.equal(h.remoteCalls(), 1);
+});
+
+test('mode acknowledgement and grants are checked before claiming or contacting Chaster', async () => {
+  const low = applyHarness({ confidence: 'low' });
+  assert.equal((await low.request()).statusCode, 400);
+  assert.equal((await low.request(0, { acknowledgeLowConfidence: true })).statusCode, 403);
+  assert.equal(low.remoteCalls(), 0);
+  assert.equal(low.logs[0].action_status, 'pending');
+  const denied = applyHarness({ canRemoveTime: false });
+  assert.equal((await denied.request()).statusCode, 403);
+  assert.equal(denied.remoteCalls(), 0);
+  assert.equal(denied.logs[0].action_status, 'pending');
 });
