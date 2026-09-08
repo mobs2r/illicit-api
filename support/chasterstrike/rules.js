@@ -1,38 +1,93 @@
 'use strict';
 
 const PRESETS = Object.freeze({
-  merciful: { death: 120, loss: 300, lowKd: 300, win: -900, greatKd: -1200, mvp: -120, cap: 5400 },
-  balanced: { death: 180, loss: 600, lowKd: 900, win: -600, greatKd: -1200, mvp: -120, cap: 10800 },
-  strict: { death: 300, loss: 1200, lowKd: 900, win: -300, greatKd: -600, mvp: -60, cap: 21600 }
+  merciful: Object.freeze({ death: 120, kill: 120, assistFraction: 0.35, headshot: 15, firstDeath: 30, multiKill: 30, clutch: 120, clutchFreeze: false, loss: 300, lowKd: 300, win: -900, greatKd: -1200, mvp: -120, cap: 5400 }),
+  balanced: Object.freeze({ death: 180, kill: 150, assistFraction: 0.3, headshot: 15, firstDeath: 60, multiKill: 45, clutch: 150, clutchFreeze: true, loss: 600, lowKd: 900, win: -600, greatKd: -1200, mvp: -120, cap: 10800 }),
+  strict: Object.freeze({ death: 300, kill: 150, assistFraction: 0.25, headshot: 10, firstDeath: 90, multiKill: 30, clutch: 120, clutchFreeze: true, loss: 1200, lowKd: 900, win: -300, greatKd: -600, mvp: -60, cap: 21600 })
 });
 
 function isPunishmentPreset(value) {
   return Object.prototype.hasOwnProperty.call(PRESETS, value);
 }
 
-function buildPunishmentPlan(stats, preset = 'balanced') {
+function normalizeContract(value = {}) {
+  const preset = value.preset ?? 'balanced';
   if (!isPunishmentPreset(preset)) throw new Error('Unknown Chaster-Strike preset');
+  const template = PRESETS[preset];
+  const bounded = (key, fallback, min, max) => {
+    const n = value[key] ?? fallback;
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) throw new Error(`Invalid contract ${key}`);
+    return n;
+  };
+  for (const key of ['clutchFreeze', 'officialOnly']) {
+    if (value[key] !== undefined && typeof value[key] !== 'boolean') throw new Error(`Invalid contract ${key}`);
+  }
+  return {
+    preset, killCredit: bounded('killCredit', template.kill, 0, 600),
+    deathTax: bounded('deathTax', template.death, 0, 1200),
+    assistFraction: bounded('assistFraction', template.assistFraction, 0, 1),
+    clutchFreeze: value.clutchFreeze ?? template.clutchFreeze,
+    officialOnly: value.officialOnly ?? true,
+    dailyReliefCapSeconds: bounded('dailyReliefCapSeconds', 1800, 0, 1800)
+  };
+}
+
+function contractIsTighter(next, previous) {
+  const a = normalizeContract(next), b = normalizeContract(previous);
+  const order = ['merciful', 'balanced', 'strict'];
+  return order.indexOf(a.preset) >= order.indexOf(b.preset)
+    && a.killCredit <= b.killCredit && a.deathTax >= b.deathTax
+    && a.assistFraction <= b.assistFraction && (!b.clutchFreeze || a.clutchFreeze)
+    && (!b.officialOnly || a.officialOnly) && a.dailyReliefCapSeconds <= b.dailyReliefCapSeconds;
+}
+
+function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
+  if (!isPunishmentPreset(preset)) throw new Error('Unknown Chaster-Strike preset');
+  const contract = normalizeContract({ ...savedContract, preset });
   const rules = PRESETS[preset];
   const breakdown = [];
-
-  if (stats.deaths > 0) breakdown.push({ label: `${stats.deaths} deaths`, seconds: stats.deaths * rules.death });
-  if (stats.result === 'loss') breakdown.push({ label: 'Match loss', seconds: rules.loss });
-  if (stats.kdRatio < 0.75) breakdown.push({ label: 'K/D below 0.75', seconds: rules.lowKd });
-  if (stats.result === 'win') breakdown.push({ label: 'Win reward', seconds: rules.win });
-  if (stats.kdRatio >= 1.5) breakdown.push({ label: '1.50+ K/D reward', seconds: rules.greatKd });
-  if (stats.mvps > 0) breakdown.push({ label: `${stats.mvps} MVP reward`, seconds: stats.mvps * rules.mvp });
-
+  const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
+  const line = (label, seconds) => breakdown.push({ label, seconds: Math.round(seconds) });
+  const kills = count(stats.kills), deaths = count(stats.deaths);
+  const kd = deaths ? kills / deaths : kills;
+  line(`MATCH · ${deaths} deaths`, deaths * contract.deathTax);
+  line(`MATCH · ${kills} kills`, -kills * contract.killCredit);
+  line(`MATCH · ${count(stats.assists)} assists`, -count(stats.assists) * contract.killCredit * contract.assistFraction);
+  line(`MATCH · ${Math.min(kills, count(stats.headshots))} headshots`, -Math.min(kills, count(stats.headshots)) * rules.headshot);
+  if (stats.result === 'loss') line('MATCH · Loss', rules.loss);
+  if (kd < 0.75) line('MATCH · K/D below 0.75', rules.lowKd);
+  if (stats.result === 'win') line('MATCH · Win reward', rules.win);
+  if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', rules.greatKd);
+  if (count(stats.mvps)) line(`MATCH · ${count(stats.mvps)} MVPs`, count(stats.mvps) * rules.mvp);
+  const rounds = Array.isArray(stats.rounds) ? stats.rounds : [];
+  for (const round of rounds) {
+    if (!round || typeof round !== 'object') continue;
+    const tax = round.firstDeath === true ? rules.firstDeath : 0;
+    const multi = Math.max(0, count(round.kills) - 1) * rules.multiKill;
+    const clutch = round.clutchWon === true ? rules.clutch : 0;
+    line(`ROUND ${count(round.n)} · ${round.won === true ? 'Won' : round.won === false ? 'Lost' : 'Unknown'} · ${count(round.kills)}K / ${count(round.deaths)}D / ${count(round.assists)}A${tax ? ' · First death' : ''}${multi ? ' · Multi-kill' : ''}${clutch ? ' · Clutch won' : ''}`, tax - multi - clutch);
+  }
+  const mode = String(stats.gameMode || 'unknown').toLowerCase();
+  const confidence = /^(competitive|premier|wingman)$/.test(mode) ? 'high' : 'low';
+  const modeWarning = confidence === 'low' ? `Mode ${mode}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
   const rawSeconds = breakdown.reduce((total, item) => total + item.seconds, 0);
-  const netSeconds = Math.max(-1800, Math.min(rules.cap, rawSeconds));
+  let netSeconds = Math.max(-1800, Math.min(rules.cap, rawSeconds));
+  netSeconds = Math.max(-Math.floor(contract.dailyReliefCapSeconds), netSeconds);
+  if (confidence === 'low' && contract.officialOnly) netSeconds = Math.max(0, netSeconds);
+  if (netSeconds !== rawSeconds) line('MATCH · Cap / mode adjustment', netSeconds - rawSeconds);
   const actions = [];
   if (netSeconds > 0) actions.push({ name: 'add_time', seconds: netSeconds, reason: 'CS2 performance penalty' });
   if (netSeconds < 0) actions.push({ name: 'remove_time', seconds: Math.abs(netSeconds), reason: 'CS2 performance reward' });
-  if (stats.result === 'loss' && stats.kdRatio < 0.6 && stats.deaths >= 16) {
-    actions.push({ name: 'freeze', reason: 'Severe loss: below 0.60 K/D with 16+ deaths' });
+  const thrown = rounds.some(round => round?.matchPoint === true && round.won === false && count(round.clutchAlive) >= 3 && round.clutchWon === false);
+  if (contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= 16))) {
+    actions.push({ name: 'freeze', reason: thrown ? 'Lost match-point 1v3+ clutch' : 'Severe loss: below 0.60 K/D with 16+ deaths' });
   }
 
   return {
     preset,
+    contract,
+    confidence,
+    modeWarning,
     actions,
     netSeconds,
     breakdown,
@@ -44,4 +99,4 @@ function buildPunishmentPlan(stats, preset = 'balanced') {
   };
 }
 
-module.exports = { PRESETS, buildPunishmentPlan, isPunishmentPreset };
+module.exports = { PRESETS, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };

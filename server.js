@@ -28,7 +28,7 @@ const {
   generateTotpSecret,
   verifyTotpCode
 } = require('./support/auth/totp');
-const { buildPunishmentPlan, isPunishmentPreset } = require('./support/chasterstrike/rules');
+const { buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter } = require('./support/chasterstrike/rules');
 const {
   maskCs2ShareCode,
   normalizeCs2ShareCode: normalizeCs2ShareCodeValue,
@@ -10592,8 +10592,8 @@ function normalizeChasterLock(lock, fallbackLockId, forcedRole = null) {
     keyholderProfile: normalizeChasterPublicProfile(source.keyholder),
     isFrozen: Boolean(source.isFrozen || source.frozen || status === 'frozen'),
     canAddTime: chasterPermissionAllows(source, connectedRole, 'lock.time.add', legacyCanAddTime),
-    canRemoveTime: chasterPermissionAllows(source, connectedRole, 'lock.time.remove', legacyCanControl),
-    canFreeze: chasterPermissionAllows(source, connectedRole, 'lock.freeze', legacyCanControl),
+    canRemoveTime: chasterPermissionAllows(source, connectedRole, 'lock.time.remove', false),
+    canFreeze: chasterPermissionAllows(source, connectedRole, 'lock.freeze', false),
     canUnfreeze: chasterPermissionAllows(source, connectedRole, 'lock.unfreeze', legacyCanControl),
     indefinite: active && !endsAt,
     endsAt: endsAt?.toISOString() || null,
@@ -13880,7 +13880,42 @@ app.patch('/api/me/adult-connection-display', requireUser, requireAdultAccess, a
   }
 });
 
+async function loadChasterStrikeContract(accountId, db = pool) {
+  const result = await db.query('SELECT contract FROM chasterstrike_contracts WHERE account_id = $1', [accountId]);
+  return normalizeContract(result.rows[0]?.contract || {});
+}
+
+function savedChasterStrikePlan(analysis) {
+  if (analysis.stats?.judgement) return analysis.stats.judgement;
+  // Legacy rows retain exactly the stored actions, never a newly calculated verdict.
+  const actions = analysis.plannedActions || [];
+  const netSeconds = actions.reduce((sum, action) => sum + (action.name === 'add_time' ? Number(action.seconds) : action.name === 'remove_time' ? -Number(action.seconds) : 0), 0);
+  return { actions, netSeconds, summary: 'Legacy judgement; original actions retained.', confidence: 'low', modeWarning: 'Legacy analysis: mode and round tape were not verified.', breakdown: [{ label: 'MATCH · Original saved judgement (no round tape)', seconds: netSeconds }] };
+}
+
+app.put('/api/chasterstrike/contract', requireUser, requireAdultAccess, async (req, res) => {
+  setNoStore(res);
+  const client = await pool.connect();
+  try {
+    const next = normalizeContract(req.body?.contract || {});
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`strike:${req.steamId}`]);
+    const previous = await loadChasterStrikeContract(req.steamId, client);
+    const snapshots = await client.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
+    if (snapshots.rowCount && !contractIsTighter(next, previous)) throw chasterStrikeHttpError(403, 'A keyholder snapshot is present. This contract can only be tightened.');
+    await client.query(`INSERT INTO chasterstrike_contracts (account_id, contract, updated_at) VALUES ($1, $2::jsonb, NOW())
+      ON CONFLICT (account_id) DO UPDATE SET contract = EXCLUDED.contract, updated_at = NOW()`, [req.steamId, JSON.stringify(next)]);
+    await client.query('COMMIT');
+    res.json({ contract: next });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(error.statusCode || (/Invalid contract|Unknown Chaster/.test(error.message) ? 400 : 500)).json({ error: error.statusCode || /Invalid contract|Unknown Chaster/.test(error.message) ? error.message : 'Could not save the contract.' });
+  } finally { client.release(); }
+});
+
 async function chasterStrikeDashboardPayload(accountId) {
+  const contract = await loadChasterStrikeContract(accountId);
+  const pending = await pool.query("SELECT * FROM chasterstrike_demo_logs WHERE account_id = $1 AND action_status = 'pending' ORDER BY analyzed_at DESC LIMIT 100", [accountId]);
   const [identities, connectionResult, codeResult, profileResult, chasterOauth] = await Promise.all([
     getAccountIdentities(accountId),
     pool.query(
@@ -13921,6 +13956,13 @@ async function chasterStrikeDashboardPayload(accountId) {
   };
   return {
     appName: 'Chaster-Strike',
+    contract,
+    pendingPlans: pending.rows.map(row => {
+      const analysis = normalizeChasterStrikeLog(row);
+      const plan = savedChasterStrikePlan(analysis);
+      return { map: analysis.mapName, result: analysis.stats.result, netSeconds: plan.netSeconds, summary: plan.summary,
+        analyzedAt: analysis.analyzedAt, analysisId: analysis.id, breakdown: plan.breakdown, confidence: plan.confidence, modeWarning: plan.modeWarning, analysis, plan };
+    }),
     steam: {
       identity: publicIdentity('steam'),
       historyApiConfigured: Boolean(STEAM_API_KEY),
@@ -14097,8 +14139,7 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
         const queued = await loadChasterStrikeShareCode(req.steamId, upload.fields.shareCodeId);
         shareCodeRecordId = queued.code.id;
         if (queued.analysis) {
-          const plan = buildPunishmentPlan(queued.analysis.stats, queued.analysis.preset);
-          plan.actions = queued.analysis.plannedActions;
+          const plan = savedChasterStrikePlan(queued.analysis);
           return res.json({ analysis: queued.analysis, plan, reused: true });
         }
         shareCode = queued.shareCode;
@@ -14111,8 +14152,7 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
           if (stored.analysis_id) {
             const queued = await loadChasterStrikeShareCode(req.steamId, stored.id);
             if (queued.analysis) {
-              const plan = buildPunishmentPlan(queued.analysis.stats, queued.analysis.preset);
-              plan.actions = queued.analysis.plannedActions;
+              const plan = savedChasterStrikePlan(queued.analysis);
               return res.json({ analysis: queued.analysis, plan, reused: true });
             }
           }
@@ -14135,13 +14175,17 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     );
     if (existing.rows[0]) {
       const analysis = normalizeChasterStrikeLog(existing.rows[0]);
-      const plan = buildPunishmentPlan(analysis.stats, analysis.preset);
-      plan.actions = analysis.plannedActions;
+      const plan = savedChasterStrikePlan(analysis);
       if (shareCodeRecordId) await markChasterStrikeShareCodeAttempt(req.steamId, shareCodeRecordId, 'analyzed', analysis.id);
       return res.json({ analysis, plan, reused: true });
     }
 
-    const plan = buildPunishmentPlan(stats, preset);
+    const savedContract = await loadChasterStrikeContract(req.steamId);
+    const contract = preset === savedContract.preset ? savedContract : normalizeContract({ preset });
+    const snapshots = await pool.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
+    if (snapshots.rowCount && !contractIsTighter(contract, savedContract)) throw chasterStrikeHttpError(403, 'The selected preset would loosen your keyholder-protected contract.');
+    const plan = buildPunishmentPlan(stats, preset, contract);
+    stats.judgement = plan;
     const inserted = await pool.query(
       `INSERT INTO chasterstrike_demo_logs (
          id, account_id, source_type, file_name, demo_sha256, player_query,
@@ -14213,6 +14257,10 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
       });
     }
     const actions = Array.isArray(log.planned_actions) ? log.planned_actions : [];
+    const savedPlan = savedChasterStrikePlan(normalizeChasterStrikeLog(log));
+    if (savedPlan.confidence !== 'high' && req.body.acknowledgeLowConfidence !== true) {
+      return res.status(400).json({ error: `${savedPlan.modeWarning} Acknowledge low confidence before applying.` });
+    }
     if (!actions.length) {
       const skipped = await pool.query(
         `UPDATE chasterstrike_demo_logs SET action_status = 'skipped'
@@ -14242,13 +14290,37 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
 
     // Claim before contacting Chaster. Any uncertain network result becomes a
     // terminal history state instead of risking a duplicate remote mutation.
-    const claimed = await pool.query(
+    const claimClient = await pool.connect();
+    let claimed;
+    try {
+      await claimClient.query('BEGIN');
+      await claimClient.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`strike:${req.steamId}`]);
+      const currentContract = await loadChasterStrikeContract(req.steamId, claimClient);
+      const snapshots = await claimClient.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
+      if (snapshots.rowCount && (!savedPlan.contract || !contractIsTighter(savedPlan.contract, currentContract))) {
+        throw chasterStrikeHttpError(409, 'This judgement predates a tighter protected contract and cannot be applied.');
+      }
+      const relief = actions.reduce((sum, action) => sum + (action.name === 'remove_time' ? Number(action.seconds) : 0), 0);
+      if (relief > 0) {
+        const reserved = await claimClient.query(`SELECT COALESCE(SUM((action->>'seconds')::numeric), 0) AS seconds
+          FROM chasterstrike_demo_logs CROSS JOIN LATERAL jsonb_array_elements(planned_actions) AS action
+          WHERE account_id = $1 AND relief_reserved_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+          AND action->>'name' = 'remove_time'`, [req.steamId]);
+        if (relief + Number(reserved.rows[0].seconds) > currentContract.dailyReliefCapSeconds) throw chasterStrikeHttpError(409, 'Daily relief cap reached. No action was attempted; this judgement remains pending.');
+        if (savedPlan.confidence !== 'high' && currentContract.officialOnly) throw chasterStrikeHttpError(403, 'The current contract refuses relief for unverified modes.');
+      }
+      claimed = await claimClient.query(
       `UPDATE chasterstrike_demo_logs
-       SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL
+       SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
        WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
        RETURNING *`,
       [lockId, analysisId, req.steamId]
     );
+      await claimClient.query('COMMIT');
+    } catch (error) {
+      await claimClient.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { claimClient.release(); }
     if (!claimed.rows[0]) return res.status(409).json({ error: 'Another request already claimed this result.' });
 
     const applied = [];

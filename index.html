@@ -42566,6 +42566,14 @@
           <button type="button" class="omerta-btn" onclick="analyzeQueuedChasterStrikeCode('${escapeHtml(code.id)}')" ${canOpen ? '' : 'disabled'}>${buttonLabel}</button>
         </div>`;
       }).join('') : '<div class="item-meta">No match tokens queued yet. Saving the Steam connection also queues the latest token.</div>';
+      const pendingHtml = (data.pendingPlans || []).map((item, i) => `<details class="chasterstrike-card">
+        <summary>${escapeHtml(item.map || 'Unknown Map')} · ${escapeHtml(item.result || 'unknown')} · ${escapeHtml(formatChasterStrikeSeconds(item.netSeconds))}</summary>
+        <div class="item-meta">${escapeHtml(new Date(item.analyzedAt).toLocaleString())} · ${escapeHtml(item.summary || '')}</div>
+        ${item.modeWarning ? `<div class="chasterstrike-warning">${escapeHtml(item.modeWarning)}</div>` : ''}
+        <div class="chasterstrike-breakdown">${(item.breakdown || []).map(row => `<div class="chasterstrike-breakdown-row"><span class="item-meta">${escapeHtml(row.label)}</span><strong>${escapeHtml(formatChasterStrikeSeconds(row.seconds))}</strong></div>`).join('')}</div>
+        <button type="button" class="omerta-btn" onclick="openPendingChasterStrikePlan(${i})">Review &amp; Apply Consequence</button>
+      </details>`).join('');
+      const contract = data.contract || {};
       root.innerHTML = `
         <div class="chasterstrike-card">
           <div class="chasterstrike-card-head"><div class="item-name-small">Steam Profile</div>${steamAction}</div>
@@ -42591,7 +42599,19 @@
           </div>
           <div class="chasterstrike-queue">${queueHtml}</div>
           ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Sharing-code analysis is unavailable. Decompressed .dem uploads remain available.</div>'}
-        </div>`;
+        </div>
+        <div class="chasterstrike-card" style="grid-column:1 / -1;">
+          <div class="item-name-small">Pending Judgements</div>
+          <div class="item-meta">Review the tape, choose a lock, then explicitly apply. Nothing here runs automatically.</div>
+          ${pendingHtml || '<div class="item-meta">No pending judgements.</div>'}
+        </div>
+        <details class="chasterstrike-card" style="grid-column:1 / -1;">
+          <summary>Saved Contract</summary>
+          <div class="item-meta">With a keyholder snapshot, changes may only tighten the saved contract. Relief resets at midnight UTC; failed or uncertain attempts still consume the reserved allowance.</div>
+          <label class="setting-label" for="chasterStrikeContract">Contract JSON</label>
+          <textarea class="setting-input" id="chasterStrikeContract" rows="10" spellcheck="false">${escapeHtml(JSON.stringify(contract, null, 2))}</textarea>
+          <button type="button" class="omerta-btn" onclick="saveChasterStrikeContract()">Save Contract</button>
+        </details>`;
       const player = document.getElementById('chasterStrikePlayer');
       if (player && !player.value && steam.identity?.providerUserId) player.value = steam.identity.providerUserId;
       hardenAutocomplete(root);
@@ -42734,6 +42754,29 @@
       codeTab?.classList.toggle('active', chasterStrikeSource === 'share_code');
     };
 
+    window.openPendingChasterStrikePlan = function(index) {
+      const item = chasterStrikeDashboard?.pendingPlans?.[index];
+      if (!item) return;
+      chasterStrikeAnalysis = item.analysis;
+      chasterStrikePlan = item.plan;
+      renderChasterStrikeResult();
+      document.getElementById('chasterStrikeResult')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    window.saveChasterStrikeContract = async function() {
+      try {
+        const contract = JSON.parse(document.getElementById('chasterStrikeContract').value);
+        const res = await fetch(`${API_BASE}/api/chasterstrike/contract`, { method: 'PUT', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }, body: JSON.stringify({ contract }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not save contract.');
+        const preset = document.getElementById('chasterStrikePreset');
+        if (preset) preset.value = data.contract.preset;
+        await loadChasterStrikeDashboard();
+        showToast('Contract saved.', 'success');
+      } catch (error) { showToast(error.message || 'Invalid contract JSON.', 'warning'); }
+    };
+
     window.renderChasterStrikeResult = function() {
       const root = document.getElementById('chasterStrikeResult');
       if (!root) return;
@@ -42786,6 +42829,7 @@
           <div class="setting-label">Planned Chaster action${actions.length === 1 ? '' : 's'} &middot; net ${escapeHtml(formatChasterStrikeSeconds(plan.netSeconds))}</div>
           <div class="chasterstrike-action-list">${actions.length ? actions.map(action => `<div class="item-meta">&bull; ${escapeHtml(chasterStrikeActionLabel(action))} - ${escapeHtml(action.reason || '')}</div>`).join('') : '<div class="item-meta">No Chaster action is needed.</div>'}</div>
         </div>
+        ${plan.modeWarning ? `<div class="chasterstrike-warning">${escapeHtml(plan.modeWarning)}</div>` : ''}
         ${analysis.actionError ? `<div class="chasterstrike-warning">${escapeHtml(analysis.actionError)}</div>` : ''}
         ${warnings.length ? `<div class="chasterstrike-warning">${warnings.map(item => escapeHtml(item)).join('<br>')}</div>` : ''}
         <div class="locked-launch-actions">
@@ -42855,7 +42899,7 @@
       const lockId = document.getElementById('chasterStrikeLockId')?.value || '';
       const actions = chasterStrikeAnalysis.plannedActions || chasterStrikePlan.actions || [];
       if (!lockId || !actions.length) return;
-      const message = `Apply this result to Chaster now?\n\n${actions.map(chasterStrikeActionLabel).join('\n')}\n\nThis cannot be undone by Omerta.`;
+      const message = `Apply this result to Chaster now?\n\n${actions.map(chasterStrikeActionLabel).join('\n')}\n\n${chasterStrikePlan.modeWarning || ''}\nThis cannot be undone by Omerta.`;
       if (!confirm(message)) return;
       const button = document.getElementById('chasterStrikeApply');
       if (button) button.disabled = true;
@@ -42863,12 +42907,13 @@
         const res = await fetch(`${API_BASE}/api/chasterstrike/${encodeURIComponent(chasterStrikeAnalysis.id)}/apply`, {
           method: 'POST', credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ lockId })
+          body: JSON.stringify({ lockId, acknowledgeLowConfidence: chasterStrikePlan.confidence !== 'high' })
         });
         const data = await res.json().catch(() => ({}));
         if (data.analysis) chasterStrikeAnalysis = data.analysis;
         renderChasterStrikeResult();
         loadChasterStrikeHistory();
+        loadChasterStrikeDashboard();
         if (!res.ok) throw new Error(data.error || 'Chaster rejected the consequence.');
         showToast('Chaster-Strike consequence applied.', 'success');
       } catch (err) {
