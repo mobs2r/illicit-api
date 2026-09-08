@@ -4753,9 +4753,9 @@ const DIRECT_OAUTH_PROVIDERS = {
     clientId: X_CLIENT_ID,
     clientSecret: X_CLIENT_SECRET,
     callbackUrl: X_CALLBACK_URL,
-    authorizationUrl: 'https://twitter.com/i/oauth2/authorize',
-    tokenUrl: 'https://api.twitter.com/2/oauth2/token',
-    userInfoUrl: 'https://api.twitter.com/2/users/me',
+    authorizationUrl: 'https://x.com/i/oauth2/authorize',
+    tokenUrl: 'https://api.x.com/2/oauth2/token',
+    userInfoUrl: 'https://api.x.com/2/users/me?user.fields=profile_image_url',
     scope: 'users.read tweet.read offline.access',
     pkce: true,
     basicAuth: true
@@ -9396,6 +9396,8 @@ function redirectWithParams(base, params) {
 
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
+  if (['x_api_forbidden', 'x_api_unauthorized', 'x_api_rate_limited', 'x_api_payment_required', 'x_api_unavailable'].includes(error.code)) return error.code;
+  if (error.code === '23514' && error.constraint === 'auth_identities_provider_check') return 'auth_provider_schema_outdated';
   const message = String(error.message || '');
   const constraint = String(error.constraint || '');
   const detail = String(error.detail || '');
@@ -11775,6 +11777,11 @@ async function fetchOAuthUserInfo(config, tokenSet) {
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
   const data = await response.json().catch(() => ({}));
+  if (config.provider === 'x' && !response.ok) {
+    // Never forward provider bodies, tokens, or identifiers into logs or redirects.
+    const code = { 401: 'x_api_unauthorized', 402: 'x_api_payment_required', 403: 'x_api_forbidden', 429: 'x_api_rate_limited' }[response.status] || 'x_api_unavailable';
+    throw Object.assign(new Error(`X profile HTTP ${response.status}; check app API access, project enrollment, billing, and users.read scope`), { code });
+  }
   const providerError = typeof data.error === 'object'
     ? data.error.message || data.error.code
     : data.error;

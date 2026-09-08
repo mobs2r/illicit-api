@@ -918,6 +918,58 @@ CREATE TABLE IF NOT EXISTS auth_identities (
   PRIMARY KEY (provider, provider_user_id)
 );
 
+-- Twitch linking: widen only the legacy provider check, preserving existing providers.
+-- No account rows, OAuth credentials, RLS policies, or grants are changed.
+DO $twitch_provider_check$
+DECLARE
+  existing_check text;
+  accepts_twitch boolean;
+BEGIN
+  SELECT pg_get_expr(conbin, conrelid)
+    INTO existing_check
+    FROM pg_constraint
+    WHERE conrelid = 'public.auth_identities'::regclass
+      AND conname = 'auth_identities_provider_check'
+      AND contype = 'c';
+
+  -- Fresh installations have no provider CHECK; runtime validates providers.
+  IF existing_check IS NOT NULL THEN
+    EXECUTE format(
+      'SELECT (%s) FROM (VALUES (%L::text)) AS candidate(provider)',
+      existing_check, 'twitch'
+    ) INTO accepts_twitch;
+
+    IF accepts_twitch IS DISTINCT FROM true THEN
+      ALTER TABLE public.auth_identities DROP CONSTRAINT auth_identities_provider_check;
+      EXECUTE format(
+        'ALTER TABLE public.auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)',
+        existing_check, 'twitch'
+      );
+    END IF;
+  END IF;
+END
+$twitch_provider_check$;
+
+-- X linking: preserve existing providers; fresh installs need no CHECK.
+DO $x_provider_check$
+DECLARE
+  existing_check text;
+  accepts_x boolean;
+BEGIN
+  SELECT pg_get_expr(conbin, conrelid) INTO existing_check
+  FROM pg_constraint
+  WHERE conrelid = 'public.auth_identities'::regclass
+    AND conname = 'auth_identities_provider_check' AND contype = 'c';
+  IF existing_check IS NOT NULL THEN
+    EXECUTE format('SELECT (%s) FROM (VALUES (%L::text)) AS candidate(provider)', existing_check, 'x') INTO accepts_x;
+    IF accepts_x IS DISTINCT FROM true THEN
+      ALTER TABLE public.auth_identities DROP CONSTRAINT auth_identities_provider_check;
+      EXECUTE format('ALTER TABLE public.auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)', existing_check, 'x');
+    END IF;
+  END IF;
+END
+$x_provider_check$;
+
 ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS username text,
   ADD COLUMN IF NOT EXISTS avatar text,

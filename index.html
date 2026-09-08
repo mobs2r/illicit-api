@@ -23937,6 +23937,12 @@
         facebook_not_configured: 'Facebook sign-in is unavailable.',
         gog_not_configured: 'GOG sign-in is unavailable.',
         x_not_configured: 'X sign-in is unavailable.',
+        x_api_forbidden: 'X denied profile access. The site owner needs to check the X app’s API access and permissions.',
+        x_api_unauthorized: 'X could not authorize the profile request. Try reconnecting your X account.',
+        x_api_payment_required: 'X API access requires attention to the app’s billing settings.',
+        x_api_rate_limited: 'X is rate-limiting profile requests. Please try again later.',
+        x_api_unavailable: 'X profile access is temporarily unavailable. Please try again later.',
+        auth_provider_schema_outdated: 'This connection needs a database update. The site owner must apply the continued-dev.sql provider repair.',
         github_not_configured: 'GitHub sign-in is unavailable.',
         battlenet_not_configured: 'Battle.net sign-in is unavailable.',
         osu_not_configured: 'osu! sign-in is unavailable.',
@@ -30342,6 +30348,7 @@
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
+            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x'].filter(authProviderEnabled))}
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -30374,13 +30381,15 @@
               ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
               ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
+              ${authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
+              ${authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
             </div>
             <details class="auth-more-panel">
               <summary>More sign-in options</summary>
               <div class="auth-provider-row">
                 ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
                 ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
-                ${authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch')}
+                ${!authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
                 ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
                 ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
                 ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
@@ -30388,7 +30397,7 @@
                 ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
                 ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
                 ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
-                ${authProviderButton('x', 'id="xLoginModalBtn"', 'X')}
+                ${!authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
                 ${authProviderButton('github', 'id="githubLoginModalBtn"', 'GitHub')}
                 ${authProviderButton('battlenet', 'id="battlenetLoginModalBtn"', 'Battle.net')}
                 ${authProviderButton('osu', 'id="osuLoginModalBtn"', 'osu!')}
