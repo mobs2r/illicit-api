@@ -50,3 +50,12 @@ test('server reward path includes uncapped SAR with B1 and active boosters', asy
     assert.equal(apply(100, data), Math.round(100 * expected * 10000) / 10000);
   }
 });
+
+test('empty or zero SAR configuration cannot silently disable the level boost', () => {
+  const rate = helper(server, 'normalizeSarBonusRate');
+  for (const value of ['', ' ', '0', 0, undefined, null, -1, Infinity, 'invalid']) {
+    assert.equal(rate(value), .0001);
+  }
+  assert.equal(rate('.002'), .002);
+  assert.ok(server.includes('const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeSarBonusRate(SAR_LEVEL_BONUS_PER_LEVEL)'));
+});

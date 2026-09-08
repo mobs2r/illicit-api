@@ -869,7 +869,7 @@ const INACTIVITY_TAX_RATE = 0.05;
 const INACTIVITY_TAX_B1_REDUCTION = 0.0001;
 const WEBFISHING_DAILY_CREDIT_CAP_VALUE = normalizeEnvNumber(WEBFISHING_DAILY_CREDIT_CAP, 2500, 0, 100000);
 const WEBFISHING_MAX_MUTATION_VALUE = normalizeEnvNumber(WEBFISHING_MAX_MUTATION, GAME_MAX_BET, ECONOMY_MIN_AMOUNT, 100000);
-const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeEnvNumber(SAR_LEVEL_BONUS_PER_LEVEL, 0.0001, 0, 0.01);
+const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeSarBonusRate(SAR_LEVEL_BONUS_PER_LEVEL);
 const SAR_LEVEL_CACHE_MS = normalizeEnvNumber(SAR_LEVEL_CACHE_HOURS, 6, 0.25, 168) * 60 * 60 * 1000;
 const TYPING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const TYPING_MAX_BASE_RESULT_REWARD = 150;
@@ -6960,6 +6960,11 @@ function sarLevelFromStatsPayload(payload) {
   // royale.pet exposes SAR's zero-based AccountLevelNew value. Its public site
   // presents that value as a one-based account level.
   return Math.floor(numericLevel) + 1;
+}
+
+function normalizeSarBonusRate(value) {
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate > 0 ? rate : 0.0001;
 }
 
 function sarLevelMultiplier(level, bonusPerLevel = 0.0001) {
