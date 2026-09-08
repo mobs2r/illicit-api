@@ -6053,7 +6053,7 @@ function sanitizeUserSettings(value) {
     }
   });
   if (Object.prototype.hasOwnProperty.call(raw, 'profileBio')) {
-    settings.profileBio = String(raw.profileBio || '').replace(/[<>]/g, '').trim().slice(0, 220);
+    settings.profileBio = String(raw.profileBio || '').replace(/[<>]/g, '').trim().slice(0, 2000);
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileWebsite')) {
     settings.profileWebsite = sanitizeProfileUrl(raw.profileWebsite);
@@ -6953,7 +6953,7 @@ function sarLevelFromStatsPayload(payload) {
   const entry = stats?.AccountLevelNew ?? stats?.AccountLevel;
   const rawLevel = entry && typeof entry === 'object' ? entry.value : entry;
   const numericLevel = Number(rawLevel);
-  if (!Number.isFinite(numericLevel) || numericLevel < 0) {
+  if (rawLevel === null || rawLevel === undefined || typeof rawLevel === 'boolean' || String(rawLevel).trim() === '' || !Number.isFinite(numericLevel) || numericLevel < 0) {
     throw new Error('Super Animal Royale stats did not include a valid account level');
   }
 
