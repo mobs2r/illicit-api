@@ -858,9 +858,10 @@ const ECONOMY_TREASURY_SHOP_SHARE = 0.05;
 const COMMODITY_MARKET_FEE_RATE = 0.02;
 const ECONOMY_ORDER_MAX_QUANTITY = 1000;
 const COIN_BOND_TERMS = Object.freeze({
-  7: Object.freeze({ days: 7, yieldRate: 0.005, label: '7 Day' }),
-  30: Object.freeze({ days: 30, yieldRate: 0.02, label: '30 Day' })
+  7: Object.freeze({ days: 7, yieldRate: 0.005, breakRate: 0.10, label: '7 Day' }),
+  30: Object.freeze({ days: 30, yieldRate: 0.02, breakRate: 0.20, label: '30 Day' })
 });
+const COIN_BOND_ACCOUNT_CAP = 10000;
 const GIFT_VOUCHER_EXPIRY_DAYS = 7;
 const INACTIVITY_TAX_GRACE_DAYS = 30;
 const INACTIVITY_TAX_DAYS = 7;
@@ -8489,7 +8490,10 @@ async function applyInactivityTaxForUser(db, steamId) {
     [steamId, balance, totalTax, taxableDays]
   );
   await db.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -totalTax, 'inactivity_tax']);
-  await addLotteryContribution(db, totalTax, 'inactivity_tax', steamId, {
+  // Split in milli-coins; the lottery keeps the indivisible remainder.
+  const reserveTax = Math.floor(Math.round(totalTax * 1000) / 2) / 1000;
+  await fundEconomyTreasury(db, reserveTax, 'inactivity_tax_reserve', steamId);
+  await addLotteryContribution(db, normalizeCoinAmount(totalTax - reserveTax, 0), 'inactivity_tax', steamId, {
     inactiveDays,
     taxedDays: taxableDays,
     b1Count,
@@ -20085,18 +20089,21 @@ app.get('/api/economy/account', requireUser, async (req, res) => {
   try {
     await client.query('BEGIN');
     await settleExpiredGiftVouchers(client);
-    const [player, treasury, bonds, gifts, inventory, booster] = await Promise.all([
+    const [player, treasury, bonds, gifts, inventory, booster, bondTotals] = await Promise.all([
       client.query('SELECT balance FROM players WHERE steam_id = $1', [req.steamId]),
       client.query('SELECT balance, updated_at FROM economy_treasury WHERE id = 1'),
-      client.query(`SELECT id, principal, yield_rate, term_days, matures_at, claimed_at, principal_paid, yield_paid, created_at
-                    FROM coin_bonds WHERE steam_id = $1 ORDER BY created_at DESC LIMIT 30`, [req.steamId]),
+      client.query(`SELECT id, principal, yield_rate, term_days, matures_at, claimed_at, principal_paid, yield_paid, created_at, broken_at, haircut_paid
+                    FROM coin_bonds WHERE steam_id = $1 ORDER BY (claimed_at IS NULL) DESC, created_at DESC LIMIT 100`, [req.steamId]),
       client.query(`SELECT id, amount, status, sender_steam_id, recipient_steam_id, claimed_by_steam_id, expires_at, claimed_at, created_at
                     FROM coin_gift_vouchers WHERE sender_steam_id = $1 OR recipient_steam_id = $1 OR claimed_by_steam_id = $1
                     ORDER BY created_at DESC LIMIT 30`, [req.steamId]),
       client.query(`SELECT item_id, SUM(quantity)::integer AS quantity FROM user_inventory
                     WHERE steam_id = $1 AND status = 'active' AND stackable = true GROUP BY item_id`, [req.steamId]),
       client.query(`SELECT multiplier, expires_at FROM active_effects
-                    WHERE steam_id = $1 AND effect_type = 'coin_booster' AND expires_at > NOW() LIMIT 1`, [req.steamId])
+                    WHERE steam_id = $1 AND effect_type = 'coin_booster' AND expires_at > NOW() LIMIT 1`, [req.steamId]),
+      client.query(`SELECT COALESCE(SUM(principal), 0) AS principal,
+                    COALESCE(SUM(round(principal * yield_rate, 3)), 0) AS coupons
+                    FROM coin_bonds WHERE steam_id = $1 AND claimed_at IS NULL`, [req.steamId])
     ]);
     await client.query('COMMIT');
     const balance = normalizeCoinAmount(player.rows[0]?.balance || 0, -1000000, 1000000);
@@ -20107,7 +20114,13 @@ app.get('/api/economy/account', requireUser, async (req, res) => {
       debt_policy: 'New earnings reduce the negative balance first. Wagered games unlock at zero.',
       treasury: { balance: Number(treasury.rows[0]?.balance || 0), updated_at: treasury.rows[0]?.updated_at || null },
       bond_terms: Object.values(COIN_BOND_TERMS),
-      bonds: bonds.rows,
+      bonded_principal: Number(bondTotals.rows[0].principal),
+      pending_coupons: Number(bondTotals.rows[0].coupons),
+      bond_principal_cap: COIN_BOND_ACCOUNT_CAP,
+      treasuryLimited: Number(bondTotals.rows[0].coupons) > Number(treasury.rows[0]?.balance || 0),
+      bonds: bonds.rows.map(bond => ({ ...bond, treasuryLimited: bond.claimed_at
+        ? !bond.broken_at && Number(bond.yield_paid) < normalizeCoinAmount(Number(bond.principal) * Number(bond.yield_rate), 0)
+        : Number(bondTotals.rows[0].coupons) > Number(treasury.rows[0]?.balance || 0) })),
       gifts: gifts.rows,
       inventory: Object.fromEntries(inventory.rows.map(row => [row.item_id, Number(row.quantity) || 0])),
       exchange_recipes: UTILITY_EXCHANGE_RECIPES,
@@ -20136,6 +20149,13 @@ app.post('/api/economy/bonds', requireUser, async (req, res) => {
     await client.query('BEGIN');
     const player = await ensurePlayer(client, req.steamId);
     ensureBalanceReserve(Number(player.balance) || 0, amount);
+    // All deposits serialize on the existing treasury row. Principal is not funded into it.
+    const reserve = await client.query('SELECT balance FROM economy_treasury WHERE id = 1 FOR UPDATE');
+    const outstanding = await client.query(`SELECT COALESCE(SUM(principal) FILTER (WHERE steam_id = $1), 0) AS principal,
+      COALESCE(SUM(round(principal * yield_rate, 3)), 0) AS coupons FROM coin_bonds WHERE claimed_at IS NULL`, [req.steamId]);
+    if (Number(outstanding.rows[0].principal) + amount > COIN_BOND_ACCOUNT_CAP) throw new Error('Bond principal cap reached');
+    const coupon = normalizeCoinAmount(amount * term.yieldRate, 0);
+    if (!reserve.rows[0] || Number(outstanding.rows[0].coupons) + coupon > Number(reserve.rows[0].balance) * 2) throw new Error('Bond coupon reserve cap reached');
     await client.query('UPDATE players SET balance = balance - $1 WHERE steam_id = $2', [amount, req.steamId]);
     const created = await client.query(
       `INSERT INTO coin_bonds (steam_id, principal, yield_rate, term_days, matures_at)
@@ -20153,7 +20173,7 @@ app.post('/api/economy/bonds', requireUser, async (req, res) => {
     res.json({ success: true, bond: created.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
+    if (/Insufficient balance|Balance cannot|Bond .* cap reached/.test(err.message)) return res.status(400).json({ error: err.message });
     logEndpointError(req, err, 'Coin Bond creation failed');
     res.status(500).json({ error: 'Could not create Coin Bond' });
   } finally { client.release(); }
@@ -20166,6 +20186,7 @@ app.post('/api/economy/bonds/:id/claim', requireUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await ensurePlayer(client, req.steamId);
     const found = await client.query('SELECT * FROM coin_bonds WHERE id = $1 AND steam_id = $2 FOR UPDATE', [bondId, req.steamId]);
     const bond = found.rows[0];
     if (!bond) throw new Error('Coin Bond not found');
@@ -20187,12 +20208,46 @@ app.post('/api/economy/bonds/:id/claim', requireUser, async (req, res) => {
     );
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
-    res.json({ success: true, principal, requested_yield: requestedYield, yield_paid: yieldPaid, payout });
+    res.json({ success: true, principal, requested_yield: requestedYield, yield_paid: yieldPaid, payout, treasuryLimited: yieldPaid < requestedYield });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (/not found|already claimed|not matured/i.test(err.message)) return res.status(400).json({ error: err.message });
     logEndpointError(req, err, 'Coin Bond claim failed');
     res.status(500).json({ error: 'Could not claim Coin Bond' });
+  } finally { client.release(); }
+});
+
+app.post('/api/economy/bonds/:id/break', requireUser, async (req, res) => {
+  setNoStore(res);
+  const bondId = cleanAuctionId(req.params.id);
+  if (!bondId) return res.status(400).json({ error: 'Invalid Coin Bond' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensurePlayer(client, req.steamId);
+    const found = await client.query('SELECT * FROM coin_bonds WHERE id = $1 AND steam_id = $2 FOR UPDATE', [bondId, req.steamId]);
+    const bond = found.rows[0];
+    if (!bond) throw new Error('Coin Bond not found');
+    if (bond.claimed_at) throw new Error('Coin Bond already claimed');
+    if (new Date(bond.matures_at).getTime() <= Date.now()) throw new Error('Coin Bond already matured; claim it instead');
+    const term = COIN_BOND_TERMS[Number(bond.term_days)];
+    if (!term) throw new Error('Coin Bond term not supported');
+    const principal = normalizeCoinAmount(bond.principal, 0);
+    const haircut = normalizeCoinAmount(principal * term.breakRate, 0);
+    const payout = normalizeCoinAmount(principal - haircut, 0);
+    await fundEconomyTreasury(client, haircut, 'coin_bond_break_haircut', req.steamId, bondId);
+    await client.query('UPDATE players SET balance = balance + $1 WHERE steam_id = $2', [payout, req.steamId]);
+    await client.query(`UPDATE coin_bonds SET claimed_at = NOW(), broken_at = NOW(), principal_paid = $2, yield_paid = 0, haircut_paid = $3 WHERE id = $1`, [bondId, payout, haircut]);
+    await client.query(`INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+      VALUES ($1, $2, 'coin_bond_break', $3, $4::jsonb)`, [req.steamId, payout, bondId, JSON.stringify({ principal, haircut, breakRate: term.breakRate })]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    res.json({ success: true, principal, haircut, payout });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (/not found|already claimed|already matured|not supported/.test(err.message)) return res.status(400).json({ error: err.message });
+    logEndpointError(req, err, 'Coin Bond break failed');
+    res.status(500).json({ error: 'Could not break Coin Bond' });
   } finally { client.release(); }
 });
 

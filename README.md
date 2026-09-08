@@ -1,4 +1,13 @@
 <h1 align="center">Created by: Whacko Mastermind</h1>
+
+### Economy Desk: Bonds and Treasury Default
+
+Liquid coins remain spendable; bonded principal is locked and hidden from inactivity tax. The desk shows liquid, bonded, and treasury balances separately. Bonds retain their existing **7-day 0.5%** and **30-day 2%** term coupons (not annual rates). Coupons are paid only from the treasury: an empty reserve returns principal only, and a partly funded reserve pays a partial coupon. Unpaid yield is not minted or owed later.
+
+Early breaks return principal minus **10% for 7-day bonds** or **20% for 30-day bonds**, with no coupon. The haircut funds the treasury. Outstanding principal is capped at **10,000 coins per account**; new deposits cannot raise global unpaid coupons above twice the current treasury balance. Inactivity tax funds lottery and treasury equally, with any indivisible milli-coin going to lottery.
+
+Coins are a closed grind economy, not a cash product. No coin packs, paid luck, paid gameplay caps, or cash-funded boosters are introduced here.
+
 <p align="center">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&pause=1000&color=F78FC3&center=true&vCenter=true&width=435&lines=68;487;535;1025;1337;1848;2161;2545;3222;3957;5110;7215;147966;346106;1728131;2009158571;540623756;1081247513;3324247572;3362030272;76561199041513241" alt="Typing SVG" />
 </p>
