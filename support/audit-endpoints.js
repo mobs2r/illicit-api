@@ -1658,7 +1658,7 @@ if (!server.includes('await refreshSteamLoginData(accountId, user.providerUserId
 }
 for (const marker of [
   "const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }]",
-  'const CHAT_EMOTE_LIMIT = 2500',
+  'const CHAT_EMOTE_LIMIT = 20000',
   'jsonb_to_recordset($2::jsonb)',
   'chat:emote-empty-refresh:'
 ]) {
@@ -1680,7 +1680,9 @@ if (steamConnectionEmotes.includes("'b1'")) fail(':B1: must remain Steam-invento
 for (const marker of [
   "scope: 'user:read:email user:read:emotes'",
   "new URL('https://api.twitch.tv/helix/chat/emotes/user')",
-  "item.emote_type || '').toLowerCase() !== 'subscriptions'",
+  "https://api.twitch.tv/helix/chat/emotes/global",
+  "const entitlement = String(item.emote_type || 'global').toLowerCase()",
+  'seenCursors.has(cursor)',
   "state: 'api_unavailable'",
   "['steam', 'kick', 'twitch'].map",
   'data-chat-emote-provider-filter='

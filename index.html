@@ -1544,7 +1544,7 @@
     .chat-emote-toolbar.open {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto minmax(0, 1fr);
     }
 
     .chat-emote-controls {
@@ -33909,6 +33909,8 @@
     let communityChatOwnedEmoteTotal = 0;
     let communityChatEmoteQuery = '';
     let communityChatEmoteProviderFilter = 'all';
+    let communityChatEmoteCollectionFilter = 'all';
+    let communityChatEmoteSort = 'name';
     let communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
     let communityChatEmoteLoadVersion = 0;
     let communityChatEmotesLoading = false;
@@ -34451,26 +34453,30 @@
       if (provider.state === 'api_unavailable') return provider.error || `${label} subscription emotes are not exposed by its public API yet.`;
       if (provider.state === 'degraded') return provider.error || `${label} emotes are temporarily unavailable.`;
       if (providerId === 'steam') return 'Steam is connected, but no emotes are available. Sign out and back in with Steam to refresh the backpack.';
-      return `No active ${label} subscription emotes were returned.`;
+      return `No available ${label} emotes were returned.`;
     }
 
     function communityChatEmoteButtonHtml(emote) {
       const code = emote.code || `:${emote.name}:`;
       const displayName = emote.displayName || code || emote.name;
       const count = Number(emote.count || 0);
-      const tooltip = `${displayName} · ${code}${count > 1 ? ` ×${count}` : ''}`;
+      const collection = emote.channelName || emote.gameName || (emote.gameId ? `Steam App ${emote.gameId}` : '');
+      const tooltip = `${displayName} · ${code}${collection ? ` · ${collection}` : ''}${count > 1 ? ` ×${count}` : ''}`;
       return `<button type="button" class="chat-emote-btn" data-chat-emote="${escapeHtml(code)}" title="${escapeHtml(tooltip)}" aria-label="Use ${escapeHtml(displayName)} emote">
         <img src="${escapeHtml(emote.iconUrl)}" alt="" loading="lazy">
       </button>`;
     }
 
-    function filterCommunityChatEmotes(emotes, query = '', provider = 'all') {
+    function filterCommunityChatEmotes(emotes, query = '', provider = 'all', collection = 'all', sort = 'name') {
       const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const group = emote => emote.channelName || emote.gameName || (emote.gameId ? `Steam App ${emote.gameId}` : emote.channelId ? `Channel ${emote.channelId}` : 'Unsorted');
       return emotes.filter(emote => {
         if (provider !== 'all' && emote.provider !== provider) return false;
-        const searchable = `${emote.displayName || ''} ${emote.name || ''} ${emote.code || ''} ${emote.provider || ''}`.toLowerCase();
+        if (collection !== 'all' && `${emote.provider}:${group(emote)}` !== collection) return false;
+        const searchable = `${emote.displayName || ''} ${emote.name || ''} ${emote.code || ''} ${emote.provider || ''} ${group(emote)} ${emote.gameId || ''} ${emote.channelId || ''}`.toLowerCase();
         return terms.every(term => searchable.includes(term));
-      });
+      }).sort((a, b) => (sort === 'source' ? group(a).localeCompare(group(b), undefined, { sensitivity: 'base' }) : 0)
+        || String(a.displayName || a.name || '').localeCompare(String(b.displayName || b.name || ''), undefined, { sensitivity: 'base' }));
     }
 
     function chatEmoteInsertion(value, code, start, end, maxLength = 300) {
@@ -34502,7 +34508,7 @@
       if (!grid || !meta || !action) return;
       const pickerEmotes = communityChatEmotes;
       const query = communityChatEmoteQuery.trim().toLowerCase();
-      const scopedEmotes = filterCommunityChatEmotes(pickerEmotes, query, communityChatEmoteProviderFilter);
+      const scopedEmotes = filterCommunityChatEmotes(pickerEmotes, query, communityChatEmoteProviderFilter, communityChatEmoteCollectionFilter, communityChatEmoteSort);
       const visibleEmotes = scopedEmotes.slice(0, communityChatEmoteVisibleLimit);
       const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
       const scopeLabel = communityChatEmoteProviderFilter === 'all'
@@ -34537,13 +34543,22 @@
       const remaining = Math.max(0, scopedEmotes.length - visibleEmotes.length);
       grid.dataset.renderedCount = String(visibleEmotes.length);
       action.hidden = !remaining;
-      action.textContent = `Show ${Math.min(CHAT_EMOTE_RENDER_BATCH, remaining).toLocaleString()} More`;
+      action.textContent = 'Scroll for more';
+      grid.dataset.totalCount = String(scopedEmotes.length);
       chatEmotesEl.querySelectorAll('[data-chat-emote-provider-filter]').forEach(button => {
         const active = button.dataset.chatEmoteProviderFilter === communityChatEmoteProviderFilter;
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
       if (options.resetScroll) grid.scrollTop = 0;
+      requestAnimationFrame(() => { if (grid.isConnected) extendCommunityChatEmoteScroll(grid); });
+    }
+
+    function extendCommunityChatEmoteScroll(grid) {
+      if (!communityChatEmotePickerOpen || Number(grid.dataset.renderedCount) >= Number(grid.dataset.totalCount)) return;
+      if (grid.scrollHeight - grid.scrollTop - grid.clientHeight > 160) return;
+      communityChatEmoteVisibleLimit += CHAT_EMOTE_RENDER_BATCH;
+      renderCommunityChatEmoteResults({ append: true });
     }
 
     function renderCommunityChatEmotes(options = {}) {
@@ -34594,15 +34609,43 @@
       }).join('');
       chatEmotesEl.innerHTML = `<div class="chat-emote-picker-head">
         <div class="chat-emote-picker-title">Connected Emotes<span>${pickerEmotes.length.toLocaleString()} available</span></div>
-        <input class="chat-emote-search" id="communityChatEmoteSearch" type="search" value="${escapeHtml(communityChatEmoteQuery)}" placeholder="Search by name or code" autocomplete="off" spellcheck="false" aria-label="Search connected emotes">
+        <input class="chat-emote-search" id="communityChatEmoteSearch" type="search" value="${escapeHtml(communityChatEmoteQuery)}" placeholder="Search emotes, games, or channels" autocomplete="off" spellcheck="false" aria-label="Search emotes, games, or channels">
         <button type="button" class="chat-emote-picker-close" data-chat-emote-close aria-label="Close emote picker" title="Close">×</button>
       </div>
       <div class="chat-emote-provider-tabs" role="group" aria-label="Emote providers">
         <button type="button" class="chat-emote-provider-tab" data-chat-emote-provider-filter="all" aria-pressed="false"><span aria-hidden="true">✦</span><span>All</span><span class="chat-emote-provider-count">${pickerEmotes.length.toLocaleString()}</span></button>
         ${providerTabs}
       </div>
-      <div class="chat-emote-results-head"><span class="chat-emote-results-meta" id="communityChatEmoteResultMeta" aria-live="polite"></span><button type="button" class="chat-emote-load-more" id="communityChatEmoteResultAction" data-chat-emote-load-more hidden></button></div>
-      <div class="chat-emote-grid" id="communityChatEmoteGrid" aria-label="Available emotes"></div>`;
+      <div class="chat-emote-provider-tabs">
+        <select class="chat-emote-search" id="communityChatEmoteCollection" aria-label="Filter by game or channel" style="min-width:0;flex:1"><option value="all">All Games &amp; Channels</option></select>
+        <select class="chat-emote-search" id="communityChatEmoteSort" aria-label="Sort emotes"><option value="name">Name A–Z</option><option value="source">Game / Channel</option></select>
+      </div>
+      <div class="chat-emote-results-head"><span class="chat-emote-results-meta" id="communityChatEmoteResultMeta" aria-live="polite"></span><span id="communityChatEmoteResultAction" hidden></span></div>
+      <div class="chat-emote-grid" id="communityChatEmoteGrid" tabindex="0" aria-label="Available emotes, scroll to load more"></div>`;
+
+      const collectionSelect = document.getElementById('communityChatEmoteCollection');
+      const collections = new Map();
+      pickerEmotes.forEach(emote => {
+        const label = emote.channelName || emote.gameName || (emote.gameId ? `Steam App ${emote.gameId}` : emote.channelId ? `Channel ${emote.channelId}` : 'Unsorted');
+        collections.set(`${emote.provider}:${label}`, `${CHAT_EMOTE_PROVIDER_LABELS[emote.provider] || emote.provider} · ${label}`);
+      });
+      collectionSelect.insertAdjacentHTML('beforeend', [...collections].sort((a,b) => a[1].localeCompare(b[1])).map(([value,label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join(''));
+      if (!collections.has(communityChatEmoteCollectionFilter)) communityChatEmoteCollectionFilter = 'all';
+      collectionSelect.value = communityChatEmoteCollectionFilter;
+      collectionSelect.addEventListener('change', event => {
+        communityChatEmoteCollectionFilter = event.target.value;
+        communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
+        renderCommunityChatEmoteResults({ resetScroll: true });
+      });
+      const sortSelect = document.getElementById('communityChatEmoteSort');
+      sortSelect.value = communityChatEmoteSort;
+      sortSelect.addEventListener('change', event => {
+        communityChatEmoteSort = event.target.value;
+        communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
+        renderCommunityChatEmoteResults({ resetScroll: true });
+      });
+      const scrollGrid = document.getElementById('communityChatEmoteGrid');
+      scrollGrid.addEventListener('scroll', () => extendCommunityChatEmoteScroll(scrollGrid), { passive: true });
 
       document.getElementById('communityChatEmoteSearch')?.addEventListener('input', event => {
         communityChatEmoteQuery = event.target.value;
@@ -34620,6 +34663,8 @@
         const providerTab = event.target.closest('[data-chat-emote-provider-filter]');
         if (providerTab) {
           communityChatEmoteProviderFilter = providerTab.dataset.chatEmoteProviderFilter || 'all';
+          communityChatEmoteCollectionFilter = 'all';
+          collectionSelect.value = 'all';
           communityChatEmoteVisibleLimit = CHAT_EMOTE_RENDER_BATCH;
           renderCommunityChatEmoteResults({ resetScroll: true });
           return;
@@ -34631,16 +34676,6 @@
           if (search) search.value = '';
           renderCommunityChatEmoteResults({ resetScroll: true });
           search?.focus();
-          return;
-        }
-        if (event.target.closest('[data-chat-emote-load-more]')) {
-          const grid = document.getElementById('communityChatEmoteGrid');
-          const previousCount = Number(grid?.dataset.renderedCount) || 0;
-          communityChatEmoteVisibleLimit += CHAT_EMOTE_RENDER_BATCH;
-          renderCommunityChatEmoteResults({ append: true });
-          const next = grid?.querySelectorAll('[data-chat-emote]')[previousCount];
-          next?.focus({ preventScroll: true });
-          next?.scrollIntoView({ block: 'nearest' });
           return;
         }
         const emoteButton = event.target.closest('[data-chat-emote]');

@@ -5229,7 +5229,7 @@ const CHAT_HISTORY_LIMIT = 80;
 // Large Steam Community inventories routinely contain more than 1,000 owned
 // emoticons. Keep the whole entitlement set available to chat instead of
 // silently truncating it to the first alphabetical 500 entries.
-const CHAT_EMOTE_LIMIT = 2500;
+const CHAT_EMOTE_LIMIT = 20000;
 const B1_EMOTE_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
 const CHAT_CHANNELS = new Set(['general', 'trade', 'nsfw']);
 const CHAT_NSFW_CHANNEL = 'nsfw';
@@ -5263,6 +5263,7 @@ const STEAM_CONNECTION_CHAT_EMOTE_NAME_SET = new Set(STEAM_CONNECTION_CHAT_EMOTE
 const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick']);
 const CHAT_PROVIDER_EMOTE_CACHE_MS = 5 * 60 * 1000;
 const twitchUserEmoteCache = new Map();
+const steamEmoteGameCache = new Map();
 let b1ClassIdCache = { value: B1_CLASSID_FALLBACK, expiresAt: 0 };
 const DEFAULT_ARCADE_ITEM_IDS = new Set(['clash', 'defaultCue', 'defaultCueBall', 'greenFelt']);
 
@@ -6736,6 +6737,7 @@ function publicSteamEmotePayload(row = {}) {
     displayName: String(row.displayName || row.market_hash_name || row.marketHashName || row.code || `:${name}:`).slice(0, 160),
     default: false,
     provider: 'steam',
+    ...(steamEmoteGameCache.get(name) || {}),
     source: String(row.source || 'inventory').slice(0, 40),
     entitlement: String(row.entitlement || 'inventory').slice(0, 40)
   };
@@ -6877,6 +6879,8 @@ function publicProviderChatEmotePayload(row = {}) {
     displayName: String(row.displayName || row.display_name || row.code || name).slice(0, 160),
     provider,
     providerEmoteId: String(row.providerEmoteId || row.provider_emote_id || '').slice(0, 160),
+    channelId: String(row.channelId || '').slice(0, 40),
+    channelName: String(row.channelName || '').slice(0, 120),
     source: String(row.source || 'subscription').slice(0, 40),
     entitlement: String(row.entitlement || 'subscription').slice(0, 40),
     default: false
@@ -7234,6 +7238,13 @@ async function getDetailedSteamEmotesFromInventory(steamId, retryCount = 0) {
           existing.count += amount;
           existing.icon_url = existing.icon_url || steamEmoteIconUrl(desc, cleanName);
           existing.market_hash_name = existing.market_hash_name || String(desc?.market_hash_name || desc?.market_name || desc?.name || `:${cleanName}:`).slice(0, 160);
+          const gameTag = (Array.isArray(desc?.tags) ? desc.tags : []).find(tag => tag.category === 'Game');
+          const gameName = String(gameTag?.localized_tag_name || gameTag?.name || '').slice(0, 120);
+          const gameId = String(desc?.market_fee_app || '').slice(0, 20);
+          if (gameName || gameId) {
+            if (steamEmoteGameCache.size >= 50000) steamEmoteGameCache.delete(steamEmoteGameCache.keys().next().value);
+            steamEmoteGameCache.set(cleanName, { gameName, gameId });
+          }
           emotesMap.set(cleanName, existing);
         }
         
@@ -10422,10 +10433,12 @@ async function loadChatProviderIdentities(accountId, client = pool) {
 }
 
 function twitchSubscriptionEmotePayload(item = {}) {
-  if (String(item.emote_type || '').toLowerCase() !== 'subscriptions') return null;
+  const entitlement = String(item.emote_type || 'global').toLowerCase();
   const nativeName = String(item.name || '').trim();
   const providerEmoteId = String(item.id || '').trim();
-  const name = normalizeEmoteName(`twitch_${nativeName}`).slice(0, 40);
+  // Punctuation globals (such as :) and :D) must not collapse to one code.
+  const codeName = /^[a-zA-Z0-9_]{1,33}$/.test(nativeName) ? nativeName : `id_${providerEmoteId}`;
+  const name = normalizeEmoteName(`twitch_${codeName}`).slice(0, 40);
   if (!nativeName || !providerEmoteId || !name) return null;
   const format = Array.isArray(item.format) && item.format.includes('animated') ? 'animated' : 'static';
   const iconUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(providerEmoteId)}/${format}/dark/2.0`;
@@ -10435,11 +10448,13 @@ function twitchSubscriptionEmotePayload(item = {}) {
     count: 1,
     iconUrl,
     displayName: nativeName,
-    marketHashName: `Twitch subscription emote ${nativeName}`,
+    marketHashName: `Twitch ${entitlement} emote ${nativeName}`,
     provider: 'twitch',
     providerEmoteId,
-    source: 'subscription',
-    entitlement: 'subscription'
+    channelId: String(item.owner_id || ''),
+    channelName: !item.owner_id || item.owner_id === '0' ? 'Twitch Global' : `Channel ${item.owner_id}`,
+    source: 'twitch-api',
+    entitlement
   });
 }
 
@@ -10450,14 +10465,25 @@ async function loadTwitchSubscriptionEmotes(accountId, identity, options = {}) {
   if (!options.force && cached && cached.expiresAt > Date.now()) return cached.emotes;
   const normalizedScopes = String(identity.scopes || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
   if (normalizedScopes.length && !normalizedScopes.includes('user:read:emotes')) {
-    const err = new Error('Reconnect Twitch to approve subscription-emote access.');
+    const err = new Error('Reconnect Twitch to approve emote access.');
     err.code = 'TWITCH_EMOTE_SCOPE_REQUIRED';
     throw err;
   }
   const accessToken = await getProviderAccessToken(accountId, 'twitch');
   const emotes = [];
+  const headers = { Authorization: `Bearer ${accessToken}`, 'Client-Id': TWITCH_CLIENT_ID, Accept: 'application/json' };
+  const globalResponse = await fetch('https://api.twitch.tv/helix/chat/emotes/global', {
+    headers, signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  if (!globalResponse.ok) throw new Error(`Twitch global emotes returned HTTP ${globalResponse.status}`);
+  const globals = await globalResponse.json();
+  for (const item of Array.isArray(globals.data) ? globals.data : []) {
+    const emote = twitchSubscriptionEmotePayload({ ...item, emote_type: 'global', owner_id: '0' });
+    if (emote) emotes.push(emote);
+  }
   let cursor = '';
-  for (let page = 0; page < 10; page += 1) {
+  const seenCursors = new Set();
+  for (let page = 0; page < 200; page += 1) {
     const url = new URL('https://api.twitch.tv/helix/chat/emotes/user');
     url.searchParams.set('user_id', identity.providerUserId);
     if (cursor) url.searchParams.set('after', cursor);
@@ -10472,7 +10498,7 @@ async function loadTwitchSubscriptionEmotes(accountId, identity, options = {}) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const err = new Error(response.status === 401
-        ? 'Reconnect Twitch to approve subscription-emote access.'
+        ? 'Reconnect Twitch to approve emote access.'
         : `Twitch emotes returned HTTP ${response.status}`);
       err.code = response.status === 401 ? 'TWITCH_EMOTE_SCOPE_REQUIRED' : 'TWITCH_EMOTE_FETCH_FAILED';
       throw err;
@@ -10482,7 +10508,22 @@ async function loadTwitchSubscriptionEmotes(accountId, identity, options = {}) {
       if (emote) emotes.push(emote);
     }
     cursor = String(payload.pagination?.cursor || '');
-    if (!cursor || emotes.length >= CHAT_EMOTE_LIMIT) break;
+    if (!cursor) break;
+    if (seenCursors.has(cursor) || emotes.length >= CHAT_EMOTE_LIMIT) throw new Error('Twitch returned an incomplete or oversized emote collection. Try refreshing later.');
+    seenCursors.add(cursor);
+  }
+  if (cursor) throw new Error('Twitch emote pagination did not finish. Try refreshing later.');
+  const owners = [...new Set(emotes.map(emote => emote.channelId).filter(id => /^\d+$/.test(id) && id !== '0'))];
+  for (let offset = 0; offset < owners.length; offset += 100) {
+    const url = new URL('https://api.twitch.tv/helix/users');
+    owners.slice(offset, offset + 100).forEach(id => url.searchParams.append('id', id));
+    try {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
+      if (!response.ok) continue; // Labels are optional; entitlements are not.
+      const payload = await response.json();
+      const names = new Map((payload.data || []).map(user => [user.id, String(user.display_name || user.login).slice(0, 120)]));
+      for (const emote of emotes) if (names.has(emote.channelId)) emote.channelName = names.get(emote.channelId);
+    } catch (_) { /* Keep the stable channel ID when Twitch cannot resolve its name. */ }
   }
   const merged = mergeChatEmotes(emotes).slice(0, CHAT_EMOTE_LIMIT);
   twitchUserEmoteCache.set(cacheKey, { emotes: merged, expiresAt: Date.now() + CHAT_PROVIDER_EMOTE_CACHE_MS });
