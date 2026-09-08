@@ -9901,7 +9901,7 @@
          Gold:      #D9A94A - deep #9C7A2E */
     }
 
-    #inventoryGrid {
+    :is(#inventoryGrid, .public-inventory-grid) {
       grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     }
 
@@ -9959,7 +9959,7 @@
       padding: 8px;
     }
 
-    #inventoryGrid {
+    :is(#inventoryGrid, .public-inventory-grid) {
       align-items: start;
       grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
       overflow: visible;
@@ -9972,7 +9972,7 @@
       text-align: left;
     }
 
-    #loadoutGrid {
+    :is(#loadoutGrid, .public-loadout-grid) {
       align-items: start;
       gap: 10px;
       grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -9993,8 +9993,8 @@
       margin: 0;
     }
 
-    .inventory-section #loadoutGrid,
-    .inventory-section #inventoryGrid {
+    .inventory-section :is(#loadoutGrid, .public-loadout-grid),
+    .inventory-section :is(#inventoryGrid, .public-inventory-grid) {
       margin-top: 0;
     }
 
@@ -10460,14 +10460,14 @@
       .inventory-filter-bar > :first-child { grid-column: 1 / -1; }
       .inventory-guide-steps { grid-template-columns: 1fr; }
       .inventory-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #inventoryGrid, #loadoutGrid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
+      :is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid) { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
     }
 
     @media (max-width: 430px) {
       .inventory-filter-bar { grid-template-columns: 1fr; }
       .inventory-filter-bar > :first-child { grid-column: auto; }
       .inventory-onboarding { padding: 11px; }
-      #inventoryGrid, #loadoutGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      :is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
       .inventory-card-button { min-height: 142px; padding: 8px; }
       .inventory-action-menu { position: static; min-width: 0; }
     }
@@ -13279,14 +13279,14 @@
     }
 
     .directory-widget .item-grid,
-    .directory-widget #inventoryGrid,
-    .directory-widget #loadoutGrid {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+    .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
       gap: 12px;
       grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
       margin-top: 12px;
     }
 
-    .directory-widget #loadoutGrid {
+    .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
       grid-template-columns: repeat(auto-fit, minmax(166px, 1fr));
     }
 
@@ -13634,8 +13634,8 @@
         grid-column: 1 / -1;
       }
 
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
       }
 
@@ -13729,8 +13729,8 @@
         grid-template-columns: 1fr 1fr;
       }
 
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         gap: 9px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -13767,8 +13767,8 @@
     }
 
     @media (max-width: 360px) {
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         grid-template-columns: 1fr;
       }
 
@@ -13945,14 +13945,14 @@
     }
 
     .directory-widget .item-grid,
-    .directory-widget #inventoryGrid,
-    .directory-widget #loadoutGrid {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+    .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
       gap: 10px;
       grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
       margin-top: 9px;
     }
 
-    .directory-widget #loadoutGrid {
+    .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
       grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
     }
 
@@ -14049,8 +14049,8 @@
         grid-column: 1 / -1;
       }
 
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
       }
 
@@ -14097,8 +14097,8 @@
         min-height: 38px;
       }
 
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         gap: 7px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -18218,20 +18218,20 @@
     .inventory-result-actions {
       flex-wrap: wrap;
     }
-    #inventoryGrid.inventory-grid-compact {
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact {
       grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
       gap: 8px;
     }
-    #inventoryGrid.inventory-grid-compact .inventory-card {
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-card {
       min-height: 0;
       padding: 8px;
     }
-    #inventoryGrid.inventory-grid-compact .inventory-preview-details,
-    #inventoryGrid.inventory-grid-compact .inventory-condition,
-    #inventoryGrid.inventory-grid-compact .inventory-mastery {
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-preview-details,
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-condition,
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-mastery {
       display: none;
     }
-    #inventoryGrid.inventory-grid-compact .inventory-thumb {
+    :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-thumb {
       transform: scale(.88);
       transform-origin: center;
     }
@@ -18383,21 +18383,21 @@
       white-space: nowrap;
     }
 
-    #inventoryGrid,
-    #loadoutGrid {
+    :is(#inventoryGrid, .public-inventory-grid),
+    :is(#loadoutGrid, .public-loadout-grid) {
       align-items: stretch;
       grid-auto-rows: 1fr;
     }
 
-    .directory-widget #inventoryGrid {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid) {
       grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
     }
 
-    .directory-widget #loadoutGrid {
+    .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
       grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) > .inventory-card {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) > .inventory-card {
       box-sizing: border-box;
       display: flex;
       height: 100%;
@@ -18405,7 +18405,7 @@
       padding: 0;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-card-button {
       align-content: start;
       box-sizing: border-box;
       gap: 4px;
@@ -18417,13 +18417,13 @@
       padding: 12px;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button > * {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-card-button > * {
       box-sizing: border-box;
       max-width: 100%;
       min-width: 0;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-thumb {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-thumb {
       align-self: center;
       aspect-ratio: 1;
       box-sizing: border-box;
@@ -18436,7 +18436,7 @@
       width: 54px;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-thumb :is(
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-thumb :is(
       .ball-preview,
       .inventory-thumb-mark,
       .inventory-thumb-webfishing-icon,
@@ -18454,7 +18454,7 @@
       width: 46px;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) :is(
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) :is(
       .inventory-skin-name,
       .inventory-class-name,
       .inventory-condition,
@@ -18467,7 +18467,7 @@
       width: 100%;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-skin-name {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-skin-name {
       align-self: center;
       display: -webkit-box;
       line-height: 1.25;
@@ -18477,28 +18477,28 @@
       -webkit-line-clamp: 2;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) :is(.inventory-class-name, .inventory-grid-line) {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) :is(.inventory-class-name, .inventory-grid-line) {
       display: block;
       line-height: 14px;
       min-height: 14px;
       white-space: nowrap;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-condition {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-condition {
       align-self: center;
       line-height: 16px;
       margin-top: 0;
       min-height: 16px;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-mastery {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-mastery {
       align-self: center;
       box-sizing: border-box;
       margin: 0;
       width: 100%;
     }
 
-    .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-slot-label {
+    .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-slot-label {
       align-self: end;
       border-top: 1px solid var(--ui-border);
       font-weight: 800;
@@ -18520,27 +18520,27 @@
       padding: 0 5px;
     }
 
-    .directory-widget #inventoryGrid.inventory-grid-compact {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact {
       grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
     }
 
-    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-card {
       padding: 0;
     }
 
-    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card-button {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-card-button {
       grid-template-rows: 48px minmax(30px, auto) 14px 14px minmax(14px, auto);
       min-height: 138px;
       padding: 9px;
     }
 
-    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-thumb {
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-thumb {
       height: 46px;
       transform: none;
       width: 46px;
     }
 
-    .directory-widget #inventoryGrid.inventory-grid-compact .inventory-thumb :is(
+    .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-thumb :is(
       .ball-preview,
       .inventory-thumb-mark,
       .inventory-thumb-webfishing-icon,
@@ -18591,8 +18591,8 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .directory-widget #inventoryGrid,
-      .directory-widget #loadoutGrid {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid),
+      .directory-widget :is(#loadoutGrid, .public-loadout-grid) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
@@ -18622,12 +18622,12 @@
         display: none;
       }
 
-      .directory-widget :is(#inventoryGrid, #loadoutGrid) .inventory-card-button {
+      .directory-widget :is(:is(#inventoryGrid, .public-inventory-grid), :is(#loadoutGrid, .public-loadout-grid)) .inventory-card-button {
         min-height: 176px;
         padding: 10px 8px;
       }
 
-      .directory-widget #inventoryGrid.inventory-grid-compact .inventory-card-button {
+      .directory-widget :is(#inventoryGrid, .public-inventory-grid).inventory-grid-compact .inventory-card-button {
         min-height: 136px;
         padding: 8px 6px;
       }
@@ -19024,6 +19024,33 @@
       .command-palette-foot { justify-content: center; }
     }
 
+    /* Shared public/private card geometry and stable overlay boundaries. */
+    #navigationView .nav-section-toggle {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+      min-height: 38px;
+      gap: 8px;
+    }
+    #navigationView .nav-section-toggle .section-title {
+      grid-column: 2;
+      text-align: center;
+      justify-self: center;
+      margin: 0;
+    }
+    #navigationView .nav-section-summary { grid-column: 3; justify-self: end; }
+    #gallery-modal .art-viewer-body { grid-template-rows: minmax(0, 1fr) auto; }
+    #gallery-link { width: 100%; height: 100%; min-width: 0; }
+    #gallery-image { width: 100%; height: 100%; min-height: 0; max-height: min(56dvh, 540px) !important; object-fit: contain !important; }
+    .directory-widget #chatWrapper { isolation: isolate; }
+    .directory-widget #chatWrapper > .chat-header,
+    .directory-widget #communityChatPanel { position: relative; z-index: 3; }
+    .directory-widget #omertaAssistant,
+    .directory-widget #omertaAssistant.open { bottom: calc(100% + 8px); z-index: 1; }
+    .directory-widget #omertaAssistant .assistant-panel { max-height: min(52dvh, 420px); overflow-y: auto; }
+    @media (max-width: 520px) {
+      #navigationView .nav-section-count { display: none; }
+      #gallery-image { max-height: 45dvh !important; }
+    }
   </style>
 </head>
 
@@ -20466,7 +20493,7 @@
               {
                 image: "https://i.imgur.com/BwgCLj2.jpeg",
                 artist: "BerrySlush1",
-                artistUrl: "https://x.com/berryslush1",
+                artistUrl: "https://x.com/BerrySpaghettio",
                 type: "Scene",
                 title: "Crab Dancing!",
                 artistColor: "#FFB6C1",
@@ -25463,11 +25490,16 @@
         || STACKABLE_UTILITY_ITEMS.some(candidate => candidate.id === id);
     }
 
+    function isSetIdentityTag(entry = {}) {
+      return ['displayNameChange', 'vanityUrlChange'].includes(entry.id || entry.item_id)
+        && Boolean(entry.traits?.claimValue);
+    }
+
     function consolidateCachedInventoryStacks(rows = []) {
       const normalized = [];
       const stacks = new Map();
       rows.forEach(row => {
-        if (!isStackableBrowserInventoryItem(row.id)) {
+        if (isSetIdentityTag(row) || !isStackableBrowserInventoryItem(row.id)) {
           normalized.push(row);
           return;
         }
@@ -25687,6 +25719,10 @@
       const row = entry || {};
       const isDefault = row.source === 'default' || row.quality === 'default' || row.item_quality === 'default';
       return {
+        id: row.id || row.item_id,
+        instanceId: row.instanceId || row.instance_id || null,
+        qty: Math.max(1, Number(row.qty ?? row.quantity) || 1),
+        status: row.status || 'active',
         wearFloat: Math.max(0, Math.min(1, Number(row.wearFloat ?? row.wear_float) || 0)),
         acquisitionFloat: row.acquisitionFloat ?? row.acquisition_float ?? null,
         wearClass: row.wearClass || row.wear_class || (isDefault ? 'default' : 'vintage'),
@@ -26654,7 +26690,7 @@
         <span class="inventory-card-traits">${inventoryTraitBadges(item, entry, { compact: true })}</span>
         <span class="inventory-grid-line">${escapeHtml(inventoryGameLabel(item))}</span>
         <span class="inventory-class-name">${escapeHtml(entry.nickname ? inventoryDisplayName(item) : inventoryClassName(item))}</span>
-        ${simpleUtility ? `<span class="inventory-condition">Quantity ×${Math.max(1, Number(entry.qty ?? entry.quantity) || 1)}${entry.traits?.claimValue ? ` · ${escapeHtml(entry.traits.claimValue)}` : ''}</span>` : `<span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>${inventoryMasteryHtml(entry)}`}
+        ${simpleUtility ? `<span class="inventory-condition">${isSetIdentityTag({ ...entry, id: item.id }) ? escapeHtml(entry.traits.claimValue) : `Quantity ×${Math.max(1, Number(entry.qty ?? entry.quantity) || 1)}`}</span>` : `<span class="inventory-condition">${inventoryConditionLineHtml(condition, wearClass, wearFloat, entry)}${stateText ? ` | ${escapeHtml(stateText.trim())}` : ''}</span>${inventoryMasteryHtml(entry)}`}
         ${acquisitionHtml}`;
     }
 
@@ -30969,7 +31005,7 @@
       }
 
       const avatar = getAvatarUrl();
-      const avatarShape = userSettings.avatarShape === 'square' ? '8px' : '50%';
+      const avatarShape = '50%';
       let userB1Count = 0;
       const linkedSteamId = currentSteamProfileId();
       try {
@@ -31719,12 +31755,13 @@
     }
 
     function publicInventoryGrid(inventory = []) {
-      const owned = inventory.filter(entry => Number(entry.quantity) > 0);
+      const owned = consolidateCachedInventoryStacks(inventory.filter(entry => Number(entry.quantity ?? entry.qty) > 0)
+        .map(entry => ({ ...entry, ...inventoryPreviewState(entry) })));
       if (!owned.length) {
         return '<div class="item-grid" style="padding:10px;margin-top:0;"><div class="item-card"><div class="item-name-small">No arcade items.</div><div class="item-meta">Nothing public to show.</div></div></div>';
       }
-      return `<div class="item-grid" style="padding:10px;margin-top:0;">${owned.map(entry => {
-        const item = catalogItemOrRaw(entry.item_id || entry.id);
+      return `<div class="item-grid public-inventory-grid" style="padding:10px;margin-top:0;">${owned.map(entry => {
+        const item = inventoryCatalogItem(entry);
         const state = inventoryPreviewState(entry);
         const condition = itemConditionLabel(state.wearFloat, state.wearClass, state.repairCount, state.quality);
         const pattern = paintPatternLabel(item, state);
@@ -31745,7 +31782,7 @@
         ['Shared Ball', loadout.cue_ball_item_id || loadout.cueBall || 'defaultCueBall', loadout.cue_ball_instance_id || loadout.cueBallInstanceId],
         ['Pool/Roulette Felt', loadout.felt_item_id || loadout.felt || 'greenFelt', loadout.felt_instance_id || loadout.feltInstanceId]
       ].filter(([, id]) => id && id !== 'none');
-      return `<div class="item-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id, instanceId]) => {
+      return `<div class="item-grid public-loadout-grid" style="padding:10px;margin-top:0;">${entries.map(([label, id, instanceId]) => {
         const item = catalogItemOrRaw(id);
         const ownedEntry = publicInventoryEntryForItem(id, inventory, instanceId);
         const state = inventoryPreviewState(ownedEntry || { source: 'default', quality: 'default', wearClass: 'default' });
@@ -32414,7 +32451,7 @@
       const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : publicProfileStatsGrid(profilePlayer, profileStats, inventory, privacy);
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
-      const avatarShape = profilePlayer.avatar_shape === 'circle' ? 'circle' : 'square';
+      const avatarShape = 'circle';
       panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${chaoticWidgetsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
       hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
       const profileActions = panel.querySelector('[data-trade-player]')?.parentElement;
@@ -43711,6 +43748,7 @@
       wiki: 'wiki',
       auction: 'auction',
       art: 'furry',
+      furry: 'furry',
       donate: 'donations',
       donations: 'donations',
       downloads: 'downloads',
