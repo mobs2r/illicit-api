@@ -19066,13 +19066,19 @@
     .market-history table { width: 100%; border-collapse: collapse; font-size: 11px; }
     .market-history th, .market-history td { text-align: right; padding: 7px; border-bottom: 1px solid #332F2B; }
     @media (max-width: 480px) { .directory-widget #auctionItemPages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .art-spotlight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; margin-bottom: 14px; border: 1px solid #713128; border-radius: 12px; background: linear-gradient(120deg, #41120F, #161110); }
-    .art-spotlight h2 { margin: 0 0 8px; color: #F4EFEA; font-size: 22px; }
-    .art-spotlight p { margin: 4px 0; color: #CFC3BD; line-height: 1.6; font-size: 12px; }
+    #furryView > .art-gallery-shell > .art-gallery-main { grid-template-rows: auto auto auto minmax(0, 1fr); }
+    #furryView .art-summary-row { align-items: center; flex-wrap: wrap; }
+    #furryView .artist-discovery { min-width: 0; max-height: min(40dvh, 320px); overflow: auto; border: 1px solid #4A1C1C; border-radius: 8px; background: #0A0A0A; scrollbar-gutter: stable; }
+    #furryView .artist-discovery > summary { cursor: pointer; padding: 10px 12px; font-size: 11px; font-weight: 700; color: #F4EFEA; }
+    #furryView .artist-discovery[open] > summary { border-bottom: 1px solid #4A1C1C; }
+    #furryView .artist-discovery-content { padding: 0 12px 12px; }
+    #furryView .artist-rewards { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; border-top: 1px solid #4A1C1C; padding-top: 12px; }
+    #furryView .artist-rewards p { flex: 1 1 200px; margin: 0; font-size: 10px; line-height: 1.5; color: #CFAEAE; }
     .artist-directory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; padding: 12px 0; }
-    .artist-directory-card { display: grid; gap: 10px; border: 1px solid #4C241F; border-radius: 9px; padding: 12px; background: #171110; min-width: 0; }
-    .artist-social-links { display: flex; flex-wrap: wrap; gap: 6px; }
-    .artist-social-links a { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #59302A; border-radius: 20px; padding: 5px 8px; font-size: 10px; color: #F4EFEA; text-decoration: none; }
+    .artist-directory-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; border: 1px solid #4C241F; border-radius: 9px; padding: 12px; background: #171110; min-width: 0; }
+    .artist-directory-card > button { flex: 0 0 auto; min-height: 34px; width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .artist-social-links { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; }
+    .artist-social-links a { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; box-sizing: border-box; height: 28px; border: 1px solid #59302A; border-radius: 20px; padding: 5px 8px; font-size: 10px; color: #F4EFEA; text-decoration: none; }
     .artist-social-links img { width: 14px; height: 14px; object-fit: contain; }
     .art-contribution-row { display: flex; align-items: center; gap: 12px; padding: 13px; border-bottom: 1px solid #3F2520; }
     .art-contribution-row > div { flex: 1; min-width: 0; }
@@ -19788,11 +19794,13 @@
                 <div>🎨 <strong id="artwork-count">48</strong> Artworks</div>
                 <div>👥 <strong id="artist-count">34</strong> Artists</div>
               </div>
-              <section class="art-spotlight">
-                <div><h2>The Artists Behind Illicit</h2><p>Original characters. Unmistakable style. Meet the people who make this place ours.</p><p>Featured artists earn 50,000 Coins per artwork after account ownership is verified.</p></div>
-                <div><button type="button" class="omerta-btn" onclick="claimArtRewards(this)">Claim Artist Rewards</button><p id="artRewardStatus" role="status">Link your account in Settings, then ask the curator to verify your artist credit.</p></div>
-              </section>
-              <details><summary>Discover the Artists</summary><div id="artistDirectory" class="artist-directory-grid"></div></details>
+              <details class="artist-discovery">
+                <summary>Artists &amp; Links</summary>
+                <div class="artist-discovery-content">
+                  <div id="artistDirectory" class="artist-directory-grid"></div>
+                  <div class="artist-rewards"><button type="button" class="omerta-btn" onclick="claimArtRewards(this)">Claim Artist Rewards</button><p id="artRewardStatus" role="status">50,000 Coins per artwork. Link your account in Settings and request artist verification before claiming.</p></div>
+                </div>
+              </details>
 
               <dialog id="gallery-modal" aria-hidden="true" aria-labelledby="gallery-counter">
                 <div class="art-viewer-head">
@@ -20796,10 +20804,17 @@
 
             const ARTIST_SOCIALS = {"NiixARTs":[{"label":"Bluesky","url":"https://bsky.app/profile/niixarts.bsky.social"},{"label":"Games","url":"https://niixarts.itch.io/"}],"Claushowx":[{"label":"VGen","url":"https://vgen.co/claushowx"}],"scstrangevt":[{"label":"VGen","url":"https://vgen.co/scstrangevt"},{"label":"Website","url":"https://strangeimmortalvt.carrd.co/"}],"Aussie_Kitten":[{"label":"X","url":"https://x.com/aussiecatto"},{"label":"Twitch","url":"https://www.twitch.tv/aussiekitten"},{"label":"Instagram","url":"https://www.instagram.com/aussie_kitten_/"},{"label":"Ko-fi","url":"https://ko-fi.com/aussiekitten"},{"label":"VGen","url":"https://vgen.co/aussiekitten"}],"tikovka_pumpkin":[{"label":"X","url":"https://x.com/tikovka_pumpkin"}],"fizzlefer":[{"label":"Ko-fi","url":"https://ko-fi.com/fizzlefer/commissions"}],"LLivael":[{"label":"Ko-fi","url":"https://ko-fi.com/lichtvonhell"},{"label":"Website","url":"https://livonell.carrd.co/","adult":true}],"applieio":[{"label":"Bluesky","url":"https://bsky.app/profile/applieio.bsky.social","adult":true},{"label":"Portfolio","url":"https://applieicomm.carrd.co/","adult":true}],"LashSleeper":[{"label":"Bluesky","url":"https://bsky.app/profile/lashsleeper.bsky.social","adult":true},{"label":"Patreon","url":"https://www.patreon.com/cw/lashsleeper","adult":true}],"asdfh_sketch":[{"label":"Fiverr","url":"https://www.fiverr.com/asdfh_sketch","adult":true}]};
 
+            // Dated audit flags, not guesses at replacement accounts. Keep credit
+            // visible when a destination is unavailable or not suitable for default mode.
+            const ARTIST_LINK_FLAGS = {"https://x.com/cycringz":{"unavailable":true},"https://x.com/jorowalksontwo":{"unavailable":true},"https://x.com/SoftCritterz":{"unavailable":true},"https://x.com/tikovka_pumpkin":{"unavailable":true},"https://bsky.app/profile/ryketf.bsky.social":{"adult":true},"https://bsky.app/profile/wolfspell.bsky.social":{"adult":true}};
+
             function artistSocialLinks(commission) {
               const base = commission.artistUrl ? [{ url: commission.artistUrl }] : [];
               return [...base, ...(ARTIST_SOCIALS[commission.artist] || [])]
+                .map(link => ({ ...link, ...(ARTIST_LINK_FLAGS[link.url] || {}) }))
+                .filter(link => !link.unavailable)
                 .filter(link => !link.adult || canShowSensitiveContent())
+                .filter(link => { try { const url = new URL(link.url); return url.protocol === 'https:' && !url.username && !url.password; } catch (_) { return false; } })
                 .filter((link, index, links) => links.findIndex(other => other.url === link.url) === index);
             }
 
@@ -20819,6 +20834,7 @@
                 icon.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(url.hostname) + '&sz=32';
                 icon.alt = '';
                 icon.loading = 'lazy';
+                icon.onerror = () => { icon.hidden = true; };
                 const label = document.createElement('span');
                 label.textContent = link.label || labels[url.hostname] || 'Website';
                 anchor.append(icon, label);
@@ -20839,10 +20855,22 @@
                 filter.className = 'omerta-btn';
                 filter.type = 'button';
                 filter.textContent = name + ' · ' + works.length + (works.length === 1 ? ' Artwork' : ' Artworks');
-                filter.onclick = () => { artistFilter = name; artistFilterText.textContent = name; renderCommissionsList(); };
+                filter.onclick = () => {
+                  artistFilter = name;
+                  artistFilterText.textContent = name;
+                  directory.closest('details').open = false;
+                  renderCommissionsList();
+                  artistFilterButton.focus();
+                };
                 const links = document.createElement('div');
                 links.className = 'artist-social-links';
                 appendArtistSocials(links, works[0]);
+                if (!links.childElementCount) {
+                  const note = document.createElement('span');
+                  note.className = 'item-meta';
+                  note.textContent = 'No Public Links';
+                  links.append(note);
+                }
                 card.append(filter, links);
                 directory.append(card);
               });
@@ -21279,9 +21307,11 @@
               galleryLink.title = 'Open full-size image';
               galleryArtist.textContent = commission.artist;
               appendArtistSocials(document.getElementById('gallery-artist-socials'), commission);
-              galleryArtist.href = commission.artistUrl || '#';
-              galleryArtist.title = commission.artistUrl ? `Open ${commission.artist}'s profile` : '';
-              galleryArtist.style.pointerEvents = commission.artistUrl ? 'auto' : 'none';
+              const artistLink = artistSocialLinks(commission)[0]?.url;
+              if (artistLink) galleryArtist.href = artistLink;
+              else galleryArtist.removeAttribute('href');
+              galleryArtist.title = artistLink ? `Open ${commission.artist}'s profile` : '';
+              galleryArtist.style.pointerEvents = artistLink ? 'auto' : 'none';
               galleryArtist.style.color = commission.artistColor;
               galleryType.textContent = commission.type;
               galleryType.style.backgroundColor = commission.artistColor + '40';
