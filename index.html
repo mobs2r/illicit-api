@@ -19080,6 +19080,8 @@
     .artist-social-links { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; }
     .artist-social-links a { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; box-sizing: border-box; height: 28px; border: 1px solid #59302A; border-radius: 20px; padding: 5px 8px; font-size: 10px; color: #F4EFEA; text-decoration: none; }
     .artist-social-links img { width: 14px; height: 14px; object-fit: contain; }
+    .profile-bio { margin-top: 10px; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: #CFC3BD; text-align: left; }
+    .public-profile-head > div { min-width: 0; flex: 1; }
     .art-contribution-row { display: flex; align-items: center; gap: 12px; padding: 13px; border-bottom: 1px solid #3F2520; }
     .art-contribution-row > div { flex: 1; min-width: 0; }
     #leaderboardSortBar { display: flex; flex-wrap: wrap; justify-content: center; }
@@ -22378,7 +22380,8 @@
               <div class="setting-description">Shown on your public card.</div>
             </div>
           </div>
-          <textarea id="profileBioInput" class="setting-input" rows="3" style="width:100%;box-sizing:border-box;resize:vertical;" maxlength="220" placeholder="Write a short profile bio..."></textarea>
+          <textarea id="profileBioInput" class="setting-input" rows="5" style="width:100%;box-sizing:border-box;resize:vertical;" maxlength="2000" aria-describedby="profileBioLimit" placeholder="Write your profile bio..."></textarea>
+          <div id="profileBioLimit" class="setting-description">Up to 2,000 characters.</div>
           <div class="settings-subgroup" aria-labelledby="profileLinksSettingsTitle">
             <div class="settings-subgroup-title" id="profileLinksSettingsTitle">Profile icons</div>
             <div class="setting-description">These appear as icons beside Steam, Discord, Twitch, and your other public connections.</div>
@@ -31285,6 +31288,7 @@
               <div class="profile-info-card">
                 <div class="profile-label">Linked Accounts</div>
                 <div class="profile-value">${accountLinksHtml || escapeHtml(currentUser.loginUsername || currentUser.username || '')}</div>
+                ${profileBioHtml(userSettings.profileBio)}
               </div>
             </div>
             <div class="balance-card">
@@ -31307,10 +31311,6 @@
             </div>
             ${selfProfileData ? profilePresenceHtml(selfProfileData.presence) + '<div class="settings-section-title" style="margin-top:12px;">Game Stats</div>' + publicProfileStatsGrid(selfProfileData.player || currentUser, selfProfileData.stats || {}, selfProfileData.inventory || [], selfProfileData.privacy || {}) + '<div class="settings-section-title" style="margin-top:12px;">Owned Arcade Items</div>' + publicInventoryGrid(selfProfileData.inventory || []) : '<div class="item-card"><div class="item-name-small">Stats unavailable.</div><div class="item-meta">Sign in to view stats and items.</div></div>'}
             <div class="profile-info-row">
-              <div class="profile-info-card">
-                <div class="profile-label">Bio</div>
-                <div class="profile-value" style="font-size:13px;line-height:1.4;">${escapeHtml(userSettings.profileBio || 'No bio.')}</div>
-              </div>
               <div class="profile-info-card">
                 <div class="profile-label">Showcase</div>
                 ${renderBallPreview(showcaseItem)}
@@ -31884,7 +31884,6 @@
       const winRate = poolGames ? Math.round((poolWins / poolGames) * 100) : 0;
       const joinedAt = player.joined_at || player.created_at || player.joinedAt;
       const joined = joinedAt ? new Date(joinedAt).toLocaleDateString() : 'Unknown';
-      const bio = String(player.profile_bio || '').trim();
       const b1Count = Number(player.b1_count ?? player.b1Count) || 0;
       const b1Bonus = Number(player.b1_bonus_percent ?? player.b1BonusPercent) || Math.max(0, b1Count) * 0.1;
       const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
@@ -31936,7 +31935,6 @@
         if (/^0 bets|^0 games/.test(text)) return false;
         return /[1-9]/.test(text);
       };
-      if (bio) cards.splice(3, 0, ['Bio', bio]);
       const visibleCards = cards.filter(hasUsefulProfileStat);
       const statLabelHtml = label => label === '__B1__'
         ? '<span class="profile-stat-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> B1</span>'
@@ -32604,6 +32602,11 @@
       }
     }
 
+    function profileBioHtml(value) {
+      const bio = String(value || '').trim();
+      return bio ? `<div class="profile-bio">${escapeHtml(bio)}</div>` : '';
+    }
+
     function closePublicProfile(options = {}) {
       chaoticProfileRenderSequence += 1;
       const panel = document.getElementById('publicProfilePanel');
@@ -32680,7 +32683,7 @@
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = 'circle';
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${chaoticWidgetsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
+      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${chaoticWidgetsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
       hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
       const profileActions = panel.querySelector('[data-trade-player]')?.parentElement;
       if (!isSelf && profileActions && profilePlayer.steam_id) profileActions.insertAdjacentHTML('afterbegin', `<button type="button" class="omerta-btn" data-dm-player="${escapeHtml(profilePlayer.steam_id)}">Message</button>`);
