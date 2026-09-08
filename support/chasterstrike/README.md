@@ -9,11 +9,12 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 
 The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
 
-Lock actions follow Chaster's current resolved `permissions.grants` contract. The connected role is only a legacy fallback when an older lock response has no permission block; custom and full-trust locks use their explicit `lock.time.add`, `lock.time.remove`, `lock.freeze`, and `lock.unfreeze` grants.
+Lock actions follow Chaster's resolved `permissions.grants` contract. Only adding time keeps the legacy wearer/keyholder fallback. Removing time and freezing require explicit grants. This planner never emits unfreeze.
 
 The authenticated API routes live in `server.js`:
 
 - `GET /api/chasterstrike/dashboard`
+- `PUT /api/chasterstrike/contract`
 - `POST /api/chasterstrike/steam-connection`
 - `POST /api/chasterstrike/sync`
 - `DELETE /api/chasterstrike/steam-connection`
@@ -28,3 +29,15 @@ Analysis is deliberately separate from applying a consequence. The database row 
 `STEAM_API_KEY` lets the server call Valve's `GetNextMatchSharingCode` endpoint with the linked Steam ID, the user-supplied Game Authentication Code, and the latest known match token. HTTP 403/412 responses put the connection into `needs_attention`; HTTP 429/503 responses set a retry time and stop the chain. A sync discovers at most 20 codes per request.
 
 Direct `.dem` upload needs no resolver. Valve's match-history endpoint returns sharing codes, not demo bytes, so a raw or queued sharing code still needs an external Steam Game Coordinator-aware resolver configured with `CS2_DEMO_RESOLVER_URL`; the resolver must return a public HTTPS URL to a decompressed `.dem` file.
+
+## Round Tape and Contracts
+
+Apply the additive Strike block in `support/start-up.sql` before deploying this change. The new contract table is backend-only with RLS enabled and no browser policies. No live migration or lock action is part of the test suite.
+
+Kills, fractional assists, and modest headshot credits offset deaths. Round lines add first-death taxes, multi-kill credits, and clutch-win credits. Freeze requires preset/contract opt-in plus either the severe-loss cliff or a lost 1v3+ decisive round. A recorded match-end event identifies a decisive round; missing roster snapshots never infer a clutch. The native parser remains in its worker. Tick output must use row arrays (`orderBySteamid: false`), not grouped objects.
+
+Unknown, casual, deathmatch, and unrecognized numeric modes are low-confidence. By default they cannot earn relief. Header mode labels are not proof of demo authenticity. Low-confidence Apply requires explicit acknowledgement; do not use uploaded demos as trusted competitive attestation.
+
+The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Sync only discovers tokens; Analyze remains explicit. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
+
+Saved JSON contracts default to balanced. Keyholder snapshots prevent loosening any reward/tax/limit; selecting a preset cannot bypass that check. A pending judgement that predates a tighter protected contract cannot apply. Daily relief is reserved atomically per account at Apply (midnight UTC reset), before contacting Chaster. Failed, partial, or uncertain attempts keep their reservation. Concurrent requests cannot spend the same daily allowance. Processing results are also non-retryable; remote calls never run inside a database transaction.

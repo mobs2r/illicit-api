@@ -2114,4 +2114,19 @@ BEGIN
 END
 $security_advisor$;
 
+-- Strike contracts are backend-only; browser roles receive no policies.
+ALTER TABLE coin_bonds ADD COLUMN IF NOT EXISTS broken_at timestamptz;
+ALTER TABLE coin_bonds ADD COLUMN IF NOT EXISTS haircut_paid numeric(20,3) NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_coin_bonds_outstanding ON coin_bonds(steam_id) WHERE claimed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS chasterstrike_contracts (
+  account_id text PRIMARY KEY,
+  contract jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(contract) = 'object'),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE chasterstrike_contracts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz;
+CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations
+  ON chasterstrike_demo_logs(account_id, relief_reserved_at) WHERE relief_reserved_at IS NOT NULL;
+
 COMMIT;

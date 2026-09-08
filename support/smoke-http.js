@@ -398,7 +398,18 @@ async function run() {
   assert(healthBody.database_checks?.arcade_economy_schema?.state === 'failed', 'Readiness payload omitted the failed local schema check');
   assert(healthBody.database_checks?.postgres_parameter_reuse?.state === 'pending', 'Readiness payload did not preserve the pending PostgreSQL query checks');
   assert(healthBody.database_checks?.auth_session_round_trip?.state === 'pending', 'Readiness payload did not preserve the pending auth-session check');
-  assert(healthBody.database_checks?.webfishing_item_withdrawal?.state === 'pending', 'Readiness payload omitted the WEBFISHING withdrawal state');
+  assert(healthBody.database_checks?.webfishing_item_catalog?.state === 'pending', 'Readiness payload omitted the pending WEBFISHING catalog check');
+  assert(!Object.hasOwn(healthBody.database_checks, 'webfishing_item_withdrawal'), 'Readiness still advertises the retired destructive withdrawal');
+
+  const manifestResponse = await fetch(`${baseUrl}/api/integrations/webfishing/manifest`);
+  assert(manifestResponse.status === 200, 'Public WEBFISHING bootstrap manifest is unavailable');
+  const manifest = await manifestResponse.json();
+  assert(manifest.session?.required_for_mutations === true && manifest.session?.authoritative_events === true, 'Manifest omitted authoritative session requirements');
+  assert(manifest.endpoints?.event_commit === '/api/integrations/webfishing/events/commit', 'Manifest omitted the authoritative event endpoint');
+  assert(manifest.retired_endpoints?.includes('/api/integrations/webfishing/shop-purchase'), 'Manifest no longer marks unsigned purchases retired');
+  for (const forbidden of ['token', 'access_token', 'account_id', 'balance', 'api_secret']) {
+    assert(!Object.hasOwn(manifest, forbidden), `Public manifest exposed ${forbidden}`);
+  }
   assert(Array.isArray(healthBody.configuration?.oauth_callback_fallbacks) && healthBody.configuration.oauth_callback_fallbacks.includes('google'), 'Readiness payload omitted repaired OAuth callbacks');
   assert(Array.isArray(healthBody.configuration?.embed_allowed_origins) && healthBody.configuration.embed_allowed_origins.includes('https://relay-smoke.example'), 'Readiness payload omitted normalized embed origins');
 

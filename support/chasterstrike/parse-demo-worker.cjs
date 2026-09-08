@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
+// Native bindings are loaded only by main(), never by synthetic-row tests.
 
 function asRows(value) {
   return Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
@@ -42,31 +42,71 @@ function findPlayer(players, query) {
   throw new Error('That player was not found in the demo. Check the Steam ID or use the exact in-game name.');
 }
 
-function roundRecord(events, demoPath, steamId) {
-  const rounds = events.filter(event => eventName(event) === 'round_end');
-  const roundTicks = rounds.map(event => numberValue(event, 'tick')).filter(tick => tick > 0);
-  if (!roundTicks.length) return { won: 0, lost: 0 };
-  const ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, true));
-  const teamByTick = new Map(ticks.map(row => [numberValue(row, 'tick'), numberValue(row, 'team_num', 'team_number')]));
-  let won = 0;
-  let lost = 0;
-  for (const round of rounds) {
-    const winner = numberValue(round, 'winner');
-    const team = teamByTick.get(numberValue(round, 'tick'));
-    if (!team || (winner !== 2 && winner !== 3)) continue;
-    if (team === winner) won += 1;
-    else lost += 1;
+function buildRoundTape(events, ticks, steamId, rosterIds = []) {
+  const ordered = asRows(events).slice().sort((a, b) => numberValue(a, 'tick') - numberValue(b, 'tick'));
+  const snapshots = new Map();
+  for (const row of asRows(ticks)) {
+    const tick = numberValue(row, 'tick');
+    if (!snapshots.has(tick)) snapshots.set(tick, []);
+    snapshots.get(tick).push(row);
   }
-  return { won, lost };
+  const blank = n => ({ n, won: null, kills: 0, deaths: 0, assists: 0, headshots: 0, firstDeath: false, multiKill: 0, clutchAlive: 0, clutchWon: false, planted: false, defused: false, matchPoint: false });
+  const rounds = [];
+  let round = blank(1), alive = new Map(), team = 0, deathCount = 0, started = false;
+  const userId = row => stringValue(row, 'user_steamid', 'userid_steamid', 'user_xuid', 'userid_xuid');
+  for (const event of ordered) {
+    const name = eventName(event), tick = numberValue(event, 'tick');
+    if (name === 'round_start') {
+      round = blank(rounds.length + 1);
+      started = true;
+      deathCount = 0;
+      alive = new Map((snapshots.get(tick) || []).filter(row => boolValue(row, 'is_alive')).map(row => [stringValue(row, 'steamid', 'steam_id'), numberValue(row, 'team_num')]));
+      team = alive.get(steamId) || 0;
+      if (rosterIds.some(id => !alive.has(id))) team = 0;
+    } else if (name === 'player_death') {
+      const victim = userId(event), attacker = stringValue(event, 'attacker_steamid', 'attacker_xuid');
+      if (victim && attacker === steamId && victim !== steamId) {
+        round.kills += 1;
+        if (boolValue(event, 'headshot')) round.headshots += 1;
+      }
+      if (victim === steamId) { round.deaths += 1; round.firstDeath = started && deathCount === 0; }
+      if (stringValue(event, 'assister_steamid', 'assister_xuid') === steamId) round.assists += 1;
+      deathCount += 1;
+      alive.delete(victim);
+      // Require a complete round-start roster; missing snapshots never invent a clutch.
+      if ((team === 2 || team === 3) && alive.has(steamId)) {
+        const friends = [...alive.values()].filter(value => value === team).length;
+        const enemies = [...alive.values()].filter(value => value === (team === 2 ? 3 : 2)).length;
+        if (friends === 1 && enemies > 0) round.clutchAlive = Math.max(round.clutchAlive, enemies);
+      }
+    } else if (name === 'bomb_planted' && userId(event) === steamId) round.planted = true;
+    else if (name === 'bomb_defused' && userId(event) === steamId) round.defused = true;
+    else if (name === 'round_end') {
+      const player = (snapshots.get(tick) || []).find(row => stringValue(row, 'steamid', 'steam_id') === steamId);
+      const endTeam = numberValue(player, 'team_num') || team;
+      const winner = numberValue(event, 'winner');
+      if ([2, 3].includes(endTeam) && [2, 3].includes(winner)) round.won = endTeam === winner;
+      round.multiKill = round.kills >= 2 ? round.kills : 0;
+      round.clutchWon = round.clutchAlive > 0 && round.won === true;
+      rounds.push(round);
+      round = blank(rounds.length + 1);
+      alive = new Map(); team = 0; deathCount = 0; started = false;
+    } else if (name === 'cs_win_panel_match' && rounds.length) {
+      // Only a recorded match-end event proves that the previous round was decisive.
+      rounds[rounds.length - 1].matchPoint = true;
+    }
+  }
+  return rounds;
 }
 
 function main() {
+  const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
   const demoPath = process.argv[2];
   const playerQuery = Buffer.from(process.argv[3] || '', 'base64url').toString('utf8');
   if (!demoPath || !playerQuery) throw new Error('The parser did not receive a demo and player.');
   const header = parseHeader(demoPath) || {};
   const players = asRows(parsePlayerInfo(demoPath));
-  const events = asRows(parseEvents(demoPath, ['player_death', 'round_mvp', 'round_end']));
+  const events = asRows(parseEvents(demoPath, ['player_death', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match']));
   const player = findPlayer(players, playerQuery);
   const steamId = stringValue(player, 'steamid', 'steam_id');
   const playerName = stringValue(player, 'name') || 'Unknown player';
@@ -76,26 +116,41 @@ function main() {
   const kills = deaths.filter(event => {
     const attacker = stringValue(event, 'attacker_steamid', 'attacker_xuid');
     const victim = stringValue(event, 'user_steamid', 'userid_steamid', 'user_xuid');
-    return attacker === steamId && victim !== steamId;
+    return Boolean(victim) && attacker === steamId && victim !== steamId;
   });
   const playerDeaths = deaths.filter(event => stringValue(event, 'user_steamid', 'userid_steamid', 'user_xuid') === steamId).length;
   const assists = deaths.filter(event => stringValue(event, 'assister_steamid', 'assister_xuid') === steamId).length;
   const headshots = kills.filter(event => boolValue(event, 'headshot')).length;
   const mvps = events.filter(event => eventName(event) === 'round_mvp' && stringValue(event, 'userid_steamid', 'user_steamid', 'userid_xuid') === steamId).length;
-  const rounds = roundRecord(events, demoPath, steamId);
+  const roundTicks = [...new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event))).map(event => numberValue(event, 'tick')).filter(tick => tick > 0))];
+  let ticks = [];
+  if (roundTicks.length) {
+    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
+    catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
+  }
+  const rosterIds = players.map(row => stringValue(row, 'steamid', 'steam_id')).filter(id => id && id !== '0');
+  const tape = buildRoundTape(events, ticks, steamId, rosterIds);
+  const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
   const kdRatio = playerDeaths === 0 ? kills.length : kills.length / playerDeaths;
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';
   process.stdout.write(JSON.stringify({
-    mapName: stringValue(header, 'map_name') || 'Unknown map', playerName, playerSteamId: steamId,
+    mapName: stringValue(header, 'map_name', 'mapName') || 'Unknown map',
+    gameMode: stringValue(header, 'game_mode', 'gameMode') || 'unknown',
+    rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
+    clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
+    playerName, playerSteamId: steamId,
     kills: kills.length, deaths: playerDeaths, assists, headshots,
     headshotPercent: kills.length ? Math.round((headshots / kills.length) * 1000) / 10 : 0,
     kdRatio: Math.round(kdRatio * 100) / 100, roundsWon: rounds.won, roundsLost: rounds.lost, mvps, result
   }));
 }
 
-try {
-  main();
-} catch (error) {
-  process.stderr.write(`CHASTERSTRIKE_ERROR: ${error instanceof Error ? error.message : 'Demo parsing failed.'}\n`);
-  process.exit(2);
+module.exports = { buildRoundTape };
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(`CHASTERSTRIKE_ERROR: ${error instanceof Error ? error.message : 'Demo parsing failed.'}\n`);
+    process.exit(2);
+  }
 }

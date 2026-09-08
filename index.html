@@ -21410,7 +21410,8 @@
                 <div class="economy-desk-grid">
                   <section class="economy-card">
                     <strong>Coin Bonds</strong>
-                    <div class="item-meta">Lock coins for a fixed term. Yield is paid only from the public treasury reserve.</div>
+                    <div class="item-meta">Bonded coins are hidden from inactivity tax. Coupons come only from the treasury and can default; principal is returned at maturity. Break early for a 10% haircut (7 days) or 20% (30 days), with no coupon.</div>
+                    <div class="item-meta" id="bondReserveMeter"></div>
                     <div class="economy-form">
                       <input id="bondAmount" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Coins">
                       <select id="bondTerm" class="filter-select"><option value="7">7 Days · 0.5%</option><option value="30">30 Days · 2%</option></select>
@@ -27371,7 +27372,10 @@
       const desk = document.querySelector('.economy-desk');
       if (!desk || desk.dataset.bound === 'true') return;
       desk.dataset.bound = 'true';
-      document.getElementById('createBondBtn')?.addEventListener('click', async () => {
+      document.getElementById('createBondBtn')?.addEventListener('click', async event => {
+        const button = event.currentTarget;
+        if (button.disabled) return;
+        button.disabled = true;
         try {
           await economyRequest('/api/economy/bonds', { method: 'POST', body: JSON.stringify({
             amount: document.getElementById('bondAmount')?.value,
@@ -27380,6 +27384,7 @@
           showToast('Coin Bond created.', 'success');
           await renderEconomyDesk();
         } catch (err) { showToast(err.message, 'warning'); }
+        finally { button.disabled = false; }
       });
       document.getElementById('createGiftBtn')?.addEventListener('click', async () => {
         try {
@@ -27425,13 +27430,19 @@
       document.getElementById('receiptSearch')?.addEventListener('keydown', event => { if (event.key === 'Enter') renderEconomyReceipts(); });
       document.getElementById('receiptDirection')?.addEventListener('change', () => renderEconomyReceipts());
       document.getElementById('bondList')?.addEventListener('click', async event => {
-        const button = event.target.closest('[data-claim-bond]');
-        if (!button) return;
+        const button = event.target.closest('[data-claim-bond], [data-break-bond]');
+        if (!button || button.disabled) return;
+        const breaking = Boolean(button.dataset.breakBond);
+        if (breaking && !confirm(`Break this bond early?\n\n${button.dataset.breakSummary}\nThe haircut funds the treasury. No coupon is paid.`)) return;
+        button.disabled = true;
         try {
-          const data = await economyRequest(`/api/economy/bonds/${encodeURIComponent(button.dataset.claimBond)}/claim`, { method: 'POST', body: '{}' });
-          showToast(`Bond paid ${economyCoins(data.payout)} coins.`, 'success');
+          const data = await economyRequest(`/api/economy/bonds/${encodeURIComponent(button.dataset.breakBond || button.dataset.claimBond)}/${breaking ? 'break' : 'claim'}`, { method: 'POST', body: '{}' });
+          showToast(breaking ? `Returned ${economyCoins(data.payout)} coins; ${economyCoins(data.haircut)} funded the treasury.`
+            : data.treasuryLimited ? `Treasury default: paid ${economyCoins(data.payout)} coins, including ${economyCoins(data.yield_paid)} of ${economyCoins(data.requested_yield)} coupon.`
+            : `Bond paid ${economyCoins(data.payout)} coins.`, data.treasuryLimited ? 'warning' : 'success');
           await renderEconomyDesk();
         } catch (err) { showToast(err.message, 'warning'); }
+        finally { button.disabled = false; }
       });
       document.getElementById('giftList')?.addEventListener('click', async event => {
         const button = event.target.closest('[data-cancel-gift]');
@@ -27477,7 +27488,8 @@
           economyRequest('/api/arcade/shop')
         ]);
         summary.innerHTML = [
-          `<div class="economy-stat"><span class="item-meta">Balance</span><strong>${economyCoins(account.balance)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Liquid Coins</span><strong>${economyCoins(account.balance)}</strong></div>`,
+          `<div class="economy-stat"><span class="item-meta">Bonded Coins</span><strong>${economyCoins(account.bonded_principal)}</strong></div>`,
           `<div class="economy-stat"><span class="item-meta">Debt</span><strong class="${account.debt > 0 ? 'economy-negative' : 'economy-positive'}">${economyCoins(account.debt)}</strong></div>`,
           `<div class="economy-stat"><span class="item-meta">Treasury</span><strong>${economyCoins(account.treasury?.balance)}</strong></div>`,
           `<div class="economy-stat"><span class="item-meta">7-Day Net Flow</span><strong>${economyCoins(Number(dashboard.flow?.sources_7d || 0) - Number(dashboard.flow?.sinks_7d || 0))}</strong></div>`,
@@ -27492,10 +27504,18 @@
         const exchangeInventory = document.getElementById('exchangeInventory');
         if (exchangeInventory) exchangeInventory.innerHTML = Object.entries(account.inventory || {}).filter(([id]) => id === 'repairKit' || /Scratcher$/.test(id)).map(([id, quantity]) => `<div class="economy-list-row"><span>${escapeHtml(getCatalogItem(id).name || id)}</span><strong>×${quantity}</strong></div>`).join('') || '<div class="item-meta">No exchange utilities in inventory.</div>';
         const bondList = document.getElementById('bondList');
+        const reserveMeter = document.getElementById('bondReserveMeter');
+        if (reserveMeter) reserveMeter.textContent = `Bonded ${economyCoins(account.bonded_principal)} / ${economyCoins(account.bond_principal_cap)} cap · Pending coupons ${economyCoins(account.pending_coupons)} · Treasury ${economyCoins(account.treasury?.balance)}. New deposits require total unpaid coupons to stay within 2× treasury. Inactivity tax feeds lottery and treasury equally.`;
         if (bondList) bondList.innerHTML = account.bonds?.length ? account.bonds.map(bond => {
           const mature = new Date(bond.matures_at).getTime() <= Date.now();
-          const state = bond.claimed_at ? `Paid ${economyCoins(Number(bond.principal_paid) + Number(bond.yield_paid))}` : mature ? 'Matured' : `Matures ${new Date(bond.matures_at).toLocaleString()}`;
-          return `<div class="economy-list-row"><div><strong>${economyCoins(bond.principal)} · ${Number(bond.yield_rate) * 100}%</strong><div class="item-meta">${escapeHtml(state)}</div></div>${!bond.claimed_at ? `<button class="omerta-btn" data-claim-bond="${escapeHtml(bond.id)}" ${mature ? '' : 'disabled'}>Claim</button>` : ''}</div>`;
+          const state = bond.broken_at ? `Broken · Returned ${economyCoins(bond.principal_paid)} · Haircut ${economyCoins(bond.haircut_paid)}` : bond.claimed_at ? `Paid ${economyCoins(Number(bond.principal_paid) + Number(bond.yield_paid))}` : mature ? 'Matured' : `Matures ${new Date(bond.matures_at).toLocaleString()}`;
+          const term = account.bond_terms?.find(item => Number(item.days) === Number(bond.term_days));
+          const haircut = Math.round(Number(bond.principal) * Number(term?.breakRate || 0) * 1000) / 1000;
+          const breakSummary = `Return ${economyCoins(Number(bond.principal) - haircut)} coins · Haircut ${economyCoins(haircut)} coins`;
+          const action = bond.claimed_at ? '' : mature
+            ? `<button type="button" class="omerta-btn" data-claim-bond="${escapeHtml(bond.id)}">${bond.treasuryLimited ? 'Principal only · treasury defaulted' : 'Claim'}</button>`
+            : `<button type="button" class="omerta-btn" data-break-bond="${escapeHtml(bond.id)}" data-break-summary="${escapeHtml(breakSummary)}" ${term ? '' : 'disabled'}>Break · ${Number(term?.breakRate || 0) * 100}%</button>`;
+          return `<div class="economy-list-row" style="flex-wrap:wrap;gap:8px;"><div style="flex:1;min-width:0;"><strong>${economyCoins(bond.principal)} · ${Number(bond.yield_rate) * 100}%</strong><div class="item-meta">${escapeHtml(state)}</div>${bond.treasuryLimited ? '<div class="item-meta economy-negative">Treasury Limited · Coupon is not guaranteed; any available reserve may pay a partial coupon.</div>' : ''}</div>${action}</div>`;
         }).join('') : '<div class="item-meta">No Coin Bonds.</div>';
         const giftList = document.getElementById('giftList');
         if (giftList) giftList.innerHTML = account.gifts?.length ? account.gifts.map(gift => `<div class="economy-list-row"><div><strong>${economyCoins(gift.amount)} · ${escapeHtml(gift.status)}</strong><div class="item-meta">Expires ${escapeHtml(new Date(gift.expires_at).toLocaleString())}</div></div>${gift.status === 'active' && String(gift.sender_steam_id) === currentAccountId() ? `<button class="omerta-btn" data-cancel-gift="${escapeHtml(gift.id)}">Cancel</button>` : ''}</div>`).join('') : '<div class="item-meta">No Gift Vouchers.</div>';
@@ -42566,6 +42586,14 @@
           <button type="button" class="omerta-btn" onclick="analyzeQueuedChasterStrikeCode('${escapeHtml(code.id)}')" ${canOpen ? '' : 'disabled'}>${buttonLabel}</button>
         </div>`;
       }).join('') : '<div class="item-meta">No match tokens queued yet. Saving the Steam connection also queues the latest token.</div>';
+      const pendingHtml = (data.pendingPlans || []).map((item, i) => `<details class="chasterstrike-card">
+        <summary>${escapeHtml(item.map || 'Unknown Map')} · ${escapeHtml(item.result || 'unknown')} · ${escapeHtml(formatChasterStrikeSeconds(item.netSeconds))}</summary>
+        <div class="item-meta">${escapeHtml(new Date(item.analyzedAt).toLocaleString())} · ${escapeHtml(item.summary || '')}</div>
+        ${item.modeWarning ? `<div class="chasterstrike-warning">${escapeHtml(item.modeWarning)}</div>` : ''}
+        <div class="chasterstrike-breakdown">${(item.breakdown || []).map(row => `<div class="chasterstrike-breakdown-row"><span class="item-meta">${escapeHtml(row.label)}</span><strong>${escapeHtml(formatChasterStrikeSeconds(row.seconds))}</strong></div>`).join('')}</div>
+        <button type="button" class="omerta-btn" onclick="openPendingChasterStrikePlan(${i})">Review &amp; Apply Consequence</button>
+      </details>`).join('');
+      const contract = data.contract || {};
       root.innerHTML = `
         <div class="chasterstrike-card">
           <div class="chasterstrike-card-head"><div class="item-name-small">Steam Profile</div>${steamAction}</div>
@@ -42591,7 +42619,19 @@
           </div>
           <div class="chasterstrike-queue">${queueHtml}</div>
           ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Sharing-code analysis is unavailable. Decompressed .dem uploads remain available.</div>'}
-        </div>`;
+        </div>
+        <div class="chasterstrike-card" style="grid-column:1 / -1;">
+          <div class="item-name-small">Pending Judgements</div>
+          <div class="item-meta">Review the tape, choose a lock, then explicitly apply. Nothing here runs automatically.</div>
+          ${pendingHtml || '<div class="item-meta">No pending judgements.</div>'}
+        </div>
+        <details class="chasterstrike-card" style="grid-column:1 / -1;">
+          <summary>Saved Contract</summary>
+          <div class="item-meta">With a keyholder snapshot, changes may only tighten the saved contract. Relief resets at midnight UTC; failed or uncertain attempts still consume the reserved allowance.</div>
+          <label class="setting-label" for="chasterStrikeContract">Contract JSON</label>
+          <textarea class="setting-input" id="chasterStrikeContract" rows="10" spellcheck="false">${escapeHtml(JSON.stringify(contract, null, 2))}</textarea>
+          <button type="button" class="omerta-btn" onclick="saveChasterStrikeContract()">Save Contract</button>
+        </details>`;
       const player = document.getElementById('chasterStrikePlayer');
       if (player && !player.value && steam.identity?.providerUserId) player.value = steam.identity.providerUserId;
       hardenAutocomplete(root);
@@ -42608,6 +42648,10 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike connections.');
+        if (!chasterStrikeDashboard && data.contract?.preset) {
+          const preset = document.getElementById('chasterStrikePreset');
+          if (preset) preset.value = data.contract.preset;
+        }
         chasterStrikeDashboard = data;
         renderChasterStrikeDashboard(data);
       } catch (error) {
@@ -42734,6 +42778,29 @@
       codeTab?.classList.toggle('active', chasterStrikeSource === 'share_code');
     };
 
+    window.openPendingChasterStrikePlan = function(index) {
+      const item = chasterStrikeDashboard?.pendingPlans?.[index];
+      if (!item) return;
+      chasterStrikeAnalysis = item.analysis;
+      chasterStrikePlan = item.plan;
+      renderChasterStrikeResult();
+      document.getElementById('chasterStrikeResult')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    window.saveChasterStrikeContract = async function() {
+      try {
+        const contract = JSON.parse(document.getElementById('chasterStrikeContract').value);
+        const res = await fetch(`${API_BASE}/api/chasterstrike/contract`, { method: 'PUT', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }, body: JSON.stringify({ contract }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not save contract.');
+        const preset = document.getElementById('chasterStrikePreset');
+        if (preset) preset.value = data.contract.preset;
+        await loadChasterStrikeDashboard();
+        showToast('Contract saved.', 'success');
+      } catch (error) { showToast(error.message || 'Invalid contract JSON.', 'warning'); }
+    };
+
     window.renderChasterStrikeResult = function() {
       const root = document.getElementById('chasterStrikeResult');
       if (!root) return;
@@ -42786,6 +42853,7 @@
           <div class="setting-label">Planned Chaster action${actions.length === 1 ? '' : 's'} &middot; net ${escapeHtml(formatChasterStrikeSeconds(plan.netSeconds))}</div>
           <div class="chasterstrike-action-list">${actions.length ? actions.map(action => `<div class="item-meta">&bull; ${escapeHtml(chasterStrikeActionLabel(action))} - ${escapeHtml(action.reason || '')}</div>`).join('') : '<div class="item-meta">No Chaster action is needed.</div>'}</div>
         </div>
+        ${plan.modeWarning ? `<div class="chasterstrike-warning">${escapeHtml(plan.modeWarning)}</div>` : ''}
         ${analysis.actionError ? `<div class="chasterstrike-warning">${escapeHtml(analysis.actionError)}</div>` : ''}
         ${warnings.length ? `<div class="chasterstrike-warning">${warnings.map(item => escapeHtml(item)).join('<br>')}</div>` : ''}
         <div class="locked-launch-actions">
@@ -42855,7 +42923,7 @@
       const lockId = document.getElementById('chasterStrikeLockId')?.value || '';
       const actions = chasterStrikeAnalysis.plannedActions || chasterStrikePlan.actions || [];
       if (!lockId || !actions.length) return;
-      const message = `Apply this result to Chaster now?\n\n${actions.map(chasterStrikeActionLabel).join('\n')}\n\nThis cannot be undone by Omerta.`;
+      const message = `Apply this result to Chaster now?\n\n${actions.map(chasterStrikeActionLabel).join('\n')}\n\n${chasterStrikePlan.modeWarning || ''}\nThis cannot be undone by Omerta.`;
       if (!confirm(message)) return;
       const button = document.getElementById('chasterStrikeApply');
       if (button) button.disabled = true;
@@ -42863,12 +42931,13 @@
         const res = await fetch(`${API_BASE}/api/chasterstrike/${encodeURIComponent(chasterStrikeAnalysis.id)}/apply`, {
           method: 'POST', credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ lockId })
+          body: JSON.stringify({ lockId, acknowledgeLowConfidence: chasterStrikePlan.confidence !== 'high' })
         });
         const data = await res.json().catch(() => ({}));
         if (data.analysis) chasterStrikeAnalysis = data.analysis;
         renderChasterStrikeResult();
         loadChasterStrikeHistory();
+        loadChasterStrikeDashboard();
         if (!res.ok) throw new Error(data.error || 'Chaster rejected the consequence.');
         showToast('Chaster-Strike consequence applied.', 'success');
       } catch (err) {

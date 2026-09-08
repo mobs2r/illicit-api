@@ -159,6 +159,7 @@ for (const route of routes) {
   if (route.path.startsWith('/api/integrations/webfishing/')
       && ![
         '/api/integrations/webfishing/steam-auth',
+        '/api/integrations/webfishing/manifest', // Public, static bootstrap metadata; checked below.
         '/api/integrations/webfishing/public-balance/:steamId',
         '/api/integrations/webfishing/join/:sessionId'
       ].includes(route.path)
@@ -531,7 +532,18 @@ if (!/\.\.\.\(includeAdultConnections \?/.test(leaderboardRoute)) {
   fail('SFW leaderboard payload must omit adult-only field names');
 }
 const b1CollectorRegistry = sourceBlock('const B1_COLLECTORS = Object.freeze([', 'const PROFILE_NAME_FONTS');
-const b1CollectorRoute = sourceBlock("app.get('/api/public/b1-collectors'", "app.get('/api/public/pachinko-leaderboard'");
+const webfishingManifest = sourceBlock("app.get('/api/integrations/webfishing/manifest'", "app.post('/api/integrations/webfishing/steam-auth'");
+if (!webfishingManifest.includes('required_for_mutations: true') || !webfishingManifest.includes('authoritative_events: true')) {
+  fail('Public WEBFISHING manifest must advertise authoritative sessions');
+}
+if (/\b(?:pool|client)\.query\s*\(|req\.(?:integration|steamId)|process\.env/.test(webfishingManifest)) {
+  fail('Public WEBFISHING manifest must remain static and account-free');
+}
+const retiredWebfishingPurchase = sourceBlock("app.post('/api/integrations/webfishing/shop-purchase'", "app.post('/api/integrations/webfishing/revoke'");
+if (!retiredWebfishingPurchase.includes('res.status(410)') || /\.query\s*\(|purchaseArcadeShopItem|grantInventoryItem/.test(retiredWebfishingPurchase)) {
+  fail('Unsigned WEBFISHING purchases must stay retired without money or inventory effects');
+}
+const b1CollectorRoute = sourceBlock('function b1CollectorPublicRow(', "app.get('/api/public/pachinko-leaderboard'");
 const expectedB1CollectorIds = [
   '76561198021273387', '76561198044842871', '76561198256998558', '76561198150184195',
   '76561198059320503', '76561198028938353', '76561198053376127', '76561198181686915',
@@ -554,8 +566,11 @@ for (const marker of [
   'unnest($1::text[]) WITH ORDINALITY',
   "ai.provider = 'steam'",
   'ai.provider_user_id = collector_ids.steam_inventory_id',
-  'steamcommunity.com/profiles/${row.steam_inventory_id}',
-  'claimed: false'
+  'steamcommunity.com/profiles/${steamId}',
+  'const claimed = Boolean(row.account_id)',
+  'account_id: claimed ? row.account_id : null',
+  'await loadB1CollectorsPublicPayload()',
+  'B1_COLLECTORS.map('
 ]) {
   if (!b1CollectorRoute.includes(marker)) fail(`B1 collector claim/cache contract is missing: ${marker}`);
 }
@@ -1422,7 +1437,7 @@ for (const [startMarker, endMarker, name] of [
   ['async function purchaseArcadeShopItem', "app.post('/api/arcade/buy'", 'shop purchase'],
   ["app.get('/api/inventory/overview'", "app.patch('/api/inventory/:instanceId/preferences'", 'inventory overview'],
   ["app.post('/api/promos/redeem'", "app.get('/api/auction'", 'promo redemption'],
-  ["app.post('/api/integrations/webfishing/shop-purchase'", "app.post('/api/integrations/webfishing/revoke'", 'WEBFISHING shop purchase'],
+  ["app.post('/api/integrations/webfishing/events/commit'", "app.get('/api/integrations/webfishing/", 'WEBFISHING authoritative money events'],
   ["app.post('/api/private/deduct'", "app.post('/api/private/set-b1'", 'private balance deduction']
 ]) {
   const block = sourceBlock(startMarker, endMarker);
@@ -1729,7 +1744,9 @@ for (const marker of [
   "url: 'https://dropbox.com/'",
   '<span class="item-name">${escapeHtml(navigationVanityLabel(dependency.url))}</span>',
   "url.pathname.replace(/\\/+$/, '')",
-  'const renderedUrls = new Set()'
+  'const renderedUrls = new Set(preservedRows.map(row => normalizedDirectoryUrl(row.href)).filter(Boolean))',
+  'renderedUrls.has(url)',
+  'renderedUrls.add(url)'
 ]) {
   if (!directoryDependenciesBlock.includes(marker)) fail(`Canonical dependency-link rendering is missing: ${marker}`);
 }
