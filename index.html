@@ -19051,6 +19051,33 @@
       #navigationView .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
     }
+    .directory-widget .market-main-grid { grid-template-columns: minmax(0, 1fr); }
+    .directory-widget #auctionItemPages { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; max-height: 440px; overflow-y: auto; padding: 10px; align-items: stretch; }
+    .directory-widget #auctionItemPages .market-page-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 0; min-height: 154px; height: 100%; padding: 14px 10px; gap: 10px; border-radius: 10px; }
+    .directory-widget #auctionItemPages .market-page-info { width: 100%; text-align: left; display: grid; gap: 6px; }
+    .directory-widget #auctionItemPages .market-page-name { white-space: normal; line-height: 1.4; min-height: 30px; }
+    .market-page-price { color: #D9A94A; font-size: 11px; font-weight: 700; }
+    .market-history { padding: 14px; border-top: 1px solid #51251F; color: #CFC3BD; min-width: 0; }
+    .market-history h3 { margin: 0 0 10px; font-size: 13px; color: #F4EFEA; }
+    .market-history svg { display: block; width: 100%; max-height: 250px; }
+    .market-history text { fill: currentColor; font-size: 11px; }
+    .market-history-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11px; }
+    .market-history-table { max-height: 200px; overflow: auto; }
+    .market-history table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .market-history th, .market-history td { text-align: right; padding: 7px; border-bottom: 1px solid #332F2B; }
+    @media (max-width: 480px) { .directory-widget #auctionItemPages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .art-spotlight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; margin-bottom: 14px; border: 1px solid #713128; border-radius: 12px; background: linear-gradient(120deg, #41120F, #161110); }
+    .art-spotlight h2 { margin: 0 0 8px; color: #F4EFEA; font-size: 22px; }
+    .art-spotlight p { margin: 4px 0; color: #CFC3BD; line-height: 1.6; font-size: 12px; }
+    .artist-directory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; padding: 12px 0; }
+    .artist-directory-card { display: grid; gap: 10px; border: 1px solid #4C241F; border-radius: 9px; padding: 12px; background: #171110; min-width: 0; }
+    .artist-social-links { display: flex; flex-wrap: wrap; gap: 6px; }
+    .artist-social-links a { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #59302A; border-radius: 20px; padding: 5px 8px; font-size: 10px; color: #F4EFEA; text-decoration: none; }
+    .artist-social-links img { width: 14px; height: 14px; object-fit: contain; }
+    .art-contribution-row { display: flex; align-items: center; gap: 12px; padding: 13px; border-bottom: 1px solid #3F2520; }
+    .art-contribution-row > div { flex: 1; min-width: 0; }
+    #leaderboardSortBar { display: flex; flex-wrap: wrap; justify-content: center; }
+    #leaderboardSortBar > button { flex: 1 1 auto; min-height: 34px; }
   </style>
 </head>
 
@@ -19761,6 +19788,11 @@
                 <div>🎨 <strong id="artwork-count">48</strong> Artworks</div>
                 <div>👥 <strong id="artist-count">34</strong> Artists</div>
               </div>
+              <section class="art-spotlight">
+                <div><h2>The Artists Behind Illicit</h2><p>Original characters. Unmistakable style. Meet the people who make this place ours.</p><p>Featured artists earn 50,000 Coins per artwork after account ownership is verified.</p></div>
+                <div><button type="button" class="omerta-btn" onclick="claimArtRewards(this)">Claim Artist Rewards</button><p id="artRewardStatus" role="status">Link your account in Settings, then ask the curator to verify your artist credit.</p></div>
+              </section>
+              <details><summary>Discover the Artists</summary><div id="artistDirectory" class="artist-directory-grid"></div></details>
 
               <dialog id="gallery-modal" aria-hidden="true" aria-labelledby="gallery-counter">
                 <div class="art-viewer-head">
@@ -19775,6 +19807,7 @@
                     <div class="art-viewer-identity">
                       <div class="art-viewer-byline">
                         <a id="gallery-artist" target="_blank" rel="noopener"></a>
+                        <div id="gallery-artist-socials" class="artist-social-links"></div>
                         <span id="gallery-extra"></span>
                       </div>
                       <div id="gallery-type"></div>
@@ -20761,6 +20794,60 @@
               return [...multiArtistCommissions, ...singleArtistCommissions];
             }
 
+            const ARTIST_SOCIALS = {"NiixARTs":[{"label":"Bluesky","url":"https://bsky.app/profile/niixarts.bsky.social"},{"label":"Games","url":"https://niixarts.itch.io/"}],"Claushowx":[{"label":"VGen","url":"https://vgen.co/claushowx"}],"scstrangevt":[{"label":"VGen","url":"https://vgen.co/scstrangevt"},{"label":"Website","url":"https://strangeimmortalvt.carrd.co/"}],"Aussie_Kitten":[{"label":"X","url":"https://x.com/aussiecatto"},{"label":"Twitch","url":"https://www.twitch.tv/aussiekitten"},{"label":"Instagram","url":"https://www.instagram.com/aussie_kitten_/"},{"label":"Ko-fi","url":"https://ko-fi.com/aussiekitten"},{"label":"VGen","url":"https://vgen.co/aussiekitten"}],"tikovka_pumpkin":[{"label":"X","url":"https://x.com/tikovka_pumpkin"}],"fizzlefer":[{"label":"Ko-fi","url":"https://ko-fi.com/fizzlefer/commissions"}],"LLivael":[{"label":"Ko-fi","url":"https://ko-fi.com/lichtvonhell"},{"label":"Website","url":"https://livonell.carrd.co/","adult":true}],"applieio":[{"label":"Bluesky","url":"https://bsky.app/profile/applieio.bsky.social","adult":true},{"label":"Portfolio","url":"https://applieicomm.carrd.co/","adult":true}],"LashSleeper":[{"label":"Bluesky","url":"https://bsky.app/profile/lashsleeper.bsky.social","adult":true},{"label":"Patreon","url":"https://www.patreon.com/cw/lashsleeper","adult":true}],"asdfh_sketch":[{"label":"Fiverr","url":"https://www.fiverr.com/asdfh_sketch","adult":true}]};
+
+            function artistSocialLinks(commission) {
+              const base = commission.artistUrl ? [{ url: commission.artistUrl }] : [];
+              return [...base, ...(ARTIST_SOCIALS[commission.artist] || [])]
+                .filter(link => !link.adult || canShowSensitiveContent())
+                .filter((link, index, links) => links.findIndex(other => other.url === link.url) === index);
+            }
+
+            function appendArtistSocials(container, commission) {
+              container.replaceChildren();
+              artistSocialLinks(commission).forEach(link => {
+                let url;
+                try { url = new URL(link.url); } catch (_) { return; }
+                if (url.protocol !== 'https:') return;
+                const labels = { 'x.com': 'X', 'twitter.com': 'X', 'bsky.app': 'Bluesky', 'www.furaffinity.net': 'Fur Affinity', 'www.tiktok.com': 'TikTok' };
+                const anchor = document.createElement('a');
+                anchor.href = url.href;
+                anchor.target = '_blank';
+                anchor.rel = 'noopener noreferrer';
+                anchor.setAttribute('aria-label', commission.artist + ' on ' + (link.label || labels[url.hostname] || 'Website'));
+                const icon = document.createElement('img');
+                icon.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(url.hostname) + '&sz=32';
+                icon.alt = '';
+                icon.loading = 'lazy';
+                const label = document.createElement('span');
+                label.textContent = link.label || labels[url.hostname] || 'Website';
+                anchor.append(icon, label);
+                container.append(anchor);
+              });
+            }
+
+            function renderArtistDirectory() {
+              const directory = document.getElementById('artistDirectory');
+              if (!directory) return;
+              directory.replaceChildren();
+              const visible = commissions.filter(work => canShowSensitiveContent() || !work.adultOnly);
+              [...new Set(visible.map(work => work.artist))].sort().forEach(name => {
+                const works = visible.filter(work => work.artist === name);
+                const card = document.createElement('div');
+                card.className = 'artist-directory-card';
+                const filter = document.createElement('button');
+                filter.className = 'omerta-btn';
+                filter.type = 'button';
+                filter.textContent = name + ' · ' + works.length + (works.length === 1 ? ' Artwork' : ' Artworks');
+                filter.onclick = () => { artistFilter = name; artistFilterText.textContent = name; renderCommissionsList(); };
+                const links = document.createElement('div');
+                links.className = 'artist-social-links';
+                appendArtistSocials(links, works[0]);
+                card.append(filter, links);
+                directory.append(card);
+              });
+            }
+
             function initGallery() {
               const sortedCommissions = sortCommissionsByArtistBundles(commissions);
               commissions.length = 0;
@@ -20786,6 +20873,7 @@
             }
 
             function renderCommissionsList() {
+              renderArtistDirectory();
               const commissionsList = document.getElementById('commissions-list');
               commissionsList.innerHTML = '';
 
@@ -21190,6 +21278,7 @@
               galleryLink.href = imageUrl || '#';
               galleryLink.title = 'Open full-size image';
               galleryArtist.textContent = commission.artist;
+              appendArtistSocials(document.getElementById('gallery-artist-socials'), commission);
               galleryArtist.href = commission.artistUrl || '#';
               galleryArtist.title = commission.artistUrl ? `Open ${commission.artist}'s profile` : '';
               galleryArtist.style.pointerEvents = commission.artistUrl ? 'auto' : 'none';
@@ -21386,6 +21475,7 @@
                   <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins">Coins</button>
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
+                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="art" title="Featured artists">Art Contributions</button>
                 </div>
                 <div id="publicProfilePanel"></div>
                 <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
@@ -21644,9 +21734,12 @@
                       <span class="market-count-pill" id="auctionCatalogCount">0</span>
                     </div>
                     <div class="market-pages" id="auctionItemPages"></div>
+                    <button type="button" class="omerta-btn" id="auctionLoadMore" hidden>Load More Listings</button>
+                    <p class="item-meta" id="auctionCoverage" style="padding:0 10px;">Prices and filters reflect loaded listings.</p>
                   </aside>
                   <section class="market-detail market-detail-panel">
                     <div id="auctionItemHero"></div>
+                    <section id="auctionPriceHistory" class="market-history" aria-live="polite"></section>
                     <div class="auction-split market-trade-columns">
                       <section class="auction-list market-order-panel">
                         <div class="auction-section-head"><span>Listings</span><span id="auctionListingCount">0</span></div>
@@ -21969,7 +22062,9 @@
               <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
             </div>
             <div class="assistant-body">
-              <input id="assistantSearch" class="assistant-search" type="search" placeholder="Search help..." autocomplete="off" spellcheck="false">
+              <input id="assistantSearch" class="assistant-search" type="search" placeholder="Ask the Guide… Press Enter" aria-label="Search the reference guide" autocomplete="off" spellcheck="false">
+              <button type="button" class="omerta-btn" id="assistantAsk">Ask Alyx</button>
+              <div class="item-meta">Reference Guide · README · Not Live Support</div>
               <div id="assistantTopics" class="assistant-topic-grid"></div>
               <div id="assistantAnswer" class="assistant-answer"></div>
             </div>
@@ -23050,7 +23145,7 @@
         label: 'Start',
         mood: 'happy',
         title: 'How to Start...',
-        text: 'Sign up using your preferred method and after that you will be registered within Illicit API, free to link additional account signatures in the settings. If a section ever asks you to sign in, then open settings and choose your login method.',
+        text: "Sign in through Settings using an enabled provider. Link additional accounts from Account & OAuth while signed in, so they attach to the same wallet.",
         actions: [{ label: 'Open Settings', type: 'settings' }]
       },
       {
@@ -23058,7 +23153,7 @@
         label: 'Coins',
         mood: 'cheerful',
         title: 'Earning Coins...',
-        text: 'Coins can be earned on-site via the daily/nightly spinner which can be spun every 12 hours or within arcade games with successful bets/wagers. Additionally, there are several third-party integrations which will allow you to earn coins you can also spend in-game, via a synchronized player-driven economy.',
+        text: "Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
       },
       {
@@ -23066,7 +23161,7 @@
         label: 'Items',
         mood: 'happy',
         title: 'Inventory System...',
-        text: 'Your inventory within Illicit API holds the items for all of your integrated games. Click an item to inspect it, displaying data like mint date or condition, and to view additional options. Newly minted items will come in Factory New condition, wearing over time until they are Battle Scarred, and finally Broken. However, items can be repaired using a Repair Kit.',
+        text: "Inspect a card for condition, quality, paint, mint date, and available actions. Wear applies to eligible items; some qualities do not wear. Set display-name and vanity-URL tags are unique. Repair and salvage eligibility is shown on each item.",
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }, { label: 'Open Wiki', type: 'tab', tab: 'wiki' }]
       },
       {
@@ -23074,7 +23169,7 @@
         label: 'Market',
         mood: 'still',
         title: 'Going Once...',
-        text: 'The market is where users can list items or place buy orders too. It has all the filters you need to find the item you want and basic item analytics. Listings will move the item out of your available inventory and loadout until they are sold or cancelled. Listings for the market cannot be under 10 coins and buy orders will not exceed more than 31 days.',
+        text: "Browse item pages, compare listings and buy orders, and inspect completed-trade history. History shows actual completed trades, not asking prices. Filters apply to loaded listings; load more for a larger set. Sign in to trade.",
         actions: [{ label: 'Open Market', type: 'tab', tab: 'auction' }]
       },
       {
@@ -23082,7 +23177,7 @@
         label: 'Trades',
         mood: 'cheerful',
         title: 'Eye for an Eye...',
-        text: 'You can trade with others on Omerta Chat simply by visiting their profile and following them. Following a user is silent, but will help you keep trade candidates without needing approval. Friends are persistent connections based on request and approval that will allow you to send gift trades, send coins, along with regular trading.',
+        text: "Open a public profile to follow, add a friend, send coins, or propose a trade. Following and friendship are different: friend requests need approval. Private inventories may not be visible.",
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }]
       },
       {
@@ -23090,15 +23185,15 @@
         label: 'Arcade',
         mood: 'happy',
         title: 'All in Green...',
-        text: 'Arcade games use your Illicit API wallet balance in order to relay with various web games including: Pachinko, Roulette, Crash, and Pool. The minimum bet or wager is 10, similarly to the market listings or sending coins. Arcade is locked while in-game in any third-party integrated games to prevent bloat.',
+        text: "Choose a game from Arcade. Read its current wager limits and rules before playing. Your wallet is shared, and active game integrations may restrict simultaneous arcade activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }]
       },
       {
         id: 'webfishing',
         label: 'WEBFISHING',
         mood: 'happy',
-        title: 'I Luv Peeing...',
-        text: 'ILLFISHING uses your Steam account in order to create an Illicit API profile. The mod then preserves native WEBFISHING save data in the background, but forces your Illicit API profile data to be enabled over top. This enables any server running the Resupply Locker suite to mirror your coins and inventory on-site.',
+        title: 'Gone Fishing...',
+        text: "The Resupply Locker bridge is a work-in-progress integration. It uses a separate Illicit profile overlay while preserving native save data. Availability depends on the installed mod, server configuration, and Steam authentication; check Downloads for setup.",
         actions: [{ label: 'Open WEBFISHING', type: 'game', game: 'webfishing_lure' }]
       },
       {
@@ -23106,7 +23201,7 @@
         label: 'Chat',
         mood: 'still',
         title: 'Yo, Chat...',
-        text: 'Omerta Chat uses your Illicit API profile to sync Steam, Twitch, and Kick all together. It can parse your Steam backpack or channel subscriptions in order to collect emotes which can be displayed on-site. Use the public channels for global chat or trading. You can also send private messages or fully sync your stream chat into its own unlisted channel.',
+        text: "Use public channels or direct messages. Linked Steam and Twitch accounts can supply eligible emotes, including Twitch global emotes. Availability depends on provider access; use game/channel filters to find emotes quickly.",
         actions: [{ label: 'Open Chat', type: 'chat' }]
       },
       {
@@ -23114,7 +23209,7 @@
         label: 'Privacy',
         mood: 'sad',
         title: 'No Peeking...',
-        text: 'Inside the settings you can adjust how other users see your profile and data on-site. You can also view your sessions across all devices and clear any old sessions. You also retain the ability to delete your account and all data at any time. However, any items or coins you minted that were transferred out of your account will remain, and your former UID will then link to a dead profile.',
+        text: "Settings controls public activity, inventory, and linked-account visibility. Review sessions and recovery options there too. Account deletion keeps a tombstoned UID; items already transferred to other people remain with their owners.",
         actions: [{ label: 'Open Settings', type: 'settings' }, { label: 'Open Legal', type: 'tab', tab: 'info' }]
       },
       {
@@ -23122,7 +23217,7 @@
         label: 'Help',
         mood: 'blush',
         title: 'Everything is Fine...',
-        text: 'If something seems broken, then refresh the page first. If balance, inventory, emotes, or in-game sync looks stale at any point refreshing is usually the solution. However, if issues persist then feel free to report it to Omerta Chat operators.',
+        text: "This is a searchable reference guide, not a live support agent. If an action fails, keep the exact error and retry once. Never share OAuth secrets or session tokens. Check the site status before repeating a purchase.",
         actions: [{ label: 'Open Legal', type: 'tab', tab: 'info' }]
       }
     ];
@@ -23312,6 +23407,30 @@
       toggleAssistant(false);
     }
 
+    async function loadAssistantGuide() {
+      try {
+        const response = await fetch(`${API_BASE}/api/guide`);
+        if (!response.ok) return;
+        const data = await response.json();
+        for (const entry of data.topics || []) {
+          const topic = ASSISTANT_TOPICS.find(topic => topic.id === entry.id);
+          if (topic && typeof entry.text === 'string') Object.assign(topic, { title: entry.title, text: entry.text });
+        }
+        renderAssistantTopics();
+        selectAssistantTopic(assistantTopicId);
+      } catch (_) { /* Reviewed inline copy remains available offline. */ }
+    }
+
+    function askAssistantGuide() {
+      const els = assistantElements();
+      const query = (els.search?.value || '').trim();
+      if (!query || !els.answer) return;
+      const terms = query.toLowerCase().split(/\s+/).filter(word => word.length > 2);
+      const ranked = ASSISTANT_TOPICS.map(topic => ({ topic, score: terms.filter(term => (topic.label + ' ' + topic.title + ' ' + topic.text).toLowerCase().includes(term)).length })).sort((a, b) => b.score - a.score);
+      const best = ranked[0]?.score ? ranked[0].topic : null;
+      els.answer.innerHTML = `<div class="assistant-question"><strong>You</strong> ${escapeHtml(query.slice(0, 240))}</div><div><strong>Alyx · Reference Guide</strong>${escapeHtml(best?.text || 'I could not find that in the guide. Try a topic below or ask the site owner; I cannot inspect your account or live service status.')}${best ? assistantActionHtml(best.actions) : ''}</div>`;
+    }
+
     function initOmertaAssistant() {
       const els = assistantElements();
       if (!els.root) return;
@@ -23332,6 +23451,9 @@
       });
       safeOn(document.getElementById('assistantClose'), 'click', () => toggleAssistant(false));
       safeOn(els.search, 'input', renderAssistantTopics);
+      safeOn(els.search, 'keydown', event => { if (event.key === 'Enter') { event.preventDefault(); askAssistantGuide(); } });
+      safeOn(document.getElementById('assistantAsk'), 'click', askAssistantGuide);
+      loadAssistantGuide();
       safeOn(els.topics, 'click', event => {
         const btn = event.target.closest('[data-assistant-topic]');
         if (!btn) return;
@@ -29009,12 +29131,12 @@
     }
 
     async function refreshServerAuction(options = {}) {
-      if (!currentUser) return getAuctionState();
-      if (options.force !== true && serverAuctionCache && Date.now() - auctionLastSyncedAt < 15000) return serverAuctionCache;
+      if (!options.append && options.force !== true && serverAuctionCache && Date.now() - auctionLastSyncedAt < 15000) return serverAuctionCache;
       if (auctionRefreshPromise) return auctionRefreshPromise;
       auctionRefreshPromise = (async () => {
         try {
-        const res = await fetch(`${API_BASE}/api/auction`);
+        const previous = options.append ? serverAuctionCache : null;
+        const res = await fetch(`${API_BASE}/api/auction?offset=${previous?.nextOffset || 0}`);
         if (!res.ok) throw new Error('Market unavailable');
         const data = await res.json();
         serverAuctionCache = {
@@ -29027,8 +29149,12 @@
             paintIndex: Math.max(0, Number(row.paint_index) || 0), paintSeed: Math.max(0, Number(row.paint_seed) || 0),
             createdAt: new Date(row.created_at).getTime()
           })),
-          orders: (data.orders || []).map(row => ({ id: row.id, itemId: row.item_id, price: Number(row.price), buyer: row.buyer_steam_id, buyerKey: row.buyer_steam_id, escrowed: !!row.escrowed, createdAt: new Date(row.created_at).getTime() }))
+          orders: (data.orders || []).map(row => ({ id: row.id, itemId: row.item_id, price: Number(row.price), buyer: row.buyer_steam_id, buyerKey: row.buyer_steam_id, escrowed: !!row.escrowed, createdAt: new Date(row.created_at).getTime() })),
+          hasMore: data.hasMore === true, nextOffset: data.nextOffset || 200
         };
+        if (previous) {
+          for (const key of ['listings', 'orders']) serverAuctionCache[key] = [...new Map([...previous[key], ...serverAuctionCache[key]].map(row => [row.id, row])).values()];
+        }
         auctionLastSyncedAt = Date.now();
         return serverAuctionCache;
       } catch (err) {
@@ -29167,6 +29293,55 @@
       return changed;
     }
 
+    const auctionHistoryCache = new Map();
+    let auctionHistorySequence = 0;
+
+    function marketHistoryChartHtml(points = []) {
+      const rows = points.filter(point => Number.isFinite(Number(point.average)) && Number(point.volume) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(point.day));
+      if (!rows.length) return '<p class="item-meta">No completed trades in the last 90 days. Asking prices are not sale history.</p>';
+      const values = rows.map(point => Number(point.average));
+      const low = Math.min(...values), high = Math.max(...values);
+      const padding = Math.max((high - low) * .1, high * .02, 1);
+      const floor = Math.max(0, low - padding), ceiling = high + padding;
+      const times = rows.map(point => Date.parse(point.day + 'T00:00:00Z'));
+      const first = times[0], last = times[times.length - 1];
+      const coordinates = rows.map((point, index) => ({
+        x: first === last ? 320 : 60 + (times[index] - first) / (last - first) * 540,
+        y: 170 - (Number(point.average) - floor) / (ceiling - floor) * 140
+      }));
+      const volume = rows.reduce((sum, point) => sum + Number(point.volume), 0);
+      return `<div class="market-history-summary"><strong>${volume.toLocaleString()} Completed Trades</strong><span>Daily Average · UTC · CrabCoin</span></div>
+        <svg viewBox="0 0 640 210" role="img" aria-label="Daily average sale prices over the last 90 days">
+          <path d="M60 25V170H610" fill="none" stroke="currentColor" opacity=".3"/>
+          <text x="4" y="36">${ceiling.toFixed(1)}</text><text x="4" y="170">${floor.toFixed(1)}</text>
+          <polyline points="${coordinates.map(point => point.x + ',' + point.y).join(' ')}" fill="none" stroke="#D9A94A" stroke-width="2"/>
+          ${rows.map((point, index) => `<circle cx="${coordinates[index].x}" cy="${coordinates[index].y}" r="4" fill="#D9A94A"><title>${escapeHtml(point.day)}: ${Number(point.average).toFixed(3)} Coins · ${Number(point.volume)} trades</title></circle>`).join('')}
+          <text x="60" y="198">${escapeHtml(rows[0].day)}</text><text x="600" y="198" text-anchor="end">${escapeHtml(rows[rows.length - 1].day)}</text>
+        </svg>
+        <details><summary>View Trade Data</summary><div class="market-history-table"><table><thead><tr><th>Date (UTC)</th><th>Average</th><th>Low</th><th>High</th><th>Trades</th></tr></thead><tbody>${rows.map(point => `<tr><td>${escapeHtml(point.day)}</td><td>${Number(point.average).toFixed(3)}</td><td>${Number(point.low).toFixed(3)}</td><td>${Number(point.high).toFixed(3)}</td><td>${Number(point.volume)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    }
+
+    async function renderAuctionPriceHistory(itemId) {
+      const panel = document.getElementById('auctionPriceHistory');
+      if (!panel) return;
+      const sequence = ++auctionHistorySequence;
+      const heading = '<h3>Price History <span class="item-meta">90 Days</span></h3>';
+      panel.innerHTML = heading + '<p class="item-meta">Loading completed trades…</p>';
+      try {
+        let cached = auctionHistoryCache.get(itemId);
+        if (!cached || Date.now() - cached.at > 60000) {
+          const response = await fetch(`${API_BASE}/api/auction/history/${encodeURIComponent(itemId)}`);
+          if (!response.ok) throw new Error('History unavailable');
+          cached = { at: Date.now(), data: await response.json() };
+          auctionHistoryCache.set(itemId, cached);
+        }
+        if (sequence !== auctionHistorySequence) return;
+        panel.innerHTML = heading + marketHistoryChartHtml(cached.data.points || []);
+      } catch (_) {
+        if (sequence === auctionHistorySequence) panel.innerHTML = heading + '<p class="item-meta">Price history is temporarily unavailable. Listings remain usable.</p>';
+      }
+    }
+
     function openAuctionItem(itemId) {
       selectedAuctionItem = itemId || selectedAuctionItem;
       localStorage.setItem('omerta_auction_item', selectedAuctionItem);
@@ -29197,7 +29372,7 @@
         const item = getCatalogItem(record.itemId);
         const recordCondition = kind === 'listing' ? itemConditionLabel(record.wearFloat, record.wearClass, record.repairCount, record.quality) : '';
         const haystack = `${item.name} ${item.id} ${item.type} ${item.rarity} ${record.quality || ''} ${recordCondition} paint ${record.paintIndex ?? ''} seed ${record.paintSeed ?? ''}`.toLowerCase();
-        if (filters.search && !haystack.includes(filters.search)) return false;
+        if (filters.search && !filters.search.split(/\s+/).every(term => haystack.includes(term))) return false;
         if (filters.type !== 'all' && item.type !== filters.type) return false;
         if (filters.rarity !== 'all' && item.rarity !== filters.rarity) return false;
         if (kind === 'listing') {
@@ -29216,25 +29391,32 @@
       return filtered.sort((a, b) => {
         if (filters.sort === 'price-low') return a.price - b.price;
         if (filters.sort === 'price-high') return b.price - a.price;
-        if (filters.sort === 'float-low') return (a.wearFloat ?? 2) - (b.wearFloat ?? 2);
-        if (filters.sort === 'float-high') return (b.wearFloat ?? -1) - (a.wearFloat ?? -1);
+        if (filters.sort === 'float-low' || filters.sort === 'float-high') {
+          const av = a.wearClass === 'wear' && Number.isFinite(a.wearFloat) ? a.wearFloat : null;
+          const bv = b.wearClass === 'wear' && Number.isFinite(b.wearFloat) ? b.wearFloat : null;
+          if (av === null) return bv === null ? 0 : 1;
+          if (bv === null) return -1;
+          return filters.sort === 'float-high' ? bv - av : av - bv;
+        }
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
     }
 
     async function renderAuction(options = {}) {
       renderCommodityMarket();
-      if (!currentUser) {
-        ['auctionListings', 'buyOrders', 'allAuctionListings', 'allBuyOrders'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.innerHTML = '<div class="auction-empty">Sign in.</div>';
-        });
-        return;
-      }
-      if (currentUser && !options.skipRefresh) await refreshServerAuction({ force: options.force === true });
+      if (!options.skipRefresh) await refreshServerAuction({ force: options.force === true });
       pruneUnderfundedBuyOrders({ silent: true });
       normalizeEquippedLoadout();
       const state = serverAuctionCache || getAuctionState();
+      const loadMore = document.getElementById('auctionLoadMore');
+      if (loadMore) {
+        loadMore.hidden = !state.hasMore;
+        loadMore.onclick = async () => {
+          loadMore.disabled = true;
+          try { await refreshServerAuction({ append: true }); await renderAuction({ skipRefresh: true }); }
+          finally { loadMore.disabled = false; }
+        };
+      }
       const rarityFilter = document.getElementById('auctionRarityFilter');
       if (rarityFilter && rarityFilter.options.length === 1) {
         Object.keys(RARITY_INFO).filter(rarity => rarity !== 'Null').forEach(rarity => rarityFilter.add(new Option(rarity, rarity)));
@@ -29248,7 +29430,7 @@
       const allBalls = ALL_ITEMS.filter(isAuctionableItem);
       const visibleMarketItems = allBalls.filter(item => {
         const haystack = `${item.name} ${item.id} ${item.type} ${item.rarity}`.toLowerCase();
-        return (!filters.search || haystack.includes(filters.search))
+        return (!filters.search || filters.search.split(/\s+/).every(term => haystack.includes(term)) || filteredListings.some(record => record.itemId === item.id))
           && (filters.type === 'all' || item.type === filters.type)
           && (filters.rarity === 'all' || item.rarity === filters.rarity);
       });
@@ -29256,6 +29438,20 @@
       const orderCountsByItem = new Map();
       filteredListings.forEach(record => listingCountsByItem.set(record.itemId, (listingCountsByItem.get(record.itemId) || 0) + 1));
       filteredOrders.forEach(record => orderCountsByItem.set(record.itemId, (orderCountsByItem.get(record.itemId) || 0) + 1));
+      const hasInstanceFilter = filters.quality !== 'all' || filters.condition !== 'all' || filters.minFloat !== null || filters.maxFloat !== null;
+      const catalogMatches = visibleMarketItems.filter(item => !hasInstanceFilter || listingCountsByItem.has(item.id));
+      const marketMetric = item => {
+        const records = filteredListings.filter(record => record.itemId === item.id);
+        const values = records.map(record => filters.sort.startsWith('float') ? (record.wearClass === 'wear' ? Number(record.wearFloat) : NaN) : Number(record.price)).filter(Number.isFinite);
+        if (!values.length) return null;
+        return filters.sort.endsWith('high') ? Math.max(...values) : Math.min(...values);
+      };
+      if (filters.sort !== 'recent') catalogMatches.sort((a, b) => {
+        const av = marketMetric(a), bv = marketMetric(b);
+        if (av === null) return bv === null ? a.name.localeCompare(b.name) : 1;
+        if (bv === null) return -1;
+        return filters.sort.endsWith('high') ? bv - av : av - bv;
+      });
       const itemSelect = document.getElementById('auctionItemSelect');
       const orderSelect = document.getElementById('buyOrderItemSelect');
       if (itemSelect) itemSelect.innerHTML = ownedEntries.map(entry => {
@@ -29269,7 +29465,7 @@
       if (!visibleMarketItems.some(item => item.id === selectedAuctionItem)) selectedAuctionItem = visibleMarketItems[0]?.id || allBalls[0]?.id || 'gball';
       const pages = document.getElementById('auctionItemPages');
       if (pages) {
-        pages.innerHTML = visibleMarketItems.map(item => {
+        pages.innerHTML = catalogMatches.map(item => {
           const listingCount = listingCountsByItem.get(item.id) || 0;
           const orderCount = orderCountsByItem.get(item.id) || 0;
           return `<button type="button" class="market-page-btn ${item.id === selectedAuctionItem ? 'active' : ''}" data-auction-page="${item.id}" title="${escapeHtml(item.name)}">
@@ -29277,6 +29473,7 @@
             <span class="market-page-info">
               <span class="market-page-name">${escapeHtml(item.name)}</span>
               <span class="market-page-statline"><span>${escapeHtml(displayRarity(item))}</span><span>${listingCount} ask</span><span>${orderCount} bid</span></span>
+              <span class="market-page-price">${listingCount ? 'From ' + Math.min(...filteredListings.filter(record => record.itemId === item.id).map(record => Number(record.price))).toLocaleString() + ' Coins' : 'No Active Listings'}</span>
             </span>
           </button>`;
         }).join('') || '<div class="auction-empty">No items match.</div>';
@@ -29291,6 +29488,7 @@
       }
 
       const pageItem = getCatalogItem(selectedAuctionItem);
+      renderAuctionPriceHistory(selectedAuctionItem);
       const listings = document.getElementById('auctionListings');
       const orders = document.getElementById('buyOrders');
       const pageListings = filteredListings.filter(listing => listing.itemId === selectedAuctionItem);
@@ -32612,8 +32810,45 @@
       });
     }
 
+    async function claimArtRewards(button) {
+      if (!requireSignedIn('artist rewards')) return;
+      const status = document.getElementById('artRewardStatus');
+      if (button) button.disabled = true;
+      try {
+        const response = await fetch(`${API_BASE}/api/art/rewards/claim`, { method: 'POST', headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ includeAdult: canViewAdultContent() }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Rewards unavailable');
+        if (status) status.textContent = data.coins ? `Claimed ${Number(data.coins).toLocaleString()} Coins for ${data.awarded} artworks.` : data.eligible ? 'All eligible artwork rewards have already been claimed.' : 'Link your account, then ask the curator to verify your artist credit.';
+        if (data.coins) await checkLoginStatus();
+      } catch (error) { if (status) status.textContent = error.message; }
+      finally { if (button) button.disabled = false; }
+    }
+
+    let artLeaderboardSequence = 0;
+    async function renderArtContributions() {
+      const container = document.getElementById('allPlayersList');
+      if (!container) return;
+      const sequence = ++artLeaderboardSequence;
+      container.innerHTML = '<div class="auction-empty">Loading artists…</div>';
+      try {
+        const response = await fetch(`${API_BASE}/api/art/contributions`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Artists unavailable');
+        if (sequence !== artLeaderboardSequence || leaderboardSortMode !== 'art') return;
+        const query = (document.getElementById('playerSearch')?.value || '').trim().toLowerCase();
+        const artists = (data.artists || []).filter(artist => artist.artist.toLowerCase().includes(query));
+        container.innerHTML = artists.map((artist, index) => `<div class="art-contribution-row"><strong>#${index + 1}</strong><div><strong>${escapeHtml(artist.artist)}</strong><div class="item-meta">${Number(artist.count)} Featured Artworks</div></div>${artist.profile ? `<button type="button" class="omerta-btn" data-art-profile="${escapeHtml(artist.profile.steam_id)}">Profile</button>` : '<span class="item-meta">Not Linked</span>'}</div>`).join('') || '<div class="auction-empty">No matching artists.</div>';
+        container.querySelectorAll('[data-art-profile]').forEach(button => button.onclick = () => openPublicProfile({ steam_id: button.dataset.artProfile }));
+      } catch (error) { if (sequence === artLeaderboardSequence && leaderboardSortMode === 'art') container.textContent = error.message; }
+    }
+
     function renderPlayerList(players){
       const container = document.getElementById('allPlayersList'); if (!container) return;
+      if (leaderboardSortMode === 'art') {
+        document.querySelectorAll('[data-leaderboard-sort]').forEach(btn => btn.classList.toggle('active', btn.dataset.leaderboardSort === 'art'));
+        renderArtContributions();
+        return;
+      }
       const sorted = sortedLeaderboardPlayers(players || []);
       document.querySelectorAll('[data-leaderboard-sort]').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-leaderboard-sort') === leaderboardSortMode));
       if (!sorted.length) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#E08578;">No players found.</div>'; return; }
@@ -43861,6 +44096,7 @@
         }
         const first = decodeURIComponent(String(raw || '')).split(':')[0].replace(/[^a-z0-9_-]/gi, '').toLowerCase();
         if (first === 'b1') return 'b1';
+        if (first === 'art') return 'art';
         if (first === 'coin' || first === 'coins' || first === 'balance') return 'coins';
         if (first === 'item' || first === 'items' || first === 'inventory' || first === 'backpack') return 'items';
         if (first === 'uid' || first === 'id') return 'uid';

@@ -39,3 +39,32 @@ test('avatar preference stays in the account settings renderer and public grids 
   assert.ok(html.includes('item-grid public-inventory-grid'));
   assert.ok(html.includes("furry: 'furry'"));
 });
+
+test('market history handles empty and single-day series without invalid geometry', () => {
+  const chart = helper('marketHistoryChartHtml', { escapeHtml: value => String(value) });
+  assert.match(chart([]), /No completed trades/);
+  const markup = chart([{ day: '2026-09-08', average: '12', low: '10', high: '14', volume: 2 }]);
+  assert.match(markup, /2 Completed Trades/);
+  assert.match(markup, /View Trade Data/);
+  assert.doesNotMatch(markup, /NaN|Infinity/);
+  assert.match(markup, /cx="320"/);
+});
+
+test('market filters combine search terms and sort non-wearing items last', () => {
+  const filter = helper('filteredAuctionRecords', {
+    getCatalogItem: id => ({ id, name: 'Ruby Ball', type: 'ball', rarity: 'Rare' }),
+    itemConditionLabel: () => 'Factory New',
+    qualityParts: quality => ({ base: quality, haunted: false })
+  });
+  const rows = [
+    { itemId: 'ruby', price: 5, wearClass: 'none', wearFloat: 0, quality: 'vintage' },
+    { itemId: 'ruby', price: 30, wearClass: 'wear', wearFloat: .8, quality: 'standard' },
+    { itemId: 'ruby', price: 10, wearClass: 'wear', wearFloat: .1, quality: 'standard' }
+  ];
+  const defaults = { search: '', type: 'all', rarity: 'all', quality: 'all', condition: 'all', minFloat: null, maxFloat: null };
+  assert.deepEqual(Array.from(filter(rows, 'listing', { ...defaults, sort: 'float-low' }), row => row.price), [10, 30, 5]);
+  assert.deepEqual(Array.from(filter(rows, 'listing', { ...defaults, sort: 'float-high' }), row => row.price), [30, 10, 5]);
+  assert.equal(filter(rows, 'listing', { ...defaults, search: 'ruby vintage' }).length, 1);
+  assert.equal(filter(rows, 'listing', { ...defaults, minFloat: .2 }).length, 1);
+  assert.equal(filter(rows, 'order', { ...defaults, quality: 'vintage' }).length, 0);
+});

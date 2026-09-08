@@ -2181,4 +2181,26 @@ ALTER TABLE chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS relief_reserved_at 
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations
   ON chasterstrike_demo_logs(account_id, relief_reserved_at) WHERE relief_reserved_at IS NOT NULL;
 
+-- Art rewards: curator-verified stable OAuth identity, one payout per artwork.
+CREATE TABLE IF NOT EXISTS public.art_artist_bindings (
+  artist text PRIMARY KEY,
+  provider text NOT NULL,
+  provider_user_id text NOT NULL,
+  verified_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(provider, provider_user_id)
+);
+CREATE TABLE IF NOT EXISTS public.art_contribution_rewards (
+  artwork_id text PRIMARY KEY,
+  artist text NOT NULL REFERENCES public.art_artist_bindings(artist),
+  account_id text NOT NULL,
+  amount numeric(20,3) NOT NULL CHECK (amount = 50000),
+  awarded_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.art_artist_bindings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.art_contribution_rewards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.art_artist_bindings, public.art_contribution_rewards FROM anon, authenticated;
+CREATE INDEX IF NOT EXISTS idx_art_rewards_account ON public.art_contribution_rewards(account_id);
+CREATE INDEX IF NOT EXISTS idx_auction_price_history ON public.auction_listings(item_id, sold_at) WHERE status = 'sold';
+CREATE INDEX IF NOT EXISTS idx_buy_order_price_history ON public.buy_orders(item_id, filled_at) WHERE status = 'filled';
+
 COMMIT;

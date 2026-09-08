@@ -588,3 +588,48 @@ await fetch("https://your-app.up.railway.app/api/private/add", {
   body: JSON.stringify({ steam_id: "76561198...", amount: 100, reason: "quest_complete" })
 });
 ```
+
+
+<!-- alyx-guide:start -->
+## Alyx Guide
+
+### start: How to Start
+
+Sign in through Settings using an enabled provider. Link additional accounts from Account & OAuth while signed in, so they attach to the same wallet.
+
+### coins: Earning Coins
+
+Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.
+
+### inventory: Your Backpack
+
+Inspect a card for condition, quality, paint, mint date, and available actions. Wear applies to eligible items; some qualities do not wear. Set display-name and vanity-URL tags are unique. Repair and salvage eligibility is shown on each item.
+
+### market: The Market
+
+Browse item pages, compare listings and buy orders, and inspect completed-trade history. History shows actual completed trades, not asking prices. Filters apply to loaded listings; load more for a larger set. Sign in to trade.
+
+### trades: Trading With Friends
+
+Open a public profile to follow, add a friend, send coins, or propose a trade. Following and friendship are different: friend requests need approval. Private inventories may not be visible.
+
+### arcade: The Arcade
+
+Choose a game from Arcade. Read its current wager limits and rules before playing. Your wallet is shared, and active game integrations may restrict simultaneous arcade activity.
+
+### webfishing: WEBFISHING
+
+The Resupply Locker bridge is a work-in-progress integration. It uses a separate Illicit profile overlay while preserving native save data. Availability depends on the installed mod, server configuration, and Steam authentication; check Downloads for setup.
+
+### chat: Community Chat
+
+Use public channels or direct messages. Linked Steam and Twitch accounts can supply eligible emotes, including Twitch global emotes. Availability depends on provider access; use game/channel filters to find emotes quickly.
+
+### privacy: Your Privacy
+
+Settings controls public activity, inventory, and linked-account visibility. Review sessions and recovery options there too. Account deletion keeps a tombstoned UID; items already transferred to other people remain with their owners.
+
+### help: Need a Hand?
+
+This is a searchable reference guide, not a live support agent. If an action fails, keep the exact error and retry once. Never share OAuth secrets or session tokens. Check the site status before repeating a purchase.
+<!-- alyx-guide:end -->
