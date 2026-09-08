@@ -4753,9 +4753,9 @@ const DIRECT_OAUTH_PROVIDERS = {
     clientId: X_CLIENT_ID,
     clientSecret: X_CLIENT_SECRET,
     callbackUrl: X_CALLBACK_URL,
-    authorizationUrl: 'https://twitter.com/i/oauth2/authorize',
-    tokenUrl: 'https://api.twitter.com/2/oauth2/token',
-    userInfoUrl: 'https://api.twitter.com/2/users/me',
+    authorizationUrl: 'https://x.com/i/oauth2/authorize',
+    tokenUrl: 'https://api.x.com/2/oauth2/token',
+    userInfoUrl: 'https://api.x.com/2/users/me?user.fields=profile_image_url',
     scope: 'users.read tweet.read offline.access',
     pkce: true,
     basicAuth: true
@@ -9396,6 +9396,8 @@ function redirectWithParams(base, params) {
 
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
+  if (['x_api_forbidden', 'x_api_unauthorized', 'x_api_rate_limited', 'x_api_payment_required', 'x_api_unavailable'].includes(error.code)) return error.code;
+  if (error.code === '23514' && error.constraint === 'auth_identities_provider_check') return 'auth_provider_schema_outdated';
   const message = String(error.message || '');
   const constraint = String(error.constraint || '');
   const detail = String(error.detail || '');
@@ -11775,6 +11777,11 @@ async function fetchOAuthUserInfo(config, tokenSet) {
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
   const data = await response.json().catch(() => ({}));
+  if (config.provider === 'x' && !response.ok) {
+    // Never forward provider bodies, tokens, or identifiers into logs or redirects.
+    const code = { 401: 'x_api_unauthorized', 402: 'x_api_payment_required', 403: 'x_api_forbidden', 429: 'x_api_rate_limited' }[response.status] || 'x_api_unavailable';
+    throw Object.assign(new Error(`X profile HTTP ${response.status}; check app API access, project enrollment, billing, and users.read scope`), { code });
+  }
   const providerError = typeof data.error === 'object'
     ? data.error.message || data.error.code
     : data.error;
@@ -19584,8 +19591,46 @@ app.post('/api/promos/redeem', requireUser, async (req, res) => {
   }
 });
 
+require('./support/art-contributions').registerArtRoutes(app, {
+  pool, requireUser, requireApiKey, accountHasAdultAccess,
+  invalidatePublicEconomyCache, clearPublicProfileCache
+});
+
+app.get('/api/guide', (req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ source: 'README.md', topics: require('./support/guide-content').readGuideTopics() });
+  } catch (_) { res.status(503).json({ error: 'Guide unavailable' }); }
+});
+
+app.get('/api/auction/history/:itemId', async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const itemId = cleanItemId(req.params.itemId);
+  if (!isAuctionableArcadeItem(itemId)) return res.status(404).json({ error: 'Market item not found' });
+  try {
+    const result = await pool.query(`
+      WITH sales AS (
+        SELECT price, sold_at AS traded_at FROM auction_listings
+        WHERE item_id = $1 AND status = 'sold' AND sold_at >= now() - interval '90 days'
+        UNION ALL
+        SELECT price, filled_at AS traded_at FROM buy_orders
+        WHERE item_id = $1 AND status = 'filled' AND filled_at >= now() - interval '90 days'
+      )
+      SELECT to_char(traded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+             count(*)::int AS volume, round(avg(price), 3) AS average,
+             min(price) AS low, max(price) AS high
+      FROM sales GROUP BY 1 ORDER BY 1`, [itemId]);
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ itemId, currency: 'CrabCoin', periodDays: 90, points: result.rows });
+  } catch (error) {
+    logEndpointError(req, error, 'Market history unavailable');
+    res.status(503).json({ error: 'Price history is temporarily unavailable' });
+  }
+});
+
 app.get('/api/auction', async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const offset = Math.max(0, Math.min(100000, parseInt(req.query.offset, 10) || 0));
   try {
     const [listings, orders] = await Promise.all([
       pool.query(`
@@ -19610,11 +19655,11 @@ app.get('/api/auction', async (req, res) => {
           ORDER BY candidate.updated_at DESC LIMIT 1
         ) ui ON true
         WHERE al.status = 'active'
-        ORDER BY al.created_at DESC LIMIT 200
-      `),
-      pool.query(`SELECT id, buyer_steam_id, item_id, price, status, escrowed, created_at FROM buy_orders WHERE status = 'active' ORDER BY created_at DESC LIMIT 200`)
+        ORDER BY al.created_at DESC, al.id DESC LIMIT 201 OFFSET $1
+      `, [offset]),
+      pool.query(`SELECT id, buyer_steam_id, item_id, price, status, escrowed, created_at FROM buy_orders WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET $1`, [offset])
     ]);
-    res.json({ listings: listings.rows, orders: orders.rows });
+    res.json({ listings: listings.rows.slice(0, 200), orders: orders.rows.slice(0, 200), hasMore: listings.rows.length > 200 || orders.rows.length > 200, nextOffset: offset + 200 });
   } catch (err) {
     logEndpointError(req, err, 'Auction house load failed');
     res.status(500).json({ error: 'Failed to fetch auction house' });
