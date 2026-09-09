@@ -5,6 +5,36 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+test('Chaster start rejects missing, unverified and revoked linking grants', async () => {
+  for (const context of [null, {accountId:'one', adultVerified:false}, {accountId:'one', adultVerified:true}]) {
+    const begin = helper('beginDirectOAuth', 'async function exchangeDirectOAuthCode', {
+      directOAuthConfig: () => ({ provider: 'chaster' }), getSafeReturnTo: value => value,
+      FRONTEND_URL: 'https://example.com', consumeAuthLinkTicket: () => context,
+      accountHasAdultAccess: async () => false,
+      redirectWithParams: (_, params) => params.error
+    });
+    let result;
+    await begin({ query: context ? {linkTicket:'ticket'} : {}, headers:{} }, { redirect: value => {result=value;} }, 'chaster');
+    assert.equal(result, context ? 'adult_verification_required' : 'chaster_link_requires_account');
+  }
+});
+
+test('Chaster callback rejects revoked age verification before exchanging code', async () => {
+  let exchanged = false;
+  const store = { state: {provider:'chaster', linkAccountId:'one', adultVerified:true, createdAt:Date.now(), returnTo:'https://example.com'} };
+  const complete = helper('completeDirectOAuth', 'async function saveAuthenticatedUser', {
+    directOAuthConfig: () => ({provider:'chaster'}), firstQueryValue:value=>value,
+    oauthStateStore:()=>store, getSafeReturnTo:value=>value, dbConnected:true,
+    accountHasAdultAccess:async()=>false, exchangeDirectOAuthCode:async()=>{exchanged=true;},
+    authReturnCookieOptions:()=>({}), classifyAuthError:()=>null,
+    redirectWithParams:(_,params)=>params.error, console:{error() {}}
+  });
+  let result;
+  await complete({query:{state:'state',code:'code'}}, {clearCookie(){},redirect:value=>{result=value;}}, 'chaster');
+  assert.equal(exchanged, false);
+  assert.equal(result, 'auth_failed');
+  assert.equal(store.state, undefined);
+});
 function helper(name, next, context = {}) {
   const start = source.indexOf('async function ' + name + '(');
   return vm.runInNewContext(source.slice(start, source.indexOf(next, start)) + ';' + name, { URL, URLSearchParams, Buffer, AbortSignal, AbortController, setTimeout, clearTimeout, ...context });

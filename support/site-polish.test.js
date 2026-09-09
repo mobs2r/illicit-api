@@ -5,6 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+test('adult OAuth stays unavailable without both mode and verified configuration', () => {
+  const enabled = helper('authProviderEnabled', {AUTH_PROVIDER_META:{chaster:{adult:true}},canViewAdultContent:()=>false,adultAuthConfig:{providers:{chaster:{enabled:true}}},authConfig:{providers:{roblox:{enabled:true}}}});
+  assert.equal(enabled('chaster'), false);
+  assert.equal(enabled('roblox'), true);
+  const gated = helper('authProviderEnabled', {AUTH_PROVIDER_META:{chaster:{adult:true}},canViewAdultContent:()=>true,adultAuthConfig:null});
+  assert.equal(gated('chaster'), false);
+});
 test('international display names normalize accents and reject control characters without relaxing login IDs', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const source = server.slice(server.indexOf('function cleanPublicUsername('), server.indexOf('function cleanSteamPersonaName('));

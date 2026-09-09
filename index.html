@@ -24111,7 +24111,30 @@
       return raw.length > 180 ? `${raw.slice(0, 177)}...` : raw;
     }
 
+    let adultAuthConfig = null;
+    let adultAuthConfigLoading = false;
+    async function loadAdultAuthConfig() {
+      if (!canViewAdultContent() || adultAuthConfigLoading) return;
+      adultAuthConfigLoading = true;
+      const sessionToken = getSessionToken();
+      const accountId = currentUser?.steamId || currentUser?.steam_id || currentUser?.id;
+      try {
+        const response = await fetch(`${API_BASE}/api/auth/adult-config`, { cache: 'no-store', credentials: 'include', headers: getSessionAuthHeaders() });
+        if (!response.ok) throw new Error('Connection configuration unavailable');
+        const data = await response.json();
+        if (!canViewAdultContent() || sessionToken !== getSessionToken() || accountId !== (currentUser?.steamId || currentUser?.steam_id || currentUser?.id)) return;
+        adultAuthConfig = data;
+        refreshNavigationStatuses();
+        renderAdultConnections();
+      } catch (_) {
+        adultAuthConfig = null;
+        const status = document.getElementById('adultOAuthStatus');
+        if (status) status.textContent = 'Connections could not load. Reopen settings to retry.';
+      } finally { adultAuthConfigLoading = false; }
+    }
+
     function authProviderEnabled(provider) {
+      if (AUTH_PROVIDER_META[provider]?.adult) return canViewAdultContent() && adultAuthConfig?.providers?.[provider]?.enabled === true;
       return authConfig?.providers?.[provider]?.enabled === true;
     }
 
@@ -24478,7 +24501,7 @@
       const authProviders = NAVIGATION_AUTH_HOSTS[hostname] || [];
       const externalProviders = NAVIGATION_EXTERNAL_HOSTS[hostname] || [];
       if (!authProviders.length && !externalProviders.length) return 'Active';
-      const authReady = authProviders.some(provider => authConfig.providers?.[provider]?.enabled === true);
+      const authReady = authProviders.some(authProviderEnabled);
       const integrationReady = externalProviders.some(provider => navigationIntegrationCatalog.get(provider) === true);
       return authReady || integrationReady ? 'Active' : 'Disabled';
     }
@@ -24752,6 +24775,7 @@
       const container = document.getElementById('adultConnectionsSection');
       if (!container) return;
       if (!canViewAdultContent()) {
+        adultAuthConfig = null;
         container.innerHTML = '';
         container.hidden = true;
         container.setAttribute('aria-hidden', 'true');
@@ -24762,8 +24786,13 @@
       container.innerHTML = `
         <div class="settings-section-title">18+ Profile Connections</div>
         <div class="setting-description">Optional profile links are available for this verified session.</div>
+        <div id="adultOAuthStatus">${adultAuthConfig ? '' : 'Loading connections…'}</div>
+        ${adultAuthConfig ? authProviderButton('chaster', 'id="adultChasterConnectBtn"', 'Connect Chaster') : ''}
+        ${adultAuthConfig ? '<div class="setting-description">Chaster authorization connects your profile and permits lock access. Connecting alone does not change a lock; actions still require your approval.</div>' : ''}
         ${adultConnectionsHtml()}
       `;
+      container.querySelector('#adultChasterConnectBtn')?.addEventListener('click', () => beginAuthProvider('chaster', { link: true }));
+      if (!adultAuthConfig) void loadAdultAuthConfig();
       bindAdultConnectionControls(container);
       hardenAutocomplete(container);
     }
@@ -30669,7 +30698,7 @@
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
-            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x'].filter(authProviderEnabled))}
+            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox'].filter(authProviderEnabled))}
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -30704,6 +30733,7 @@
               ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
               ${authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
               ${authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
+              ${authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
             </div>
             <details class="auth-more-panel">
               <summary>More sign-in options</summary>
@@ -30715,7 +30745,7 @@
                 ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
                 ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
                 ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
-                ${authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox')}
+                ${!authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
                 ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
                 ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
                 ${!authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
@@ -30866,7 +30896,7 @@
     }
 
     async function beginAuthProvider(provider, options = {}) {
-      if (provider === 'chaster' && (!currentUser || !getSessionToken())) {
+      if (provider === 'chaster' && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
         showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
         return;
       }
