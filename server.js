@@ -443,6 +443,9 @@ const GOOGLE_CALLBACK_URL = resolveOAuthCallbackUrl('google', GOOGLE_CALLBACK_UR
 const DISCORD_CALLBACK_URL = resolveOAuthCallbackUrl('discord', DISCORD_CALLBACK_URL_ENV, DISCORD_CALLBACK, DISCORD_REDIRECT_URI);
 const CHASTER_CALLBACK_URL = resolveOAuthCallbackUrl('chaster', CHASTER_CALLBACK_URL_ENV, CHASTER_CALLBACK, CHASTER_REDIRECT_URI);
 const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').replace(/\/+$/, '');
+// UserInfo is an OIDC endpoint; identity scopes remain required even when
+// Railway overrides the optional Public API scopes.
+const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', ...String(CHASTER_OAUTH_SCOPE || 'locks keyholder').split(/\s+/).filter(Boolean)])].join(' ');
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   512 * 1024 * 1024,
@@ -3776,7 +3779,7 @@ function authConfigSnapshot() {
       chaster: {
         enabled: chasterMissing.length === 0,
         callbackUrl: CHASTER_CALLBACK_URL,
-        scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder',
+        scope: CHASTER_EFFECTIVE_SCOPE,
         adultOnly: true,
         missing: chasterMissing
       },
@@ -4670,7 +4673,7 @@ const DIRECT_OAUTH_PROVIDERS = {
     // Chaster-Strike supports both a wearer's own locks and wearers controlled
     // by a connected keyholder. Remote mutations still require an explicit
     // per-analysis approval.
-    scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder',
+    scope: CHASTER_EFFECTIVE_SCOPE,
     pkce: true
   },
   reddit: {
@@ -12068,6 +12071,12 @@ function completeAuth(provider) {
 app.get('/api/auth/config', (req, res) => {
   setNoStore(res);
   res.json(publicAuthConfigSnapshot());
+});
+
+app.get('/api/auth/adult-config', requireUser, requireAdultAccess, (req, res) => {
+  setNoStore(res);
+  const snapshot = authConfigSnapshot();
+  res.json({ providers: Object.fromEntries([...ADULT_AUTH_PROVIDER_NAMES].map(provider => [provider, snapshot.providers[provider]])) });
 });
 
 app.get('/api/integrations/catalog', (req, res) => {

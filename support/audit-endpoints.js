@@ -411,7 +411,7 @@ for (const marker of [
     fail(`Chaster-Strike schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
-if (!server.includes("scope: CHASTER_OAUTH_SCOPE || 'profile locks keyholder'")) {
+if (!server.includes('scope: CHASTER_EFFECTIVE_SCOPE') || !server.includes("['openid', 'profile', ...String(CHASTER_OAUTH_SCOPE || 'locks keyholder')")) {
   fail('Chaster OAuth must request the wearer and keyholder scopes used by Chaster-Strike');
 }
 const chasterLockNormalizer = sourceBlock('function chasterPermissionAllows', 'async function chasterApiJson');
