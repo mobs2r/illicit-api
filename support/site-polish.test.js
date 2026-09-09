@@ -178,5 +178,5 @@ test('chat dock layering keeps both collapsed and expanded chat above Alyx', () 
   assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
   assert.match(html, /\.directory-widget \.chat-dock-head \{[^}]*isolation: isolate;[^}]*position: relative;[^}]*\}/);
   assert.match(html, /\.directory-widget \.chat-dock-head > \.chat-header,\s*\.directory-widget #communityChatPanel \{ position: relative; z-index: 3; \}/);
-  assert.match(html, /\.directory-widget \.chat-dock-head > #omertaAssistant,\s*\.directory-widget \.chat-dock-head > #omertaAssistant\.open \{ bottom: 0; z-index: 1; \}/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > #omertaAssistant,\s*\.directory-widget \.chat-dock-head > #omertaAssistant\.open \{ bottom: 20px; z-index: 1; \}/);
 });
