@@ -15,6 +15,7 @@
   <link rel="icon" type="image/png" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">
   <link rel="apple-touch-icon" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">
   <link rel="manifest" href="/manifest.webmanifest">
+  <script src="/interface-languages.js" defer></script>
   <meta name="theme-color" content="#0B0908">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Averia+Serif+Libre&family=BIZ+UDMincho&family=Balsamiq+Sans&family=Bangers&family=Barlow&family=Bebas+Neue&family=Bitter&family=Bree+Serif&family=Bubblegum+Sans&family=Bungee+Hairline&family=Cabin+Sketch&family=Calistoga&family=Cardo&family=Chango&family=Cinzel&family=Codystar&family=Coiny&family=Comic+Neue&family=Coming+Soon&family=Cormorant&family=Cormorant+Garamond&family=Courier+Prime&family=Creepster&family=Crete+Round&family=Cutive+Mono&family=Dancing+Script&family=Dekko&family=Dela+Gothic+One&family=Della+Respira&family=Diplomata&family=DM+Sans&family=Domine&family=DotGothic16&family=EB+Garamond&family=Erica+One&family=Fascinate&family=Finger+Paint&family=Fira+Code&family=Flavors&family=Freckle+Face&family=Fredericka+the+Great&family=Gamja+Flower&family=Gochi+Hand&family=Heebo&family=Henny+Penny&family=Homemade+Apple&family=IBM+Plex+Mono&family=IBM+Plex+Sans&family=IBM+Plex+Serif&family=Inria+Serif&family=Inter&family=Itim&family=JetBrains+Mono&family=Karla&family=Kirang+Haerang&family=Knewave&family=Lato&family=Lora&family=Luckiest+Guy&family=Permanent+Marker&family=Playfair+Display&family=Roboto+Mono&family=Rubik+Glitch&family=Rye&family=Special+Elite&family=Work+Sans&display=swap" rel="stylesheet">
@@ -862,218 +863,308 @@
     }
 
     .omerta-assistant {
-      bottom: calc(100% - 8px);
+      bottom: calc(100% + 8px);
       display: grid;
-      gap: 8px;
-      justify-items: end;
-      max-width: min(360px, calc(100% - 30px));
+      max-width: calc(100% - 16px);
       pointer-events: none;
       position: absolute;
-      right: 92px;
-      width: min(360px, calc(100% - 30px));
-      z-index: 1;
+      right: 8px;
+      width: min(420px, calc(100% - 16px));
+      z-index: 2;
     }
 
     .chat-wrapper.mascot-disabled .omerta-assistant,
-    .omerta-assistant[hidden] {
+    .chat-wrapper.mascot-disabled .assistant-launch-btn,
+    .omerta-assistant[hidden],
+    .assistant-launch-btn[hidden] {
       display: none !important;
     }
 
-    html.chat-popout-mode .omerta-assistant {
-      display: none;
+    html.chat-popout-mode .omerta-assistant,
+    html.chat-popout-mode .assistant-launch-btn {
+      display: none !important;
     }
 
-    .assistant-bubble-btn {
-      align-items: center;
-      appearance: none;
-      background: transparent;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      cursor: pointer;
-      display: inline-flex;
-      filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 10px rgba(201, 64, 46, 0.28));
-      height: 112px;
-      justify-content: center;
-      overflow: visible;
-      padding: 0;
-      pointer-events: auto;
+    .assistant-launch-btn {
+      border-radius: 50% !important;
+      overflow: hidden;
+      padding: 2px !important;
       position: relative;
-      transition: filter 0.15s ease;
-      width: 112px;
-      z-index: 1;
     }
 
-    .assistant-bubble-btn:hover,
-    .assistant-bubble-btn[aria-expanded="true"] {
-      filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.68)) drop-shadow(0 0 14px rgba(201, 64, 46, 0.42));
+    .assistant-launch-btn::after {
+      background: #62D987;
+      border: 2px solid #1A0101;
+      border-radius: 50%;
+      bottom: 1px;
+      content: '';
+      height: 7px;
+      position: absolute;
+      right: 1px;
+      width: 7px;
     }
 
-    .assistant-avatar {
+    .assistant-launch-btn[aria-expanded="true"] {
+      background: #4A1511;
+      border-color: #DB6F5F;
+      box-shadow: 0 0 0 2px rgba(201, 64, 46, .22);
+    }
+
+    .assistant-avatar,
+    .assistant-panel-avatar {
       display: block;
       height: 100%;
       object-fit: contain;
       width: 100%;
     }
 
-    .omerta-assistant.cramped .assistant-bubble-btn {
-      cursor: default;
-      filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 8px rgba(201, 64, 46, 0.22));
-      pointer-events: none;
-      transform: rotate(-2deg);
-    }
-
-    .omerta-assistant.cramped .assistant-panel,
-    .omerta-assistant.cramped .assistant-teaser {
-      display: none !important;
-    }
-
-    .assistant-teaser {
-      background: rgba(8, 8, 8, 0.98);
-      border: 1px solid #7A2318;
-      border-radius: 8px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
-      color: #EDC4BC;
-      cursor: pointer;
-      font-size: 12px;
-      line-height: 1.35;
-      max-width: 248px;
-      padding: 8px 10px;
-      pointer-events: auto;
-      position: relative;
-      z-index: 6;
-    }
-
-    .omerta-assistant.open .assistant-teaser {
-      display: none;
-    }
-
-    .assistant-teaser strong {
-      color: #F4EFEA;
-      display: block;
-      font-size: 12px;
-      margin-bottom: 2px;
-    }
-
     .assistant-panel {
-      background: rgba(8, 8, 8, 0.98);
+      background: rgba(10, 9, 8, .99);
       border: 1px solid #7A2318;
-      border-radius: 8px;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+      border-radius: 14px;
+      box-shadow: 0 18px 52px rgba(0, 0, 0, .62), 0 0 0 1px rgba(201, 64, 46, .08);
       color: #EEE;
       display: none;
-      max-height: min(520px, calc(100dvh - 145px));
+      height: min(480px, var(--assistant-available-height, 480px));
+      max-height: min(480px, var(--assistant-available-height, 480px));
+      min-height: 0;
       overflow: hidden;
       pointer-events: auto;
-      position: relative;
       width: 100%;
-      z-index: 6;
     }
 
     .omerta-assistant.open .assistant-panel {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
     }
 
     .assistant-head {
       align-items: center;
-      background: linear-gradient(145deg, #4A0000, #170000);
-      border-bottom: 1px solid #7A2318;
+      background: linear-gradient(145deg, #35100D, #140D0B 72%);
+      border-bottom: 1px solid #54231E;
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      min-width: 0;
+      padding: 9px 10px;
+    }
+
+    .assistant-head-identity {
+      align-items: center;
       display: flex;
       gap: 9px;
-      justify-content: space-between;
-      padding: 8px 10px;
+      min-width: 0;
+    }
+
+    .assistant-head-avatar {
+      background: #211412;
+      border: 1px solid #71332B;
+      border-radius: 9px;
+      flex: 0 0 auto;
+      height: 36px;
+      overflow: hidden;
+      padding: 2px;
+      width: 36px;
+    }
+
+    .assistant-head-copy {
+      min-width: 0;
     }
 
     .assistant-title {
       color: #F4EFEA;
       font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
+      font-weight: 900;
+      letter-spacing: .025em;
     }
 
     .assistant-mood {
-      color: #E6A599;
+      color: #BAA29B;
       font-size: 10px;
-      margin-top: 1px;
+      margin-top: 2px;
     }
 
     .assistant-close {
       align-items: center;
       appearance: none;
-      background: #131110;
-      border: 1px solid #7A2318;
-      border-radius: 999px;
-      color: #E6A599;
+      background: #1C1715;
+      border: 1px solid #4A3934;
+      border-radius: 8px;
+      color: #C7B8B2;
       cursor: pointer;
       display: inline-flex;
+      flex: 0 0 auto;
       font-family: inherit;
-      font-size: 13px;
+      font-size: 17px;
       font-weight: 800;
-      height: 24px;
+      height: 30px;
       justify-content: center;
-      width: 24px;
+      width: 30px;
     }
 
-    .assistant-body {
+    .assistant-close:hover {
+      background: #47201B;
+      border-color: #A6493D;
+      color: #FFF;
+    }
+
+    .assistant-transcript {
+      align-content: start;
+      background: #0D0B0A;
       display: grid;
-      gap: 8px;
+      gap: 9px;
+      min-height: 0;
       overflow-y: auto;
-      padding: 10px;
+      overscroll-behavior: contain;
+      padding: 11px;
+      scrollbar-gutter: stable;
     }
 
-    .assistant-search {
-      background: #0B0908;
-      border: 1px solid #7A2318;
-      border-radius: 999px;
-      color: #F4EFEA;
-      font: inherit;
-      font-size: 12px;
-      min-width: 0;
-      padding: 8px 10px;
+    .assistant-message {
+      display: flex;
       width: 100%;
     }
 
-    .assistant-topic-grid {
+    .assistant-message.user {
+      justify-content: flex-end;
+    }
+
+    .assistant-message-bubble {
+      background: #1C1917;
+      border: 1px solid #3F312D;
+      border-radius: 5px 12px 12px 12px;
+      color: #D7CFCC;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 88%;
+      overflow-wrap: anywhere;
+      padding: 9px 10px;
+    }
+
+    .assistant-message.user .assistant-message-bubble {
+      background: #5C1B16;
+      border-color: #94372C;
+      border-radius: 12px 5px 12px 12px;
+      color: #FFF4F1;
+    }
+
+    .assistant-message-speaker {
+      color: #DB6F5F;
+      display: block;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+    }
+
+    .assistant-message.user .assistant-message-speaker {
+      color: #FFC1B7;
+    }
+
+    .assistant-message-title {
+      color: #F4EFEA;
+      display: block;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .assistant-message p {
+      margin: 0;
+    }
+
+    .assistant-suggestions {
+      background: #14110F;
+      border-top: 1px solid #302725;
       display: flex;
-      flex-wrap: wrap;
       gap: 6px;
+      min-width: 0;
+      overflow-x: auto;
+      padding: 8px 10px;
+      scrollbar-width: thin;
+    }
+
+    .omerta-assistant.tight .assistant-suggestions {
+      display: none;
+    }
+
+    .omerta-assistant.tight .assistant-head {
+      padding-block: 7px;
+    }
+
+    .omerta-assistant.tight .assistant-head-avatar {
+      height: 30px;
+      width: 30px;
     }
 
     .assistant-topic {
       appearance: none;
-      background: #130000;
-      border: 1px solid #7A2318;
+      background: #201817;
+      border: 1px solid #57312C;
       border-radius: 999px;
-      color: #FFB0B0;
+      color: #E6B0A7;
       cursor: pointer;
+      flex: 0 0 auto;
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 800;
       padding: 6px 9px;
+      white-space: nowrap;
     }
 
     .assistant-topic:hover,
-    .assistant-topic.active {
-      background: #7A2318;
-      color: #F4EFEA;
+    .assistant-topic:focus-visible {
+      background: #562019;
+      border-color: #A6493D;
+      color: #FFF;
     }
 
-    .assistant-answer {
-      background: #1C1917;
-      border: 1px solid #300;
-      border-radius: 8px;
-      color: #DDD;
+    .assistant-composer {
+      align-items: center;
+      background: #171412;
+      border-top: 1px solid #302725;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 9px 10px 10px;
+    }
+
+    .assistant-input {
+      background: #0B0908;
+      border: 1px solid #4A3934;
+      border-radius: 9px;
+      color: #F4EFEA;
+      font: inherit;
       font-size: 12px;
-      line-height: 1.45;
-      padding: 10px;
+      min-height: 34px;
+      min-width: 0;
+      padding: 7px 9px;
+      width: 100%;
     }
 
-    .assistant-answer strong {
-      color: #F4EFEA;
-      display: block;
-      font-size: 13px;
-      margin-bottom: 4px;
+    .assistant-input::placeholder {
+      color: #756D69;
+    }
+
+    .assistant-send {
+      align-items: center;
+      appearance: none;
+      background: #6B211A;
+      border: 1px solid #A6493D;
+      border-radius: 9px;
+      color: #FFF4F1;
+      cursor: pointer;
+      display: inline-flex;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 900;
+      justify-content: center;
+      min-height: 34px;
+      padding: 7px 12px;
+    }
+
+    .assistant-send:hover {
+      background: #8C2F25;
     }
 
     .assistant-actions {
@@ -1085,43 +1176,58 @@
 
     .assistant-action {
       appearance: none;
-      background: #070707;
-      border: 1px solid #7A2318;
-      border-radius: 999px;
-      color: #E6A599;
+      background: #0C0A09;
+      border: 1px solid #71332B;
+      border-radius: 7px;
+      color: #E9B0A6;
       cursor: pointer;
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 800;
-      padding: 6px 9px;
+      padding: 6px 8px;
     }
 
     .assistant-action:hover {
-      border-color: #C9402E;
-      color: #F4EFEA;
+      background: #351713;
+      border-color: #A6493D;
+      color: #FFF;
     }
 
     .directory-widget[data-theme="light"] .assistant-panel,
     body.omerta-light-mode .assistant-panel {
-      background: rgba(255, 255, 255, 0.98);
+      background: #FFF;
+      border-color: #C9AAA3;
       color: #202020;
     }
 
-    .directory-widget[data-theme="light"] .assistant-teaser,
-    body.omerta-light-mode .assistant-teaser {
-      background: rgba(255, 255, 255, 0.98);
-      color: #5A0000;
+    .directory-widget[data-theme="light"] .assistant-transcript,
+    body.omerta-light-mode .assistant-transcript {
+      background: #FBF8F6;
     }
 
-    .directory-widget[data-theme="light"] .assistant-answer,
-    body.omerta-light-mode .assistant-answer {
-      background: #F6F6F6;
-      color: #202020;
+    .directory-widget[data-theme="light"] .assistant-message-bubble,
+    body.omerta-light-mode .assistant-message-bubble {
+      background: #FFF;
+      border-color: #D8C9C4;
+      color: #3F302B;
     }
 
-    .directory-widget[data-theme="light"] .assistant-answer strong,
-    body.omerta-light-mode .assistant-answer strong {
-      color: #0B0908;
+    .directory-widget[data-theme="light"] .assistant-message-title,
+    body.omerta-light-mode .assistant-message-title {
+      color: #241B18;
+    }
+
+    .directory-widget[data-theme="light"] :is(.assistant-suggestions, .assistant-composer),
+    body.omerta-light-mode :is(.assistant-suggestions, .assistant-composer) {
+      background: #F4EFEA;
+      border-color: #D8C9C4;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-input,
+    body.omerta-light-mode .assistant-input {
+      background: #FFF;
+      border-color: #C9AAA3;
+      color: #241B18;
     }
 
     .chat-messages {
@@ -9681,18 +9787,10 @@
       }
 
       .omerta-assistant {
-        bottom: calc(100% - 7px);
-        right: 78px;
-        width: min(300px, calc(100% - 22px));
-      }
-
-      .assistant-bubble-btn {
-        height: 86px;
-        width: 86px;
+        width: min(360px, calc(100% - 12px));
       }
 
       .assistant-panel {
-        max-height: min(460px, calc(100dvh - 105px));
         width: 100%;
       }
     }
@@ -12613,10 +12711,6 @@
         --chat-panel-height: min(58dvh, 520px);
       }
 
-      .chat-wrapper.collapsed .omerta-assistant {
-        display: none !important;
-      }
-
       .chat-header {
         min-height: 44px;
         padding: 5px 9px;
@@ -12691,7 +12785,9 @@
       .chat-reaction-add { display: inline-flex; }
 
       .omerta-assistant {
-        display: none !important;
+        max-width: calc(100% - 8px);
+        right: 4px;
+        width: min(420px, calc(100% - 8px));
       }
     }
 
@@ -12972,7 +13068,7 @@
     .directory-widget .hud-controls {
       background: var(--ui-surface);
       box-shadow: -14px 0 18px var(--ui-surface);
-      gap: 6px;
+      gap: 5px;
       margin-left: auto;
       padding: 0 0 0 8px;
       position: sticky;
@@ -12980,18 +13076,27 @@
       z-index: 4;
     }
 
-    .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle) {
-      background: var(--ui-surface-2);
-      border: 1px solid var(--ui-border);
-      border-radius: 10px;
-      color: var(--ui-muted);
-      flex: 0 0 auto;
-      font-size: 14px;
-      height: 36px;
-      width: 36px;
+    .directory-widget .hud-controls .win-view-actions {
+      border-right: 1px solid var(--ui-border);
+      gap: 5px;
+      margin: 0 2px 0 0;
+      padding-right: 7px;
     }
 
-    .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle):hover,
+    .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle, .hud-tool-btn) {
+      appearance: none;
+      background: var(--ui-surface-2);
+      border: 1px solid var(--ui-border);
+      border-radius: 9px;
+      color: var(--ui-muted);
+      flex: 0 0 auto;
+      font-family: inherit;
+      font-size: 14px;
+      height: 32px;
+      width: 32px;
+    }
+
+    .directory-widget :is(.theme-toggle, .audio-toggle, .settings-toggle, .notifications-toggle, .hud-tool-btn):hover,
     .directory-widget .notifications-toggle.active {
       background: var(--ui-accent-soft);
       border-color: var(--ui-border-strong);
@@ -13426,82 +13531,31 @@
       color: var(--ui-accent);
     }
 
-    /* The mascot is a compact help affordance, never a content obstruction. */
+    /* Alyx is a click-only docked assistant. The launcher lives inside the
+       chat header; the panel occupies its own layer above that header. */
     .directory-widget .omerta-assistant {
-      bottom: 3px;
+      bottom: calc(100% + 8px);
       display: grid;
-      justify-items: end;
-      max-width: none;
+      max-width: calc(100% - 16px);
       pointer-events: none;
-      right: 76px;
-      width: 44px;
-      z-index: 0;
-    }
-
-    .directory-widget .assistant-teaser {
-      display: none !important;
-    }
-
-    .directory-widget .omerta-assistant:not(.open):not(.cramped):hover .assistant-teaser,
-    .directory-widget .omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser {
-      display: block !important;
-    }
-
-    .directory-widget .assistant-bubble-btn {
-      background: var(--ui-surface-2);
-      border: 1px solid var(--ui-border-strong);
-      border-radius: 50%;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
-      filter: none;
-      height: 40px;
-      overflow: hidden;
-      padding: 2px;
-      pointer-events: auto;
-      width: 40px;
-    }
-
-    .directory-widget .assistant-bubble-btn:hover,
-    .directory-widget .assistant-bubble-btn[aria-expanded="true"] {
-      border-color: var(--ui-accent);
-      box-shadow: 0 7px 20px rgba(0, 0, 0, .32), 0 0 0 3px var(--ui-accent-soft);
-      filter: none;
-      transform: translateY(-1px);
-    }
-
-    .directory-widget .omerta-assistant.open {
-      bottom: calc(100% + 10px);
-      max-width: calc(100% - 24px);
-      right: 12px;
-      width: min(380px, calc(100% - 24px));
+      right: 8px;
+      width: min(420px, calc(100% - 16px));
+      z-index: 2;
     }
 
     .directory-widget .omerta-assistant.open .assistant-panel {
       background: var(--ui-surface);
       border: 1px solid var(--ui-border-strong);
-      border-radius: 16px;
+      border-radius: 14px;
       box-shadow: var(--ui-shadow);
       color: var(--ui-text);
       width: 100%;
     }
 
-    .directory-widget .omerta-assistant.open .assistant-bubble-btn {
-      display: none;
-    }
-
-    .directory-widget .assistant-answer {
-      background: var(--ui-surface-2);
-      border-color: var(--ui-border);
-      color: var(--ui-muted);
-    }
-
-    .directory-widget .assistant-answer strong {
-      color: var(--ui-text);
-    }
-
     .directory-widget[data-theme="light"] :is(.tool-section, .tool-header, .tool-body, .inventory-onboarding,
       .inventory-guide-step, .inventory-summary-card, .inventory-material-card, .inventory-collection-card,
       .inventory-recipe-card, .inventory-filter-bar, .inventory-workspace, .item-action-panel, .item-card,
-      .ball-card, .chat-wrapper, .chat-header, .chat-panel, .status-bar, .assistant-panel, .assistant-answer) {
+      .ball-card, .chat-wrapper, .chat-header, .chat-panel, .status-bar, .assistant-panel, .assistant-message-bubble) {
       color: var(--ui-text);
     }
 
@@ -13692,15 +13746,8 @@
         font-size: 13px;
       }
 
-      .directory-widget .assistant-bubble-btn {
-        height: 38px;
-        width: 38px;
-      }
-
       .directory-widget .omerta-assistant {
-        bottom: 4px;
-        right: 70px;
-        width: 38px;
+        width: min(400px, calc(100% - 16px));
       }
 
       .directory-widget .status-right .status-action:not(:first-of-type) {
@@ -13942,16 +13989,6 @@
 
     .directory-widget .status-bar {
       height: 24px;
-    }
-
-    .directory-widget .assistant-bubble-btn {
-      height: 36px;
-      width: 36px;
-    }
-
-    .directory-widget .omerta-assistant {
-      bottom: 1px;
-      width: 36px;
     }
 
     @media (max-width: 1100px) {
@@ -14342,22 +14379,17 @@
     }
 
     .directory-widget .omerta-assistant {
-      max-width: min(344px, calc(100% - 24px));
-      right: 74px;
-      width: min(344px, calc(100% - 24px));
-    }
-
-    .directory-widget .assistant-bubble-btn {
-      height: 92px;
-      width: 92px;
+      max-width: calc(100% - 16px);
+      right: 8px;
+      width: min(420px, calc(100% - 16px));
     }
 
     .directory-widget .assistant-title,
-    .directory-widget .assistant-answer strong {
+    .directory-widget .assistant-message-title {
       font-size: 13px;
     }
 
-    .directory-widget :is(.assistant-search, .assistant-answer) {
+    .directory-widget :is(.assistant-input, .assistant-message-bubble) {
       font-size: var(--compact-type-md);
     }
 
@@ -14398,17 +14430,6 @@
         border-radius: clamp(12px, 1.2vw, 20px) clamp(12px, 1.2vw, 20px) 12px 12px;
         border-right: 1px solid #8B0000;
       }
-    }
-
-    /* The PNGtuber must keep a measurable toggle while its panel is open.
-       Hiding it produced a zero-size rectangle and the dock guard immediately
-       closed the guide as cramped. Restore its original interaction state. */
-    .directory-widget .omerta-assistant.open {
-      z-index: 200;
-    }
-
-    .directory-widget .omerta-assistant.open .assistant-bubble-btn {
-      display: inline-flex;
     }
 
     .music-grid {
@@ -16462,30 +16483,6 @@
       }
     }
 
-    .directory-widget .omerta-assistant {
-      right: 18px;
-    }
-
-    .assistant-teaser {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(5px);
-      transition: opacity .14s ease, transform .14s ease, visibility .14s ease;
-      visibility: hidden;
-    }
-
-    .omerta-assistant:hover .assistant-teaser,
-    .omerta-assistant:focus-within .assistant-teaser {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateY(0);
-      visibility: visible;
-    }
-
-    .omerta-assistant.open .assistant-teaser {
-      display: none;
-    }
-
     #settingsModal,
     .settings-modal,
     .modal-overlay {
@@ -16515,12 +16512,6 @@
       min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
-    }
-
-    @media (hover: none) {
-      .assistant-teaser {
-        display: none !important;
-      }
     }
 
     @media (max-width: 700px) {
@@ -16851,7 +16842,9 @@
       }
 
       .directory-widget .omerta-assistant {
-        display: none !important;
+        max-width: calc(100% - 8px);
+        right: 4px;
+        width: min(420px, calc(100% - 8px));
       }
 
       #gamesView .game-panel {
@@ -17274,7 +17267,8 @@
       height: 100%;
     }
 
-    body.games-view-active .omerta-assistant {
+    body.games-view-active .omerta-assistant,
+    body.games-view-active .assistant-launch-btn {
       opacity: 0;
       pointer-events: none;
       visibility: hidden;
@@ -18741,7 +18735,10 @@
       box-shadow: 0 24px 80px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 102, 82, .08);
       color: #F4EFEA;
       display: grid;
-      max-height: min(72vh, 620px);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      height: min(72dvh, 620px);
+      max-height: min(72dvh, 620px);
+      min-height: 0;
       overflow: hidden;
       width: min(640px, calc(100vw - 24px));
     }
@@ -18811,10 +18808,11 @@
     #commandPaletteSearch::placeholder { color: #756D69; }
 
     .command-results {
-      min-height: 120px;
+      min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 7px;
+      scrollbar-gutter: stable;
     }
 
     .command-group-label {
@@ -18960,7 +18958,10 @@
       .nav-filter-clear { justify-self: start; }
       .nav-filter-meta { grid-column: 1; text-align: left; }
       .command-palette-overlay { padding-top: max(8px, env(safe-area-inset-top)); }
-      .command-palette-panel { max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
+      .command-palette-panel {
+        height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+        max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+      }
       .command-result-shortcut { display: none; }
       .command-result { grid-template-columns: 32px minmax(0, 1fr); }
       .command-palette-foot { justify-content: center; }
@@ -18988,11 +18989,31 @@
     .directory-widget .chat-dock-head > .chat-header,
     .directory-widget #communityChatPanel { position: relative; z-index: 3; }
     .directory-widget .chat-dock-head > #omertaAssistant,
-    .directory-widget .chat-dock-head > #omertaAssistant.open { bottom: 20px; z-index: 1; }
-    .directory-widget #omertaAssistant .assistant-panel { max-height: min(52dvh, 420px); overflow-y: auto; }
+    .directory-widget .chat-dock-head > #omertaAssistant.open {
+      bottom: calc(100% + 8px);
+      max-width: calc(100% - 16px);
+      right: 8px;
+      width: min(420px, calc(100% - 16px));
+      z-index: 2;
+    }
+    .directory-widget #omertaAssistant .assistant-panel {
+      height: min(480px, var(--assistant-available-height, 480px));
+      max-height: min(480px, var(--assistant-available-height, 480px));
+      overflow: hidden;
+    }
     @media (max-width: 520px) {
       #navigationView .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
+      .directory-widget .chat-dock-head > #omertaAssistant,
+      .directory-widget .chat-dock-head > #omertaAssistant.open {
+        bottom: calc(100% + 6px);
+        max-width: calc(100% - 8px);
+        right: 4px;
+        width: calc(100% - 8px);
+      }
+      .directory-widget #omertaAssistant .assistant-panel {
+        border-radius: 11px;
+      }
     }
     .directory-widget .market-main-grid { grid-template-columns: minmax(0, 1fr); }
     .directory-widget #auctionItemPages { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; max-height: 440px; overflow-y: auto; padding: 10px; align-items: stretch; }
@@ -19029,6 +19050,13 @@
     .art-contribution-row > div { flex: 1; min-width: 0; }
     #leaderboardSortBar { display: flex; flex-wrap: wrap; justify-content: center; }
     #leaderboardSortBar > button { flex: 1 1 auto; min-height: 34px; }
+    .hud-controls :is(.hud-tool-btn,.notifications-toggle,.theme-toggle,.settings-toggle,.audio-toggle), .win-controls .win-btn {
+      box-sizing: border-box; width: 26px; height: 26px; min-width: 26px; padding: 0;
+      border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    #languageSelect { max-width: 108px; min-width: 0; height: 26px; border: 1px solid var(--border, #743126); border-radius: 7px; background: var(--panel-bg, #191311); color: inherit; font: inherit; font-size: 11px; }
+    .hud-controls [hidden] { display: none !important; }
+    .hud-controls { flex-wrap: wrap; }
   </style>
 </head>
 
@@ -19042,11 +19070,6 @@
       <div class="win-title">
         <span class="current-view-icon" id="currentViewIcon">🔎</span>
         <span id="currentViewTitle">Navigation</span>
-      </div>
-      <div class="win-view-actions" aria-label="Current section actions">
-        <button type="button" class="win-context-btn" id="commandPaletteBtn" title="Quick Find (Ctrl+K)" aria-label="Open Quick Find">&#8981;</button>
-        <button type="button" class="win-context-btn" id="refreshMarketBtn" data-view-action="market" title="Refresh Shop" aria-label="Refresh Shop" hidden>&#8635;</button>
-        <button type="button" class="win-context-btn" id="refreshInventoryBtn" data-view-action="inventory" title="Refresh Inventory" aria-label="Refresh Inventory" hidden>&#8635;</button>
       </div>
       <div class="win-controls">
         <button type="button" class="win-btn minimize" id="externalAppBtn" title="Open as app" aria-label="Open as app">&minus;</button>
@@ -19071,12 +19094,18 @@
       <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       <div class="hud-controls" aria-label="Widget controls">
+        <div class="win-view-actions hud-action-cluster" aria-label="Section tools">
+          <button type="button" class="win-context-btn hud-tool-btn" id="commandPaletteBtn" title="Quick Find (Ctrl+K)" aria-label="Open Quick Find">&#8981;</button>
+          <button type="button" class="win-context-btn hud-tool-btn" id="refreshMarketBtn" data-view-action="market" title="Refresh Shop" aria-label="Refresh Shop" hidden>&#8635;</button>
+          <button type="button" class="win-context-btn hud-tool-btn" id="refreshInventoryBtn" data-view-action="inventory" title="Refresh Inventory" aria-label="Refresh Inventory" hidden>&#8635;</button>
+        </div>
         <button type="button" class="notifications-toggle" id="notificationsToggle" title="Friends and trade notifications" aria-label="Friends and trade notifications" aria-haspopup="dialog" aria-controls="notificationsMenu" aria-expanded="false">💌</button>
         <div class="notifications-menu" id="notificationsMenu" role="dialog" aria-label="Friends and trade notifications" aria-live="polite"></div>
-        <div class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</div>
-        <div class="settings-toggle" id="settingsToggle" title="Settings">⚙️</div>
-        <div class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</div>
-        <div class="adult-toggle" id="adultToggle" title="18+ mode">18+</div>
+        <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
+        <button type="button" class="settings-toggle" id="settingsToggle" title="Settings">⚙️</button>
+        <select id="languageSelect" aria-label="Interface Language" title="Interface Language"></select>
+        <button type="button" class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</button>
+        <button type="button" class="adult-toggle" id="adultToggle" title="18+ mode">18+</button>
         <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
     </div>
@@ -22011,6 +22040,9 @@
               <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
             </button>
             <div class="chat-header-actions">
+              <button type="button" class="chat-header-btn assistant-launch-btn" id="assistantToggle" title="Open Alyx Guide" aria-label="Open Alyx Guide" aria-controls="assistantPanel" aria-expanded="false">
+                <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+              </button>
               <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
               <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
                 <span class="collapse-icon">▼</span>
@@ -22018,29 +22050,26 @@
             </div>
           </div>
           <aside class="omerta-assistant" id="omertaAssistant" aria-label="Alyx guide assistant">
-            <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Alyx guide">
-              <strong>Need help?</strong>
-              <span id="assistantTeaserText">Click me for plain-English tips.</span>
-            </button>
-            <section class="assistant-panel" id="assistantPanel" aria-live="polite">
+            <section class="assistant-panel" id="assistantPanel" role="dialog" aria-labelledby="assistantTitle" aria-hidden="true">
               <div class="assistant-head">
-                <div>
-                  <div class="assistant-title">Alyx, the Traitor Fox</div>
-                  <div class="assistant-mood" id="assistantMood">Ready</div>
+                <div class="assistant-head-identity">
+                  <span class="assistant-head-avatar" aria-hidden="true">
+                    <img id="assistantPanelAvatar" class="assistant-panel-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+                  </span>
+                  <div class="assistant-head-copy">
+                    <div class="assistant-title" id="assistantTitle">Alyx Guide</div>
+                    <div class="assistant-mood" id="assistantMood">Site guide · Ready</div>
+                  </div>
                 </div>
                 <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
               </div>
-              <div class="assistant-body">
-                <input id="assistantSearch" class="assistant-search" type="search" placeholder="Ask the Guide… Press Enter" aria-label="Search the reference guide" autocomplete="off" spellcheck="false">
-                <button type="button" class="omerta-btn" id="assistantAsk">Ask Alyx</button>
-                <div class="item-meta">Reference Guide · README · Not Live Support</div>
-                <div id="assistantTopics" class="assistant-topic-grid"></div>
-                <div id="assistantAnswer" class="assistant-answer"></div>
+              <div class="assistant-transcript" id="assistantTranscript" role="log" aria-live="polite" aria-relevant="additions text"></div>
+              <div id="assistantTopics" class="assistant-suggestions" role="group" aria-label="Suggested questions"></div>
+              <div class="assistant-composer">
+                <input id="assistantSearch" class="assistant-input" type="text" maxlength="240" placeholder="Message Alyx…" aria-label="Message Alyx" autocomplete="off" spellcheck="false">
+                <button type="button" class="assistant-send" id="assistantAsk">Send</button>
               </div>
             </section>
-            <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Alyx guide" aria-expanded="false">
-              <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
-            </button>
           </aside>
         </div>
         <div class="chat-panel" id="communityChatPanel">
@@ -23115,7 +23144,8 @@
         id: 'start',
         label: 'Start',
         mood: 'happy',
-        title: 'How to Start...',
+        title: 'Getting Started',
+        keywords: 'account login sign in connect oauth wallet profile',
         text: "Sign in through Settings using an enabled provider. Link additional accounts from Account & OAuth while signed in, so they attach to the same wallet.",
         actions: [{ label: 'Open Settings', type: 'settings' }]
       },
@@ -23123,7 +23153,8 @@
         id: 'coins',
         label: 'Coins',
         mood: 'cheerful',
-        title: 'Earning Coins...',
+        title: 'Earning and Spending Coins',
+        keywords: 'crabcoin balance daily reward quests spinner wager economy',
         text: "Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
       },
@@ -23131,7 +23162,8 @@
         id: 'inventory',
         label: 'Items',
         mood: 'happy',
-        title: 'Inventory System...',
+        title: 'Inventory and Items',
+        keywords: 'backpack collection item wear float quality paint repair salvage tag vanity name',
         text: "Inspect a card for condition, quality, paint, mint date, and available actions. Wear applies to eligible items; some qualities do not wear. Set display-name and vanity-URL tags are unique. Repair and salvage eligibility is shown on each item.",
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }, { label: 'Open Wiki', type: 'tab', tab: 'wiki' }]
       },
@@ -23139,7 +23171,8 @@
         id: 'market',
         label: 'Market',
         mood: 'still',
-        title: 'Going Once...',
+        title: 'Player Market',
+        keywords: 'auction listing price history buy order sell float trading',
         text: "Browse item pages, compare listings and buy orders, and inspect completed-trade history. History shows actual completed trades, not asking prices. Filters apply to loaded listings; load more for a larger set. Sign in to trade.",
         actions: [{ label: 'Open Market', type: 'tab', tab: 'auction' }]
       },
@@ -23147,7 +23180,8 @@
         id: 'trades',
         label: 'Trades',
         mood: 'cheerful',
-        title: 'Eye for an Eye...',
+        title: 'Trading and Social',
+        keywords: 'trade friend follow profile send coins direct message dm',
         text: "Open a public profile to follow, add a friend, send coins, or propose a trade. Following and friendship are different: friend requests need approval. Private inventories may not be visible.",
         actions: [{ label: 'Open Inventory', type: 'tab', tab: 'inventory' }]
       },
@@ -23155,7 +23189,8 @@
         id: 'arcade',
         label: 'Arcade',
         mood: 'happy',
-        title: 'All in Green...',
+        title: 'Arcade Games',
+        keywords: 'games pool roulette pachinko typing wager play',
         text: "Choose a game from Arcade. Read its current wager limits and rules before playing. Your wallet is shared, and active game integrations may restrict simultaneous arcade activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }]
       },
@@ -23163,7 +23198,8 @@
         id: 'webfishing',
         label: 'WEBFISHING',
         mood: 'happy',
-        title: 'Gone Fishing...',
+        title: 'WEBFISHING Integration',
+        keywords: 'webfishing mod download resupply locker steam save integration',
         text: "The Resupply Locker bridge is a work-in-progress integration. It uses a separate Illicit profile overlay while preserving native save data. Availability depends on the installed mod, server configuration, and Steam authentication; check Downloads for setup.",
         actions: [{ label: 'Open WEBFISHING', type: 'game', game: 'webfishing_lure' }]
       },
@@ -23171,7 +23207,8 @@
         id: 'chat',
         label: 'Chat',
         mood: 'still',
-        title: 'Yo, Chat...',
+        title: 'Community Chat',
+        keywords: 'message channels dm emotes steam twitch gif reaction',
         text: "Use public channels or direct messages. Linked Steam and Twitch accounts can supply eligible emotes, including Twitch global emotes. Availability depends on provider access; use game/channel filters to find emotes quickly.",
         actions: [{ label: 'Open Chat', type: 'chat' }]
       },
@@ -23179,37 +23216,85 @@
         id: 'privacy',
         label: 'Privacy',
         mood: 'sad',
-        title: 'No Peeking...',
+        title: 'Privacy and Safety',
+        keywords: 'privacy hidden public sessions recovery delete account security',
         text: "Settings controls public activity, inventory, and linked-account visibility. Review sessions and recovery options there too. Account deletion keeps a tombstoned UID; items already transferred to other people remain with their owners.",
         actions: [{ label: 'Open Settings', type: 'settings' }, { label: 'Open Legal', type: 'tab', tab: 'info' }]
+      },
+      {
+        id: 'profiles',
+        label: 'Profiles',
+        mood: 'cheerful',
+        title: 'Profiles and Leaderboards',
+        keywords: 'profile leaderboard users players bio socials showcase stats sar boost',
+        text: "Use Profiles to find people, inspect public stats, and browse leaderboards. Each account controls which activity and inventory details are public.",
+        actions: [{ label: 'Open Profiles', type: 'tab', tab: 'profiles' }]
+      },
+      {
+        id: 'b1',
+        label: 'B1',
+        mood: 'still',
+        title: 'B1 Collectors',
+        keywords: 'b1 steam collector claimed unclaimed inventory leaderboard profile',
+        text: "The B1 collector board includes every parsed Steam profile, whether or not it has claimed an Illicit account. Claimed names link to Illicit profiles; unclaimed names link to Steam.",
+        actions: [{ label: 'Open Profiles', type: 'tab', tab: 'profiles' }]
+      },
+      {
+        id: 'art',
+        label: 'Art',
+        mood: 'happy',
+        title: 'Community Art',
+        keywords: 'art furry gallery artists credits social artwork contribution',
+        text: "Browse the Art section by artwork or artist, follow verified social links, and open any piece at full size. Featured artists can link an Illicit profile so contributions are credited correctly.",
+        actions: [{ label: 'Open Art', type: 'tab', tab: 'furry' }]
+      },
+      {
+        id: 'music',
+        label: 'Music',
+        mood: 'happy',
+        title: 'Music and Radio',
+        keywords: 'music radio station stream spotify lastfm listenbrainz playing song',
+        text: "Music collects available stations, streams, and connected listening activity in one place. Provider availability depends on the account connections enabled for your profile.",
+        actions: [{ label: 'Open Music', type: 'tab', tab: 'music' }]
+      },
+      {
+        id: 'navigation',
+        label: 'Navigation',
+        mood: 'still',
+        title: 'Sites and Integrations',
+        keywords: 'navigation links services integrations active disabled former search directory',
+        text: "Navigation lists connected sites and integrations with active entries first. Search the directory or filter by status, and open or collapse each category as needed.",
+        actions: [{ label: 'Open Navigation', type: 'tab', tab: 'navigation' }]
       },
       {
         id: 'help',
         label: 'Help',
         mood: 'blush',
-        title: 'Everything is Fine...',
-        text: "This is a searchable reference guide, not a live support agent. If an action fails, keep the exact error and retry once. Never share OAuth secrets or session tokens. Check the site status before repeating a purchase.",
+        title: 'Troubleshooting',
+        keywords: 'error failed broken support retry status oauth secret token',
+        text: "If an action fails, keep the exact error and retry once. Never share OAuth secrets or session tokens. Check the site status before repeating a purchase.",
         actions: [{ label: 'Open Legal', type: 'tab', tab: 'info' }]
       }
     ];
 
+    const ASSISTANT_CONVERSATION_LIMIT = 18;
+    const ASSISTANT_STOP_WORDS = new Set(['a', 'an', 'and', 'are', 'can', 'do', 'for', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'the', 'to', 'what', 'where', 'with']);
     let assistantMood = 'still';
     let assistantTopicId = 'start';
-    let assistantSpeechTimer = null;
-    let assistantTipTimer = null;
-    let assistantTipIndex = 0;
+    let assistantMessageSequence = 0;
+    let assistantConversation = [];
 
     function assistantElements() {
       return {
         root: document.getElementById('omertaAssistant'),
         toggle: document.getElementById('assistantToggle'),
-        teaser: document.getElementById('assistantTeaser'),
-        teaserText: document.getElementById('assistantTeaserText'),
+        panel: document.getElementById('assistantPanel'),
         avatar: document.getElementById('assistantAvatar'),
+        panelAvatar: document.getElementById('assistantPanelAvatar'),
         mood: document.getElementById('assistantMood'),
         topics: document.getElementById('assistantTopics'),
-        answer: document.getElementById('assistantAnswer'),
-        search: document.getElementById('assistantSearch'),
+        transcript: document.getElementById('assistantTranscript'),
+        input: document.getElementById('assistantSearch')
       };
     }
 
@@ -23217,78 +23302,34 @@
       return userSettings.mascotGuideEnabled !== false;
     }
 
-    function startAssistantTipTimer() {
-      clearInterval(assistantTipTimer);
-      assistantTipTimer = null;
-      const els = assistantElements();
-      if (!isMascotGuideEnabled() || !els.root) return;
-      assistantTipTimer = setInterval(() => {
-        if (!isMascotGuideEnabled()) {
-          clearInterval(assistantTipTimer);
-          assistantTipTimer = null;
-          return;
-        }
-        if (!els.root?.classList.contains('open')) updateAssistantTeaser();
-      }, 6500);
-    }
-
     function applyMascotGuideVisibility() {
       const enabled = isMascotGuideEnabled();
       const els = assistantElements();
       document.body?.classList.toggle('mascot-guide-disabled', !enabled);
       document.getElementById('chatWrapper')?.classList.toggle('mascot-disabled', !enabled);
-      if (!els.root) return;
-      els.root.hidden = !enabled;
+      if (els.root) els.root.hidden = !enabled;
+      if (els.toggle) els.toggle.hidden = !enabled;
       if (!enabled) {
-        els.root.classList.remove('open');
+        els.root?.classList.remove('open');
         els.toggle?.setAttribute('aria-expanded', 'false');
-        clearInterval(assistantSpeechTimer);
-        clearInterval(assistantTipTimer);
-        assistantTipTimer = null;
-      } else if (els.root.dataset.bound === '1' && !assistantTipTimer) {
-        startAssistantTipTimer();
+        els.panel?.setAttribute('aria-hidden', 'true');
       }
       updateAssistantDockState();
     }
 
-    function isAssistantDockCramped() {
-      const els = assistantElements();
-      const widget = document.querySelector('.directory-widget');
-      if (!els.root || !els.toggle || !widget || !isMascotGuideEnabled()) return false;
-      if (document.documentElement.classList.contains('chat-popout-mode')) return false;
-      if (els.root.classList.contains('open')) return false;
-      const avatarRect = els.toggle.getBoundingClientRect();
-      const widgetRect = widget.getBoundingClientRect();
-      return avatarRect.top < widgetRect.top + 8;
-    }
-
     function updateAssistantDockState() {
       const els = assistantElements();
-      if (!els.root) return false;
-      const cramped = isAssistantDockCramped();
-      els.root.classList.toggle('cramped', cramped);
-      if (cramped) {
-        els.root.classList.remove('open');
-        els.toggle?.setAttribute('aria-expanded', 'false');
-        setAssistantMood('cramped');
-      } else if (assistantMood === 'cramped') {
-        const topic = ASSISTANT_TOPICS.find(item => item.id === assistantTopicId) || ASSISTANT_TOPICS[0];
-        setAssistantMood(topic?.mood || 'still');
-      }
-      return cramped;
-    }
-
-    function updateAssistantTeaser() {
-      const els = assistantElements();
-      if (!els.teaserText) return;
-      const tips = [
-        'Click me for plain-English tips.',
-        'Need help with coins, items, or trades?',
-        'I can jump you to the right section.',
-        'WEBFISHING setup has its own guide.'
-      ];
-      els.teaserText.textContent = tips[assistantTipIndex % tips.length];
-      assistantTipIndex += 1;
+      const widget = document.querySelector('.directory-widget');
+      const dock = document.querySelector('.chat-dock-head');
+      if (!els.root || !widget || !dock) return false;
+      const widgetRect = widget.getBoundingClientRect();
+      const tabBarRect = document.getElementById('tabBar')?.getBoundingClientRect();
+      const dockRect = dock.getBoundingClientRect();
+      const topBoundary = Math.max(widgetRect.top, tabBarRect?.bottom || widgetRect.top);
+      const availableHeight = Math.max(120, Math.floor(dockRect.top - topBoundary - 12));
+      els.root.style.setProperty('--assistant-available-height', `${availableHeight}px`);
+      els.root.classList.toggle('tight', availableHeight < 260);
+      return false;
     }
 
     function setAssistantMood(mood = 'still') {
@@ -23297,29 +23338,50 @@
       const expression = ASSISTANT_IMAGES[nextMood];
       const els = assistantElements();
       if (els.avatar) els.avatar.src = expression.image;
-      if (els.mood) els.mood.textContent = expression.label;
+      if (els.panelAvatar) els.panelAvatar.src = expression.image;
+      if (els.mood) els.mood.textContent = `Site guide · ${expression.label}`;
     }
 
     function assistantSpeak(mood = assistantMood) {
-      clearInterval(assistantSpeechTimer);
-      if (updateAssistantDockState()) return;
       setAssistantMood(mood);
     }
 
-    function assistantTopicMatches(topic, query) {
-      if (!query) return true;
-      const haystack = `${topic.label} ${topic.title} ${topic.text}`.toLowerCase();
-      return haystack.includes(query);
+    function assistantTopicScore(topic, query) {
+      const normalized = String(query || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!normalized) return 0;
+      const label = String(topic.label || '').toLowerCase();
+      const title = String(topic.title || '').toLowerCase();
+      const id = String(topic.id || '').toLowerCase();
+      const keywords = String(topic.keywords || '').toLowerCase();
+      const text = String(topic.text || '').toLowerCase();
+      const tokens = normalized.split(/\s+/).filter(token => token.length > 1 && !ASSISTANT_STOP_WORDS.has(token));
+      let score = 0;
+      if (normalized === id || normalized === label) score += 24;
+      if (title.includes(normalized)) score += 10;
+      if (keywords.includes(normalized)) score += 8;
+      for (const token of tokens.length ? tokens : [normalized]) {
+        if (id === token || label === token) score += 8;
+        else if (label.includes(token)) score += 5;
+        if (title.includes(token)) score += 4;
+        if (keywords.includes(token)) score += 3;
+        if (text.includes(token)) score += 1;
+      }
+      return score;
+    }
+
+    function findAssistantTopic(query) {
+      return ASSISTANT_TOPICS
+        .map((topic, index) => ({ topic, index, score: assistantTopicScore(topic, query) }))
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .find(entry => entry.score > 0)?.topic || null;
     }
 
     function renderAssistantTopics() {
       const els = assistantElements();
       if (!els.topics) return;
-      const query = String(els.search?.value || '').trim().toLowerCase();
-      const topics = ASSISTANT_TOPICS.filter(topic => assistantTopicMatches(topic, query));
-      els.topics.innerHTML = topics.map(topic => `
-        <button type="button" class="assistant-topic${topic.id === assistantTopicId ? ' active' : ''}" data-assistant-topic="${escapeHtml(topic.id)}">${escapeHtml(topic.label)}</button>
-      `).join('') || '<div class="item-meta">No matching help topic.</div>';
+      els.topics.innerHTML = ASSISTANT_TOPICS.map(topic => `
+        <button type="button" class="assistant-topic" data-assistant-topic="${escapeHtml(topic.id)}">${escapeHtml(topic.label)}</button>
+      `).join('');
     }
 
     function assistantActionHtml(actions = []) {
@@ -23329,15 +23391,67 @@
       `).join('')}</div>`;
     }
 
-    function selectAssistantTopic(topicId = 'start', options = {}) {
-      const topic = ASSISTANT_TOPICS.find(item => item.id === topicId) || ASSISTANT_TOPICS[0];
-      assistantTopicId = topic.id;
+    function assistantMessageHtml(message) {
+      const role = message.role === 'user' ? 'user' : 'alyx';
+      const speaker = role === 'user' ? 'You' : 'Alyx';
+      const title = role === 'alyx' && message.title
+        ? `<strong class="assistant-message-title">${escapeHtml(message.title)}</strong>`
+        : '';
+      return `<div class="assistant-message ${role}" data-assistant-message="${Number(message.id) || 0}"><div class="assistant-message-bubble"><span class="assistant-message-speaker">${speaker}</span>${title}<p>${escapeHtml(message.text || '')}</p>${role === 'alyx' ? assistantActionHtml(message.actions) : ''}</div></div>`;
+    }
+
+    function ensureAssistantConversation() {
+      if (assistantConversation.length) return;
+      assistantConversation.push({
+        id: ++assistantMessageSequence,
+        role: 'alyx',
+        mood: 'happy',
+        title: 'Welcome',
+        text: 'Hi — I’m Alyx. Ask how something works, or choose a suggested topic below. I can explain the site and take you to the right section.'
+      });
+    }
+
+    function renderAssistantConversation(options = {}) {
       const els = assistantElements();
-      if (els.answer) {
-        els.answer.innerHTML = `<strong>${escapeHtml(topic.title)}</strong>${escapeHtml(topic.text)}${assistantActionHtml(topic.actions)}`;
+      if (!els.transcript) return;
+      ensureAssistantConversation();
+      els.transcript.innerHTML = assistantConversation.map(assistantMessageHtml).join('');
+      const latestAlyx = [...assistantConversation].reverse().find(message => message.role === 'alyx');
+      if (latestAlyx) assistantSpeak(latestAlyx.mood || 'still');
+      if (options.scroll !== false) requestAnimationFrame(() => { els.transcript.scrollTop = els.transcript.scrollHeight; });
+    }
+
+    function submitAssistantPrompt(query, explicitTopic = null) {
+      const prompt = String(query || '').trim().slice(0, 240);
+      if (!prompt) return;
+      const topic = explicitTopic || findAssistantTopic(prompt);
+      if (topic) assistantTopicId = topic.id;
+      assistantConversation.push({ id: ++assistantMessageSequence, role: 'user', text: prompt });
+      assistantConversation.push(topic ? {
+        id: ++assistantMessageSequence,
+        role: 'alyx',
+        mood: topic.mood || 'still',
+        title: topic.title,
+        text: topic.text,
+        actions: topic.actions || []
+      } : {
+        id: ++assistantMessageSequence,
+        role: 'alyx',
+        mood: 'sad',
+        title: 'I Need a Little More Detail',
+        text: 'I do not have a precise guide entry for that yet. Try asking about coins, inventory, profiles, the market, chat, art, music, privacy, or WEBFISHING.'
+      });
+      if (assistantConversation.length > ASSISTANT_CONVERSATION_LIMIT) {
+        assistantConversation = assistantConversation.slice(-ASSISTANT_CONVERSATION_LIMIT);
       }
-      renderAssistantTopics();
-      assistantSpeak(options.mood || topic.mood || 'still');
+      const els = assistantElements();
+      if (els.input) els.input.value = '';
+      renderAssistantConversation();
+    }
+
+    function selectAssistantTopic(topicId = 'start') {
+      const topic = ASSISTANT_TOPICS.find(item => item.id === topicId) || ASSISTANT_TOPICS[0];
+      submitAssistantPrompt(topic.label, topic);
     }
 
     function toggleAssistant(open = null) {
@@ -23345,16 +23459,18 @@
         applyMascotGuideVisibility();
         return;
       }
-      if (updateAssistantDockState()) return;
       const els = assistantElements();
-      if (!els.root || !els.toggle) return;
+      if (!els.root || !els.toggle || !els.panel) return;
       const next = open === null ? !els.root.classList.contains('open') : Boolean(open);
       els.root.classList.toggle('open', next);
       els.toggle.setAttribute('aria-expanded', String(next));
+      els.panel.setAttribute('aria-hidden', String(!next));
       if (next) {
+        ensureAssistantConversation();
         renderAssistantTopics();
-        selectAssistantTopic(assistantTopicId, { mood: assistantMood });
-        requestAnimationFrame(updateAssistantDockState);
+        renderAssistantConversation();
+        updateAssistantDockState();
+        requestAnimationFrame(() => els.input?.focus({ preventScroll: true }));
       }
     }
 
@@ -23368,8 +23484,7 @@
         openAccountSettings();
       } else if (type === 'chat') {
         const chat = document.getElementById('chatWrapper');
-        chat?.classList.remove('collapsed');
-        document.getElementById('chatDockBtn')?.setAttribute('aria-expanded', 'true');
+        if (chat?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
       } else if (type === 'game') {
         switchTab('games');
         const gameId = button.getAttribute('data-assistant-game') || '';
@@ -23388,18 +23503,12 @@
           if (topic && typeof entry.text === 'string') Object.assign(topic, { title: entry.title, text: entry.text });
         }
         renderAssistantTopics();
-        selectAssistantTopic(assistantTopicId);
       } catch (_) { /* Reviewed inline copy remains available offline. */ }
     }
 
     function askAssistantGuide() {
       const els = assistantElements();
-      const query = (els.search?.value || '').trim();
-      if (!query || !els.answer) return;
-      const terms = query.toLowerCase().split(/\s+/).filter(word => word.length > 2);
-      const ranked = ASSISTANT_TOPICS.map(topic => ({ topic, score: terms.filter(term => (topic.label + ' ' + topic.title + ' ' + topic.text).toLowerCase().includes(term)).length })).sort((a, b) => b.score - a.score);
-      const best = ranked[0]?.score ? ranked[0].topic : null;
-      els.answer.innerHTML = `<div class="assistant-question"><strong>You</strong> ${escapeHtml(query.slice(0, 240))}</div><div><strong>Alyx · Reference Guide</strong>${escapeHtml(best?.text || 'I could not find that in the guide. Try a topic below or ask the site owner; I cannot inspect your account or live service status.')}${best ? assistantActionHtml(best.actions) : ''}</div>`;
+      submitAssistantPrompt(els.input?.value || '');
     }
 
     function initOmertaAssistant() {
@@ -23411,18 +23520,26 @@
       }
       els.root.dataset.bound = '1';
       renderAssistantTopics();
-      selectAssistantTopic('start', { mood: 'happy' });
+      ensureAssistantConversation();
+      renderAssistantConversation({ scroll: false });
       safeOn(els.toggle, 'click', () => {
         playSound('click');
         toggleAssistant();
       });
-      safeOn(els.teaser, 'click', () => {
-        playSound('click');
-        toggleAssistant(true);
+      safeOn(document.getElementById('assistantClose'), 'click', () => {
+        toggleAssistant(false);
+        els.toggle?.focus({ preventScroll: true });
       });
-      safeOn(document.getElementById('assistantClose'), 'click', () => toggleAssistant(false));
-      safeOn(els.search, 'input', renderAssistantTopics);
-      safeOn(els.search, 'keydown', event => { if (event.key === 'Enter') { event.preventDefault(); askAssistantGuide(); } });
+      safeOn(els.input, 'keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          askAssistantGuide();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          toggleAssistant(false);
+          els.toggle?.focus({ preventScroll: true });
+        }
+      });
       safeOn(document.getElementById('assistantAsk'), 'click', askAssistantGuide);
       loadAssistantGuide();
       safeOn(els.topics, 'click', event => {
@@ -23430,12 +23547,11 @@
         if (!btn) return;
         selectAssistantTopic(btn.getAttribute('data-assistant-topic'));
       });
-      safeOn(els.answer, 'click', event => {
+      safeOn(els.transcript, 'click', event => {
         const btn = event.target.closest('[data-assistant-action]');
         if (btn) runAssistantAction(btn);
       });
       safeOn(window, 'resize', () => requestAnimationFrame(updateAssistantDockState));
-      updateAssistantTeaser();
       applyMascotGuideVisibility();
     }
 
@@ -34163,14 +34279,16 @@
       const control = document.getElementById(id);
       if (!control) return;
       control.classList.add('hud-control-button');
-      control.setAttribute('role', 'button');
-      control.setAttribute('tabindex', '0');
       control.setAttribute('aria-label', label);
-      control.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        control.click();
-      });
+      if (control.tagName !== 'BUTTON') {
+        control.setAttribute('role', 'button');
+        control.setAttribute('tabindex', '0');
+        control.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          control.click();
+        });
+      }
     });
 
     function setCommunityChatStatus(label, state = 'idle') {
@@ -44511,7 +44629,8 @@
 
     function commandMatchesQuery(item, query) {
       if (!query) return true;
-      const haystack = `${item.label} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();
+      const translatedLabel = window.OmertaI18n?.t(item.label) || item.label;
+      const haystack = `${item.label} ${translatedLabel} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();
       return query.split(/\s+/).filter(Boolean).every(token => haystack.includes(token));
     }
 
@@ -44568,6 +44687,7 @@
       }
       const meta = document.getElementById('commandPaletteMeta');
       if (meta) meta.textContent = `${commandPaletteItems.length} ${commandPaletteItems.length === 1 ? 'result' : 'results'}`;
+      results.scrollTop = 0;
     }
 
     function setCommandPaletteActive(index, options = {}) {
@@ -44840,7 +44960,7 @@
         hoverStates.set(e.currentTarget, false);
       }
 
-      document.querySelectorAll('.tab, .mini-tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save, .assistant-bubble-btn, .assistant-topic, .assistant-action').forEach(el => {
+      document.querySelectorAll('.tab, .mini-tab, .section-item, .back-to-games, .theme-toggle, .audio-toggle, .notifications-toggle, .chat-header, .settings-toggle, .steam-login-btn-modal, .logout-btn-modal, .link-cbox-btn, .danger-btn, .settings-save, .assistant-launch-btn, .assistant-send, .assistant-topic, .assistant-action').forEach(el => {
         el.removeEventListener('mouseenter', handleMouseEnter);
         el.removeEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('mouseenter', handleMouseEnter);

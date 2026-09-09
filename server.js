@@ -5893,8 +5893,9 @@ function cleanLoginUsername(username) {
 }
 
 function cleanPublicUsername(username) {
-  const value = String(username || '').trim().replace(/^@+/, '').slice(0, 80);
-  if (!/^[a-zA-Z0-9_. -]{2,80}$/.test(value)) return null;
+  const value = String(username || '').normalize('NFC').trim().replace(/^@+/, '');
+  const length = Array.from(value).length;
+  if (length < 2 || length > 80 || !/^[\p{L}\p{M}\p{N}_. -]+$/u.test(value) || !/[\p{L}\p{N}]/u.test(value)) return null;
   return value;
 }
 
@@ -25516,6 +25517,11 @@ app.get('/support/embed-layers', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('text/markdown; charset=utf-8');
   return res.sendFile(guidePath);
+});
+
+app.get('/interface-languages.js', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
 });
 
 app.get('/manifest.webmanifest', (req, res) => {
