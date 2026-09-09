@@ -21,11 +21,20 @@ function collectors(connected) {
   const context = vm.createContext({
     Date, B1_COLLECTORS: registry, B1_COLLECTOR_STEAM_IDS: registry.map(r => r.steamId),
     B1_COLLECTOR_COUNT_STALE_MS: 86400000, dbConnected: connected, b1CollectorRegistryRefresh: null,
+    sanitizeProfileNameColor(value) {
+      const match = String(value || '').trim().match(/^#?([0-9a-f]{6})$/i);
+      return match ? `#${match[1].toUpperCase()}` : '';
+    },
+    sanitizeProfileNameFont(value) {
+      const font = String(value || '').trim().replace(/\s+/g, ' ');
+      return font.toLowerCase() === 'pixelify sans' ? 'Pixelify Sans' : '';
+    },
     loadB1CollectorSteamProfiles: async () => ({ profiles: new Map([[registry[1].steamId, { username: 'Unclaimed Steam User' }]]), stale: false }),
     queueB1CollectorRegistryRefresh() {},
     pool: { query: async (sql, args) => {
       queries.push({ sql, args });
-      return { rows: [{ steam_inventory_id: registry[0].steamId, account_id: 'claimed-account', username: 'Club Name', sort_order: 1 },
+      return { rows: [{ steam_inventory_id: registry[0].steamId, account_id: 'claimed-account', username: 'Club Name', avatar: 'https://illicit.example/avatar.jpg', sort_order: 1,
+        profile_name_color: ' aa00ff ', profile_name_font: '  pixelify   sans ' },
         { steam_inventory_id: registry[1].steamId, sort_order: 2, cache_b1_count: 7, cache_b1_last_synced: new Date().toISOString() }] };
     } }
   });
@@ -38,7 +47,13 @@ test('collector payload includes unclaimed Steam profiles and cached counts with
   const data = await h.load();
   assert.equal(data.collectors.length, 2);
   assert.equal(data.collectors[0].claimed, true);
+  assert.equal(data.collectors[0].avatar, null);
+  assert.equal(Object.hasOwn(data.collectors[0], 'illicit_avatar'), false);
+  assert.equal(data.collectors[0].profile_name_color, '#AA00FF');
+  assert.equal(data.collectors[0].profile_name_font, 'Pixelify Sans');
   assert.equal(data.collectors[1].claimed, false);
+  assert.equal(data.collectors[1].profile_name_color, '');
+  assert.equal(data.collectors[1].profile_name_font, '');
   assert.equal(data.collectors[1].account_id, null);
   assert.equal(data.collectors[1].username, 'Unclaimed Steam User');
   assert.equal(data.collectors[1].b1_count, 7);
@@ -46,6 +61,9 @@ test('collector payload includes unclaimed Steam profiles and cached counts with
   assert.equal(data.summary.claimed, 1);
   assert.equal(h.queries.length, 1);
   assert.ok(h.queries[0].sql.includes('LEFT JOIN LATERAL'));
+  assert.ok(h.queries[0].sql.includes("us.settings->>'profileNameColor'"));
+  assert.ok(h.queries[0].sql.includes("us.settings->>'profileNameFont'"));
+  assert.ok(h.queries[0].sql.includes('LEFT JOIN user_settings us'));
   assert.ok(!/INSERT|UPDATE|DELETE/.test(h.queries[0].sql));
 });
 

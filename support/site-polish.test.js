@@ -97,3 +97,86 @@ test('art layout budgets a row for discovery and contains expanded content', () 
   assert.match(html, /artist-discovery \{[^}]*max-height:[^}]*overflow: auto/);
   assert.match(html, /artist-social-links a \{[^}]*height: 28px/);
 });
+
+test('B1 collector names link to the correct profile and only claimed names receive profile styling', () => {
+  const styledCalls = [];
+  const nameLink = helper('b1CollectorNameLinkHtml', {
+    queryRouteAbsolute: (key, value) => `https://illicit.page/?${key}=${encodeURIComponent(value)}`,
+    escapeHtml: value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
+    styledProfileNameHtml: (name, collector) => {
+      styledCalls.push({ name, collector });
+      return `<span data-profile-color="${collector.profile_name_color}" data-profile-font="${collector.profile_name_font}">${name}</span>`;
+    }
+  });
+
+  const claimed = nameLink({
+    claimed: true,
+    uid: 42,
+    illicit_username: 'Crab Queen',
+    steam_username: 'Steam Queen',
+    profile_name_color: '#AA00FF',
+    profile_name_font: 'Pixelify Sans'
+  });
+  assert.match(claimed, /href="https:\/\/illicit\.page\/\?id=42"/);
+  assert.doesNotMatch(claimed, /target="_blank"/);
+  assert.match(claimed, /data-profile-color=&quot;#AA00FF&quot;|data-profile-color="#AA00FF"/);
+  assert.match(claimed, />Crab Queen<\/span>/);
+  assert.equal(styledCalls.length, 1);
+  assert.equal(styledCalls[0].collector.profile_name_font, 'Pixelify Sans');
+
+  const unclaimed = nameLink({
+    claimed: false,
+    steam_username: 'Steam Collector',
+    steam_profile_url: 'https://steamcommunity.com/profiles/76561198000000002',
+    profile_name_color: '#FF0000',
+    profile_name_font: 'Pixelify Sans'
+  });
+  assert.match(unclaimed, /href="https:\/\/steamcommunity\.com\/profiles\/76561198000000002"/);
+  assert.match(unclaimed, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(unclaimed, />Steam Collector<\/a>/);
+  assert.doesNotMatch(unclaimed, /data-profile-(?:color|font)/);
+  assert.equal(styledCalls.length, 1);
+});
+
+test('B1 rows retain Steam avatars while limiting visible badges and metadata to claim state', () => {
+  const container = { innerHTML: '' };
+  const rows = [
+    {
+      steam_id: '76561198000000001', claimed: true, steam_username: 'Steam One', illicit_username: 'Illicit One',
+      steam_profile_url: 'https://steamcommunity.com/profiles/76561198000000001', avatar: 'https://steam.example/one.jpg',
+      illicit_avatar: 'https://illicit.example/one.jpg', b1_count: 12, b1_sync_status: 'success'
+    },
+    {
+      steam_id: '76561198000000002', claimed: false, steam_username: 'Steam Two',
+      steam_profile_url: 'https://steamcommunity.com/profiles/76561198000000002', avatar: 'https://steam.example/two.jpg',
+      b1_count: null, b1_sync_status: 'pending'
+    }
+  ];
+  const context = {
+    document: { getElementById: id => id === 'b1CollectorsList' ? container : null },
+    updateB1CollectorSummary() {},
+    b1CollectorFilteredRows: () => rows,
+    b1CollectorHasCount: collector => Number.isFinite(Number(collector.b1_count)) && collector.b1_count !== null,
+    b1CollectorNameLinkHtml: collector => `<a class="b1-collector-name">${collector.claimed ? collector.illicit_username : collector.steam_username}</a>`,
+    escapeHtml: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
+    B1_COLLECTOR_AVATAR_FALLBACK: 'fallback.jpg'
+  };
+  helper('renderB1Collectors', context)();
+
+  assert.equal((container.innerHTML.match(/class="b1-claim-pill/g) || []).length, 2);
+  assert.match(container.innerHTML, />Claimed<\/span>/);
+  assert.match(container.innerHTML, />Unclaimed<\/span>/);
+  assert.match(container.innerHTML, /src="https:\/\/steam\.example\/one\.jpg"/);
+  assert.doesNotMatch(container.innerHTML, /illicit\.example\/one\.jpg/);
+  assert.doesNotMatch(container.innerHTML, /b1-profile-pill|Steam parsed|Registry fallback|Illicit profile|Illicit:|Synced just now|inventories counted|refreshing missing/i);
+
+  const renderSource = String(helper('renderB1Collectors'));
+  assert.doesNotMatch(renderSource, /b1CollectorDateLabel|b1CollectorsStatus|persona_label|game_name|b1-steam-id" role="button/);
+});
+
+test('chat dock layering keeps both collapsed and expanded chat above Alyx', () => {
+  assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /\.directory-widget \.chat-dock-head \{[^}]*isolation: isolate;[^}]*position: relative;[^}]*\}/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > \.chat-header,\s*\.directory-widget #communityChatPanel \{ position: relative; z-index: 3; \}/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > #omertaAssistant,\s*\.directory-widget \.chat-dock-head > #omertaAssistant\.open \{ bottom: 0; z-index: 1; \}/);
+});

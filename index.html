@@ -4189,7 +4189,7 @@
     .b1-collector-stats {
       display: grid;
       gap: 7px;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .b1-collector-stat {
@@ -4204,15 +4204,6 @@
 
     .b1-collector-stat strong { color: #F4EFEA; font-size: 15px; line-height: 1.1; }
     .b1-collector-stat span { color: #A89A92; font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
-
-    .b1-collector-status-line {
-      align-items: center;
-      color: #A89A92;
-      display: flex;
-      flex-wrap: wrap;
-      font-size: 10px;
-      gap: 6px;
-    }
 
     .b1-collector-controls {
       display: grid;
@@ -4235,7 +4226,7 @@
       align-items: center;
       display: grid;
       gap: 10px;
-      grid-template-columns: 42px minmax(0, 1fr) minmax(125px, .55fr) minmax(105px, auto);
+      grid-template-columns: 42px minmax(0, 1fr) minmax(105px, auto);
       padding: 9px 10px;
     }
 
@@ -4250,7 +4241,7 @@
     .b1-collector-row {
       background: rgba(18, 14, 13, .72);
       border-bottom: 1px solid #341311;
-      min-height: 66px;
+      min-height: 58px;
       transition: background .15s ease, transform .15s ease;
     }
 
@@ -4306,24 +4297,6 @@
       gap: 5px;
     }
 
-    .b1-collector-links a {
-      color: #E08578;
-      text-decoration: none;
-    }
-
-    .b1-collector-links a:hover { color: #F4EFEA; text-decoration: underline; }
-
-    .b1-steam-id {
-      background: transparent;
-      border: 0;
-      color: #746C68;
-      cursor: pointer;
-      font: inherit;
-      padding: 0;
-    }
-
-    .b1-steam-id:hover { color: #E6C879; }
-
     .b1-claim-pill {
       border: 1px solid #514B47;
       border-radius: 999px;
@@ -4335,30 +4308,6 @@
       border-color: #2E8B57;
       color: #6FE49A;
     }
-
-    .b1-profile-pill.live { border-color: #2E6C8B; color: #75CFFF; }
-
-    .b1-persona {
-      align-items: center;
-      color: #AAA09A;
-      display: flex;
-      font-size: 10px;
-      gap: 7px;
-      min-width: 0;
-    }
-
-    .b1-persona-dot {
-      background: #625B57;
-      border-radius: 50%;
-      box-shadow: 0 0 0 3px rgba(98, 91, 87, .12);
-      flex: 0 0 7px;
-      height: 7px;
-      width: 7px;
-    }
-
-    .b1-persona.online .b1-persona-dot { background: #57CBDE; box-shadow: 0 0 0 3px rgba(87, 203, 222, .14); }
-    .b1-persona.in-game .b1-persona-dot { background: #78C65A; box-shadow: 0 0 0 3px rgba(120, 198, 90, .14); }
-    .b1-persona-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .b1-collector-count {
       align-items: center;
@@ -4375,10 +4324,6 @@
       gap: 6px;
       white-space: nowrap;
     }
-
-    .b1-collector-count-meta { color: #756C68; font-size: 8px; font-weight: 600; margin-top: 2px; text-align: right; }
-    .b1-collector-count-meta.error { color: #E08578; }
-    .b1-collector-count-meta.stale { color: #C79A55; }
 
     .b1-collector-empty {
       color: #E08578;
@@ -4431,8 +4376,7 @@
 
       .b1-collector-summary-top { align-items: start; grid-template-columns: 1fr; }
       .b1-collector-actions { justify-content: flex-start; }
-      .b1-collector-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .b1-collector-stat:last-child { grid-column: 1 / -1; }
+      .b1-collector-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .b1-collector-controls { grid-template-columns: 1fr; }
 
       .b1-collector-head,
@@ -4443,12 +4387,10 @@
         padding-right: 5px;
       }
 
-      .b1-collector-head span:nth-child(3) { display: none; }
-      .b1-collector-head span:nth-child(4) { grid-column: 3; }
-      .b1-collector-row .b1-collector-rank { grid-column: 1; grid-row: 1 / span 2; }
+      .b1-collector-head span:nth-child(3) { grid-column: 3; }
+      .b1-collector-row .b1-collector-rank { grid-column: 1; grid-row: 1; }
       .b1-collector-row .b1-collector-identity { grid-column: 2; grid-row: 1; }
-      .b1-collector-row .b1-persona { grid-column: 2; grid-row: 2; }
-      .b1-collector-row .b1-collector-count { grid-column: 3; grid-row: 1 / span 2; }
+      .b1-collector-row .b1-collector-count { grid-column: 3; grid-row: 1; }
 
       .b1-collector-avatar { height: 34px; width: 34px; }
       .b1-collector-count { font-size: 12px; }
@@ -19042,10 +18984,11 @@
     #gallery-link { width: 100%; height: 100%; min-width: 0; }
     #gallery-image { width: 100%; height: 100%; min-height: 0; max-height: min(56dvh, 540px) !important; object-fit: contain !important; }
     .directory-widget #chatWrapper { isolation: isolate; }
-    .directory-widget #chatWrapper > .chat-header,
+    .directory-widget .chat-dock-head { isolation: isolate; overflow: visible; position: relative; }
+    .directory-widget .chat-dock-head > .chat-header,
     .directory-widget #communityChatPanel { position: relative; z-index: 3; }
-    .directory-widget #omertaAssistant,
-    .directory-widget #omertaAssistant.open { bottom: calc(100% + 8px); z-index: 1; }
+    .directory-widget .chat-dock-head > #omertaAssistant,
+    .directory-widget .chat-dock-head > #omertaAssistant.open { bottom: 0; z-index: 1; }
     .directory-widget #omertaAssistant .assistant-panel { max-height: min(52dvh, 420px); overflow-y: auto; }
     @media (max-width: 520px) {
       #navigationView .nav-section-count { display: none; }
@@ -21517,32 +21460,25 @@
               <div id="b1CollectorsPanel" class="b1-collectors-panel" hidden>
                 <div class="b1-collector-summary">
                   <div class="b1-collector-summary-top">
-                    <div class="b1-collector-summary-copy">
-                      <strong><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="">B1 Collector Registry</strong>
-                      Every registered SteamID64 is resolved directly through Steam. Claiming only adds an Illicit profile link; it does not control whether a Steam collector appears.
-                    </div>
+                    <div class="b1-collector-summary-copy"><strong><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="">B1 Leaderboard</strong></div>
                     <div class="b1-collector-actions">
-                      <button type="button" class="omerta-btn b1-collector-refresh" id="copyB1Registry">Copy SteamIDs</button>
-                      <button type="button" class="omerta-btn b1-collector-refresh" id="refreshB1Collectors">Refresh counts</button>
+                      <button type="button" class="omerta-btn b1-collector-refresh" id="refreshB1Collectors">Refresh</button>
                     </div>
                   </div>
-                  <div class="b1-collector-stats" aria-label="B1 registry summary">
-                    <div class="b1-collector-stat"><strong id="b1RegisteredCount">—</strong><span>Registered</span></div>
-                    <div class="b1-collector-stat"><strong id="b1SteamProfilesCount">—</strong><span>Steam parsed</span></div>
-                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Claimed</span></div>
-                    <div class="b1-collector-stat"><strong id="b1InventoriesCounted">—</strong><span>Inventories counted</span></div>
-                    <div class="b1-collector-stat"><strong id="b1RegistryTotal">—</strong><span>Known B1 total</span></div>
+                  <div class="b1-collector-stats" aria-label="B1 leaderboard summary">
+                    <div class="b1-collector-stat"><strong id="b1RegisteredCount">—</strong><span>Collectors</span></div>
+                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Claimed Profiles</span></div>
+                    <div class="b1-collector-stat"><strong id="b1RegistryTotal">—</strong><span>Total B1</span></div>
                   </div>
-                  <div class="b1-collector-status-line" id="b1CollectorsStatus" role="status">Loading the Steam registry…</div>
                 </div>
                 <div class="b1-collector-controls">
-                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search Steam name or SteamID64" autocomplete="off" aria-label="Search B1 collectors">
-                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All collectors</option><option value="claimed">Claimed</option><option value="unclaimed">Unclaimed</option><option value="online">Online / in game</option><option value="unresolved">Needs refresh</option></select>
-                  <select class="filter-select" id="b1CollectorSort" aria-label="Sort B1 collectors"><option value="count">B1 count</option><option value="name">Steam name</option><option value="status">Steam status</option><option value="registry">Registry order</option></select>
+                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search collector name or SteamID64" autocomplete="off" aria-label="Search B1 collectors">
+                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All Collectors</option><option value="claimed">Claimed</option><option value="unclaimed">Unclaimed</option></select>
+                  <select class="filter-select" id="b1CollectorSort" aria-label="Sort B1 collectors"><option value="count">Highest B1</option><option value="name">Name</option></select>
                 </div>
                 <div class="b1-collector-table">
-                  <div class="b1-collector-head" aria-hidden="true"><span>Rank</span><span>Steam collector</span><span>Status</span><span style="text-align:right;">B1 count</span></div>
-                  <div id="b1CollectorsList" aria-live="polite"><div class="b1-collector-empty">Loading every Steam profile…</div></div>
+                  <div class="b1-collector-head" aria-hidden="true"><span>Rank</span><span>Collector</span><span style="text-align:right;">B1</span></div>
+                  <div id="b1CollectorsList" aria-live="polite"><div class="b1-collector-empty">Loading B1 leaderboard…</div></div>
                 </div>
               </div>
             </div>
@@ -22069,42 +22005,44 @@
       </div>
 
       <div class="chat-wrapper collapsed" id="chatWrapper">
-        <div class="chat-header" id="chatHeader">
-          <button type="button" class="chat-header-title chat-toggle-btn" id="chatToggleBtn" aria-controls="communityChatPanel" aria-expanded="false">
-            <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
-          </button>
-          <div class="chat-header-actions">
-            <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
-            <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
-              <span class="collapse-icon">▼</span>
+        <div class="chat-dock-head">
+          <div class="chat-header" id="chatHeader">
+            <button type="button" class="chat-header-title chat-toggle-btn" id="chatToggleBtn" aria-controls="communityChatPanel" aria-expanded="false">
+              <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
             </button>
+            <div class="chat-header-actions">
+              <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
+              <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
+                <span class="collapse-icon">▼</span>
+              </button>
+            </div>
           </div>
-        </div>
-        <aside class="omerta-assistant" id="omertaAssistant" aria-label="Alyx guide assistant">
-          <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Alyx guide">
-            <strong>Need help?</strong>
-            <span id="assistantTeaserText">Click me for plain-English tips.</span>
-          </button>
-          <section class="assistant-panel" id="assistantPanel" aria-live="polite">
-            <div class="assistant-head">
-              <div>
-                <div class="assistant-title">Alyx, the Traitor Fox</div>
-                <div class="assistant-mood" id="assistantMood">Ready</div>
+          <aside class="omerta-assistant" id="omertaAssistant" aria-label="Alyx guide assistant">
+            <button type="button" class="assistant-teaser" id="assistantTeaser" aria-label="Open Alyx guide">
+              <strong>Need help?</strong>
+              <span id="assistantTeaserText">Click me for plain-English tips.</span>
+            </button>
+            <section class="assistant-panel" id="assistantPanel" aria-live="polite">
+              <div class="assistant-head">
+                <div>
+                  <div class="assistant-title">Alyx, the Traitor Fox</div>
+                  <div class="assistant-mood" id="assistantMood">Ready</div>
+                </div>
+                <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
               </div>
-              <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
-            </div>
-            <div class="assistant-body">
-              <input id="assistantSearch" class="assistant-search" type="search" placeholder="Ask the Guide… Press Enter" aria-label="Search the reference guide" autocomplete="off" spellcheck="false">
-              <button type="button" class="omerta-btn" id="assistantAsk">Ask Alyx</button>
-              <div class="item-meta">Reference Guide · README · Not Live Support</div>
-              <div id="assistantTopics" class="assistant-topic-grid"></div>
-              <div id="assistantAnswer" class="assistant-answer"></div>
-            </div>
-          </section>
-          <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Alyx guide" aria-expanded="false">
-            <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
-          </button>
-        </aside>
+              <div class="assistant-body">
+                <input id="assistantSearch" class="assistant-search" type="search" placeholder="Ask the Guide… Press Enter" aria-label="Search the reference guide" autocomplete="off" spellcheck="false">
+                <button type="button" class="omerta-btn" id="assistantAsk">Ask Alyx</button>
+                <div class="item-meta">Reference Guide · README · Not Live Support</div>
+                <div id="assistantTopics" class="assistant-topic-grid"></div>
+                <div id="assistantAnswer" class="assistant-answer"></div>
+              </div>
+            </section>
+            <button type="button" class="assistant-bubble-btn" id="assistantToggle" aria-label="Open Alyx guide" aria-expanded="false">
+              <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+            </button>
+          </aside>
+        </div>
         <div class="chat-panel" id="communityChatPanel">
           <button type="button" class="chat-resize-handle" id="communityChatResize" aria-label="Resize chat"></button>
           <div class="chat-topbar">
@@ -32889,17 +32827,6 @@
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(sorted[parseInt(row.getAttribute('data-player-index'), 10)]); }));
     }
 
-    function b1CollectorDateLabel(value, fallback = 'Never') {
-      const date = value ? new Date(value) : null;
-      if (!date || Number.isNaN(date.getTime())) return fallback;
-      const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
-      if (seconds < 60) return 'Just now';
-      if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-      if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-      if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-      return date.toLocaleDateString();
-    }
-
     function b1CollectorHasCount(collector = {}) {
       return collector.b1_count !== null && collector.b1_count !== undefined && Number.isFinite(Number(collector.b1_count));
     }
@@ -32909,20 +32836,18 @@
       const scope = document.getElementById('b1CollectorScope')?.value || 'all';
       const sort = document.getElementById('b1CollectorSort')?.value || 'count';
       return b1CollectorsData.filter(collector => {
-        const haystack = [collector.steam_username, collector.username, collector.illicit_username, collector.steam_id, collector.game_name]
+        const haystack = [collector.steam_username, collector.username, collector.illicit_username, collector.steam_id]
           .filter(Boolean).join(' ').toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (scope === 'claimed' && !collector.claimed) return false;
         if (scope === 'unclaimed' && collector.claimed) return false;
-        if (scope === 'online' && !(collector.game_id || Number(collector.persona_state) > 0)) return false;
-        if (scope === 'unresolved' && collector.steam_profile_loaded && b1CollectorHasCount(collector) && !collector.b1_count_stale) return false;
         return true;
       }).sort((a, b) => {
-        if (sort === 'registry') return Number(a.registry_order) - Number(b.registry_order);
-        if (sort === 'name') return String(a.steam_username || a.username || '').localeCompare(String(b.steam_username || b.username || ''));
-        if (sort === 'status') {
-          const rank = collector => collector.game_id ? 0 : Number(collector.persona_state) > 0 ? 1 : collector.steam_profile_loaded ? 2 : 3;
-          return rank(a) - rank(b) || String(a.steam_username || '').localeCompare(String(b.steam_username || ''));
+        if (sort === 'name') {
+          const displayName = collector => collector.claimed
+            ? (collector.illicit_username || collector.steam_username || collector.username || '')
+            : (collector.steam_username || collector.username || '');
+          return displayName(a).localeCompare(displayName(b));
         }
         const aKnown = b1CollectorHasCount(a);
         const bKnown = b1CollectorHasCount(b);
@@ -32939,20 +32864,21 @@
         if (element) element.textContent = value;
       };
       setText('b1RegisteredCount', Number(summary.registered ?? b1CollectorsData.length).toLocaleString());
-      setText('b1SteamProfilesCount', Number(summary.steam_profiles_loaded ?? b1CollectorsData.filter(row => row.steam_profile_loaded).length).toLocaleString());
       setText('b1ClaimedCount', Number(summary.claimed ?? b1CollectorsData.filter(row => row.claimed).length).toLocaleString());
-      setText('b1InventoriesCounted', Number(summary.counted ?? b1CollectorsData.filter(b1CollectorHasCount).length).toLocaleString());
       setText('b1RegistryTotal', Number(summary.total_b1 ?? b1CollectorsData.reduce((total, row) => total + (b1CollectorHasCount(row) ? Number(row.b1_count) : 0), 0)).toLocaleString());
-      const status = document.getElementById('b1CollectorsStatus');
-      if (!status) return;
-      const parsed = Number(summary.steam_profiles_loaded ?? 0);
-      const total = Number(summary.registered ?? b1CollectorsData.length);
-      const counted = Number(summary.counted ?? 0);
-      const notes = [`${parsed}/${total} Steam profiles parsed`, `${counted}/${total} inventories counted`];
-      if (summary.steam_profiles_refreshed_at) notes.push(`profiles ${b1CollectorDateLabel(summary.steam_profiles_refreshed_at)}`);
-      if (summary.last_b1_sync) notes.push(`counts ${b1CollectorDateLabel(summary.last_b1_sync)}`);
-      if (b1CollectorsData.some(row => row.b1_count_stale)) notes.push('refreshing missing or stale counts');
-      status.textContent = notes.join(' · ');
+    }
+
+    function b1CollectorNameLinkHtml(collector = {}) {
+      const claimedProfile = collector.claimed && (collector.uid || collector.profile_username || collector.account_id);
+      const displayName = claimedProfile
+        ? (collector.illicit_username || collector.steam_username || collector.username || 'Collector')
+        : (collector.steam_username || collector.username || 'Steam collector');
+      const href = claimedProfile
+        ? queryRouteAbsolute('id', collector.uid || collector.profile_username || collector.account_id)
+        : collector.steam_profile_url;
+      const external = claimedProfile ? '' : ' target="_blank" rel="noopener noreferrer"';
+      const name = claimedProfile ? styledProfileNameHtml(displayName, collector) : escapeHtml(displayName);
+      return `<a class="b1-collector-name" href="${escapeHtml(href || '#')}"${external}>${name}</a>`;
     }
 
     function renderB1Collectors() {
@@ -32965,54 +32891,24 @@
         return;
       }
       container.innerHTML = sorted.map((collector, index) => {
-        const claimedProfile = collector.claimed && (collector.uid || collector.profile_username);
-        const profileHref = claimedProfile ? queryRouteAbsolute('id', collector.uid || collector.profile_username) : '';
         const steamName = escapeHtml(collector.steam_username || collector.username || 'Steam collector');
-        const illicitName = collector.illicit_username && collector.illicit_username !== collector.steam_username
-          ? `<span title="Illicit account">Illicit: ${escapeHtml(collector.illicit_username)}</span>`
-          : '';
-        const personaClass = collector.game_id ? 'in-game' : Number(collector.persona_state) > 0 ? 'online' : 'offline';
-        const personaCopy = collector.game_name
-          ? `Playing ${collector.game_name}`
-          : collector.persona_label === 'Offline' && collector.last_logoff
-            ? `Offline · ${b1CollectorDateLabel(collector.last_logoff)}`
-            : collector.persona_label || 'Steam status unavailable';
         const hasCount = b1CollectorHasCount(collector);
         const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
-        const countStatus = collector.b1_sync_status === 'error'
-          ? ['Inventory unavailable', 'error']
-          : !hasCount
-            ? ['Waiting for inventory', 'stale']
-            : collector.b1_count_stale
-              ? [`Stale · ${b1CollectorDateLabel(collector.b1_last_synced)}`, 'stale']
-              : [`Synced ${b1CollectorDateLabel(collector.b1_last_synced)}`, ''];
+        const countTitle = collector.b1_sync_status === 'error' ? 'Inventory unavailable' : !hasCount ? 'Count pending' : '';
         return `<div class="b1-collector-row" data-b1-steam-id="${escapeHtml(collector.steam_id)}">
           <span class="b1-collector-rank">${index + 1}</span>
           <span class="b1-collector-identity">
             <a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer" title="Open ${steamName} on Steam"><img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
             <span class="b1-collector-copy">
-              <a class="b1-collector-name" href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer">${steamName}</a>
+              ${b1CollectorNameLinkHtml(collector)}
               <span class="b1-collector-links">
-                <button type="button" class="b1-steam-id" data-copy-b1-steam-id="${escapeHtml(collector.steam_id)}" title="Copy SteamID64">${escapeHtml(collector.steam_id)}</button>
-                <span class="b1-claim-pill b1-profile-pill ${collector.steam_profile_loaded ? 'live' : ''}">${collector.steam_profile_loaded ? 'Steam parsed' : 'Registry fallback'}</span>
                 <span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span>
-                ${claimedProfile ? `<a href="${escapeHtml(profileHref)}">Illicit profile</a>` : ''}${illicitName}
               </span>
             </span>
           </span>
-          <span class="b1-persona ${personaClass}" title="${escapeHtml(personaCopy)}"><span class="b1-persona-dot"></span><span class="b1-persona-copy">${escapeHtml(personaCopy)}</span></span>
-          <span class="b1-collector-count"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><span class="b1-collector-count-meta ${countStatus[1]}">${escapeHtml(countStatus[0])}</span></span>
+          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span></span>
         </div>`;
       }).join('');
-      container.querySelectorAll('[data-copy-b1-steam-id]').forEach(button => button.addEventListener('click', async () => {
-        const steamId = button.getAttribute('data-copy-b1-steam-id') || '';
-        try {
-          await navigator.clipboard.writeText(steamId);
-          showToast('SteamID64 copied.', 'success');
-        } catch (err) {
-          showToast(steamId, 'success');
-        }
-      }));
     }
 
     function scheduleB1CollectorPoll(payload = {}) {
@@ -33057,7 +32953,7 @@
         } finally {
           if (button) {
             button.disabled = false;
-            button.textContent = 'Refresh counts';
+            button.textContent = 'Refresh';
             button.removeAttribute('aria-busy');
           }
           b1CollectorsRefreshRequest = null;
@@ -33070,7 +32966,7 @@
       const container = document.getElementById('b1CollectorsList');
       if (!container || b1CollectorsRequest) return b1CollectorsRequest;
       b1CollectorsRequest = (async () => {
-        if (!b1CollectorsData.length || (options.force && !options.poll)) container.innerHTML = '<div class="b1-collector-empty">Loading every Steam profile…</div>';
+        if (!b1CollectorsData.length || (options.force && !options.poll)) container.innerHTML = '<div class="b1-collector-empty">Loading B1 leaderboard…</div>';
         try {
           const response = await fetch(`${API_BASE}/api/public/b1-collectors`, { credentials: 'omit', cache: 'no-store' });
           const payload = await response.json().catch(() => ({}));
@@ -33081,7 +32977,7 @@
           scheduleB1CollectorPoll(payload);
         } catch (error) {
           console.warn('B1 collector leaderboard failed:', error);
-          container.innerHTML = '<div class="b1-collector-empty">Could not load the Steam registry. <button type="button" class="retry-button" data-b1-retry>Retry</button></div>';
+          container.innerHTML = '<div class="b1-collector-empty">Could not load the B1 leaderboard. <button type="button" class="retry-button" data-b1-retry>Retry</button></div>';
           container.querySelector('[data-b1-retry]')?.addEventListener('click', () => loadB1Collectors({ force: true }));
         } finally {
           b1CollectorsRequest = null;
@@ -41924,16 +41820,6 @@
     safeOn('b1CollectorSearch', 'input', renderB1Collectors);
     safeOn('b1CollectorScope', 'change', renderB1Collectors);
     safeOn('b1CollectorSort', 'change', renderB1Collectors);
-    safeOn('copyB1Registry', 'click', async () => {
-      const steamIds = b1CollectorsData.map(collector => collector.steam_id).filter(Boolean).join('\n');
-      if (!steamIds) return showToast('The B1 registry has not loaded yet.', 'warning');
-      try {
-        await navigator.clipboard.writeText(steamIds);
-        showToast(`${b1CollectorsData.length} SteamIDs copied.`, 'success');
-      } catch (err) {
-        showToast('Could not copy the B1 registry.', 'warning');
-      }
-    });
     function setupLegalHub() {
       const hub = document.querySelector('#infoView .legal-hub');
       if (!hub) return;
