@@ -16174,8 +16174,7 @@ function b1CollectorPublicRow(registry, row = {}, steamProfile = null) {
     username: steamUsername,
     steam_username: steamUsername,
     illicit_username: illicitUsername,
-    avatar: steamProfile?.avatar || registry.avatar || row.avatar || null,
-    illicit_avatar: claimed ? (row.avatar || null) : null,
+    avatar: steamProfile?.avatar || registry.avatar || null,
     steam_profile_url: steamProfile?.profileUrl || `https://steamcommunity.com/profiles/${steamId}`,
     steam_profile_loaded: Boolean(steamProfile),
     steam_profile_source: steamProfile ? 'steam_api' : 'registry_fallback',
@@ -16194,6 +16193,8 @@ function b1CollectorPublicRow(registry, row = {}, steamProfile = null) {
     account_id: claimed ? row.account_id : null,
     uid: claimed ? (Number(row.uid) || null) : null,
     profile_username: claimed ? (row.vanity_slug || row.login_username || row.username || null) : null,
+    profile_name_color: claimed ? sanitizeProfileNameColor(row.profile_name_color) : '',
+    profile_name_font: claimed ? sanitizeProfileNameFont(row.profile_name_font) : '',
     registry_order: Number.isFinite(sortOrder) && sortOrder > 0
       ? sortOrder - 1
       : Math.max(0, B1_COLLECTOR_STEAM_IDS.indexOf(steamId))
@@ -16238,7 +16239,8 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             claimed.username,
             claimed.login_username,
             claimed.vanity_slug,
-            claimed.avatar,
+            claimed.profile_name_color,
+            claimed.profile_name_font,
             claimed.b1_count AS account_b1_count,
             claimed.b1_last_synced AS account_b1_last_synced,
             claimed.b1_sync_status AS account_b1_sync_status,
@@ -16247,9 +16249,12 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             cache.sync_status AS cache_b1_sync_status
      FROM collector_ids
      LEFT JOIN LATERAL (
-       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
+       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug,
+              us.settings->>'profileNameColor' AS profile_name_color,
+              us.settings->>'profileNameFont' AS profile_name_font,
               p.b1_count, p.b1_last_synced, p.b1_sync_status
        FROM players p
+       LEFT JOIN user_settings us ON us.steam_id = p.steam_id
        WHERE p.deleted_at IS NULL
          AND (
            (p.steam_id = collector_ids.steam_inventory_id AND p.last_login_at IS NOT NULL)
