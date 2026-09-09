@@ -5,6 +5,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+test('international display names normalize accents and reject control characters without relaxing login IDs', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const source = server.slice(server.indexOf('function cleanPublicUsername('), server.indexOf('function cleanSteamPersonaName('));
+  const clean = vm.runInNewContext(source + ';cleanPublicUsername');
+  for (const name of ['Élodie', 'François', '山田太郎', '小明', 'Мария', 'Müller', 'José']) assert.equal(clean(name), name);
+  assert.equal(clean('E\u0301lodie'), 'Élodie');
+  for (const name of ['A\u202EB', 'A\nB', '<script>', '界'.repeat(81), '---']) assert.equal(clean(name), null);
+});
+
+test('interface language selection supports regional defaults and safe fallbacks', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'interface-languages.js'), 'utf8');
+  const window = {};
+  vm.runInNewContext(source, { window, navigator: { language: 'fr-FR' }, localStorage: { getItem: () => null }, document: { readyState: 'loading', addEventListener() {} } });
+  assert.equal(window.OmertaI18n.getLocale(), 'fr-CA');
+  assert.equal(window.OmertaI18n.t('Inventory'), 'Inventaire');
+  assert.equal(window.OmertaI18n.t('Untranslated Community Name'), 'Untranslated Community Name');
+  assert.equal(Object.keys(window.OmertaI18n.languages).length, 7);
+});
 function helper(name, context = {}) {
   const start = html.indexOf('    function ' + name + '(');
   assert.ok(start >= 0);
@@ -174,9 +192,30 @@ test('B1 rows retain Steam avatars while limiting visible badges and metadata to
   assert.doesNotMatch(renderSource, /b1CollectorDateLabel|b1CollectorsStatus|persona_label|game_name|b1-steam-id" role="button/);
 });
 
-test('chat dock layering keeps both collapsed and expanded chat above Alyx', () => {
-  assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+test('Alyx is a click-only conversation panel that never occupies the chat bar layer', () => {
+  assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?id="assistantToggle"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /id="assistantPanel" role="dialog"[^>]*aria-hidden="true"/);
+  assert.match(html, /id="assistantTranscript" role="log" aria-live="polite"/);
+  assert.match(html, /id="assistantSearch" class="assistant-input" type="text" maxlength="240"/);
+  assert.doesNotMatch(html, /assistant-teaser|assistant-bubble-btn|\.omerta-assistant:hover|\.omerta-assistant:focus-within/);
   assert.match(html, /\.directory-widget \.chat-dock-head \{[^}]*isolation: isolate;[^}]*position: relative;[^}]*\}/);
   assert.match(html, /\.directory-widget \.chat-dock-head > \.chat-header,\s*\.directory-widget #communityChatPanel \{ position: relative; z-index: 3; \}/);
-  assert.match(html, /\.directory-widget \.chat-dock-head > #omertaAssistant,\s*\.directory-widget \.chat-dock-head > #omertaAssistant\.open \{ bottom: 20px; z-index: 1; \}/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > #omertaAssistant,\s*\.directory-widget \.chat-dock-head > #omertaAssistant\.open \{[\s\S]*?bottom: calc\(100% \+ 8px\);[\s\S]*?z-index: 2;[\s\S]*?\}/);
+  assert.match(html, /\.assistant-transcript \{[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior: contain;/);
+  assert.match(html, /function submitAssistantPrompt\([\s\S]*?assistantConversation\.push\([\s\S]*?renderAssistantConversation\(\);/);
+});
+
+test('Quick Find owns a bounded results scrollport and resets it for new result sets', () => {
+  assert.match(html, /\.command-palette-panel \{[^}]*grid-template-rows: auto auto minmax\(0, 1fr\) auto;[^}]*height: min\(72dvh, 620px\);/);
+  assert.match(html, /\.command-results \{[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*scrollbar-gutter: stable;/);
+  assert.match(html, /if \(meta\) meta\.textContent[^\n]+\n\s*results\.scrollTop = 0;/);
+});
+
+test('section tools live with the HUD controls and the title bar keeps only window controls', () => {
+  const titlebar = html.slice(html.indexOf('<div class="win-titlebar">'), html.indexOf('<div class="tab-bar"'));
+  const tabbar = html.slice(html.indexOf('<div class="tab-bar"'), html.indexOf('<aside class="mobile-experience-notice"'));
+  assert.doesNotMatch(titlebar, /commandPaletteBtn|refreshMarketBtn|refreshInventoryBtn/);
+  assert.match(titlebar, /<div class="win-controls">[\s\S]*?externalAppBtn[\s\S]*?fullscreenWindowBtn[\s\S]*?closeWindowBtn/);
+  assert.match(tabbar, /<div class="hud-controls"[\s\S]*?<div class="win-view-actions hud-action-cluster"[\s\S]*?commandPaletteBtn[\s\S]*?refreshMarketBtn[\s\S]*?refreshInventoryBtn/);
+  assert.match(html, /\.directory-widget :is\(\.theme-toggle, \.audio-toggle, \.settings-toggle, \.notifications-toggle, \.hud-tool-btn\) \{[^}]*border-radius: 9px;[^}]*height: 32px;[^}]*width: 32px;/);
 });

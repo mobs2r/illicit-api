@@ -1319,28 +1319,41 @@ for (const marker of [
 }
 const assistantDockCss = contentBlock(
   index,
-  '/* The mascot is a compact help affordance, never a content obstruction. */',
-  '.directory-widget .assistant-answer {',
-  'compact Alyx dock CSS'
+  '/* Alyx is a click-only docked assistant.',
+  '.directory-widget[data-theme="light"] :is(.tool-section',
+  'Alyx conversation dock CSS'
 );
 for (const marker of [
-  'justify-items: end;',
-  'z-index: 0;',
-  '.omerta-assistant:not(.open):not(.cramped):hover .assistant-teaser',
-  '.omerta-assistant:not(.open):not(.cramped):focus-within .assistant-teaser'
+  'bottom: calc(100% + 8px);',
+  'pointer-events: none;',
+  'width: min(420px, calc(100% - 16px));',
+  'z-index: 2;'
 ]) {
-  if (!assistantDockCss.includes(marker)) fail(`Alyx dock layering or hover behavior is missing: ${marker}`);
+  if (!assistantDockCss.includes(marker)) fail(`Alyx conversation dock behavior is missing: ${marker}`);
+}
+for (const marker of [
+  'id="assistantToggle"',
+  'id="assistantPanel" role="dialog"',
+  'id="assistantTranscript" role="log"',
+  'class="assistant-composer"',
+  'function submitAssistantPrompt(query, explicitTopic = null)'
+]) {
+  if (!index.includes(marker)) fail(`Alyx conversation interface is missing: ${marker}`);
+}
+if (/assistant-teaser|assistant-bubble-btn|\.omerta-assistant:hover|\.omerta-assistant:focus-within/.test(index)) {
+  fail('Alyx must not use hover-driven teaser or floating mascot behavior');
 }
 const sarFoxIconUrl = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/843380/91f13a05a1c3c99d6aaa13331ae370ff39f12287.jpg';
 if ((index.match(new RegExp(sarFoxIconUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length < 2) {
   fail('Super Animal Royale must use the official fox icon in both dependencies and the game library');
 }
 for (const marker of [
-  '.directory-widget .omerta-assistant.open .assistant-bubble-btn',
-  'display: inline-flex;',
-  "if (els.root.classList.contains('open')) return false;"
+  'grid-template-rows: auto auto minmax(0, 1fr) auto;',
+  'height: min(72dvh, 620px);',
+  'scrollbar-gutter: stable;',
+  'results.scrollTop = 0;'
 ]) {
-  if (!index.includes(marker)) fail(`Alyx embedded-guide repair is missing: ${marker}`);
+  if (!index.includes(marker)) fail(`Quick Find scroll contract is missing: ${marker}`);
 }
 const ageModalCss = contentBlock(index, '.age-modal {', '.age-modal.active', 'age assurance modal CSS');
 if (!ageModalCss.includes('z-index: 32000;')) {
