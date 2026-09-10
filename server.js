@@ -15665,6 +15665,19 @@ app.delete('/api/game/presence', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/music/soundcloud/tracks', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`soundcloud-tracks:${req.steamId}`, 60000, 6)) return res.status(429).json({ error: 'Please wait before refreshing SoundCloud.' });
+  try {
+    const token = await getProviderAccessToken(req.steamId, 'soundcloud');
+    const tracks = await require('./support/soundcloud-library').loadTracks(token);
+    res.json({ tracks });
+  } catch (error) {
+    const status = [409, 429, 502].includes(error.status) ? error.status : 502;
+    res.status(status).json({ error: error.status ? error.message : 'Could not load SoundCloud. Connect or reconnect it in Settings, then retry.' });
+  }
+});
+
 app.get('/api/music/spotify/current', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });

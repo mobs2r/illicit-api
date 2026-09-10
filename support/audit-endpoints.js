@@ -1381,7 +1381,9 @@ for (const marker of [
   if (!notificationToggleBlock.includes(marker)) fail(`Notification overlay state synchronization is missing: ${marker}`);
 }
 for (const marker of [
-  '$541.03 USD / year',
+  '$541.03 USD + $425.00 CAD / year',
+  '$125.00 CAD / year',
+  '$25.00 CAD / month · $300.00 CAD / year',
   'Domains 25.50% · $137.95',
   'Services 74.50% · $403.08',
   'mmm.page Pro',
