@@ -19131,6 +19131,7 @@
               <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
               <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
               <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="banned" aria-pressed="false">Banned</button>
             </div>
             <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
             <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
@@ -19459,6 +19460,13 @@
                   </div>
                   <div class="item-meta" id="musicConnectionNote" style="margin-top:7px;">Spotify can update automatically. Spotify, SoundCloud, Yandex, YouTube, Apple Music, Deezer, and Mixcloud links play here.</div>
                   <div class="music-player-frame" id="musicPlayerFrame"><div class="chat-empty" style="padding:26px 10px;">Nothing loaded.</div></div>
+                  <details style="margin-top:12px;">
+                    <summary>My SoundCloud Tracks</summary>
+                    <p class="item-meta">Browse up to 30 recent uploads. Only public tracks without an explicit flag appear here. Select a track, then press Load to play and share your listening presence.</p>
+                    <button type="button" class="omerta-btn" id="soundcloudConnectBtn">Connect SoundCloud</button>
+                    <button type="button" class="omerta-btn" id="soundcloudTracksBtn">Refresh Tracks</button>
+                    <div id="soundcloudTracks" role="status" style="max-height:280px;overflow:auto;display:grid;gap:6px;margin-top:8px;"></div>
+                  </details>
                 </section>
                 <section class="music-card">
                   <div class="music-card-title">Local AM/FM and internet radio</div>
@@ -21830,7 +21838,7 @@
             <div class="settings-section-title donation-cost-title" style="padding:10px 10px 0;">Project costs</div>
             <div class="domain-cost-panel donation-cost-panel" aria-label="Monthly and annual project cost breakdown">
               <div class="project-cost-summary">
-                <div class="project-cost-head"><strong>$541.03 USD / year</strong><span>$45.09 monthly equivalent</span></div>
+                <div class="project-cost-head"><strong>$541.03 USD / year · Existing Baseline</strong><span>$45.09 monthly equivalent · new subscriptions listed below</span></div>
                 <div class="project-cost-bar" role="img" aria-label="Domains are 25.50 percent and services are 74.50 percent of the estimated annual cost">
                   <span class="project-cost-bar-domains"></span><span class="project-cost-bar-services"></span>
                 </div>
@@ -21851,7 +21859,26 @@
               <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span>$5.00 / month · $60.00 / year</span></div>
               <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span>$3.59 / month · $43.08 / year</span></div>
               <div class="domain-cost-row is-free"><span>Supabase Free + GitHub Free</span><span>$0.00 / year</span></div>
-              <div class="domain-cost-row domain-cost-total"><strong>Estimated Baseline</strong><span>$541.03 USD / year</span></div>
+              <div class="domain-cost-group"><strong>Development &amp; Music Subscriptions</strong><span>Owner-reported expenses</span></div>
+              <div class="domain-cost-row"><a href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener">SoundCloud Artist Pro</a><span>$125 / year · paid for one year · currency awaiting confirmation</span></div>
+              <div class="domain-cost-row"><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT / Codex</a><span>About $25 · billing interval and currency awaiting confirmation</span></div>
+              <div class="domain-cost-row domain-cost-total"><strong>Recorded USD Subtotal</strong><span>$541.03 USD / year · excludes unconfirmed-currency subscriptions</span></div>
+              <p class="item-meta">The chart covers the existing USD baseline only. Subscription amounts are owner-reported, not vendor quotes. Taxes, exchange rates, usage charges and future upgrades are not included.</p>
+              <details class="planned-api-costs">
+                <summary>Future API Costs &amp; Upgrade Watchlist</summary>
+                <p class="item-meta">Planning only—not purchased commitments or included in upkeep. A listed integration or configured variable does not prove billing, access approval, or a completed integration. Check vendor terms before enabling usage.</p>
+                <div class="domain-cost-row"><a href="https://docs.x.com/x-api/getting-started/pricing" target="_blank" rel="noopener">X API</a><span>Usage-based · annual budget not set</span></div>
+                <div class="domain-cost-row"><a href="https://www.twilio.com/en-us/sms/pricing/ca" target="_blank" rel="noopener">Twilio SMS / Recovery</a><span>Messages + number rental + carrier fees · budget not set</span></div>
+                <div class="domain-cost-row"><a href="https://resend.com/pricing" target="_blank" rel="noopener">Resend Email</a><span>Paid tier / overage planning · budget not set</span></div>
+                <div class="domain-cost-row"><a href="https://openweathermap.org/price" target="_blank" rel="noopener">OpenWeather</a><span>Product and volume selection pending</span></div>
+                <div class="domain-cost-row"><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener">OpenAI API</a><span>Usage budget separate from ChatGPT subscription</span></div>
+                <div class="domain-cost-row"><span>Anthropic / DeepSeek / xAI</span><span>Model and usage budgets pending · not counted as subscriptions</span></div>
+                <div class="domain-cost-row"><span>Spotify / YouTube / Other Media APIs</span><span>Access, quotas and feature requirements need review; no assumed subscription cost</span></div>
+                <div class="domain-cost-row"><span>Railway / Supabase Expansion</span><span>Capacity upgrades excluded until needed and budgeted</span></div>
+                <label class="item-meta" for="plannedApiMonthly">Your What-If API Budget (USD / Month)</label>
+                <input type="number" id="plannedApiMonthly" class="setting-input" min="0" max="100000" step="1" placeholder="Not budgeted">
+                <output id="plannedApiAnnual" class="item-meta" aria-live="polite">No hypothetical budget entered.</output>
+              </details>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
             <div class="donation-grid">
@@ -24350,6 +24377,8 @@
       { url: 'https://www.radio-browser.info/', status: 'Radio API' },
       { url: 'https://www.spotify.com/', status: 'Music API' },
       { url: 'https://soundcloud.com/', status: 'Music API' },
+      { url: 'https://chatgpt.com/', status: 'Development Tool' },
+      { url: 'https://www.tumblr.com/', status: 'Banned' },
       { url: 'https://music.yandex.com/', status: 'Music' },
       { url: 'https://www.youtube.com/', status: 'Media API' },
       { url: 'https://music.apple.com/', status: 'Music API' },
@@ -24489,6 +24518,7 @@
     }
 
     function navigationRowStatus(row) {
+      if (navigationRowHostname(row) === 'tumblr.com') return 'Banned';
       const pill = row?.querySelector('.item-status');
       if (!pill) return 'Disabled';
       if (row.dataset.directoryFormer === '1' || pill.classList.contains('inactive') || pill.textContent.trim() === 'Former') {
@@ -24515,6 +24545,7 @@
         pill.textContent = status;
         pill.classList.toggle('inactive', status === 'Former');
         pill.classList.toggle('disabled', status === 'Disabled');
+        pill.classList.toggle('banned', status === 'Banned');
         pill.title = status === 'Disabled' ? 'Integration credentials are not configured' : '';
       });
       sortNavigationLinks();
@@ -31183,6 +31214,7 @@
     }
 
     async function logoutUser() {
+      document.getElementById('soundcloudTracks')?.replaceChildren();
       if (typeof playSound === 'function') playSound('click');
       await stopMusicPlayback();
       await clearArcadeGamePresence();
@@ -34199,6 +34231,42 @@
 
     function initializeMusicPlayer() {
       document.getElementById('musicLoadBtn')?.addEventListener('click', loadMusicUrl);
+      document.getElementById('plannedApiMonthly')?.addEventListener('input', event => {
+        const input = event.currentTarget;
+        const monthly = Number(input.value);
+        document.getElementById('plannedApiAnnual').textContent = input.value && input.validity.valid && Number.isFinite(monthly)
+          ? `Hypothetical additional budget: $${(monthly * 12).toFixed(2)} USD / year. Not included in recorded upkeep.`
+          : 'No valid hypothetical budget entered.';
+      });
+      document.getElementById('soundcloudConnectBtn')?.addEventListener('click', () => currentUser ? beginAuthProvider('soundcloud', { link: true }) : openAccountSettings());
+      document.getElementById('soundcloudTracksBtn')?.addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const target = document.getElementById('soundcloudTracks');
+        if (!currentUser) { target.textContent = 'Sign in and connect SoundCloud in Settings.'; return; }
+        const session = getSessionToken();
+        button.disabled = true; target.textContent = 'Loading tracks…';
+        try {
+          const response = await fetch(`${API_BASE}/api/music/soundcloud/tracks`, { cache: 'no-store', credentials: 'include', headers: getSessionAuthHeaders() });
+          const data = await response.json();
+          if (session !== getSessionToken()) { target.textContent = ''; return; }
+          if (!response.ok) throw new Error(data.error || 'Could not load tracks.');
+          target.replaceChildren();
+          if (!data.tracks?.length) target.textContent = 'No eligible public tracks in your recent uploads.';
+          for (const track of data.tracks || []) {
+            const item = document.createElement('button'); item.type = 'button'; item.className = 'omerta-btn';
+            item.style.cssText = 'text-align:left;white-space:normal;overflow-wrap:anywhere;';
+            item.textContent = `${track.title} — ${track.artist}`;
+            item.addEventListener('click', () => {
+              document.getElementById('musicUrlInput').value = track.url;
+              document.getElementById('musicTitleInput').value = track.title;
+              document.getElementById('musicArtistInput').value = track.artist;
+              document.getElementById('musicLoadBtn').focus();
+            });
+            target.appendChild(item);
+          }
+        } catch (error) { target.textContent = session === getSessionToken() ? error.message : ''; }
+        finally { button.disabled = false; }
+      });
       document.getElementById('musicStopBtn')?.addEventListener('click', stopMusicPlayback);
       document.getElementById('radioSearchBtn')?.addEventListener('click', searchRadioStations);
       document.getElementById('radioSearchInput')?.addEventListener('keydown', event => {
@@ -44234,11 +44302,11 @@
     function navigationLinkStatus(link) {
       if (isFormerNavigationLink(link)) return 'former';
       const status = String(link?.dataset?.directoryStatus || link?.querySelector('.item-status')?.textContent || '').trim().toLowerCase();
-      return status === 'active' ? 'active' : 'disabled';
+      return status === 'banned' ? 'banned' : status === 'active' ? 'active' : 'disabled';
     }
 
     function navigationStatusRank(link) {
-      return ({ active: 0, disabled: 1, former: 2 })[navigationLinkStatus(link)] ?? 1;
+      return ({ active: 0, disabled: 1, former: 2, banned: 3 })[navigationLinkStatus(link)] ?? 1;
     }
 
     function compareNavigationRows(a, b) {
@@ -44258,17 +44326,18 @@
         const counts = rows.reduce((summary, row) => {
           summary[navigationLinkStatus(row)] += 1;
           return summary;
-        }, { active: 0, disabled: 0, former: 0 });
+        }, { active: 0, disabled: 0, former: 0, banned: 0 });
         const parts = [];
         if (counts.active) parts.push(`${counts.active} active`);
         if (counts.disabled) parts.push(`${counts.disabled} disabled`);
         if (counts.former) parts.push(`${counts.former} former`);
+        if (counts.banned) parts.push(`${counts.banned} banned`);
         counter.textContent = parts.join(' · ') || 'No links';
       });
     }
 
     const NAVIGATION_FILTER_STORAGE_KEY = 'omerta_navigation_status_filter';
-    const NAVIGATION_FILTER_STATUSES = new Set(['all', 'active', 'disabled', 'former']);
+    const NAVIGATION_FILTER_STATUSES = new Set(['all', 'active', 'disabled', 'former', 'banned']);
     let navigationStatusFilter = (() => {
       try {
         const saved = localStorage.getItem(NAVIGATION_FILTER_STORAGE_KEY) || 'all';

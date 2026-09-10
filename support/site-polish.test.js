@@ -5,6 +5,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+test('SoundCloud library strips private data and unsafe links', () => {
+  const { publicTrack } = require('./soundcloud-library');
+  const track = {sharing:'public',title:'Track',user:{username:'Artist'},permalink_url:'https://soundcloud.com/artist/track?secret_token=private',secret_token:'private'};
+  assert.deepEqual(publicTrack(track), {title:'Track',artist:'Artist',url:'https://soundcloud.com/artist/track'});
+  assert.equal(publicTrack({...track,sharing:'private'}), null);
+  assert.equal(publicTrack({...track,explicit:true}), null);
+  assert.equal(publicTrack({...track,permalink_url:'https://evil.example/track'}), null);
+});
+test('SoundCloud library sends OAuth auth and gives safe rate-limit errors', async () => {
+  const { loadTracks } = require('./soundcloud-library');
+  await assert.rejects(loadTracks('secret', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/me/tracks');
+    assert.equal(options.headers.Authorization, 'OAuth secret');
+    assert.equal(options.redirect, 'error');
+    return {ok:false,status:429};
+  }), error => error.status === 429 && !error.message.includes('secret'));
+});
 test('adult OAuth stays unavailable without both mode and verified configuration', () => {
   const enabled = helper('authProviderEnabled', {AUTH_PROVIDER_META:{chaster:{adult:true}},canViewAdultContent:()=>false,adultAuthConfig:{providers:{chaster:{enabled:true}}},authConfig:{providers:{roblox:{enabled:true}}}});
   assert.equal(enabled('chaster'), false);
