@@ -5,6 +5,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {
+  const calls=[], listeners=[];
+  const links=[{dataset:{homePanel:'typingPanel'}},{dataset:{homeTab:'inventory'}}].map(link=>({...link,addEventListener:(_event,handler)=>listeners.push(handler)}));
+  const setup=helper('setupOmertaHome',{document:{querySelectorAll:()=>links,getElementById:()=>null},blockArcadeNavigation:()=>false,switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)});
+  setup();
+  const event={button:0,preventDefault(){calls.push('prevented');}};
+  listeners[0](event);assert.deepEqual(calls,['prevented','games','typingPanel']);calls.length=0;
+  listeners[1]({...event,ctrlKey:true});assert.deepEqual(calls,[]);
+  listeners[1](event);assert.deepEqual(calls,['prevented','inventory']);
+  assert.match(html,/safeStartupStep\('home shortcuts', setupOmertaHome\)/);
+  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<div class="nav-discovery"'));
+  assert.doesNotMatch(home,/class="section(?:\s|")|item-status|data-nav-status/);
+  assert.match(home,/href="\/\?art" data-home-tab="furry"/);
+});
 test('SoundCloud library strips private data and unsafe links', () => {
   const { publicTrack } = require('./soundcloud-library');
   const track = {sharing:'public',title:'Track',user:{username:'Artist'},permalink_url:'https://soundcloud.com/artist/track?secret_token=private',secret_token:'private'};

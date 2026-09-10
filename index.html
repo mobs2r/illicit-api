@@ -17571,7 +17571,8 @@
     }
 
     @media (min-width: 821px) {
-      #navigationView .section:nth-child(-n + 2) > div:last-child {
+      #navigationView #navigationNetworkLinks,
+      #navigationView #navigationPartnerLinks {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
@@ -19057,6 +19058,43 @@
     #languageSelect { max-width: 108px; min-width: 0; height: 26px; border: 1px solid var(--border, #743126); border-radius: 7px; background: var(--panel-bg, #191311); color: inherit; font: inherit; font-size: 11px; }
     .hud-controls [hidden] { display: none !important; }
     .hud-controls { flex-wrap: wrap; }
+    /* Home dashboard stays in normal document flow; directory filters own only their rows. */
+    .omerta-home { --home-bg:#171412;--home-inset:#100e0d;--home-line:#3c322d;--home-text:#f4efea;--home-muted:#bdaeaa;--home-accent:#f08372; color:var(--home-text);margin:0 0 24px; }
+    .omerta-home-head { display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 15px;padding:6px 3px; }
+    .omerta-home h1 { color:var(--home-text);font-size:26px;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px; }
+    .omerta-home p { color:var(--home-muted);font-size:12px;margin:0; }
+    .omerta-home-head button { border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-accent);border-radius:7px;padding:9px 12px;font-size:11px; }
+    .omerta-home-grid { display:grid;grid-template-columns:minmax(0,1.8fr) minmax(235px,1fr);gap:14px; }
+    .omerta-home,.omerta-home * { box-sizing:border-box; }
+    .omerta-home-grid>div:first-child { display:flex;flex-direction:column; }
+    .omerta-home-games { flex:1; }
+    .omerta-home-games { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+    .omerta-home-card { display:block;min-width:0;border:1px solid var(--home-line);border-radius:9px;overflow:hidden;text-decoration:none!important;color:var(--home-text);background:var(--home-bg);transition:border-color .15s,background-color .15s; }
+    .omerta-home-card:hover { border-color:var(--home-accent);background:var(--home-inset); }
+    .omerta-home-visual { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:146px;background:radial-gradient(ellipse at 50% 80%,#8d35213a,transparent 80%),var(--home-inset);border-bottom:1px solid var(--home-line);overflow:hidden; }
+    .omerta-home-keys { display:flex;gap:6px; }
+    .omerta-home-keys i { display:grid;place-items:center;width:32px;height:31px;font:12px Consolas,monospace;font-style:normal;color:var(--home-muted);background:var(--home-bg);border:1px solid var(--home-line);border-bottom-width:3px;border-radius:5px; }
+    .omerta-home-keys i:nth-child(3) { color:var(--home-accent);border-color:#a34e3a; }
+    .omerta-home-table { display:block;position:relative;width:210px;height:100px;border:10px solid #47312a;border-radius:12px;transform:rotate(-7deg);background:#542b28;box-shadow:0 10px 20px #0004; }
+    .omerta-home-table::before { content:'';position:absolute;width:18px;height:18px;border-radius:50%;top:38px;left:40px;background:#f0e8da;box-shadow:79px -11px #dba84e,99px 3px #6398cf; }
+    .omerta-home-table::after { content:'';position:absolute;width:84px;height:4px;left:-26px;top:59px;background:#c39766;transform:rotate(-25deg);border-radius:3px; }
+    .omerta-home-card-copy { display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:12px; }
+    .omerta-home-card-copy strong { display:block;color:var(--home-text);font-size:16px; }
+    .omerta-home-card-copy small { display:block;color:var(--home-muted);font-size:11px;margin-top:4px; }
+    .omerta-home-card-copy>span:last-child { color:var(--home-accent);font-size:20px; }
+    .omerta-home-quick { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px; }
+    .omerta-home-quick a,.omerta-home-quick button { display:flex;align-items:center;justify-content:center;text-align:center;gap:7px;min-height:39px;border:1px solid var(--home-line);border-radius:6px;background:var(--home-bg);color:var(--home-text);text-decoration:none;font-size:11px;padding:8px; }
+    .omerta-home-side { display:flex;flex-direction:column;gap:12px;min-width:0; }
+    .omerta-home-panel { border:1px solid var(--home-line);border-radius:9px;background:var(--home-bg);overflow:hidden;flex:1; }
+    .omerta-home-panel h2 { font-size:12px;text-align:left;color:var(--home-text);margin:0;padding:12px 14px;border-bottom:1px solid var(--home-line); }
+    .omerta-home-links { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:7px; }
+    .omerta-home-links a { display:flex;align-items:center;gap:8px;min-height:35px;padding:8px;color:var(--home-muted);font-size:11px;text-decoration:none;border-radius:5px; }
+    .omerta-home-links a span { width:18px;text-align:center;color:var(--home-accent);font-size:15px; }
+    .omerta-home a:focus-visible,.omerta-home button:focus-visible { outline:2px solid var(--home-accent);outline-offset:3px; }
+    .omerta-home-links a:hover,.omerta-home-quick a:hover,.omerta-home-quick button:hover { background:var(--home-inset);color:var(--home-text); }
+    body.omerta-light-mode .omerta-home { --home-bg:#fffaf7;--home-inset:#f0e4df;--home-line:#d8c9c4;--home-text:#2e211e;--home-muted:#705953;--home-accent:#a63828; }
+    @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
+    @media(max-width:440px) { .omerta-home-head { align-items:flex-start; }.omerta-home h1 { font-size:22px; }.omerta-home-head p { font-size:10px; }.omerta-home-head button { font-size:10px;padding:8px; }.omerta-home-visual { height:114px; }.omerta-home-table { transform:rotate(-7deg) scale(.7);flex-shrink:0; }.omerta-home-keys { gap:4px; }.omerta-home-keys i { width:23px;height:25px;font-size:10px; }.omerta-home-card-copy { padding:12px 10px; }.omerta-home-card-copy strong { font-size:14px; }.omerta-home-card-copy small { font-size:9px; }.omerta-home-quick { gap:5px; }.omerta-home-quick a,.omerta-home-quick button { font-size:10px; } }
   </style>
 </head>
 
@@ -19120,6 +19158,22 @@
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
         <!-- Navigation View -->
         <div id="navigationView">
+          <section class="omerta-home" aria-labelledby="omertaHomeTitle">
+            <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
+            <div class="omerta-home-grid">
+              <div>
+                <div class="omerta-home-games">
+                  <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
+                  <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
+                </div>
+                <div class="omerta-home-quick"><a href="/?arcade=daily" data-home-panel="dailyPanel">Daily Board ↗</a><a href="/?arcade=library" data-home-panel="libraryPanel">Game Library ↗</a><button type="button" id="omertaHomeChat">Community Chat ↗</button></div>
+              </div>
+              <div class="omerta-home-side">
+                <section class="omerta-home-panel" aria-labelledby="omertaHomeCollection"><h2 id="omertaHomeCollection">Your Collection</h2><div class="omerta-home-links"><a href="/?loadout" data-home-tab="inventory"><span aria-hidden="true">▦</span>Inventory</a><a href="/?shop" data-home-tab="market"><span aria-hidden="true">▱</span>Shop</a><a href="/?market" data-home-tab="auction"><span aria-hidden="true">◇</span>Player Market</a><a href="/?wiki" data-home-tab="wiki"><span aria-hidden="true">▤</span>Item Wiki</a></div></section>
+                <section class="omerta-home-panel" aria-labelledby="omertaHomeCommunity"><h2 id="omertaHomeCommunity">Community</h2><div class="omerta-home-links"><a href="/?art" data-home-tab="furry"><span aria-hidden="true">✦</span>Art &amp; Artists</a><a href="/?stats" data-home-tab="profiles"><span aria-hidden="true">◉</span>Profiles</a><a href="/?music" data-home-tab="music"><span aria-hidden="true">♫</span>Music</a><a href="/?downloads" data-home-tab="downloads"><span aria-hidden="true">↓</span>Downloads</a></div></section>
+              </div>
+            </div>
+          </section>
           <div class="nav-discovery" role="search" aria-label="Filter navigation links">
             <label class="nav-search-field" for="navigationSearch">
               <span aria-hidden="true">&#8981;</span>
@@ -44428,6 +44482,30 @@
       if (options.focus !== false) document.getElementById('navigationSearch')?.focus({ preventScroll: true });
     }
 
+    function setupOmertaHome() {
+      document.querySelectorAll('.omerta-home a[data-home-tab], .omerta-home a[data-home-panel]').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const panel = link.dataset.homePanel;
+          if (panel) {
+            if (blockArcadeNavigation(panel)) return;
+            switchTab('games');
+            activateArcadePanel(panel);
+          } else switchTab(link.dataset.homeTab);
+        });
+      });
+      document.getElementById('omertaBrowseDirectory')?.addEventListener('click', () => {
+        const search = document.getElementById('navigationSearch');
+        search?.scrollIntoView({ block:'center' }); search?.focus({ preventScroll:true });
+      });
+      document.getElementById('omertaHomeChat')?.addEventListener('click', () => {
+        if (document.getElementById('chatWrapper')?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
+        document.querySelector('[data-chat-channel="general"]')?.click();
+        setTimeout(() => document.getElementById('communityChatInput')?.focus(), 80);
+      });
+    }
+
     function setupNavigationFilters() {
       const input = document.getElementById('navigationSearch');
       input?.addEventListener('input', applyNavigationFilters);
@@ -45042,6 +45120,7 @@
       safeStartupStep('navigation categories', setupNavigationCategories);
       safeStartupStep('navigation sort', sortNavigationLinks);
       safeStartupStep('navigation filters', setupNavigationFilters);
+      safeStartupStep('home shortcuts', setupOmertaHome);
       safeStartupStep('quick find', setupCommandPalette);
       safeStartupStep('guide assistant', initOmertaAssistant);
       safeStartupStep('browser title scroller', updateBrowserTitleScroller);
