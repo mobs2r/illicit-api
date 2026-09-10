@@ -1,0 +1,8 @@
+{
+  "name": "atlantis-chat", "version": "0.1.0", "private": true,
+  "description": "Independent Atlantis application; no Omerta runtime imports",
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@11.19.0",
+  "dependencies": { "express": "4.22.2", "express-rate-limit": "7.5.1", "express-session": "1.19.0", "connect-pg-simple": "9.0.1", "passport": "0.7.0", "passport-steam": "1.0.18", "passport-google-oauth20": "2.0.0", "passport-discord": "0.1.4", "pg": "8.23.0" }
+}
