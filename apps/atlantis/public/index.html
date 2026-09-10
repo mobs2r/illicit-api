@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#070e19">
+  <title>Atlantis Chat</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./catalog.js" defer></script>
+  <script src="./item-art.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to Content</a>
+  <div class="shell">
+    <header class="titlebar">
+      <a class="brand" href="./index.html" aria-label="Atlantis Home"><span class="trident" aria-hidden="true">🔱︎</span> Atlantis <span class="brand-chat">Chat</span></a>
+      <span class="window-path">/ <span id="viewTitle">Overview</span></span>
+      <div class="window-controls">
+        <button id="theme" class="icon-button" aria-label="Switch to Light Mode" title="Switch to Light Mode">☀</button>
+        <button id="maximize" class="icon-button" aria-label="Expand Window" aria-pressed="false" title="Expand Window">⛶</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <nav aria-label="Main Navigation">
+        <button data-view="home" aria-current="page"><span aria-hidden="true">⌂</span> Overview</button>
+        <button data-view="typing"><span aria-hidden="true">⌨</span> Typing</button>
+        <button data-view="pool"><span class="nav-ball" aria-hidden="true">8</span> Pool</button>
+        <button data-view="library"><span aria-hidden="true">▤</span> Library</button>
+        <button data-view="collection"><span aria-hidden="true">▦</span> Collection</button>
+        <button data-view="costs"><span aria-hidden="true">◈</span> Upkeep</button>
+      </nav>
+      <div class="session-chip"><span class="status-dot" aria-hidden="true"></span><span id="sessionLabel">Not Signed In</span></div>
+    </div>
+    <main id="main" tabindex="-1">
+      <div id="embedNotice" class="embed-notice" hidden><span>Guest View · Accounts Open in a Separate Tab</span></div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <section id="home" class="view">
+        <div class="page-heading"><div><span class="eyebrow">ATLANTIS NETWORK</span><h1>Overview</h1></div><span class="section-caption">Games &amp; Collections</span></div>
+        <div class="dashboard">
+          <div class="dashboard-main">
+            <section class="welcome-panel" aria-labelledby="welcomeTitle">
+              <div class="welcome-copy"><span class="eyebrow">WELCOME BACK TO THE HARBOR</span><h2 id="welcomeTitle">Atlantis Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><button class="text-action" data-view="collection">Explore the Collection <span aria-hidden="true">↗</span></button></div>
+              <div class="harbor-art" aria-hidden="true"><div class="sonar-ring ring-one"></div><div class="sonar-ring ring-two"></div><div class="sonar-ring ring-three"></div><div class="harbor-mark trident">🔱︎</div><span class="coordinate top">A T L A N T I S</span><span class="coordinate bottom">BELOW THE SURFACE</span><span class="art-cross cross-one">+</span><span class="art-cross cross-two">+</span></div>
+            </section>
+            <div class="section-heading"><h2>Play</h2><span>Two Practice Games</span></div>
+            <div class="game-grid">
+              <button class="game-card" data-view="typing">
+                <span class="game-art typing-art" aria-hidden="true"><span class="typing-line">a s d f <span>│</span></span><span class="key-row"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="key-row"><i>A</i><i>S</i><i>D</i><i>F</i></span></span>
+                <span class="game-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span class="launch-arrow" aria-hidden="true">↗</span></span>
+                <span class="game-meta"><span><span class="mini-dot"></span> Solo Practice</span><span>Keyboard</span></span>
+              </button>
+              <button class="game-card" data-view="pool">
+                <span class="game-art pool-art" aria-hidden="true"><span class="mini-table"><span class="pocket p1"></span><span class="pocket p2"></span><span class="pocket p3"></span><span class="pocket p4"></span><span class="mini-cue"></span><span class="mini-ball cue-ball"></span><span class="mini-ball blue-ball">2</span><span class="mini-ball gold-ball">1</span></span></span>
+                <span class="game-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span class="launch-arrow" aria-hidden="true">↗</span></span>
+                <span class="game-meta"><span><span class="mini-dot"></span> Solo Practice</span><span>Pointer or Keyboard</span></span>
+              </button>
+            </div>
+            <button class="library-shortcut" data-view="library"><span class="library-icon" aria-hidden="true">▤</span><span><strong>Library</strong><small>Daily Rewards, Collections &amp; Getting Started</small></span><span class="launch-arrow" aria-hidden="true">↗</span></button>
+          </div>
+          <aside class="dashboard-side" aria-label="Account and Daily Rewards">
+            <section class="panel daily-panel"><div class="panel-heading"><h2>Daily Coins</h2><span class="tiny-label">DAILY REWARD</span></div><div class="panel-body"><div class="coin-amount"><span class="coin-symbol" aria-hidden="true">C</span><strong id="dailyAmount">100</strong><span>Coins</span></div><p class="daily-copy">A fixed reward to claim each day.</p><div class="streak-stats"><div><span>Current Streak</span><strong id="streakCount">—</strong></div><div><span>Streak Bonus</span><strong id="streakBonus">—</strong></div></div><p id="dailyStatus" class="muted compact">Sign in to start your streak.</p><button id="claim" class="primary full-width" disabled>Claim Daily Coins</button><div class="daily-reset"><span>Next Reset</span><span id="nextReset">Midnight UTC</span></div></div></section>
+            <section class="panel account-panel"><div class="panel-heading"><h2>Your Account</h2><span id="profileBadge" class="account-icon" aria-label="Equipped Profile Badge"></span></div><div class="panel-body"><p id="account" class="compact">Loading account services…</p><div id="providers" class="providers"></div><button id="logout" class="full-width" hidden>Sign Out</button><p class="account-note">Your Atlantis balance and collection stay here.</p></div></section>
+            <div class="system-note"><span class="trident" aria-hidden="true">🔱︎</span><p>One Account.<br><strong>Your Own Collection.</strong></p></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="typing" class="view" hidden>
+        <div class="page-heading"><div><span class="eyebrow">SOLO PRACTICE</span><h1>Typing</h1></div><span class="section-caption">Accuracy First. Speed Follows.</span></div>
+        <article class="panel practice-panel"><div class="panel-heading"><h2>Typing Test</h2><span class="tiny-label">PRACTICE · NO COIN REWARDS</span></div><div class="panel-body"><p id="passage" class="passage"></p><label for="typingInput">Type the Passage</label><textarea id="typingInput" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Start typing here…"></textarea><div class="practice-toolbar"><output id="typingResult" aria-live="polite">Your timer starts with the first character.</output><button id="typingReset">New Round ↻</button></div></div></article>
+        <p class="practice-note">Complete the passage to see your words per minute. You can correct mistakes as you type.</p>
+      </section>
+
+      <section id="pool" class="view" hidden>
+        <div class="page-heading"><div><span class="eyebrow">SOLO PRACTICE</span><h1>Pool</h1></div><span class="section-caption">Six Balls. One Table.</span></div>
+        <article class="panel pool-panel"><div class="panel-heading"><h2>Practice Table</h2><output id="poolScore" aria-live="polite">0 / 6 potted</output></div><div class="table-wrap"><canvas id="table" width="900" height="450" aria-label="Pool practice table. Use the aim and power controls below."></canvas></div><div class="pool-controls"><label for="aim">Aim<input id="aim" type="range" min="0" max="359" value="0"></label><label for="power">Power<input id="power" type="range" min="2" max="18" value="9"></label><button id="shoot" class="primary">Shoot ↗</button><button id="rack">New Rack ↻</button></div></article>
+        <p class="practice-note">Select a point on the table to aim, or use the aim slider with your arrow keys. Practice results do not award coins.</p>
+      </section>
+
+      <section id="library" class="view" hidden>
+        <div class="page-heading"><div><span class="eyebrow">REFERENCE</span><h1>Library</h1></div><span class="section-caption">The Essentials</span></div>
+        <div class="library-grid"><article class="panel"><div class="panel-heading"><span class="article-number">01</span><h2>Daily Rewards</h2></div><div class="panel-body"><p>Claim 100 base coins once per UTC day. Each consecutive day adds 1% to the daily reward, up to a 30% bonus.</p><p>Missing a day resets the streak. Your existing balance and collection are never removed.</p><button data-view="home" class="text-action">View Daily Coins →</button></div></article><article class="panel"><div class="panel-heading"><span class="article-number">02</span><h2>Your Collection</h2></div><div class="panel-body"><p>Browse items at fixed prices. Each item can be collected once, and every purchase is recorded against your Atlantis account.</p><p>Coins and items cannot move between Atlantis and other sites. Equip collected balls, cues, felts, and trails at the practice table. Your selected profile badge appears beside Your Account.</p><button data-view="collection" class="text-action">Browse Items →</button></div></article><article class="panel"><div class="panel-heading"><span class="article-number">03</span><h2>Account Safety</h2></div><div class="panel-body"><p>Keep passwords, recovery codes and personal information private. Atlantis never needs your provider’s password.</p><p>Use the same sign-in provider when you return. Linking multiple providers to one account is not available yet.</p></div></article></div>
+      </section>
+
+      <section id="collection" class="view" hidden>
+        <div class="page-heading"><div><span class="eyebrow">ITEM CATALOG</span><h1>Collection</h1></div><span class="section-caption" id="balance">Sign in to collect items.</span></div>
+        <div id="loadout" class="loadout" aria-label="Current Equipment"></div>
+        <div class="catalog-toolbar"><label class="search-field" for="itemSearch"><span aria-hidden="true">⌕</span><input id="itemSearch" aria-label="Search the Collection" type="search" placeholder="Search the Collection" autocomplete="off"></label><label class="type-filter" for="itemType"><span>Type</span><select id="itemType"><option value="all">All Items</option><option value="ball">Balls</option><option value="cue_ball">Cue Balls</option><option value="cue">Pool Cues</option><option value="felt">Table Felts</option><option value="trail">Trails</option><option value="badge">Profile Badges</option></select></label><label class="type-filter" for="itemOwned"><span>Show</span><select id="itemOwned"><option value="all">All Items</option><option value="owned">Collected</option></select></label><label class="type-filter" for="itemSort"><span>Sort</span><select id="itemSort"><option value="catalog">Catalog</option><option value="name">Name</option><option value="low">Lowest Price</option><option value="high">Highest Price</option></select></label><span id="itemCount" class="catalog-count"></span></div>
+        <div id="items" class="items"></div>
+        <p class="practice-note">80 shared arcade items, plus Atlantis originals and profile badges. Fixed prices, one of each per account. Equipment changes appearance only.</p>
+      </section>
+
+      <section id="costs" class="view" hidden>
+        <div class="page-heading"><div><span class="eyebrow">OPERATING COSTS</span><h1>Upkeep</h1></div><span class="section-caption">Atlantis Only</span></div>
+        <article class="panel"><div class="panel-heading"><h2>Service Breakdown</h2><span class="tiny-label">INDEPENDENT BUDGET</span></div><div class="panel-body"><p class="compact">Atlantis is accounted for separately. No hosting or subscription costs from other projects are included.</p><dl class="cost-list"><div><dt><span class="cost-icon">↗</span> Hosting <small>Dedicated Railway Service</small></dt><dd>Cost Unconfirmed</dd></div><div><dt><span class="cost-icon">▥</span> Database <small>Dedicated Supabase Project</small></dt><dd>Cost Unconfirmed</dd></div><div><dt><span class="cost-icon">◎</span> Domain <small>Neocities Entry Page</small></dt><dd>Cost Unconfirmed</dd></div><div><dt><span class="cost-icon">⌘</span> Development Tools <small>Separate Subscription Allocation</small></dt><dd>Not Confirmed</dd></div></dl><p class="practice-note">No verified charges have been entered. Unconfirmed costs are not counted as free.</p></div></article>
+      </section>
+    </main>
+    <footer class="statusbar"><span><span class="trident" aria-hidden="true">🔱︎</span> ATLANTIS</span><span class="statusbar-note">Independent Economy</span><span id="serviceStatus">Connecting to Account Services…</span></footer>
+  </div>
+</body>
+</html>
