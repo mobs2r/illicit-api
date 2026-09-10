@@ -5,7 +5,7 @@ Private, independent application in the same repository as Omerta. This is an in
 ## Implemented
 
 - Standalone server, dependency lock, explicit asset allowlist and dedicated environment variables.
-- Deep-blue dark theme and yellow-accented light theme with trident branding.
+- Compact window-style frontend, deep-blue dark theme and yellow-accented light theme with trident branding. Relative asset paths support opening `public/index.html` directly: practice games and the real shared catalog work locally, while sign-in and currency actions remain unavailable without the server.
 - Steam, Google, Discord and Twitch authentication paths. Incomplete providers are not offered. Real provider round trips still require Atlantis credentials and a running dedicated database.
 - Independent accounts, balance, fixed-price collection and transaction ledger.
 - Fixed daily claim: 100 base coins, one claim per UTC day. Proposed streak rule: +1% for each consecutive day after the first, capped at +30%. Missing a day resets the streak, not the balance. The cap is an initial economic setting, not an approved permanent rule.
@@ -37,7 +37,7 @@ Register each provider's exact Atlantis callback, using `/auth/steam/callback`, 
 
 ## Content and source boundary
 
-There are no imports from the Omerta server or frontend, no adult integrations, no wagering endpoints, no shared rewards, and no runtime documentation ingestion. Only the three explicit public files are served. Do not broaden static serving to the repository root.
+There are no imports from the Omerta server or frontend, no adult integrations, no wagering endpoints, no shared rewards, and no runtime documentation ingestion. Only the four explicit public files are served. The server and browser share one immutable catalog; prices are still enforced on the server. Do not broaden static serving to the repository root.
 
 Keep this repository private. A future open-source release should be a reviewed export of Atlantis-only files with a deliberate license and dependency/asset review, **not** a public fork carrying Omerta's history. Private infrastructure credentials and continuation SQL must remain excluded.
 

@@ -16,6 +16,8 @@ test('private HTTP boundary, CSRF, route allowlist and safe errors', async t => 
   assert.equal((await get('/',{authorization:'Basic '+Buffer.from('private-test').toString('base64')})).status,401);
   assert.equal((await get('/health')).status,200);
   const home = await get('/',{authorization}); assert.equal(home.status,200);
+  assert.equal((await get('/index.html',{authorization})).status,200);
+  assert.equal((await get('/catalog.js',{authorization})).status,200);
   assert.ok(home.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
   for (const path of ['/READEM.md','/server.js','/.env','/auth/kick','/auth/chaster','/api/roulette','/api/crash']) assert.equal((await get(path,{authorization})).status,404,path);
   const response = await get('/api/session',{authorization}); const body = await response.json();

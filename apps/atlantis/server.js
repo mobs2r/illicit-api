@@ -105,7 +105,7 @@ function createApp({ store, sessionStore, env }) {
   app.post('/api/daily', requireUser, route(async (req, res) => res.json(await store.claim(req.user))));
   app.post('/api/shop', requireUser, route(async (req, res) => res.json(await store.purchase(req.user, req.body.itemId))));
   app.post('/api/logout', (req, res, next) => req.session.destroy(error => { if (error) return next(error); res.clearCookie('atlantis.sid', { httpOnly: true, sameSite: 'lax', secure }); res.json({ ok: true }); }));
-  for (const file of ['index.html', 'app.js', 'style.css']) app.get(file === 'index.html' ? '/' : `/${file}`, (_req, res) => res.sendFile(path.join(__dirname, 'public', file)));
+  for (const file of ['index.html', 'app.js', 'catalog.js', 'style.css']) app.get(file === 'index.html' ? ['/', '/index.html'] : `/${file}`, (_req, res) => res.sendFile(path.join(__dirname, 'public', file)));
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((error, _req, res, _next) => { const status = [400,401,403,404,409,429].includes(error.status) ? error.status : 503; res.status(status).json({ error: status === 503 ? 'Service unavailable. Please try again later.' : error.message }); });
   return app;

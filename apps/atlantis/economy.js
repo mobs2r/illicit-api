@@ -1,11 +1,5 @@
 'use strict';
-const CATALOG = Object.freeze([
-  { id: 'pearl', name: 'Pearl', slot: 'ball', price: 150, icon: '◉', color: '#e8e9df' },
-  { id: 'tidal', name: 'Tidal Blue', slot: 'ball', price: 200, icon: '◉', color: '#3fafff' },
-  { id: 'sunbeam', name: 'Sunbeam', slot: 'ball', price: 250, icon: '◉', color: '#ffcc4d' },
-  { id: 'navigator', name: 'Navigator', slot: 'badge', price: 350, icon: '✦', color: '#67d8ef' },
-  { id: 'trident', name: 'Trident', slot: 'badge', price: 500, icon: '🔱', color: '#ffcc4d' }
-].map(Object.freeze));
+const CATALOG = require('./public/catalog');
 function dailyQuote(lastDay, previousStreak, now = new Date()) {
   if (!Number.isFinite(now.getTime())) throw new Error('Invalid clock');
   const day = now.toISOString().slice(0, 10);
