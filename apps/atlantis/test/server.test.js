@@ -46,3 +46,16 @@ test('configured providers do not expose credentials; missing callback state fai
     assert.equal(callback.status,302);assert.equal(callback.headers.get('location'),'/?signIn=failed');
   }
 });
+
+test('public iframe boundary is cookie-free for guests and blocks framed OAuth',async t=>{
+  const app=createApp({store:{ready:async()=>{}},sessionStore:new session.MemoryStore(),env:{...env,ATLANTIS_PRIVATE_PASSWORD:'',ATLANTIS_PUBLIC_RELEASE:'true',ATLANTIS_EMBED_ALLOWED_ORIGINS:'https://mobs2r.neocities.org'}});
+  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const base=`http://127.0.0.1:${server.address().port}`;
+  const config=await fetch(base+'/api/config');assert.equal(config.status,200);assert.equal(config.headers.get('set-cookie'),null);
+  assert.deepEqual(await config.json(),{product:'atlantis',origin:'http://localhost',embedOrigins:['https://mobs2r.neocities.org']});
+  const page=await fetch(base+'/');assert.match(page.headers.get('content-security-policy'),/frame-ancestors https:\/\/mobs2r\.neocities\.org;/);
+  assert.equal((await fetch(base+'/auth/steam',{headers:{'Sec-Fetch-Dest':'iframe'}})).status,409);
+  for(const path of ['/api/shop','/api/equip','/api/daily']) assert.equal((await fetch(base+path,{method:'POST'})).status,403);
+  assert.equal((await fetch(base+'/item-art.js')).status,200);
+});

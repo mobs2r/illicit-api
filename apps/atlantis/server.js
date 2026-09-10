@@ -6,20 +6,23 @@ const { randomBytes, timingSafeEqual } = require('node:crypto');
 const path = require('node:path');
 const { CATALOG } = require('./economy');
 const { rateLimit } = require('express-rate-limit');
+const { exactOrigin, embedOrigins, releaseMode } = require('./config');
 function equal(a, b) { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && x.length > 0 && timingSafeEqual(x, y); }
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 function createApp({ store, sessionStore, env }) {
   const app = express(); const passport = new Passport();
-  const origin = new URL(env.ATLANTIS_ORIGIN).origin;
+  releaseMode(env);
+  const origin = exactOrigin(env.ATLANTIS_ORIGIN, env.NODE_ENV !== 'production');
+  const parents = embedOrigins(env.ATLANTIS_EMBED_ALLOWED_ORIGINS);
   const secure = origin.startsWith('https:');
   app.disable('x-powered-by'); app.set('trust proxy', 1);
   app.use((req, res, next) => {
-    res.set({ 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
+    res.set({ 'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors ${parents.length ? parents.join(' ') : "'none'"}; base-uri 'none'; form-action 'self'`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
     if (secure) res.set('Strict-Transport-Security', 'max-age=31536000');
     next();
   });
   app.get('/health', route(async (_req, res) => { await store.ready(); res.json({ status: 'ok', product: 'atlantis' }); }));
-  // This private, single-replica deployment limits requests before password checks.
+  // Single-replica request limits apply before password checks.
   app.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false }));
   if (env.ATLANTIS_PRIVATE_PASSWORD) app.use((req, res, next) => {
     const encoded = String(req.headers.authorization || '');
@@ -27,12 +30,15 @@ function createApp({ store, sessionStore, env }) {
     if (pair.indexOf(':') < 1 || !equal(pair.slice(pair.indexOf(':') + 1), env.ATLANTIS_PRIVATE_PASSWORD)) return res.set('WWW-Authenticate', 'Basic realm="Atlantis"').status(401).send('Private deployment');
     next();
   });
+  // Cookie-free configuration for the guest embed. Never exposes account data.
+  app.get('/api/config', (_req,res) => res.json({ product:'atlantis', origin, embedOrigins:parents }));
   app.use(express.json({ limit: '8kb' }));
   app.use(session({ name: 'atlantis.sid', secret: env.ATLANTIS_SESSION_SECRET, store: sessionStore, resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'lax', secure, maxAge: 7 * 86400000 } }));
   passport.serializeUser((id, done) => done(null, id));
   passport.deserializeUser((id, done) => done(null, id));
   app.use(passport.initialize()); app.use(passport.session());
   const configured = [];
+  app.use('/auth', (req,res,next) => req.get('sec-fetch-dest') === 'iframe' ? res.status(409).send('Open Atlantis in its own tab to sign in.') : next());
   app.use('/auth', rateLimit({ windowMs: 600000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false }));
   const doneProfile = provider => async (_access, _refresh, profile, done) => {
     try { done(null, await store.signIn(provider, profile.id, profile.displayName || profile.username)); } catch (error) { done(error); }
@@ -104,17 +110,21 @@ function createApp({ store, sessionStore, env }) {
   }));
   app.post('/api/daily', requireUser, route(async (req, res) => res.json(await store.claim(req.user))));
   app.post('/api/shop', requireUser, route(async (req, res) => res.json(await store.purchase(req.user, req.body.itemId))));
+  app.post('/api/equip', requireUser, route(async (req, res) => res.json(await store.equip(req.user, req.body.itemId, req.body.enabled))));
   app.post('/api/logout', (req, res, next) => req.session.destroy(error => { if (error) return next(error); res.clearCookie('atlantis.sid', { httpOnly: true, sameSite: 'lax', secure }); res.json({ ok: true }); }));
-  for (const file of ['index.html', 'app.js', 'catalog.js', 'style.css']) app.get(file === 'index.html' ? ['/', '/index.html'] : `/${file}`, (_req, res) => res.sendFile(path.join(__dirname, 'public', file)));
+  for (const file of ['index.html', 'app.js', 'catalog.js', 'item-art.js', 'style.css']) app.get(file === 'index.html' ? ['/', '/index.html'] : `/${file}`, (_req, res) => res.sendFile(path.join(__dirname, 'public', file)));
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((error, _req, res, _next) => { const status = [400,401,403,404,409,429].includes(error.status) ? error.status : 503; res.status(status).json({ error: status === 503 ? 'Service unavailable. Please try again later.' : error.message }); });
   return app;
 }
 async function start(env = process.env) {
-  for (const name of ['ATLANTIS_DATABASE_URL','ATLANTIS_ORIGIN','ATLANTIS_SESSION_SECRET','ATLANTIS_PRIVATE_PASSWORD']) if (!env[name]) throw new Error(`${name} is required`);
+  for (const name of ['ATLANTIS_DATABASE_URL','ATLANTIS_ORIGIN','ATLANTIS_SESSION_SECRET']) if (!env[name]) throw new Error(`${name} is required`);
+  releaseMode(env);
   if (env.ATLANTIS_SESSION_SECRET.length < 32) throw new Error('Use a separate random session secret of at least 32 characters');
   const origin = new URL(env.ATLANTIS_ORIGIN);
   if (env.NODE_ENV === 'production' && origin.protocol !== 'https:') throw new Error('Production requires HTTPS');
+  exactOrigin(env.ATLANTIS_ORIGIN, env.NODE_ENV !== 'production');
+  embedOrigins(env.ATLANTIS_EMBED_ALLOWED_ORIGINS);
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: env.ATLANTIS_DATABASE_URL, max: 5, connectionTimeoutMillis: 10000, statement_timeout: 15000 });
   const { Store } = require('./store'); const store = new Store(pool);

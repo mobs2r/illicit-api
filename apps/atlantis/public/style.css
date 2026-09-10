@@ -135,3 +135,24 @@ p { color:var(--muted); }
   nav button { min-width:0; flex-direction:column; justify-content:center; gap:4px; font-size:9px; padding:7px 0; }
 }
 @media(prefers-reduced-motion:reduce) { *{transition:none!important} }
+.item-visual img { width:68px; height:68px; object-fit:contain; filter:drop-shadow(0 6px 8px #0004); }
+.item h2 { min-height:2.8em; line-height:1.4; overflow-wrap:anywhere; }
+.item[data-owned="true"] { border-color:var(--line-bright); }
+.item[data-equipped="true"] { box-shadow:inset 0 3px var(--accent); }
+.item[data-equipped="true"] .item-meta::after { content:' · Equipped'; color:var(--accent); }
+.catalog-toolbar { flex-wrap:wrap; }
+.catalog-toolbar label { min-width:0; }
+.catalog-toolbar select { max-width:100%; }
+.loadout { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin-bottom:16px; }
+.loadout-slot { display:grid; grid-template-columns:32px minmax(0,1fr); align-content:center; column-gap:8px; min-height:64px; padding:9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); }
+.loadout-slot img { width:32px;height:32px;grid-row:1/3; }
+.loadout-slot span,.loadout-slot strong { grid-column:2;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.loadout-slot span { color:var(--muted); }
+.loadout-slot:not(:has(img)) { grid-template-columns:minmax(0,1fr); }
+.loadout-slot:not(:has(img)) span,.loadout-slot:not(:has(img)) strong { grid-column:1; }
+#profileBadge img { display:block; width:28px; height:28px; }
+.embed-notice { display:flex; align-items:center; justify-content:space-between; gap:10px; max-width:1300px; margin:0 auto 16px; padding:9px 12px; border:1px solid var(--line); border-radius:6px; background:var(--panel); font-size:11px; color:var(--muted); }
+.embed-notice a { flex-shrink:0; }
+html[data-embedded="true"] .shell { width:100%;height:100svh;margin:0;border-radius:0;border:0; }
+@media(max-width:950px) { .loadout { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:480px) { .type-filter { flex:1 1 40%; }.catalog-count { width:100%; }.embed-notice { flex-wrap:wrap; } }

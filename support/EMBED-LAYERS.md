@@ -41,6 +41,8 @@ File: `mmm-page-embed.html`
 
 ## Neocities
 
+**Atlantis transition:** the operator selected replacing the Neocities main page with Atlantis. Publication is pending its isolated backend and sign-in checks. Use `apps/atlantis/support/render-neocities.js` and the Atlantis release checklist for that replacement, not the Omerta relay below. The existing page must be backed up first. The mmm.page and illicit.page deployments remain Omerta.
+
 File: `neocities-embed.html`
 
 1. Create or open the Neocities site dashboard.

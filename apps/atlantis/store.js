@@ -8,6 +8,7 @@ class Store {
     if (result.rows[0]?.product !== 'atlantis') throw new Error('Atlantis database identity check failed');
     const forbidden = await this.pool.query("SELECT to_regclass('public.players') AS legacy");
     if (forbidden.rows[0]?.legacy) throw new Error('Atlantis cannot run against the Omerta database');
+    await this.pool.query('SELECT slot FROM atlantis_equipment LIMIT 0');
   }
   async transaction(callback) {
     const client = await this.pool.connect();
@@ -37,7 +38,20 @@ class Store {
   async snapshot(id) {
     const account = await this.account(id);
     const inventory = await this.pool.query('SELECT item_id FROM atlantis_inventory WHERE account_id=$1 ORDER BY acquired_at', [id]);
-    return { ...account, daily: dailyQuote(account.last_claim_day, account.streak), inventory: inventory.rows.map(row => row.item_id) };
+    const equipment = await this.pool.query('SELECT slot,item_id FROM atlantis_equipment WHERE account_id=$1', [id]);
+    return { ...account, daily: dailyQuote(account.last_claim_day, account.streak), inventory: inventory.rows.map(row => row.item_id), equipment: Object.fromEntries(equipment.rows.map(row => [row.slot,row.item_id])) };
+  }
+  async equip(id, itemId, enabled = true) {
+    const item = CATALOG.find(row => row.id === itemId);
+    if (!item || typeof enabled !== 'boolean') throw Object.assign(new Error('Invalid equipment selection.'), { status: 400 });
+    return this.transaction(async client => {
+      await this.account(id, client, true);
+      const owned = await client.query('SELECT 1 FROM atlantis_inventory WHERE account_id=$1 AND item_id=$2', [id,item.id]);
+      if (!owned.rows.length) throw Object.assign(new Error('Collect this item before equipping it.'), { status: 403 });
+      if (enabled) await client.query('INSERT INTO atlantis_equipment (account_id,slot,item_id) VALUES ($1,$2,$3) ON CONFLICT (account_id,slot) DO UPDATE SET item_id=EXCLUDED.item_id', [id,item.slot,item.id]);
+      else await client.query('DELETE FROM atlantis_equipment WHERE account_id=$1 AND slot=$2 AND item_id=$3', [id,item.slot,item.id]);
+      return { itemId:item.id, slot:item.slot, enabled };
+    });
   }
   async claim(id) {
     return this.transaction(async client => {

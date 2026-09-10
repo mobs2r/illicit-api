@@ -1,21 +1,30 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const localFile = location.protocol === 'file:';
+const embedded = !localFile && window.self !== window.top;
 const localCatalog = window.ATLANTIS_CATALOG || [];
 let session = { account: null, providers: [], catalog: localCatalog };
 let serviceState = localFile ? 'local' : 'connecting';
 const pending = new Set();
 function optionalText(id, value) { if ($(id)) $(id).textContent = value; }
 function notice(text) { $('notice').textContent = text; }
+const slotNames = { ball:'Arcade Ball', cue_ball:'Cue Ball', cue:'Pool Cue', felt:'Table Felt', trail:'Trail', badge:'Profile Badge' };
+function artImage(item) {
+  const img = document.createElement('img'); img.src = window.ATLANTIS_ITEM_ART(item); img.alt = ''; img.width = 64; img.height = 64; img.decoding = 'async'; return img;
+}
+function equipped(slot) { return localCatalog.find(item => item.id === session.account?.equipment?.[slot]); }
+function directLink(hash = location.hash) {
+  const link = document.createElement('a'); link.href = `${location.origin}/${hash}`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Open Atlantis ↗'; return link;
+}
 async function request(url, body) {
-  if (localFile) throw new Error('Accounts and purchases require the Atlantis server.');
+  if (localFile || embedded) throw new Error('Open Atlantis in its own tab to use your account.');
   const response = await fetch(url, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Atlantis-CSRF': session?.csrf || '' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Request failed.');
   return data;
 }
 async function refresh() {
-  if (localFile) { renderSession(); return; }
+  if (localFile || embedded) { renderSession(); return; }
   session = await request('/api/session');
   serviceState = 'online';
   renderSession();
@@ -40,6 +49,10 @@ function renderSession() {
   else if (serviceState === 'offline') $('account').textContent = 'Account service is unavailable. Practice games and catalog browsing remain available.';
   else if (!account && serviceState === 'connecting') $('account').textContent = 'Connecting to Atlantis…';
   else if (!account && !session.providers.length) $('account').textContent = 'Sign-in is not configured on this deployment.';
+  if (embedded) {
+    $('account').textContent = 'Play and browse here. Open Atlantis in its own tab for sign-in, daily coins, and your collection.';
+    $('providers').append(directLink('#home'));
+  }
   optionalText('serviceStatus', { local:'Local File', connecting:'Connecting', online:'Connected', offline:'Offline' }[serviceState]);
   if ($('serviceStatus')) { $('serviceStatus').dataset.state = serviceState; $('serviceStatus').title = $('account').textContent; }
   optionalText('sessionLabel', account ? account.display_name : localFile ? 'Local File' : serviceState === 'offline' ? 'Offline' : 'Guest');
@@ -54,6 +67,11 @@ function renderSession() {
   optionalText('streakBonus', bonus === null ? '—' : `+${bonus / 100}%`);
   $('balance').textContent = account ? `${account.coins.toLocaleString()} coins · ${account.inventory.length} items collected` : 'Sign in to collect items.';
   if (localFile) $('balance').textContent = 'Browse the Atlantis catalog. Your balance and collection load after server sign-in.';
+  if (embedded) { $('balance').replaceChildren(directLink('#collection')); optionalText('serviceStatus','Guest Embed'); }
+  const badge = equipped('badge');
+  $('profileBadge').replaceChildren();
+  if (badge) { $('profileBadge').append(artImage(badge)); $('profileBadge').title = badge.name; }
+  renderLoadout();
   updateReset();
   renderItems();
 }
@@ -62,29 +80,47 @@ function renderItems() {
   const query = ($('itemSearch')?.value || '').trim().normalize('NFC').toLocaleLowerCase();
   const slot = $('itemType')?.value || 'all';
   const catalog = session.catalog || localCatalog;
-  const items = catalog.filter(item => (slot === 'all' || item.slot === slot) && `${item.name} ${item.slot}`.normalize('NFC').toLocaleLowerCase().includes(query));
+  const ownership = $('itemOwned')?.value || 'all';
+  const items = catalog.filter(item => (slot === 'all' || item.slot === slot) && (ownership !== 'owned' || account?.inventory.includes(item.id)) && `${item.name} ${slotNames[item.slot]} ${item.rarity}`.normalize('NFC').toLocaleLowerCase().includes(query));
+  const sort = $('itemSort')?.value;
+  if (sort === 'low') items.sort((a,b) => a.price-b.price || a.name.localeCompare(b.name));
+  if (sort === 'high') items.sort((a,b) => b.price-a.price || a.name.localeCompare(b.name));
+  if (sort === 'name') items.sort((a,b) => a.name.localeCompare(b.name));
   optionalText('itemCount', `${items.length} of ${catalog.length} Items`);
   $('items').replaceChildren();
   for (const item of items) {
     const card = document.createElement('article'); card.className = 'item'; card.dataset.item = item.id; card.dataset.slot = item.slot;
     const visual = document.createElement('div'); visual.className = 'item-visual'; visual.setAttribute('aria-hidden','true');
-    const icon = document.createElement('span'); icon.className = 'icon'; icon.textContent = item.icon; icon.setAttribute('aria-hidden','true');
-    visual.append(icon);
-    const meta = document.createElement('span'); meta.className = 'item-meta'; meta.textContent = item.slot === 'ball' ? 'Pool Ball' : 'Profile Badge';
+    visual.append(artImage(item));
+    const meta = document.createElement('span'); meta.className = 'item-meta'; meta.textContent = `${slotNames[item.slot]} · ${item.rarity}`;
     const title = document.createElement('h2'); title.textContent = item.name;
     const price = document.createElement('p'); price.className = 'item-price'; price.textContent = `${item.price.toLocaleString()} Coins`;
     const buy = document.createElement('button'); const owned = account?.inventory.includes(item.id);
-    buy.type = 'button'; buy.textContent = owned ? 'Collected' : 'Collect'; buy.disabled = serviceState !== 'online' || !account || owned || account.coins < item.price || pending.has('/api/shop');
-    buy.title = owned ? 'Already in your collection' : !account ? 'Sign in to collect this item' : account.coins < item.price ? 'Not enough coins' : `Collect ${item.name}`;
-    buy.addEventListener('click', () => mutate(buy, '/api/shop', {itemId:item.id}, `${item.name} added to your collection.`));
+    const isEquipped = account?.equipment?.[item.slot] === item.id;
+    card.dataset.owned = String(Boolean(owned)); card.dataset.equipped = String(Boolean(isEquipped));
+    buy.type = 'button'; buy.textContent = isEquipped ? 'Unequip' : owned ? 'Equip' : 'Collect'; buy.disabled = serviceState !== 'online' || embedded || !account || (!owned && account.coins < item.price) || pending.has('/api/shop') || pending.has('/api/equip');
+    buy.title = isEquipped ? `Unequip ${item.name}` : owned ? `Equip ${item.name}` : !account ? 'Sign in to collect this item' : account.coins < item.price ? 'Not enough coins' : `Collect ${item.name}`;
+    buy.addEventListener('click', () => owned ? mutate(buy,'/api/equip',{itemId:item.id,enabled:!isEquipped},`${item.name} ${isEquipped ? 'unequipped' : 'equipped'}.`) : mutate(buy, '/api/shop', {itemId:item.id}, `${item.name} added to your collection.`));
     card.append(visual,meta,title,price,buy); $('items').append(card);
   }
   if (!items.length) {
     const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'No items match your search.'; $('items').append(empty);
   }
 }
+function renderLoadout() {
+  $('loadout').replaceChildren();
+  $('loadout').hidden = !session.account;
+  for (const [slot,label] of Object.entries(slotNames)) {
+    const item = equipped(slot), cell = document.createElement('div'); cell.className = 'loadout-slot';
+    const text = document.createElement('span'); text.textContent = label;
+    const name = document.createElement('strong'); name.textContent = item?.name || 'Default';
+    if (item) cell.append(artImage(item));
+    cell.append(text,name); $('loadout').append(cell);
+  }
+  draw();
+}
 async function mutate(button, url, body, success) {
-  if (localFile || pending.has(url)) return;
+  if (localFile || embedded || pending.has(url)) return;
   pending.add(url);
   button.disabled = true;
   button.setAttribute('aria-busy','true');
@@ -125,6 +161,8 @@ window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 showView(location.hash.slice(1));
 $('itemSearch')?.addEventListener('input', renderItems);
 $('itemType')?.addEventListener('change', renderItems);
+$('itemSort')?.addEventListener('change', renderItems);
+$('itemOwned')?.addEventListener('change', renderItems);
 function theme(value) {
   const current = value === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = current;
@@ -164,12 +202,19 @@ const pockets = [[22,22],[450,16],[878,22],[22,428],[450,434],[878,428]];
 function rack() { balls = [{x:220,y:225,vx:0,vy:0,c:'#f5f4e8',cue:true}]; for(let row=0;row<3;row++) for(let col=0;col<=row;col++) balls.push({x:580+row*24,y:225+(col-row/2)*28,vx:0,vy:0,c:['#ffd262','#62bbff','#efad87'][row]}); potted=0; moving=false; updateScore(); draw(); }
 function updateScore(){ $('poolScore').textContent=`${potted} / 6 potted${potted===6?' · Rack complete':''}`; }
 function draw() {
-  ctx.clearRect(0,0,900,450); ctx.fillStyle='#071725'; ctx.fillRect(0,0,900,450);ctx.fillStyle='#0c4461';ctx.fillRect(22,22,856,406);
+  ctx.clearRect(0,0,900,450); ctx.fillStyle='#071725'; ctx.fillRect(0,0,900,450);ctx.fillStyle=equipped('felt')?.color || '#0c4461';ctx.fillRect(22,22,856,406);
   for(const [x,y] of pockets){ctx.beginPath();ctx.arc(x,y,21,0,Math.PI*2);ctx.fillStyle='#020914';ctx.fill();}
-  for(const ball of balls){ctx.beginPath();ctx.arc(ball.x,ball.y,12,0,Math.PI*2);ctx.fillStyle=ball.c;ctx.fill();}
-  if(!moving){const cue=balls.find(b=>b.cue),a=Number($('aim').value)*Math.PI/180;ctx.beginPath();ctx.moveTo(cue.x,cue.y);ctx.lineTo(cue.x+Math.cos(a)*80,cue.y+Math.sin(a)*80);ctx.strokeStyle='#fff9';ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]);}
+  const trail=equipped('trail');
+  for(const ball of balls){
+    if(trail && ball.history?.length){ctx.lineWidth=4;for(let i=1;i<ball.history.length;i++){ctx.beginPath();ctx.moveTo(...ball.history[i-1]);ctx.lineTo(...ball.history[i]);ctx.strokeStyle=(trail.palette||[trail.color])[i%(trail.palette?.length||1)];ctx.globalAlpha=i/ball.history.length*.6;ctx.stroke();}ctx.globalAlpha=1;ctx.lineWidth=1;}
+    const item=equipped(ball.cue?'cue_ball':'ball');ctx.beginPath();ctx.arc(ball.x,ball.y,12,0,Math.PI*2);ctx.fillStyle=item?.color||ball.c;ctx.fill();
+    ctx.beginPath();ctx.arc(ball.x-4,ball.y-4,3,0,Math.PI*2);ctx.fillStyle='#ffffff55';ctx.fill();
+    if(item?.symbol){ctx.fillStyle=item.pool?'#fff':'#edc477';if(item.pool){ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#142334';}ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.fillText(item.symbol,ball.x,ball.y+4);}
+  }
+  if(!moving){const cue=balls.find(b=>b.cue),a=Number($('aim').value)*Math.PI/180;ctx.beginPath();ctx.moveTo(cue.x,cue.y);ctx.lineTo(cue.x+Math.cos(a)*80,cue.y+Math.sin(a)*80);ctx.strokeStyle='#fff9';ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(cue.x-Math.cos(a)*22,cue.y-Math.sin(a)*22);ctx.lineTo(cue.x-Math.cos(a)*110,cue.y-Math.sin(a)*110);ctx.strokeStyle=equipped('cue')?.color||'#C8954B';ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=1;}
 }
 function tick(){
+  for(const b of balls){b.history ||= []; if(Math.hypot(b.vx,b.vy)>.08)b.history.push([b.x,b.y]);else b.history.shift();if(b.history.length>12)b.history.shift();}
   for(const b of balls){b.x+=b.vx;b.y+=b.vy;b.vx*=.987;b.vy*=.987;if(b.x<34||b.x>866){b.vx*=-.9;b.x=Math.max(34,Math.min(866,b.x));}if(b.y<34||b.y>416){b.vy*=-.9;b.y=Math.max(34,Math.min(416,b.y));}}
   for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<24){const nx=dx/d,ny=dy/d,p=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(p>0){a.vx-=p*nx;a.vy-=p*ny;b.vx+=p*nx;b.vy+=p*ny;}const overlap=(24-d)/2;a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;}}
   balls=balls.filter(b=>{if(!pockets.some(([x,y])=>Math.hypot(b.x-x,b.y-y)<25))return true;if(b.cue){b.x=220;b.y=225;b.vx=b.vy=0;return true;}potted++;updateScore();return false;});
@@ -179,8 +224,26 @@ $('shoot').addEventListener('click',()=>{if(moving)return;const cue=balls.find(b
 $('rack').addEventListener('click',()=>{cancelAnimationFrame(frame);rack();$('shoot').disabled=false;});$('aim').addEventListener('input',draw);
 canvas.addEventListener('pointerdown',event=>{if(moving)return;const r=canvas.getBoundingClientRect(),cue=balls.find(b=>b.cue);const angle=Math.atan2((event.clientY-r.top)*450/r.height-cue.y,(event.clientX-r.left)*900/r.width-cue.x);$('aim').value=(angle*180/Math.PI+360)%360;draw();});rack();
 renderSession();
-setInterval(updateReset, 60000);
-if (!localFile) refresh().catch(() => {
+let displayedDay = new Date().toISOString().slice(0,10);
+setInterval(() => {
+  updateReset();
+  const day = new Date().toISOString().slice(0,10);
+  if (day !== displayedDay && !localFile && !embedded) {
+    displayedDay = day;
+    refresh().catch(() => notice('Refresh Atlantis to check the new daily reward.'));
+  }
+}, 60000);
+if (embedded) {
+  document.documentElement.dataset.embedded = 'true';
+  $('maximize').hidden = true;
+  $('embedNotice').hidden = false;
+  $('embedNotice').append(directLink());
+  fetch('/api/config',{credentials:'omit'}).then(r=>{if(!r.ok)throw new Error();return r.json();}).then(config=>{
+    if(config.product!=='atlantis'||config.origin!==location.origin||!Array.isArray(config.embedOrigins))return;
+    for(const parent of config.embedOrigins) window.parent.postMessage({type:'atlantis:ready',version:1},parent);
+  }).catch(()=>notice('The account service is unavailable. Practice games and the catalog still work here.'));
+}
+if (!localFile && !embedded) refresh().catch(() => {
   serviceState = 'offline';
   renderSession();
   notice('Account services could not load. Practice games, the library, and catalog browsing remain available.');
