@@ -6,6 +6,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
+test('welcome branding shares the footer silhouette and respects light mode and reduced motion', () => {
+  assert.match(html, /omerta-welcome-grid[^>]*><\/i><span class="zap-logo">/);
+  assert.match(html, /mask-image:radial-gradient\(ellipse at center/);
+  assert.match(html, /--mark-color:#39ff14/);
+  assert.match(html, /@media\(prefers-reduced-motion:reduce\)[^\n]*animation:none/);
+  assert.match(html, /\.zap-logo::before[^\n]*clip-path:polygon/);
+});
+
 test('home game scenes use equipped pool equipment and distinct game geometry', () => {
   const preview=helper('homeGamePreview',{safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
   const pool=preview('pool');assert.match(pool,/#123456/);assert.match(pool,/data-item="cueball"/);assert.match(pool,/data-item="cue"/);

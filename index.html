@@ -19150,7 +19150,24 @@
     .omerta-home-links a span { width:18px;text-align:center;color:var(--home-accent);font-size:15px; }
     .omerta-home a:focus-visible,.omerta-home button:focus-visible { outline:2px solid var(--home-accent);outline-offset:3px; }
     .omerta-home-links a:hover,.omerta-home-quick a:hover,.omerta-home-quick button:hover { background:var(--home-inset);color:var(--home-text); }
-    body.omerta-light-mode .omerta-home { --home-bg:#fffaf7;--home-inset:#f0e4df;--home-line:#d8c9c4;--home-text:#2e211e;--home-muted:#705953;--home-accent:#a63828; }
+    body.omerta-light-mode .omerta-home { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
+    /* A single colorable silhouette avoids platform-dependent yellow emoji. */
+    .zap-logo { color:#a51f24;filter:none!important;text-shadow:none!important;font-size:0!important;display:inline-grid;place-items:center;width:16px;height:20px;vertical-align:middle; }
+    .zap-logo::before { content:'';display:block;width:100%;height:100%;background:currentColor;clip-path:polygon(55% 0,0 56%,40% 56%,25% 100%,100% 34%,60% 34%,75% 0); }
+    body.omerta-light-mode .zap-logo,.directory-widget[data-theme="light"] .zap-logo { color:#39ff14!important;filter:none!important;text-shadow:none!important; }
+    .omerta-home .omerta-welcome-art { --mark-color:#a51f24;--grid-color:#a65c4838;background:none;isolation:isolate; }
+    .omerta-welcome-grid { position:absolute;inset:0;z-index:-1;background-image:linear-gradient(var(--grid-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-color) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at center,#000 15%,transparent 72%);pointer-events:none; }
+    .omerta-home .omerta-welcome-art::before,.omerta-home .omerta-welcome-art::after { left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none; }
+    .omerta-home .omerta-welcome-art .zap-logo { position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:43px;height:64px;color:var(--mark-color)!important;animation:welcome-zap-glow 5s ease-in-out infinite; }
+    @keyframes welcome-zap-glow { 0%,100% { opacity:.85; } 50% { opacity:1; } }
+    .omerta-home .omerta-welcome-art .zap-logo { filter:drop-shadow(0 0 8px var(--mark-color))!important; }
+    body.omerta-light-mode .omerta-home .omerta-welcome-art { --mark-color:#39ff14;--grid-color:#32873b36; }
+    body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
+    body.omerta-light-mode .omerta-home .omerta-home-keys i:nth-child(3) { border-color:#448e42; }
+    body.omerta-light-mode #languageSelect,body.omerta-light-mode .audio-volume-menu { background:#f8fff8;color:#18351d;border-color:#8bb78c; }
+    body.omerta-light-mode .audio-volume-menu button { border-color:#8bb78c; }
+    body.omerta-light-mode .audio-volume-menu input { accent-color:#2e7d32; }
+    @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art .zap-logo { animation:none; } }
     @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
     @media(max-width:440px) { .omerta-home-head { align-items:flex-start; }.omerta-home h1 { font-size:22px; }.omerta-home-head p { font-size:10px; }.omerta-home-head button { font-size:10px;padding:8px; }.omerta-home-visual { height:114px; }.omerta-home-table { transform:rotate(-7deg) scale(.7);flex-shrink:0; }.omerta-home-keys { gap:4px; }.omerta-home-keys i { width:23px;height:25px;font-size:10px; }.omerta-home-card-copy { padding:12px 10px; }.omerta-home-card-copy strong { font-size:14px; }.omerta-home-card-copy small { font-size:9px; }.omerta-home-quick { gap:5px; }.omerta-home-quick a,.omerta-home-quick button { font-size:10px; } }
   </style>
@@ -19221,7 +19238,7 @@
             <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
             <div class="omerta-home-grid">
               <div>
-                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><span>⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
+                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><i class="omerta-welcome-grid"></i><span class="zap-logo">⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
                 <div class="omerta-home-games">
                   <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
                   <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
