@@ -19099,7 +19099,12 @@
     .omerta-home,.omerta-home * { box-sizing:border-box; }
     .omerta-home-grid>div:first-child { display:flex;flex-direction:column; }
     .omerta-home-games { flex:1; }
-    .omerta-home-games { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+    .omerta-home-games { display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;min-width:0; }
+    .omerta-home-games > a { flex:0 0 min(280px,82%);scroll-snap-align:start; }
+    .home-carousel-controls { display:flex;justify-content:space-between;align-items:center;margin:0 0 10px; }
+    .home-carousel-controls button { border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-text);padding:7px 14px;border-radius:7px; }
+    .omerta-home-visual > img { width:100%;height:100%;object-fit:cover; }
+    .omerta-home-visual .ball-preview { width:72px;height:72px;object-fit:contain; }
     .omerta-home-card { display:block;min-width:0;border:1px solid var(--home-line);border-radius:9px;overflow:hidden;text-decoration:none!important;color:var(--home-text);background:var(--home-bg);transition:border-color .15s,background-color .15s; }
     .omerta-home-card:hover { border-color:var(--home-accent);background:var(--home-inset); }
     .omerta-home-visual { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:146px;background:radial-gradient(ellipse at 50% 80%,#8d35213a,transparent 80%),var(--home-inset);border-bottom:1px solid var(--home-line);overflow:hidden; }
@@ -44551,6 +44556,26 @@
     }
 
     function setupOmertaHome() {
+      const rail = document.querySelector?.('.omerta-home-games');
+      if (rail) {
+        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel']];
+        const controls = document.createElement('div'); controls.className='home-carousel-controls';
+        controls.innerHTML='<span>Games &amp; Integrations</span><div><button type="button" aria-label="Previous Games">←</button> <button type="button" aria-label="Next Games">→</button></div>';
+        rail.before(controls); rail.tabIndex=0; rail.setAttribute('aria-label','Games and Integrations');
+        const step = direction => { const end=rail.scrollWidth-rail.clientWidth; rail.scrollTo({left:direction>0?(rail.scrollLeft>=end-2?0:Math.min(end,rail.scrollLeft+rail.clientWidth)):(rail.scrollLeft<=2?end:Math.max(0,rail.scrollLeft-rail.clientWidth)),behavior:'auto'}); };
+        controls.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>step(i?1:-1)));
+        const originalTyping=rail.firstElementChild?.querySelector('.omerta-home-visual')?.innerHTML || '';
+        const ball=getCatalogItem(getEquippedBallId());
+        rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" aria-hidden="true">${name==='Typing'?originalTyping:ball?renderBallPreview(ball):'◉'}</span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
+        for (const [id,game] of Object.entries(gameDB)) {
+          if (!game.headerImage || !['webfishing_lure','super_animal_royale'].includes(id)) continue;
+          const link=document.createElement('a');link.className='omerta-home-card';link.href=`/?arcade=${encodeURIComponent(id)}`;
+          const picture=document.createElement('img');picture.src=game.headerImage;picture.alt='';picture.loading='lazy';
+          const visual=document.createElement('span');visual.className='omerta-home-visual';visual.append(picture);
+          const copy=document.createElement('span');copy.className='omerta-home-card-copy';copy.textContent=game.name;
+          link.append(visual,copy);rail.append(link);
+        }
+      }
       document.querySelectorAll('.omerta-home a[data-home-tab], .omerta-home a[data-home-panel]').forEach(link => {
         link.addEventListener('click', event => {
           if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
