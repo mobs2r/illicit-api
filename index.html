@@ -1241,6 +1241,27 @@
       scrollbar-width: thin;
     }
 
+    .chat-day-separator {
+      align-items: center;
+      color: #A98D87;
+      display: flex;
+      font-size: 9px;
+      font-weight: 700;
+      gap: 8px;
+      letter-spacing: .08em;
+      margin: 7px 0 3px;
+      text-transform: uppercase;
+    }
+
+    .chat-day-separator::before,
+    .chat-day-separator::after { background:#54231E;content:'';height:1px;flex:1; }
+    .directory-widget[data-theme="light"] .chat-day-separator,
+    body.omerta-light-mode .chat-day-separator { color:#397444; }
+    .directory-widget[data-theme="light"] .chat-day-separator::before,
+    .directory-widget[data-theme="light"] .chat-day-separator::after,
+    body.omerta-light-mode .chat-day-separator::before,
+    body.omerta-light-mode .chat-day-separator::after { background:#90BF97; }
+
     .chat-jump-latest {
       position: absolute;
       right: 5px;
@@ -34855,6 +34876,33 @@
       </div>`;
     }
 
+    function communityChatDayKey(value) {
+      const date = new Date(value || 0);
+      if (!Number.isFinite(date.getTime())) return '';
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+
+    function communityChatDayLabel(value, nowValue = Date.now()) {
+      const date = new Date(value || 0), now = new Date(nowValue);
+      if (!Number.isFinite(date.getTime()) || !Number.isFinite(now.getTime())) return '';
+      const today = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+      const target = new Date(date.getFullYear(),date.getMonth(),date.getDate());
+      const days = Math.round((today-target)/86400000);
+      if (days === 0) return 'Today';
+      if (days === 1) return 'Yesterday';
+      return date.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric', year:date.getFullYear()===now.getFullYear()?undefined:'numeric' });
+    }
+
+    function communityChatMessageListHtml(messages) {
+      let previousDay = '';
+      return messages.map(message => {
+        const day = communityChatDayKey(message.createdAt);
+        const separator = day && day !== previousDay ? `<div class="chat-day-separator" role="separator" aria-label="${escapeHtml(communityChatDayLabel(message.createdAt))}"><span>${escapeHtml(communityChatDayLabel(message.createdAt))}</span></div>` : '';
+        if (day) previousDay = day;
+        return separator + communityChatMessageHtml(message);
+      }).join('');
+    }
+
     function bindCommunityChatProfiles(root = chatMessagesEl) {
       root?.querySelectorAll('[data-chat-profile]').forEach(button => {
         if (button.dataset.boundChatProfile === '1') return;
@@ -34907,7 +34955,7 @@
         return;
       }
       communityChatMessages.forEach(message => rememberCommunityChatEmotes(message.emotes || []));
-      chatMessagesEl.innerHTML = communityChatMessages.map(communityChatMessageHtml).join('');
+      chatMessagesEl.innerHTML = communityChatMessageListHtml(communityChatMessages);
       bindCommunityChatActions();
       restoreCommunityChatViewport(viewport, options.forceBottom === true);
     }
@@ -34926,7 +34974,10 @@
       communityChatMessages.push(message);
       while (communityChatMessages.length > 80) communityChatMessages.shift();
       if (chatMessagesEl.querySelector('.chat-empty')) chatMessagesEl.innerHTML = '';
-      chatMessagesEl.insertAdjacentHTML('beforeend', communityChatMessageHtml(message));
+      const previous = communityChatMessages.at(-2);
+      const separator = communityChatDayKey(previous?.createdAt) !== communityChatDayKey(message.createdAt)
+        ? `<div class="chat-day-separator" role="separator" aria-label="${escapeHtml(communityChatDayLabel(message.createdAt))}"><span>${escapeHtml(communityChatDayLabel(message.createdAt))}</span></div>` : '';
+      chatMessagesEl.insertAdjacentHTML('beforeend', separator + communityChatMessageHtml(message));
       bindCommunityChatActions(chatMessagesEl.lastElementChild);
       while (chatMessagesEl.querySelectorAll('.chat-message').length > 80) chatMessagesEl.querySelector('.chat-message')?.remove();
       if (!viewport.atBottom) communityChatUnreadCount += 1;

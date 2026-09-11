@@ -3799,6 +3799,7 @@ function authConfigSnapshot() {
         enabled: kickMissing.length === 0,
         callbackUrl: KICK_CALLBACK_URL,
         scope: 'user:read',
+        setupHint: `Register this exact redirect URI in Kick: ${KICK_CALLBACK_URL}`,
         missing: kickMissing
       },
       xbox: {
