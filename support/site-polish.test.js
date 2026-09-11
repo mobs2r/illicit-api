@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('welcome branding shares the footer silhouette and respects light mode and reduced motion', () => {
-  assert.match(html, /omerta-welcome-grid[^>]*><\/i><span class="zap-logo">/);
+  assert.match(html, /id="welcomeZap"[^>]*><span class="zap-logo" aria-hidden="true">⚡<\/span>/);
+  assert.doesNotMatch(html, /<div class="omerta-home-head">/);
   assert.match(html, /mask-image:radial-gradient\(ellipse at center/);
   assert.match(html, /--mark-color:#39ff14/);
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)[^\n]*animation:none/);
@@ -16,7 +17,7 @@ test('welcome branding shares the footer silhouette and respects light mode and 
 });
 
 test('home game scenes use equipped pool equipment and distinct game geometry', () => {
-  const preview=helper('homeGamePreview',{safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
+  const preview=helper('homeGamePreview',{poolCueSkin:()=> 'linear-gradient(#123456,#fff)',safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
   const pool=preview('pool');assert.match(pool,/#123456/);assert.match(pool,/data-item="cueball"/);assert.match(pool,/data-item="cue"/);
   const scenes=['typing','pool','pachinko','roulette','crash'].map(preview);
   assert.equal(new Set(scenes).size,5);assert.match(preview('pachinko'),/data-item="ball"/);

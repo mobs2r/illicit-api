@@ -3356,7 +3356,7 @@ async function ensureArcadeEconomyTables() {
           ('players','balance'), ('transactions','amount'), ('auction_listings','price'),
           ('buy_orders','price'), ('clicker_stats','pending'), ('pool_matches','stake'),
           ('pool_matches','reward'), ('promo_codes','reward_coins'), ('lottery_draws','ticket_price'),
-          ('lottery_draws','jackpot')
+          ('lottery_draws','jackpot'), ('pachinko_scores','score')
         ) AS columns_to_convert(table_name, column_name)
         LOOP
           IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN
@@ -3373,6 +3373,7 @@ async function ensureArcadeEconomyTables() {
         WHERE status = 'active' AND wear_class = 'wear' AND wear_float >= 1;
       CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account ON promo_code_redemptions(steam_id, redeemed_at DESC);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
+      CREATE INDEX IF NOT EXISTS idx_transactions_zap_receipt ON transactions(steam_id, reference_id) WHERE reason = 'welcome_zap';
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
     await verifyPostgresParameterReuseQueries();
@@ -8460,7 +8461,8 @@ async function getOrCreateCurrentLotteryDraw(db) {
     [LOTTERY_TICKET_PRICE, normalizeCoinAmount(LOTTERY_BASE_JACKPOT + rollover, LOTTERY_BASE_JACKPOT)]
   );
   if (rolloverRows.rows.length) {
-    await db.query('UPDATE lottery_draws SET rollover_applied = true WHERE id = ANY($1::bigint[])', [rolloverRows.rows.map(row => row.id)]);
+    // Older installations use bigint IDs; current installations use UUIDs.
+    await db.query('UPDATE lottery_draws SET rollover_applied = true WHERE id::text = ANY($1::text[])', [rolloverRows.rows.map(row => String(row.id))]);
   }
   return created.rows[0];
 }
@@ -17741,6 +17743,44 @@ app.post('/api/game/nightly-spin', requireUser, async (req, res) => {
   return processSpin(req, res, 'night');
 });
 
+async function awardWelcomeZap(steamId, receipt) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    if (!player.rows.length) throw new Error('Account not found');
+    const reference = `zap:${receipt}`;
+    const previous = await client.query('SELECT id FROM transactions WHERE steam_id = $1 AND reason = $2 AND reference_id = $3', [steamId, 'welcome_zap', reference]);
+    if (previous.rows.length) {
+      await client.query('COMMIT');
+      return { new_balance: Number(player.rows[0].balance), amount: 1, replayed: true };
+    }
+    const click = await client.query(`INSERT INTO clicker_stats (steam_id, clicks, total_earned, last_claim_at)
+      VALUES ($1, 1, 1, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
+      clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + 1,
+      last_claim_at = clock_timestamp(), updated_at = clock_timestamp()
+      WHERE clicker_stats.last_claim_at IS NULL OR clicker_stats.last_claim_at < clock_timestamp() - INTERVAL '100 milliseconds'
+      RETURNING clicks`, [steamId]);
+    if (!click.rows.length) throw Object.assign(new Error('Give the zap a moment, then try again.'), { status: 429 });
+    const balance = await client.query('UPDATE players SET balance = balance + 1 WHERE steam_id = $1 RETURNING balance', [steamId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id, balance_after) VALUES ($1, 1, $2, $3, $4)', [steamId, 'welcome_zap', reference, balance.rows[0].balance]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
+    return { new_balance: Number(balance.rows[0].balance), amount: 1 };
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
+app.post('/api/game/zap', requireUser, async (req, res) => {
+  setNoStore(res);
+  const receipt = String(req.body?.receipt || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt)) return res.status(400).json({ error: 'Invalid click receipt' });
+  if (!rateLimit(`welcome-zap:${req.steamId}`, 60000, 240)) return res.status(429).json({ error: 'The zap is cooling down. Try again shortly.' });
+  try { res.json(await awardWelcomeZap(req.steamId, receipt)); }
+  catch (error) { logEndpointError(req, error, 'Welcome zap failed'); res.status(error.status || 503).json({ error: error.status === 429 ? error.message : 'Coin award not confirmed. Retry this click.' }); }
+});
+
 app.use(/^\/api\/game\/(?:click$|clicker(?:-|$))/, requireUser, (req, res) => {
   setNoStore(res);
   res.status(410).json({ error: 'Idler is temporarily retired.' });
@@ -21875,10 +21915,11 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
     const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    if (!player.rows.length) throw new Error('Pachinko account not found');
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     const balanceDelta = boostedScore;
     const rawNewBalance = currentBalance + balanceDelta;
-    const newBalance = normalizeCoinAmount(rawNewBalance, -1000000, 1000000);
+    const newBalance = Number(rawNewBalance.toFixed(3));
     if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
@@ -21904,22 +21945,22 @@ async function awardPachinkoScore(steamId, score, options = {}) {
       winnings: Number(daily.rows[0]?.winnings) || 0
     };
     let itemReward = null;
+    await client.query('SAVEPOINT pachinko_cosmetics');
     try {
       await applyInventoryWear(client, steamId, options.itemIds || [], 0.0025);
-      const rewardItemId = cleanItemId(options.itemRewardId);
-      if (rewardItemId) {
-        const rewardItem = getArcadeItem(rewardItemId);
-        const [granted] = await grantInventoryItem(client, steamId, rewardItemId, 1, 'pachinko_item_slot');
-        itemReward = {
-          itemId: rewardItemId,
-          kind: options.itemRewardKind || rewardItem?.type || 'item',
-          instanceId: granted?.instanceId || null
-        };
-      } else if (options.repairKitAwarded) {
-        await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
-      }
     } catch (sideEffectErr) {
+      await client.query('ROLLBACK TO SAVEPOINT pachinko_cosmetics');
       console.warn('Pachinko score side effect skipped:', sideEffectErr.message);
+    }
+    await client.query('RELEASE SAVEPOINT pachinko_cosmetics');
+    // Item-slot awards are part of the payout, not optional cosmetics.
+    const rewardItemId = cleanItemId(options.itemRewardId);
+    if (rewardItemId) {
+      const rewardItem = getArcadeItem(rewardItemId);
+      const [granted] = await grantInventoryItem(client, steamId, rewardItemId, 1, 'pachinko_item_slot');
+      itemReward = { itemId: rewardItemId, kind: options.itemRewardKind || rewardItem?.type || 'item', instanceId: granted?.instanceId || null };
+    } else if (options.repairKitAwarded) {
+      await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -22350,9 +22391,13 @@ function stepPachinkoServer() {
 async function settlePachinkoAwards(awards) {
   await Promise.all(awards.map(async award => {
     const result = await awardPachinkoScore(award.steamId, award.score, award);
+    if (!result) {
+      sendPachinkoToSteamId(award.steamId, { type: 'pachinko_error', clientIds: [award.clientId], error: 'Payout could not be confirmed. Please contact support with this drop ID: ' + award.id });
+      return;
+    }
     const feedEntry = pachinkoFeed.find(entry => entry.id === award.batchId);
     if (feedEntry) {
-      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score ?? award.score));
+      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + result.score);
       feedEntry.settled += 1;
       if (result?.itemReward?.itemId) {
         feedEntry.itemRewards.unshift({
@@ -22367,7 +22412,7 @@ async function settlePachinkoAwards(awards) {
       ballId: award.id,
       clientId: award.clientId,
       steamId: award.steamId,
-      score: result?.score ?? award.score,
+      score: result.score,
       base_score: award.score,
       multiplier: award.multiplier,
       board_id: award.boardId,

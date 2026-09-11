@@ -839,7 +839,7 @@ for (const marker of ['class="player-sar"', '${sarLevelIconHtml(sarLevel)} ${sar
 
 for (const marker of [
   'function ensureWagerAllowed',
-  'normalizeCoinAmount(rawNewBalance, -1000000, 1000000)',
+  'Number(rawNewBalance.toFixed(3))',
   'itemRewards: []',
   'feedEntry.itemRewards.unshift'
 ]) {
