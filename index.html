@@ -19210,6 +19210,60 @@
     @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art .zap-logo { animation:none; } }
     @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
     @media(max-width:440px) { .omerta-home-head { align-items:flex-start; }.omerta-home h1 { font-size:22px; }.omerta-home-head p { font-size:10px; }.omerta-home-head button { font-size:10px;padding:8px; }.omerta-home-visual { height:114px; }.omerta-home-table { transform:rotate(-7deg) scale(.7);flex-shrink:0; }.omerta-home-keys { gap:4px; }.omerta-home-keys i { width:23px;height:25px;font-size:10px; }.omerta-home-card-copy { padding:12px 10px; }.omerta-home-card-copy strong { font-size:14px; }.omerta-home-card-copy small { font-size:9px; }.omerta-home-quick { gap:5px; }.omerta-home-quick a,.omerta-home-quick button { font-size:10px; } }
+    /* Keep the betting desk visible. The playfield scrolls instead of being
+       stretched or clipped when the chat dock takes part of the viewport. */
+    html #gamesView :is(#pachinkoPanel,#crashPanel).active {
+      display:flex!important;flex-direction:column;overflow-y:auto!important;
+      overflow-x:hidden;gap:12px;scrollbar-gutter:stable;align-items:stretch;
+    }
+    html #gamesView :is(.pachinko-controls,.crash-controls) {
+      order:-1;position:sticky;top:0;z-index:5;flex:0 0 auto;margin:0;
+      display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+      padding:10px;border:1px solid var(--home-line,#59352e);
+      border-radius:10px;background:#1c1816;max-width:none;
+    }
+    html #gamesView :is(.pachinko-controls,.crash-controls)>* { flex:1 1 100px;min-width:90px; }
+    html #gamesView .arcade-field { display:grid;gap:5px;font-size:12px;color:inherit; }
+    html #gamesView .arcade-field input { width:100%;min-height:36px; }
+    html #gamesView :is(.pachinko-layout,.crash-layout) {
+      display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,26%);
+      align-items:start;gap:14px;height:auto!important;max-height:none!important;overflow:visible!important;min-height:0;flex:0 0 auto;
+      width:100%;max-width:none;margin:0;
+    }
+    html #gamesView #pachinkoPanel .pachinko-stage {
+      width:min(100%,780px)!important;height:auto!important;min-height:0;max-height:none!important;box-sizing:border-box;
+      aspect-ratio:26/15;margin:0 auto;display:grid;place-items:center;
+    }
+    html #gamesView #pachinkoPanel .pachinko-stage canvas {
+      width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:26/15;object-fit:contain;
+    }
+    html #gamesView #crashPanel .crash-stage {
+      width:100%;height:clamp(240px,45vh,460px)!important;aspect-ratio:auto;min-height:240px;
+    }
+    html #gamesView :is(.pachinko-side,.crash-side) { height:auto!important;min-height:0; }
+    html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:330px;overflow:auto; }
+    body.omerta-light-mode #gamesView :is(.pachinko-controls,.crash-controls) { background:#f8fff8;border-color:#bfd6bf;color:#18351d; }
+    #welcomeZap { position:relative;width:110px;height:110px;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1;touch-action:manipulation; }
+    #welcomeZap:disabled { cursor:progress; }
+    #welcomeZap.is-pinging { animation:zap-ping .32s ease-out; }
+    @keyframes zap-ping { 40% { transform:scale(.88);box-shadow:0 0 35px var(--mark-color); } }
+    .home-scene .home-pool-render { position:absolute;left:50%;top:50%;width:min(58%,240px);height:112px;transform:translate(-50%,-50%) rotate(-8deg);border:8px solid #392b26;border-radius:14px;background:var(--preview-felt);box-shadow:0 18px 28px #0005,inset 0 0 20px #0004; }
+    .home-pool-render::before { content:'';position:absolute;inset:-5px;background:radial-gradient(circle at 0 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 0 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 100%,#070b0d 0 7px,transparent 8px); }
+    .home-pool-render .home-equipped { left:33%;top:56%;width:22px;height:22px; }
+    .home-pool-render .home-cue { left:-16%;top:72%;width:90px;height:4px;transform:rotate(-24deg);border-radius:2px;background:var(--preview-cue);box-shadow:0 2px 3px #0005; }
+    .home-object-ball { position:absolute;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff9,transparent 60%),#dda93e;left:70%;top:37%;box-shadow:0 3px 5px #0006; }
+    .home-object-ball.blue { background-color:#5799d0;left:62%;top:19%; }
+    .home-keyboard-render { display:grid;place-content:center;gap:12px;height:100%;transform:perspective(450px) rotateX(12deg); }
+    .home-keyboard-prompt { text-align:center;font:16px monospace;letter-spacing:10px;color:var(--home-muted); }
+    .home-keyboard-render .omerta-home-keys { justify-content:center; }
+    .home-card-meta { display:flex;justify-content:space-between;gap:8px;padding:9px 16px;border-top:1px solid var(--home-line);font-size:11px;color:var(--home-muted); }
+    @media(max-width:700px) {
+      html #gamesView :is(.pachinko-controls,.crash-controls) { position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:6px; }
+      html #gamesView :is(.pachinko-layout,.crash-layout) { grid-template-columns:1fr!important; }
+      html #gamesView :is(.pachinko-side,.crash-side) { display:grid!important; }
+      html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:140px; }
+    }
+    @media(prefers-reduced-motion:reduce) { #welcomeZap.is-pinging { animation:none; } }
   </style>
 </head>
 
@@ -19275,10 +19329,9 @@
         <!-- Navigation View -->
         <div id="navigationView">
           <section class="omerta-home" aria-labelledby="omertaHomeTitle">
-            <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
             <div class="omerta-home-grid">
               <div>
-                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><i class="omerta-welcome-grid"></i><span class="zap-logo">⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
+                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin" title="One coin per accepted click. Maximum 240 clicks per minute."><span class="zap-logo" aria-hidden="true">⚡</span></button><small id="welcomeZapStatus" role="status">PING · +1 COIN</small></div></div>
                 <div class="omerta-home-games">
                   <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
                   <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
@@ -19849,8 +19902,8 @@
                     <input type="checkbox" id="pachinkoSocialBalls" checked>
                     <span class="pachinko-switch" aria-hidden="true"></span>
                   </label>
-                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="🪙">
-                  <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
+                  <label class="arcade-field">Coins per ball<input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10"></label>
+                  <label class="arcade-field">Bundle size<input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5"></label>
                   <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
                   <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
                 </div>
@@ -19915,9 +19968,9 @@
                   <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
                   <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
-                  <input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
+                  <label class="arcade-field">Bet amount<input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25"></label>
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
-                  <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
+                  <button type="button" class="omerta-btn" id="crashCashout">Cash out</button>
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
@@ -36074,6 +36127,14 @@
       const level = type === 'hover' ? 0.028 : type === 'crashTick' ? 0.048 : type === 'crashImpact' ? 0.075 : 0.055;
         gainNode.gain.setValueAtTime(level, audioContext.currentTime);
         switch (type) {
+          case 'coin':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(1320, audioContext.currentTime + 0.06);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.18);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.2);
+            break;
           case 'click':
             oscillator.frequency.setValueAtTime(220, audioContext.currentTime);
             gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.075);
@@ -44672,17 +44733,49 @@
       if (options.focus !== false) document.getElementById('navigationSearch')?.focus({ preventScroll: true });
     }
 
+    async function pingWelcomeZap(button) {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to earn coins from the zap.', 'info');
+      if (button.disabled) return;
+      const clickToken = getSessionToken();
+      button.disabled = true;
+      const status = document.getElementById('welcomeZapStatus');
+      // Preserve the receipt across an uncertain network response: retrying the
+      // same click must never issue a second credit.
+      button.dataset.receipt ||= crypto.randomUUID();
+      try {
+        const response = await fetch(`${API_BASE}/api/game/zap`, {
+          method: 'POST', headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt: button.dataset.receipt })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'The zap could not award a coin.');
+        delete button.dataset.receipt;
+        if (!currentUser || getSessionToken() !== clickToken) return;
+        setPachinkoBalance(Number(data.new_balance));
+        currentUser.balance = Number(data.new_balance);
+        updateStatusBar();
+        status.textContent = '+1 COIN · PING AGAIN';
+        button.classList.remove('is-pinging');
+        void button.offsetWidth;
+        button.classList.add('is-pinging');
+        playSound('coin');
+      } catch (error) {
+        status.textContent = 'NOT CONFIRMED · RETRY';
+        showToast(error.message, 'warning');
+      } finally { button.disabled = false; }
+    }
+
     function homeGamePreview(route) {
       const felt = safePreviewColor(getEquippedFeltColor(), '#0B6E35');
       const item = id => renderBallPreview(getCatalogItem(id));
       const svg = content => `<svg viewBox="0 0 280 146" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
       const ball = `<span class="home-equipped">${item(route==='pool'?getEquippedCueBallId():getEquippedBallId())}</span>`;
       let scene='';
-      if(route==='pool') scene=svg(`<rect x="18" y="15" width="244" height="116" rx="14" fill="#38291f"/><rect x="28" y="25" width="224" height="96" rx="7" fill="${felt}"/>${[[30,27],[140,25],[250,27],[30,119],[140,121],[250,119]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#080a0b"/>`).join('')}<circle cx="190" cy="62" r="8" fill="#e7b953"/><circle cx="205" cy="78" r="8" fill="#427de0"/>`)+ball+`<span class="home-equipped home-cue">${item(getEquippedCueId())}</span>`;
+      if(route==='pool') scene=`<span class="home-pool-render" style="--preview-felt:${felt};--preview-cue:${poolCueSkin()}">${ball}<i class="home-object-ball"></i><i class="home-object-ball blue"></i><span class="home-equipped home-cue" data-item="${encodeURIComponent(getEquippedCueId())}"></span></span>`;
       else if(route==='pachinko') scene=svg(`<rect width="280" height="146" fill="#12100e"/>${Array.from({length:6},(_,r)=>Array.from({length:9},(_,c)=>`<circle cx="${22+c*28+(r%2)*10}" cy="${20+r*17}" r="2.5" fill="#a78c75"/>`).join('')).join('')}<path d="M15 125H265" stroke="#df9f43" stroke-width="12"/>`)+ball;
       else if(route==='roulette') scene=svg(`<rect width="280" height="146" fill="${felt}"/><circle cx="140" cy="73" r="60" fill="#a77938"/><circle cx="140" cy="73" r="51" fill="#251a17"/>${Array.from({length:16},(_,i)=>`<path d="M140 73 L${140+50*Math.cos(i*Math.PI/8)} ${73+50*Math.sin(i*Math.PI/8)}" stroke="${i%2?'#c54839':'#d6b97c'}" stroke-width="8"/>`).join('')}<circle cx="140" cy="73" r="20" fill="#9f783e"/>`);
       else if(route==='crash') scene=svg('<path d="M25 20V122H258" fill="none" stroke="#58463c"/><path d="M30 116 Q110 113 151 82 T248 23" fill="none" stroke="#eeab49" stroke-width="4"/><text x="38" y="48" fill="#f8d397" font-size="22" font-family="monospace">1.00×</text>')+ball;
-      else scene=svg(`<rect x="20" y="20" width="240" height="106" rx="8" fill="${felt}"/><text x="38" y="56" fill="#fff" font-family="monospace" font-size="17">the quick brown fox</text><path d="M38 68H126" stroke="#e8b758" stroke-width="2"/><text x="38" y="103" fill="#eee" font-family="monospace" font-size="12">Speed · Accuracy</text>`);
+      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt">a s d f ▏</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i>${key}</i>`).join('')}</span>`).join('')}</span>`;
       return `<span class="home-scene">${scene}</span>`;
     }
 
@@ -44698,6 +44791,7 @@
     }
 
     function setupOmertaHome() {
+      document.getElementById('welcomeZap')?.addEventListener('click', event => pingWelcomeZap(event.currentTarget));
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
         const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel']];
@@ -44707,13 +44801,15 @@
         const step = direction => { const end=rail.scrollWidth-rail.clientWidth; rail.scrollTo({left:direction>0?(rail.scrollLeft>=end-2?0:Math.min(end,rail.scrollLeft+rail.clientWidth)):(rail.scrollLeft<=2?end:Math.max(0,rail.scrollLeft-rail.clientWidth)),behavior:'auto'}); };
         controls.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>step(i?1:-1)));
         rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" data-home-preview="${route}" aria-hidden="true"></span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
-        for (const [id,game] of Object.entries(gameDB)) {
-          if (!game.headerImage || !['webfishing_lure','super_animal_royale'].includes(id)) continue;
+        for (const id of gameLibraryIds) {
+          const game = gameDB[id];
+          if (!game) continue;
           const link=document.createElement('a');link.className='omerta-home-card';link.href=`/?arcade=${encodeURIComponent(id)}`;
-          const picture=document.createElement('img');picture.src=game.headerImage;picture.alt='';picture.loading='lazy';
+          const picture=document.createElement('img');picture.src=game.headerImage || gameIcons[id];picture.alt='';picture.loading='lazy';setupSteamImage(picture);
           const visual=document.createElement('span');visual.className='omerta-home-visual';visual.append(picture);
           const copy=document.createElement('span');copy.className='omerta-home-card-copy';copy.textContent=game.name;
-          link.append(visual,copy);rail.append(link);
+          const meta=document.createElement('span');meta.className='home-card-meta';meta.textContent=(game.tags || []).join(' · ');
+          link.append(visual,copy,meta);link.addEventListener('click',event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();showGameDetail(id);});rail.append(link);
         }
         rail.dataset.ready='true';refreshHomeGamePreviews();
       }
@@ -44728,10 +44824,6 @@
             activateArcadePanel(panel);
           } else switchTab(link.dataset.homeTab);
         });
-      });
-      document.getElementById('omertaBrowseDirectory')?.addEventListener('click', () => {
-        const search = document.getElementById('navigationSearch');
-        search?.scrollIntoView({ block:'center' }); search?.focus({ preventScroll:true });
       });
       document.getElementById('omertaHomeChat')?.addEventListener('click', () => {
         if (document.getElementById('chatWrapper')?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
