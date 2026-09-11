@@ -10,7 +10,7 @@ test('Atlantis snapshot preserves reviewed Omerta arcade IDs, prices, types and 
   const match=html.match(/const BALL_CATALOG = (\[[\s\S]*?\n    \]);\s*\n\s*const SPINNER_RARES/);
   assert.ok(match,'Catalog boundary changed; review the source before updating the snapshot');
   const source=vm.runInNewContext('('+match[1]+')',Object.create(null),{timeout:100});
-  const catalog=require('../apps/atlantis/public/catalog');
+  const catalog=require('./atlantis/public/catalog');
   const imported=catalog.filter(i=>i.source==='arcade');assert.equal(imported.length,80);
   for(const actual of imported){
     const expected=source.find(i=>i.id===actual.id);assert.ok(expected,actual.id);

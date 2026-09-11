@@ -66,9 +66,9 @@ module.exports = function createIntegrationDownloads(rootDir) {
       iconUrl: serviceFavicon('tumblr.com'),
       iconLabel: 'TU',
       iconFit: 'contain',
-      summary: 'Technically functional Tumblr theme relay with a serious platform-enforcement risk discovered during live testing.',
-      status: 'insecure',
-      riskNote: 'Observed platform risk: the embed worked initially, but this project\'s Tumblr account was then automatically terminated. Tumblr supplied no specific reason in the termination screen. Treat this layer as experimental and do not use it on an account you cannot afford to lose.',
+      summary: 'Omerta custom-theme relay for Tumblr. Account access has been restored; verify the published embed after installation.',
+      status: 'test',
+      riskNote: 'The operator reports the Tumblr account is restored. Custom themes remain subject to Tumblr policies; current end-to-end publishing has not been reverified.',
       format: 'html',
       installTarget: 'Tumblr Custom Theme (experimental; account risk)',
       steps: [

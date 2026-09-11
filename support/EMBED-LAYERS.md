@@ -41,7 +41,7 @@ File: `mmm-page-embed.html`
 
 ## Neocities
 
-**Atlantis transition:** the operator selected replacing the Neocities main page with Atlantis. Publication is pending its isolated backend and sign-in checks. Use `apps/atlantis/support/render-neocities.js` and the Atlantis release checklist for that replacement, not the Omerta relay below. The existing page must be backed up first. The mmm.page and illicit.page deployments remain Omerta.
+**Current direction (September 11, 2026):** Atlantis is shelved. Use `support/neocities-embed.html` for the Neocities main page and `support/tumblr-embed.html` for Tumblr. Both load the canonical Omerta service. Back up the existing hosted document before replacing it. Archived Atlantis wrappers under `support/atlantis` are not releases or downloads.
 
 File: `neocities-embed.html`
 
