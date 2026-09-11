@@ -19105,6 +19105,12 @@
     .home-carousel-controls button { border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-text);padding:7px 14px;border-radius:7px; }
     .omerta-home-visual > img { width:100%;height:100%;object-fit:cover; }
     .omerta-home-visual .ball-preview { width:72px;height:72px;object-fit:contain; }
+    .omerta-home-grid > div { min-width:0; }
+    .home-scene { position:relative;display:block;width:100%;height:146px;overflow:hidden; }
+    .home-scene > svg { width:100%;height:100%;display:block; }
+    .home-scene .home-equipped { position:absolute;left:46%;top:43%;width:25px;height:25px; }
+    .home-scene .home-equipped .ball-preview { width:100%;height:100%; }
+    .home-scene .home-cue { left:10%;top:55%;width:100px;height:45px;transform:rotate(-15deg); }
     .omerta-home-card { display:block;min-width:0;border:1px solid var(--home-line);border-radius:9px;overflow:hidden;text-decoration:none!important;color:var(--home-text);background:var(--home-bg);transition:border-color .15s,background-color .15s; }
     .omerta-home-card:hover { border-color:var(--home-accent);background:var(--home-inset); }
     .omerta-home-visual { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:146px;background:radial-gradient(ellipse at 50% 80%,#8d35213a,transparent 80%),var(--home-inset);border-bottom:1px solid var(--home-line);overflow:hidden; }
@@ -24799,6 +24805,7 @@
     }
 
     function updateAdultControls() {
+      refreshHomeGamePreviews();
       const isAdult = hasCurrentAdultServerProof();
       if (!isAdult) userSettings.adultMode = false;
       if (!userSettings.adultMode || !isAdult) setAdultModeSession(false);
@@ -28530,6 +28537,7 @@
     }
 
     function renderInventory() {
+      refreshHomeGamePreviews();
       const grid = document.getElementById('inventoryGrid');
       if (!grid) return;
       if (!currentUser) {
@@ -44555,6 +44563,31 @@
       if (options.focus !== false) document.getElementById('navigationSearch')?.focus({ preventScroll: true });
     }
 
+    function homeGamePreview(route) {
+      const felt = safePreviewColor(getEquippedFeltColor(), '#0B6E35');
+      const item = id => renderBallPreview(getCatalogItem(id));
+      const svg = content => `<svg viewBox="0 0 280 146" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
+      const ball = `<span class="home-equipped">${item(route==='pool'?getEquippedCueBallId():getEquippedBallId())}</span>`;
+      let scene='';
+      if(route==='pool') scene=svg(`<rect x="18" y="15" width="244" height="116" rx="14" fill="#38291f"/><rect x="28" y="25" width="224" height="96" rx="7" fill="${felt}"/>${[[30,27],[140,25],[250,27],[30,119],[140,121],[250,119]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#080a0b"/>`).join('')}<circle cx="190" cy="62" r="8" fill="#e7b953"/><circle cx="205" cy="78" r="8" fill="#427de0"/>`)+ball+`<span class="home-equipped home-cue">${item(getEquippedCueId())}</span>`;
+      else if(route==='pachinko') scene=svg(`<rect width="280" height="146" fill="#12100e"/>${Array.from({length:6},(_,r)=>Array.from({length:9},(_,c)=>`<circle cx="${22+c*28+(r%2)*10}" cy="${20+r*17}" r="2.5" fill="#a78c75"/>`).join('')).join('')}<path d="M15 125H265" stroke="#df9f43" stroke-width="12"/>`)+ball;
+      else if(route==='roulette') scene=svg(`<rect width="280" height="146" fill="${felt}"/><circle cx="140" cy="73" r="60" fill="#a77938"/><circle cx="140" cy="73" r="51" fill="#251a17"/>${Array.from({length:16},(_,i)=>`<path d="M140 73 L${140+50*Math.cos(i*Math.PI/8)} ${73+50*Math.sin(i*Math.PI/8)}" stroke="${i%2?'#c54839':'#d6b97c'}" stroke-width="8"/>`).join('')}<circle cx="140" cy="73" r="20" fill="#9f783e"/>`);
+      else if(route==='crash') scene=svg('<path d="M25 20V122H258" fill="none" stroke="#58463c"/><path d="M30 116 Q110 113 151 82 T248 23" fill="none" stroke="#eeab49" stroke-width="4"/><text x="38" y="48" fill="#f8d397" font-size="22" font-family="monospace">1.00×</text>')+ball;
+      else scene=svg(`<rect x="20" y="20" width="240" height="106" rx="8" fill="${felt}"/><text x="38" y="56" fill="#fff" font-family="monospace" font-size="17">the quick brown fox</text><path d="M38 68H126" stroke="#e8b758" stroke-width="2"/><text x="38" y="103" fill="#eee" font-family="monospace" font-size="12">Speed · Accuracy</text>`);
+      return `<span class="home-scene">${scene}</span>`;
+    }
+
+    function refreshHomeGamePreviews() {
+      const rail=document.querySelector?.('.omerta-home-games[data-ready]');
+      if(!rail) return;
+      rail.querySelectorAll('[data-home-preview]').forEach(el=>{el.innerHTML=homeGamePreview(el.dataset.homePreview);});
+      rail.querySelector('[data-home-adult]')?.remove();
+      if(canViewAdultContent()) {
+        const link=document.createElement('a');link.className='omerta-home-card';link.dataset.homeAdult='true';link.href='/?chaster-strike';
+        link.innerHTML='<span class="omerta-home-visual" aria-hidden="true">🔒</span><span class="omerta-home-card-copy">Chaster · Integration ↗</span>';rail.append(link);
+      }
+    }
+
     function setupOmertaHome() {
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
@@ -44564,9 +44597,7 @@
         rail.before(controls); rail.tabIndex=0; rail.setAttribute('aria-label','Games and Integrations');
         const step = direction => { const end=rail.scrollWidth-rail.clientWidth; rail.scrollTo({left:direction>0?(rail.scrollLeft>=end-2?0:Math.min(end,rail.scrollLeft+rail.clientWidth)):(rail.scrollLeft<=2?end:Math.max(0,rail.scrollLeft-rail.clientWidth)),behavior:'auto'}); };
         controls.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>step(i?1:-1)));
-        const originalTyping=rail.firstElementChild?.querySelector('.omerta-home-visual')?.innerHTML || '';
-        const ball=getCatalogItem(getEquippedBallId());
-        rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" aria-hidden="true">${name==='Typing'?originalTyping:ball?renderBallPreview(ball):'◉'}</span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
+        rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" data-home-preview="${route}" aria-hidden="true"></span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
         for (const [id,game] of Object.entries(gameDB)) {
           if (!game.headerImage || !['webfishing_lure','super_animal_royale'].includes(id)) continue;
           const link=document.createElement('a');link.className='omerta-home-card';link.href=`/?arcade=${encodeURIComponent(id)}`;
@@ -44575,6 +44606,7 @@
           const copy=document.createElement('span');copy.className='omerta-home-card-copy';copy.textContent=game.name;
           link.append(visual,copy);rail.append(link);
         }
+        rail.dataset.ready='true';refreshHomeGamePreviews();
       }
       document.querySelectorAll('.omerta-home a[data-home-tab], .omerta-home a[data-home-panel]').forEach(link => {
         link.addEventListener('click', event => {

@@ -6,6 +6,21 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
+test('home game scenes use equipped pool equipment and distinct game geometry', () => {
+  const preview=helper('homeGamePreview',{safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
+  const pool=preview('pool');assert.match(pool,/#123456/);assert.match(pool,/data-item="cueball"/);assert.match(pool,/data-item="cue"/);
+  const scenes=['typing','pool','pachinko','roulette','crash'].map(preview);
+  assert.equal(new Set(scenes).size,5);assert.match(preview('pachinko'),/data-item="ball"/);
+});
+
+test('home removes adult integration before reevaluating the verified gate', () => {
+  let removed=0,appended=0;
+  const rail={querySelectorAll:()=>[],querySelector:()=>({remove:()=>removed++}),append:()=>appended++};
+  helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false})();
+  assert.equal(removed,1);assert.equal(appended,0);
+  assert.match(html,/WELCOME TO THE FAMILY/);
+});
+
 test('Crash effects cannot start outside the active Crash panel', () => {
   let attempts=0;
   const sound=helper('playSound', {audioEnabled:true,currentVolume:.5,document:{getElementById:()=>({classList:{contains:()=>false}})},ensureAudio:()=>{attempts++;return true;}});
