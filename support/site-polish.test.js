@@ -15,9 +15,11 @@ test('Crash effects cannot start outside the active Crash panel', () => {
 
 test('sound controls apply volume once and mute the master output', () => {
   const gain={gain:{value:1}};
-  const sync=helper('syncAudioControls',{currentVolume:.25,audioEnabled:true,masterGain:gain,document:{getElementById:()=>null}});
+  const source=html.slice(html.indexOf('    function syncAudioControls()'),html.indexOf('    window.toggleAudioMenu ='));
+  const controls=context=>vm.runInNewContext(`${source}; syncAudioControls`,context);
+  const sync=controls({currentVolume:.25,audioEnabled:true,masterGain:gain,document:{getElementById:()=>null}});
   sync();assert.equal(gain.gain.value,.25);
-  helper('syncAudioControls',{currentVolume:.25,audioEnabled:false,masterGain:gain,document:{getElementById:()=>null}})();
+  controls({currentVolume:.25,audioEnabled:false,masterGain:gain,document:{getElementById:()=>null}})();
   assert.equal(gain.gain.value,0);
   assert.doesNotMatch(html,/const level = .*currentVolume/);
   assert.match(html,/onclick="toggleAudioMenu\(\)"/);
