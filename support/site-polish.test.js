@@ -251,7 +251,8 @@ test('B1 rows retain Steam avatars while limiting visible badges and metadata to
 });
 
 test('Alyx is a click-only conversation panel that never occupies the chat bar layer', () => {
-  assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?id="assistantToggle"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /<div class="chat-dock-head">\s*<button[^>]*id="assistantToggle"[\s\S]*?<div class="chat-header"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > #assistantToggle \{[^}]*bottom:100%/);
   assert.match(html, /id="assistantPanel" role="dialog"[^>]*aria-hidden="true"/);
   assert.match(html, /id="assistantTranscript" role="log" aria-live="polite"/);
   assert.match(html, /id="assistantSearch" class="assistant-input" type="text" maxlength="240"/);
