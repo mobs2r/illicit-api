@@ -1,3 +1,9 @@
+# Atlantis deployment branch
+
+This private branch deploys **Atlantis Chat**. `main` deploys **Omerta Chat**.
+Start here: [product and deployment guide](PRODUCTS.md) and [Atlantis app](apps/atlantis/README.md).
+The Docker image includes only the Atlantis app. The Omerta source below remains available for reviewed shared fixes; it is not the Atlantis runtime.
+
 <h1 align="center">Created by: Whacko Mastermind</h1>
 
 ### Economy Desk: Bonds and Treasury Default

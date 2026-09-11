@@ -1,6 +1,6 @@
 # Philosophy
 
-> September 11, 2026 update: Atlantis is shelved. Omerta remains the active product on Neocities, Tumblr, and the primary site. Atlantis source is preserved privately under `support/atlantis` for reference, not offered as a download or active release. The Atlantis launch plans below are historical, not current instructions.
+> September 11, 2026: Atlantis development has resumed on the private `atlantis` branch. `main` remains Omerta. Atlantis runs from `apps/atlantis`, with an independent database, session secret and deployment. Existing Neocities and Tumblr pages remain Omerta until a separate release is verified. See `PRODUCTS.md` for current capabilities and deployment settings; the broader pitch below includes future work.
 
 ## Omerta Chat, Atlantis Chat, Illicit API & ResupplyLocker
 
