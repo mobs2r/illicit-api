@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070e19">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Atlantis Chat. Practice games, arcade collections, and daily coins.">
+  <title>Atlantis Chat</title>
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#070e19;color:#cddbea;font:12px/1.5 system-ui,sans-serif}header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:7px 13px;border-bottom:1px solid #294563}header strong{color:#8bc9ff}header span{color:#93a8be}a{color:#99ceff}header a{margin-left:auto}iframe{display:block;border:0;width:100%;flex:1;min-height:0;background:#070e19}noscript{padding:20px}:focus-visible{outline:2px solid #edc477;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <header><strong>🔱 Atlantis Chat</strong><span id="status" role="status">Connecting…</span><a id="direct" href="https://ill.up.railway.app/" target="_blank" rel="noopener">Open Atlantis ↗</a></header>
+  <iframe id="atlantis" title="Atlantis Chat — Games and Collections" src="https://ill.up.railway.app/?embed=neocities" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <noscript>JavaScript is needed for the games. <a href="https://ill.up.railway.app/" target="_blank" rel="noopener">Open Atlantis directly.</a></noscript>
+  <script>
+    'use strict';
+    const origin = 'https://ill.up.railway.app';
+    const frame = document.getElementById('atlantis');
+    const status = document.getElementById('status');
+    const routes = new Set(['home','typing','pool','library','collection','costs']);
+    const route = () => routes.has(location.hash.slice(1)) ? location.hash : '#home';
+    function navigate() { frame.src = origin + '/?embed=neocities' + route(); document.getElementById('direct').href = origin + '/' + route(); }
+    navigate(); window.addEventListener('hashchange', navigate);
+    const timeout = setTimeout(() => { status.textContent = 'Not loading? Use Open Atlantis.'; }, 15000);
+    window.addEventListener('message', event => {
+      if (event.origin !== origin || event.source !== frame.contentWindow || !event.data || event.data.type !== 'atlantis:ready' || event.data.version !== 1) return;
+      clearTimeout(timeout); status.textContent = 'Games & Collections · Accounts Open in a Separate Tab';
+    });
+  </script>
+</body>
+</html>
+
+

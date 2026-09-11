@@ -19095,7 +19095,23 @@
     .omerta-home h1 { color:var(--home-text);font-size:26px;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px; }
     .omerta-home p { color:var(--home-muted);font-size:12px;margin:0; }
     .omerta-home-head button { border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-accent);border-radius:7px;padding:9px 12px;font-size:11px; }
-    .omerta-home-grid { display:grid;grid-template-columns:minmax(0,1.8fr) minmax(235px,1fr);gap:14px; }
+    .omerta-home { max-width:1300px;margin:20px auto 32px;font:13px/1.55 'Segoe UI',Tahoma,Arial,sans-serif; }
+    .omerta-home-head { margin-bottom:20px;padding:0; }
+    .omerta-home-grid { display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start; }
+    .omerta-home .omerta-welcome { height:205px;min-height:0;margin-bottom:20px;background:linear-gradient(110deg,var(--home-bg),#38211c); }
+    .omerta-home .omerta-welcome-copy { padding:26px; }
+    .omerta-home .omerta-welcome-art { flex-basis:40%; }
+    .omerta-home .omerta-welcome-art::before { width:190px;height:190px; }
+    .omerta-home .omerta-welcome-art::after { width:138px;height:138px; }
+    .omerta-home .omerta-welcome-art span { font-family:Arial,sans-serif;font-variant-emoji:text;color:var(--home-accent); }
+    .omerta-home .omerta-home-side { gap:14px; }
+    .omerta-home .omerta-home-panel { flex:none; }
+    .omerta-home .omerta-home-links { grid-template-columns:1fr;padding:10px; }
+    .omerta-home .omerta-home-games { flex:none; }
+    .omerta-home .omerta-home-card { flex-basis:calc((100% - 12px)/2); }
+    .omerta-home .omerta-home-quick { margin-top:14px; }
+    body.omerta-light-mode .omerta-home .omerta-welcome { background:linear-gradient(110deg,var(--home-bg),var(--home-inset)); }
+    @media(max-width:760px) { .omerta-home { margin-top:10px; }.omerta-home-grid { grid-template-columns:1fr;gap:16px; }.omerta-home .omerta-home-card { flex-basis:82%; }.omerta-home .omerta-welcome-copy { padding:20px 16px; }.omerta-home .omerta-welcome-art { flex-basis:32%; } }
     .omerta-home,.omerta-home * { box-sizing:border-box; }
     .omerta-home-grid>div:first-child { display:flex;flex-direction:column; }
     .omerta-home-games { flex:1; }
@@ -19203,9 +19219,9 @@
         <div id="navigationView">
           <section class="omerta-home" aria-labelledby="omertaHomeTitle">
             <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
-            <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><span>⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
             <div class="omerta-home-grid">
               <div>
+                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><span>⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
                 <div class="omerta-home-games">
                   <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
                   <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
