@@ -16,6 +16,7 @@ const names = [
   'loadCommunityChatHistory', 'switchCommunityChatChannel', 'openCommunityChatDm',
   'sendCommunityChatMessage', 'sendCommunityChatGif', 'captureCommunityChatViewport',
   'restoreCommunityChatViewport', 'scrollCommunityChatToBottom', 'updateCommunityChatJumpButton',
+  'communityChatDayKey', 'communityChatDayLabel',
   'communityChatMessageSelector', 'refreshCommunityChatControls', 'connectCommunityChat', 'sendCommunityChatSocket'
 ];
 const source = names.map(name => {
@@ -103,6 +104,14 @@ function harness() {
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const message = (id, channel = 'general', extra = {}) => ({ id, channel, body: `message ${id}`, steamId: 'me', recipientSteamId: '', ...extra });
+
+test('calendar days use local boundaries and readable recent labels', () => {
+  const h = harness();
+  const today = new Date(2026,8,11,9,0,0), yesterday = new Date(2026,8,10,23,59,0);
+  assert.notEqual(h.context.communityChatDayKey(today), h.context.communityChatDayKey(yesterday));
+  assert.equal(h.context.communityChatDayLabel(today,today), 'Today');
+  assert.equal(h.context.communityChatDayLabel(yesterday,today), 'Yesterday');
+});
 
 test('a confirmed send clears only its own unchanged draft and blocks repeated clicks', async () => {
   const h = harness();
