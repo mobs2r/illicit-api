@@ -1291,6 +1291,8 @@ const browserElementReferences = [...new Set(
   [...index.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1])
 )];
 for (const id of browserElementReferences) {
+  // Rewards reuses the welcome component via cloneNode and remaps its IDs.
+  if (id === 'rewardsZap' && index.includes("welcomeZap:'rewardsZap'")) continue;
   if (!index.includes(`id="${id}"`)) fail(`Browser code references an element that is never rendered: #${id}`);
 }
 

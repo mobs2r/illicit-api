@@ -19243,9 +19243,9 @@
     html #gamesView :is(.pachinko-side,.crash-side) { height:auto!important;min-height:0; }
     html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:330px;overflow:auto; }
     body.omerta-light-mode #gamesView :is(.pachinko-controls,.crash-controls) { background:#f8fff8;border-color:#bfd6bf;color:#18351d; }
-    #welcomeZap { position:relative;width:110px;height:110px;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1;touch-action:manipulation; }
-    #welcomeZap:disabled { cursor:progress; }
-    #welcomeZap.is-pinging { animation:zap-ping .32s ease-out; }
+    :is(#welcomeZap,#rewardsZap) { position:relative;width:110px;height:110px;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1;touch-action:manipulation; }
+    :is(#welcomeZap,#rewardsZap):disabled { cursor:progress; }
+    :is(#welcomeZap,#rewardsZap).is-pinging { animation:zap-ping .32s ease-out; }
     @keyframes zap-ping { 40% { transform:scale(.88);box-shadow:0 0 35px var(--mark-color); } }
     .home-scene .home-pool-render { position:absolute;left:50%;top:50%;width:min(58%,240px);height:112px;transform:translate(-50%,-50%) rotate(-8deg);border:8px solid #392b26;border-radius:14px;background:var(--preview-felt);box-shadow:0 18px 28px #0005,inset 0 0 20px #0004; }
     .home-pool-render::before { content:'';position:absolute;inset:-5px;background:radial-gradient(circle at 0 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 0 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 100%,#070b0d 0 7px,transparent 8px); }
@@ -19263,15 +19263,15 @@
       html #gamesView :is(.pachinko-side,.crash-side) { display:grid!important; }
       html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:140px; }
     }
-    @media(prefers-reduced-motion:reduce) { #welcomeZap.is-pinging { animation:none; } }
+    @media(prefers-reduced-motion:reduce) { :is(#welcomeZap,#rewardsZap).is-pinging { animation:none; } }
     /* Navigation: three quiet, independently controllable ribbons. */
     .sr-only { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important; }
     .omerta-home .omerta-welcome-art small { color:var(--home-accent); }
     .omerta-home .omerta-welcome-art .welcome-mark-name { display:block;top:18px;bottom:auto;letter-spacing:5px; }
     .omerta-home .omerta-welcome-art .welcome-mark-motto { bottom:18px; }
-    #welcomeZap::before { content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,var(--mark-color),transparent 68%);opacity:.08;transition:opacity .3s ease;pointer-events:none; }
-    #welcomeZap:hover::before,#welcomeZap:focus-visible::before { opacity:.28; }
-    #welcomeZap:hover .zap-logo,#welcomeZap:focus-visible .zap-logo { animation:none;opacity:1; }
+    :is(#welcomeZap,#rewardsZap)::before { content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,var(--mark-color),transparent 68%);opacity:.08;transition:opacity .3s ease;pointer-events:none; }
+    :is(#welcomeZap,#rewardsZap):hover::before,:is(#welcomeZap,#rewardsZap):focus-visible::before { opacity:.28; }
+    :is(#welcomeZap,#rewardsZap):hover .zap-logo,:is(#welcomeZap,#rewardsZap):focus-visible .zap-logo { animation:none;opacity:1; }
     .omerta-home-side .omerta-home-panel { flex:0 0 auto; }
     .omerta-home-links span img { width:18px;height:18px;object-fit:contain;display:block; }
     #homeProfileSummary { padding:16px; }
@@ -19309,7 +19309,62 @@
     @media(max-width:760px) { .omerta-home-side { grid-template-columns:1fr 1fr; }.home-profile-panel { grid-column:1/-1; } }
     @media(max-width:440px) { .omerta-home-side { grid-template-columns:1fr; }.omerta-home .home-scroll-rail>.omerta-home-card { flex-basis:76%; }.home-scroll-edge { width:36px; } }
     @media(pointer:coarse) { .home-scroll-edge { opacity:.8;pointer-events:auto; } }
-    @media(prefers-reduced-motion:reduce) { #welcomeZap::before,.home-scroll-edge { transition:none; } }
+    @media(prefers-reduced-motion:reduce) { :is(#welcomeZap,#rewardsZap)::before,.home-scroll-edge { transition:none; } }
+    /* Shared identity tile and Rewards. */
+    #rewardsProfileSummary { padding:16px; }
+    .profile-tile-bonuses { border-top:1px solid var(--home-line);margin-top:14px;padding-top:12px;display:grid;gap:9px;font-size:11px;color:var(--home-muted); }
+    .profile-tile-bonuses>div { display:flex;justify-content:space-between;gap:8px; }
+    .profile-tile-bonuses strong { color:var(--home-text);font-variant-numeric:tabular-nums; }
+    .profile-tile-bonuses small { line-height:1.5;font-size:10px; }
+    .profile-tile-uid { display:block;margin-top:12px;color:var(--home-muted);font:10px monospace; }
+    .rewards-intro { margin:12px auto 20px;width:100%; }
+    #rewardsWelcome { display:flex;min-width:0; }
+    #rewardsWelcome .omerta-welcome { min-height:220px;flex:1; }
+    .omerta-rewards { --home-bg:#181411;--home-inset:#221b17;--home-line:#493830;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;max-width:1300px;min-height:0;padding:0 0 22px;color:var(--home-text); }
+    body.omerta-light-mode .omerta-rewards { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
+    .rewards-tabs { display:flex;gap:8px;border-bottom:1px solid var(--home-line);padding-bottom:10px; }
+    .rewards-tabs button,.rewards-footer button,.rewards-reset button { padding:10px 14px;border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-text);border-radius:8px;cursor:pointer; }
+    .rewards-tabs button[aria-pressed="true"] { background:var(--home-inset);border-color:var(--home-accent); }
+    .rewards-tabs button span { margin-left:6px;color:var(--home-accent); }
+    .rewards-overview { display:grid;grid-template-columns:1fr auto;gap:14px;padding:20px;border:1px solid var(--home-line);border-radius:12px;background:linear-gradient(110deg,var(--home-inset),var(--home-bg)); }
+    .rewards-overview h2 { font-size:22px;text-align:left;margin:8px 0 0;color:var(--home-text); }
+    .rewards-overview h2 span { color:var(--home-accent);font:18px monospace; }
+    .rewards-overview small { color:var(--home-muted);font-size:11px; }
+    .rewards-overview>small,.rewards-overview>progress { grid-column:1/-1; }
+    .rewards-reset { display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center; }
+    .rewards-reset span { color:var(--home-muted);font-size:11px; }
+    .rewards-reset strong { grid-column:1;font:18px monospace;color:var(--home-text); }
+    .rewards-reset button { grid-column:2;grid-row:1/3; }
+    .omerta-rewards progress { display:block;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;appearance:none;background:var(--home-line);accent-color:var(--home-accent); }
+    .omerta-rewards progress::-webkit-progress-bar { background:var(--home-line);border-radius:8px; }
+    .omerta-rewards progress::-webkit-progress-value { background:var(--home-accent);border-radius:8px; }
+    .omerta-rewards progress::-moz-progress-bar { background:var(--home-accent);border-radius:8px; }
+    .rewards-list { display:grid;gap:10px; }
+    .reward-row { display:grid;grid-template-columns:52px minmax(0,1fr) 70px 120px;align-items:center;gap:18px;padding:18px;border:1px solid var(--home-line);background:var(--home-bg);border-radius:12px; }
+    .reward-row[data-state="ready"] { border-color:var(--home-accent);background:linear-gradient(100deg,var(--home-inset),var(--home-bg)); }
+    .reward-row[data-state="claimed"] .reward-icon,.reward-row[data-state="claimed"] .reward-payout { opacity:.55; }
+    .reward-icon { width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--home-line);background:var(--home-inset);border-radius:14px;font-size:24px;color:var(--home-accent); }
+    .reward-title { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
+    .reward-title h3 { margin:0;font-size:15px;color:var(--home-text); }
+    .reward-title small { padding:3px 7px;border-radius:12px;background:var(--home-inset);color:var(--home-muted);font-size:9px;text-transform:uppercase;letter-spacing:1px; }
+    .reward-detail p { font-size:11px;color:var(--home-muted);margin:6px 0 10px;line-height:1.5; }
+    .reward-progress { display:flex;align-items:center;gap:12px; }
+    .reward-progress span { flex-shrink:0;font:11px monospace;color:var(--home-muted); }
+    .reward-payout { text-align:center;color:var(--home-accent);font-variant-numeric:tabular-nums; }
+    .reward-payout strong { display:block;font-size:18px; }.reward-payout small { font-size:10px; }
+    .reward-action { padding:11px 8px;border:1px solid var(--home-line);background:var(--home-inset);border-radius:8px;color:var(--home-text);cursor:pointer; }
+    .reward-row[data-state="ready"] .reward-action { border-color:var(--home-accent);color:var(--home-accent); }
+    .reward-action:disabled { opacity:.55;cursor:default; }
+    .omerta-rewards button:focus-visible { outline:2px solid var(--home-accent);outline-offset:3px; }
+    .rewards-footer { display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--home-muted);padding-top:8px; }
+    #gamesView #dailyPanel.active { display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-content:start;padding:12px; }
+    #dailyPanel .rewards-intro,#dailyPanel .rewards-intro .omerta-home-grid { display:contents; }
+    #rewardsWelcome { grid-column:1;grid-row:1; }
+    #dailyPanel .rewards-intro .omerta-home-side { grid-column:2;grid-row:1/3;align-self:start; }
+    #dailyBoardContent { grid-column:1;grid-row:2; }
+    @media(max-width:760px) { .rewards-intro .omerta-home-grid { grid-template-columns:1fr; }.reward-row { gap:12px;grid-template-columns:40px minmax(0,1fr) 70px;padding:14px; }.reward-icon { width:40px;height:40px;font-size:20px; }.reward-action { grid-column:2/4; }.rewards-overview { padding:14px; }.rewards-intro .omerta-home-side { display:block; } }
+    @media(max-width:900px) { #gamesView #dailyPanel.active { grid-template-columns:minmax(0,1fr);padding:4px; }#dailyPanel .rewards-intro .omerta-home-side { grid-column:1;grid-row:2; }#dailyBoardContent { grid-column:1;grid-row:3; } }
+    @media(max-width:440px) { .rewards-overview { grid-template-columns:1fr; }.rewards-reset { justify-self:start; }.rewards-tabs button { padding:10px;font-size:11px; }.rewards-footer { align-items:stretch;flex-direction:column; } }
   </style>
 </head>
 
@@ -19440,7 +19495,7 @@
           <div class="tool-section">
             <div class="tool-body">
               <div class="mini-tabs" role="tablist" aria-label="Arcade games">
-                <button type="button" class="mini-tab active" data-mini-tab="dailyPanel" role="tab" aria-controls="dailyPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#9733;</span><span>Daily</span></button>
+                <button type="button" class="mini-tab active" data-mini-tab="dailyPanel" role="tab" aria-controls="dailyPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#9733;</span><span>Rewards</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="poolPanel" role="tab" aria-controls="poolPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="typingPanel" role="tab" aria-controls="typingPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9000;</span><span>Typing</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel" role="tab" aria-controls="pachinkoPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9679;</span><span>Pachinko</span></button>
@@ -19452,10 +19507,11 @@
                 <strong>Wagering locked</strong>
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
               </div>
-              <div id="dailyPanel" class="game-panel active" aria-label="Daily CrabCoin board">
-                <div class="daily-board-shell" id="dailyBoardContent" aria-live="polite">
+              <div id="dailyPanel" class="game-panel active" aria-label="Omerta Rewards">
+                <section class="omerta-home rewards-intro" aria-label="Welcome and your profile"><div class="omerta-home-grid"><div id="rewardsWelcome"></div><aside class="omerta-home-side"><section class="omerta-home-panel"><h2>Your Profile</h2><div id="rewardsProfileSummary"></div></section></aside></div></section>
+                <div class="daily-board-shell omerta-rewards" id="dailyBoardContent">
                   <div class="daily-board-state daily-board-skeleton">
-                    <strong>Opening the Daily Board…</strong>
+                    <strong>Opening Rewards…</strong>
                     <p>Checking today’s route, rewards, and wallet activity.</p>
                   </div>
                 </div>
@@ -23461,7 +23517,7 @@
         mood: 'cheerful',
         title: 'Earning and Spending Coins',
         keywords: 'crabcoin balance daily reward quests spinner wager economy',
-        text: "Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
+        text: "Check Rewards for daily challenges, achievements, and the reward wheel. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
       },
       {
@@ -24950,6 +25006,7 @@
     function persistUserSettings(options = {}) {
       updateAdultControls();
       saveSettingsToLocal();
+      renderHomeProfile();
       return options.remote === false ? Promise.resolve(null) : saveSettingsToProfile();
     }
 
@@ -24970,6 +25027,7 @@
           applyTheme(userSettings.theme);
           updateAdultControls();
           loadUserSettings();
+          renderHomeProfile();
           if (userSettings.adultBirthdate) saveSettingsToProfile();
         }
       } catch (e) {
@@ -31582,6 +31640,7 @@
 
     function updateStatusBar() {
       renderHomeProfile();
+      syncRewardsIdentity();
       syncArcadeDebtLock();
       updateBrowserTitleScroller();
       const statusRight = document.getElementById('statusRight');
@@ -41519,6 +41578,21 @@
     let dailyBoardData = null;
     let dailyBoardRequest = null;
     let dailyBoardCountdownTimer = null;
+    let dailyBoardGeneration = 0;
+    let dailyBoardRetryAt = 0;
+    let dailyBoardLastLoaded = 0;
+
+    function syncRewardsIdentity() {
+      const token = currentUser ? getSessionToken() : '';
+      if (syncRewardsIdentity.token === token) return;
+      syncRewardsIdentity.token = token;
+      dailyBoardGeneration += 1;
+      dailyBoardRequest = null;
+      dailyBoardData = null;
+      clearInterval(dailyBoardCountdownTimer);
+      renderDailyBoardState(token ? 'Opening Rewards…' : 'Your rewards are waiting.', token ? 'Checking your challenges and achievements.' : 'Sign in to see your challenges and achievements.', token ? 'refresh' : 'signin');
+      if (token && document.getElementById('dailyPanel')?.getClientRects().length) loadDailyBoard();
+    }
 
     function formatDailyBoardCoins(value) {
       return (Number(value) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -41535,10 +41609,11 @@
     }
 
     function updateDailyBoardCountdown() {
+      if (document.hidden || !document.getElementById('dailyPanel')?.getClientRects().length) return;
       const target = document.getElementById('dailyBoardResetCountdown');
       if (!target || !dailyBoardData?.reset_at) return;
       target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
-      if (new Date(dailyBoardData.reset_at).getTime() <= Date.now()) loadDailyBoard({ force: true, silent: true });
+      if ((new Date(dailyBoardData.reset_at).getTime() <= Date.now() || Date.now() - dailyBoardLastLoaded >= 15000) && Date.now() >= dailyBoardRetryAt && !dailyBoardRequest) loadDailyBoard({ silent: true });
     }
 
     function startDailyBoardCountdown() {
@@ -41547,88 +41622,58 @@
       dailyBoardCountdownTimer = setInterval(updateDailyBoardCountdown, 1000);
     }
 
+    let rewardsSection = 'daily';
     function dailyQuestAction(quest) {
       if (quest.claimed) return { action: '', label: 'Claimed', disabled: true };
-      if (quest.completed) return { action: 'claim', label: `Claim +${formatDailyBoardCoins(quest.reward_coins)}` };
-      return ({
-        daily_spin: { action: 'spin', label: 'Open wheel' },
-        typing_run: { action: 'typing', label: 'Start Type Run' },
-        community_message: { action: 'chat', label: 'Open chat' }
-      })[quest.quest_type] || { action: 'refresh', label: 'Check progress' };
+      if (quest.completed) return { action: 'claim', label: 'Claim coins' };
+      return { action: quest.action || 'refresh', label: 'Continue' };
     }
 
     function renderDailyBoard(data) {
       const root = document.getElementById('dailyBoardContent');
       if (!root) return;
+      if (dailyBoardData && root.dataset.section === rewardsSection && JSON.stringify(data) === JSON.stringify(dailyBoardData)) return;
+      const focused = root.contains(document.activeElement) ? document.activeElement.dataset : null;
+      const focusReward = focused?.questId, focusSection = focused?.section;
+      root.dataset.section = rewardsSection;
       dailyBoardData = data;
-      const wallet = data.wallet || {};
-      const spin = data.spin || {};
-      const summary = data.summary || {};
       const quests = Array.isArray(data.quests) ? data.quests : [];
-      const spinCopy = spin.can_spin
-        ? 'Your daytime wheel is ready. Spin once before the window closes.'
-        : spin.window_open
-          ? 'Today’s wheel is banked. Keep the streak moving tomorrow.'
-          : 'The daytime wheel opens at 8:00 AM Regina time.';
+      const achievements = Array.isArray(data.achievements) ? data.achievements : [];
+      const rows = rewardsSection === 'achievement' ? achievements : quests;
+      const completed = rows.filter(row => row.completed).length;
+      const claimed = rows.filter(row => row.claimed).length;
+      const ready = rows.filter(row => row.completed && !row.claimed).length;
       root.innerHTML = `
-        <section class="daily-board-hero">
-          <div>
-            <span class="daily-board-kicker">Daily operations</span>
-            <h2>Your CrabCoin route</h2>
-            <p>One clean circuit through rewards, a skill run, and the community. Progress comes from verified activity already inside Omerta.</p>
-          </div>
-          <div class="daily-board-reset">
-            <span>Board resets in</span>
-            <strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong>
-            <button type="button" class="daily-board-button secondary" data-daily-action="refresh">Refresh</button>
-          </div>
+        <div class="rewards-tabs" role="group" aria-label="Reward categories">
+          <button type="button" data-daily-action="section" data-section="daily" aria-pressed="${rewardsSection === 'daily'}">★ Daily challenges <span>${quests.filter(row=>row.completed&&!row.claimed).length}</span></button>
+          <button type="button" data-daily-action="section" data-section="achievement" aria-pressed="${rewardsSection === 'achievement'}">♛ Achievements <span>${achievements.filter(row=>row.completed&&!row.claimed).length}</span></button>
+        </div>
+        <section class="rewards-overview">
+          <div><small>${rewardsSection === 'daily' ? 'DAILY ROTATION' : 'YOUR MILESTONES'}</small><h2>${rewardsSection === 'daily' ? 'Daily challenges' : 'Achievements'} <span>${claimed} / ${rows.length}</span></h2></div>
+          <div class="rewards-reset"><span>${rewardsSection === 'daily' ? 'Resets in' : 'Daily reset'}</span><strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong><button type="button" data-daily-action="refresh" aria-label="Refresh reward progress">↻</button></div>
+          <progress value="${claimed}" max="${Math.max(1,rows.length)}" aria-label="${claimed} of ${rows.length} rewards claimed"></progress>
+          <small>${ready} ready to claim · ${completed} complete${rewardsSection === 'daily' ? ' · Optional challenges; no all-clear bonus.' : ' · One-time rewards.'}</small>
         </section>
-        <section class="daily-board-summary" aria-label="Today’s account activity">
-          <div class="daily-summary-card" data-tone="gold"><span>Wallet</span><strong>${formatDailyBoardCoins(wallet.balance)} coins</strong></div>
-          <div class="daily-summary-card" data-tone="good"><span>Earned today</span><strong>+${formatDailyBoardCoins(wallet.earned_today)}</strong></div>
-          <div class="daily-summary-card"><span>Spent today</span><strong>${formatDailyBoardCoins(wallet.spent_today)}</strong></div>
-          <div class="daily-summary-card"><span>Route</span><strong>${Number(summary.completed) || 0}/${Number(summary.total) || 0} complete</strong></div>
-        </section>
-        <section class="daily-route-grid">
-          <article class="daily-route-card">
-            <div class="daily-route-card-head">
-              <span>Daytime wheel</span>
-              <span class="daily-streak-badge">${Number(spin.streak) || 0} day streak</span>
-            </div>
-            <h3>${spin.can_spin ? 'A reward is waiting.' : spin.window_open ? 'Today’s spin is secured.' : 'The wheel is off-hours.'}</h3>
-            <p>${spinCopy}</p>
-            <button type="button" class="daily-board-button${spin.can_spin ? '' : ' secondary'}" data-daily-action="spin"${spin.window_open ? '' : ' disabled'}>${spin.can_spin ? 'Open reward wheel' : spin.window_open ? 'View reward wheel' : 'Opens at 8:00 AM'}</button>
-          </article>
-          <div class="daily-quest-list" aria-label="Daily objectives">
-            ${quests.length ? quests.map(quest => {
-              const action = dailyQuestAction(quest);
-              const target = Math.max(1, Number(quest.target) || 1);
-              const progress = Math.max(0, Math.min(target, Number(quest.progress) || 0));
-              const state = quest.claimed ? 'claimed' : quest.completed ? 'ready' : 'active';
-              const width = Math.round((progress / target) * 100);
-              return `<article class="daily-quest-card" data-state="${state}">
-                <div class="daily-quest-heading"><span class="daily-quest-eyebrow">Objective</span><span class="daily-ready-badge">+${formatDailyBoardCoins(quest.reward_coins)}</span></div>
-                <h3>${escapeHtml(quest.name)}</h3>
-                <p>${escapeHtml(quest.description)}</p>
-                <div class="daily-progress-track" aria-label="${progress} of ${target} complete"><div class="daily-progress-fill" style="width:${width}%"></div></div>
-                <div class="daily-quest-foot">
-                  <span class="daily-quest-progress">${progress}/${target}</span>
-                  <button type="button" class="daily-board-button${quest.completed ? '' : ' secondary'}" data-daily-action="${action.action}"${action.action === 'claim' ? ` data-quest-id="${escapeHtml(String(quest.id))}"` : ''}${action.disabled ? ' disabled' : ''}>${escapeHtml(action.label)}</button>
-                </div>
-              </article>`;
-            }).join('') : '<div class="daily-board-state"><strong>No objectives are posted.</strong><p>The reward desk is between rotations. Your wallet and wheel remain available.</p></div>'}
-          </div>
-        </section>
-        <section class="daily-route-card">
-          <div class="daily-route-card-head"><span>Next moves</span>${Number(summary.ready) ? `<span class="daily-ready-badge">${Number(summary.ready)} reward${Number(summary.ready) === 1 ? '' : 's'} ready</span>` : '<span class="daily-ready-badge">Build momentum</span>'}</div>
-          <h3>Earn freely, then put the balance to work.</h3>
-          <p>Type Run is the reliable no-wager earner. The Shop turns progress into collectibles, and Game Integrations carries your identity into supported titles.</p>
-          <div class="daily-next-actions">
-            <button type="button" class="daily-board-button" data-daily-action="typing">Start Type Run</button>
-            <button type="button" class="daily-board-button secondary" data-daily-action="shop">Browse Shop</button>
-            <button type="button" class="daily-board-button secondary" data-daily-action="integrations">Game Integrations</button>
-          </div>
-        </section>`;
+        <div class="rewards-list">
+          ${rows.map(quest=>{
+            const action=dailyQuestAction(quest),target=Math.max(1,Number(quest.target)||1),progress=Math.min(target,Math.max(0,Number(quest.progress)||0));
+            return `<article class="reward-row" data-state="${quest.claimed?'claimed':quest.completed?'ready':'active'}">
+              <span class="reward-icon" aria-hidden="true">${escapeHtml(quest.icon||'★')}</span>
+              <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3><small>${escapeHtml(quest.difficulty||'Milestone')}</small></div><p>${escapeHtml(quest.description)}</p>
+                <div class="reward-progress"><progress value="${progress}" max="${target}" aria-label="${escapeHtml(quest.name)}: ${progress} of ${target}"></progress><span>${progress} / ${target}</span></div>
+              </div>
+              <div class="reward-payout"><strong>+${formatDailyBoardCoins(quest.reward_coins)}</strong><small>coins</small></div>
+              <button type="button" class="reward-action" data-daily-action="${action.action}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
+            </article>`;
+          }).join('')}
+        </div>
+        <div class="rewards-footer"><span>Daily check-in and the reward wheel are separate.</span><button type="button" data-daily-action="spin">Open daily wheel ↗</button></div>`;
+      if (focusReward || focusSection) {
+        const match=[...root.querySelectorAll('button')].find(button=>focusReward ? button.dataset.questId===focusReward : button.dataset.section===focusSection);
+        if(match?.disabled) { const row=match.closest('.reward-row');if(row){row.tabIndex=-1;row.focus({preventScroll:true});} }
+        else match?.focus({preventScroll:true});
+      }
+      renderHomeProfile();
       startDailyBoardCountdown();
     }
 
@@ -41641,28 +41686,36 @@
     async function loadDailyBoard(options = {}) {
       const token = getSessionToken();
       if (!token) {
+        dailyBoardGeneration += 1;
+        dailyBoardRequest = null;
+        clearInterval(dailyBoardCountdownTimer);
         dailyBoardData = null;
-        renderDailyBoardState('Your route starts after sign-in.', 'Sign in to sync your wallet, daily objectives, and verified progress across devices.', 'signin');
+        renderDailyBoardState('Your rewards are waiting.', 'Sign in for daily challenges, achievements, and rewards you can claim across devices.', 'signin');
         return null;
       }
       if (dailyBoardRequest && !options.force) return dailyBoardRequest;
-      if (!options.silent && !dailyBoardData) renderDailyBoardState('Opening the Daily Board…', 'Checking today’s route, rewards, and wallet activity.');
+      const generation = ++dailyBoardGeneration;
+      if (!options.silent && !dailyBoardData) renderDailyBoardState('Opening Rewards…', 'Checking your challenges and achievements.');
       dailyBoardRequest = (async () => {
         try {
-          const response = await fetch(`${API_BASE}/api/engagement/daily`, {
+          const response = await fetch(`${API_BASE}/api/rewards`, {
             credentials: 'include',
             headers: getSessionAuthHeaders(),
             cache: 'no-store'
           });
-          const data = await readApiJson(response, 'Could not load the Daily Board.');
-          if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not load the Daily Board.'));
+          const data = await readApiJson(response, 'Could not load Rewards.');
+          if (getSessionToken() !== token || generation !== dailyBoardGeneration) return null;
+          if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not load Rewards.'));
+          dailyBoardLastLoaded = Date.now();
           renderDailyBoard(data);
           return data;
         } catch (error) {
-          if (!options.silent || !dailyBoardData) renderDailyBoardState('The board missed a connection.', error.message || 'Try again in a moment.', 'refresh');
+          if (getSessionToken() !== token || generation !== dailyBoardGeneration) return null;
+          dailyBoardRetryAt = Date.now() + 30000;
+          if (!options.silent || !dailyBoardData) renderDailyBoardState('Rewards are temporarily unavailable.', error.message || 'Try again in a moment.', 'refresh');
           return null;
         } finally {
-          dailyBoardRequest = null;
+          if (generation === dailyBoardGeneration) dailyBoardRequest = null;
         }
       })();
       return dailyBoardRequest;
@@ -41671,16 +41724,18 @@
     async function claimDailyQuest(questId, button) {
       if (!requireSignedIn('daily rewards')) return;
       if (!questId || button?.disabled) return;
+      const token = getSessionToken();
       const previousLabel = button?.textContent || 'Claim';
       if (button) { button.disabled = true; button.textContent = 'Claiming…'; }
       try {
-        const response = await fetch(`${API_BASE}/api/quests/claim`, {
+        const response = await fetch(`${API_BASE}/api/rewards/claim`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ questId })
+          body: JSON.stringify({ id: questId, kind: button.dataset.rewardKind, period: button.dataset.period })
         });
         const data = await readApiJson(response, 'Could not claim this reward.');
+        if (getSessionToken() !== token) return;
         if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not claim this reward.'));
         if (currentUser && Number.isFinite(Number(data.new_balance))) {
           currentUser.balance = Number(data.new_balance);
@@ -41688,9 +41743,10 @@
         }
         playSound('coin');
         confettiBurst();
-        showToast(`Daily objective paid ${formatDailyBoardCoins(data.reward)} coins.`, 'success');
+        showToast(data.already_claimed ? 'That reward was already claimed.' : `Reward claimed: ${formatDailyBoardCoins(data.reward)} coins.`, 'success');
         await loadDailyBoard({ force: true, silent: true });
       } catch (error) {
+        if (getSessionToken() !== token) return;
         showToast(error.message || 'Could not claim this reward.', 'warning');
         if (button) { button.disabled = false; button.textContent = previousLabel; }
       }
@@ -41700,10 +41756,14 @@
       const button = event.target.closest('[data-daily-action]');
       if (!button) return;
       const action = button.dataset.dailyAction;
-      if (action === 'refresh') loadDailyBoard({ force: true });
+      if (action === 'section') { rewardsSection = button.dataset.section === 'achievement' ? 'achievement' : 'daily'; if(dailyBoardData) renderDailyBoard(dailyBoardData); }
+      else if (action === 'refresh') loadDailyBoard({ force: true });
       else if (action === 'signin') openAccountSettings();
       else if (action === 'spin') openSpinModal();
       else if (action === 'typing') activateArcadePanel('typingPanel');
+      else if (['pool','pachinko','roulette','crash'].includes(action)) activateArcadePanel(action+'Panel');
+      else if (action === 'zap') { document.getElementById('rewardsZap')?.focus(); document.getElementById('rewardsZap')?.scrollIntoView({block:'nearest'}); }
+      else if (action === 'rewards') { rewardsSection='daily';if(dailyBoardData)renderDailyBoard(dailyBoardData); }
       else if (action === 'integrations') activateArcadePanel('libraryPanel');
       else if (action === 'shop') switchTab('market');
       else if (action === 'chat') {
@@ -41812,7 +41872,7 @@
         if (targetPanelId === 'typingPanel') initTyping();
         if (targetPanelId === 'dailyPanel') loadDailyBoard({ silent: Boolean(dailyBoardData) });
         const arcadeNames = {
-          dailyPanel: 'Omerta Daily Board',
+          dailyPanel: 'Omerta Rewards',
           poolPanel: 'Omerta Pool',
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
@@ -44794,7 +44854,7 @@
       if (button.disabled) return;
       const clickToken = getSessionToken();
       button.disabled = true;
-      const status = document.getElementById('welcomeZapStatus');
+      const status = button.closest('.omerta-welcome').querySelector('[role="status"]');
       // Preserve the receipt across an uncertain network response: retrying the
       // same click must never issue a second credit.
       button.dataset.receipt ||= crypto.randomUUID();
@@ -44852,9 +44912,17 @@
     }
 
     function renderHomeProfile() {
-      const root = document.getElementById('homeProfileSummary');
+      ['homeProfileSummary','rewardsProfileSummary'].forEach(id => renderProfileTile(document.getElementById(id)));
+    }
+
+    function renderProfileTile(root) {
       if (!root) return;
-      const signature = JSON.stringify([currentUser?.steamId || currentUser?.id, currentUser?.username, currentUser?.balance, currentUser?.b1Count || currentUser?.b1_count, getAvatarUrl()]);
+      const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
+      const b1Bonus = Math.max(0,Number(currentUser?.b1BonusPercent ?? currentUser?.b1_bonus_percent) || 0);
+      const sarBonus = Math.max(0,Number(currentUser?.sarBonusPercent ?? currentUser?.sar_bonus_percent) || 0);
+      const arcadeBonus = Math.max(0,Number(currentUser?.arcadeBonusPercent ?? currentUser?.coin_bonus_percent) || 0);
+      const sarLevel = Math.max(0,Number(currentUser?.sarLevel ?? currentUser?.sar_level) || 0);
+      const signature = JSON.stringify([currentUser?.steamId || currentUser?.id, currentUser?.username, currentUser?.balance, currentUser?.b1Count || currentUser?.b1_count, getAvatarUrl(),profileStyle,b1Bonus,sarBonus,arcadeBonus,sarLevel,currentUser?.uid]);
       if (root.dataset.signature === signature) return;
       root.dataset.signature = signature;
       root.replaceChildren();
@@ -44864,6 +44932,7 @@
       avatar.src = getAvatarUrl(); avatar.alt = ''; avatar.width = 48; avatar.height = 48;
       const name = document.createElement('strong');
       name.textContent = currentUser?.username || 'Welcome, guest';
+      name.setAttribute('style',profileStyle);
       identity.append(avatar, name);
       identity.setAttribute('aria-label', currentUser ? 'Open your profile' : 'Sign in');
       identity.addEventListener('click', () => {
@@ -44878,12 +44947,19 @@
         signIn.addEventListener('click', openAccountSettings); root.append(signIn); return;
       }
       const stats = document.createElement('dl'); stats.className = 'home-profile-stats';
-      for (const [label, value] of [['Coins', Number(currentUser.balance)], ['B1', Number(currentUser.b1Count || currentUser.b1_count || 0)]]) {
+      for (const [label, value] of [['🪙 Coins', Number(currentUser.balance)], ['😎 B1', Number(currentUser.b1Count || currentUser.b1_count || 0)]]) {
         const cell = document.createElement('div'), term = document.createElement('dt'), amount = document.createElement('dd');
-        term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label === 'Coins' ? 3 : 0 }) : '—';
+        term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label.includes('Coins') ? 3 : 0 }) : '—';
         cell.append(term, amount); stats.append(cell);
       }
       root.append(stats);
+      const bonuses=document.createElement('div');bonuses.className='profile-tile-bonuses';
+      for(const [label,value] of [['🎮 Arcade bonus',`+${arcadeBonus.toFixed(2)}%`],['😎 B1 bonus',`+${b1Bonus.toFixed(2)}%`],['🐾 SAR level',`${sarLevel} · +${sarBonus.toFixed(2)}%`]]) {
+        const row=document.createElement('div'),term=document.createElement('span'),amount=document.createElement('strong');
+        term.textContent=label;amount.textContent=value;row.append(term,amount);bonuses.append(row);
+      }
+      const note=document.createElement('small');note.textContent='Bonuses apply to eligible game earnings; challenge rewards are fixed.';bonuses.append(note);root.append(bonuses);
+      if(currentUser.uid){const uid=document.createElement('small');uid.className='profile-tile-uid';uid.textContent=`UID ${currentUser.uid}`;root.append(uid);}
     }
 
     function openHomeIntegrations() {
@@ -44892,7 +44968,7 @@
     }
 
     function quietNavigationTooltips() {
-      for (const root of document.querySelectorAll('#navigationView, #tabBar, .win-titlebar')) {
+      for (const root of document.querySelectorAll('#navigationView, #dailyPanel, #tabBar, .win-titlebar')) {
         const clean = element => {
           if (!element.hasAttribute('title')) return;
           if (!element.hasAttribute('aria-label') && element.matches('button, input, select')) element.setAttribute('aria-label', element.getAttribute('title'));
@@ -45035,9 +45111,21 @@
           const source = document.getElementById(sourceId), icon = link.querySelector('span');
           if (source && icon) { icon.replaceChildren(...[...source.childNodes].map(node => node.cloneNode(true))); icon.querySelectorAll('[id]').forEach(node => node.removeAttribute('id')); }
         }
+        setupRewardsIntro();
         renderHomeProfile();
         quietNavigationTooltips();
       }
+    }
+
+    function setupRewardsIntro() {
+      const root=document.getElementById('rewardsWelcome'),source=document.querySelector('#navigationView .omerta-welcome');
+      if(!root || !source || root.children.length) return;
+      const banner=source.cloneNode(true);
+      const ids={omertaHomeTitle:'rewardsWelcomeTitle',welcomeZap:'rewardsZap',welcomeZapStatus:'rewardsZapStatus'};
+      banner.querySelectorAll('[id]').forEach(node=>{node.id=ids[node.id]||'rewards-'+node.id;});
+      banner.querySelector('button').addEventListener('click',event=>pingWelcomeZap(event.currentTarget));
+      banner.addEventListener('click',handleHomeNavigation);
+      root.append(banner);
     }
 
     function handleHomeNavigation(event) {
@@ -45254,7 +45342,7 @@
           run: () => window.toggleAudio()
         },
         {
-          id: 'daily-board', group: 'Arcade tools', icon: '★', label: 'Open Daily Board',
+          id: 'daily-board', group: 'Arcade tools', icon: '★', label: 'Open Rewards',
           description: 'Check today’s route, rewards, streak, and wallet activity', keywords: 'daily quests objectives rewards streak coins economy engagement',
           run: () => {
             switchTab('games');

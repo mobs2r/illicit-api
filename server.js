@@ -22,6 +22,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
+const rewards = require('./support/rewards');
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 const {
   buildOtpAuthUri,
@@ -1107,6 +1108,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['friends', 'friend_steam_id'],
   ['user_daily_quests', 'steam_id'],
   ['user_achievements', 'steam_id'],
+  ['reward_claims', 'steam_id'],
   ['lottery_tickets', 'steam_id'],
   ['lottery_contributions', 'steam_id'],
   ['weekly_leaderboard', 'steam_id'],
@@ -21245,6 +21247,38 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to remove friend' });
   }
+});
+
+app.get('/api/rewards', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`rewards-read:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Please wait a moment before refreshing Rewards.' });
+  if (!dbConnected) return res.status(503).json({ error: 'Rewards are temporarily unavailable.' });
+  try {
+    const slot = reginaDailyResetSlot();
+    res.json(await rewards.readState(pool, req.steamId, slot, dailyQuestDate(slot)));
+  } catch (error) {
+    logEndpointError(req, error, 'Rewards lookup failed');
+    res.status(503).json({ error: 'Rewards are temporarily unavailable. Your progress is safe; try again shortly.' });
+  }
+});
+
+app.post('/api/rewards/claim', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`rewards-claim:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Please wait a moment before claiming another reward.' });
+  if (!dbConnected) return res.status(503).json({ error: 'Rewards are temporarily unavailable.' });
+  let client;
+  try {
+    client = await pool.connect();
+    const slot = reginaDailyResetSlot();
+    const result = await rewards.claimReward(client, req.steamId, req.body || {}, slot, dailyQuestDate(slot));
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(req.steamId);
+    res.json(result);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logEndpointError(req, error, 'Reward claim failed');
+    res.status(503).json({ error: 'The reward could not be confirmed. You can safely retry.' });
+  } finally { client?.release(); }
 });
 
 function dailyQuestDate(resetSlot = reginaDailyResetSlot()) {
