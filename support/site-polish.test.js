@@ -11,7 +11,8 @@ test('welcome branding shares the footer silhouette and respects light mode and 
   assert.match(html, /mask-image:radial-gradient\(ellipse at center/);
   assert.match(html, /--mark-color:#39ff14/);
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)[^\n]*animation:none/);
-  assert.match(html, /\.zap-logo::before[^\n]*clip-path:polygon/);
+  assert.doesNotMatch(html, /\.zap-logo::before[^\n]*clip-path:polygon/);
+  assert.match(html, /font:64px\/1 'Segoe UI Emoji'/);
 });
 
 test('home game scenes use equipped pool equipment and distinct game geometry', () => {

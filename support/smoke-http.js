@@ -279,8 +279,8 @@ async function run() {
   assert((downloads.packages || []).every(download => download.iconUrl && download.iconLabel), 'A package is missing its game/runtime icon metadata');
   assert(!downloadMap.has('minecraft-server-kit') && !downloadMap.has('fivem-redm-altv-server-kit'), 'Legacy mixed-runtime packages are still advertised');
   assert(downloadMap.get('resupplylocker-webfishing-gdweave')?.requiresServerSecret === false, 'WEBFISHING public package was marked as requiring a server secret');
-  assert(downloadMap.get('resupplylocker-tumblr')?.status === 'insecure', 'Tumblr relay was advertised as safe or ready after the observed account termination');
-  assert(/terminated/i.test(downloadMap.get('resupplylocker-tumblr')?.riskNote || ''), 'Tumblr relay omitted its platform-enforcement warning');
+  assert(downloadMap.get('resupplylocker-tumblr')?.status === 'test', 'Tumblr relay must await renewed publication verification');
+  assert(/restored/i.test(downloadMap.get('resupplylocker-tumblr')?.riskNote || ''), 'Tumblr restoration status missing');
   assert(downloadMap.get('resupplylocker-hot-page')?.status === 'test', 'Unpublished Hot Page relay was advertised as live-verified');
   assert(downloadMap.get('resupplylocker-vercel')?.status === 'restricted', 'Vercel Hobby relay omitted its non-commercial restriction');
   assert(downloadMap.get('resupplylocker-azure-static')?.status === 'restricted', 'Azure Static Web Apps relay omitted its personal-project warning');

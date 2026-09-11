@@ -19151,16 +19151,14 @@
     .omerta-home a:focus-visible,.omerta-home button:focus-visible { outline:2px solid var(--home-accent);outline-offset:3px; }
     .omerta-home-links a:hover,.omerta-home-quick a:hover,.omerta-home-quick button:hover { background:var(--home-inset);color:var(--home-text); }
     body.omerta-light-mode .omerta-home { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
-    /* A single colorable silhouette avoids platform-dependent yellow emoji. */
-    .zap-logo { color:#a51f24;filter:none!important;text-shadow:none!important;font-size:0!important;display:inline-grid;place-items:center;width:16px;height:20px;vertical-align:middle; }
-    .zap-logo::before { content:'';display:block;width:100%;height:100%;background:currentColor;clip-path:polygon(55% 0,0 56%,40% 56%,25% 100%,100% 34%,60% 34%,75% 0); }
-    body.omerta-light-mode .zap-logo,.directory-widget[data-theme="light"] .zap-logo { color:#39ff14!important;filter:none!important;text-shadow:none!important; }
+    /* Preserve the original emoji silhouette; recolor without distorting it. */
+    .zap-logo { display:inline-block;width:auto;height:auto;font-size:16px;line-height:1;vertical-align:middle;flex-shrink:0;text-shadow:none;filter:brightness(0) saturate(100%) invert(16%) sepia(78%) saturate(3214%) hue-rotate(337deg) brightness(83%) contrast(104%)!important; }
+    body.omerta-light-mode .zap-logo,.directory-widget[data-theme="light"] .zap-logo { filter:brightness(0) saturate(100%) invert(81%) sepia(100%) saturate(2635%) hue-rotate(52deg) brightness(110%) contrast(110%)!important;text-shadow:none!important; }
     .omerta-home .omerta-welcome-art { --mark-color:#a51f24;--grid-color:#a65c4838;background:none;isolation:isolate; }
     .omerta-welcome-grid { position:absolute;inset:0;z-index:-1;background-image:linear-gradient(var(--grid-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-color) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at center,#000 15%,transparent 72%);pointer-events:none; }
     .omerta-home .omerta-welcome-art::before,.omerta-home .omerta-welcome-art::after { left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none; }
-    .omerta-home .omerta-welcome-art .zap-logo { position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:43px;height:64px;color:var(--mark-color)!important;animation:welcome-zap-glow 5s ease-in-out infinite; }
+    .omerta-home .omerta-welcome-art .zap-logo { position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:auto;height:auto;font:64px/1 'Segoe UI Emoji','Apple Color Emoji',sans-serif;font-variant-emoji:emoji;color:var(--mark-color)!important;animation:welcome-zap-glow 5s ease-in-out infinite; }
     @keyframes welcome-zap-glow { 0%,100% { opacity:.85; } 50% { opacity:1; } }
-    .omerta-home .omerta-welcome-art .zap-logo { filter:drop-shadow(0 0 8px var(--mark-color))!important; }
     body.omerta-light-mode .omerta-home .omerta-welcome-art { --mark-color:#39ff14;--grid-color:#32873b36; }
     body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
     body.omerta-light-mode .omerta-home .omerta-home-keys i:nth-child(3) { border-color:#448e42; }
@@ -23063,6 +23061,7 @@
       reddit: { name: 'Reddit', domain: 'reddit.com', className: 'reddit' },
       twitch: { name: 'Twitch', domain: 'twitch.tv', className: 'twitch' },
       kick: { name: 'Kick', domain: 'kick.com', className: 'kick' },
+      tumblr: { name: 'Tumblr', domain: 'tumblr.com', className: 'tumblr' },
       xbox: { name: 'Xbox', domain: 'xbox.com', className: 'xbox' },
       epic: { name: 'Epic', domain: 'epicgames.com', className: 'epic' },
       psn: { name: 'PlayStation', domain: 'playstation.com', className: 'psn' },
@@ -30862,7 +30861,7 @@
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
-            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox'].filter(authProviderEnabled))}
+            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox', 'kick', 'soundcloud'].filter(authProviderEnabled))}
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -30898,6 +30897,9 @@
               ${authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
               ${authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
               ${authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
+              ${authProviderEnabled('kick') ? authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick') : ''}
+              ${authProviderButton('soundcloud', '', 'SoundCloud · Link After Sign-In', {disabled:true,title:'SoundCloud is an account connection, not a standalone sign-in. Sign in first, then link it in your account.'})}
+              ${authProviderButton('tumblr', '', 'Tumblr · Coming Soon', {disabled:true,title:'Tumblr OAuth is not implemented in this build.'})}
             </div>
             <details class="auth-more-panel">
               <summary>More sign-in options</summary>
@@ -30905,7 +30907,7 @@
                 ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
                 ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
                 ${!authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
-                ${authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick')}
+                ${!authProviderEnabled('kick') ? authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick') : ''}
                 ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
                 ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
                 ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
