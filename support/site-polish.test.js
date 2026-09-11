@@ -25,10 +25,46 @@ test('home game scenes use equipped pool equipment and distinct game geometry', 
 
 test('home removes adult integration before reevaluating the verified gate', () => {
   let removed=0,appended=0;
-  const rail={querySelectorAll:()=>[],querySelector:()=>({remove:()=>removed++}),append:()=>appended++};
-  helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false})();
-  assert.equal(removed,1);assert.equal(appended,0);
+  const rail={dataset:{adult:'true'},querySelectorAll:selector=>selector==='[data-home-adult]'?[{remove:()=>removed++},{remove:()=>removed++}]:[],append:()=>appended++};
+  helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false,refreshHomeServices(){}})();
+  assert.equal(removed,2);assert.equal(appended,0);
+  assert.equal(rail.dataset.adult,'false');
   assert.match(html,/WELCOME TO THE FAMILY/);
+});
+
+test('home services include disabled connections but exclude adult providers without the gate', () => {
+  const rail={dataset:{},innerHTML:'',_homeScroller:{rebuild(){}}};
+  const context={document:{querySelector:()=>rail},AUTH_PROVIDER_META:{local:{},steam:{},kick:{},soundcloud:{},chaster:{}},canViewAdultContent:()=>false,isAdultAuthProvider:id=>id==='chaster',authProviderEnabled:id=>id==='steam',escapeHtml:value=>value,providerName:id=>id,providerFaviconImg:id=>`<img alt="" src="${id}">`};
+  helper('refreshHomeServices',context)();
+  assert.match(rail.innerHTML,/data-home-service="steam"/);
+  assert.match(rail.innerHTML,/data-home-service="kick" aria-label="kick · Disabled"/);
+  assert.match(rail.innerHTML,/data-home-service="soundcloud"/);
+  assert.doesNotMatch(rail.innerHTML,/chaster|data-home-service="local"/);
+});
+
+test('home profile safely renders the active balance and clears details on logout', () => {
+  const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
+  const root=element('div'),calls=[];
+  const user={id:'test',username:'<img onerror=bad()>',balance:123.456,b1Count:7};
+  const context={currentUser:user,getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
+  const render=helper('renderHomeProfile',context);render();
+  assert.equal(root.children[0].children[1].textContent,user.username);
+  assert.equal(root.children[1].children[0].children[1].textContent,'123.456');
+  user.balance=124.456;render();assert.equal(root.children[1].children[0].children[1].textContent,'124.456');
+  context.currentUser=null;render();
+  assert.equal(root.children[0].children[1].textContent,'Welcome, guest');
+  assert.equal(root.children[1].textContent,'Sign In');root.children[1].listeners.click();assert.deepEqual(calls,['settings']);
+});
+
+test('home layout retains static branding and puts the full directory before the About biography', () => {
+  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<!-- Music View -->'));
+  assert.match(home, /class="welcome-mark-name">OMERTA<\/small>/);
+  assert.match(home, /class="welcome-mark-motto">WELCOME TO THE FAMILY<\/small>/);
+  assert.match(home, /id="welcomeZapStatus" class="sr-only"/);
+  assert.doesNotMatch(home, /title=|omerta-home-quick|nav-discovery/);
+  assert.ok(home.indexOf('homeProfileHeading')<home.indexOf('omertaHomeCollection'));
+  assert.ok(html.indexOf('data-legal-panel="integrations"')<html.indexOf('data-legal-panel="mobs2r"'));
+  assert.match(html, /#welcomeZap:hover::before[^}]+opacity:\.28/);
 });
 
 test('Crash effects cannot start outside the active Crash panel', () => {
@@ -51,16 +87,19 @@ test('sound controls apply volume once and mute the master output', () => {
 });
 
 test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {
-  const calls=[], listeners=[];
-  const links=[{dataset:{homePanel:'typingPanel'}},{dataset:{homeTab:'inventory'}}].map(link=>({...link,addEventListener:(_event,handler)=>listeners.push(handler)}));
-  const setup=helper('setupOmertaHome',{document:{querySelectorAll:()=>links,getElementById:()=>null},blockArcadeNavigation:()=>false,switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)});
-  setup();
-  const event={button:0,preventDefault(){calls.push('prevented');}};
-  listeners[0](event);assert.deepEqual(calls,['prevented','games','typingPanel']);calls.length=0;
-  listeners[1]({...event,ctrlKey:true});assert.deepEqual(calls,[]);
-  listeners[1](event);assert.deepEqual(calls,['prevented','inventory']);
+  const calls=[];
+  let link={dataset:{homePanel:'typingPanel'}},blocked=false;
+  const navigate=helper('handleHomeNavigation',{blockArcadeNavigation:()=>blocked,switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel),openAccountSettings:()=>calls.push('settings'),showGameDetail:id=>calls.push(id)});
+  const event={target:{closest:()=>link},button:0,preventDefault(){calls.push('prevented');}};
+  navigate(event);assert.deepEqual(calls,['prevented','games','typingPanel']);calls.length=0;
+  blocked=true;navigate(event);assert.deepEqual(calls,['prevented']);calls.length=0;
+  link={dataset:{homeTab:'inventory'}};
+  navigate({...event,ctrlKey:true});assert.deepEqual(calls,[]);
+  navigate(event);assert.deepEqual(calls,['prevented','inventory']);calls.length=0;
+  link={dataset:{homeService:'kick'}};navigate(event);assert.deepEqual(calls,['prevented','settings']);calls.length=0;
+  link={dataset:{homeGame:'webfishing'}};navigate(event);assert.deepEqual(calls,['prevented','webfishing']);
   assert.match(html,/safeStartupStep\('home shortcuts', setupOmertaHome\)/);
-  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<div class="nav-discovery"'));
+  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<!-- Music View -->'));
   assert.doesNotMatch(home,/class="section(?:\s|")|item-status|data-nav-status/);
   assert.match(home,/href="\/\?art" data-home-tab="furry"/);
 });

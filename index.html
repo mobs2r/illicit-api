@@ -17512,11 +17512,11 @@
 
     /* Navigation is a calm directory instead of one uninterrupted red table.
        Lightweight labels preserve organization without restoring title bars. */
-    #navigationView .item-hover-url {
+    #integrationsDirectory .item-hover-url {
       display: none !important;
     }
 
-    #navigationView .section {
+    #integrationsDirectory .section {
       background: transparent;
       border: 0;
       border-radius: 0;
@@ -17526,11 +17526,11 @@
       width: 100%;
     }
 
-    #navigationView .section:last-child {
+    #integrationsDirectory .section:last-child {
       margin-bottom: 0;
     }
 
-    #navigationView .section-header {
+    #integrationsDirectory .section-header {
       background: transparent;
       border: 0;
       display: flex;
@@ -17538,7 +17538,7 @@
       padding: 0 2px 6px;
     }
 
-    #navigationView .section-title {
+    #integrationsDirectory .section-title {
       color: #BDAEAA;
       font-size: 9px;
       font-weight: 800;
@@ -17547,19 +17547,19 @@
       text-transform: uppercase;
     }
 
-    #navigationView .section > div:last-child {
+    #integrationsDirectory .section > div:last-child {
       display: grid;
       gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
-    #navigationView #expandedDependencyList {
+    #integrationsDirectory #expandedDependencyList {
       display: grid;
       gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
-    #navigationView .section-item {
+    #integrationsDirectory .section-item {
       background: #171412;
       border: 1px solid #302725;
       border-radius: 7px;
@@ -17567,27 +17567,27 @@
       overflow: hidden;
     }
 
-    #navigationView .section-item:hover {
+    #integrationsDirectory .section-item:hover {
       background: #211817;
       border-color: #6A2C27;
     }
 
-    #navigationView .item-content {
+    #integrationsDirectory .item-content {
       min-height: 34px;
       padding: 6px 8px;
     }
 
-    #navigationView .item-left {
+    #integrationsDirectory .item-left {
       gap: 6px;
     }
 
-    #navigationView .item-name {
+    #integrationsDirectory .item-name {
       color: #E6DAD4;
       font-size: 11px;
       line-height: 1.2;
     }
 
-    #navigationView .item-status {
+    #integrationsDirectory .item-status {
       background: #100E0D;
       border-color: #4B3430;
       color: #C6AAA4;
@@ -17595,65 +17595,65 @@
       padding: 3px 7px;
     }
 
-    #navigationView .item-status.inactive {
+    #integrationsDirectory .item-status.inactive {
       background: #151312;
       border-color: #302B29;
       color: #77706C;
     }
 
-    #navigationView .item-status.disabled {
+    #integrationsDirectory .item-status.disabled {
       background: #1B160C;
       border-color: #66521E;
       color: #D8B85E;
     }
 
-    #navigationView .item-favicon {
+    #integrationsDirectory .item-favicon {
       height: 14px;
       width: 14px;
     }
 
     @media (min-width: 821px) {
-      #navigationView #navigationNetworkLinks,
-      #navigationView #navigationPartnerLinks {
+      #integrationsDirectory #navigationNetworkLinks,
+      #integrationsDirectory #navigationPartnerLinks {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 720px) {
-      #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .section:not(:last-child) > div:last-child,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 480px) {
-      #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .section:not(:last-child) > div:last-child,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: 1fr;
       }
     }
 
-    body.omerta-light-mode #navigationView .section-item {
+    body.omerta-light-mode #integrationsDirectory .section-item {
       background: #FFF;
       border-color: #D8C9C4;
     }
 
-    body.omerta-light-mode #navigationView .section-item:hover {
+    body.omerta-light-mode #integrationsDirectory .section-item:hover {
       background: #F7EFEA;
       border-color: #A95A4D;
     }
 
-    body.omerta-light-mode #navigationView :is(.item-name, .section-title) {
+    body.omerta-light-mode #integrationsDirectory :is(.item-name, .section-title) {
       color: #4C2924;
     }
 
-    body.omerta-light-mode #navigationView .item-status {
+    body.omerta-light-mode #integrationsDirectory .item-status {
       background: #F6F0ED;
       border-color: #C9AAA3;
       color: #6B3A33;
     }
 
-    body.omerta-light-mode #navigationView .item-status.disabled {
+    body.omerta-light-mode #integrationsDirectory .item-status.disabled {
       background: #FFF8DF;
       border-color: #C8A84B;
       color: #725A11;
@@ -18226,7 +18226,7 @@
     }
 
     /* Navigation and inventory geometry: one predictable rhythm at every width. */
-    #navigationView .nav-section-toggle {
+    #integrationsDirectory .nav-section-toggle {
       appearance: none;
       align-items: center;
       color: inherit;
@@ -18236,18 +18236,18 @@
       width: 100%;
     }
 
-    #navigationView .nav-section-toggle:hover .section-title,
-    #navigationView .nav-section-toggle:focus-visible .section-title {
+    #integrationsDirectory .nav-section-toggle:hover .section-title,
+    #integrationsDirectory .nav-section-toggle:focus-visible .section-title {
       color: #F4EFEA;
     }
 
-    #navigationView .nav-section-toggle:focus-visible {
+    #integrationsDirectory .nav-section-toggle:focus-visible {
       border-radius: 7px;
       box-shadow: 0 0 0 2px #D00000;
       outline: 2px solid transparent;
     }
 
-    #navigationView .nav-section-summary {
+    #integrationsDirectory .nav-section-summary {
       align-items: center;
       color: #8F8580;
       display: inline-flex;
@@ -18259,7 +18259,7 @@
       text-transform: none;
     }
 
-    #navigationView .nav-section-chevron {
+    #integrationsDirectory .nav-section-chevron {
       border-bottom: 2px solid currentColor;
       border-right: 2px solid currentColor;
       display: block;
@@ -18269,39 +18269,39 @@
       width: 7px;
     }
 
-    #navigationView .nav-section-toggle[aria-expanded="false"] .nav-section-chevron {
+    #integrationsDirectory .nav-section-toggle[aria-expanded="false"] .nav-section-chevron {
       transform: rotate(-45deg);
     }
 
-    #navigationView .nav-section-grid,
-    #navigationView #expandedDependencyList {
+    #integrationsDirectory .nav-section-grid,
+    #integrationsDirectory #expandedDependencyList {
       align-items: stretch;
       display: grid;
       gap: 8px;
       grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     }
 
-    #navigationView .nav-section-grid[hidden] {
+    #integrationsDirectory .nav-section-grid[hidden] {
       display: none !important;
     }
 
-    #navigationView .section-item {
+    #integrationsDirectory .section-item {
       box-sizing: border-box;
       display: block;
       height: 100%;
       min-width: 0;
     }
 
-    #navigationView .section-item[data-directory-status="disabled"],
-    #navigationView .section-item[data-directory-status="former"] {
+    #integrationsDirectory .section-item[data-directory-status="disabled"],
+    #integrationsDirectory .section-item[data-directory-status="former"] {
       background: #13110F;
     }
 
-    #navigationView .section-item[data-directory-status="former"] {
+    #integrationsDirectory .section-item[data-directory-status="former"] {
       opacity: .72;
     }
 
-    #navigationView .item-content {
+    #integrationsDirectory .item-content {
       align-items: center;
       box-sizing: border-box;
       display: grid;
@@ -18312,13 +18312,13 @@
       padding: 8px 10px;
     }
 
-    #navigationView .item-left {
+    #integrationsDirectory .item-left {
       align-items: center;
       display: flex;
       min-width: 0;
     }
 
-    #navigationView .item-name {
+    #integrationsDirectory .item-name {
       display: block;
       min-width: 0;
       overflow: hidden;
@@ -18326,7 +18326,7 @@
       white-space: nowrap;
     }
 
-    #navigationView :is(.item-favicon, .favicon-error, .nav-link-mark) {
+    #integrationsDirectory :is(.item-favicon, .favicon-error, .nav-link-mark) {
       align-items: center;
       box-sizing: border-box;
       display: inline-flex;
@@ -18340,8 +18340,8 @@
       width: 20px;
     }
 
-    #navigationView .favicon-error,
-    #navigationView .nav-link-mark {
+    #integrationsDirectory .favicon-error,
+    #integrationsDirectory .nav-link-mark {
       background: #211C19;
       border: 1px solid #3C322D;
       border-radius: 5px;
@@ -18352,7 +18352,7 @@
       line-height: 1;
     }
 
-    #navigationView .item-status {
+    #integrationsDirectory .item-status {
       align-items: center;
       box-sizing: border-box;
       display: inline-flex;
@@ -18565,8 +18565,8 @@
     }
 
     @media (max-width: 720px) {
-      #navigationView .nav-section-grid,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .nav-section-grid,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
@@ -18592,12 +18592,12 @@
     }
 
     @media (max-width: 420px) {
-      #navigationView .nav-section-grid,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .nav-section-grid,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: 1fr;
       }
 
-      #navigationView .nav-section-count {
+      #integrationsDirectory .nav-section-count {
         display: none;
       }
 
@@ -18612,12 +18612,12 @@
       }
     }
 
-    body.omerta-light-mode #navigationView .nav-section-toggle:hover .section-title,
-    body.omerta-light-mode #navigationView .nav-section-toggle:focus-visible .section-title {
+    body.omerta-light-mode #integrationsDirectory .nav-section-toggle:hover .section-title,
+    body.omerta-light-mode #integrationsDirectory .nav-section-toggle:focus-visible .section-title {
       color: #1C1917;
     }
 
-    body.omerta-light-mode #navigationView :is(.favicon-error, .nav-link-mark) {
+    body.omerta-light-mode #integrationsDirectory :is(.favicon-error, .nav-link-mark) {
       background: #F4EFEA;
       border-color: #D8C9C4;
       color: #4C2924;
@@ -18750,8 +18750,8 @@
 
     .nav-filter-empty[hidden] { display: none !important; }
 
-    #navigationView .section-item[data-nav-filtered="true"],
-    #navigationView .section[data-nav-empty="true"] {
+    #integrationsDirectory .section-item[data-nav-filtered="true"],
+    #integrationsDirectory .section[data-nav-empty="true"] {
       display: none !important;
     }
 
@@ -19011,19 +19011,19 @@
     }
 
     /* Shared public/private card geometry and stable overlay boundaries. */
-    #navigationView .nav-section-toggle {
+    #integrationsDirectory .nav-section-toggle {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
       min-height: 38px;
       gap: 8px;
     }
-    #navigationView .nav-section-toggle .section-title {
+    #integrationsDirectory .nav-section-toggle .section-title {
       grid-column: 2;
       text-align: center;
       justify-self: center;
       margin: 0;
     }
-    #navigationView .nav-section-summary { grid-column: 3; justify-self: end; }
+    #integrationsDirectory .nav-section-summary { grid-column: 3; justify-self: end; }
     #gallery-modal .art-viewer-body { grid-template-rows: minmax(0, 1fr) auto; }
     #gallery-link { width: 100%; height: 100%; min-width: 0; }
     #gallery-image { width: 100%; height: 100%; min-height: 0; max-height: min(56dvh, 540px) !important; object-fit: contain !important; }
@@ -19056,7 +19056,7 @@
     .directory-widget .chat-dock-head:has(#omertaAssistant.open) > #assistantToggle { visibility:hidden; }
     @media(max-width:520px) { .directory-widget .chat-dock-head > #assistantToggle { width:76px;height:90px;right:12px; } }
     @media (max-width: 520px) {
-      #navigationView .nav-section-count { display: none; }
+      #integrationsDirectory .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
       .directory-widget .chat-dock-head > #omertaAssistant,
       .directory-widget .chat-dock-head > #omertaAssistant.open {
@@ -19264,6 +19264,52 @@
       html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:140px; }
     }
     @media(prefers-reduced-motion:reduce) { #welcomeZap.is-pinging { animation:none; } }
+    /* Navigation: three quiet, independently controllable ribbons. */
+    .sr-only { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important; }
+    .omerta-home .omerta-welcome-art small { color:var(--home-accent); }
+    .omerta-home .omerta-welcome-art .welcome-mark-name { display:block;top:18px;bottom:auto;letter-spacing:5px; }
+    .omerta-home .omerta-welcome-art .welcome-mark-motto { bottom:18px; }
+    #welcomeZap::before { content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,var(--mark-color),transparent 68%);opacity:.08;transition:opacity .3s ease;pointer-events:none; }
+    #welcomeZap:hover::before,#welcomeZap:focus-visible::before { opacity:.28; }
+    #welcomeZap:hover .zap-logo,#welcomeZap:focus-visible .zap-logo { animation:none;opacity:1; }
+    .omerta-home-side .omerta-home-panel { flex:0 0 auto; }
+    .omerta-home-links span img { width:18px;height:18px;object-fit:contain;display:block; }
+    #homeProfileSummary { padding:16px; }
+    .home-profile-identity { display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:var(--home-text);text-align:left;cursor:pointer; }
+    .home-profile-identity img { width:48px;height:48px;object-fit:cover;border-radius:12px;border:1px solid var(--home-line); }
+    .home-profile-identity strong { overflow-wrap:anywhere;font-size:15px; }
+    .home-profile-stats { display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:16px 0 0; }
+    .home-profile-stats dt { color:var(--home-muted);font-size:11px; }
+    .home-profile-stats dd { margin:4px 0 0;color:var(--home-text);font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+    .home-profile-signin { width:100%;padding:9px;margin-top:14px;background:var(--home-inset);border:1px solid var(--home-line);border-radius:7px;color:var(--home-accent);cursor:pointer; }
+    .home-scroller { min-width:0;margin:10px 0 8px; }
+    .home-scroller-heading { display:flex;justify-content:space-between;align-items:center;margin-bottom:10px; }
+    .home-scroller-heading h2 { margin:0;text-align:left;font-size:13px;color:var(--home-text); }
+    .home-motion-toggle { color:var(--home-muted);background:none;border:0;border-radius:5px;width:28px;height:28px;cursor:pointer; }
+    .home-motion-toggle:hover { color:var(--home-accent);background:var(--home-inset); }
+    .home-scroller-viewport { position:relative;min-width:0; }
+    .omerta-home .home-scroll-rail { position:relative;display:flex;flex:none;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;scrollbar-width:none;scroll-behavior:auto;overscroll-behavior-x:contain;min-width:0;padding:2px 0 4px; }
+    .home-scroll-rail::-webkit-scrollbar { display:none; }
+    .omerta-home .home-scroll-rail>.omerta-home-card { flex:0 0 clamp(210px,32%,300px);border-radius:8px; }
+    .home-scroll-rail .omerta-home-card-copy { padding:11px 13px;color:var(--home-text);font-size:13px; }
+    .home-scroll-rail .omerta-home-card-copy strong { font-size:14px; }
+    .home-scroll-rail :is(.omerta-home-visual,.home-scene) { height:132px; }
+    .home-third-party .omerta-home-visual { height:114px; }
+    .home-scroll-edge { position:absolute;top:0;bottom:0;width:48px;border:0;border-radius:8px;opacity:0;pointer-events:none;z-index:3;color:var(--home-text);font-size:30px;cursor:pointer;transition:opacity .25s ease;text-shadow:0 0 12px var(--home-accent); }
+    .home-scroll-edge.edge-left { left:0;background:linear-gradient(90deg,var(--home-inset),transparent); }
+    .home-scroll-edge.edge-right { right:0;background:linear-gradient(-90deg,var(--home-inset),transparent); }
+    .home-scroller[data-edge="left"] .edge-left,.home-scroller[data-edge="right"] .edge-right,.home-scroll-edge:focus-visible { opacity:1;pointer-events:auto; }
+    .home-scroller:focus-within .home-scroll-edge { opacity:.8;pointer-events:auto; }
+    .home-service-icon { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid var(--home-line);border-radius:9px;background:var(--home-bg);color:var(--home-text);cursor:pointer; }
+    .home-service-icon .social-favicon { width:22px;height:22px;object-fit:contain; }
+    .home-service-icon.is-disabled { opacity:.42;filter:grayscale(.75); }
+    .home-service-icon:hover,.home-service-icon:focus-visible { opacity:1;border-color:var(--home-accent); }
+    #integrationsDirectory { min-width:0; }
+    #integrationsDirectory .nav-section-grid,#integrationsDirectory #expandedDependencyList { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+    @media(max-width:760px) { .omerta-home-side { grid-template-columns:1fr 1fr; }.home-profile-panel { grid-column:1/-1; } }
+    @media(max-width:440px) { .omerta-home-side { grid-template-columns:1fr; }.omerta-home .home-scroll-rail>.omerta-home-card { flex-basis:76%; }.home-scroll-edge { width:36px; } }
+    @media(pointer:coarse) { .home-scroll-edge { opacity:.8;pointer-events:auto; } }
+    @media(prefers-reduced-motion:reduce) { #welcomeZap::before,.home-scroll-edge { transition:none; } }
   </style>
 </head>
 
@@ -19331,341 +19377,21 @@
           <section class="omerta-home" aria-labelledby="omertaHomeTitle">
             <div class="omerta-home-grid">
               <div>
-                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin" title="One coin per accepted click. Maximum 240 clicks per minute."><span class="zap-logo" aria-hidden="true">⚡</span></button><small id="welcomeZapStatus" role="status">PING · +1 COIN</small></div></div>
+                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
                 <div class="omerta-home-games">
                   <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
                   <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
                 </div>
-                <div class="omerta-home-quick"><a href="/?arcade=daily" data-home-panel="dailyPanel">Daily Board ↗</a><a href="/?arcade=library" data-home-panel="libraryPanel">Game Library ↗</a><button type="button" id="omertaHomeChat">Community Chat ↗</button></div>
+                <div class="home-third-party"></div>
+                <div class="home-services"></div>
               </div>
               <div class="omerta-home-side">
+                <section class="omerta-home-panel home-profile-panel" aria-labelledby="homeProfileHeading"><h2 id="homeProfileHeading">Your Profile</h2><div id="homeProfileSummary"></div></section>
                 <section class="omerta-home-panel" aria-labelledby="omertaHomeCollection"><h2 id="omertaHomeCollection">Your Collection</h2><div class="omerta-home-links"><a href="/?loadout" data-home-tab="inventory"><span aria-hidden="true">▦</span>Inventory</a><a href="/?shop" data-home-tab="market"><span aria-hidden="true">▱</span>Shop</a><a href="/?market" data-home-tab="auction"><span aria-hidden="true">◇</span>Player Market</a><a href="/?wiki" data-home-tab="wiki"><span aria-hidden="true">▤</span>Item Wiki</a></div></section>
                 <section class="omerta-home-panel" aria-labelledby="omertaHomeCommunity"><h2 id="omertaHomeCommunity">Community</h2><div class="omerta-home-links"><a href="/?art" data-home-tab="furry"><span aria-hidden="true">✦</span>Art &amp; Artists</a><a href="/?stats" data-home-tab="profiles"><span aria-hidden="true">◉</span>Profiles</a><a href="/?music" data-home-tab="music"><span aria-hidden="true">♫</span>Music</a><a href="/?downloads" data-home-tab="downloads"><span aria-hidden="true">↓</span>Downloads</a></div></section>
               </div>
             </div>
           </section>
-          <div class="nav-discovery" role="search" aria-label="Filter navigation links">
-            <label class="nav-search-field" for="navigationSearch">
-              <span aria-hidden="true">&#8981;</span>
-              <input id="navigationSearch" type="search" placeholder="Find a site or integration" autocomplete="off" spellcheck="false">
-              <kbd class="nav-key-hint" aria-hidden="true">/</kbd>
-            </label>
-            <div class="nav-status-filters" role="group" aria-label="Link status">
-              <button type="button" class="nav-filter-chip" data-nav-status="all" aria-pressed="true">All</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="banned" aria-pressed="false">Banned</button>
-            </div>
-            <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
-            <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
-          </div>
-          <div class="nav-filter-empty" id="navigationFilterEmpty" role="status" hidden>No links match this search and status filter.</div>
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
-              <span class="section-title">Network</span>
-              <span class="nav-section-summary"><span class="nav-section-count">5 active</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationNetworkLinks">
-              <a href="https://illicit.page/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">illicit.page</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://illicit.page/</div>
-              </a>
-              <a href="https://crab.quest/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">crab.quest</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://crab.quest/</div>
-              </a>
-              <a href="https://resupply.locker/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">resupply.locker</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://resupply.locker/</div>
-              </a>
-              <a href="https://vandambash.com/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">vandambash.com</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://vandambash.com/</div>
-              </a>
-              <a href="https://vandamebash.com/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">vandamebash.com</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://vandamebash.com/</div>
-              </a>
-            </div>
-          </div>
-
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationPartnerLinks">
-              <span class="section-title">Partners</span>
-              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationPartnerLinks">
-              <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://treason.eu/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">treason.eu</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://treason.eu/</div>
-              </a>
-              <a href="https://snksrv.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SN</span><span class="item-name">snksrv.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://snksrv.com/</div>
-              </a>
-              <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://rampagecoffee.com/cdn/shop/files/RCC-round-Logo-white_background_-_Large_PNG_file_32x32.png?v=1614324660" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://rampagecoffee.com/mobs2r</div>
-              </a>
-              <a href="https://edan.gg/r/J2YRRKZ" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://edan.gg/r/J2YRRKZ</div>
-              </a>
-              <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://xplay.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">xplay.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://xplay.gg/ref/mobs2r/</div>
-              </a>
-              <a href="https://overwolf.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://overwolf.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">OW</span><span class="item-name">overwolf.com</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://overwolf.com/</div>
-              </a>
-              <a href="https://excorp.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon theme-monochrome" src="https://www.google.com/s2/favicons?domain=excorp.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EX</span><span class="item-name">excorp.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://excorp.gg/</div>
-              </a>
-              <a href="https://cs.money/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=cs.money&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CS</span><span class="item-name">cs.money</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://cs.money/</div>
-              </a>
-              <a href="https://scope.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://scope.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SC</span><span class="item-name">scope.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://scope.gg/</div>
-              </a>
-            </div>
-          </div>
-
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationServiceLinks">
-              <span class="section-title">Services &amp; Integrations</span>
-              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationServiceLinks">
-              <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=guns.lol&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://guns.lol/</div>
-              </a>
-              <a href="https://gravatar.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://gravatar.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">AV</span><span class="item-name">gravatar.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://gravatar.com/</div>
-              </a>
-              <a href="https://hover.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://hover.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🌐</span><span class="item-name">hover.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://hover.com/</div>
-              </a>
-              <a href="https://imgur.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://imgur.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🖼️</span><span class="item-name">imgur.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://imgur.com/</div>
-              </a>
-              <a href="https://kinguin.net/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://kinguin.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">👑</span><span class="item-name">kinguin.net</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://kinguin.net/</div>
-              </a>
-              <a href="https://wiki.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=wiki.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">WG</span><span class="item-name">wiki.gg</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://wiki.gg/</div>
-              </a>
-              <a href="https://github.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon github theme-monochrome" src="https://github.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GH</span><span class="item-name">github.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://github.com/</div>
-              </a>
-              <a href="https://mmm.page/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://asset.mmm.dev/82/b701b8222d4617af8916f7b9b76ffe/1yqyzj7.png?width=128" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">mmm.page</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://mmm.page/</div>
-              </a>
-              <a href="https://railway.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://railway.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🚂</span><span class="item-name">railway.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://railway.com/</div>
-              </a>
-              <a href="https://supabase.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://supabase.com/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">supabase.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://supabase.com/</div>
-              </a>
-              <a href="https://steampowered.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://steampowered.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🎮</span><span class="item-name">steampowered.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://steampowered.com/</div>
-              </a>
-              <a href="https://discord.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://cdn.discordapp.com/embed/avatars/0.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">DC</span><span class="item-name">discord.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://discord.com/</div>
-              </a>
-              <a href="https://www.google.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GO</span><span class="item-name">google.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.google.com/</div>
-              </a>
-              <a href="https://www.reddit.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RD</span><span class="item-name">reddit.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.reddit.com/</div>
-              </a>
-              <a href="https://www.xbox.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.xbox.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">XB</span><span class="item-name">xbox.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.xbox.com/</div>
-              </a>
-              <a href="https://www.epicgames.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.epicgames.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EP</span><span class="item-name">epicgames.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.epicgames.com/</div>
-              </a>
-              <a href="https://www.playstation.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=playstation.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PS</span><span class="item-name">playstation.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.playstation.com/</div>
-              </a>
-              <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CF</span><span class="item-name">cloudflare.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
-              </a>
-              <div id="expandedDependencyList"></div>
-            </div>
-          </div>
         </div>
 
         <!-- Music View -->
@@ -22182,6 +21908,7 @@
           <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
             <aside class="legal-nav">
               <div class="legal-kicker">About</div>
+              <button type="button" class="legal-nav-item" data-legal-topic="integrations"><span class="legal-nav-icon" aria-hidden="true">🔌</span><span>Sites &amp; Integrations</span></button>
               <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="omerta"><span class="legal-nav-icon">&#128172;</span><span>What is Omerta Chat?</span></button>
@@ -22191,6 +21918,333 @@
               <button type="button" class="legal-nav-item" data-legal-topic="credits"><span class="legal-nav-icon">&#10084;</span><span>Credits, Thanks, &amp; Licenses</span></button>
             </aside>
             <section class="legal-panel">
+              <article class="legal-topic" data-legal-panel="integrations">
+                <h2>Sites &amp; Integrations</h2>
+                <div id="integrationsDirectory">
+          <div class="nav-discovery" role="search" aria-label="Filter navigation links">
+            <label class="nav-search-field" for="navigationSearch">
+              <span aria-hidden="true">&#8981;</span>
+              <input id="navigationSearch" type="search" placeholder="Find a site or integration" autocomplete="off" spellcheck="false">
+              <kbd class="nav-key-hint" aria-hidden="true">/</kbd>
+            </label>
+            <div class="nav-status-filters" role="group" aria-label="Link status">
+              <button type="button" class="nav-filter-chip" data-nav-status="all" aria-pressed="true">All</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="banned" aria-pressed="false">Banned</button>
+            </div>
+            <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
+            <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
+          </div>
+          <div class="nav-filter-empty" id="navigationFilterEmpty" role="status" hidden>No links match this search and status filter.</div>
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
+              <span class="section-title">Network</span>
+              <span class="nav-section-summary"><span class="nav-section-count">5 active</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationNetworkLinks">
+              <a href="https://illicit.page/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">illicit.page</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://illicit.page/</div>
+              </a>
+              <a href="https://crab.quest/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">crab.quest</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://crab.quest/</div>
+              </a>
+              <a href="https://resupply.locker/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">resupply.locker</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://resupply.locker/</div>
+              </a>
+              <a href="https://vandambash.com/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">vandambash.com</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://vandambash.com/</div>
+              </a>
+              <a href="https://vandamebash.com/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">vandamebash.com</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://vandamebash.com/</div>
+              </a>
+            </div>
+          </div>
+
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationPartnerLinks">
+              <span class="section-title">Partners</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationPartnerLinks">
+              <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://treason.eu/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">treason.eu</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://treason.eu/</div>
+              </a>
+              <a href="https://snksrv.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SN</span><span class="item-name">snksrv.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://snksrv.com/</div>
+              </a>
+              <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://rampagecoffee.com/cdn/shop/files/RCC-round-Logo-white_background_-_Large_PNG_file_32x32.png?v=1614324660" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://rampagecoffee.com/mobs2r</div>
+              </a>
+              <a href="https://edan.gg/r/J2YRRKZ" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://edan.gg/r/J2YRRKZ</div>
+              </a>
+              <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://xplay.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">xplay.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://xplay.gg/ref/mobs2r/</div>
+              </a>
+              <a href="https://overwolf.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://overwolf.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">OW</span><span class="item-name">overwolf.com</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://overwolf.com/</div>
+              </a>
+              <a href="https://excorp.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon theme-monochrome" src="https://www.google.com/s2/favicons?domain=excorp.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EX</span><span class="item-name">excorp.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://excorp.gg/</div>
+              </a>
+              <a href="https://cs.money/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=cs.money&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CS</span><span class="item-name">cs.money</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://cs.money/</div>
+              </a>
+              <a href="https://scope.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://scope.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SC</span><span class="item-name">scope.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://scope.gg/</div>
+              </a>
+            </div>
+          </div>
+
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationServiceLinks">
+              <span class="section-title">Services &amp; Integrations</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationServiceLinks">
+              <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=guns.lol&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://guns.lol/</div>
+              </a>
+              <a href="https://gravatar.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://gravatar.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">AV</span><span class="item-name">gravatar.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://gravatar.com/</div>
+              </a>
+              <a href="https://hover.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://hover.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🌐</span><span class="item-name">hover.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://hover.com/</div>
+              </a>
+              <a href="https://imgur.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://imgur.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🖼️</span><span class="item-name">imgur.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://imgur.com/</div>
+              </a>
+              <a href="https://kinguin.net/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://kinguin.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">👑</span><span class="item-name">kinguin.net</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://kinguin.net/</div>
+              </a>
+              <a href="https://wiki.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=wiki.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">WG</span><span class="item-name">wiki.gg</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://wiki.gg/</div>
+              </a>
+              <a href="https://github.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon github theme-monochrome" src="https://github.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GH</span><span class="item-name">github.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://github.com/</div>
+              </a>
+              <a href="https://mmm.page/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://asset.mmm.dev/82/b701b8222d4617af8916f7b9b76ffe/1yqyzj7.png?width=128" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">mmm.page</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://mmm.page/</div>
+              </a>
+              <a href="https://railway.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://railway.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🚂</span><span class="item-name">railway.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://railway.com/</div>
+              </a>
+              <a href="https://supabase.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://supabase.com/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">supabase.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://supabase.com/</div>
+              </a>
+              <a href="https://steampowered.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://steampowered.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🎮</span><span class="item-name">steampowered.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://steampowered.com/</div>
+              </a>
+              <a href="https://discord.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://cdn.discordapp.com/embed/avatars/0.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">DC</span><span class="item-name">discord.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://discord.com/</div>
+              </a>
+              <a href="https://www.google.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GO</span><span class="item-name">google.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.google.com/</div>
+              </a>
+              <a href="https://www.reddit.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RD</span><span class="item-name">reddit.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.reddit.com/</div>
+              </a>
+              <a href="https://www.xbox.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.xbox.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">XB</span><span class="item-name">xbox.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.xbox.com/</div>
+              </a>
+              <a href="https://www.epicgames.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.epicgames.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EP</span><span class="item-name">epicgames.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.epicgames.com/</div>
+              </a>
+              <a href="https://www.playstation.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=playstation.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PS</span><span class="item-name">playstation.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.playstation.com/</div>
+              </a>
+              <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CF</span><span class="item-name">cloudflare.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
+              </a>
+              <div id="expandedDependencyList"></div>
+            </div>
+          </div>
+                </div>
+              </article>
               <article class="legal-topic active" data-legal-panel="mobs2r">
                 <h2>Who is mobs2r?</h2>
                 <p>mobs2r is the independent creator and operator behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
@@ -24762,7 +24816,8 @@
     }
 
     function refreshNavigationStatuses() {
-      document.querySelectorAll('#navigationView a.section-item').forEach(row => {
+      refreshHomeServices();
+      document.querySelectorAll('#integrationsDirectory a.section-item').forEach(row => {
         const pill = row.querySelector('.item-status');
         if (!pill) return;
         const status = navigationRowStatus(row);
@@ -31526,6 +31581,7 @@
     }
 
     function updateStatusBar() {
+      renderHomeProfile();
       syncArcadeDebtLock();
       updateBrowserTitleScroller();
       const statusRight = document.getElementById('statusRight');
@@ -44623,7 +44679,7 @@
     }
 
     function updateNavigationCategorySummaries() {
-      document.querySelectorAll('#navigationView .section').forEach(section => {
+      document.querySelectorAll('#integrationsDirectory .section').forEach(section => {
         const counter = section.querySelector(':scope > .nav-section-toggle .nav-section-count');
         if (!counter) return;
         const rows = [...section.querySelectorAll('a.section-item[href]')]
@@ -44675,7 +44731,7 @@
     }
 
     function applyNavigationFilters() {
-      const navigation = document.getElementById('navigationView');
+      const navigation = document.getElementById('integrationsDirectory');
       if (!navigation) return;
       const input = document.getElementById('navigationSearch');
       const query = String(input?.value || '').trim().toLowerCase();
@@ -44783,11 +44839,171 @@
       const rail=document.querySelector?.('.omerta-home-games[data-ready]');
       if(!rail) return;
       rail.querySelectorAll('[data-home-preview]').forEach(el=>{el.innerHTML=homeGamePreview(el.dataset.homePreview);});
-      rail.querySelector('[data-home-adult]')?.remove();
-      if(canViewAdultContent()) {
+      const adult = String(canViewAdultContent());
+      if (rail.dataset.adult === adult) { refreshHomeServices(); return; }
+      rail.dataset.adult = adult;
+      rail.querySelectorAll('[data-home-adult]').forEach(link => link.remove());
+      if(adult === 'true') {
         const link=document.createElement('a');link.className='omerta-home-card';link.dataset.homeAdult='true';link.href='/?chaster-strike';
         link.innerHTML='<span class="omerta-home-visual" aria-hidden="true">🔒</span><span class="omerta-home-card-copy">Chaster · Integration ↗</span>';rail.append(link);
       }
+      rail._homeScroller?.rebuild();
+      refreshHomeServices();
+    }
+
+    function renderHomeProfile() {
+      const root = document.getElementById('homeProfileSummary');
+      if (!root) return;
+      const signature = JSON.stringify([currentUser?.steamId || currentUser?.id, currentUser?.username, currentUser?.balance, currentUser?.b1Count || currentUser?.b1_count, getAvatarUrl()]);
+      if (root.dataset.signature === signature) return;
+      root.dataset.signature = signature;
+      root.replaceChildren();
+      const identity = document.createElement('button');
+      identity.type = 'button'; identity.className = 'home-profile-identity';
+      const avatar = document.createElement('img');
+      avatar.src = getAvatarUrl(); avatar.alt = ''; avatar.width = 48; avatar.height = 48;
+      const name = document.createElement('strong');
+      name.textContent = currentUser?.username || 'Welcome, guest';
+      identity.append(avatar, name);
+      identity.setAttribute('aria-label', currentUser ? 'Open your profile' : 'Sign in');
+      identity.addEventListener('click', () => {
+        if (!currentUser) return openAccountSettings();
+        switchTab('profiles');
+        openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id, profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username });
+      });
+      root.append(identity);
+      if (!currentUser) {
+        const signIn = document.createElement('button');
+        signIn.type = 'button'; signIn.className = 'home-profile-signin'; signIn.textContent = 'Sign In';
+        signIn.addEventListener('click', openAccountSettings); root.append(signIn); return;
+      }
+      const stats = document.createElement('dl'); stats.className = 'home-profile-stats';
+      for (const [label, value] of [['Coins', Number(currentUser.balance)], ['B1', Number(currentUser.b1Count || currentUser.b1_count || 0)]]) {
+        const cell = document.createElement('div'), term = document.createElement('dt'), amount = document.createElement('dd');
+        term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label === 'Coins' ? 3 : 0 }) : '—';
+        cell.append(term, amount); stats.append(cell);
+      }
+      root.append(stats);
+    }
+
+    function openHomeIntegrations() {
+      switchTab('info');
+      document.querySelector('[data-legal-topic="integrations"]')?.click();
+    }
+
+    function quietNavigationTooltips() {
+      for (const root of document.querySelectorAll('#navigationView, #tabBar, .win-titlebar')) {
+        const clean = element => {
+          if (!element.hasAttribute('title')) return;
+          if (!element.hasAttribute('aria-label') && element.matches('button, input, select')) element.setAttribute('aria-label', element.getAttribute('title'));
+          element.removeAttribute('title');
+        };
+        root.querySelectorAll('[title]').forEach(clean);
+        new MutationObserver(records => records.forEach(record => {
+          if (record.type === 'attributes') clean(record.target);
+          else record.addedNodes.forEach(node => {
+            if (node.nodeType !== 1) return;
+            clean(node); node.querySelectorAll('[title]').forEach(clean);
+          });
+        })).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+      }
+    }
+
+    function mountHomeScroller(rail, label, compact = false) {
+      if (!rail || rail._homeScroller) return;
+      rail.classList.add('home-scroll-rail');
+      const shell = document.createElement('section'); shell.className = 'home-scroller' + (compact ? ' home-scroller-compact' : '');
+      const heading = document.createElement('div'); heading.className = 'home-scroller-heading';
+      const title = document.createElement('h2'); title.textContent = label;
+      const motion = document.createElement('button'); motion.type = 'button'; motion.className = 'home-motion-toggle';
+      heading.append(title, motion);
+      rail.before(shell); shell.append(heading);
+      const viewport = document.createElement('div'); viewport.className = 'home-scroller-viewport';
+      shell.append(viewport); viewport.append(rail);
+      rail.tabIndex = 0; rail.setAttribute('role', 'region'); rail.setAttribute('aria-label', label);
+      [-1, 1].forEach(direction => {
+        const button = document.createElement('button'); button.type = 'button';
+        button.className = 'home-scroll-edge ' + (direction < 0 ? 'edge-left' : 'edge-right');
+        button.textContent = direction < 0 ? '‹' : '›'; button.setAttribute('aria-label', direction < 0 ? 'Previous ' + label : 'Next ' + label);
+        button.addEventListener('click', () => { holdUntil = performance.now() + 900; rail.scrollLeft += direction * Math.min(rail.clientWidth * .65, compact ? 180 : 320); });
+        viewport.append(button);
+      });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let paused = reduced.matches, hovering = false, touching = false, focused = false, visible = false, span = 0, holdUntil = 0, frame = 0, lastTime = 0, motionCarry = 0;
+      const updateMotion = () => { motion.textContent = paused ? '▷' : 'Ⅱ'; motion.setAttribute('aria-label', (paused ? 'Play ' : 'Pause ') + label + ' scrolling'); motion.setAttribute('aria-pressed', String(paused)); };
+      motion.addEventListener('click', () => { paused = !paused; updateMotion(); });
+      reduced.addEventListener('change', event => { paused = event.matches; updateMotion(); });
+      updateMotion();
+      const rebuild = () => {
+        rail.querySelectorAll('[data-scroller-copy]').forEach(node => node.remove());
+        const originals = [...rail.children];
+        span = 0;
+        if (!originals.length || rail.clientWidth === 0) return;
+        if (rail.scrollWidth <= rail.clientWidth + 2) { rail.scrollLeft = 0; return; }
+        const clone = node => {
+          const copy = node.cloneNode(true); copy.dataset.scrollerCopy = 'true'; copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
+          copy.removeAttribute('id'); copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
+          copy.querySelectorAll('a,button,input,[tabindex]').forEach(child => child.tabIndex = -1);
+          return copy;
+        };
+        const before = originals.map(clone), after = originals.map(clone);
+        rail.prepend(...before); rail.append(...after);
+        span = originals[0].offsetLeft - before[0].offsetLeft;
+        rail.scrollLeft = span;
+      };
+      rail._homeScroller = { rebuild };
+      shell.addEventListener('pointerenter', () => hovering = true);
+      shell.addEventListener('pointerleave', () => hovering = false);
+      viewport.addEventListener('pointerleave', () => shell.removeAttribute('data-edge'));
+      viewport.addEventListener('pointermove', event => {
+        const box = viewport.getBoundingClientRect(), x = event.clientX - box.left;
+        shell.dataset.edge = x < 58 ? 'left' : x > box.width - 58 ? 'right' : '';
+      });
+      shell.addEventListener('focusin', () => focused = true);
+      shell.addEventListener('focusout', event => focused = shell.contains(event.relatedTarget));
+      rail.addEventListener('pointerdown', () => touching = true);
+      window.addEventListener('pointerup', () => { touching = false; holdUntil = performance.now() + 1400; });
+      rail.addEventListener('pointercancel', () => touching = false);
+      rail.addEventListener('wheel', () => holdUntil = performance.now() + 1800, { passive: true });
+      rail.addEventListener('keydown', event => {
+        if (event.target !== rail || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault(); rail.scrollLeft += event.key === 'ArrowLeft' ? -220 : 220;
+      });
+      const tick = time => {
+        frame = 0;
+        if (!visible || document.hidden) return;
+        const elapsed = lastTime ? Math.min(50, time - lastTime) : 0; lastTime = time;
+        if (span && !touching) {
+          // Content travels right; the three repeated bands meet seamlessly.
+          if (!paused && !hovering && !focused && time >= holdUntil) {
+            motionCarry += elapsed * (compact ? .018 : .024);
+            const pixels = Math.floor(motionCarry); motionCarry -= pixels; rail.scrollLeft -= pixels;
+          }
+          if (rail.scrollLeft < span * .5) rail.scrollLeft += span;
+          else if (rail.scrollLeft >= span * 1.5) rail.scrollLeft -= span;
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      const start = () => { if (visible && !document.hidden && !frame) { lastTime = 0; frame = requestAnimationFrame(tick); } };
+      new IntersectionObserver(entries => {
+        visible = entries[0].isIntersecting;
+        if (visible) { if (!span) rebuild(); start(); }
+        else { cancelAnimationFrame(frame); frame = 0; }
+      }).observe(rail);
+      document.addEventListener('visibilitychange', start);
+      new ResizeObserver(rebuild).observe(rail);
+      rebuild();
+    }
+
+    function refreshHomeServices() {
+      const rail = document.querySelector('.home-services[data-ready]');
+      if (!rail) return;
+      const providers = Object.keys(AUTH_PROVIDER_META).filter(id => !['local','website','gunslol'].includes(id)).filter(id => canViewAdultContent() || !isAdultAuthProvider(id));
+      const signature = providers.map(id => id + ':' + authProviderEnabled(id)).join('|');
+      if (signature === rail.dataset.signature) return;
+      rail.dataset.signature = signature;
+      rail.innerHTML = providers.map(id => '<button type="button" class="home-service-icon' + (authProviderEnabled(id) ? '' : ' is-disabled') + '" data-home-service="' + id + '" aria-label="' + escapeHtml(providerName(id) + (authProviderEnabled(id) ? ' · Available' : ' · Disabled')) + '">' + providerFaviconImg(id) + '</button>').join('');
+      rail._homeScroller?.rebuild();
     }
 
     function setupOmertaHome() {
@@ -44795,41 +45011,43 @@
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
         const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel']];
-        const controls = document.createElement('div'); controls.className='home-carousel-controls';
-        controls.innerHTML='<span>Games &amp; Integrations</span><div><button type="button" aria-label="Previous Games">←</button> <button type="button" aria-label="Next Games">→</button></div>';
-        rail.before(controls); rail.tabIndex=0; rail.setAttribute('aria-label','Games and Integrations');
-        const step = direction => { const end=rail.scrollWidth-rail.clientWidth; rail.scrollTo({left:direction>0?(rail.scrollLeft>=end-2?0:Math.min(end,rail.scrollLeft+rail.clientWidth)):(rail.scrollLeft<=2?end:Math.max(0,rail.scrollLeft-rail.clientWidth)),behavior:'auto'}); };
-        controls.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>step(i?1:-1)));
-        rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" data-home-preview="${route}" aria-hidden="true"></span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
-        for (const id of gameLibraryIds) {
-          const game = gameDB[id];
-          if (!game) continue;
-          const link=document.createElement('a');link.className='omerta-home-card';link.href=`/?arcade=${encodeURIComponent(id)}`;
-          const picture=document.createElement('img');picture.src=game.headerImage || gameIcons[id];picture.alt='';picture.loading='lazy';setupSteamImage(picture);
-          const visual=document.createElement('span');visual.className='omerta-home-visual';visual.append(picture);
-          const copy=document.createElement('span');copy.className='omerta-home-card-copy';copy.textContent=game.name;
-          const meta=document.createElement('span');meta.className='home-card-meta';meta.textContent=(game.tags || []).join(' · ');
-          link.append(visual,copy,meta);link.addEventListener('click',event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();showGameDetail(id);});rail.append(link);
+        rail.innerHTML = games.map(([name,route,panel]) => '<a class="omerta-home-card" href="/?arcade=' + route + '" data-home-panel="' + panel + '"><span class="omerta-home-visual" data-home-preview="' + route + '" aria-hidden="true"></span><span class="omerta-home-card-copy"><strong>' + name + '</strong></span></a>').join('');
+        rail.dataset.ready = 'true';
+        mountHomeScroller(rail, 'Arcade');
+        const thirdParty = document.querySelector('.home-third-party');
+        if (thirdParty) {
+          for (const id of gameLibraryIds) {
+            const game = gameDB[id]; if (!game) continue;
+            const link = document.createElement('a'); link.className = 'omerta-home-card'; link.href = '/?arcade=' + encodeURIComponent(id); link.dataset.homeGame = id;
+            const image = document.createElement('img'); image.src = game.headerImage || gameIcons[id]; image.alt = ''; image.loading = 'lazy'; image.width = 460; image.height = 215; setupSteamImage(image);
+            const visual = document.createElement('span'); visual.className = 'omerta-home-visual'; visual.append(image);
+            const name = document.createElement('strong'); name.className = 'omerta-home-card-copy'; name.textContent = game.name;
+            link.append(visual, name); thirdParty.append(link);
+          }
+          mountHomeScroller(thirdParty, 'Third-party Games');
         }
-        rail.dataset.ready='true';refreshHomeGamePreviews();
+        const services = document.querySelector('.home-services');
+        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, 'Connections', true); }
+        refreshHomeGamePreviews();
+        document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
+        for (const link of document.querySelectorAll('.omerta-home-links [data-home-tab]')) {
+          const sourceId = {inventory:'tabInventory',market:'tabMarket',auction:'tabAuction',wiki:'tabWiki',furry:'tabFurry',profiles:'tabProfiles',music:'tabMusic',downloads:'tabDownloads'}[link.dataset.homeTab];
+          const source = document.getElementById(sourceId), icon = link.querySelector('span');
+          if (source && icon) { icon.replaceChildren(...[...source.childNodes].map(node => node.cloneNode(true))); icon.querySelectorAll('[id]').forEach(node => node.removeAttribute('id')); }
+        }
+        renderHomeProfile();
+        quietNavigationTooltips();
       }
-      document.querySelectorAll('.omerta-home a[data-home-tab], .omerta-home a[data-home-panel]').forEach(link => {
-        link.addEventListener('click', event => {
-          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const panel = link.dataset.homePanel;
-          if (panel) {
-            if (blockArcadeNavigation(panel)) return;
-            switchTab('games');
-            activateArcadePanel(panel);
-          } else switchTab(link.dataset.homeTab);
-        });
-      });
-      document.getElementById('omertaHomeChat')?.addEventListener('click', () => {
-        if (document.getElementById('chatWrapper')?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
-        document.querySelector('[data-chat-channel="general"]')?.click();
-        setTimeout(() => document.getElementById('communityChatInput')?.focus(), 80);
-      });
+    }
+
+    function handleHomeNavigation(event) {
+      const link = event.target.closest('[data-home-panel],[data-home-tab],[data-home-game],[data-home-service]');
+      if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.dataset.homeService) return openAccountSettings();
+      if (link.dataset.homeGame) return showGameDetail(link.dataset.homeGame);
+      if (link.dataset.homePanel) { if (!blockArcadeNavigation(link.dataset.homePanel)) { switchTab('games'); activateArcadePanel(link.dataset.homePanel); } }
+      else switchTab(link.dataset.homeTab);
     }
 
     function setupNavigationFilters() {
@@ -44840,7 +45058,7 @@
         event.preventDefault();
         clearNavigationFilters();
       });
-      document.querySelectorAll('#navigationView [data-nav-status]').forEach(button => {
+      document.querySelectorAll('#integrationsDirectory [data-nav-status]').forEach(button => {
         button.addEventListener('click', () => {
           setNavigationFilter(button.dataset.navStatus || 'all');
           playSound('click');
@@ -44860,7 +45078,7 @@
       toggle.setAttribute('aria-expanded', String(expanded));
       content.hidden = !expanded;
       if (options.persist === false) return;
-      const collapsed = [...document.querySelectorAll('#navigationView .nav-section-toggle[aria-expanded="false"]')]
+      const collapsed = [...document.querySelectorAll('#integrationsDirectory .nav-section-toggle[aria-expanded="false"]')]
         .map(button => button.getAttribute('aria-controls'))
         .filter(Boolean);
       localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed));
@@ -44872,7 +45090,7 @@
         const stored = JSON.parse(localStorage.getItem('omerta_navigation_collapsed') || '[]');
         if (Array.isArray(stored)) collapsed = new Set(stored.map(String));
       } catch (error) {}
-      document.querySelectorAll('#navigationView .nav-section-toggle').forEach(toggle => {
+      document.querySelectorAll('#integrationsDirectory .nav-section-toggle').forEach(toggle => {
         const contentId = toggle.getAttribute('aria-controls');
         setNavigationCategoryExpanded(toggle, !collapsed.has(contentId), { persist: false });
         toggle.addEventListener('click', () => {
@@ -44881,7 +45099,7 @@
           playSound('click');
         });
       });
-      document.querySelectorAll('#navigationView .item-left').forEach(item => {
+      document.querySelectorAll('#integrationsDirectory .item-left').forEach(item => {
         if (item.querySelector('.item-favicon, .favicon-error, .nav-link-mark')) return;
         const mark = document.createElement('span');
         mark.className = 'nav-link-mark';
@@ -44894,7 +45112,7 @@
     }
 
     function sortNavigationLinks() {
-      const nav = document.getElementById('navigationView');
+      const nav = document.getElementById('integrationsDirectory');
       if (!nav) return;
       nav.querySelectorAll('.section').forEach(section => {
         const container = section.querySelector(':scope > .nav-section-grid');
@@ -44918,7 +45136,7 @@
     }
 
     function setAllNavigationCategoriesExpanded(expanded) {
-      const toggles = [...document.querySelectorAll('#navigationView .nav-section-toggle')];
+      const toggles = [...document.querySelectorAll('#integrationsDirectory .nav-section-toggle')];
       toggles.forEach(toggle => setNavigationCategoryExpanded(toggle, expanded, { persist: false }));
       const collapsed = expanded ? [] : toggles.map(toggle => toggle.getAttribute('aria-controls')).filter(Boolean);
       try { localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed)); } catch (error) {}
@@ -44927,7 +45145,7 @@
 
     const COMMAND_RECENTS_STORAGE_KEY = 'omerta_command_recent_views';
     const COMMAND_VIEW_DEFINITIONS = Object.freeze([
-      { id: 'navigation', label: 'Navigation', icon: '⌕', description: 'Sites, partners, and integrations', keywords: 'home links services dependencies directory' },
+      { id: 'navigation', label: 'Navigation', icon: '⌕', description: 'Your profile, collection, and games', keywords: 'home welcome profile arcade connections' },
       { id: 'games', label: 'Games', icon: '🎮', description: 'Arcade, pool, pachinko, and play tools', keywords: 'arcade pool pachinko games play' },
       { id: 'music', label: 'Music + radio', icon: '♫', description: 'Stations, streams, and listening activity', keywords: 'music radio stations streams audio' },
       { id: 'furry', label: 'Art', icon: '🦊', description: 'Browse the community art gallery', keywords: 'art gallery community images' },
@@ -44938,7 +45156,7 @@
       { id: 'auction', label: 'Player Market', icon: '🏷', description: 'Auctions, listings, and buy orders', keywords: 'market auction listings trading buy orders' },
       { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },
       { id: 'downloads', label: 'Integration Downloads', icon: '⇩', description: 'Download companion integrations', keywords: 'downloads integrations tools desktop' },
-      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'Policies, terms, and project information', keywords: 'legal privacy terms information policies' }
+      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'About, integrations, and policies', keywords: 'legal privacy terms information policies services dependencies directory' }
     ]);
     let commandPaletteItems = [];
     let commandPaletteActiveIndex = 0;
@@ -44970,7 +45188,7 @@
     function currentCommandSearchInput() {
       const view = currentCommandView();
       const inputId = view === 'profiles' && b1CollectorsMode ? 'b1CollectorSearch' : ({
-        navigation: 'navigationSearch',
+        info: 'navigationSearch',
         music: 'radioSearchInput',
         profiles: 'playerSearch',
         inventory: 'inventorySearch',
@@ -44978,7 +45196,7 @@
         auction: 'auctionSearch'
       })[view];
       const input = inputId ? document.getElementById(inputId) : null;
-      return input && !input.disabled && !input.hidden ? input : null;
+      return input && !input.disabled && !input.hidden && input.getClientRects().length ? input : null;
     }
 
     async function copyCommandText(text) {
@@ -45053,9 +45271,9 @@
         },
         {
           id: 'active-integrations', group: 'Navigation tools', icon: '●', label: 'Show active integrations',
-          description: 'Open Navigation with only ready links', keywords: 'active enabled live services dependencies filter',
+          description: 'Open About with only ready links', keywords: 'active enabled live services dependencies filter',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setNavigationFilter('active', '');
           }
         },
@@ -45063,7 +45281,7 @@
           id: 'all-integrations', group: 'Navigation tools', icon: '◎', label: 'Show all integrations',
           description: 'Open the complete service directory', keywords: 'all links services dependencies reset clear filter',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             clearNavigationFilters({ focus: false });
           }
         },
@@ -45071,7 +45289,7 @@
           id: 'expand-navigation', group: 'Navigation tools', icon: '+', label: 'Expand all navigation categories',
           description: 'Open every service group', keywords: 'expand open categories navigation',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setAllNavigationCategoriesExpanded(true);
           }
         },
@@ -45079,7 +45297,7 @@
           id: 'collapse-navigation', group: 'Navigation tools', icon: '−', label: 'Collapse all navigation categories',
           description: 'Fold every service group', keywords: 'collapse close categories navigation',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setAllNavigationCategoriesExpanded(false);
           }
         },
