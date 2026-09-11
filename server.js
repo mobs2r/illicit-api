@@ -259,6 +259,9 @@ const {
   SOUNDCLOUD_CLIENT_ID,
   SOUNDCLOUD_CLIENT_SECRET,
   SOUNDCLOUD_CALLBACK_URL: SOUNDCLOUD_CALLBACK_URL_ENV,
+  TUMBLR_CONSUMER_KEY,
+  TUMBLR_CONSUMER_SECRET,
+  TUMBLR_CALLBACK_URL: TUMBLR_CALLBACK_URL_ENV,
   YANDEX_CLIENT_ID,
   YANDEX_CLIENT_SECRET,
   YANDEX_CALLBACK_URL: YANDEX_CALLBACK_URL_ENV,
@@ -334,6 +337,8 @@ const TWITCH_CLIENT_ID = TWITCH_CLIENT_ID_ENV || TWITCH_OAUTH_CLIENT_ID || '';
 const TWITCH_CLIENT_SECRET = TWITCH_CLIENT_SECRET_ENV || TWITCH_OAUTH_CLIENT_SECRET || '';
 const KICK_CLIENT_ID = KICK_CLIENT_ID_ENV || KICK_OAUTH_CLIENT_ID || '';
 const KICK_CLIENT_SECRET = KICK_CLIENT_SECRET_ENV || KICK_OAUTH_CLIENT_SECRET || '';
+const TUMBLR_CLIENT_ID = String(TUMBLR_CONSUMER_KEY || '').trim();
+const TUMBLR_CLIENT_SECRET = String(TUMBLR_CONSUMER_SECRET || '').trim();
 const XBOX_CLIENT_ID = XBOX_CLIENT_ID_ENV || MICROSOFT_CLIENT_ID || '';
 const XBOX_CLIENT_SECRET = XBOX_CLIENT_SECRET_ENV || MICROSOFT_CLIENT_SECRET || '';
 const EPIC_CLIENT_ID = EPIC_CLIENT_ID_ENV || EPIC_OAUTH_CLIENT_ID || '';
@@ -467,6 +472,7 @@ const X_CALLBACK_URL = resolveOAuthCallbackUrl('x', X_CALLBACK_URL_ENV, X_CALLBA
 const GITHUB_CALLBACK_URL = resolveOAuthCallbackUrl('github', GITHUB_CALLBACK_URL_ENV, GITHUB_CALLBACK, GITHUB_REDIRECT_URI);
 const SPOTIFY_CALLBACK_URL = resolveOAuthCallbackUrl('spotify', SPOTIFY_CALLBACK_URL_ENV);
 const SOUNDCLOUD_CALLBACK_URL = resolveOAuthCallbackUrl('soundcloud', SOUNDCLOUD_CALLBACK_URL_ENV);
+const TUMBLR_CALLBACK_URL = resolveOAuthCallbackUrl('tumblr', TUMBLR_CALLBACK_URL_ENV);
 const YANDEX_CALLBACK_URL = resolveOAuthCallbackUrl('yandex', YANDEX_CALLBACK_URL_ENV);
 const VK_CALLBACK_URL = resolveOAuthCallbackUrl('vk', VK_CALLBACK_URL_ENV);
 const BATTLENET_CALLBACK_URL = resolveOAuthCallbackUrl('battlenet', BATTLENET_CALLBACK_URL_ENV);
@@ -3449,7 +3455,7 @@ const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'spotify', 'soundcloud', 'yandex', 'vk', 'battlenet',
+  'twitch', 'kick', 'spotify', 'soundcloud', 'tumblr', 'yandex', 'vk', 'battlenet',
   'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
   'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
@@ -3458,7 +3464,7 @@ const AUTH_PROVIDER_NAMES = new Set([
 ]);
 const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
 const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([
-  'spotify', 'soundcloud', 'stripe', 'paypal', 'coinbase',
+  'spotify', 'stripe', 'paypal', 'coinbase',
   'linear', 'notion', 'dropbox', 'etsy'
 ]);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
@@ -3690,6 +3696,12 @@ function authConfigSnapshot() {
     [{ name: 'SOUNDCLOUD_CLIENT_ID', value: SOUNDCLOUD_CLIENT_ID }],
     [{ name: 'SOUNDCLOUD_CLIENT_SECRET', value: SOUNDCLOUD_CLIENT_SECRET }]
   );
+  const tumblrMissing = oauthMissing(
+    'TUMBLR_CONSUMER_KEY',
+    'TUMBLR_CONSUMER_SECRET',
+    [{ name: 'TUMBLR_CONSUMER_KEY', value: TUMBLR_CLIENT_ID }],
+    [{ name: 'TUMBLR_CONSUMER_SECRET', value: TUMBLR_CLIENT_SECRET }]
+  );
   const yandexMissing = oauthMissing(
     'YANDEX_CLIENT_ID',
     'YANDEX_CLIENT_SECRET',
@@ -3853,8 +3865,13 @@ function authConfigSnapshot() {
       soundcloud: {
         enabled: soundcloudMissing.length === 0,
         callbackUrl: SOUNDCLOUD_CALLBACK_URL,
-        linkOnly: true,
         missing: soundcloudMissing
+      },
+      tumblr: {
+        enabled: tumblrMissing.length === 0,
+        callbackUrl: TUMBLR_CALLBACK_URL,
+        scope: 'basic',
+        missing: tumblrMissing
       },
       yandex: {
         enabled: yandexMissing.length === 0,
@@ -4793,8 +4810,16 @@ const DIRECT_OAUTH_PROVIDERS = {
     userInfoUrl: 'https://api.soundcloud.com/me',
     scope: '',
     pkce: true,
-    accessTokenScheme: 'OAuth',
-    linkOnly: true
+    accessTokenScheme: 'OAuth'
+  },
+  tumblr: {
+    clientId: TUMBLR_CLIENT_ID,
+    clientSecret: TUMBLR_CLIENT_SECRET,
+    callbackUrl: TUMBLR_CALLBACK_URL,
+    authorizationUrl: 'https://www.tumblr.com/oauth2/authorize',
+    tokenUrl: 'https://api.tumblr.com/v2/oauth2/token',
+    userInfoUrl: 'https://api.tumblr.com/v2/user/info',
+    scope: 'basic'
   },
   yandex: {
     clientId: YANDEX_CLIENT_ID,
@@ -11822,6 +11847,7 @@ function providerDisplayName(provider) {
     kick: 'Kick',
     spotify: 'Spotify',
     soundcloud: 'SoundCloud',
+    tumblr: 'Tumblr',
     yandex: 'Yandex',
     vk: 'VK',
     battlenet: 'Battle.net',
@@ -11875,7 +11901,9 @@ function normalizeDirectOAuthProfile(provider, profile) {
     : {};
   const userPayload = profile?.user && typeof profile.user === 'object'
     ? profile.user
-    : nested?.user && typeof nested.user === 'object' ? nested.user : {};
+    : nested?.user && typeof nested.user === 'object'
+      ? nested.user
+      : responsePayload?.user && typeof responsePayload.user === 'object' ? responsePayload.user : {};
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
   const payload = { ...(profile || {}), ...nested, ...accountPayload, ...responsePayload, ...attributes, ...kakaoProfile, ...userPayload };
   Object.assign(payload, arrayPayload);
@@ -13536,6 +13564,8 @@ app.get('/auth/spotify', (req, res) => beginDirectOAuth(req, res, 'spotify'));
 app.get('/auth/spotify/callback', (req, res) => completeDirectOAuth(req, res, 'spotify'));
 app.get('/auth/soundcloud', (req, res) => beginDirectOAuth(req, res, 'soundcloud'));
 app.get('/auth/soundcloud/callback', (req, res) => completeDirectOAuth(req, res, 'soundcloud'));
+app.get('/auth/tumblr', (req, res) => beginDirectOAuth(req, res, 'tumblr'));
+app.get('/auth/tumblr/callback', (req, res) => completeDirectOAuth(req, res, 'tumblr'));
 app.get('/auth/yandex', (req, res) => beginDirectOAuth(req, res, 'yandex'));
 app.get('/auth/yandex/callback', (req, res) => completeDirectOAuth(req, res, 'yandex'));
 app.get('/auth/vk', (req, res) => beginDirectOAuth(req, res, 'vk'));

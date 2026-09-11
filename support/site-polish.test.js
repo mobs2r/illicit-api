@@ -80,6 +80,11 @@ test('SoundCloud library sends OAuth auth and gives safe rate-limit errors', asy
     return {ok:false,status:429};
   }), error => error.status === 429 && !error.message.includes('secret'));
 });
+test('reaction choices are compact and toasts remain above dialogs without catching input', () => {
+  assert.match(html, /reactionPickerEmotes\(\)[\s\S]*?slice\(0, 48\)/);
+  assert.match(html, /\.chat-reaction-palette \{[\s\S]*?max-height: 112px/);
+  assert.match(html, /\.toast-container \{[\s\S]*?z-index: 2147483646;[\s\S]*?pointer-events: none/);
+});
 test('adult OAuth stays unavailable without both mode and verified configuration', () => {
   const enabled = helper('authProviderEnabled', {AUTH_PROVIDER_META:{chaster:{adult:true}},canViewAdultContent:()=>false,adultAuthConfig:{providers:{chaster:{enabled:true}}},authConfig:{providers:{roblox:{enabled:true}}}});
   assert.equal(enabled('chaster'), false);
