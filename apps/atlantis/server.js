@@ -126,7 +126,12 @@ async function start(env = process.env) {
   exactOrigin(env.ATLANTIS_ORIGIN, env.NODE_ENV !== 'production');
   embedOrigins(env.ATLANTIS_EMBED_ALLOWED_ORIGINS);
   const { Pool } = require('pg');
-  const pool = new Pool({ connectionString: env.ATLANTIS_DATABASE_URL, max: 5, connectionTimeoutMillis: 10000, statement_timeout: 15000 });
+  const databaseUrl = new URL(env.ATLANTIS_DATABASE_URL);
+  if (env.ATLANTIS_DATABASE_CA_FILE) {
+    databaseUrl.searchParams.set('sslmode', 'verify-full');
+    databaseUrl.searchParams.set('sslrootcert', env.ATLANTIS_DATABASE_CA_FILE);
+  }
+  const pool = new Pool({ connectionString: databaseUrl.href, max: 5, connectionTimeoutMillis: 10000, statement_timeout: 15000 });
   const { Store } = require('./store'); const store = new Store(pool);
   pool.on('error', () => console.error('Atlantis database connection interrupted.'));
   try { await store.ready(); } catch (error) { await pool.end(); throw error; }

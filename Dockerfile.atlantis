@@ -5,7 +5,9 @@ COPY apps/atlantis/package.json apps/atlantis/pnpm-lock.yaml apps/atlantis/pnpm-
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 COPY apps/atlantis/server.js apps/atlantis/store.js apps/atlantis/config.js apps/atlantis/economy.js ./
 COPY apps/atlantis/public ./public
+COPY apps/atlantis/certs ./certs
 ENV NODE_ENV=production
+ENV ATLANTIS_DATABASE_CA_FILE=/app/certs/supabase-prod-ca-2021.crt
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
