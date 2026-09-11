@@ -19002,6 +19002,17 @@
       max-height: min(480px, var(--assistant-available-height, 480px));
       overflow: hidden;
     }
+    /* The mascot stands above the dock; its hit target never covers chat. */
+    .directory-widget .chat-dock-head > #assistantToggle {
+      position:absolute;right:16px;bottom:100%;width:96px;height:112px;
+      padding:0!important;border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important;overflow:hidden;
+      z-index:2;transform:none!important;
+    }
+    .directory-widget #assistantToggle::after { display:none; }
+    .directory-widget #assistantToggle .assistant-avatar { object-position:center bottom; }
+    .directory-widget .chat-dock-head:has(#omertaAssistant.open) > #assistantToggle { visibility:hidden; }
+    @media(max-width:520px) { .directory-widget .chat-dock-head > #assistantToggle { width:76px;height:90px;right:12px; } }
     @media (max-width: 520px) {
       #navigationView .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
@@ -22138,14 +22149,14 @@
 
       <div class="chat-wrapper collapsed" id="chatWrapper">
         <div class="chat-dock-head">
+          <button type="button" class="assistant-launch-btn" id="assistantToggle" title="Open Alyx Guide" aria-label="Open Alyx Guide" aria-controls="assistantPanel" aria-expanded="false">
+            <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+          </button>
           <div class="chat-header" id="chatHeader">
             <button type="button" class="chat-header-title chat-toggle-btn" id="chatToggleBtn" aria-controls="communityChatPanel" aria-expanded="false">
               <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
             </button>
             <div class="chat-header-actions">
-              <button type="button" class="chat-header-btn assistant-launch-btn" id="assistantToggle" title="Open Alyx Guide" aria-label="Open Alyx Guide" aria-controls="assistantPanel" aria-expanded="false">
-                <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
-              </button>
               <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
               <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
                 <span class="collapse-icon">▼</span>
