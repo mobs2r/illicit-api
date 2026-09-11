@@ -16,7 +16,7 @@ Private, independent application in the same repository as Omerta. This build pr
 
 ## Independent deployment
 
-Use the dedicated Railway service pointing to branch `atlantis`, root directory `/`, and `/railway.json`. `Dockerfile.atlantis` installs this app's pinned dependencies and copies only its runtime into the image. Start with `node server.js` in the container, health-check `/health`, and one replica. Local development can run `pnpm install --frozen-lockfile` here and `pnpm start`. Omerta continues from `main` with its existing service configuration.
+Use the dedicated Railway service pointing to branch `atlantis`, root directory `/`, and Dockerfile path `Dockerfile.atlantis` in the service settings. This installs the app's pinned dependencies and copies only its runtime into the image. Start with `node server.js` in the container, health-check `/health`, enable IPv6 egress for Supabase, and use one replica. Local development can run `pnpm install --frozen-lockfile` here and `pnpm start`. Omerta continues from `main` with its existing service configuration.
 
 Use a **new** Supabase project and dedicated server database credentials. Do not reuse the existing project's connection string, keys, sessions, account tables, or balances. The installation marker and legacy-table checks are a secondary safeguard, not a substitute for confirming the actual project before connecting. No database schema is created automatically at startup.
 

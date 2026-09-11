@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Deploy branch | `main` | `atlantis` |
 | Runtime | Root `server.js` | `apps/atlantis/server.js` |
-| Railway build | Existing Omerta configuration | Root `railway.json` and `Dockerfile.atlantis` |
+| Railway build | Existing Omerta configuration | Service Dockerfile path `Dockerfile.atlantis` |
 | Database | Existing Omerta project | Separate Atlantis project; never Omerta's URL |
 | Identity | Omerta providers and account links | Steam, Google, Discord, Twitch with dedicated configuration |
 | Product scope | Experimental arcade/community network | SFW practice games, collections and daily coins |
@@ -15,7 +15,7 @@ Atlantis is a private prototype. It has the original blue overview banner, typin
 
 The recreated Atlantis service targets `https://ill.up.railway.app`, with Supabase project `ojryqdfdjhkflrbjpagn` in Canada. Its server uses the dedicated `atlantis_runtime` database role; row-level policies and table grants permit only that role, while browser roles have no table privileges. Database passwords and the fresh session secret live in Railway only. Steam's existing public-profile API key is referenced temporarily; Steam identities and accounts still live solely in Atlantis. Other providers need their Atlantis callback registrations before enabling.
 
-Use repository `mobs2r/crabcoin-api`, branch `atlantis`, repository root `/`, config `/railway.json`. The Docker build copies only Atlantis runtime files into `/app`; `node server.js` inside that container is Atlantis. Do not point this service at `main` or override the build with Omerta's commands.
+Use repository `mobs2r/crabcoin-api`, branch `atlantis`, repository root `/`, and Dockerfile path `Dockerfile.atlantis` in Railway's service settings. Set start command `node server.js`, healthcheck `/health`, and IPv6 egress enabled for Supabase. Railway's current API rejects the deprecated `railway.json` configuration option, so these settings live on the service. The Docker build copies only Atlantis runtime files into `/app`; `node server.js` inside that container is Atlantis. Do not point this service at `main` or override the build with Omerta's commands.
 
 Set `ATLANTIS_DATABASE_URL`, `ATLANTIS_SESSION_SECRET`, `ATLANTIS_ORIGIN` and either a private password or explicit `ATLANTIS_PUBLIC_RELEASE=true`. See `apps/atlantis/.env.example`. Database startup checks refuse Omerta tables. Session secrets, accounts, inventories and balances remain separate.
 
