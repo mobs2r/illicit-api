@@ -13,3 +13,16 @@ test('Kick authorization uses the official OAuth host, minimal scope and PKCE',(
   assert.match(block,/pkce: true/);
   assert.match(source,/setupHint: `Register this exact redirect URI in Kick:/);
 });
+test('SoundCloud is a full PKCE sign-in and Tumblr uses configured OAuth 2 credentials',()=>{
+  const direct=source.indexOf('const DIRECT_OAUTH_PROVIDERS');
+  const soundcloud=source.slice(source.indexOf('  soundcloud: {',direct),source.indexOf('  tumblr: {',direct));
+  const tumblr=source.slice(source.indexOf('  tumblr: {',direct),source.indexOf('  yandex:',direct));
+  assert.match(soundcloud,/authorizationUrl: 'https:\/\/secure\.soundcloud\.com\/authorize'/);
+  assert.match(soundcloud,/pkce: true/);
+  assert.doesNotMatch(soundcloud,/linkOnly: true/);
+  assert.match(tumblr,/clientId: TUMBLR_CLIENT_ID/);
+  assert.match(tumblr,/authorizationUrl: 'https:\/\/www\.tumblr\.com\/oauth2\/authorize'/);
+  assert.match(tumblr,/tokenUrl: 'https:\/\/api\.tumblr\.com\/v2\/oauth2\/token'/);
+  assert.match(tumblr,/userInfoUrl: 'https:\/\/api\.tumblr\.com\/v2\/user\/info'/);
+  assert.match(source,/app\.get\('\/auth\/tumblr\/callback'/);
+});

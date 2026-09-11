@@ -147,7 +147,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `VK_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/vk/callback` |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | For automatic Spotify presence | Link-only Spotify OAuth credentials. Spotify cannot create an Illicit account |
 | `SPOTIFY_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/spotify/callback` |
-| `SOUNDCLOUD_CLIENT_ID` / `SOUNDCLOUD_CLIENT_SECRET` | For SoundCloud identity linking | Link-only SoundCloud OAuth credentials. Public embeds do not require them |
+| `SOUNDCLOUD_CLIENT_ID` / `SOUNDCLOUD_CLIENT_SECRET` | For SoundCloud sign-in and identity linking | SoundCloud OAuth 2.1 credentials. Public embeds do not require them |
 | `SOUNDCLOUD_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/soundcloud/callback` |
 | `RADIO_BROWSER_API_BASE_URL` | No | Radio Browser mirror; defaults to `https://de1.api.radio-browser.info` |
 | `MONKEYTYPE_API_BASE_URL` | No | Official Monkeytype API origin. Each user enters their own ApeKey in Account Settings; ApeKeys are encrypted in Postgres |
@@ -163,7 +163,8 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `NAVER_*`, `KAKAO_*`, `SALESFORCE_*`, `BOX_*` | For regional/enterprise sign-ins | Official OAuth application credentials and optional callback overrides |
 | `LINEAR_*`, `NOTION_*`, `DROPBOX_*`, `ETSY_*` | For account linking | Official workspace/shop OAuth credentials. These are link-only and cannot create or sign into an Illicit account |
 | `WALLETCONNECT_PROJECT_ID` | Reserved | Identifies a future WalletConnect AppKit/SIWE client. The button stays disabled until the browser SDK and signed-message verification are implemented |
-| `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*`, `TUMBLR_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
+| `TUMBLR_CONSUMER_KEY` / `TUMBLR_CONSUMER_SECRET` / `TUMBLR_CALLBACK_URL` | For Tumblr sign-in | OAuth 2 callback defaults to `<API_BASE_URL>/auth/tumblr/callback` |
+| `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |
 | `OPENWEATHER_API_KEY` | For profile weather | Shared weather API key. The user-selected location is stored separately |
 | `FRONTEND_URL` | No | Where to redirect after successful login. Defaults to `https://illicit.page` |

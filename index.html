@@ -1626,10 +1626,29 @@
     }
 
     .chat-reaction-palette {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 4px;
+      align-items: center;
+      background: linear-gradient(180deg, #171311, #0D0B0A);
+      border: 1px solid #54201A;
+      border-radius: 9px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .34);
+      display: grid;
+      gap: 5px;
+      grid-template-columns: repeat(auto-fill, minmax(27px, 1fr));
+      margin-top: 5px;
+      max-height: 112px;
+      max-width: 286px;
+      overflow: auto;
+      padding: 6px;
+      scrollbar-width: thin;
+    }
+
+    .chat-reaction-palette-label {
+      color: #A98F89;
+      font-size: 8px;
+      grid-column: 1 / -1;
+      letter-spacing: .08em;
+      padding: 1px 2px 2px;
+      text-transform: uppercase;
     }
 
     .chat-emote-img {
@@ -5872,12 +5891,13 @@
       position: fixed;
       top: 14px;
       right: 14px;
-      z-index: 30000;
+      z-index: 2147483646;
       display: flex;
       flex-direction: column;
       gap: 8px;
       max-width: 280px;
       pointer-events: none;
+      isolation: isolate;
     }
 
     .toast {
@@ -5895,6 +5915,7 @@
       transform: translateX(12px);
       opacity: 0;
       animation: toastIn 0.22s ease forwards;
+      pointer-events: none;
     }
 
     .toast.success {
@@ -30882,7 +30903,7 @@
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
-            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox', 'kick', 'soundcloud'].filter(authProviderEnabled))}
+            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox', 'kick', 'soundcloud', 'tumblr'].filter(authProviderEnabled))}
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -30919,8 +30940,8 @@
               ${authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
               ${authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
               ${authProviderEnabled('kick') ? authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick') : ''}
-              ${authProviderButton('soundcloud', '', 'SoundCloud · Link After Sign-In', {disabled:true,title:'SoundCloud is an account connection, not a standalone sign-in. Sign in first, then link it in your account.'})}
-              ${authProviderButton('tumblr', '', 'Tumblr · Coming Soon', {disabled:true,title:'Tumblr OAuth is not implemented in this build.'})}
+              ${authProviderButton('soundcloud', 'id="soundcloudLoginModalBtn"', 'SoundCloud')}
+              ${authProviderButton('tumblr', 'id="tumblrLoginModalBtn"', 'Tumblr')}
             </div>
             <details class="auth-more-panel">
               <summary>More sign-in options</summary>
@@ -31053,7 +31074,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -34678,7 +34699,7 @@
     }
 
     function reactionPickerEmotes() {
-      return mergeCommunityChatEmotes(communityChatEmotes).slice(0, 500);
+      return mergeCommunityChatEmotes(communityChatEmotes).slice(0, 48);
     }
 
     function renderChatReactions(message) {
@@ -34698,7 +34719,9 @@
 
     function renderChatReactionPalette(message) {
       if (!currentUser || String(communityChatReactionMessageId || '') !== String(message.id || '')) return '';
-      return `<div class="chat-reaction-palette">${reactionPickerEmotes().map(emote => `
+      const emotes = reactionPickerEmotes();
+      return `<div class="chat-reaction-palette" role="menu" aria-label="Choose a reaction">
+        <span class="chat-reaction-palette-label">Choose a reaction · ${emotes.length} available</span>${emotes.map(emote => `
         <button type="button" class="chat-emote-btn" data-chat-react="${escapeHtml(emote.code || `:${emote.name}:`)}" title="${escapeHtml(emote.code || emote.name)}">
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || emote.name)}" loading="lazy">
         </button>
