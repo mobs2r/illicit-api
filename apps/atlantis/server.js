@@ -137,5 +137,11 @@ async function start(env = process.env) {
   process.once('SIGTERM', shutdown); process.once('SIGINT', shutdown);
   return server;
 }
-if (require.main === module) start().catch(() => { console.error('Atlantis startup failed. Check its dedicated environment and database installation.'); process.exitCode = 1; });
+if (require.main === module) start().catch(error => {
+  // Report machine-readable failure codes without logging URLs or credentials.
+  const code = String(error.code || error.name || 'STARTUP_ERROR').replace(/[^A-Za-z0-9_]/g, '').slice(0,64);
+  const missing = String(error.message || '').match(/^(ATLANTIS_[A-Z_]+) is required$/);
+  console.error(`Atlantis startup failed (${code}${missing ? ': ' + missing[1] : ''}). Check its dedicated environment and database installation.`);
+  process.exitCode = 1;
+});
 module.exports = { createApp, start };
