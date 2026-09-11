@@ -44,6 +44,7 @@ class Element {
     await Promise.all((this.listeners.get(name) || []).map(callback => callback(event)));
   }
   focus() { this.focused = true; }
+  scrollIntoView() { this.scrolled = true; }
   getContext() {
     return new Proxy({}, {
       get: (target, key) => target[key] || (() => {}),
@@ -53,8 +54,8 @@ class Element {
 }
 
 function fixture({ hash = '', storedTheme = null, storageBlocked = false, mode = 'local' } = {}) {
-  const navStart = html.indexOf('<nav ');
-  const navEnd = html.indexOf('</nav>', navStart);
+  const navRanges = [...html.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)].map(match => [match.index, match.index + match[0].length]);
+  const insideNav = node => navRanges.some(([start,end]) => node.position > start && node.position < end);
   const nodes = [...html.matchAll(/<([a-z][\w-]*)\b([^>]*)>/gi)].map(match => {
     const attrs = Object.fromEntries([...match[2].matchAll(/([\w:-]+)(?:="([^"]*)")?/g)].map(attr => [attr[1], attr[2] ?? '']));
     return { element: new Element(match[1], attrs), position: match.index };
@@ -63,8 +64,8 @@ function fixture({ hash = '', storedTheme = null, storageBlocked = false, mode =
   const get = id => elements.get(id) || null;
   const views = nodes.map(node => node.element).filter(element => element.className.split(/\s+/).includes('view'));
   const buttons = nodes.filter(node => Object.hasOwn(node.element.dataset, 'view'));
-  const nav = buttons.filter(node => node.position > navStart && node.position < navEnd).map(node => node.element);
-  const shortcuts = buttons.filter(node => node.position < navStart || node.position > navEnd).map(node => node.element);
+  const nav = buttons.filter(insideNav).map(node => node.element);
+  const shortcuts = buttons.filter(node => !insideNav(node)).map(node => node.element);
   const browser = new Element('window');
   const requests = [];
   const historyEntries = [];
@@ -195,6 +196,19 @@ test('theme and expand controls expose their actual accessible state', async () 
   assert.equal(f.context.document.documentElement.classList.contains('expanded'), false);
   assert.equal(f.get('maximize').getAttribute('aria-pressed'), 'false');
   assert.equal(f.get('maximize').getAttribute('aria-label'), 'Expand Window');
+});
+
+test('familiar collection routes preserve real filters and a read-only wiki', async () => {
+  const f = fixture();
+  await f.nav.find(button => button.dataset.view === 'inventory').emit('click');
+  assert.equal(f.get('collection').hidden, false);
+  assert.equal(f.get('itemOwned').value, 'owned');
+  await f.nav.find(button => button.dataset.view === 'wiki').emit('click');
+  assert.equal(f.get('collectionTitle').textContent, 'Item Wiki');
+  assert.equal(f.get('itemOwned').value, 'all');
+  assert.ok(f.get('items').children.every(card => !card.children.some(child => child.tagName === 'BUTTON')));
+  await f.nav.find(button => button.dataset.view === 'account').emit('click');
+  assert.equal(f.get('account').scrolled, true);
 });
 
 test('blocked local storage does not prevent rendering or theme switching', async () => {

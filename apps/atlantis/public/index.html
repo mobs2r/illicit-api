@@ -24,20 +24,23 @@
     </header>
     <div class="toolbar">
       <nav aria-label="Main Navigation">
-        <button data-view="home" aria-current="page"><span aria-hidden="true">⌂</span> Overview</button>
-        <button data-view="typing"><span aria-hidden="true">⌨</span> Typing</button>
-        <button data-view="pool"><span class="nav-ball" aria-hidden="true">8</span> Pool</button>
-        <button data-view="library"><span aria-hidden="true">▤</span> Library</button>
-        <button data-view="collection"><span aria-hidden="true">▦</span> Collection</button>
+        <button data-view="home" aria-current="page"><span aria-hidden="true">⌕</span> Navigation</button>
+        <button data-view="typing" data-group="arcade"><span aria-hidden="true">🎮</span> Games</button>
+        <button data-view="shop"><span aria-hidden="true">▱</span> Shop</button>
+        <button data-view="inventory"><span aria-hidden="true">▦</span> Inventory</button>
+        <button data-view="wiki"><span aria-hidden="true">▤</span> Item Wiki</button>
+        <button data-view="account"><span aria-hidden="true">◎</span> Account</button>
         <button data-view="costs"><span aria-hidden="true">◈</span> Upkeep</button>
       </nav>
       <div class="session-chip"><span class="status-dot" aria-hidden="true"></span><span id="sessionLabel">Not Signed In</span></div>
     </div>
     <main id="main" tabindex="-1">
+      <nav id="arcadeTabs" class="arcade-tabs" aria-label="Games" hidden>
+        <button data-view="daily">★ Daily Coins</button><button data-view="pool">◉ Pool</button><button data-view="typing">⌨ Typing</button><button data-view="library">▤ Library</button>
+      </nav>
       <div id="embedNotice" class="embed-notice" hidden><span>Guest View · Accounts Open in a Separate Tab</span></div>
       <div id="notice" role="status" aria-live="polite"></div>
       <section id="home" class="view">
-        <div class="page-heading"><div><span class="eyebrow">ATLANTIS NETWORK</span><h1>Overview</h1></div><span class="section-caption">Games &amp; Collections</span></div>
         <div class="dashboard">
           <div class="dashboard-main">
             <section class="welcome-panel" aria-labelledby="welcomeTitle">
@@ -85,7 +88,7 @@
       </section>
 
       <section id="collection" class="view" hidden>
-        <div class="page-heading"><div><span class="eyebrow">ITEM CATALOG</span><h1>Collection</h1></div><span class="section-caption" id="balance">Sign in to collect items.</span></div>
+        <div class="page-heading"><div><span class="eyebrow">ITEM CATALOG</span><h1 id="collectionTitle">Collection</h1></div><span class="section-caption" id="balance">Sign in to collect items.</span></div>
         <div id="loadout" class="loadout" aria-label="Current Equipment"></div>
         <div class="catalog-toolbar"><label class="search-field" for="itemSearch"><span aria-hidden="true">⌕</span><input id="itemSearch" aria-label="Search the Collection" type="search" placeholder="Search the Collection" autocomplete="off"></label><label class="type-filter" for="itemType"><span>Type</span><select id="itemType"><option value="all">All Items</option><option value="ball">Balls</option><option value="cue_ball">Cue Balls</option><option value="cue">Pool Cues</option><option value="felt">Table Felts</option><option value="trail">Trails</option><option value="badge">Profile Badges</option></select></label><label class="type-filter" for="itemOwned"><span>Show</span><select id="itemOwned"><option value="all">All Items</option><option value="owned">Collected</option></select></label><label class="type-filter" for="itemSort"><span>Sort</span><select id="itemSort"><option value="catalog">Catalog</option><option value="name">Name</option><option value="low">Lowest Price</option><option value="high">Highest Price</option></select></label><span id="itemCount" class="catalog-count"></span></div>
         <div id="items" class="items"></div>

@@ -63,3 +63,8 @@ The iframe is deliberately guest-only: practice games, library and catalog work 
 ### Verification Scope
 
 Unit/HTTP tests include offline and blocked-storage browsing, all item images, guest-only iframe behavior, equipment authorization, exact frame policies and explicit release opt-in. Live SQL checks verified the ownership foreign key, idempotent equipment selection and lack of browser-role access, inside a rolled-back transaction. These do not substitute for real provider round trips or concurrent production-connection tests. B1/SAR collectors, account linking, chat and multiplayer remain future work and are not advertised as working features in this release.
+# September 11 navigation refresh
+
+The window now follows Omerta's Navigation / Games / Shop / Inventory / Item Wiki / Account / Upkeep structure, with a separate Daily / Pool / Typing / Library game strip. Inventory filters the account's owned catalog; Shop exposes fixed-price collection; Item Wiki is read-only. These are views of the existing Atlantis APIs, not a connection to Omerta's economy.
+
+The original welcome banner and blue/yellow themes remain. Adult integrations and wagering routes remain unavailable on the server. Full Omerta parity is not implemented: community chat, user-to-user trading, music, and other community modules still need separate server implementations and SFW review. Account currently focuses the existing sign-in/account panel; it is not a new profile editor.

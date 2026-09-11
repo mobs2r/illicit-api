@@ -101,7 +101,9 @@ function renderItems() {
     buy.type = 'button'; buy.textContent = isEquipped ? 'Unequip' : owned ? 'Equip' : 'Collect'; buy.disabled = serviceState !== 'online' || embedded || !account || (!owned && account.coins < item.price) || pending.has('/api/shop') || pending.has('/api/equip');
     buy.title = isEquipped ? `Unequip ${item.name}` : owned ? `Equip ${item.name}` : !account ? 'Sign in to collect this item' : account.coins < item.price ? 'Not enough coins' : `Collect ${item.name}`;
     buy.addEventListener('click', () => owned ? mutate(buy,'/api/equip',{itemId:item.id,enabled:!isEquipped},`${item.name} ${isEquipped ? 'unequipped' : 'equipped'}.`) : mutate(buy, '/api/shop', {itemId:item.id}, `${item.name} added to your collection.`));
-    card.append(visual,meta,title,price,buy); $('items').append(card);
+    card.append(visual,meta,title,price);
+    if ($('collection').dataset.mode !== 'wiki') card.append(buy);
+    $('items').append(card);
   }
   if (!items.length) {
     const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'No items match your search.'; $('items').append(empty);
@@ -138,14 +140,26 @@ async function mutate(button, url, body, success) {
     renderSession();
   }
 }
-const viewNames = { home:'Overview', typing:'Typing', pool:'Pool', library:'Library', collection:'Collection', costs:'Upkeep' };
+const viewNames = { home:'Navigation', typing:'Typing', pool:'Pool', library:'Library', collection:'Collection', shop:'Shop', inventory:'Inventory', wiki:'Item Wiki', account:'Account', daily:'Daily Coins', costs:'Upkeep' };
 function showView(id, focus = false) {
   const current = Object.hasOwn(viewNames, id) ? id : 'home';
-  document.querySelectorAll('.view').forEach(view => { view.hidden = view.id !== current; });
-  document.querySelectorAll('nav [data-view]').forEach(tab => { if (tab.dataset.view === current) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current'); });
+  const surface = ['inventory','shop','wiki'].includes(current) ? 'collection' : ['daily','account'].includes(current) ? 'home' : current;
+  document.querySelectorAll('.view').forEach(view => { view.hidden = view.id !== surface; });
+  const arcade = ['daily','pool','typing','library'].includes(current);
+  $('arcadeTabs').hidden = !arcade;
+  document.querySelectorAll('nav [data-view]').forEach(tab => { if (tab.dataset.view === current || (arcade && tab.dataset.group === 'arcade')) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current'); });
+  if (surface === 'collection') {
+    optionalText('collectionTitle', viewNames[current]);
+    $('itemOwned').value = current === 'inventory' ? 'owned' : 'all';
+    $('itemSearch').value = '';
+    $('collection').dataset.mode = current;
+    renderItems();
+  }
   optionalText('viewTitle', viewNames[current]);
   document.title = `${viewNames[current]} · Atlantis Chat`;
   if (focus) { $('main').scrollTop = 0; $('main').focus({ preventScroll: true }); }
+  if (focus && current === 'daily') $('claim').scrollIntoView({block:'center'});
+  if (focus && current === 'account') $('account').scrollIntoView({block:'center'});
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', event => {
   event.preventDefault();

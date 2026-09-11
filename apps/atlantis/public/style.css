@@ -5,6 +5,17 @@
   --muted:#8b9db4; --accent:#6fb7ff; --gold:#edc477; --reward:#edc477; --gold-ink:#241b0e;
   --selected:#182e48; --titlebar:#0d1828; --shadow:#0008;
 }
+/* Familiar Omerta window/navigation proportions, with Atlantis's own palette. */
+body .shell { width:calc(100% - 16px);height:calc(100svh - 16px);margin:8px auto;border-radius:16px; }
+.titlebar { background:linear-gradient(110deg,var(--titlebar),var(--selected)); }
+body .toolbar nav { gap:4px; }
+body .toolbar nav button { border-radius:6px 6px 0 0; }
+.arcade-tabs { display:flex;gap:8px;max-width:1300px;margin:0 auto 20px; }
+.arcade-tabs button { flex:1;min-width:0; }
+.arcade-tabs button[aria-current="page"] { background:var(--selected);border-color:var(--accent);color:var(--accent); }
+#home > .dashboard { margin-top:8px; }
+#collection[data-mode="wiki"] .item { min-height:0; }
+@media(max-width:600px) { .arcade-tabs { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }.toolbar nav { overflow-x:auto; } }
 :root[data-theme="light"] {
   color-scheme: light;
   --bg:#eae7dc; --window:#f8f6ed; --panel:#fffdf5; --surface:#f0ecdb;
