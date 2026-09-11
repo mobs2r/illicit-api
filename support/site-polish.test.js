@@ -46,8 +46,8 @@ test('home profile safely renders the active balance and clears details on logou
   const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
   const root=element('div'),calls=[];
   const user={id:'test',username:'<img onerror=bad()>',balance:123.456,b1Count:7};
-  const context={currentUser:user,getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
-  const render=helper('renderHomeProfile',context);render();
+  const context={currentUser:user,userSettings:{},profileNameStyle:()=>'',getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
+  const renderTile=helper('renderProfileTile',context),render=()=>renderTile(root);render();
   assert.equal(root.children[0].children[1].textContent,user.username);
   assert.equal(root.children[1].children[0].children[1].textContent,'123.456');
   user.balance=124.456;render();assert.equal(root.children[1].children[0].children[1].textContent,'124.456');
@@ -64,7 +64,7 @@ test('home layout retains static branding and puts the full directory before the
   assert.doesNotMatch(home, /title=|omerta-home-quick|nav-discovery/);
   assert.ok(home.indexOf('homeProfileHeading')<home.indexOf('omertaHomeCollection'));
   assert.ok(html.indexOf('data-legal-panel="integrations"')<html.indexOf('data-legal-panel="mobs2r"'));
-  assert.match(html, /#welcomeZap:hover::before[^}]+opacity:\.28/);
+  assert.match(html, /:is\(#welcomeZap,#rewardsZap\):hover::before[^}]+opacity:\.28/);
 });
 
 test('Crash effects cannot start outside the active Crash panel', () => {

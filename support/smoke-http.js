@@ -186,6 +186,10 @@ async function run() {
   assert([401, 503].includes(unauthenticatedPlayerSearch.status), `Expected recipient search to require authentication or report database readiness, received ${unauthenticatedPlayerSearch.status}`);
 
   const b1CollectorsResponse = await fetch(`${baseUrl}/api/public/b1-collectors`);
+  for (const [rewardPath, method] of [['/api/rewards','GET'],['/api/rewards/claim','POST']]) {
+    const response = await fetch(`${baseUrl}${rewardPath}`, { method, headers: { Origin: 'https://allowed-smoke.example' } });
+    assert([401,503].includes(response.status), `Rewards must require authentication: ${method} ${rewardPath} returned ${response.status}`);
+  }
   const b1Collectors = await b1CollectorsResponse.json();
   assert(b1CollectorsResponse.status === 200, `Expected hidden B1 collector leaderboard 200, received ${b1CollectorsResponse.status}`);
   assert(Array.isArray(b1Collectors.collectors) && b1Collectors.collectors.length === 9, 'Hidden B1 collector leaderboard did not return the curated SteamID64 registry');
