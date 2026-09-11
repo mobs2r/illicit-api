@@ -19002,6 +19002,17 @@
       max-height: min(480px, var(--assistant-available-height, 480px));
       overflow: hidden;
     }
+    /* The mascot stands above the dock; its hit target never covers chat. */
+    .directory-widget .chat-dock-head > #assistantToggle {
+      position:absolute;right:16px;bottom:100%;width:96px;height:112px;
+      padding:0!important;border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important;overflow:hidden;
+      z-index:2;transform:none!important;
+    }
+    .directory-widget #assistantToggle::after { display:none; }
+    .directory-widget #assistantToggle .assistant-avatar { object-position:center bottom; }
+    .directory-widget .chat-dock-head:has(#omertaAssistant.open) > #assistantToggle { visibility:hidden; }
+    @media(max-width:520px) { .directory-widget .chat-dock-head > #assistantToggle { width:76px;height:90px;right:12px; } }
     @media (max-width: 520px) {
       #navigationView .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
@@ -19060,7 +19071,27 @@
     .hud-controls { flex-wrap: wrap; }
     /* Home dashboard stays in normal document flow; directory filters own only their rows. */
     .omerta-home { --home-bg:#171412;--home-inset:#100e0d;--home-line:#3c322d;--home-text:#f4efea;--home-muted:#bdaeaa;--home-accent:#f08372; color:var(--home-text);margin:0 0 24px; }
+    .hud-controls .hud-action-cluster { display:inline-flex;align-items:center;gap:5px;padding:0;margin:0;border:0;background:none; }
+    .audio-volume-menu { position:fixed;z-index:100001;box-sizing:border-box;width:240px;max-width:calc(100vw - 16px);padding:14px;border:1px solid #7f392e;border-radius:9px;background:#191311;color:#f4efea;box-shadow:0 8px 28px #0008; }
+    .audio-volume-menu[hidden] { display:none!important; }
+    .audio-volume-menu label { display:flex;justify-content:space-between;font-size:12px;gap:12px; }
+    .audio-volume-menu input { box-sizing:border-box;width:100%;margin:14px 0;accent-color:#ed806c; }
+    .audio-volume-menu button { padding:5px 12px;border:1px solid #7f392e;border-radius:6px;background:transparent;color:inherit; }
+    .audio-volume-menu button:last-child { float:right; }
+    body.omerta-light-mode .audio-volume-menu { background:#fffaf7;color:#2e211e; }
     .omerta-home-head { display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 15px;padding:6px 3px; }
+    .omerta-welcome { display:flex;position:relative;overflow:hidden;min-height:205px;border:1px solid var(--home-line);border-radius:9px;background:linear-gradient(110deg,var(--home-bg),var(--home-inset));margin-bottom:14px; }
+    .omerta-welcome-copy { position:relative;z-index:1;flex:1;padding:26px; }
+    .omerta-welcome-copy small { color:var(--home-accent);font:9px monospace;letter-spacing:2px; }
+    .omerta-welcome-copy h2 { color:var(--home-text);font-size:29px;letter-spacing:-.025em;margin:14px 0 8px;text-align:left; }
+    .omerta-welcome-copy p { line-height:1.65; }
+    .omerta-welcome-copy a { display:inline-block;margin-top:14px;color:var(--home-accent);font-size:11px;text-decoration:none; }
+    .omerta-welcome-art { flex:0 0 34%;position:relative;display:grid;place-items:center;color:var(--home-accent);background-image:linear-gradient(#a24d2520 1px,transparent 1px),linear-gradient(90deg,#a24d2520 1px,transparent 1px);background-size:28px 28px; }
+    .omerta-welcome-art::before,.omerta-welcome-art::after { content:'';position:absolute;border:1px solid var(--home-line);border-radius:50%;width:154px;height:154px; }
+    .omerta-welcome-art::after { width:110px;height:110px; }
+    .omerta-welcome-art span { font-size:64px; }
+    .omerta-welcome-art small { position:absolute;bottom:16px;text-align:center;font:8px monospace;letter-spacing:1px; }
+    @media(max-width:440px) { .omerta-welcome-copy { padding:18px 14px; }.omerta-welcome-copy h2 { font-size:23px; }.omerta-welcome-art { flex-basis:29%; }.omerta-welcome-art small { display:none; } }
     .omerta-home h1 { color:var(--home-text);font-size:26px;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px; }
     .omerta-home p { color:var(--home-muted);font-size:12px;margin:0; }
     .omerta-home-head button { border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-accent);border-radius:7px;padding:9px 12px;font-size:11px; }
@@ -19142,7 +19173,8 @@
         <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
         <button type="button" class="settings-toggle" id="settingsToggle" title="Settings">⚙️</button>
         <select id="languageSelect" aria-label="Interface Language" title="Interface Language"></select>
-        <button type="button" class="audio-toggle" id="audioToggle" onclick="toggleAudio()" title="Toggle sound effects">🔊</button>
+        <button type="button" class="audio-toggle" id="audioToggle" onclick="toggleAudioMenu()" title="Sound Effects Volume" aria-label="Sound Effects Volume" aria-expanded="false" aria-controls="audioVolumeMenu">🔊</button>
+        <div id="audioVolumeMenu" class="audio-volume-menu" role="dialog" aria-label="Sound Effects" hidden><label for="quickVolume">Effects Volume <output id="quickVolumeValue">15%</output></label><input id="quickVolume" type="range" min="0" max="100" value="15"><button type="button" id="quickMute" onclick="toggleAudio()">Mute</button><button type="button" onclick="toggleAudioMenu(false)" aria-label="Close Sound Effects">×</button></div>
         <button type="button" class="adult-toggle" id="adultToggle" title="18+ mode">18+</button>
         <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
@@ -19160,6 +19192,7 @@
         <div id="navigationView">
           <section class="omerta-home" aria-labelledby="omertaHomeTitle">
             <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
+            <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><span>⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
             <div class="omerta-home-grid">
               <div>
                 <div class="omerta-home-games">
@@ -22116,14 +22149,14 @@
 
       <div class="chat-wrapper collapsed" id="chatWrapper">
         <div class="chat-dock-head">
+          <button type="button" class="assistant-launch-btn" id="assistantToggle" title="Open Alyx Guide" aria-label="Open Alyx Guide" aria-controls="assistantPanel" aria-expanded="false">
+            <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
+          </button>
           <div class="chat-header" id="chatHeader">
             <button type="button" class="chat-header-title chat-toggle-btn" id="chatToggleBtn" aria-controls="communityChatPanel" aria-expanded="false">
               <span aria-hidden="true">💬</span> <span>COMMUNITY CHAT</span><span class="chat-status-pill" id="communityChatStatus" data-state="idle" title="Chat connects when opened">Open</span>
             </button>
             <div class="chat-header-actions">
-              <button type="button" class="chat-header-btn assistant-launch-btn" id="assistantToggle" title="Open Alyx Guide" aria-label="Open Alyx Guide" aria-controls="assistantPanel" aria-expanded="false">
-                <img id="assistantAvatar" class="assistant-avatar" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/CYhQ18.png" alt="">
-              </button>
               <button type="button" class="chat-header-btn" id="chatPopoutBtn" title="Pop out chat" aria-label="Pop out chat">&#8599;</button>
               <button type="button" class="chat-header-btn chat-dock-btn" id="chatDockBtn" title="Dock chat" aria-label="Dock chat" aria-expanded="false">
                 <span class="collapse-icon">▼</span>
@@ -24432,7 +24465,7 @@
       { url: 'https://www.spotify.com/', status: 'Music API' },
       { url: 'https://soundcloud.com/', status: 'Music API' },
       { url: 'https://chatgpt.com/', status: 'Development Tool' },
-      { url: 'https://www.tumblr.com/', status: 'Banned' },
+      { url: 'https://www.tumblr.com/', status: 'Active' },
       { url: 'https://music.yandex.com/', status: 'Music' },
       { url: 'https://www.youtube.com/', status: 'Media API' },
       { url: 'https://music.apple.com/', status: 'Music API' },
@@ -24572,7 +24605,7 @@
     }
 
     function navigationRowStatus(row) {
-      if (navigationRowHostname(row) === 'tumblr.com') return 'Banned';
+      if (navigationRowHostname(row) === 'tumblr.com') return 'Active';
       const pill = row?.querySelector('.item-status');
       if (!pill) return 'Disabled';
       if (row.dataset.directoryFormer === '1' || pill.classList.contains('inactive') || pill.textContent.trim() === 'Former') {
@@ -25194,7 +25227,7 @@
         audioButton.textContent = audioEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
         audioButton.classList.toggle('muted', !audioEnabled);
       }
-      if (masterGain) masterGain.gain.value = currentVolume;
+      syncAudioControls();
       renderShowcaseSelect();
       applyTheme(userSettings.theme);
       updateAdultControls();
@@ -35873,7 +35906,7 @@
 
     let audioEnabled = true;
     let audioContext = null;
-    let currentVolume = 0.7;
+    let currentVolume = 0.15;
     let lastSoundAt = 0;
     let masterGain = null;
     const hoverStates = new Map();
@@ -35883,7 +35916,7 @@
         try {
           audioContext = new (window.AudioContext || window.webkitAudioContext)();
           masterGain = audioContext.createGain();
-          masterGain.gain.value = 0.55;
+          masterGain.gain.value = audioEnabled ? currentVolume : 0;
           masterGain.connect(audioContext.destination);
         } catch (e) {
           return false;
@@ -35904,6 +35937,8 @@
 
     function playSound(type) {
       if (!audioEnabled) return;
+      if (currentVolume <= 0) return;
+      if ((type === 'crashTick' || type === 'crashImpact') && (!document.getElementById('tabGames')?.classList.contains('active') || !document.querySelector('[data-mini-tab="crashPanel"]')?.classList.contains('active'))) return;
       if (document.visibilityState !== 'visible' || document.hidden || !document.hasFocus()) return;
       const nowMs = performance.now();
       if (nowMs - lastSoundAt < (type === 'hover' ? 80 : type === 'gballBounce' ? 55 : 35)) return;
@@ -35914,7 +35949,7 @@
         const gainNode = audioContext.createGain();
         oscillator.connect(gainNode);
         gainNode.connect(masterGain || audioContext.destination);
-      const level = Math.max(0, Math.min(1, currentVolume)) * (type === 'hover' ? 0.028 : type === 'crashTick' ? 0.048 : type === 'crashImpact' ? 0.075 : 0.055);
+      const level = type === 'hover' ? 0.028 : type === 'crashTick' ? 0.048 : type === 'crashImpact' ? 0.075 : 0.055;
         gainNode.gain.setValueAtTime(level, audioContext.currentTime);
         switch (type) {
           case 'click':
@@ -35965,6 +36000,35 @@
       } catch (e) {}
     }
 
+    function syncAudioControls() {
+      const percent = Math.round(Math.max(0, Math.min(1, currentVolume)) * 100);
+      if (masterGain) masterGain.gain.value = audioEnabled ? percent / 100 : 0;
+      for (const id of ['quickVolume','volumeSliderSetting']) { const el = document.getElementById(id); if (el) el.value = String(percent); }
+      for (const id of ['quickVolumeValue','volumeValueSetting']) { const el = document.getElementById(id); if (el) el.textContent = `${percent}%`; }
+      const toggle = document.getElementById('audioToggle');
+      if (toggle) { toggle.textContent = audioEnabled && percent > 0 ? '🔊' : '🔇'; toggle.classList.toggle('muted', !audioEnabled || percent === 0); }
+      const mute = document.getElementById('quickMute'); if (mute) { mute.textContent = audioEnabled ? 'Mute' : 'Unmute'; mute.setAttribute('aria-pressed',String(!audioEnabled)); }
+      const check = document.getElementById('soundToggleSetting'); if (check) check.checked = audioEnabled;
+    }
+
+    window.toggleAudioMenu = function(force) {
+      const menu = document.getElementById('audioVolumeMenu'), button = document.getElementById('audioToggle');
+      const open = typeof force === 'boolean' ? force : menu.hidden;
+      menu.hidden = !open; button.setAttribute('aria-expanded',String(open)); syncAudioControls();
+      if (open) {
+        const box = button.getBoundingClientRect(); menu.style.top = `${Math.max(8,Math.min(box.bottom+8,window.innerHeight-140))}px`; menu.style.left = `${Math.max(8,Math.min(box.right-240,window.innerWidth-248))}px`;
+        document.getElementById('quickVolume')?.focus();
+      } else if (menu.contains(document.activeElement)) button.focus();
+    };
+    document.getElementById('quickVolume')?.addEventListener('input', event => {
+      currentVolume = Math.max(0,Math.min(100,Number(event.target.value)||0))/100;
+      userSettings.soundVolume = Math.round(currentVolume*100); syncAudioControls();
+    });
+    document.getElementById('quickVolume')?.addEventListener('change', () => persistUserSettings());
+    document.addEventListener('pointerdown', event => { if (!document.getElementById('audioVolumeMenu')?.hidden && !event.target.closest?.('#audioVolumeMenu, #audioToggle')) toggleAudioMenu(false); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') toggleAudioMenu(false); });
+    window.addEventListener('resize', () => toggleAudioMenu(false));
+
     window.toggleAudio = function() {
       ensureAudio();
       audioEnabled = !audioEnabled;
@@ -35974,6 +36038,7 @@
       userSettings.soundEnabled = audioEnabled;
       if (soundToggleSetting) soundToggleSetting.checked = audioEnabled;
       persistUserSettings();
+      syncAudioControls();
       if (audioEnabled) setTimeout(() => playSound('click'), 100);
     };
 
@@ -43979,8 +44044,9 @@
       volumeValueSetting.textContent = val + '%';
       currentVolume = val / 100;
       userSettings.soundVolume = Number(val);
-      if (masterGain) masterGain.gain.value = Math.max(0, Math.min(1, currentVolume));
+      syncAudioControls();
     });
+    safeOn(volumeSliderSetting, 'change', () => persistUserSettings());
 
     safeOn(avatarSource, 'change', () => {
       const gravatarRow = document.getElementById('gravatarEmailRow');
@@ -44128,6 +44194,8 @@
         audioToggleBtn.textContent = '\uD83D\uDD0A';
         audioToggleBtn.classList.remove('muted');
       }
+      syncAudioControls();
+      persistUserSettings();
     });
 
     safeOn(mascotGuideSetting, 'change', () => {

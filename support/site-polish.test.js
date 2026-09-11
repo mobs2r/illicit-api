@@ -6,6 +6,25 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
+test('Crash effects cannot start outside the active Crash panel', () => {
+  let attempts=0;
+  const sound=helper('playSound', {audioEnabled:true,currentVolume:.5,document:{getElementById:()=>({classList:{contains:()=>false}})},ensureAudio:()=>{attempts++;return true;}});
+  sound('crashTick');sound('crashImpact');
+  assert.equal(attempts,0);
+});
+
+test('sound controls apply volume once and mute the master output', () => {
+  const gain={gain:{value:1}};
+  const source=html.slice(html.indexOf('    function syncAudioControls()'),html.indexOf('    window.toggleAudioMenu ='));
+  const controls=context=>vm.runInNewContext(`${source}; syncAudioControls`,context);
+  const sync=controls({currentVolume:.25,audioEnabled:true,masterGain:gain,document:{getElementById:()=>null}});
+  sync();assert.equal(gain.gain.value,.25);
+  controls({currentVolume:.25,audioEnabled:false,masterGain:gain,document:{getElementById:()=>null}})();
+  assert.equal(gain.gain.value,0);
+  assert.doesNotMatch(html,/const level = .*currentVolume/);
+  assert.match(html,/onclick="toggleAudioMenu\(\)"/);
+});
+
 test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {
   const calls=[], listeners=[];
   const links=[{dataset:{homePanel:'typingPanel'}},{dataset:{homeTab:'inventory'}}].map(link=>({...link,addEventListener:(_event,handler)=>listeners.push(handler)}));
@@ -232,7 +251,8 @@ test('B1 rows retain Steam avatars while limiting visible badges and metadata to
 });
 
 test('Alyx is a click-only conversation panel that never occupies the chat bar layer', () => {
-  assert.match(html, /<div class="chat-dock-head">\s*<div class="chat-header"[\s\S]*?id="assistantToggle"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /<div class="chat-dock-head">\s*<button[^>]*id="assistantToggle"[\s\S]*?<div class="chat-header"[\s\S]*?<aside class="omerta-assistant"[\s\S]*?<\/aside>\s*<\/div>\s*<div class="chat-panel"/);
+  assert.match(html, /\.directory-widget \.chat-dock-head > #assistantToggle \{[^}]*bottom:100%/);
   assert.match(html, /id="assistantPanel" role="dialog"[^>]*aria-hidden="true"/);
   assert.match(html, /id="assistantTranscript" role="log" aria-live="polite"/);
   assert.match(html, /id="assistantSearch" class="assistant-input" type="text" maxlength="240"/);
