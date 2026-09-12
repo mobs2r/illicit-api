@@ -19245,8 +19245,10 @@
     body.omerta-light-mode #gamesView :is(.pachinko-controls,.crash-controls) { background:#f8fff8;border-color:#bfd6bf;color:#18351d; }
     :is(#welcomeZap,#rewardsZap) { position:relative;width:110px;height:110px;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1;touch-action:manipulation; }
     :is(#welcomeZap,#rewardsZap):disabled { cursor:progress; }
-    :is(#welcomeZap,#rewardsZap).is-pinging { animation:zap-ping .32s ease-out; }
-    @keyframes zap-ping { 40% { transform:scale(.88);box-shadow:0 0 35px var(--mark-color); } }
+    .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap).is-pinging .zap-logo { animation:zap-bump .24s ease-out; }
+    .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap).is-bonus .zap-logo { animation:zap-bonus-spin .9s cubic-bezier(.22,.6,.3,1); }
+    @keyframes zap-bump { 0%,100% { transform:translate(-50%,-50%) scale(1); } 40% { transform:translate(-50%,-50%) scale(1.065); } }
+    @keyframes zap-bonus-spin { 0% { transform:translate(-50%,-50%) rotate(0deg); } 40% { transform:translate(-50%,-50%) rotate(170deg) scale(1.07); } 100% { transform:translate(-50%,-50%) rotate(360deg); } }
     .home-scene .home-pool-render { position:absolute;left:50%;top:50%;width:min(58%,240px);height:112px;transform:translate(-50%,-50%) rotate(-8deg);border:8px solid #392b26;border-radius:14px;background:var(--preview-felt);box-shadow:0 18px 28px #0005,inset 0 0 20px #0004; }
     .home-pool-render::before { content:'';position:absolute;inset:-5px;background:radial-gradient(circle at 0 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 0 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 100%,#070b0d 0 7px,transparent 8px); }
     .home-pool-render .home-equipped { left:33%;top:56%;width:22px;height:22px; }
@@ -19263,7 +19265,7 @@
       html #gamesView :is(.pachinko-side,.crash-side) { display:grid!important; }
       html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:140px; }
     }
-    @media(prefers-reduced-motion:reduce) { :is(#welcomeZap,#rewardsZap).is-pinging { animation:none; } }
+    @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap):is(.is-pinging,.is-bonus) .zap-logo { animation:none; } }
     /* Navigation: three quiet, independently controllable ribbons. */
     .sr-only { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important; }
     .omerta-home .omerta-welcome-art small { color:var(--home-accent); }
@@ -19282,6 +19284,12 @@
     .navigation-home .omerta-welcome-art::before { border-style:dashed;border-top-color:var(--home-accent);animation:navigation-orbit 48s linear infinite reverse; }
     .navigation-home .omerta-welcome-art::after { border-style:dashed;border-right-color:var(--home-accent);animation:navigation-orbit 32s linear infinite; }
     @keyframes navigation-orbit { from { transform:translate(-50%,-50%) rotate(0deg); } to { transform:translate(-50%,-50%) rotate(360deg); } }
+    .navigation-home .omerta-welcome-art { --dial-radius:95px; }
+    .navigation-home .omerta-welcome-art .welcome-mark-name { top:50%;left:50%;bottom:auto;width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2);transform:translate(-50%,-50%);z-index:2;pointer-events:none;letter-spacing:0; }
+    .navigation-home .welcome-mark-name span { position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;font:8px/8px monospace;transform-origin:50% calc(var(--dial-radius) + 4px);transform:rotate(var(--letter-angle));animation:dial-letter-pass 48s linear infinite;animation-delay:var(--letter-delay); }
+    @keyframes dial-letter-pass { 0%,100% { opacity:.3; } 6%,94% { opacity:1; } }
+    @media(max-width:600px) { .navigation-home .omerta-welcome-art { --dial-radius:70px; } }
+    @media(prefers-reduced-motion:reduce) { .navigation-home .welcome-mark-name span { animation:none;opacity:1; } }
     #navigationGreeting { position:relative;min-width:0;flex:1;padding:24px 0; }
     #navigationGreeting h1 { margin:0 0 16px;color:var(--home-text);font-size:clamp(25px,3vw,42px);font-weight:600;line-height:1.2;text-align:left;overflow-wrap:anywhere; }
     #navigationGreeting h1 span { display:block;margin-top:6px; }
@@ -19447,7 +19455,7 @@
         <div id="navigationView">
           <section class="omerta-home navigation-home" aria-label="Omerta navigation">
             <header class="omerta-welcome navigation-welcome">
-              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
+              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 30% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
               <div id="navigationGreeting"><h1>Welcome to Omerta</h1></div>
             </header>
             <div class="omerta-home-games"></div>
@@ -19457,7 +19465,7 @@
         </div>
 
         <template id="rewardsWelcomeTemplate">
-          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
+          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 30% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
         </template>
 
         <!-- Music View -->
@@ -44881,15 +44889,54 @@
         setPachinkoBalance(Number(data.new_balance));
         currentUser.balance = Number(data.new_balance);
         updateStatusBar();
-        status.textContent = '+1 COIN · PING AGAIN';
-        button.classList.remove('is-pinging');
-        void button.offsetWidth;
-        button.classList.add('is-pinging');
+        const amount = Number(data.amount) === 5 ? 5 : 1;
+        status.textContent = `+${amount} ${amount === 1 ? 'COIN' : 'COINS · BONUS SPIN'}`;
+        animateWelcomeZap(button, amount === 5);
         playSound('coin');
       } catch (error) {
+        if (!currentUser || getSessionToken() !== clickToken) return;
         status.textContent = 'NOT CONFIRMED · RETRY';
         showToast(error.message, 'warning');
       } finally { button.disabled = false; }
+    }
+
+    function setupZapDial() {
+      const art = document.querySelector('#navigationView .omerta-welcome-art');
+      const label = art?.querySelector('.welcome-mark-name');
+      if (!label || label.dataset.curved) return;
+      label.dataset.curved = 'true';
+      label.setAttribute('role', 'img'); label.setAttribute('aria-label', 'OMERTA');
+      label.replaceChildren();
+      for (const [index, letter] of [...'OMERTA'].entries()) {
+        const node = document.createElement('span'), angle = (index - 2.5) * 7;
+        node.textContent = letter; node.setAttribute('aria-hidden', 'true');
+        node.style.setProperty('--letter-angle', `${angle}deg`);
+        node.style.setProperty('--letter-delay', `${-48000 - angle / 360 * 48000}ms`);
+        label.append(node);
+      }
+      // Share the outer dial's clock so the dimming follows its passing arc.
+      const animations = art.getAnimations({ subtree: true });
+      const outer = animations.find(animation => animation.animationName === 'navigation-orbit' && animation.effect.getTiming().direction === 'reverse');
+      if (outer) for (const animation of animations) {
+        if (animation.animationName === 'dial-letter-pass') animation.currentTime = outer.currentTime;
+      }
+    }
+
+    function animateWelcomeZap(button, bonus) {
+      const art = button.closest('.omerta-welcome-art');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // A normal click during a bonus doesn't interrupt its single full turn.
+      if (!bonus && button.classList.contains('is-bonus')) return;
+      clearTimeout(button._zapMotionTimer);
+      button.classList.remove('is-pinging', 'is-bonus');
+      void button.offsetWidth;
+      button.classList.add(bonus ? 'is-bonus' : 'is-pinging');
+      const dials = art.getAnimations({ subtree: true }).filter(animation => ['navigation-orbit', 'dial-letter-pass'].includes(animation.animationName));
+      if (bonus) dials.forEach(animation => animation.updatePlaybackRate(28));
+      button._zapMotionTimer = setTimeout(() => {
+        button.classList.remove('is-pinging', 'is-bonus');
+        dials.forEach(animation => animation.updatePlaybackRate(1));
+      }, bonus ? 900 : 240);
     }
 
     function homeGamePreview(route) {
@@ -45129,6 +45176,7 @@
     }
 
     function setupOmertaHome() {
+      setupZapDial();
       document.getElementById('welcomeZap')?.addEventListener('click', event => pingWelcomeZap(event.currentTarget));
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
