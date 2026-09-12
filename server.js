@@ -73,7 +73,7 @@ process.on('uncaughtException', (err) => {
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, maxPayload: 8192 });
 const startedAt = Date.now();
 const mainHtmlPath = path.join(__dirname, 'index.html');
 const manifestPath = path.join(__dirname, 'manifest.webmanifest');
@@ -21253,6 +21253,40 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
 });
 
 const placeBoard = require('./support/place');
+const chessRooms = require('./support/chess-rooms').createChessRooms(pool);
+const feedService = require('./support/feed-arena').createFeedService({
+  authenticate:token=>getUserFromToken(token),isAllowedOrigin,clientIp:requestClientIp,
+  profile:async account=>{
+    const result=await pool.query("SELECT ul.ball_item_id FROM players p LEFT JOIN user_loadout ul ON ul.steam_id=p.steam_id WHERE p.steam_id=$1 AND p.deleted_at IS NULL",[account]);
+    if(!result.rows.length)throw new Error('Player not found');
+    const id=result.rows[0].ball_item_id;return {skin:ARCADE_CATALOG_BY_ID.get(id)?.type==='ball'?id:'clash'};
+  }
+});
+app.post('/api/chess/rooms',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-create:${req.steamId}`,60000,8))return res.status(429).json({error:'Please wait before creating another room.'});
+  try{res.json(await chessRooms.create(req.steamId));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Chess rooms are temporarily unavailable.'});}
+});
+app.get('/api/chess/rooms/:id',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-read:${req.steamId}`,60000,80))return res.status(429).json({error:'Please wait.'});
+  try{res.json(await chessRooms.read(req.params.id,req.steamId));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Chess rooms are temporarily unavailable.'});}
+});
+app.post('/api/chess/rooms/:id',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-action:${req.steamId}`,60000,60))return res.status(429).json({error:'Please wait.'});
+  try{res.json(await chessRooms.action(req.params.id,req.steamId,req.body||{}));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Move not confirmed. Refresh the room before retrying.'});}
+});
+app.get('/api/place/world/config',(req,res)=>{
+  res.json({size:3072000,regionSize:1500,regions:2048,price:1,tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+});
+app.get('/api/place/world',async(req,res)=>{
+  if(!rateLimit(`place-world-read:${req.ip}`,60000,60))return res.status(429).json({error:'Please wait before refreshing.'});
+  const values=['x0','y0','x1','y1'].map(k=>Number(req.query[k])),[x0,y0,x1,y1]=values;
+  if(values.some(v=>!Number.isInteger(v)||v<0||v>=3072000)||x1<x0||y1<y0||x1-x0>8192||y1-y0>8192)return res.status(400).json({error:'Zoom in to read a bounded map region.'});
+  try{const result=await pool.query('SELECT x,y,color FROM place_world_pixels WHERE region_x BETWEEN $1 AND $2 AND region_y BETWEEN $3 AND $4 AND x BETWEEN $5 AND $6 AND y BETWEEN $7 AND $8 ORDER BY x,y LIMIT 20001',[Math.floor(x0/1500),Math.floor(x1/1500),Math.floor(y0/1500),Math.floor(y1/1500),x0,x1,y0,y1]);res.setHeader('Cache-Control','public, max-age=2');res.json({pixels:result.rows.slice(0,20000),truncated:result.rows.length>20000});}catch(e){res.status(503).json({error:'Painted pixels are unavailable. No coins were spent.'});}
+});
+app.post('/api/place/world/pixel',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});let client;
+  try{client=await pool.connect();const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID,true);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipt safely.'});}finally{client?.release();}
+});
 app.get('/api/place', async (req,res) => {
   if (!rateLimit(`place-read:${req.ip}`,60000,60)) return res.status(429).json({error:'Please wait before refreshing the board.'});
   try {
@@ -22702,6 +22736,7 @@ async function handleChatReaction(ws, data) {
 }
 
 wss.on('connection', (ws, req) => {
+  if(new URL(req.url,'http://localhost').pathname==='/arcade-live/feed'){feedService.attach(ws,req);return;}
   if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
     ws.close(1008, 'Origin not allowed');
     return;
@@ -25690,6 +25725,7 @@ app.get('/arcade-lab/:game', (req,res) => {
   res.sendFile(path.join(__dirname,'support','arcade-lab','index.html'));
 });
 app.get('/arcade-assets/:file', (req,res) => {
+  if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
   const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
   if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.join(__dirname,'node_modules','chess.js','dist','esm','chess.js'));
   if(!allowed.includes(req.params.file))return res.sendStatus(404);

@@ -2,6 +2,8 @@
 
 This is an implementation tracker, not a claim that every game has been rebuilt.
 
+**Multiplayer/world-map follow-up:** See [LIVE-ARCADE.md](LIVE-ARCADE.md) for the current Chess, Feed and Place implementation. It supersedes the first slice's solo-only descriptions below, including the original Place palette/size. Both additive migrations are already applied to Omerta. Wagers remain disabled.
+
 ## First verified slice
 
 - Navigation: larger avatar opens the existing avatar settings; username still opens the public profile. Tighter, centered welcome layout.

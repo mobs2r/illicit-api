@@ -1788,7 +1788,10 @@ const runtimeSources = [
 for (const dependency of Object.keys(packageJson.dependencies || {})) {
   const single = `require('${dependency}')`;
   const double = `require("${dependency}")`;
-  if (!runtimeSources.includes(single) && !runtimeSources.includes(double)) fail(`Unused dependency: ${dependency}`);
+  // Browser-only packages can be resolved to local static assets without executing their DOM code in Node.
+  const resolvedSingle = `require.resolve('${dependency}')`;
+  const resolvedDouble = `require.resolve("${dependency}")`;
+  if (![single,double,resolvedSingle,resolvedDouble].some(marker=>runtimeSources.includes(marker))) fail(`Unused dependency: ${dependency}`);
 }
 
 if (failures.length) {
