@@ -56,13 +56,32 @@ test('home profile safely renders the active balance and clears details on logou
   assert.equal(root.children[1].textContent,'Sign In');root.children[1].listeners.click();assert.deepEqual(calls,['settings']);
 });
 
+test('navigation greeting safely updates identity and balance and clears them on logout', () => {
+  const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
+  const root=element('div'),calls=[];
+  const context={currentUser:{username:'<img onerror=bad()>',balance:123},userSettings:{},profileNameStyle:()=>'',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('signin'),switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)};
+  const render=helper('renderNavigationGreeting',context);
+  render();
+  assert.equal(root.children[0].children[0].textContent,context.currentUser.username);
+  assert.match(root.children[1].textContent,/123 Coins/);
+  root.children[2].listeners.click();assert.deepEqual(calls,['games','dailyPanel']);
+  context.currentUser.balance=124;render();assert.match(root.children[1].textContent,/124 Coins/);
+  context.currentUser=null;render();
+  assert.equal(root.children.length,2);
+  assert.equal(root.children[0].textContent,'Welcome to Omerta');
+  assert.equal(root.children[1].textContent,'Sign In');
+  root.children[1].listeners.click();assert.equal(calls.at(-1),'signin');
+});
+
 test('home layout retains static branding and puts the full directory before the About biography', () => {
-  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<!-- Music View -->'));
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<template id="rewardsWelcomeTemplate">'));
   assert.match(home, /class="welcome-mark-name">OMERTA<\/small>/);
-  assert.match(home, /class="welcome-mark-motto">WELCOME TO THE FAMILY<\/small>/);
+  assert.doesNotMatch(home, /WELCOME TO THE FAMILY|omerta-welcome-copy|Explore the Collection/);
   assert.match(home, /id="welcomeZapStatus" class="sr-only"/);
   assert.doesNotMatch(home, /title=|omerta-home-quick|nav-discovery/);
-  assert.ok(home.indexOf('homeProfileHeading')<home.indexOf('omertaHomeCollection'));
+  assert.doesNotMatch(home, /homeProfileSummary|omerta-home-side|omertaHomeCollection|omertaHomeCommunity/);
+  assert.ok(home.indexOf('home-services')<home.indexOf('home-third-party'));
+  assert.match(home, /id="navigationGreeting"/);
   assert.ok(html.indexOf('data-legal-panel="integrations"')<html.indexOf('data-legal-panel="mobs2r"'));
   assert.match(html, /:is\(#welcomeZap,#rewardsZap\):hover::before[^}]+opacity:\.28/);
 });
@@ -99,9 +118,9 @@ test('Omerta home shortcuts use existing gated navigation and preserve modified 
   link={dataset:{homeService:'kick'}};navigate(event);assert.deepEqual(calls,['prevented','settings']);calls.length=0;
   link={dataset:{homeGame:'webfishing'}};navigate(event);assert.deepEqual(calls,['prevented','webfishing']);
   assert.match(html,/safeStartupStep\('home shortcuts', setupOmertaHome\)/);
-  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<!-- Music View -->'));
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<template id="rewardsWelcomeTemplate">'));
   assert.doesNotMatch(home,/class="section(?:\s|")|item-status|data-nav-status/);
-  assert.match(home,/href="\/\?art" data-home-tab="furry"/);
+  assert.match(home,/id="welcomeZap"/);
 });
 test('SoundCloud library strips private data and unsafe links', () => {
   const { publicTrack } = require('./soundcloud-library');
