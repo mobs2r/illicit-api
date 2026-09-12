@@ -20,7 +20,7 @@ html body #profilesView {overflow-y:auto;min-height:0;padding:clamp(12px,2vw,28p
 #profilesView .global-economy-card {padding:12px 16px;margin:0 0 20px;border:1px solid var(--community-line);border-radius:9px;background:var(--community-card);box-shadow:none;text-align:left}
 #profilesView .global-economy-title {font:13px Arial,sans-serif;cursor:pointer;color:var(--community-muted)}
 #profilesView .global-economy-stats {justify-content:flex-start;padding:12px 0 0;gap:24px;flex-wrap:wrap}
-#profilesView .leaderboard-headings {display:flex;flex-wrap:wrap;gap:7px;padding:0 0 16px;border:0}
+#profilesView .leaderboard-headings {display:flex;justify-content:flex-start;flex-wrap:wrap;gap:7px;padding:0 0 16px;border:0}
 #profilesView .leaderboard-heading-btn {flex:0 0 auto;width:auto;min-height:36px;padding:8px 14px;border:1px solid var(--community-line);border-radius:7px;background:transparent;color:var(--community-muted);font:12px Arial,sans-serif}
 #profilesView .leaderboard-heading-btn.active {color:var(--community-text);background:var(--community-card);border-color:var(--community-accent)}
 #allPlayersList {max-height:none!important;overflow:visible!important;display:grid;gap:8px}
@@ -68,7 +68,7 @@ html body #profilesView {overflow-y:auto;min-height:0;padding:clamp(12px,2vw,28p
 .profile-appearance :is(input,select) {width:100%;padding:12px;border:1px solid var(--community-line);border-radius:8px;background:var(--community-card);color:var(--community-text);box-sizing:border-box}
 .community-empty {grid-column:1/-1;padding:24px;border:1px dashed var(--community-line);border-radius:10px;color:var(--community-muted);font-size:13px;line-height:1.7}
 html body #gamesView #libraryPanel.active {display:block;overflow-y:auto;padding:clamp(12px,2vw,26px);background:var(--community-bg)}
-html body #libraryPanel .game-library-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:18px;align-content:start}
+html body #libraryPanel .game-library-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:18px;align-content:start}
 html body #libraryPanel .game-library-card {display:flex;flex-direction:column;width:100%;height:auto;min-height:0;aspect-ratio:auto;border:1px solid var(--community-line);border-radius:11px;background:var(--community-card);padding:0;overflow:hidden;cursor:pointer;color:var(--community-text);text-align:left;box-shadow:none}
 html body #libraryPanel .game-library-card>img {display:block;position:static;flex-shrink:0;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:filter .18s}
 #libraryPanel .game-library-card:hover {border-color:var(--community-accent)}
