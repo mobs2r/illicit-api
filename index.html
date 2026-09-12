@@ -19477,9 +19477,11 @@
     html body #gamesView :is(#crashPanel,#pachinkoPanel) :is(.crash-stage,.pachinko-stage) { margin:0!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto;border:1px solid var(--home-line);border-radius:12px;overflow:hidden;box-sizing:border-box; }
     html body #gamesView #crashPanel .crash-stage { background:radial-gradient(ellipse at 50% 60%,#753c2818,transparent 70%),var(--home-bg)!important; }
     html body #gamesView #crashStageMultiplier { left:50%!important;top:25%!important;transform:translate(-50%,-50%)!important;font-size:clamp(40px,7vw,100px);font-weight:750;letter-spacing:-.05em;animation:none!important;text-shadow:none!important; }
+    html body #gamesView #crashRocket { width:var(--arcade-ball-size,38px);height:var(--arcade-ball-size,38px); }
+    html body #gamesView #crashRocket .ball-preview { width:100%;height:100%; }
     html body #gamesView .crash-stage::after { display:none; }
-    html body #gamesView #pachinkoPanel .pachinko-stage { display:grid;place-items:center;container-type:size;background:radial-gradient(ellipse at 50% 40%,#70483125,transparent 75%),var(--home-bg); }
-    html body #gamesView #pachinkoPanel canvas { width:min(100cqw,calc(100cqh * 26 / 15))!important;height:auto!important; }
+    html body #gamesView #pachinkoPanel .pachinko-stage { display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;container-type:size;background:radial-gradient(ellipse at 50% 40%,#70483125,transparent 75%),var(--home-bg); }
+    html body #gamesView #pachinkoPanel #omertaPachinkoCanvas { width:min(100cqw,calc(100cqh * 26 / 15))!important;height:min(100cqh,calc(100cqw * 15 / 26))!important;max-width:none!important;max-height:none!important;min-width:0;min-height:0;justify-self:center;align-self:center; }
     html body #gamesView .roulette-stage { display:grid;grid-template-rows:30px minmax(0,1fr) 92px 40px;gap:10px;min-width:0;min-height:0;padding:12px;border:1px solid var(--home-line);border-radius:12px;background:var(--home-bg);box-sizing:border-box; }
     html body #gamesView .roulette-stage>.roulette-table { display:grid;place-items:center;container-type:size;container-name:wheel;position:relative;width:100%;height:100%;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none;border:0;background:radial-gradient(ellipse,#805f3030,transparent 68%);border-radius:0; }
     html body #gamesView #rouletteCanvas { display:block;width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:1;max-width:none;max-height:none;border-radius:0;cursor:default; }
@@ -38264,6 +38266,22 @@
       return Math.max(0, Math.min(PACHINKO_SLOT_COUNT - 1, Math.floor((x - metrics.left) / metrics.width)));
     }
 
+    // Match Pool's fitted 2:1 table and its 3.2% ball diameter in CSS pixels.
+    // Canvas rendering converts this visual size back to logical coordinates;
+    // collision radii, server snapshots and settlement remain untouched.
+    function arcadeBallDiameter(panel) {
+      const rect = panel?.getBoundingClientRect();
+      if (!rect?.width || !rect?.height) return 32;
+      const chrome = window.innerWidth <= 760 ? 96 : 126;
+      const tableWidth = Math.max(0, Math.min(rect.width - 28, (rect.height - chrome) * 2 - 28));
+      return Math.max(8, tableWidth * 0.032);
+    }
+
+    function arcadeCanvasBallRadius(canvas, logicalWidth) {
+      const cssWidth = canvas.getBoundingClientRect().width;
+      return arcadeBallDiameter(canvas.closest('.game-panel')) * logicalWidth / (2 * Math.max(1, cssWidth));
+    }
+
     function preparePachinkoCanvas(canvas) {
       const rect = canvas.getBoundingClientRect();
       const cssWidth = Math.max(1, rect.width || canvas.clientWidth || PACHINKO_LOGICAL_WIDTH);
@@ -39003,21 +39021,22 @@
       ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
       drawPachinkoEnergy(ctx, canvas);
       const visibleBalls = pachinkoBalls.filter(ball => ball.y > -40 && ball.y < PACHINKO_LOGICAL_HEIGHT + 50 && (pachinkoSocialBalls || !ball.remote || isMinePachinkoOwner(ball.owner)));
+      const visualRadius = arcadeCanvasBallRadius(canvas, PACHINKO_LOGICAL_WIDTH);
       visibleBalls.forEach(ball => {
         const item = getCatalogItem(ball.itemId);
         drawPachinkoTrail(ctx, ball, ball.trailName || pachinkoTrail);
-        drawPachinkoBall(ctx, ball, item, ball.pendingRemote ? 0.62 + Math.sin(Date.now() / 120) * 0.18 : 1);
+        drawPachinkoBall(ctx, { ...ball, r: visualRadius }, item, ball.pendingRemote ? 0.62 + Math.sin(Date.now() / 120) * 0.18 : 1);
         if (ball.pendingRemote) {
           ctx.fillStyle = '#FFF3A0';
           ctx.font = 'bold 8px Arial';
           ctx.textAlign = 'center';
-          ctx.fillText('SYNC', ball.x, ball.y + ball.r + 11);
+          ctx.fillText('SYNC', ball.x, ball.y + visualRadius + 11);
         }
         if (pachinkoSocialBalls && ball.ownerName && ball.owner !== (currentUser?.steamId || currentUser?.id)) {
           ctx.fillStyle = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light' ? '#1B5E20' : '#E6A599';
           ctx.font = '9px Arial';
           ctx.textAlign = 'center';
-          ctx.fillText(ball.ownerName.slice(0, 12), ball.x, ball.y - ball.r - 5);
+          ctx.fillText(ball.ownerName.slice(0, 12), ball.x, ball.y - visualRadius - 5);
         }
       });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -39627,7 +39646,7 @@
       const ball = {
         x: cx + Math.cos(spin.ballAngle) * spin.ballRadius,
         y: cy + Math.sin(spin.ballAngle) * spin.ballRadius,
-        r: 7.5,
+        r: arcadeCanvasBallRadius(canvas, ROULETTE_LOGICAL_WIDTH),
         rot: rouletteAngle,
         ...rouletteBallState
       };
@@ -41403,6 +41422,7 @@
         stageMultiplier.style.top = `${Math.max(38, Math.min(rect.height - 26, center.y - 28))}px`;
       }
       if (rocket) {
+        rocket.style.setProperty('--arcade-ball-size', `${arcadeBallDiameter(rocket.closest('.game-panel'))}px`);
         const ballId = visualLoadout.ballId;
         if (rocket.getAttribute('data-ball-signature') !== visualLoadout.ballSignature) {
           rocket.setAttribute('data-ball-id', ballId);

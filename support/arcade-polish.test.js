@@ -5,6 +5,21 @@ const path = require("node:path");
 const { FeedArena } = require("./feed-arena");
 const { placeBatch } = require("./place-batch");
 const { Chess } = require("chess.js");
+test("canvas balls use Pool's screen-space size independently of canvas scale and DPR", () => {
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const start=html.indexOf('    function arcadeBallDiameter('),end=html.indexOf('    function preparePachinkoCanvas(',start);
+  for(const [width,height,viewport,chrome] of [[1872,831,1920,126],[1392,651,1440,126],[1392,310,1440,126],[342,440,390,96]]) {
+    const [diameter,radius]=new Function('window',html.slice(start,end)+';return [arcadeBallDiameter,arcadeCanvasBallRadius];')({innerWidth:viewport});
+    const panel={getBoundingClientRect:()=>({width,height})};
+    const expected=Math.max(8,Math.min(width-28,(height-chrome)*2-28)*.032);
+    assert.equal(diameter(panel),expected);
+    for(const logical of [420,520])for(const canvasWidth of [200,520,1200]) {
+      const canvas={getBoundingClientRect:()=>({width:canvasWidth}),closest:()=>panel};
+      assert.ok(Math.abs(radius(canvas,logical)*2*canvasWidth/logical-expected)<1e-8);
+    }
+  }
+  assert.match(html,/drawPachinkoBall\(ctx, \{ \.\.\.ball, r: visualRadius \}/);
+});
 test("Feed: a larger cell can consume prey in all four corners without escaping the world", () => {
   for (const [x, y] of [
     [0, 0],
