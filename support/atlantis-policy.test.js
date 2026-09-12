@@ -41,6 +41,7 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
     "/api/rewards/claim",
     "/api/chess/rooms/abc123",
     "/api/place/world/pixel",
+    "/api/place/world/batch",
     "/api/game/typing/races/quickplay",
     "/api/game/pool-result",
     "/api/inventory/equip",
@@ -185,6 +186,7 @@ test("shared interface preserves core shell and game code with its own theme and
   ])
     assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /Welcome to Atlantis Chat!/);
+  assert.doesNotMatch(html, /<div class="typing-training-links">/);
   assert.match(html, /🔱/);
   assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
   for (const match of html.matchAll(

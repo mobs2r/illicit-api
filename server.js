@@ -21360,7 +21360,7 @@ app.get('/api/place/world/pixel',async(req,res)=>{
     }
     res.json({pixel,artist:{uid:placed.uid,name:placed.username,avatar:placed.avatar,
       color:sanitizeProfileNameColor(settings.profileNameColor),font:sanitizeProfileNameFont(settings.profileNameFont),
-      connections:identities.filter(r=>!ADULT_AUTH_PROVIDER_NAMES.has(r.provider)).flatMap(publicIdentityPayloads),stats}});
+      connections:identities.filter(r=>!ADULT_AUTH_PROVIDER_NAMES.has(r.provider)&&(!atlantis.enabled||atlantis.providers.has(r.provider))).flatMap(publicIdentityPayloads),stats}});
   }catch(e){res.status(503).json({error:'Pixel details are temporarily unavailable.'});}
 });
 app.post('/api/place/world/batch',requireUser,async(req,res)=>{

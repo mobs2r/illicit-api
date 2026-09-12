@@ -74,6 +74,7 @@ function render(source) {
       (_, css) => `<style>${tintCss(css)}</style>`,
     )
     .replace(/Omerta Chat/g, "Atlantis Chat")
+    .replace(/<div class="typing-training-links">[\s\S]*?<\/div>/g, "")
     .replace(/OMERTA/g, "ATLANTIS")
     .replace(/CrabCoin Arcade/g, "PG Arcade")
     .replace(/CrabCoin/g, "Coins")
