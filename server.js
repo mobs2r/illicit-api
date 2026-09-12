@@ -23,6 +23,7 @@ const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
+const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 const {
   buildOtpAuthUri,
@@ -766,6 +767,18 @@ function logEndpointError(req, error, context = 'Request failed') {
     stack: err.stack
   });
 }
+
+// Verify Kick's signature against exact bytes, before the shared JSON parser.
+// This server is Omerta; Atlantis's separate entrypoint does not mount this route.
+app.post('/webhooks/kick', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+  try {
+    const status = await kickEmotes.receive(req.headers, req.body, pool);
+    res.status(status).end();
+  } catch (err) {
+    logEndpointError(req, err, 'Kick subscription verification failed');
+    res.status(503).end(); // Let Kick retry; never acknowledge a failed persistence step.
+  }
+});
 
 app.use(express.json({ limit: '256kb' }));
 
@@ -6957,7 +6970,8 @@ function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, st
       {
         id: 'kick',
         state: kick.state || 'needs_link',
-        entitlement: 'subscription',
+        entitlement: 'global_and_verified_subscription',
+        verification: kick.verification || null,
         ownedCount: Math.max(0, Number(kick.ownedCount) || 0),
         availableCount: Math.max(0, Number(kick.availableCount) || 0),
         error: kick.error || null
@@ -10607,17 +10621,12 @@ async function loadAvailableChatEmotes(accountId, client = pool, options = {}) {
       };
     }
   }
-  const kickLinked = identities.has('kick');
-  const kick = kickLinked
-    ? {
-        state: 'api_unavailable',
-        ownedCount: 0,
-        availableCount: 0,
-        error: 'Kick does not expose viewer subscription emotes through its public API yet.'
-      }
-    : { state: 'needs_link', ownedCount: 0, availableCount: 0, error: null };
+  const kickIdentity = identities.get('kick');
+  const kick = kickIdentity
+    ? await kickEmotes.load(kickIdentity, client)
+    : { state: 'needs_link', ownedCount: 0, availableCount: 0, error: null, emotes: [] };
   return {
-    emotes: mergeChatEmotes(steamEmotes, twitchEmotes),
+    emotes: mergeChatEmotes(steamEmotes, twitchEmotes, kick.emotes),
     steamInventoryId: steamLinked ? steamInventoryId : null,
     steamLinked,
     steamOwnedCount: steamOwned.length,

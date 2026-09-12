@@ -1701,7 +1701,7 @@ for (const marker of [
   "https://api.twitch.tv/helix/chat/emotes/global",
   "const entitlement = String(item.emote_type || 'global').toLowerCase()",
   'seenCursors.has(cursor)',
-  "state: 'api_unavailable'",
+  "await kickEmotes.load(kickIdentity, client)",
   "['steam', 'kick', 'twitch'].map",
   'data-chat-emote-provider-filter='
 ]) {
