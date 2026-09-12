@@ -119,16 +119,45 @@ test('library activity gives signed-out and failed requests usable recovery cont
   assert.equal(nodes.libraryPlayersRefresh.disabled,false);
 });
 
-test('directory highlights respect private activity, hidden collections, and per-game visibility', () => {
+test('directory restores every legacy total, including zero values, while honoring privacy', () => {
   const start=html.indexOf('    function directoryHighlightsHtml('),end=html.indexOf('    function publicPlayerRowHtml(',start);
-  const context=vm.createContext({escapeHtml:String,formatCompactStat:String,leaderboardItemCount:p=>p.public_inventory===false?null:p.item_count});
+  const context=vm.createContext({escapeHtml:String,formatCompactStat:v=>String(Number(v)||0),leaderboardItemCount:p=>p.public_inventory===false?null:Number(p.item_count)||0,
+    seasonLeaderboardScore:()=>900,leaderboardMetricIcon:key=>'<i data-icon="'+key+'"></i>'});
   vm.runInContext(html.slice(start,end),context);
-  const player={typing_runs:10,typing_best_wpm:99,pool_8_wins:8,pool_9_wins:7,item_count:42};
-  const visible=context.directoryHighlightsHtml(player,'coins');
-  assert.match(visible,/99.*WPM best/);assert.match(visible,/15.*pool wins/);assert.match(visible,/42.*items/);
-  assert.equal(context.directoryHighlightsHtml({...player,public_activity:false,public_inventory:false},'coins'),'');
-  const pool=context.directoryHighlightsHtml({...player,typing_runs:0,show_8ball:false,public_inventory:false},'coins');
-  assert.match(pool,/7.*pool wins/);assert.doesNotMatch(pool,/15|42/);
+  const player={balance:12.345,item_count:42,season_score:1250,b1_count:24,sar_level:312,coin_bonus_percent:3.6};
+  const visible=context.directoryHighlightsHtml(player,'uid');
+  for(const value of ['12.345','42','1250','24','312','+3.6%'])assert.ok(visible.includes(value),value);
+  for(const key of ['coins','items','season','b1','sar'])assert.ok(visible.includes('data-icon="'+key+'"'));
+  const empty=context.directoryHighlightsHtml({},'uid');
+  assert.ok(empty.includes('0.000'));assert.equal((empty.match(/data-directory-stat=/g)||[]).length,5);
+  const zeroSeason=context.directoryHighlightsHtml({...player,season_score:0},'uid');
+  assert.match(zeroSeason,/data-directory-stat="season"[^]*?<strong>0<\/strong>/);assert.ok(!zeroSeason.includes('>900<'));
+  const hidden=context.directoryHighlightsHtml({...player,public_activity:false,public_inventory:false},'uid');
+  assert.ok(!hidden.includes('>42<'));assert.ok(!hidden.includes('>1250<'));assert.equal((hidden.match(/Private/g)||[]).length,2);
+  assert.ok(!context.directoryHighlightsHtml(player,'coins').includes('data-directory-stat="coins"'));
+});
+
+test('legacy game icons retain distinct pool losses, wagering, typing device and allowed connections', () => {
+  const start=html.indexOf('    function leaderboardStatsHtml('),end=html.indexOf('    function leaderboardItemCount(',start);
+  const context=vm.createContext({IS_ATLANTIS:false,canViewAdultContent:()=>true,formatCompactStat:String,
+    SPINNER_RARES:[{id:'eightball'}],catalogItemOrRaw:id=>({id}),getCatalogItem:id=>({id:id==='eightball'?'clash':id}),inventoryPreviewState:s=>s,
+    renderBallPreview:(item,state={})=>'<i data-ball="'+item.id+'" data-seed="'+(state.paintSeed||0)+'"></i>',
+    leaderboardStatChip:(icon,label,value)=>icon+'<b>'+value+'</b>'+label,
+    providerFaviconImg:provider=>'<i data-provider="'+provider+'"></i>'});
+  vm.runInContext(html.slice(start,end),context);
+  const player={equipped_ball_item_id:'custom-ball',equipped_ball_state:{paintSeed:123},bets_profit:-12.5,bets_wagered:450,
+    pool_8_games:20,pool_8_wins:7,pool_9_games:12,pool_9_wins:8,typing_runs:9,typing_best_wpm:101,typing_input_device:'mobile',chaster_sessions:6,chaster_active_sessions:2};
+  const shown=context.leaderboardStatsHtml(player);
+  for(const value of ['custom-ball','data-seed="123"','-12.5 / 450','eightball','7 / 13','nineball','8 / 4','101 WPM','Mobile','2 / 6','chaster'])assert.ok(shown.includes(value),value);
+  const hidden=context.leaderboardStatsHtml({...player,show_bets:false,show_8ball:false,show_9ball:false,public_inventory:false});
+  for(const value of ['custom-ball','data-seed="123"','-12.5 / 450','7 / 13','8 / 4'])assert.ok(!hidden.includes(value),value);
+  assert.equal((hidden.match(/Private/g)||[]).length,3);
+  const privateActivity=context.leaderboardStatsHtml({...player,public_activity:false});
+  for(const value of ['101','2 / 6','custom-ball','-12.5','7 / 13','8 / 4'])assert.ok(!privateActivity.includes(value));
+  context.IS_ATLANTIS=true;
+  const pg=context.leaderboardStatsHtml(player);assert.doesNotMatch(pg,/Wagered|chaster|Chaster/);assert.ok(pg.includes('7 / 13'));assert.ok(pg.includes('data-ball="eightball"'));
+  context.IS_ATLANTIS=false;context.canViewAdultContent=()=>false;
+  assert.doesNotMatch(context.leaderboardStatsHtml(player),/chaster|Chaster/);
 });
 
 test('directory search persists across sort changes and retains the original rank', () => {
