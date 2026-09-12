@@ -23,7 +23,8 @@ Thumbs.db
 *.swp
 *.swo
 
-# Local database continuation and SQL prompts. Reviewed schema belongs in support/start-up.sql.
+# Local database continuation and SQL prompts. Reviewed schema belongs in support/start-up.sql or supabase/migrations/.
+supabase/.temp/
 continued-dev.sql
 **/continued-dev.sql
 support/promo-codes.private.txt
