@@ -14,7 +14,7 @@ const child = spawn(
     "require('./support/atlantis-runtime').verifyDatabase=async()=>{};require('./server')",
   ],
   {
-    cwd: path.join(__dirname, ".."),
+    cwd: process.env.QA_PACKAGE_ROOT || path.join(__dirname, ".."),
     env: {
       ...process.env,
       PRODUCT_PROFILE: "atlantis",
@@ -66,6 +66,12 @@ async function socketMessage(url, hello, predicate) {
     const root = await fetch(base);
     assert.equal(root.status, 200);
     assert.match(await root.text(), /Welcome to Atlantis Chat!/);
+    for (const [asset, type] of [['/community-pages.css', 'text/css'], ['/assets/library/minecraft.jpg', 'image/jpeg'], ['/assets/library/webfishing.jpg', 'image/jpeg'], ['/library-assets/hls.min.js', 'javascript']]) {
+      const response = await fetch(base + asset);
+      assert.equal(response.status, 200, asset);
+      assert.ok(response.headers.get('content-type').includes(type), asset);
+      assert.ok((await response.arrayBuffer()).byteLength > 256, asset);
+    }
     const config = await (await fetch(base + "/api/auth/config")).json();
     assert.equal(config.providers.steam.enabled, true);
     assert.equal(config.providers.kick, undefined);

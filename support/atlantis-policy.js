@@ -77,6 +77,8 @@ function httpAllowed(path) {
       "/interface-languages.js",
       "/community-pages.css",
       "/assets/library/minecraft.jpg",
+      "/assets/library/webfishing.jpg",
+      "/library-assets/hls.min.js",
       "/manifest.webmanifest",
       "/atlantis-icon.svg",
     ].includes(path)

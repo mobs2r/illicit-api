@@ -26,8 +26,20 @@ const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "image/jpeg");
     return res.end(fs.readFileSync(path.join(__dirname, "../assets/library/minecraft.jpg")));
   }
+  if (url.pathname === '/assets/library/webfishing.jpg') {
+    res.setHeader('Content-Type', 'image/jpeg');
+    return res.end(fs.readFileSync(path.join(__dirname, '../assets/library/webfishing.jpg')));
+  }
+  if (url.pathname === '/library-assets/hls.min.js') {
+    res.setHeader('Content-Type', 'application/javascript');
+    return res.end(fs.readFileSync(require.resolve('hls.js/dist/hls.min.js')));
+  }
   if (url.pathname === "/api/library/minecraft/metadata")
-    return res.end(JSON.stringify({description:"Build, explore, and survive.",developer:"Mojang Studios",source:"Minecraft",sourceUrl:"https://www.minecraft.net/",videos:[{youtube:"MmB9b5njVbA"}],screenshots:[]}));
+    return res.end(JSON.stringify({description:"Build, explore, and survive.",developer:"Mojang Studios",source:"Minecraft",sourceUrl:"https://www.minecraft.net/",videos:[{youtube:"MmB9b5njVbA"}],screenshots:Array.from({length:12},()=>({image:'/assets/library/minecraft.jpg',thumbnail:'/assets/library/minecraft.jpg'}))}));
+  if (url.pathname === '/api/library/webfishing_lure/metadata') {
+    require('./game-library').createLibrary().metadata('webfishing_lure').then(data=>res.end(JSON.stringify(data))).catch(()=>{res.statusCode=503;res.end('{}');});
+    return;
+  }
   if (url.pathname === "/interface-languages.js") {
     res.setHeader("Content-Type", "application/javascript");
     return res.end(
@@ -126,7 +138,7 @@ const server = http.createServer((req, res) => {
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("https://**/*", (r) =>
-      r.request().resourceType() === "image" ? r.continue() : r.abort(),
+      r.request().resourceType() === "image" || new URL(r.request().url()).hostname === 'video.akamai.steamstatic.com' ? r.continue() : r.abort(),
     );
     await page.goto("http://127.0.0.1:" + server.address().port + "/?nav");
     await page.waitForTimeout(1600);
@@ -165,8 +177,29 @@ const server = http.createServer((req, res) => {
     if (process.env.QA_SCREENSHOTS) await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,"atlantis-library.png")});
     await card.click();
     await page.waitForTimeout(100);
-    assert.equal(await page.locator('.library-media-choice').count(), 2);
+    assert.equal(await page.locator('.library-media-choice').count(), 14);
+    assert.equal(await page.locator('#libraryMediaStage iframe').count(), 1, 'Trailer embeds without selecting a thumbnail');
     assert.equal(await page.locator('#libraryMediaStage img').evaluate(img=>img.naturalWidth>0),true);
+    const railSize = await page.locator('#libraryMediaRail').boundingBox();
+    assert.ok(railSize.height < 110, 'Twelve screenshots remain in a single compact strip');
+    await page.locator('.library-media-choice').nth(2).click({force:true});
+    assert.equal(await page.locator('#libraryMediaStage iframe').count(),0);
+    assert.equal(await page.locator('#detailGameImage').isVisible(),true);
+    for (const width of [390,900,1440]) {
+      await page.setViewportSize({width,height:900});
+      const dims = await page.locator('#gameDetailContent').evaluate(el=>[el.scrollWidth,el.clientWidth]);
+      assert.ok(dims[0]<=dims[1]+2, `No horizontal page overflow at ${width}: ${dims}`);
+    }
+    // Force the non-native HLS branch as well as testing real streamed playback.
+    await page.evaluate(()=>{ const original = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function(type){return type==='application/vnd.apple.mpegurl'?'':original.call(this,type);}; showGameDetail('webfishing_lure'); });
+    page.on('requestfailed',request=>{if(/steamstatic|library-assets/.test(request.url()))console.log('Media network failure',request.url(),request.failure());});
+    await page.waitForSelector('#libraryMediaStage video');
+    if (process.env.QA_SCREENSHOTS) await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,'atlantis-library-detail.png')});
+    await page.waitForFunction(()=>document.querySelector('#libraryMediaStage video')?.readyState >= 1, null, {timeout:20000}).catch(async error=>{console.log(await page.locator('#libraryMediaStage').innerHTML());throw error;});
+    assert.equal(await page.locator('#detailGameTitle img').evaluate(img=>img.naturalWidth>0),true);
+    await page.locator('#libraryMediaStage video').evaluate(video=>{video.muted=true;return video.play();});
+    await page.waitForFunction(()=>document.querySelector('#libraryMediaStage video')?.currentTime > 2);
+    await page.locator('#libraryMediaStage video').evaluate(video=>video.pause());
     if (process.env.QA_SCREENSHOTS) await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,"atlantis-library-detail.png")});
     await page.goto(
       "http://127.0.0.1:" + server.address().port + "/?arcade=crash",
