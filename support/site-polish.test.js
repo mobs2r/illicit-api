@@ -90,21 +90,49 @@ test('home profile safely renders the active balance and clears details on logou
   assert.equal(root.children[1].textContent,'Sign In');root.children[1].listeners.click();assert.deepEqual(calls,['settings']);
 });
 
-test('navigation keeps its greeting, safely styles the username, and omits balance and Rewards action', () => {
-  const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
-  const root=element('div'),calls=[];
-  const context={currentUser:{uid:42,username:'<img onerror=bad()>',balance:123},getAvatarUrl:()=>'/avatar.png',userSettings:{},profileNameStyle:()=>'',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('signin'),switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)};
-  const render=helper('renderNavigationGreeting',context);
+test('navigation shares profile appearance, keeps safe links and clears personal content on logout', async () => {
+  const element = tag => ({
+    tag, dataset: {}, children: [], listeners: {}, attributes: {}, style: { setProperty() {} }, classList: { toggle() {} },
+    append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; },
+    setAttribute(name, value) { this.attributes[name] = value; }, insertAdjacentHTML() {},
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+  });
+  const root = element('div'), calls = [];
+  const appearanceTab = { click: () => calls.push('appearance'), focus() {} };
+  const context = {
+    currentUser: { uid: 42, steamId: 'fixture', username: '<img onerror=bad()>', balance: 123 },
+    getAvatarUrl: () => '/avatar.png', userSettings: { profileCover: 'grid', profileTagline: '<b>My place</b>', avatarShape: 'square' },
+    profileNameStyle: () => 'color:#123456', normalizeProfileNameColor: () => '#123456',
+    publicIdentityLinks: () => '<span class="social-link-row">public connections</span>',
+    document: { getElementById: id => id === 'navigationGreeting' ? root : null, createElement: element, querySelector: () => appearanceTab },
+    openAccountSettings: () => calls.push('settings'), switchTab: tab => calls.push(tab),
+    openPublicProfile: async player => calls.push(player.steam_id)
+  };
+  const render = helper('renderNavigationGreeting', context);
+  const nodes = () => { const visit = node => [node, ...node.children.flatMap(visit)]; return visit(root); };
+  const find = name => nodes().find(node => node.className?.split(' ').includes(name));
   render();
-  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
-  assert.equal(root.children[2].children[0].textContent,context.currentUser.username);
-  assert.equal(root.children.length,3);assert.equal(root.children[2].tag,'a');
-  assert.equal(root.children[2].href,'/?id=42');assert.equal(root.children[1].children[0].src,'/avatar.png');
-  assert.equal(root.children[1].tag,'button');
-  context.currentUser.balance=124;render();assert.equal(root.children.length,3);
-  context.currentUser=null;render();
-  assert.equal(root.children.length,1);
-  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
+  assert.equal(find('navigation-profile-card').dataset.cover, 'grid');
+  assert.equal(nodes().find(node => node.tag === 'h1').textContent, 'Welcome to Omerta Chat!');
+  assert.equal(find('navigation-username').textContent, context.currentUser.username);
+  assert.equal(find('navigation-username').attributes.style, 'color:#123456');
+  assert.equal(find('navigation-profile-tagline').textContent, '<b>My place</b>');
+  assert.equal(find('navigation-profile-link').href, '/?id=42');
+  assert.equal(find('navigation-avatar-edit').children[0].src, '/avatar.png');
+  assert.match(find('navigation-avatar-edit').className, /square/);
+  assert.ok(find('navigation-profile-socials').innerHTML.includes('public connections'));
+  assert.ok(nodes().every(node => !/123|Rewards|balance/i.test(node.textContent || '')));
+  const card = find('navigation-profile-card');
+  context.currentUser.balance = 124; render(); assert.equal(find('navigation-profile-card'), card);
+  context.userSettings.profileTagline = 'Updated profile'; render();
+  assert.equal(find('navigation-profile-tagline').textContent, 'Updated profile');
+  find('navigation-avatar-edit').listeners.click();
+  await find('navigation-profile-edit').listeners.click();
+  assert.deepEqual(calls, ['settings', 'profiles', 'fixture', 'appearance']);
+  context.currentUser = null; render();
+  assert.equal(root.children.length, 1);
+  assert.equal(root.children[0].textContent, 'Welcome to Omerta Chat!');
+  assert.equal(find('navigation-profile-card'), undefined);
 });
 
 test('home layout retains static branding and puts the full directory before the About biography', () => {
@@ -231,7 +259,8 @@ test('public inventory preview preserves quantity, identity, and claim traits', 
   assert.equal(state.traits.claimValue, 'Unique');
 });
 test('account and public profile avatars respect their own preferences and grids share geometry', () => {
-  assert.equal((html.match(/const avatarShape = userSettings.avatarShape/g) || []).length, 1);
+  const publicProfile = html.slice(html.indexOf('async function openPublicProfile('), html.indexOf('async function openPublicProfileByUsername('));
+  assert.doesNotMatch(publicProfile, /const avatarShape = userSettings.avatarShape/);
   assert.ok(html.includes("const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle'"));
   assert.ok(html.includes(':is(#inventoryGrid, .public-inventory-grid)'));
   assert.ok(html.includes('item-grid public-inventory-grid'));
