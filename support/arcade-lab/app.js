@@ -80,6 +80,7 @@ window.addEventListener("message", (event) => {
 });
 parent.postMessage({ type: "omerta-arcade-ready" }, location.origin);
 const mode = location.pathname.split("/").pop();
+document.body.dataset.game = mode;
 (async () => {
   try {
     const games = {

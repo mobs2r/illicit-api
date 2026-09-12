@@ -227,12 +227,12 @@ class FeedArena {
       const speed = 175 / Math.pow(c.mass / 28, 0.18),
         r = radius(c.mass);
       c.x = Math.max(
-        r,
-        Math.min(this.size - r, c.x + (dx * speed + c.vx) * dt),
+        0,
+        Math.min(this.size, c.x + (dx * speed + c.vx) * dt),
       );
       c.y = Math.max(
-        r,
-        Math.min(this.size - r, c.y + (dy * speed + c.vy) * dt),
+        0,
+        Math.min(this.size, c.y + (dy * speed + c.vy) * dt),
       );
       c.vx *= Math.exp(-4 * dt);
       c.vy *= Math.exp(-4 * dt);
@@ -287,6 +287,12 @@ class FeedArena {
           }
         }
       }
+    // Constrain centres, not radii: every cell can reach the same corner.
+    // Reapply after sibling separation, which can otherwise push cells outside.
+    for (const c of this.cells) {
+      c.x = Math.max(0, Math.min(this.size, c.x));
+      c.y = Math.max(0, Math.min(this.size, c.y));
+    }
     for (const [key, p] of this.players) {
       if (
         this.cells.some(
