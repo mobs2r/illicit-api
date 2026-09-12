@@ -19174,7 +19174,7 @@
     .omerta-home-visual { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:146px;background:radial-gradient(ellipse at 50% 80%,#8d35213a,transparent 80%),var(--home-inset);border-bottom:1px solid var(--home-line);overflow:hidden; }
     .omerta-home-keys { display:flex;gap:6px; }
     .omerta-home-keys i { display:grid;place-items:center;width:32px;height:31px;font:12px Consolas,monospace;font-style:normal;color:var(--home-muted);background:var(--home-bg);border:1px solid var(--home-line);border-bottom-width:3px;border-radius:5px; }
-    .omerta-home-keys i:nth-child(3) { color:var(--home-accent);border-color:#a34e3a; }
+    .omerta-home-keys i.is-active { color:var(--home-accent);border-color:var(--home-accent);box-shadow:0 0 10px color-mix(in srgb,var(--home-accent) 22%,transparent); }
     .omerta-home-table { display:block;position:relative;width:210px;height:100px;border:10px solid #47312a;border-radius:12px;transform:rotate(-7deg);background:#542b28;box-shadow:0 10px 20px #0004; }
     .omerta-home-table::before { content:'';position:absolute;width:18px;height:18px;border-radius:50%;top:38px;left:40px;background:#f0e8da;box-shadow:79px -11px #dba84e,99px 3px #6398cf; }
     .omerta-home-table::after { content:'';position:absolute;width:84px;height:4px;left:-26px;top:59px;background:#c39766;transform:rotate(-25deg);border-radius:3px; }
@@ -19203,7 +19203,7 @@
     @keyframes welcome-zap-glow { 0%,100% { opacity:.85; } 50% { opacity:1; } }
     body.omerta-light-mode .omerta-home .omerta-welcome-art { --mark-color:#39ff14;--grid-color:#32873b36; }
     body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
-    body.omerta-light-mode .omerta-home .omerta-home-keys i:nth-child(3) { border-color:#448e42; }
+    body.omerta-light-mode .omerta-home .omerta-home-keys i.is-active { border-color:#448e42; }
     body.omerta-light-mode #languageSelect,body.omerta-light-mode .audio-volume-menu { background:#f8fff8;color:#18351d;border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu button { border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu input { accent-color:#2e7d32; }
@@ -19375,53 +19375,65 @@
     .profile-tile-bonuses strong { color:var(--home-text);font-variant-numeric:tabular-nums; }
     .profile-tile-bonuses small { line-height:1.5;font-size:10px; }
     .profile-tile-uid { display:block;margin-top:12px;color:var(--home-muted);font:10px monospace; }
-    .rewards-intro { margin:12px auto 20px;width:100%; }
-    #rewardsWelcome { display:flex;min-width:0; }
-    #rewardsWelcome .omerta-welcome { min-height:220px;flex:1; }
-    .omerta-rewards { --home-bg:#181411;--home-inset:#221b17;--home-line:#493830;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;max-width:1300px;min-height:0;padding:0 0 22px;color:var(--home-text); }
+    .navigation-home { grid-template-rows:minmax(110px,1.3fr) minmax(0,1fr) auto minmax(0,1fr); }
+    .navigation-worlds { margin:0;text-align:center;font-size:12px;line-height:1.4;letter-spacing:.06em;color:var(--home-muted); }
+    @media(max-height:600px) { .navigation-home { grid-template-rows:minmax(96px,1.3fr) minmax(0,1fr) auto minmax(0,1fr);gap:4px; } }
+    .navigation-home .home-scene { color:var(--home-accent);background:radial-gradient(ellipse at 50% 85%,var(--home-inset),transparent 75%); }
+    .home-scene.preview-pool > svg { transform:rotate(-7deg) scale(.96); }
+    .home-scene.preview-roulette > svg { transform:rotate(-12deg) scale(.96); }
+    .home-scene.preview-pool > .home-equipped { left:33%;top:64%;width:18px;height:18px; }
+    .preview-pool-cue { position:absolute;left:9%;top:80%;width:24%;height:3px;border-radius:2px;transform:rotate(-31deg);transform-origin:right;box-shadow:0 2px 3px #0006; }
+    .home-scene.preview-pachinko > .home-equipped { left:49%;top:59%;width:17px;height:17px; }
+    .home-scene.preview-crash > .home-equipped { left:84%;top:17%;width:20px;height:20px; }
+    .navigation-home .home-keyboard-render { gap:5px;transform:none; }
+    .navigation-home .home-keyboard-prompt { display:block;white-space:pre;font:13px monospace;letter-spacing:2px;margin:0 0 20px; }
+    .home-typing-target { position:relative;display:inline-block;color:var(--home-accent);font-weight:bold;text-shadow:0 0 8px var(--home-accent); }
+    .navigation-home .home-typing-target .home-typing-ball { position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;width:16px;height:16px; }
+    .navigation-home .home-keyboard-render .omerta-home-keys { gap:5px; }
+    .navigation-home .home-keyboard-render .omerta-home-keys i { width:25px;height:23px;font-size:10px; }
+    @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px;margin-bottom:14px; }.navigation-home .home-typing-target .home-typing-ball { width:11px;height:11px; }.navigation-home .home-keyboard-render .omerta-home-keys i { height:15px;width:18px;font-size:8px; }.navigation-worlds { font-size:10px; } }
+    /* Rewards is a single, readable task list; no promotional or profile panels. */
+    .omerta-rewards { --home-bg:#171412;--home-inset:#211b18;--home-line:#40332c;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;display:grid;gap:18px;width:100%;max-width:980px;margin:0 auto;padding:8px 0 24px;color:var(--home-text); }
     body.omerta-light-mode .omerta-rewards { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
-    .rewards-tabs { display:flex;gap:8px;border-bottom:1px solid var(--home-line);padding-bottom:10px; }
-    .rewards-tabs button,.rewards-footer button,.rewards-reset button { padding:10px 14px;border:1px solid var(--home-line);background:var(--home-bg);color:var(--home-text);border-radius:8px;cursor:pointer; }
-    .rewards-tabs button[aria-pressed="true"] { background:var(--home-inset);border-color:var(--home-accent); }
-    .rewards-tabs button span { margin-left:6px;color:var(--home-accent); }
-    .rewards-overview { display:grid;grid-template-columns:1fr auto;gap:14px;padding:20px;border:1px solid var(--home-line);border-radius:12px;background:linear-gradient(110deg,var(--home-inset),var(--home-bg)); }
-    .rewards-overview h2 { font-size:22px;text-align:left;margin:8px 0 0;color:var(--home-text); }
-    .rewards-overview h2 span { color:var(--home-accent);font:18px monospace; }
-    .rewards-overview small { color:var(--home-muted);font-size:11px; }
-    .rewards-overview>small,.rewards-overview>progress { grid-column:1/-1; }
-    .rewards-reset { display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center; }
-    .rewards-reset span { color:var(--home-muted);font-size:11px; }
-    .rewards-reset strong { grid-column:1;font:18px monospace;color:var(--home-text); }
-    .rewards-reset button { grid-column:2;grid-row:1/3; }
-    .omerta-rewards progress { display:block;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;appearance:none;background:var(--home-line);accent-color:var(--home-accent); }
-    .omerta-rewards progress::-webkit-progress-bar { background:var(--home-line);border-radius:8px; }
-    .omerta-rewards progress::-webkit-progress-value { background:var(--home-accent);border-radius:8px; }
-    .omerta-rewards progress::-moz-progress-bar { background:var(--home-accent);border-radius:8px; }
-    .rewards-list { display:grid;gap:10px; }
-    .reward-row { display:grid;grid-template-columns:52px minmax(0,1fr) 70px 120px;align-items:center;gap:18px;padding:18px;border:1px solid var(--home-line);background:var(--home-bg);border-radius:12px; }
-    .reward-row[data-state="ready"] { border-color:var(--home-accent);background:linear-gradient(100deg,var(--home-inset),var(--home-bg)); }
+    #gamesView #dailyPanel.active { display:block;padding:clamp(8px,2vw,24px); }
+    #gamesView #dailyBoardContent { max-width:980px;min-height:0;align-content:start; }
+    .omerta-rewards .daily-board-state { padding:24px;background:var(--home-bg);border:1px solid var(--home-line);border-radius:8px;box-shadow:none; }
+    .omerta-rewards .daily-board-state strong { color:var(--home-text);font-size:18px; }
+    .omerta-rewards .daily-board-state p { color:var(--home-muted);font-size:13px; }
+    .rewards-heading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+    .rewards-heading h2 { margin:0;text-align:left;font-size:24px;color:var(--home-text); }
+    .rewards-heading-actions { display:flex;gap:8px; }
+    .rewards-heading button,.rewards-tabs button,.rewards-reset button { min-height:40px;padding:8px 12px;border:1px solid var(--home-line);background:transparent;color:var(--home-text);border-radius:6px;cursor:pointer; }
+    .rewards-tabs { display:flex;gap:4px;border-bottom:1px solid var(--home-line); }
+    .rewards-tabs button { border:0;border-bottom:2px solid transparent;border-radius:0; }
+    .rewards-tabs button[aria-pressed="true"] { border-bottom-color:var(--home-accent);color:var(--home-accent); }
+    .rewards-tabs button span { margin-left:6px;font-size:11px; }
+    .rewards-overview { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:var(--home-muted);font-size:12px; }
+    .rewards-overview strong { color:var(--home-text);font-weight:500; }
+    .rewards-overview progress { flex-basis:100%; }
+    .rewards-reset { display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums; }
+    .omerta-rewards progress { display:block;width:100%;height:3px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:var(--home-line);accent-color:var(--home-accent); }
+    .omerta-rewards progress::-webkit-progress-bar { background:var(--home-line); }
+    .omerta-rewards progress::-webkit-progress-value { background:var(--home-accent); }
+    .omerta-rewards progress::-moz-progress-bar { background:var(--home-accent); }
+    .rewards-list { display:grid;border:1px solid var(--home-line);border-radius:8px;overflow:hidden; }
+    .reward-row { display:grid;grid-template-columns:28px minmax(0,1fr) 60px 112px;align-items:center;gap:14px;padding:12px 16px;background:var(--home-bg);border-bottom:1px solid var(--home-line); }
+    .reward-row:last-child { border-bottom:0; }
+    .reward-row[data-state="ready"] { box-shadow:inset 3px 0 var(--home-accent); }
     .reward-row[data-state="claimed"] .reward-icon,.reward-row[data-state="claimed"] .reward-payout { opacity:.55; }
-    .reward-icon { width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--home-line);background:var(--home-inset);border-radius:14px;font-size:24px;color:var(--home-accent); }
-    .reward-title { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
-    .reward-title h3 { margin:0;font-size:15px;color:var(--home-text); }
-    .reward-title small { padding:3px 7px;border-radius:12px;background:var(--home-inset);color:var(--home-muted);font-size:9px;text-transform:uppercase;letter-spacing:1px; }
-    .reward-detail p { font-size:11px;color:var(--home-muted);margin:6px 0 10px;line-height:1.5; }
-    .reward-progress { display:flex;align-items:center;gap:12px; }
+    .reward-icon { font-size:20px;text-align:center;color:var(--home-accent); }
+    .reward-title h3 { margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--home-text); }
+    .reward-detail p { font-size:12px;color:var(--home-muted);margin:3px 0 5px;line-height:1.5; }
+    .reward-progress { display:flex;align-items:center;gap:10px; }
     .reward-progress span { flex-shrink:0;font:11px monospace;color:var(--home-muted); }
-    .reward-payout { text-align:center;color:var(--home-accent);font-variant-numeric:tabular-nums; }
-    .reward-payout strong { display:block;font-size:18px; }.reward-payout small { font-size:10px; }
-    .reward-action { padding:11px 8px;border:1px solid var(--home-line);background:var(--home-inset);border-radius:8px;color:var(--home-text);cursor:pointer; }
-    .reward-row[data-state="ready"] .reward-action { border-color:var(--home-accent);color:var(--home-accent); }
-    .reward-action:disabled { opacity:.55;cursor:default; }
-    .omerta-rewards button:focus-visible { outline:2px solid var(--home-accent);outline-offset:3px; }
-    .rewards-footer { display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--home-muted);padding-top:8px; }
-    #gamesView #dailyPanel.active { display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-content:start;padding:12px; }
-    #dailyPanel .rewards-intro,#dailyPanel .rewards-intro .omerta-home-grid { display:contents; }
-    #rewardsWelcome { grid-column:1;grid-row:1; }
-    #dailyPanel .rewards-intro .omerta-home-side { grid-column:2;grid-row:1/3;align-self:start; }
-    #dailyBoardContent { grid-column:1;grid-row:2; }
-    @media(max-width:760px) { .rewards-intro .omerta-home-grid { grid-template-columns:1fr; }.reward-row { gap:12px;grid-template-columns:40px minmax(0,1fr) 70px;padding:14px; }.reward-icon { width:40px;height:40px;font-size:20px; }.reward-action { grid-column:2/4; }.rewards-overview { padding:14px; }.rewards-intro .omerta-home-side { display:block; } }
-    @media(max-width:900px) { #gamesView #dailyPanel.active { grid-template-columns:minmax(0,1fr);padding:4px; }#dailyPanel .rewards-intro .omerta-home-side { grid-column:1;grid-row:2; }#dailyBoardContent { grid-column:1;grid-row:3; } }
+    .reward-payout { text-align:right;color:var(--home-accent);font-variant-numeric:tabular-nums; }
+    .reward-payout strong { display:block;font-size:16px;font-weight:500; }.reward-payout small { font-size:10px; }
+    .reward-action { min-height:40px;padding:8px;border:1px solid var(--home-line);background:transparent;border-radius:6px;color:var(--home-text);cursor:pointer;font-size:12px; }
+    .reward-row[data-state="ready"] .reward-action { border-color:var(--home-accent);background:var(--home-inset);color:var(--home-accent); }
+    .reward-action:disabled { opacity:.6;cursor:default; }
+    .omerta-rewards button:focus-visible,.reward-row:focus-visible { outline:2px solid var(--home-accent);outline-offset:-3px; }
+    .rewards-empty { padding:24px;margin:0;color:var(--home-muted);font-size:13px; }
+    @media(max-width:560px) { .omerta-rewards { gap:12px; }.reward-row { grid-template-columns:22px minmax(0,1fr) 56px;gap:8px 10px;padding:12px; }.reward-action { grid-column:2/4; }.reward-detail p { font-size:11px; }.rewards-heading h2 { font-size:22px; }.rewards-heading button { padding:8px;font-size:11px; } }
     @media(max-width:440px) { .rewards-overview { grid-template-columns:1fr; }.rewards-reset { justify-self:start; }.rewards-tabs button { padding:10px;font-size:11px; }.rewards-footer { align-items:stretch;flex-direction:column; } }
   </style>
 </head>
@@ -19496,13 +19508,11 @@
               </div>
             </header>
             <div class="omerta-home-games"></div>
+            <p class="navigation-worlds">One coin, many worlds.</p>
             <div class="home-third-party"></div>
           </section>
         </div>
 
-        <template id="rewardsWelcomeTemplate">
-          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 15% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
-        </template>
 
         <!-- Music View -->
         <div id="musicView" style="display:none;">
@@ -19563,7 +19573,6 @@
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
               </div>
               <div id="dailyPanel" class="game-panel active" aria-label="Omerta Rewards">
-                <section class="omerta-home rewards-intro" aria-label="Welcome and your profile"><div class="omerta-home-grid"><div id="rewardsWelcome"></div><aside class="omerta-home-side"><section class="omerta-home-panel"><h2>Your Profile</h2><div id="rewardsProfileSummary"></div></section></aside></div></section>
                 <div class="daily-board-shell omerta-rewards" id="dailyBoardContent">
                   <div class="daily-board-state daily-board-skeleton">
                     <strong>Opening Rewards…</strong>
@@ -41670,8 +41679,8 @@
     function updateDailyBoardCountdown() {
       if (document.hidden || !document.getElementById('dailyPanel')?.getClientRects().length) return;
       const target = document.getElementById('dailyBoardResetCountdown');
-      if (!target || !dailyBoardData?.reset_at) return;
-      target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
+      if (!dailyBoardData?.reset_at) return;
+      if (target) target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
       if ((new Date(dailyBoardData.reset_at).getTime() <= Date.now() || Date.now() - dailyBoardLastLoaded >= 15000) && Date.now() >= dailyBoardRetryAt && !dailyBoardRequest) loadDailyBoard({ silent: true });
     }
 
@@ -41699,34 +41708,33 @@
       const quests = Array.isArray(data.quests) ? data.quests : [];
       const achievements = Array.isArray(data.achievements) ? data.achievements : [];
       const rows = rewardsSection === 'achievement' ? achievements : quests;
-      const completed = rows.filter(row => row.completed).length;
       const claimed = rows.filter(row => row.claimed).length;
       const ready = rows.filter(row => row.completed && !row.claimed).length;
       root.innerHTML = `
+        <header class="rewards-heading"><h2>Rewards</h2><div class="rewards-heading-actions"><button type="button" data-daily-action="spin">Daily wheel ↗</button><button type="button" data-daily-action="refresh" aria-label="Refresh reward progress">↻</button></div></header>
         <div class="rewards-tabs" role="group" aria-label="Reward categories">
-          <button type="button" data-daily-action="section" data-section="daily" aria-pressed="${rewardsSection === 'daily'}">★ Daily challenges <span>${quests.filter(row=>row.completed&&!row.claimed).length}</span></button>
-          <button type="button" data-daily-action="section" data-section="achievement" aria-pressed="${rewardsSection === 'achievement'}">♛ Achievements <span>${achievements.filter(row=>row.completed&&!row.claimed).length}</span></button>
+          <button type="button" data-daily-action="section" data-section="daily" aria-pressed="${rewardsSection === 'daily'}">Daily challenges <span aria-label="ready to claim">${quests.filter(row=>row.completed&&!row.claimed).length}</span></button>
+          <button type="button" data-daily-action="section" data-section="achievement" aria-pressed="${rewardsSection === 'achievement'}">Achievements <span aria-label="ready to claim">${achievements.filter(row=>row.completed&&!row.claimed).length}</span></button>
         </div>
         <section class="rewards-overview">
-          <div><small>${rewardsSection === 'daily' ? 'DAILY ROTATION' : 'YOUR MILESTONES'}</small><h2>${rewardsSection === 'daily' ? 'Daily challenges' : 'Achievements'} <span>${claimed} / ${rows.length}</span></h2></div>
-          <div class="rewards-reset"><span>${rewardsSection === 'daily' ? 'Resets in' : 'Daily reset'}</span><strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong><button type="button" data-daily-action="refresh" aria-label="Refresh reward progress">↻</button></div>
+          <span><strong>${ready} ready to claim</strong> · ${claimed} / ${rows.length} claimed</span>
+          ${rewardsSection === 'daily' ? `<div class="rewards-reset"><span>Resets in</span><strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong></div>` : '<span>One-time rewards</span>'}
           <progress value="${claimed}" max="${Math.max(1,rows.length)}" aria-label="${claimed} of ${rows.length} rewards claimed"></progress>
-          <small>${ready} ready to claim · ${completed} complete${rewardsSection === 'daily' ? ' · Optional challenges; no all-clear bonus.' : ' · One-time rewards.'}</small>
         </section>
         <div class="rewards-list">
+          ${rows.length ? '' : '<p class="rewards-empty">No rewards available right now. Check back soon.</p>'}
           ${rows.map(quest=>{
             const action=dailyQuestAction(quest),target=Math.max(1,Number(quest.target)||1),progress=Math.min(target,Math.max(0,Number(quest.progress)||0));
             return `<article class="reward-row" data-state="${quest.claimed?'claimed':quest.completed?'ready':'active'}">
               <span class="reward-icon" aria-hidden="true">${escapeHtml(quest.icon||'★')}</span>
-              <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3><small>${escapeHtml(quest.difficulty||'Milestone')}</small></div><p>${escapeHtml(quest.description)}</p>
+              <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3></div><p>${escapeHtml(quest.description)}</p>
                 <div class="reward-progress"><progress value="${progress}" max="${target}" aria-label="${escapeHtml(quest.name)}: ${progress} of ${target}"></progress><span>${progress} / ${target}</span></div>
               </div>
               <div class="reward-payout"><strong>+${formatDailyBoardCoins(quest.reward_coins)}</strong><small>coins</small></div>
-              <button type="button" class="reward-action" data-daily-action="${action.action}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
+              <button type="button" class="reward-action" aria-label="${escapeHtml(action.label)}: ${escapeHtml(quest.name)}" data-daily-action="${action.action}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
             </article>`;
           }).join('')}
-        </div>
-        <div class="rewards-footer"><span>Daily check-in and the reward wheel are separate.</span><button type="button" data-daily-action="spin">Open daily wheel ↗</button></div>`;
+        </div>`;
       if (focusReward || focusSection) {
         const match=[...root.querySelectorAll('button')].find(button=>focusReward ? button.dataset.questId===focusReward : button.dataset.section===focusSection);
         if(match?.disabled) { const row=match.closest('.reward-row');if(row){row.tabIndex=-1;row.focus({preventScroll:true});} }
@@ -41739,6 +41747,7 @@
     function renderDailyBoardState(title, detail, action = '') {
       const root = document.getElementById('dailyBoardContent');
       if (!root) return;
+      delete root.dataset.section; // A retry must replace this state even when progress is unchanged.
       root.innerHTML = `<div class="daily-board-state"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p>${action ? `<button type="button" class="daily-board-button" data-daily-action="${escapeHtml(action)}">${action === 'signin' ? 'Sign in' : 'Try again'}</button>` : ''}</div>`;
     }
 
@@ -41821,7 +41830,7 @@
       else if (action === 'spin') openSpinModal();
       else if (action === 'typing') activateArcadePanel('typingPanel');
       else if (['pool','pachinko','roulette','crash'].includes(action)) activateArcadePanel(action+'Panel');
-      else if (action === 'zap') { document.getElementById('rewardsZap')?.focus(); document.getElementById('rewardsZap')?.scrollIntoView({block:'nearest'}); }
+      else if (action === 'zap') { switchTab('navigation'); document.getElementById('welcomeZap')?.focus(); }
       else if (action === 'rewards') { rewardsSection='daily';if(dailyBoardData)renderDailyBoard(dailyBoardData); }
       else if (action === 'integrations') activateArcadePanel('libraryPanel');
       else if (action === 'shop') switchTab('market');
@@ -44993,12 +45002,28 @@
       const svg = content => `<svg viewBox="0 0 280 146" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
       const ball = `<span class="home-equipped">${item(route==='pool'?getEquippedCueBallId():getEquippedBallId())}</span>`;
       let scene='';
-      if(route==='pool') scene=`<span class="home-pool-render" style="--preview-felt:${felt};--preview-cue:${poolCueSkin()}">${ball}<i class="home-object-ball"></i><i class="home-object-ball blue"></i><span class="home-equipped home-cue" data-item="${encodeURIComponent(getEquippedCueId())}"></span></span>`;
-      else if(route==='pachinko') scene=svg(`<rect width="280" height="146" fill="#12100e"/>${Array.from({length:6},(_,r)=>Array.from({length:9},(_,c)=>`<circle cx="${22+c*28+(r%2)*10}" cy="${20+r*17}" r="2.5" fill="#a78c75"/>`).join('')).join('')}<path d="M15 125H265" stroke="#df9f43" stroke-width="12"/>`)+ball;
-      else if(route==='roulette') scene=svg(`<rect width="280" height="146" fill="${felt}"/><circle cx="140" cy="73" r="60" fill="#a77938"/><circle cx="140" cy="73" r="51" fill="#251a17"/>${Array.from({length:16},(_,i)=>`<path d="M140 73 L${140+50*Math.cos(i*Math.PI/8)} ${73+50*Math.sin(i*Math.PI/8)}" stroke="${i%2?'#c54839':'#d6b97c'}" stroke-width="8"/>`).join('')}<circle cx="140" cy="73" r="20" fill="#9f783e"/>`);
-      else if(route==='crash') scene=svg('<path d="M25 20V122H258" fill="none" stroke="#58463c"/><path d="M30 116 Q110 113 151 82 T248 23" fill="none" stroke="#eeab49" stroke-width="4"/><text x="38" y="48" fill="#f8d397" font-size="22" font-family="monospace">1.00×</text>')+ball;
-      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt">brown fox <span class="home-typing-ball">${item(getEquippedBallId())}</span></span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i>${key}</i>`).join('')}</span>`).join('')}</span>`;
-      return `<span class="home-scene">${scene}</span>`;
+      if(route==='pool') {
+        scene=svg(`<rect x="31" y="14" width="224" height="121" rx="16" fill="#201a17" stroke="#765543" stroke-width="2"/><rect x="40" y="23" width="206" height="103" rx="9" fill="${felt}" stroke="#0006" stroke-width="7"/><path d="M44 28H242M44 121H242" stroke="#fff2" stroke-width="2"/>
+          ${[[42,25],[143,23],[244,25],[42,124],[143,126],[244,124]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#060908" stroke="#9f8055" stroke-width="1"/>`).join('')}
+          ${[77,109,177,209].map(x=>`<path d="M${x} 16l2 2-2 2-2-2Z M${x} 129l2 2-2 2-2-2Z" fill="#c7ad87"/>`).join('')}
+          <path d="M91 94L181 53" stroke="#fff5" stroke-dasharray="3 5"/><circle cx="190" cy="48" r="9" fill="#0004"/><circle cx="189" cy="46" r="8" fill="#e9b94f"/><circle cx="187" cy="43" r="2" fill="#fff8"/><circle cx="208" cy="65" r="8" fill="#508fb9"/><circle cx="206" cy="62" r="2" fill="#fff8"/>`)+ball+`<span class="preview-pool-cue" data-item="${encodeURIComponent(getEquippedCueId())}" style="background:${poolCueSkin()}"></span>`;
+      } else if(route==='pachinko') {
+        scene=svg(`<path d="M140 14L45 124H235Z" fill="#ffffff03"/>
+          <path d="M140 17L128 35L140 51L126 68L138 84L126 102" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 4"/>
+          ${Array.from({length:7},(_,r)=>Array.from({length:r+3},(_,c)=>{const x=140+(c-(r+2)/2)*21,y=24+r*14;return `<circle cx="${x}" cy="${y+1}" r="3" fill="#0005"/><circle cx="${x}" cy="${y}" r="2.2" fill="#d9cec4"/><circle cx="${x-.6}" cy="${y-.7}" r=".7" fill="#fff"/>`;}).join('')).join('')}
+          ${Array.from({length:9},(_,i)=>`<rect x="${43+i*22}" y="123" width="19" height="13" rx="3" fill="${i===4?'#d4a95c':i<2||i>6?'#a23140':'#713337'}"/><path d="M${48+i*22} 128h9" stroke="#fff5"/>`).join('')}`)+ball;
+      } else if(route==='roulette') {
+        const point=(radius,angle)=>[140+radius*Math.cos(angle),73+radius*Math.sin(angle)];
+        const sectors=Array.from({length:37},(_,i)=>{const a=i*Math.PI*2/37,b=(i+1)*Math.PI*2/37,p=point(55,a),q=point(55,b),u=point(37,b),v=point(37,a);return `<path d="M${p}A55 55 0 0 1 ${q}L${u}A37 37 0 0 0 ${v}Z" fill="${i===0?'#3b805a':i%2?'#af3942':'#171b1c'}" stroke="#c6a471" stroke-width=".5"/>`;}).join('');
+        scene=svg(`<ellipse cx="140" cy="80" rx="73" ry="64" fill="#0005"/><circle cx="140" cy="73" r="65" fill="#3b2921" stroke="#9e7d51" stroke-width="2"/><circle cx="140" cy="73" r="59" fill="#c3a16d"/>${sectors}<circle cx="140" cy="73" r="34" fill="#382a24" stroke="#a7895c"/><circle cx="140" cy="73" r="26" fill="#604332"/><path d="M120 73H160M140 53V93" stroke="#c8ad77" stroke-width="4" stroke-linecap="round"/><circle cx="140" cy="73" r="8" fill="#dbc18a"/><circle cx="167" cy="22" r="3.5" fill="#fff5"/><circle cx="166" cy="21" r="3" fill="#f9f1d8"/>`);
+      } else if(route==='crash') {
+        scene=svg(`${[34,61,88,115].map(y=>`<path d="M27 ${y}H258" stroke="currentColor" stroke-opacity=".08"/>`).join('')}
+          <path d="M29 120C95 119 119 97 145 81S204 44 237 23V124H29Z" fill="currentColor" fill-opacity=".07"/>
+          <path d="M29 120C95 119 119 97 145 81S204 44 237 23" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="9"/>
+          <path d="M29 120C95 119 119 97 145 81S204 44 237 23" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <text x="29" y="38" fill="currentColor" font-size="24" font-family="monospace">2.48×</text><text x="30" y="52" fill="currentColor" opacity=".55" font-size="7" letter-spacing="2">MULTIPLIER</text><path d="M27 126H258" stroke="currentColor" stroke-opacity=".2"/>`)+ball;
+      } else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
+      return `<span class="home-scene preview-${route}">${scene}</span>`;
     }
 
     function refreshHomeGamePreviews() {
@@ -45020,7 +45045,6 @@
     function renderHomeProfile() {
       renderNavigationGreeting();
       refreshHomeServices();
-      renderProfileTile(document.getElementById('rewardsProfileSummary'));
     }
 
     function renderNavigationGreeting() {
@@ -45255,22 +45279,11 @@
         if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, currentUser ? 'Your connected accounts' : 'Sign in with a connected service', true); }
         refreshHomeGamePreviews();
         document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
-        setupRewardsIntro();
         renderHomeProfile();
         quietNavigationTooltips();
       }
     }
 
-    function setupRewardsIntro() {
-      const root=document.getElementById('rewardsWelcome'),source=document.getElementById('rewardsWelcomeTemplate')?.content.firstElementChild;
-      if(!root || !source || root.children.length) return;
-      const banner=source.cloneNode(true);
-      const ids={omertaHomeTitle:'rewardsWelcomeTitle',welcomeZap:'rewardsZap',welcomeZapStatus:'rewardsZapStatus'};
-      banner.querySelectorAll('[id]').forEach(node=>{node.id=ids[node.id]||'rewards-'+node.id;});
-      banner.querySelector('button').addEventListener('click',event=>pingWelcomeZap(event.currentTarget));
-      banner.addEventListener('click',handleHomeNavigation);
-      root.append(banner);
-    }
 
     function handleHomeNavigation(event) {
       const link = event.target.closest('[data-home-panel],[data-home-tab],[data-home-game],[data-home-service],[data-home-account],[data-home-profile]');

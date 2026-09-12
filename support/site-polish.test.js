@@ -22,6 +22,9 @@ test('home game scenes use equipped pool equipment and distinct game geometry', 
   const scenes=['typing','pool','pachinko','roulette','crash'].map(preview);
   assert.equal(new Set(scenes).size,5);assert.match(preview('pachinko'),/data-item="ball"/);
   assert.match(preview('typing'),/brown fox/);assert.match(preview('typing'),/data-item="ball"/);
+  assert.match(preview('typing'),/home-typing-target">f<span class="home-typing-ball"/);
+  assert.equal((preview('typing').match(/class="is-active"/g)||[]).length,1);
+  assert.match(preview('typing'),/<i class="is-active">F<\/i>/);
 });
 
 test('guest zap is cosmetic only, including its 15 percent spin animation', async () => {
@@ -52,7 +55,7 @@ test('home removes adult integration before reevaluating the verified gate', () 
   helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false,refreshHomeServices(){}})();
   assert.equal(removed,2);assert.equal(appended,0);
   assert.equal(rail.dataset.adult,'false');
-  assert.match(html,/WELCOME TO THE FAMILY/);
+  assert.match(html,/One coin, many worlds\./);
 });
 
 test('guest services require validated enabled OAuth; signed-in services are linked and static', () => {
@@ -103,7 +106,7 @@ test('navigation keeps its greeting, safely styles the username, and omits balan
 });
 
 test('home layout retains static branding and puts the full directory before the About biography', () => {
-  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<template id="rewardsWelcomeTemplate">'));
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<!-- Music View -->'));
   assert.match(home, /class="welcome-mark-name">OMERTA<\/small>/);
   assert.doesNotMatch(home, /WELCOME TO THE FAMILY|omerta-welcome-copy|Explore the Collection/);
   assert.match(home, /id="welcomeZapStatus" class="sr-only"/);
@@ -147,7 +150,7 @@ test('Omerta home shortcuts use existing gated navigation and preserve modified 
   link={dataset:{homeService:'kick'}};navigate(event);assert.deepEqual(calls,['prevented','kick']);calls.length=0;
   link={dataset:{homeGame:'webfishing'}};navigate(event);assert.deepEqual(calls,['prevented','webfishing']);
   assert.match(html,/safeStartupStep\('home shortcuts', setupOmertaHome\)/);
-  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<template id="rewardsWelcomeTemplate">'));
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<!-- Music View -->'));
   assert.doesNotMatch(home,/class="section(?:\s|")|item-status|data-nav-status/);
   assert.match(home,/id="welcomeZap"/);
 });
