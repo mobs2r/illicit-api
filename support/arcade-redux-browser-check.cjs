@@ -34,6 +34,7 @@ const assert=require('node:assert/strict');
   await page.locator('#tabGames').click();await page.locator('[data-mini-tab="poolPanel"]').click();
   await page.locator('#poolBreak').click();
   await page.waitForFunction(()=>document.querySelectorAll('#poolTable [data-pool-ball]').length===16);
+  await page.waitForFunction(()=>!document.querySelector('#poolTable .pool-rack-anim'));
   assert.equal(await page.locator('#poolTable [data-pool-ball]').count(),16);
   const cue=page.locator('#poolTable [data-pool-ball="cue"]');
   const before=await cue.boundingBox(),table=await page.locator('#poolTable').boundingBox();
