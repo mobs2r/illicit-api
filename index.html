@@ -19286,14 +19286,12 @@
     @keyframes navigation-orbit { from { transform:translate(-50%,-50%) rotate(0deg); } to { transform:translate(-50%,-50%) rotate(360deg); } }
     .navigation-home .omerta-welcome-art { --dial-radius:95px; }
     .navigation-home .omerta-welcome-art .welcome-mark-name { top:50%;left:50%;bottom:auto;width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2);transform:translate(-50%,-50%);z-index:2;pointer-events:none;letter-spacing:0; }
-    .navigation-home .welcome-mark-name span { position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;font:8px/8px monospace;transform-origin:50% calc(var(--dial-radius) + 4px);transform:rotate(var(--letter-angle));animation:dial-letter-pass 48s linear infinite;animation-delay:var(--letter-delay); }
-    @keyframes dial-letter-pass { 0%,100% { opacity:.3; } 6%,94% { opacity:1; } }
+    .navigation-home .welcome-mark-name span { position:absolute;top:-6px;left:calc(50% - 6px);width:12px;height:12px;font:600 11px/12px monospace;transform-origin:50% calc(var(--dial-radius) + 6px);transform:rotate(var(--letter-angle));text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent);animation:dial-letter-pass 48s linear infinite;animation-delay:var(--letter-delay); }
+    @keyframes dial-letter-pass { 0%,25%,100% { opacity:.12;text-shadow:none; } .556%,24.444%,25.556%,99.444% { opacity:1;text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent); } }
     @media(max-width:600px) { .navigation-home .omerta-welcome-art { --dial-radius:70px; } }
     @media(prefers-reduced-motion:reduce) { .navigation-home .welcome-mark-name span { animation:none;opacity:1; } }
     #navigationGreeting { position:relative;min-width:0;flex:1;padding:24px 0; }
     #navigationGreeting h1 { margin:0 0 16px;color:var(--home-text);font-size:clamp(25px,3vw,42px);font-weight:600;line-height:1.2;text-align:left;overflow-wrap:anywhere; }
-    #navigationGreeting h1 span { display:block;margin-top:6px; }
-    .navigation-balance { color:var(--home-muted);font-size:14px;font-variant-numeric:tabular-nums;margin:0 0 18px; }
     .navigation-welcome-action { padding:9px 16px;border:1px solid var(--home-line);border-radius:7px;background:var(--home-bg);color:var(--home-accent);cursor:pointer; }
     .navigation-welcome-action:hover { border-color:var(--home-accent);background:var(--home-inset); }
     .navigation-welcome-action:focus-visible { outline:2px solid var(--home-accent);outline-offset:4px; }
@@ -19307,10 +19305,6 @@
     .home-profile-stats dd { margin:4px 0 0;color:var(--home-text);font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
     .home-profile-signin { width:100%;padding:9px;margin-top:14px;background:var(--home-inset);border:1px solid var(--home-line);border-radius:7px;color:var(--home-accent);cursor:pointer; }
     .home-scroller { min-width:0;margin:10px 0 8px; }
-    .home-scroller-heading { display:flex;justify-content:space-between;align-items:center;margin-bottom:10px; }
-    .home-scroller-heading h2 { margin:0;text-align:left;font-size:13px;color:var(--home-text); }
-    .home-motion-toggle { color:var(--home-muted);background:none;border:0;border-radius:5px;width:28px;height:28px;cursor:pointer; }
-    .home-motion-toggle:hover { color:var(--home-accent);background:var(--home-inset); }
     .home-scroller-viewport { position:relative;min-width:0; }
     .omerta-home .home-scroll-rail { position:relative;display:flex;flex:none;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;scrollbar-width:none;scroll-behavior:auto;overscroll-behavior-x:contain;min-width:0;padding:2px 0 4px; }
     .home-scroll-rail::-webkit-scrollbar { display:none; }
@@ -19334,6 +19328,35 @@
     @media(max-width:440px) { .omerta-home-side { grid-template-columns:1fr; }.omerta-home .home-scroll-rail>.omerta-home-card { flex-basis:76%; }.home-scroll-edge { width:36px; } }
     @media(pointer:coarse) { .home-scroll-edge { opacity:.8;pointer-events:auto; } }
     @media(prefers-reduced-motion:reduce) { :is(#welcomeZap,#rewardsZap)::before,.home-scroll-edge { transition:none; } }
+    /* Navigation fits its actual window/chat allocation without a page scrollport. */
+    #dynamicContent:has(> #navigationView:not([style*="display: none"])) { overflow:hidden;padding:clamp(6px,1.6vh,18px); }
+    #navigationView { height:100%;min-height:0;overflow:clip; }
+    .navigation-home { width:100%;height:100%;max-height:620px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(116px,1.3fr) repeat(2,minmax(0,1fr));gap:clamp(6px,1.5vh,16px);container:navigation / size; }
+    .navigation-home .navigation-welcome { min-width:0;min-height:0;height:100%;gap:clamp(12px,3vw,36px);margin:0; }
+    .navigation-home .navigation-welcome .omerta-welcome-art { flex:0 0 clamp(110px,20vw,240px);min-height:0;container-type:size; }
+    .navigation-home .omerta-welcome-art::before { width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2); }
+    .navigation-home .omerta-welcome-art::after { width:calc(var(--dial-radius) * 1.45);height:calc(var(--dial-radius) * 1.45); }
+    .navigation-home .omerta-welcome-art { --dial-radius:min(95px,43cqh,43cqw); }
+    .navigation-home .omerta-welcome-art .zap-logo { font-size:clamp(28px,32cqh,64px); }
+    .navigation-welcome-content { flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(4px,1.8cqh,12px); }
+    #navigationGreeting { padding:0;flex:none; }
+    #navigationGreeting h1 { margin:0;font-size:clamp(16px,4.8cqh,34px);line-height:1.15; }
+    #navigationGreeting .navigation-username { margin:clamp(4px,1.2cqh,10px) 0 0;font-size:clamp(14px,5cqh,32px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    #navigationGreeting .navigation-welcome-action { margin-top:8px;padding:6px 12px; }
+    .navigation-home .home-scroller { min-height:0;margin:0; }
+    .navigation-home > .home-scroller :is(.home-scroller-viewport,.home-scroll-rail) { height:100%;min-height:0; }
+    .navigation-home .home-scroll-rail > .omerta-home-card { display:flex;flex-direction:column;flex-basis:clamp(180px,26%,280px); }
+    .navigation-home .home-scroll-rail :is(.omerta-home-visual,.home-scene) { flex:1;min-height:0;height:auto; }
+    .navigation-home .home-scroll-rail .omerta-home-card-copy { flex:none;padding:7px 12px;font-size:12px;line-height:1.3; }
+    .navigation-home .home-scroll-rail .omerta-home-card-copy strong { font-size:12px; }
+    .navigation-home .home-pool-render { height:65%;width:auto;aspect-ratio:2;max-width:75%;border-width:clamp(3px,1cqh,8px); }
+    .navigation-home .home-service-icon { width:clamp(24px,6cqh,40px);height:clamp(24px,6cqh,40px);flex-basis:clamp(24px,6cqh,40px); }
+    .navigation-home .home-service-icon .social-favicon { width:60%;height:60%; }
+    .navigation-home .home-scroll-edge { display:grid;place-items:center;cursor:default; }
+    @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px; }.navigation-home .omerta-home-keys i { height:18px;width:22px;font-size:9px; }.navigation-home .home-scroll-rail .omerta-home-card-copy { padding:4px 8px;font-size:10px; }.navigation-home .home-scroll-rail .omerta-home-card-copy strong { font-size:10px; } }
+    @media(max-width:440px) { .navigation-home .home-scroll-rail > .omerta-home-card { flex-basis:70%; } }
+    @media(pointer:coarse) { .navigation-home .home-scroll-edge { display:none; } }
+    @media(max-height:700px) { html:not(.chat-popout-mode) .directory-widget:has(#navigationView:not([style*="display: none"])) .chat-wrapper:not(.collapsed) .chat-panel { max-height:max(120px,calc(100dvh - 400px)); } }
     /* Shared identity tile and Rewards. */
     #rewardsProfileSummary { padding:16px; }
     .profile-tile-bonuses { border-top:1px solid var(--home-line);margin-top:14px;padding-top:12px;display:grid;gap:9px;font-size:11px;color:var(--home-muted); }
@@ -19456,10 +19479,12 @@
           <section class="omerta-home navigation-home" aria-label="Omerta navigation">
             <header class="omerta-welcome navigation-welcome">
               <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 30% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
-              <div id="navigationGreeting"><h1>Welcome to Omerta</h1></div>
+              <div class="navigation-welcome-content">
+                <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
+                <div class="home-services"></div>
+              </div>
             </header>
             <div class="omerta-home-games"></div>
-            <div class="home-services"></div>
             <div class="home-third-party"></div>
           </section>
         </div>
@@ -44908,10 +44933,13 @@
       label.setAttribute('role', 'img'); label.setAttribute('aria-label', 'OMERTA');
       label.replaceChildren();
       for (const [index, letter] of [...'OMERTA'].entries()) {
-        const node = document.createElement('span'), angle = (index - 2.5) * 7;
+        const node = document.createElement('span'), angle = (index - 2.5) * 9;
         node.textContent = letter; node.setAttribute('aria-hidden', 'true');
         node.style.setProperty('--letter-angle', `${angle}deg`);
-        node.style.setProperty('--letter-delay', `${-48000 - angle / 360 * 48000}ms`);
+        // The counterclockwise top-border arc leads at -135deg: -45deg from noon.
+        // Both arc boundaries dim letters (90deg apart / 25% of the cycle).
+        // Each four-degree fade is narrower than the nine-degree letter spacing.
+        node.style.setProperty('--letter-delay', `${(-45 - angle) / 360 * 48000}ms`);
         label.append(node);
       }
       // Share the outer dial's clock so the dimming follows its passing arc.
@@ -44978,34 +45006,26 @@
       const root = document.getElementById('navigationGreeting');
       if (!root) return;
       const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
-      const signature = JSON.stringify([!!currentUser, currentUser?.username, currentUser?.balance, profileStyle]);
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle]);
       if (root.dataset.signature === signature) return;
       root.dataset.signature = signature;
       root.replaceChildren();
       const heading = document.createElement('h1');
-      heading.textContent = currentUser ? 'Welcome, ' : 'Welcome to Omerta';
-      if (currentUser) {
-        const name = document.createElement('span');
-        name.textContent = currentUser.username || 'player';
-        name.setAttribute('style', profileStyle);
-        heading.append(name);
-      }
+      heading.textContent = 'Welcome to Omerta Chat!';
       root.append(heading);
       if (currentUser) {
-        const balance = document.createElement('p');
-        balance.className = 'navigation-balance';
-        const amount = Number(currentUser.balance);
-        balance.textContent = `🪙 ${Number.isFinite(amount) ? amount.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—'} Coins`;
-        root.append(balance);
+        const name = document.createElement('p');
+        name.className = 'navigation-username';
+        name.textContent = currentUser.username || 'player';
+        name.setAttribute('style', profileStyle);
+        root.append(name);
+      } else {
+        const action = document.createElement('button');
+        action.type = 'button'; action.className = 'navigation-welcome-action';
+        action.textContent = 'Sign In';
+        action.addEventListener('click', openAccountSettings);
+        root.append(action);
       }
-      const action = document.createElement('button');
-      action.type = 'button'; action.className = 'navigation-welcome-action';
-      action.textContent = currentUser ? 'View Rewards ↗' : 'Sign In';
-      action.addEventListener('click', () => {
-        if (!currentUser) return openAccountSettings();
-        switchTab('games'); activateArcadePanel('dailyPanel');
-      });
-      root.append(action);
     }
 
     function renderProfileTile(root) {
@@ -45082,27 +45102,22 @@
       if (!rail || rail._homeScroller) return;
       rail.classList.add('home-scroll-rail');
       const shell = document.createElement('section'); shell.className = 'home-scroller' + (compact ? ' home-scroller-compact' : '');
-      const heading = document.createElement('div'); heading.className = 'home-scroller-heading';
-      const title = document.createElement('h2'); title.textContent = label;
-      const motion = document.createElement('button'); motion.type = 'button'; motion.className = 'home-motion-toggle';
-      heading.append(title, motion);
-      rail.before(shell); shell.append(heading);
+      shell.setAttribute('aria-label', label);
+      rail.before(shell);
       const viewport = document.createElement('div'); viewport.className = 'home-scroller-viewport';
       shell.append(viewport); viewport.append(rail);
       rail.tabIndex = 0; rail.setAttribute('role', 'region'); rail.setAttribute('aria-label', label);
       [-1, 1].forEach(direction => {
-        const button = document.createElement('button'); button.type = 'button';
+        const button = document.createElement('span');
         button.className = 'home-scroll-edge ' + (direction < 0 ? 'edge-left' : 'edge-right');
-        button.textContent = direction < 0 ? '‹' : '›'; button.setAttribute('aria-label', direction < 0 ? 'Previous ' + label : 'Next ' + label);
-        button.addEventListener('click', () => { holdUntil = performance.now() + 900; rail.scrollLeft += direction * Math.min(rail.clientWidth * .65, compact ? 180 : 320); });
+        button.textContent = direction < 0 ? '‹' : '›'; button.setAttribute('aria-hidden', 'true');
+        button.addEventListener('pointerdown', event => event.preventDefault());
         viewport.append(button);
       });
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
       let paused = reduced.matches, hovering = false, touching = false, focused = false, visible = false, span = 0, holdUntil = 0, frame = 0, lastTime = 0, motionCarry = 0;
-      const updateMotion = () => { motion.textContent = paused ? '▷' : 'Ⅱ'; motion.setAttribute('aria-label', (paused ? 'Play ' : 'Pause ') + label + ' scrolling'); motion.setAttribute('aria-pressed', String(paused)); };
-      motion.addEventListener('click', () => { paused = !paused; updateMotion(); });
-      reduced.addEventListener('change', event => { paused = event.matches; updateMotion(); });
-      updateMotion();
+      reduced.addEventListener('change', event => { paused = event.matches; });
+      rail.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Space');
       const rebuild = () => {
         rail.querySelectorAll('[data-scroller-copy]').forEach(node => node.remove());
         const originals = [...rail.children];
@@ -45121,21 +45136,23 @@
         rail.scrollLeft = span;
       };
       rail._homeScroller = { rebuild };
-      shell.addEventListener('pointerenter', () => hovering = true);
-      shell.addEventListener('pointerleave', () => hovering = false);
+      shell.addEventListener('pointerleave', () => { hovering = false; shell.removeAttribute('data-edge'); });
       viewport.addEventListener('pointerleave', () => shell.removeAttribute('data-edge'));
       viewport.addEventListener('pointermove', event => {
         const box = viewport.getBoundingClientRect(), x = event.clientX - box.left;
         shell.dataset.edge = x < 58 ? 'left' : x > box.width - 58 ? 'right' : '';
+        hovering = !!event.target.closest('.omerta-home-card,.home-service-icon');
       });
-      shell.addEventListener('focusin', () => focused = true);
-      shell.addEventListener('focusout', event => focused = shell.contains(event.relatedTarget));
+      shell.addEventListener('focusin', event => focused = event.target.matches(':focus-visible'));
+      shell.addEventListener('focusout', event => focused = !!event.relatedTarget && shell.contains(event.relatedTarget) && event.relatedTarget.matches(':focus-visible'));
       rail.addEventListener('pointerdown', () => touching = true);
-      window.addEventListener('pointerup', () => { touching = false; holdUntil = performance.now() + 1400; });
+      window.addEventListener('pointerup', () => { touching = false; });
       rail.addEventListener('pointercancel', () => touching = false);
       rail.addEventListener('wheel', () => holdUntil = performance.now() + 1800, { passive: true });
       rail.addEventListener('keydown', event => {
-        if (event.target !== rail || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        if (event.target !== rail) return;
+        if (event.code === 'Space') { event.preventDefault(); paused = !paused; return; }
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); rail.scrollLeft += event.key === 'ArrowLeft' ? -220 : 220;
       });
       const tick = time => {
@@ -45144,9 +45161,10 @@
         const elapsed = lastTime ? Math.min(50, time - lastTime) : 0; lastTime = time;
         if (span && !touching) {
           // Content travels right; the three repeated bands meet seamlessly.
-          if (!paused && !hovering && !focused && time >= holdUntil) {
+          if (!paused && (!hovering || shell.dataset.edge) && !focused && time >= holdUntil) {
             motionCarry += elapsed * (compact ? .018 : .024);
-            const pixels = Math.floor(motionCarry); motionCarry -= pixels; rail.scrollLeft -= pixels;
+            const pixels = Math.floor(motionCarry); motionCarry -= pixels;
+            rail.scrollLeft += shell.dataset.edge === 'left' ? pixels : -pixels;
           }
           if (rail.scrollLeft < span * .5) rail.scrollLeft += span;
           else if (rail.scrollLeft >= span * 1.5) rail.scrollLeft -= span;
