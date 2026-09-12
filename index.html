@@ -19442,60 +19442,102 @@
 
     #gamesView { --home-line:#49332b;--home-bg:#100f0e;--home-panel:#1c1714;--home-text:#f5eee7;--home-accent:#ed8b70; }
     body.omerta-light-mode #gamesView { --home-line:#b9d1b4;--home-bg:#f8fbf6;--home-panel:#ecf4e9;--home-text:#19351d;--home-accent:#237c2b; }
-    /* Fit the arena after reserving its controls; never stretch circular physics. */
-    html #gamesView :is(#pachinkoPanel,#crashPanel).active { display:grid!important;grid-template-rows:auto minmax(0,1fr);overflow:hidden!important;scrollbar-gutter:auto;gap:10px; }
-    html #gamesView :is(.pachinko-controls,.crash-controls) { order:0;grid-row:1;position:static;border-radius:12px;box-shadow:none; }
-    html #gamesView :is(.pachinko-layout,.crash-layout) { grid-row:2;height:100%!important;max-height:100%!important;min-height:0;overflow:hidden!important;align-items:stretch;flex:none;grid-template-columns:minmax(0,1fr) clamp(170px,23%,290px); }
-    html #gamesView :is(.pachinko-side,.crash-side) { height:100%!important;min-height:0;display:flex;flex-direction:column;gap:8px; }
-    html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { min-height:0;flex:1;max-height:none;scrollbar-width:thin; }
-    html #gamesView #pachinkoPanel .pachinko-stage { width:100%!important;height:100%!important;aspect-ratio:auto;border:1px solid var(--home-line);border-radius:14px;background:radial-gradient(ellipse at 50% 0,#66362722,transparent 70%),var(--home-bg,#101010);container-type:size; }
-    html #gamesView #pachinkoPanel .pachinko-stage canvas { width:min(100cqw,calc(100cqh * 26 / 15))!important;height:auto!important;max-height:100%!important;aspect-ratio:26/15; }
-    html #gamesView #crashPanel .crash-stage { height:100%!important;min-height:0;border:1px solid var(--home-line);border-radius:14px;box-shadow:inset 0 0 90px #0002;background:linear-gradient(#ffffff04 1px,transparent 1px),linear-gradient(90deg,#ffffff03 1px,transparent 1px),var(--home-bg,#101010)!important;background-size:100% 25%,12.5% 100%,auto!important; }
-    html #gamesView #crashPanel .crash-stage::after { display:none; }
-    html #gamesView #crashStageMultiplier { left:50%!important;top:32%!important;transform:translate(-50%,-50%)!important;font-size:clamp(28px,5vw,64px);font-weight:750;letter-spacing:-.055em;text-shadow:none!important;animation:none!important; }
-    html #gamesView #crashPanel .crash-controls #crashPlaceBet { background:var(--home-accent,#ed8b70);color:var(--home-bg,#101010);font-weight:750; }
-    html #gamesView #roulettePanel.active { display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:8px;overflow:hidden;align-content:stretch; }
-    html #gamesView #roulettePanel > * { width:100%;max-width:none;margin:0; }
-    html #gamesView #roulettePanel > .roulette-table { height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 200px;align-items:center;gap:12px;padding:10px;background:var(--home-bg,#101010);border:1px solid var(--home-line);border-radius:14px;container-type:size; }
-    html #gamesView #rouletteCanvas { width:min(calc(100cqw - 222px),calc(100cqh * 900 / 420));height:auto;max-height:100%;aspect-ratio:900/420;object-fit:contain;justify-self:center;border-radius:10px; }
-    html #gamesView .roulette-wager-panel { width:100%;position:static;display:flex;flex-direction:column;gap:12px;padding:14px;background:var(--home-panel,#1c1816);border:1px solid var(--home-line);box-shadow:none; }
-    html #gamesView .roulette-wager-panel #rouletteBetAmount { height:42px;font-size:20px; }
-    html #gamesView .roulette-wager-panel #rouletteSelectedBet { color:var(--home-text,#eee);font-size:12px; }
-    html #gamesView #roulettePanel > .roulette-bet-terminal { max-height:58px; }
-    html #gamesView #roulettePanel > .roulette-felt-mark { display:none; }
-    .roulette-quick-bets,.arcade-amount-tools { display:flex;gap:5px;flex-wrap:wrap; }
-    .roulette-quick-bets button,.arcade-amount-tools button { flex:1;padding:8px;border-radius:6px;border:1px solid var(--home-line);background:var(--home-bg,#101010);color:inherit;cursor:pointer; }
-    .roulette-quick-bets button[data-kind="red"] { background:#8c2424;color:#fff; }.roulette-quick-bets button[data-kind="number"] { background:#215736;color:#fff; }
-    html #gamesView #poolTable { background-image:linear-gradient(110deg,#ffffff05,#00000016);box-shadow:0 14px 40px #0005,inset 0 0 20px #0008; }
-    html #gamesView #poolTable .pool-pocket { background:radial-gradient(ellipse at 50% 30%,#161310,#030303 66%);box-shadow:inset 0 3px 7px #000,0 2px 3px #fff2; }
-    html #gamesView #typingPanel .typing-prompt { letter-spacing:.025em;line-height:1.65;text-shadow:none; }
-    html #gamesView #typingPanel .typing-char.current { border-radius:2px;background:color-mix(in srgb,var(--home-accent,#ed8b70),transparent 82%); }
-    @media(max-width:760px) {
-      html #gamesView :is(.pachinko-layout,.crash-layout) { grid-template-columns:minmax(0,1fr) 150px;gap:6px; }
-      html #gamesView :is(.pachinko-controls,.crash-controls) { padding:6px;gap:5px; }
-      html #gamesView :is(.pachinko-controls,.crash-controls)>* { min-width:64px;flex-basis:70px;font-size:10px; }
-      html #gamesView #roulettePanel > .roulette-table { grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:5px;padding:4px; }
-      html #gamesView #rouletteCanvas { width:min(100cqw,calc((100cqh - 128px) * 900 / 420)); }
-      html #gamesView .roulette-wager-panel { display:grid;grid-template-columns:60px 1fr 1fr;gap:5px;padding:6px; }
-      html #gamesView .roulette-wager-panel #rouletteBetSlider { display:none; }html #gamesView .roulette-wager-panel #rouletteSelectedBet { grid-column:1 / -1;grid-row:auto;min-height:18px; }
+    /* Full-window arcade desks. Keep stage geometry independent of controls. */
+    body.games-view-active #dynamicContent { padding:4px; }
+    body.games-view-active #gamesView .tool-body { padding:8px;gap:0; }
+    html body.games-view-active #gamesView .game-panel.active { padding:0;max-width:none;width:100%;margin:0; }
+    html body.games-view-active #gamesView .arcade-desk.active { display:block!important;overflow:hidden!important; }
+    html body #gamesView .arcade-desk :is(.crash-layout,.pachinko-layout,.roulette-layout) {
+      display:grid!important;grid-template-columns:minmax(0,1fr) clamp(230px,21vw,310px)!important;
+      grid-template-rows:minmax(0,1fr);height:100%!important;width:100%;min-height:0;gap:12px;margin:0;overflow:hidden!important;
     }
-    @media(max-width:520px) { html #gamesView :is(.pachinko-layout,.crash-layout) { grid-template-columns:1fr; }html #gamesView :is(.pachinko-side,.crash-side) { display:none; } }
-    html #gamesView .roulette-table,html #gamesView .roulette-wager-panel,html #gamesView .roulette-wager-panel>* { box-sizing:border-box;min-width:0; }
-    html #gamesView #rouletteCanvas { max-width:100%; }
-    .typing-training-links { display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;font-size:11px; }
-    .typing-training-links a { color:var(--home-accent,#ed8b70); }.typing-training-links small { flex-basis:100%;opacity:.6; }
-    html #gamesView #poolPanel.active { display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:hidden; }
-    html #gamesView #poolPanel .pool-playfield { container-type:size;height:100%;min-height:0;margin:0;align-items:center;grid-template-rows:minmax(0,1fr); }
-    html #gamesView #poolPanel #poolTable { width:min(calc(100% - 20px),calc(200cqh - 24px));height:auto!important;min-height:0;max-height:none;margin:0 auto; }
-    html #gamesView #poolPanel .pool-ball-tray { max-height:100%;min-height:0;overflow:auto; }
-    html #gamesView .arcade-lab-frame { min-height:0; }
-    html #gamesView #roulettePanel > .roulette-table { container-name:roulette; }
-    @container roulette (max-height:340px) {
-      html #gamesView .roulette-wager-panel { padding:8px;gap:5px; }
-      html #gamesView .roulette-wager-panel>label,html #gamesView .roulette-wager-panel #rouletteBetSlider { display:none; }
-      html #gamesView .roulette-wager-panel #rouletteBetAmount { height:30px;min-height:30px;font-size:16px; }
-      html #gamesView .roulette-wager-panel #rouletteSelectedBet { min-height:20px;font-size:10px; }
-      html #gamesView .roulette-wager-panel button { padding:5px;font-size:10px; }
+    html body #gamesView .arcade-desk .arcade-rail {
+      display:flex!important;flex-direction:column;min-width:0;min-height:0;height:100%!important;gap:12px;
+      padding:16px;box-sizing:border-box;background:var(--home-panel);border:1px solid var(--home-line);border-radius:12px;overflow:hidden;
+    }
+    .arcade-rail-title,.arcade-stage-header { display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px;font-weight:700; }
+    .arcade-rail-title span,.arcade-stage-header span { font-size:11px;font-weight:400;color:var(--home-accent); }
+    .arcade-feed-title,.crash-feed-head { font-size:11px;font-weight:600;letter-spacing:.03em;padding-top:10px;border-top:1px solid var(--home-line); }
+    html body #gamesView .arcade-rail :is(.crash-controls,.pachinko-controls,.roulette-wager-panel) {
+      position:static;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;grid-row:auto;
+      order:0;gap:8px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;width:100%;max-width:none;flex:0 0 auto;backdrop-filter:none;
+    }
+    html body #gamesView .arcade-rail :is(.game-controls,.roulette-wager-panel)>* { min-width:0;min-height:0;grid-row:auto;grid-column:auto;margin:0;box-sizing:border-box;flex:none; }
+    html body #gamesView .arcade-rail .game-stat { padding:9px 0;font-size:11px;background:none;border:0;border-radius:0;text-align:left; }
+    html body #gamesView .arcade-rail :is(.arcade-field,.roulette-wager-panel>label) { font-size:11px;gap:6px;line-height:1.3; }
+    html body #gamesView .arcade-rail :is(input[type=number],button,select) { box-sizing:border-box;height:42px;min-height:42px;font-size:13px;line-height:1.2;border-radius:7px;width:100%;padding:8px 10px; }
+    html body #gamesView .arcade-rail input[type=number] { text-align:left;font-size:18px;font-weight:600;line-height:1.2; }
+    html body #gamesView .crash-controls .arcade-field { grid-column:1/-1; }
+    html body #gamesView .crash-controls>.game-stat:nth-child(2) { display:none; }
+    html body #gamesView .arcade-rail #crashPlaceBet { color:var(--home-bg);background:var(--home-accent);font-weight:700; }
+    html body #gamesView .arcade-rail :is(.crash-bet-feed,.pachinko-live-feed,#rouletteBets) { flex:1;min-height:36px;height:auto;max-height:none;overflow:auto;padding:8px;background:var(--home-bg);border:1px solid var(--home-line);border-radius:8px; }
+    html body #gamesView .arcade-rail .pool-status { margin:0;width:100%;max-width:none;line-height:1.45;font-size:11px;flex:none; }
+    html body #gamesView .arcade-rail #pachinkoLoadoutSummary { font-size:10px;flex:none; }
+    html body #gamesView .arcade-rail .pachinko-social-toggle { grid-column:1/-1;min-height:30px; }
+    html body #gamesView :is(#crashPanel,#pachinkoPanel) :is(.crash-stage,.pachinko-stage) { margin:0!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto;border:1px solid var(--home-line);border-radius:12px;overflow:hidden;box-sizing:border-box; }
+    html body #gamesView #crashPanel .crash-stage { background:radial-gradient(ellipse at 50% 60%,#753c2818,transparent 70%),var(--home-bg)!important; }
+    html body #gamesView #crashStageMultiplier { left:50%!important;top:25%!important;transform:translate(-50%,-50%)!important;font-size:clamp(40px,7vw,100px);font-weight:750;letter-spacing:-.05em;animation:none!important;text-shadow:none!important; }
+    html body #gamesView .crash-stage::after { display:none; }
+    html body #gamesView #pachinkoPanel .pachinko-stage { display:grid;place-items:center;container-type:size;background:radial-gradient(ellipse at 50% 40%,#70483125,transparent 75%),var(--home-bg); }
+    html body #gamesView #pachinkoPanel canvas { width:min(100cqw,calc(100cqh * 26 / 15))!important;height:auto!important; }
+    html body #gamesView .roulette-stage { display:grid;grid-template-rows:30px minmax(0,1fr) 92px 40px;gap:10px;min-width:0;min-height:0;padding:12px;border:1px solid var(--home-line);border-radius:12px;background:var(--home-bg);box-sizing:border-box; }
+    html body #gamesView .roulette-stage>.roulette-table { display:grid;place-items:center;container-type:size;container-name:wheel;position:relative;width:100%;height:100%;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none;border:0;background:radial-gradient(ellipse,#805f3030,transparent 68%);border-radius:0; }
+    html body #gamesView #rouletteCanvas { display:block;width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:1;max-width:none;max-height:none;border-radius:0;cursor:default; }
+    html body #gamesView .roulette-wager-panel>label,html body #gamesView .roulette-wager-panel #rouletteBetAmount,html body #gamesView .roulette-wager-panel #rouletteSelectedBet,html body #gamesView .roulette-wager-panel .arcade-amount-tools,html body #gamesView .roulette-wager-panel #rouletteBetSlider { grid-column:1/-1;grid-row:auto;display:block; }
+    html body #gamesView .roulette-wager-panel #rouletteSelectedBet { font-size:11px;min-height:28px;line-height:1.4;padding:0;color:var(--home-text); }
+    html body #gamesView .roulette-wager-panel .arcade-amount-tools { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+    html body #gamesView .roulette-number-grid { display:grid;grid-template-columns:36px repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-flow:column;gap:4px;min-height:0; }
+    html body #gamesView .roulette-number-grid button { width:100%;height:100%;min-height:0;padding:0;border:1px solid #695345;border-radius:4px;font:600 12px/1 Arial;color:#fff;background:#282421;cursor:pointer; }
+    html body #gamesView .roulette-number-grid button.red { background:#8d2528; }
+    html body #gamesView .roulette-number-grid button.green { grid-row:1/-1;background:#276846; }
+    html body #gamesView .roulette-number-grid button:hover,html body #gamesView .roulette-number-grid button:focus-visible { outline:2px solid #edc774;outline-offset:-2px;background:#72552d; }
+    html body #gamesView .roulette-number-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 2px #edc774; }
+    html body #gamesView .roulette-quick-bets { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px; }
+    html body #gamesView .roulette-quick-bets button { min-height:0;height:40px;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--home-line);background:var(--home-panel);color:var(--home-text);cursor:pointer; }
+    html body #gamesView .roulette-quick-bets button[data-kind=red] { background:#8d2528;color:white; }
+    html body #gamesView .arcade-amount-tools button { background:var(--home-bg);border:1px solid var(--home-line);color:var(--home-text);cursor:pointer; }
+    html body #gamesView #poolPanel.active { display:grid;grid-template-rows:20px 42px minmax(0,1fr) 40px;gap:8px; }
+    html body #gamesView #poolPanel .pool-playfield { display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;place-items:center;container-type:size;width:100%;max-width:none;height:100%;padding:0;margin:0; }
+    html body #gamesView #poolPanel #poolTable { width:min(calc(100cqw - 28px),calc(200cqh - 28px));height:auto!important;max-width:none;max-height:none;aspect-ratio:2;margin:0!important;box-sizing:border-box;justify-self:center;align-self:center; }
+    html body #gamesView #poolPanel #poolBallTray { display:flex!important;justify-content:center;align-items:center;gap:12px;padding:0 8px;width:100%;height:42px;max-height:42px;border:0;background:none;overflow:hidden; }
+    html body #gamesView #poolBallTray :is(.pool-tray-columns,.pool-tray-column,.pool-tray-stack,.pool-tray-group,.pool-tray-row) { display:flex!important;flex-direction:row;align-items:center;justify-content:center;gap:5px;min-width:0;width:auto;grid-template-columns:none; }
+    html body #gamesView #poolBallTray .pool-tray-columns { gap:20px; }
+    html body #gamesView #poolBallTray .pool-tray-ball { width:24px;height:24px;flex-shrink:0; }
+    html body #gamesView #poolBallTray .pool-eight-target { width:30px;height:30px;margin:0;padding:0; }
+    html body #gamesView #poolPanel .pool-controls { display:flex;justify-content:center;align-items:center;gap:6px;max-width:none;width:100%;margin:0;padding:0; }
+    html body #gamesView #poolPanel .pool-controls>* { flex:0 1 auto;width:auto;height:36px;min-height:36px;font-size:12px; }
+    html body #gamesView #poolBotDifficulty { flex:0 1 170px; }
+    html body #gamesView .arcade-lab-frame { display:block;width:100%;height:100%;min-height:0;border:0; }
+    @media(max-width:760px) {
+      html body #gamesView .arcade-desk :is(.crash-layout,.pachinko-layout,.roulette-layout) { grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto;gap:6px; }
+      html body #gamesView .arcade-desk .arcade-rail { display:grid!important;grid-template-columns:minmax(0,1fr) 110px;grid-template-rows:auto;align-items:center;padding:8px;gap:8px;height:auto!important;max-height:168px; }
+      html body #gamesView .arcade-rail :is(.arcade-rail-title,.arcade-feed-title,.crash-feed-head,#pachinkoLoadoutSummary,.pool-status) { display:none; }
+      html body #gamesView .arcade-rail :is(.crash-controls,.pachinko-controls,.roulette-wager-panel) { grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
+      html body #gamesView .arcade-rail :is(input[type=number],button,select) { height:34px;min-height:34px;font-size:12px; }
+      html body #gamesView .arcade-rail .game-stat { padding:0;font-size:10px; }
+      html body #gamesView .crash-controls .arcade-field { grid-column:1/-1; }
+      html body #gamesView .pachinko-controls .pachinko-social-toggle { display:none; }
+      html body #gamesView .arcade-rail :is(.crash-bet-feed,.pachinko-live-feed,#rouletteBets) { height:100%;min-height:0;padding:5px;font-size:10px;box-sizing:border-box; }
+      html body #gamesView .roulette-wager-panel>label,html body #gamesView .roulette-wager-panel #rouletteBetSlider { display:none; }
+      html body #gamesView .roulette-stage { grid-template-rows:20px minmax(0,1fr) 84px 32px;gap:5px;padding:6px; }
+      html body #gamesView .roulette-quick-bets button { height:32px;font-size:10px; }
+      html body #gamesView .roulette-number-grid { grid-template-columns:24px repeat(12,minmax(0,1fr));gap:2px; }
+      html body #gamesView .roulette-number-grid button { font-size:10px; }
+      html body #gamesView #poolPanel.active { grid-template-rows:20px 30px minmax(0,1fr) 34px;gap:4px; }
+      html body #gamesView #poolPanel #poolBallTray { height:30px;max-height:30px;gap:4px;padding:0; }
+      html body #gamesView #poolBallTray .pool-tray-ball { width:16px;height:16px; }
+      html body #gamesView #poolBallTray :is(.pool-tray-column,.pool-tray-stack) { gap:2px; }
+      html body #gamesView #poolBallTray .pool-tray-columns { gap:8px; }
+      html body #gamesView #poolPanel .pool-controls { gap:3px; }
+      html body #gamesView #poolPanel .pool-controls>* { height:32px;min-height:32px;font-size:10px;padding:3px 5px; }
+    }
+    @media(max-height:650px) and (min-width:761px) {
+      html body #gamesView .arcade-desk .arcade-rail { padding:10px;gap:7px; }
+      html body #gamesView .arcade-rail :is(input[type=number],button,select) { height:34px;min-height:34px; }
+      html body #gamesView .arcade-rail .game-stat { padding:3px 0; }
+      html body #gamesView .arcade-rail #rouletteBetSlider { display:none; }
+      html body #gamesView .roulette-stage { grid-template-rows:24px minmax(0,1fr) 78px 32px;gap:6px;padding:8px; }
+      html body #gamesView .roulette-quick-bets button { height:32px; }
     }
   </style>
 </head>
@@ -19792,12 +19834,15 @@
                   </div>
                 </div>
               </div>
-              <div id="pachinkoPanel" class="game-panel">
+              <div id="pachinkoPanel" class="game-panel arcade-desk">
                 <div class="pachinko-layout">
                   <div class="game-canvas-wrap pachinko-stage">
                     <canvas id="omertaPachinkoCanvas" width="520" height="300" aria-label="Pachinko board"></canvas>
                   </div>
-                  <div class="pachinko-side">
+                  <div class="pachinko-side arcade-rail">
+                    <div class="arcade-rail-title">Pachinko <span>Live table</span></div>
+                    <div class="arcade-control-mount" data-controls="pachinko-controls"></div>
+                    <div class="arcade-feed-title">Live drops</div>
                     <div class="pachinko-live-feed" id="pachinkoLiveFeed"><div class="item-meta">Loading shared drops...</div></div>
                     <div id="pachinkoLoadoutSummary"></div>
                   </div>
@@ -19817,34 +19862,36 @@
                   <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
                 </div>
               </div>
-              <div id="roulettePanel" class="game-panel">
-                <div class="game-controls">
-                  <div class="game-stat">⏱ <span id="rouletteTimer">--</span></div>
-                  <div class="game-stat">Last: <span id="rouletteLast">--</span></div>
-                  <div class="game-stat">🪙 <span id="rouletteBalance">0</span></div>
-                </div>
-                <div class="roulette-table">
-                  <canvas id="rouletteCanvas" width="900" height="420" aria-label="Roulette wheel and betting table"></canvas>
-                  <div class="roulette-wager-panel" aria-label="Roulette wager amount">
-                    <label class="game-stat" for="rouletteBetSlider">🪙</label>
-                    <input type="range" id="rouletteBetSlider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
-                    <input type="number" id="rouletteBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
-                    <div class="game-stat" id="rouletteSelectedBet">Choose a number or bet zone</div>
-                    <div class="arcade-amount-tools" aria-label="Adjust wager"><button type="button" data-amount-factor=".5">½</button><button type="button" data-amount-factor="2">2×</button></div>
-                    <div class="roulette-quick-bets" aria-label="Place a bet"><button type="button" data-kind="red">Red · 2×</button><button type="button" data-kind="black">Black · 2×</button><button type="button" data-kind="number">0 · 36×</button></div>
+              <div id="roulettePanel" class="game-panel arcade-desk">
+                <div class="roulette-layout">
+                  <div class="roulette-stage">
+                    <div class="arcade-stage-header"><strong>Roulette</strong><span>Next spin <b id="rouletteTimer">--</b> · Last <b id="rouletteLast">--</b></span></div>
+                    <div class="roulette-table"><canvas id="rouletteCanvas" width="420" height="420" aria-label="Live roulette wheel"></canvas></div>
+                    <div class="roulette-number-grid" id="rouletteNumberGrid" role="group" aria-label="Straight bets, 36 times payout"></div>
+                    <div class="roulette-quick-bets" aria-label="Outside bets"><button type="button" data-kind="red">Red · 2×</button><button type="button" data-kind="black">Black · 2×</button><button type="button" data-kind="even">Even · 2×</button><button type="button" data-kind="odd">Odd · 2×</button></div>
                   </div>
+                  <aside class="arcade-rail roulette-side" aria-label="Roulette controls and live bets">
+                    <div class="arcade-rail-title">Your wager <span>Coins <b id="rouletteBalance">0</b></span></div>
+                    <div class="roulette-wager-panel" aria-label="Roulette wager amount">
+                      <label for="rouletteBetAmount">Amount per bet</label>
+                      <input type="number" id="rouletteBetAmount" class="setting-input" aria-label="Amount per bet" min="0.1" max="5000" step="0.1" value="25">
+                      <div class="arcade-amount-tools" aria-label="Adjust wager"><button type="button" data-amount-factor=".5">½</button><button type="button" data-amount-factor="2">2×</button></div>
+                      <input type="range" id="rouletteBetSlider" aria-label="Wager amount slider" class="volume-slider" min="0.1" max="5000" step="0.1" value="25">
+                      <div id="rouletteSelectedBet" role="status">Choose a number or outside bet</div>
+                    </div>
+                    <div class="arcade-feed-title">Live bets</div>
+                    <div class="roulette-bet-terminal" id="rouletteBets"></div>
+                    <div class="pool-status" id="rouletteStatus">Next window soon.</div>
+                  </aside>
                 </div>
-                <div class="pool-status" id="rouletteStatus">Next window soon.</div>
-                <div class="roulette-bet-terminal" id="rouletteBets"></div>
-                <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
               <div id="chessPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="chess" title="Omerta Chess"></iframe></div>
               <div id="feedPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="feed" title="Omerta Feed"></iframe></div>
               <div id="placePanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="place" title="Omerta Place"></iframe></div>
               <div id="poolPanel" class="game-panel">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
+                <div class="pool-ball-tray" id="poolBallTray"></div>
                 <div class="pool-playfield">
-                  <div class="pool-ball-tray" id="poolBallTray"></div>
                   <div id="poolTable" class="pool-table">
                     <div class="pool-logo">&#9889;</div>
                   </div>
@@ -19862,7 +19909,7 @@
                   <button type="button" class="omerta-btn" id="poolQuitMatch">Quit</button>
                 </div>
               </div>
-              <div id="crashPanel" class="game-panel">
+              <div id="crashPanel" class="game-panel arcade-desk">
                 <div class="crash-layout">
                   <div class="crash-stage">
                     <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
@@ -19872,7 +19919,9 @@
                     <div class="crash-line" id="crashLine"></div>
                     <div class="crash-rocket" id="crashRocket">&#129408;</div>
                   </div>
-                  <aside class="crash-side" aria-label="Crash live bets">
+                  <aside class="crash-side arcade-rail" aria-label="Crash controls and live bets">
+                    <div class="arcade-rail-title">Crash <span>Live round</span></div>
+                    <div class="arcade-control-mount" data-controls="crash-controls"></div>
                     <div class="crash-feed-head"><span>Live bets</span><span id="crashPlayerCount">0 players</span></div>
                     <div class="roulette-bet-terminal crash-bet-feed" id="crashBets"><div class="roulette-terminal-empty">No bets this round.</div></div>
                     <div class="pool-status" id="crashStatus">Next round soon.</div>
@@ -36522,7 +36571,7 @@
     const PACHINKO_RISK_LABELS = { low: 'Low', medium: 'Medium', high: 'High', extreme: 'Extreme' };
     const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
     const ROULETTE_WHEEL_ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
-    const ROULETTE_LOGICAL_WIDTH = 900;
+    const ROULETTE_LOGICAL_WIDTH = 420;
     const ROULETTE_LOGICAL_HEIGHT = 420;
 
     let selectedPachinkoBall = getEquippedBallId();
@@ -36562,7 +36611,6 @@
     let rouletteAngle = 0;
     let rouletteSpinUntil = 0;
     let rouletteSpinFrom = 0;
-    let rouletteHitRegions = [];
     let rouletteSelectedBets = [];
     let crashState = null;
     let crashAnim = null;
@@ -39471,13 +39519,6 @@
       return String(kind || '').toUpperCase();
     }
 
-    function addRouletteHit(kind, value, x, y, w, h) {
-      rouletteHitRegions.push({ kind, value, x, y, w, h });
-    }
-
-    function isRouletteSelected(kind, value) {
-      return rouletteSelectedBets.some(bet => bet.kind === kind && bet.value === value);
-    }
 
     function prepareRouletteCanvas(canvas) {
       const rect = canvas.getBoundingClientRect();
@@ -39524,41 +39565,15 @@
         table.style.setProperty('--table-felt', felt);
         table.style.setProperty('--roulette-felt', felt);
       }
-      rouletteHitRegions = [];
       const ctx = canvas.getContext('2d');
       const metrics = prepareRouletteCanvas(canvas);
       const w = ROULETTE_LOGICAL_WIDTH;
       const h = ROULETTE_LOGICAL_HEIGHT;
       ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = felt;
-      ctx.fillRect(0, 0, w, h);
-      const feltId = getEquippedFeltId();
-      const feltWear = itemWearClass(feltId) === 'wear' ? itemWearFloat(feltId) : 0;
-      if (feltWear > 0.15) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.18, feltWear * 0.18);
-        ctx.strokeStyle = '#F4EFEA';
-        ctx.lineWidth = 1;
-        for (let y = 34; y < h; y += 47) {
-          ctx.beginPath();
-          ctx.moveTo(18, y);
-          ctx.lineTo(w - 22, y + 17);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      ctx.save();
-      ctx.strokeStyle = 'rgba(218,176,92,0.42)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(12, 12, w - 24, h - 24);
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(22, 22, w - 44, h - 44);
-      ctx.restore();
 
-      const cx = 205;
-      const cy = 206;
+      const cx = 210;
+      const cy = 210;
       const radius = 166;
       const count = 37;
       const spin = rouletteSpinFrame(Date.now());
@@ -39634,73 +39649,15 @@
       };
       drawPachinkoBall(ctx, ball, item, 1);
       ctx.restore();
-
-      const gridX = 472;
-      const gridY = 30;
-      const cellW = 50;
-      const cellH = 31;
-      const slotGap = 6;
-      const slotW = cellW - slotGap;
-      const slotH = cellH - slotGap;
-      ctx.save();
-      ctx.font = 'bold 13px Arial';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(216,179,106,0.28)';
-      ctx.fillRect(gridX - slotGap, gridY - slotGap, cellW * 3 + slotGap, cellH * 12 + slotGap);
-      for (let row = 0; row < 12; row++) {
-        for (let col = 0; col < 3; col++) {
-        const n = row * 3 + col + 1;
-        const x = gridX + col * cellW;
-        const y = gridY + row * cellH;
-        const color = rouletteNumberColor(n);
-        const selected = isRouletteSelected('number', n);
-        ctx.fillStyle = color === 'red' ? '#8F1111' : '#1C1917';
-        ctx.fillRect(x, y, slotW, slotH);
-        ctx.strokeStyle = selected ? '#FFD76B' : 'rgba(216,179,106,0.75)';
-        ctx.lineWidth = selected ? 3 : 1.5;
-        ctx.strokeRect(x, y, slotW, slotH);
-        ctx.fillStyle = '#F4EFEA';
-        ctx.fillText(String(n), x + slotW / 2, y + slotH / 2);
-        addRouletteHit('number', n, x, y, slotW, slotH);
-        }
-      }
-      ctx.fillStyle = '#0A8E45';
-      const zeroX = gridX - 64;
-      const zeroH = cellH * 12 - slotGap;
-      ctx.fillRect(zeroX, gridY, 50, zeroH);
-      ctx.strokeStyle = isRouletteSelected('number', 0) ? '#FFD76B' : 'rgba(216,179,106,0.75)';
-      ctx.lineWidth = isRouletteSelected('number', 0) ? 3 : 1.5;
-      ctx.strokeRect(zeroX, gridY, 50, zeroH);
-      ctx.fillStyle = '#F4EFEA';
-      ctx.font = 'bold 22px Arial';
-      ctx.fillText('0', zeroX + 25, gridY + zeroH / 2);
-      addRouletteHit('number', 0, zeroX, gridY, 50, zeroH);
-
-      const sideX = gridX + cellW * 3 + 28;
-      const sideW = 220;
-      [['red', 'RED', '#8F1111'], ['black', 'BLACK', '#1C1917'], ['even', 'EVEN', '#332313'], ['odd', 'ODD', '#332313']].forEach(([kind, label, color], idx) => {
-        const x = sideX;
-        const y = gridY + idx * 58;
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, sideW, 48);
-        ctx.strokeStyle = isRouletteSelected(kind, undefined) ? '#FFD76B' : 'rgba(216,179,106,0.75)';
-        ctx.lineWidth = isRouletteSelected(kind, undefined) ? 3 : 1.5;
-        ctx.strokeRect(x, y, sideW, 48);
-        ctx.fillStyle = '#F4EFEA';
-        ctx.font = 'bold 13px Arial';
-        ctx.fillText(label, x + sideW / 2, y + 24);
-        addRouletteHit(kind, undefined, x, y, sideW, 48);
-      });
-      ctx.restore();
-
-      ctx.fillStyle = '#f4efea';
-      ctx.font = 'bold 18px Questrial, Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(rouletteState.result ? `${rouletteState.result.number} ${rouletteState.result.color}` : 'LIVE', cx, h - 18);
+      ctx.fillStyle = '#dfc99e';ctx.font = '600 12px Arial';ctx.textAlign='center';
+      ctx.fillText(rouletteSpinUntil > Date.now() ? 'IN MOTION' : rouletteState.result ? `${rouletteState.result.number} · ${String(rouletteState.result.color || '').toUpperCase()}` : 'AWAITING ROUND', cx, cy + 92);
     }
 
     function updateRouletteUI() {
+      document.querySelectorAll('#rouletteNumberGrid [data-number]').forEach(button => {
+        const selected = String(rouletteSelectedBets.some(bet => bet.kind === 'number' && bet.value === Number(button.dataset.number)));
+        if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed', selected);
+      });
       const remaining = Math.max(0, Math.ceil(((rouletteState.nextSpinAt || Date.now()) - Date.now()) / 1000));
       const timer = document.getElementById('rouletteTimer');
       if (timer) timer.textContent = `${remaining}s`;
@@ -39750,6 +39707,7 @@
       const currentSpinTotal = rouletteSelectedBets.reduce((sum, bet) => sum + (Number(bet.amount) || 0), 0);
       if (currentSpinTotal + amount > GAME_MAX_BET) return showToast(`Roulette spin total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       const cleanValue = kind === 'number' ? Math.max(0, Math.min(36, parseInt(value, 10))) : undefined;
+      if (!pachinkoSocketReady) return showToast('Roulette is connecting. Try again in a moment.', 'warning');
       rouletteSelectedBets.push({ kind, value: cleanValue, amount });
       const selected = document.getElementById('rouletteSelectedBet');
       if (selected) selected.textContent = `${rouletteBetLabel(kind, cleanValue)} | ${amount} coins`;
@@ -39757,7 +39715,6 @@
         const total = rouletteSelectedBets.reduce((sum, bet) => sum + (Number(bet.amount) || 0), 0);
         selected.textContent = `${rouletteSelectedBets.length} bet${rouletteSelectedBets.length === 1 ? '' : 's'} selected - ${total} coins`;
       }
-      if (!pachinkoSocketReady) return showToast('Roulette is connecting. Try again in a moment.', 'warning');
       sendPachinkoSocket({
         type: 'roulette_bet',
         kind,
@@ -39768,37 +39725,6 @@
       });
     }
 
-    function rouletteCanvasPoint(event) {
-      const canvas = document.getElementById('rouletteCanvas');
-      if (!canvas) return null;
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: (event.clientX - rect.left) * (ROULETTE_LOGICAL_WIDTH / rect.width),
-        y: (event.clientY - rect.top) * (ROULETTE_LOGICAL_HEIGHT / rect.height),
-        canvas
-      };
-    }
-
-    function rouletteRegionAt(point) {
-      if (!point) return null;
-      return rouletteHitRegions.find(region => point.x >= region.x && point.x <= region.x + region.w && point.y >= region.y && point.y <= region.y + region.h) || null;
-    }
-
-    function handleRouletteCanvasClick(event) {
-      const region = rouletteRegionAt(rouletteCanvasPoint(event));
-      if (!region) return;
-      placeRouletteBet(region.kind, region.value);
-    }
-
-    function handleRouletteCanvasMove(event) {
-      const point = rouletteCanvasPoint(event);
-      if (!point?.canvas) return;
-      if (hasNegativeArcadeBalance()) {
-        point.canvas.style.cursor = 'not-allowed';
-        return;
-      }
-      point.canvas.style.cursor = rouletteRegionAt(point) ? 'pointer' : 'default';
-    }
 
     function poolFeltItemById(id) {
       const item = getCatalogItem(id);
@@ -42205,10 +42131,18 @@
         });
       });
       document.getElementById('dailyBoardContent')?.addEventListener('click', handleDailyBoardAction);
+      // Controls and live activity share one stable rail in each table game.
+      document.querySelectorAll('.arcade-control-mount').forEach(mount => {
+        const controls = mount.closest('.game-panel')?.querySelector('.' + mount.dataset.controls);
+        if (controls) mount.replaceWith(controls);
+      });
+      const rouletteGrid = document.getElementById('rouletteNumberGrid');
+      if (rouletteGrid) {
+        rouletteGrid.innerHTML = Array.from({length:37}, (_,n) => `<button type="button" class="roulette-number ${rouletteNumberColor(n)}" data-number="${n}" aria-label="Bet on ${n}, pays 36 times">${n}</button>`).join('');
+        rouletteGrid.addEventListener('click', e => { const button=e.target.closest('[data-number]');if(button)placeRouletteBet('number', Number(button.dataset.number)); });
+      }
       document.getElementById('pachinkoDropOne')?.addEventListener('click', dropSinglePachinkoBall);
       document.getElementById('pachinkoAutoDrop')?.addEventListener('click', startPachinkoAutoDrop);
-      document.getElementById('rouletteCanvas')?.addEventListener('click', handleRouletteCanvasClick);
-      document.getElementById('rouletteCanvas')?.addEventListener('mousemove', handleRouletteCanvasMove);
       document.querySelectorAll('#roulettePanel [data-amount-factor]').forEach(button => button.addEventListener('click', () => adjustArcadeAmount('roulette', Number(button.dataset.amountFactor))));
       document.getElementById('typingConnectMonkeytype')?.addEventListener('click', () => { document.getElementById('settingsToggle')?.click(); document.getElementById('apiConnectionsList')?.scrollIntoView({block:'center'}); });
       document.querySelectorAll('.roulette-quick-bets [data-kind]').forEach(button => button.addEventListener('click', () => placeRouletteBet(button.dataset.kind, button.dataset.kind === 'number' ? 0 : null)));
