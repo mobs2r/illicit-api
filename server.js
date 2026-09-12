@@ -17752,24 +17752,27 @@ async function awardWelcomeZap(steamId, receipt) {
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
     if (!player.rows.length) throw new Error('Account not found');
     const reference = `zap:${receipt}`;
-    const previous = await client.query('SELECT id FROM transactions WHERE steam_id = $1 AND reason = $2 AND reference_id = $3', [steamId, 'welcome_zap', reference]);
+    const previous = await client.query('SELECT amount FROM transactions WHERE steam_id = $1 AND reason = $2 AND reference_id = $3', [steamId, 'welcome_zap', reference]);
     if (previous.rows.length) {
       await client.query('COMMIT');
-      return { new_balance: Number(player.rows[0].balance), amount: 1, replayed: true };
+      const amount = Number(previous.rows[0].amount);
+      return { new_balance: Number(player.rows[0].balance), amount, bonus: amount === 5, replayed: true };
     }
+    // Only the server rolls. A committed receipt keeps its original award on retry.
+    const amount = crypto.randomInt(0, 100) < 30 ? 5 : 1;
     const click = await client.query(`INSERT INTO clicker_stats (steam_id, clicks, total_earned, last_claim_at)
-      VALUES ($1, 1, 1, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
-      clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + 1,
+      VALUES ($1, 1, $2, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
+      clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + EXCLUDED.total_earned,
       last_claim_at = clock_timestamp(), updated_at = clock_timestamp()
       WHERE clicker_stats.last_claim_at IS NULL OR clicker_stats.last_claim_at < clock_timestamp() - INTERVAL '100 milliseconds'
-      RETURNING clicks`, [steamId]);
+      RETURNING clicks`, [steamId, amount]);
     if (!click.rows.length) throw Object.assign(new Error('Give the zap a moment, then try again.'), { status: 429 });
-    const balance = await client.query('UPDATE players SET balance = balance + 1 WHERE steam_id = $1 RETURNING balance', [steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id, balance_after) VALUES ($1, 1, $2, $3, $4)', [steamId, 'welcome_zap', reference, balance.rows[0].balance]);
+    const balance = await client.query('UPDATE players SET balance = balance + $2 WHERE steam_id = $1 RETURNING balance', [steamId, amount]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id, balance_after) VALUES ($1, $2, $3, $4, $5)', [steamId, amount, 'welcome_zap', reference, balance.rows[0].balance]);
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(steamId);
-    return { new_balance: Number(balance.rows[0].balance), amount: 1 };
+    return { new_balance: Number(balance.rows[0].balance), amount, bonus: amount === 5 };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }
