@@ -8415,16 +8415,14 @@
 
     .pool-rack-anim {
       position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 190px;
-      height: 154px;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       z-index: 6;
       pointer-events: none;
-      opacity: 0;
-      transform: translate(86%, -50%) scale(0.94);
-      animation: poolRackSlide 1.18s cubic-bezier(.16, .84, .24, 1) forwards;
-      filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .42));
+      transform-origin: 70% 50%;
+      animation: poolRackLift 1200ms ease-in-out both;
+      filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .35));
     }
 
     .pool-rack-frame {
@@ -8433,34 +8431,10 @@
       overflow: visible;
     }
 
-    .pool-rack-ball {
-      position: absolute;
-      width: 24px;
-      height: 24px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, .4);
-    }
-
-    @keyframes poolRackSlide {
-      0% {
-        transform: translate(86%, -50%) scale(0.94);
-        opacity: 0;
-      }
-
-      18% {
-        opacity: 1;
-      }
-
-      72% {
-        transform: translate(-50%, -50%) scale(1);
-        opacity: 1;
-      }
-
-      100% {
-        transform: translate(-50%, -50%) scale(1.02);
-        opacity: 0;
-      }
+    @keyframes poolRackLift {
+      0% { opacity: 0; transform: translateY(-2%) scale(1.035); }
+      20%, 54% { opacity: 1; transform: none; }
+      100% { opacity: 0; transform: translateY(-7%) scale(1.08); }
     }
 
     .pool-status {
@@ -19393,7 +19367,23 @@
     .navigation-home .home-keyboard-render .omerta-home-keys i { width:25px;height:23px;font-size:10px; }
     @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px;margin-bottom:14px; }.navigation-home .home-typing-target .home-typing-ball { width:11px;height:11px; }.navigation-home .home-keyboard-render .omerta-home-keys i { height:15px;width:18px;font-size:8px; }.navigation-worlds { font-size:10px; } }
     .home-trail-render { position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none; }
-    #poolTable .pool-pocket { box-sizing:border-box;width:6.2%;height:auto;aspect-ratio:1;border:clamp(2px,.45vw,6px) solid #231a13;background:radial-gradient(ellipse at 50% 23%,#32261c 0, #0a0806 32%,#000 68%);box-shadow:inset 0 7px 9px #000,0 0 0 2px #90714477,0 3px 5px #0009; }
+    /* Pool uses one aspect ratio and one ball diameter at every viewport size. */
+    @media(min-width:701px) {
+      #gamesView #poolPanel.active { grid-template-rows:auto minmax(0,1fr) auto;gap:8px; }
+      #gamesView #poolPanel .pool-playfield { container-type:size;height:100%;min-height:0;margin:0;align-items:center;grid-template-rows:minmax(0,1fr); }
+      #gamesView #poolPanel #poolTable { width:min(calc(100% - 20px),calc(200cqh - 24px));max-height:none;margin:0 auto; }
+      #gamesView #poolPanel .pool-ball-tray { max-height:100%;min-height:0;overflow:auto; }
+      #gamesView #poolPanel .pool-controls { margin:0 auto; }
+    }
+    #poolTable { aspect-ratio:2 / 1;height:auto;--pool-ball-size:3.2%; }
+    #poolTable .pool-ball, #poolTable #poolGhostBall { width:var(--pool-ball-size);height:calc(var(--pool-ball-size) * 2);min-width:0;max-width:none;aspect-ratio:1;box-sizing:border-box; }
+    #poolTable .pool-ball { box-shadow:0 2px 3px #0008; }
+    #poolTable .pool-ball img { width:109.090909%;height:109.090909%;max-width:none;flex-shrink:0;clip-path:circle(45.833333%); }
+    #poolTable .pool-ball::after { content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset -2px -3px 4px #0004,inset 1px 1px 2px #fff4; }
+    #poolTable::before { inset:8.6% 3.8%;border-radius:1.5% / 3%;border-color:#c7b68b55; }
+    #poolTable::after { inset:6.5% 3.25%;border-radius:1.8% / 3.6%;background:radial-gradient(ellipse at 35% 28%,#ffffff0a,transparent 65%),linear-gradient(165deg,#ffffff04,#00000013),var(--table-felt);box-shadow:inset 0 0 12px #0009,0 0 0 3px #332313,0 0 0 4px #b99a6055; }
+    #poolTable .pool-pocket { box-sizing:border-box;width:5.7%;height:auto;aspect-ratio:1;border:clamp(2px,.35vw,4px) solid #211a13;background:radial-gradient(ellipse at 50% 14%,#362b20 0,#100c09 25%,#020202 55%,#000 80%);box-shadow:inset 0 5px 7px #000,0 0 0 1px #90714477,0 2px 3px #0009; }
+    @media(prefers-reduced-motion:reduce) { #poolTable .pool-rack-anim { animation:none;display:none; } }
     .navigation-home { max-width:1180px; }
     #navigationGreeting:has(.navigation-avatar-edit) { display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 18px;align-items:center; }
     #navigationGreeting:has(.navigation-avatar-edit) h1 { grid-column:2;grid-row:1;font-size:clamp(20px,3vw,36px); }
@@ -36532,6 +36522,7 @@
     let poolSessionActive = false;
     let poolRackAnimating = false;
     let poolRackAnimTimer = null;
+    let poolRackStartedAt = 0;
     let poolMatchMode = 'solo';
     let poolOpponentFeltId = DEFAULT_LOADOUT.felt;
     let poolOpponentBallId = DEFAULT_LOADOUT.ball;
@@ -39912,6 +39903,12 @@
     }
 
     function clearPoolTable(label = 'Choose a Pool mode to start.') {
+      clearTimeout(poolRackAnimTimer);
+      poolRackAnimTimer = null;
+      poolRackAnimating = false;
+      if (poolAnim !== null) cancelAnimationFrame(poolAnim);
+      poolAnim = null;
+      cancelPoolAim('');
       stopPoolShotClock();
       poolSessionActive = false;
       poolBallsState = [];
@@ -39960,56 +39957,63 @@
       animatePoolRack(`${cfg.label} bot. Win: 🪙 ${cfg.reward}.`);
     }
 
+    function poolRackFramePath(mode = poolMode) {
+      const slots = poolRackSlots(mode);
+      const apex = slots[0].x, back = slots[slots.length - 1].x;
+      const d = POOL_BALL_COLLISION_DIAMETER;
+      // Offset the hull of the ball centers by a radius, plus frame clearance.
+      const r = d / 2 + 0.32;
+      if (mode === 9) {
+        const mid = (apex + back) / 2, halfHeight = d + 2 * r / Math.sqrt(3);
+        return `M${apex - 2*r} 25 L${mid} ${25-halfHeight} L${back+2*r} 25 L${mid} ${25+halfHeight} Z`;
+      }
+      const halfHeight = 2*d + Math.sqrt(3)*r;
+      return `M${apex - 2*r} 25 L${back+r} ${25-halfHeight} L${back+r} ${25+halfHeight} Z`;
+    }
+
     function renderPoolRackAnimation(table) {
       const rack = document.createElement('div');
       rack.className = 'pool-rack-anim';
       rack.dataset.poolRackMode = String(poolMode);
-      const framePath = poolMode === 9
-        ? 'M95 9 181 77 95 145 9 77Z'
-        : 'M12 77 178 9 178 145Z';
-      const innerPath = poolMode === 9
-        ? 'M95 22 165 77 95 132 25 77Z'
-        : 'M27 77 166 24 166 130Z';
+      rack.style.animationDelay = `-${Math.max(0, performance.now() - poolRackStartedAt)}ms`;
+      const framePath = poolRackFramePath();
       rack.innerHTML = `
-        <svg class="pool-rack-frame" viewBox="0 0 190 154" aria-hidden="true">
-          <path d="${framePath}" fill="rgba(70,35,10,.12)" stroke="#C08A45" stroke-width="8" stroke-linejoin="round"/>
-          <path d="${innerPath}" fill="none" stroke="rgba(255,230,180,.5)" stroke-width="2" stroke-linejoin="round"/>
+        <svg class="pool-rack-frame" width="100%" height="100%" viewBox="0 0 100 50" aria-hidden="true">
+          <path d="${framePath}" fill="none" stroke="#382515" stroke-width=".72" stroke-linejoin="round"/>
+          <path d="${framePath}" fill="none" stroke="#ba9057" stroke-width=".46" stroke-linejoin="round"/>
+          <path d="${framePath}" fill="none" stroke="#edc58b" stroke-opacity=".65" stroke-width=".1" stroke-linejoin="round"/>
         </svg>`;
-      poolRackRows(poolMode).forEach((row, rowIndex) => {
-        const x = poolMode === 9 ? 38 + rowIndex * 27 : 36 + rowIndex * 28;
-        row.forEach((num, col) => {
-          const ball = document.createElement('img');
-          ball.className = 'pool-rack-ball';
-          ball.alt = '';
-          ball.src = `data:image/svg+xml,${encodeURIComponent(ballSvg(poolBallItem(String(num)), 32))}`;
-          ball.style.left = `${x}px`;
-          ball.style.top = `${77 + (col - (row.length - 1) / 2) * 24}px`;
-          rack.appendChild(ball);
-        });
-      });
       table.appendChild(rack);
     }
 
     function animatePoolRack(label = 'Rack moving into place.') {
       clearTimeout(poolRackAnimTimer);
+      if (poolAnim !== null) cancelAnimationFrame(poolAnim);
+      poolAnim = null;
+      cancelPoolAim('');
+      stopPoolShotClock();
       stopPachinkoAutoDrop?.(false);
       poolRackAnimating = true;
+      poolRackStartedAt = performance.now();
       rackPoolBalls();
       poolBallsState.forEach(ball => { ball.vx = 0; ball.vy = 0; });
       renderPoolTable();
       setPoolStatus(label);
       poolRackAnimTimer = setTimeout(() => {
+        poolRackAnimTimer = null;
         poolRackAnimating = false;
         renderPoolTable();
         setPoolStatus(poolBotEnabled ? 'Rack set. Player breaks against bot.' : 'Rack set. Pull back from the cue ball to break.');
         startPoolShotClock();
-      }, 1300);
+      }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200);
     }
 
     const POOL_TABLE_ASPECT = 2;
-    const POOL_BALL_COLLISION_DIAMETER = 4.0;
-    const POOL_RACK_ROW_DX = POOL_BALL_COLLISION_DIAMETER * 0.9;
-    const POOL_RACK_COL_DY = POOL_BALL_COLLISION_DIAMETER * POOL_TABLE_ASPECT * 1.04;
+    // All distances use table-width units; vertical percentages account for 2:1.
+    // The same diameter drives artwork, collisions and tangent rack packing.
+    const POOL_BALL_COLLISION_DIAMETER = 3.2;
+    const POOL_RACK_ROW_DX = POOL_BALL_COLLISION_DIAMETER * Math.sqrt(3) / 2;
+    const POOL_RACK_COL_DY = POOL_BALL_COLLISION_DIAMETER * POOL_TABLE_ASPECT;
     const POOL_AIM_MAX_PULL = 38;
     const POOL_BOUNDS = { minX: 5.4, maxX: 94.6, minY: 11.8, maxY: 88.2 };
     const POOL_POCKETS = [[4.1,9.4],[50,8.1],[95.9,9.4],[4.1,90.6],[50,91.9],[95.9,90.6]];
@@ -40125,6 +40129,7 @@
       if (!table) return;
       syncPoolFeltToTurn(false);
       renderPoolBallTray();
+      table.style.setProperty('--pool-ball-size', `${POOL_BALL_COLLISION_DIAMETER}%`);
       table.innerHTML = `<div class="pool-logo">\u26A1</div><canvas class="pool-trail-canvas" id="poolTrailCanvas"></canvas><div class="pool-aim-line" id="poolAimLine"></div><div class="pool-target-line" id="poolTargetLine"></div><div class="pool-guide-dot" id="poolGhostBall"></div><div class="pool-guide-dot pool-impact-dot" id="poolImpactDot"></div><div class="pool-illegal-marker" id="poolIllegalMarker">X</div><div class="pool-cue-stick" id="poolCueStick"></div>`;
       table.addEventListener('pointerdown', startPoolAim);
       table.addEventListener('contextmenu', cancelPoolAimContext);
@@ -40153,7 +40158,6 @@
       }
       if (poolRackAnimating) renderPoolRackAnimation(table);
       poolBallsState.forEach(ball => {
-        if (poolRackAnimating && ball.id !== 'cue') return;
         const el = document.createElement('div');
         el.className = `pool-ball ${ball.id === 'cue' ? 'pool-cue-ball' : ''}${ball.id === 'cue' && poolCuePlacementInvalid ? ' invalid-placement' : ''}`;
         el.dataset.poolBall = ball.id;
@@ -40174,7 +40178,8 @@
 
     function updatePoolTablePositions() {
       const table = document.getElementById('poolTable');
-      if (!table || !poolBallsState.length || poolRackAnimating) {
+      if (poolRackAnimating) return;
+      if (!table || !poolBallsState.length) {
         renderPoolTable();
         return;
       }
@@ -40241,7 +40246,7 @@
 
     function breakPoolRack() {
       if (!requireSignedIn('Pool')) return;
-      animatePoolRack(`${poolRackName()} sliding balls into place.`);
+      animatePoolRack(`${poolRackName()} · Setting the rack.`);
     }
 
     function decayPoolTrail(ball, amount = 0.08) {
@@ -40684,7 +40689,7 @@
     }
 
     function poolBotShot() {
-      if (!poolBotEnabled || poolMoving()) return;
+      if (!poolBotEnabled || !poolSessionActive || poolMatchOver || poolRackAnimating || poolTurn !== 'bot' || poolMoving()) return;
       stopPoolShotClock();
       poolScratchPlacement = false;
       poolCuePlacementInvalid = false;
