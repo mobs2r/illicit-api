@@ -548,3 +548,335 @@ body.world-place {
   right: auto;
   max-width: calc(100% - 72px);
 }
+/* The iframe is the game viewport: reserve controls first, then fit the board. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+body:not(.world-place) #game {
+  height: 100dvh;
+  max-width: 1600px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px;
+  min-height: 0;
+}
+header {
+  flex: 0 0 auto;
+  margin: 0;
+  gap: 8px;
+}
+h1 {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+body[data-game="feed"] .arena {
+  flex: 1;
+  min-height: 0;
+  box-shadow: inset 0 0 80px #0004;
+}
+body[data-game="feed"] .arena canvas {
+  height: 100%;
+  min-height: 0;
+}
+.feed-help {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+.arena-hud {
+  padding: 8px 12px;
+  border: 1px solid #ffffff18;
+  border-radius: 10px;
+  background: #0c1212a8;
+  backdrop-filter: blur(10px);
+}
+.chess-layout {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 280px);
+  align-items: stretch;
+  gap: 24px;
+}
+.chess-stage {
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  container-type: size;
+}
+.chess-stage .chess-board {
+  flex: none;
+  width: min(100cqw, calc(100cqh - 94px));
+  height: auto;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 10px 35px #0005;
+}
+.chess-person {
+  width: min(100cqw, calc(100cqh - 94px));
+  flex: 0 0 47px;
+  min-height: 0;
+  font-size: 13px;
+}
+.chess-clock {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.chess-layout > .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px;
+  border-color: color-mix(in srgb, var(--line), transparent 30%);
+}
+.chess-layout > .panel > p {
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 6px 0 16px;
+}
+.chess-layout #moves {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin: 0 0 12px;
+}
+.square {
+  background: #cbbeb0;
+}
+.square.dark {
+  background: #765447;
+}
+.square.last {
+  background: #b28d57;
+}
+.square.dark.last {
+  background: #937144;
+}
+.square.selected {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+.square.in-check {
+  background: #c15a54;
+}
+.square.legal::after {
+  background: #26170f55;
+}
+.square:has(svg).legal::after {
+  inset: 2%;
+  background: transparent;
+  border: 5px solid #26170f55;
+}
+body.light .square {
+  background: #e4eadb;
+}
+body.light .square.dark {
+  background: #769178;
+}
+#worldMap {
+  border-radius: 14px;
+  overflow: hidden;
+}
+:fullscreen #worldMap {
+  border-radius: 0;
+}
+.map-toolbar {
+  align-items: center;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--line), transparent 20%);
+  backdrop-filter: blur(16px);
+}
+.map-toolbar button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.is-drawing {
+  cursor: crosshair !important;
+}
+.map-layers > summary {
+  cursor: pointer;
+  padding: 8px;
+  font-size: 12px;
+}
+.map-layers > div {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 260px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #0005;
+}
+.map-layers label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.map-layers input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+}
+.map-location {
+  pointer-events: none;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--panel), transparent 8%);
+}
+#pixelInspector {
+  position: absolute;
+  z-index: 550;
+  right: 12px;
+  bottom: 32px;
+  width: min(300px, calc(100% - 24px));
+  max-height: 55%;
+  overflow: auto;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #0005;
+}
+#pixelInspector[hidden] {
+  display: none;
+}
+#pixelInspector > button {
+  float: right;
+  min-height: 24px;
+  padding: 0 7px;
+}
+#pixelInspector > strong,
+#pixelInspector > small {
+  display: block;
+  margin-bottom: 6px;
+}
+#pixelInspector > p {
+  font-size: 12px;
+}
+#pixelInspector a {
+  color: var(--accent);
+  font-size: 12px;
+  margin-right: 9px;
+}
+.pixel-artist {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block: 14px;
+  text-decoration: none;
+}
+.pixel-artist img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+@media (max-width: 700px) {
+  body:not(.world-place) #game {
+    padding: 8px;
+    gap: 6px;
+  }
+  header .controls {
+    gap: 4px;
+  }
+  header button,
+  header select {
+    min-height: 30px;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .chess-layout {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 150px;
+  }
+  .chess-layout > .panel {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .chess-layout > .panel > p {
+    display: none;
+  }
+  #onlineTools {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  #onlineTools button,
+  #onlineTools input {
+    padding: 4px;
+    font-size: 11px;
+    min-height: 28px;
+  }
+  .chess-person {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .chess-clock {
+    font-size: 13px;
+    padding: 3px;
+  }
+  .chess-person img,
+  .chess-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .feed-help span:last-child {
+    display: none;
+  }
+  .map-toolbar {
+    left: 48px;
+    max-width: calc(100% - 56px);
+  }
+  .map-toolbar input {
+    min-height: 30px;
+  }
+  #pixelHex {
+    width: 70px;
+  }
+  .map-toolbar button {
+    min-height: 30px;
+    font-size: 11px;
+  }
+  .map-location {
+    max-width: calc(100% - 24px);
+    bottom: 22px;
+    padding: 6px;
+  }
+}
+@media (max-width: 480px) and (min-height: 520px) {
+  .chess-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 128px;
+  }
+  .chess-layout > .panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .chess-layout > .panel > h2,
+  .chess-layout #moves {
+    display: none;
+  }
+  #onlineTools {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

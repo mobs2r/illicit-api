@@ -63,7 +63,7 @@ const allowedApi = [
   /^\/api\/game\/(?:zap|send|typing\/(?:start|submit|stats|races(?:\/(?:quickplay|[^/]+)(?:\/(?:join|start|progress|leave))?)?)|pool-result)$/,
   /^\/api\/(?:arcade\/shop|arcade\/buy|shop\/items|shop\/buy|inventory(?:\/(?:overview|equip|repair|effects|[^/]+\/preferences))?)$/,
   /^\/api\/(?:auction(?:\/(?:history\/[^/]+|list|cancel-listing|buy|buy-order|cancel-order|fill-order))?|trades(?:\/(?:create|respond))?|trade-candidates(?:\/hide)?|follows\/add|friends(?:\/(?:add|accept|remove))?)$/,
-  /^\/api\/(?:rewards(?:\/claim)?|chess\/rooms(?:\/[a-f0-9]+)?|place(?:\/world(?:\/config|\/pixel)?|\/palette|\/pixel)?)$/,
+  /^\/api\/(?:rewards(?:\/claim)?|chess\/rooms(?:\/[a-f0-9]+)?|place(?:\/world(?:\/config|\/pixel|\/batch)?|\/palette|\/pixel)?)$/,
 ];
 function httpAllowed(path) {
   if (

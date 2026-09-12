@@ -5,37 +5,45 @@ export async function mount() {
   css.href = "/arcade-assets/leaflet.css";
   document.head.append(css);
   await import("./leaflet.js");
-  const L = window.L;
+  const L = window.L,
+    SIZE = 3072000;
   document.body.classList.add("world-place");
-  root.innerHTML =
-    '<div id="worldMap" aria-label="World pixel map"></div><div class="map-toolbar"><strong>Place</strong><label class="sr-only" for="pixelColor">Pixel color</label><input id="pixelColor" type="color" value="#BE0039"><label class="sr-only" for="pixelHex">Hex color</label><input id="pixelHex" value="#BE0039" maxlength="7" spellcheck="false" aria-label="Hex color"><button id="placeConfirm" disabled>Place · 1 coin</button><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div><div class="map-location"><span id="placeSelection">Zoom in and choose a pixel.</span><small id="placeStatus" role="status">Loading world…</small><label>Go to region <input id="regionX" type="number" min="0" max="2047" value="1024" aria-label="Region X"><input id="regionY" type="number" min="0" max="2047" value="1024" aria-label="Region Y"></label><button id="goRegion">Go</button></div>';
-  const map = L.map("worldMap", {
-    minZoom: 2,
-    maxZoom: 21,
-    zoomControl: true,
-    worldCopyJump: false,
-    maxBounds: [
-      [-85.05112878, -180],
-      [85.05112878, 180],
-    ],
-    maxBoundsViscosity: 1,
-  }).setView([50.45, -104.62], 4);
-  const SIZE = 3072000,
-    REGION = 1500,
-    colorInput = document.getElementById("pixelColor"),
-    hex = document.getElementById("pixelHex"),
-    confirm = document.getElementById("placeConfirm"),
-    status = document.getElementById("placeStatus");
+  root.innerHTML = `<div id="worldMap" aria-label="World pixel map"></div>
+    <div class="map-toolbar"><strong>Place</strong><input id="pixelColor" type="color" value="#BE0039" aria-label="Pixel color"><input id="pixelHex" value="#BE0039" maxlength="7" aria-label="Hex color">
+    <button id="drawLock" aria-pressed="false">Draw</button><button id="placeConfirm" disabled>Paint · 0 coins</button><button id="clearPaint">Clear</button>
+    <details class="map-layers"><summary>Layers</summary><div><label>Pixels <input id="pixelOpacity" type="range" min="0" max="1" step="0.05" value="1"></label><label>Reference image <input id="overlayFile" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Reference opacity <input id="overlayOpacity" type="range" min="0" max="1" step="0.05" value="0.5"></label><button id="removeOverlay">Remove reference</button><small>Local only. Aligned to the current map view.</small></div></details><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div>
+    <div class="map-location"><span id="placeSelection">Zoom in to paint.</span><small id="placeStatus" role="status">Loading world…</small></div><aside id="pixelInspector" hidden aria-label="Pixel details"></aside>`;
+  const $ = (id) => document.getElementById(id),
+    map = L.map("worldMap", {
+      minZoom: 2,
+      maxZoom: 21,
+      worldCopyJump: false,
+      maxBounds: [
+        [-85.05112878, -180],
+        [85.05112878, 180],
+      ],
+      maxBoundsViscosity: 1,
+    }).setView([50.45, -104.62], 4);
+  map.attributionControl.setPrefix(
+    '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
+  );
   let configured = false,
     pixels = [],
-    selected = null,
-    pending = null,
+    draft = new Map(),
+    pending = [],
     color = "#BE0039",
     busy = false,
     reading = false,
     generation = 0,
-    viewportVersion = 0,
-    refreshTimer;
+    version = 0,
+    inspecting = 0,
+    locked = false,
+    space = false,
+    drawing = false,
+    lastPoint = null,
+    reference = null,
+    referenceUrl = null,
+    refresh;
   const key = () =>
     context.account ? "omerta-place-world-pending:" + context.account : null;
   const point = (ll) => {
@@ -47,273 +55,433 @@ export async function mount() {
   };
   const latlng = (x, y) =>
     map.unproject(L.point((x / SIZE) * 256, (y / SIZE) * 256), 0);
-  function persist(k = key()) {
-    if (!k) return;
-    try {
-      if (pending) sessionStorage.setItem(k, JSON.stringify(pending));
-      else sessionStorage.removeItem(k);
-    } catch {}
+  function persist(storage = key()) {
+    if (storage)
+      try {
+        pending.length
+          ? sessionStorage.setItem(storage, JSON.stringify(pending))
+          : sessionStorage.removeItem(storage);
+      } catch {}
   }
   function controls() {
-    confirm.disabled =
-      hex.hasAttribute("aria-invalid") ||
+    const count = pending.length || draft.size;
+    $("placeConfirm").disabled =
       !configured ||
       !context.token ||
       busy ||
-      (!pending && (!selected || map.getZoom() < 15));
-    confirm.textContent = busy
-      ? "Placing…"
-      : pending
-        ? "Retry · 1 coin"
-        : "Place · 1 coin";
-    colorInput.disabled = hex.disabled = !!pending || busy;
-    const p = pending || selected;
-    document.getElementById("placeSelection").textContent = p
-      ? "Region " +
-        Math.floor(p.x / REGION) +
-        ", " +
-        Math.floor(p.y / REGION) +
-        " · Pixel " +
-        (p.x % REGION) +
-        ", " +
-        (p.y % REGION) +
-        (pending ? " · Unconfirmed receipt" : "")
+      !count ||
+      $("pixelHex").hasAttribute("aria-invalid");
+    $("placeConfirm").textContent = busy
+      ? "Painting…"
+      : `${pending.length ? "Retry" : "Paint"} · ${count} coin${count === 1 ? "" : "s"}`;
+    $("clearPaint").disabled = busy || !!pending.length;
+    $("pixelColor").disabled = $("pixelHex").disabled =
+      busy || !!pending.length;
+    $("drawLock").setAttribute("aria-pressed", String(locked));
+    $("placeSelection").textContent = count
+      ? `${count}/64 pixels · ${pending.length ? "Unconfirmed receipts saved" : "Preview only; coins spent on Paint"}`
       : map.getZoom() < 15
-        ? "Zoom to level 15+ to paint."
-        : "Choose a pixel. Selection is free.";
+        ? "Zoom in to paint."
+        : "Click to inspect · Hold Space and drag to draw";
+    if (locked || space) map.dragging.disable();
+    else map.dragging.enable();
+    map.getContainer().classList.toggle("is-drawing", locked || space);
   }
-  const PixelLayer = L.Layer.extend({
-    onAdd(m) {
-      this._map = m;
-      this.canvas = L.DomUtil.create("canvas", "world-pixels");
-      m.getPane("overlayPane").append(this.canvas);
-      m.on("move zoom resize", this.draw, this);
-      this.draw();
-    },
-    onRemove(m) {
-      m.off("move zoom resize", this.draw, this);
-      this.canvas.remove();
-    },
-    draw() {
-      if (!this._map) return;
-      const size = map.getSize(),
+  // GridLayer owns both tile transforms and zoom animation. Unlike a viewport
+  // canvas, these pixels share exactly the basemap's coordinate transform.
+  const PixelLayer = L.GridLayer.extend({
+    createTile(coords) {
+      const canvas = document.createElement("canvas"),
         dpr = Math.min(2, devicePixelRatio || 1),
-        canvas = this.canvas;
-      canvas.width = size.x * dpr;
-      canvas.height = size.y * dpr;
-      canvas.style.width = size.x + "px";
-      canvas.style.height = size.y + "px";
-      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
+        side = 256;
+      canvas.width = canvas.height = side * dpr;
+      canvas.style.imageRendering = "pixelated";
       const ctx = canvas.getContext("2d");
       ctx.scale(dpr, dpr);
-      const scale = (256 * Math.pow(2, map.getZoom())) / SIZE;
-      for (const p of pixels) {
-        const c = map.latLngToContainerPoint(latlng(p.x, p.y));
+      const scale = (256 * Math.pow(2, coords.z)) / SIZE,
+        ox = coords.x * side,
+        oy = coords.y * side;
+      const paint = (p, preview = false) => {
+        const x = p.x * scale - ox,
+          y = p.y * scale - oy;
+        if (x + scale < 0 || y + scale < 0 || x > side || y > side) return;
+        ctx.globalAlpha = preview ? 0.65 : 1;
         ctx.fillStyle = p.color;
-        ctx.fillRect(c.x, c.y, Math.max(1, scale), Math.max(1, scale));
-      }
-      const nw = point(map.getBounds().getNorthWest()),
-        se = point(map.getBounds().getSouthEast());
-      if (map.getZoom() >= 11) {
-        ctx.strokeStyle = "#43162655";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let x = Math.ceil(nw.x / REGION) * REGION; x < se.x; x += REGION) {
-          const p = map.latLngToContainerPoint(latlng(x, nw.y));
-          ctx.moveTo(p.x, 0);
-          ctx.lineTo(p.x, size.y);
+        ctx.fillRect(x, y, scale, scale);
+        ctx.globalAlpha = 1;
+        if (preview) {
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, scale, scale);
         }
-        for (let y = Math.ceil(nw.y / REGION) * REGION; y < se.y; y += REGION) {
-          const p = map.latLngToContainerPoint(latlng(nw.x, y));
-          ctx.moveTo(0, p.y);
-          ctx.lineTo(size.x, p.y);
-        }
-        ctx.stroke();
-      }
-      if (map.getZoom() >= 18) {
+      };
+      pixels.forEach((p) => paint(p));
+      [...draft.values(), ...pending].forEach((p) => paint(p, true));
+      if (coords.z >= 18) {
         ctx.strokeStyle = "#0002";
+        ctx.lineWidth = 0.5;
         ctx.beginPath();
-        const start = map.latLngToContainerPoint(latlng(nw.x, nw.y));
-        for (let x = start.x; x < size.x; x += scale) {
+        for (let x = Math.ceil(ox / scale) * scale - ox; x < side; x += scale) {
           ctx.moveTo(x, 0);
-          ctx.lineTo(x, size.y);
+          ctx.lineTo(x, side);
         }
-        for (let y = start.y; y < size.y; y += scale) {
+        for (let y = Math.ceil(oy / scale) * scale - oy; y < side; y += scale) {
           ctx.moveTo(0, y);
-          ctx.lineTo(size.x, y);
+          ctx.lineTo(side, y);
         }
         ctx.stroke();
       }
-      const pick = pending || selected;
-      if (pick) {
-        const p = map.latLngToContainerPoint(latlng(pick.x, pick.y));
-        ctx.fillStyle = (pending?.color || color) + "99";
-        ctx.fillRect(p.x, p.y, scale, scale);
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(p.x, p.y, scale, scale);
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(p.x, p.y, scale, scale);
-      }
+      return canvas;
     },
   });
-  const layer = new PixelLayer().addTo(map);
+  const layer = new PixelLayer({
+    tileSize: 256,
+    noWrap: true,
+    keepBuffer: 1,
+    updateWhenZooming: false,
+  }).addTo(map);
+  function redraw() {
+    layer.redraw();
+    controls();
+  }
   async function read() {
     if (reading || !configured || !context.active || document.hidden) return;
-    const version = viewportVersion,
-      bounds = map.getBounds(),
-      nw = point(bounds.getNorthWest()),
-      se = point(bounds.getSouthEast());
+    const turn = version,
+      nw = point(map.getBounds().getNorthWest()),
+      se = point(map.getBounds().getSouthEast());
     if (se.x - nw.x > 8192 || se.y - nw.y > 8192) {
       pixels = [];
-      layer.draw();
-      status.textContent = "World overview · Zoom in to see painted pixels.";
+      layer.redraw();
+      $("placeStatus").textContent = "World overview · Zoom in for pixels";
       return;
     }
     reading = true;
     try {
       const data = await api(
-        "/api/place/world?x0=" +
-          nw.x +
-          "&y0=" +
-          nw.y +
-          "&x1=" +
-          se.x +
-          "&y1=" +
-          se.y,
+        `/api/place/world?x0=${nw.x}&y0=${nw.y}&x1=${se.x}&y1=${se.y}`,
       );
-      if (version !== viewportVersion) return;
+      if (turn !== version) return;
       pixels = data.pixels;
-      status.textContent =
-        (data.truncated
-          ? "Dense region · Zoom in for all pixels."
-          : "Live pixels · Updated " + new Date().toLocaleTimeString()) +
+      layer.redraw();
+      $("placeStatus").textContent =
+        (data.truncated ? "Dense area · Zoom in" : "Live canvas") +
         (context.token ? "" : " · Sign in to paint");
-      layer.draw();
     } catch (e) {
-      status.textContent = e.message;
+      $("placeStatus").textContent = e.message;
     } finally {
       reading = false;
+      if (turn !== version) read();
     }
   }
-  function sync() {
-    generation++;
-    pending = null;
-    selected = null;
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(key()) || "null");
-      if (
-        saved &&
-        /^[0-9a-f-]{36}$/i.test(saved.receipt) &&
-        Number.isInteger(saved.x) &&
-        Number.isInteger(saved.y)
-      )
-        pending = saved;
-    } catch {}
-    controls();
-    layer.draw();
-  }
   function choose(value) {
-    if (pending || busy) return;
+    if (busy || pending.length) return;
     value = value.toUpperCase();
     if (!/^#[0-9A-F]{6}$/.test(value)) {
-      hex.setAttribute("aria-invalid", "true");
+      $("pixelHex").setAttribute("aria-invalid", "true");
       controls();
       return;
     }
-    hex.removeAttribute("aria-invalid");
+    $("pixelHex").removeAttribute("aria-invalid");
     color = value;
-    colorInput.value = value;
-    hex.value = value;
-    controls();
-    layer.draw();
+    $("pixelColor").value = $("pixelHex").value = value;
   }
-  colorInput.oninput = (e) => choose(e.target.value);
-  hex.onchange = (e) => choose(e.target.value);
-  map.on("click", (event) => {
-    if (pending || busy) return;
-    if (map.getZoom() < 15) {
-      map.setView(event.latlng, 15);
+  $("pixelColor").oninput = (e) => choose(e.target.value);
+  $("pixelHex").oninput = (e) => choose(e.target.value);
+  function stage(p) {
+    if (busy || pending.length || map.getZoom() < 15) return;
+    const id = p.x + ":" + p.y;
+    if (draft.size >= 64 && !draft.has(id)) return;
+    if (pixels.some((v) => v.x === p.x && v.y === p.y && v.color === color)) {
+      draft.delete(id);
       return;
     }
-    selected = point(event.latlng);
+    draft.set(id, { ...p, color });
+  }
+  async function inspect(p) {
+    const turn = ++inspecting,
+      el = $("pixelInspector");
+    el.hidden = false;
+    el.textContent = "Loading pixel…";
+    try {
+      const data = await api(`/api/place/world/pixel?x=${p.x}&y=${p.y}`);
+      if (turn !== inspecting) return;
+      el.replaceChildren();
+      const close = document.createElement("button");
+      close.textContent = "×";
+      close.setAttribute("aria-label", "Close pixel details");
+      close.onclick = () => {
+        inspecting++;
+        el.hidden = true;
+      };
+      el.append(close);
+      const title = document.createElement("strong");
+      title.textContent = data.pixel ? data.pixel.color : "Unpainted pixel";
+      el.append(title);
+      if (!data.pixel) return;
+      const when = document.createElement("small");
+      when.textContent = new Date(data.pixel.updated_at).toLocaleString();
+      el.append(when);
+      const a = data.artist;
+      if (!a) {
+        const label = document.createElement("p");
+        label.textContent = "Private or unavailable artist";
+        el.append(label);
+        return;
+      }
+      const profile = document.createElement("a");
+      profile.href = "/?id=" + encodeURIComponent(a.uid);
+      profile.target = "_blank";
+      profile.rel = "noopener";
+      profile.className = "pixel-artist";
+      if (/^https:\/\//.test(a.avatar || "")) {
+        const img = document.createElement("img");
+        img.src = a.avatar;
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        profile.append(img);
+      }
+      const name = document.createElement("strong");
+      name.textContent = a.name || "Artist";
+      if (/^#[0-9a-f]{6}$/i.test(a.color)) name.style.color = a.color;
+      // Font values are server allowlisted and never interpreted as markup.
+      if (a.font) name.style.fontFamily = a.font;
+      profile.append(name);
+      el.append(profile);
+      if (a.stats) {
+        const stats = document.createElement("p");
+        stats.textContent = `${a.stats.placements.toLocaleString()} placements · Most-used color ${a.stats.favoriteColor || "—"}`;
+        el.append(stats);
+      }
+      for (const connection of a.connections || []) {
+        const url = connection.profile_url || connection.url;
+        if (!/^https:\/\//.test(url || "")) continue;
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = connection.provider;
+        el.append(link);
+      }
+    } catch (e) {
+      if (turn === inspecting) el.textContent = e.message;
+    }
+  }
+  map.on("click", (e) => {
+    if (locked || space || busy || pending.length) return;
+    if (map.getZoom() < 15) {
+      map.setView(e.latlng, 15);
+      return;
+    }
+    const p = point(e.latlng);
+    stage(p);
+    redraw();
+    inspect(p);
+  });
+  const container = map.getContainer();
+  container.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (
+        !(locked || space) ||
+        e.button !== 0 ||
+        e.target.closest(".leaflet-control") ||
+        map.getZoom() < 15
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      drawing = true;
+      lastPoint = point(map.mouseEventToLatLng(e));
+      stage(lastPoint);
+      container.setPointerCapture(e.pointerId);
+      redraw();
+    },
+    true,
+  );
+  container.addEventListener(
+    "pointermove",
+    (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const p = point(map.mouseEventToLatLng(e)),
+        steps = Math.max(
+          Math.abs(p.x - lastPoint.x),
+          Math.abs(p.y - lastPoint.y),
+        );
+      for (let i = 1; i <= Math.min(steps, 4096); i++)
+        stage({
+          x: Math.round(lastPoint.x + ((p.x - lastPoint.x) * i) / steps),
+          y: Math.round(lastPoint.y + ((p.y - lastPoint.y) * i) / steps),
+        });
+      lastPoint = p;
+      redraw();
+    },
+    true,
+  );
+  for (const event of ["pointerup", "pointercancel"])
+    container.addEventListener(
+      event,
+      (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        drawing = false;
+        lastPoint = null;
+      },
+      true,
+    );
+  window.addEventListener("keydown", (e) => {
+    if (
+      e.code !== "Space" ||
+      /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)
+    )
+      return;
+    e.preventDefault();
+    space = true;
     controls();
-    layer.draw();
   });
-  map.on("movestart", () => {
-    viewportVersion++;
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "Space") {
+      space = false;
+      drawing = false;
+      controls();
+    }
   });
-  map.on("moveend zoomend", () => {
+  window.addEventListener("blur", () => {
+    space = false;
+    drawing = false;
     controls();
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(read, 180);
   });
-  confirm.onclick = async () => {
-    if (confirm.disabled) return;
+  $("drawLock").onclick = () => {
+    locked = !locked;
+    controls();
+  };
+  $("clearPaint").onclick = () => {
+    draft.clear();
+    redraw();
+  };
+  $("placeConfirm").onclick = async () => {
+    if ($("placeConfirm").disabled) return;
     const turn = generation,
-      storageKey = key();
-    if (!pending) {
-      pending = { ...selected, color, receipt: crypto.randomUUID() };
-      persist();
+      storage = key();
+    if (!pending.length) {
+      pending = [...draft.values()].map((p) => ({
+        ...p,
+        receipt: crypto.randomUUID(),
+      }));
+      draft.clear();
+      persist(storage);
     }
     busy = true;
     controls();
     try {
-      const result = await api("/api/place/world/pixel", pending);
+      const result = await api("/api/place/world/batch", { pixels: pending });
       if (turn !== generation) return;
-      pending = null;
-      persist(storageKey);
+      for (const item of result.results) {
+        if (item.ok) {
+          const p = pending.find((p) => p.receipt === item.receipt);
+          if (p) {
+            pixels = pixels.filter((v) => v.x !== p.x || v.y !== p.y);
+            pixels.push(p);
+          }
+          pending = pending.filter((p) => p.receipt !== item.receipt);
+        } else {
+          notice(item.error);
+          if ([400, 403, 409].includes(item.status)) {
+            const p = pending.find((p) => p.receipt === item.receipt);
+            if (p) {
+              draft.set(p.x + ":" + p.y, p);
+              pending = pending.filter((v) => v !== p);
+            }
+          }
+        }
+      }
+      persist(storage);
       balance(result.new_balance);
-      notice(
-        result.replayed
-          ? "Placement confirmed. No second charge."
-          : "Pixel placed · 1 coin.",
-      );
+      if (!pending.length && !draft.size) notice("Paint confirmed.");
       await read();
     } catch (e) {
-      if (turn !== generation) return;
-      if ([400, 403, 409].includes(e.status)) {
-        pending = null;
-        persist(storageKey);
-      }
-      notice(e.message);
+      if (turn === generation) notice(e.message);
     } finally {
       busy = false;
-      controls();
-      layer.draw();
+      redraw();
     }
   };
-  document.getElementById("goRegion").onclick = () => {
-    const x = Number(document.getElementById("regionX").value),
-      y = Number(document.getElementById("regionY").value);
+  $("pixelOpacity").oninput = (e) => layer.setOpacity(Number(e.target.value));
+  $("overlayOpacity").oninput = (e) =>
+    reference?.setOpacity(Number(e.target.value));
+  $("removeOverlay").onclick = () => {
+    if (reference) map.removeLayer(reference);
+    reference = null;
+    if (referenceUrl) URL.revokeObjectURL(referenceUrl);
+    referenceUrl = null;
+    $("overlayFile").value = "";
+  };
+  $("overlayFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
     if (
-      !Number.isInteger(x) ||
-      !Number.isInteger(y) ||
-      x < 0 ||
-      y < 0 ||
-      x > 2047 ||
-      y > 2047
-    )
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      notice("Choose a PNG, JPEG or WebP under 5 MB.");
       return;
-    map.setView(latlng((x + 0.5) * REGION, (y + 0.5) * REGION), 15);
+    }
+    $("removeOverlay").click();
+    referenceUrl = URL.createObjectURL(file);
+    reference = L.imageOverlay(referenceUrl, map.getBounds(), {
+      opacity: Number($("overlayOpacity").value),
+      interactive: false,
+    }).addTo(map);
   };
-  document.getElementById("mapFullscreen").onclick = async () => {
+  $("mapFullscreen").onclick = async () => {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      document.fullscreenElement
+        ? await document.exitFullscreen()
+        : await document.documentElement.requestFullscreen();
     } catch {
-      notice("Use the Omerta maximize control to enlarge this map.");
+      notice("Use the window maximize control.");
     }
   };
+  map.on("movestart", () => version++);
+  map.on("moveend zoomend", () => {
+    controls();
+    clearTimeout(refresh);
+    refresh = setTimeout(read, 150);
+  });
   new ResizeObserver(() => map.invalidateSize()).observe(root);
+  function sync() {
+    generation++;
+    draft.clear();
+    pending = [];
+    try {
+      let saved = JSON.parse(sessionStorage.getItem(key()) || "[]");
+      if (!Array.isArray(saved)) saved = [saved];
+      pending = saved
+        .filter(
+          (p) =>
+            p &&
+            Number.isInteger(p.x) &&
+            Number.isInteger(p.y) &&
+            /^#[0-9a-f]{6}$/i.test(p.color) &&
+            /^[0-9a-f-]{36}$/i.test(p.receipt),
+        )
+        .slice(0, 64);
+    } catch {}
+    redraw();
+  }
   let oldToken = context.token;
   window.addEventListener("arcadecontext", () => {
-    if (context.token !== oldToken) {
+    if (oldToken !== context.token) {
       oldToken = context.token;
       sync();
     }
-    if (context.active) {
+    if (!context.active) {
+      space = false;
+      drawing = false;
+      controls();
+    } else {
       map.invalidateSize();
       read();
     }
@@ -324,31 +492,21 @@ export async function mount() {
     const config = await api("/api/place/world/config");
     if (
       config.size !== SIZE ||
-      config.regionSize !== REGION ||
-      config.price !== 1
+      config.price !== 1 ||
+      !/^https:\/\//.test(config.tileUrl)
     )
       throw new Error("Map configuration changed. Reload before painting.");
-    configured = true;
-    const url = config.tileUrl;
-    if (!/^https:\/\//.test(url)) throw new Error("Invalid map provider.");
-    L.tileLayer(url, {
+    L.tileLayer(config.tileUrl, {
       maxNativeZoom: 19,
       maxZoom: 21,
       noWrap: true,
-      keepBuffer: 0,
       attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-    })
-      .addTo(map)
-      .on("tileerror", () => {
-        status.textContent = "Map tiles are unavailable. Try again shortly.";
-      });
+        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+    }).addTo(map);
+    configured = true;
     controls();
     read();
   } catch (e) {
-    configured = false;
-    controls();
-    status.textContent = e.message;
     notice(e.message);
   }
 }

@@ -70,6 +70,15 @@ async function socketMessage(url, hello, predicate) {
     assert.equal(config.providers.steam.enabled, true);
     assert.equal(config.providers.kick, undefined);
     assert.equal(config.providers.chaster, undefined);
+    assert.equal(
+      (await fetch(base + "/api/place/world/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pixels: [] }),
+      })).status,
+      503,
+      "Place batch reaches the authenticated handler, which fails closed while the test DB is unavailable",
+    );
     for (const url of [
       "/api/game/crash/bet",
       "/api/game/daily-spin",
