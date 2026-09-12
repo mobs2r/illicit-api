@@ -1789,7 +1789,8 @@ for (const dependency of Object.keys(packageJson.dependencies || {})) {
   // Browser-only packages can be resolved to local static assets without executing their DOM code in Node.
   const resolvedSingle = `require.resolve('${dependency}')`;
   const resolvedDouble = `require.resolve("${dependency}")`;
-  if (![single,double,resolvedSingle,resolvedDouble].some(marker=>runtimeSources.includes(marker))) fail(`Unused dependency: ${dependency}`);
+  const resolvedSubpaths = [`require.resolve('${dependency}/`, `require.resolve("${dependency}/`];
+  if (![single,double,resolvedSingle,resolvedDouble,...resolvedSubpaths].some(marker=>runtimeSources.includes(marker))) fail(`Unused dependency: ${dependency}`);
 }
 
 if (failures.length) {

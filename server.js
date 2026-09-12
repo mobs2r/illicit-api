@@ -25889,6 +25889,16 @@ app.get('/assets/library/minecraft.jpg', (req, res) => {
   return res.sendFile(path.join(__dirname, 'assets', 'library', 'minecraft.jpg'));
 });
 
+app.get('/assets/library/webfishing.jpg', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  return res.sendFile(path.join(__dirname, 'assets', 'library', 'webfishing.jpg'));
+});
+
+app.get('/library-assets/hls.min.js', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  return res.type('application/javascript').sendFile(require.resolve('hls.js/dist/hls.min.js'));
+});
+
 app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
