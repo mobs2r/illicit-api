@@ -833,8 +833,8 @@ for (const marker of [
 ]) {
   if (!server.includes(marker) && !index.includes(marker)) fail(`SAR integration is missing: ${marker}`);
 }
-for (const marker of ['class="player-sar"', '${sarLevelIconHtml(sarLevel)} ${sarLevel.toLocaleString()}']) {
-  if (!index.includes(marker)) fail(`SAR leaderboard badge is missing: ${marker}`);
+for (const marker of ['profile-overview-grid', 'SAR level ${Number(profilePlayer.sar_level) || 0}']) {
+  if (!index.includes(marker)) fail(`SAR profile summary is missing: ${marker}`);
 }
 
 for (const marker of [
@@ -992,12 +992,10 @@ for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBon
   if (!gameDatabaseBlock.includes(marker)) fail(`Super Animal Royale game entry is missing: ${marker}`);
 }
 const gameLibraryBlock = contentBlock(index, 'const gameLibraryIds = [', 'const csgoOnlyServers = []', 'game library');
-for (const marker of ["'super_animal_royale'", 'title="${escapeHtml(game.name)}"', 'alt="${escapeHtml(game.name)}"']) {
+for (const marker of ["'super_animal_royale'", "'minecraft'", 'aria-label="Open ${escapeHtml(game.name)}"', 'library-card-copy']) {
   if (!gameLibraryBlock.includes(marker)) fail(`Game library artwork tile is missing: ${marker}`);
 }
-for (const marker of ['game-library-info', 'game-library-title', 'game-library-meta']) {
-  if (gameLibraryBlock.includes(marker)) fail(`Game library tiles must remain image-only: ${marker}`);
-}
+if (!gameLibraryBlock.includes('librarySearch')) fail('Game library search is missing');
 
 const salvageQuoteRoute = sourceBlock("app.post('/api/inventory/salvage/quote'", "app.post('/api/inventory/salvage/commit'");
 const salvageCommitRoute = sourceBlock("app.post('/api/inventory/salvage/commit'", "app.post('/api/inventory/workshop/craft'");

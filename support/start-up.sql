@@ -265,6 +265,7 @@ CREATE TABLE IF NOT EXISTS active_effects (
   expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE active_effects ALTER COLUMN remaining_uses DROP NOT NULL;
 DELETE FROM active_effects a
 USING active_effects b
 WHERE a.steam_id = b.steam_id

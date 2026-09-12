@@ -24,6 +24,8 @@ const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
+const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
+const gameLibrary = createLibrary();
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 const {
   buildOtpAuthUri,
@@ -2651,6 +2653,7 @@ async function ensureArcadeEconomyTables() {
         expires_at timestamptz,
         created_at timestamptz NOT NULL DEFAULT now()
       );
+      ALTER TABLE active_effects ALTER COLUMN remaining_uses DROP NOT NULL;
       DELETE FROM active_effects a
       USING active_effects b
       WHERE a.steam_id = b.steam_id
@@ -6127,6 +6130,9 @@ function sanitizeUserSettings(value) {
   if (Object.prototype.hasOwnProperty.call(raw, 'profileNameFont')) {
     settings.profileNameFont = sanitizeProfileNameFont(raw.profileNameFont);
   }
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileCover')) settings.profileCover = ['aurora', 'grid', 'dusk', 'plain'].includes(raw.profileCover) ? raw.profileCover : 'aurora';
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileLayout')) settings.profileLayout = ['balanced', 'showcase', 'stats'].includes(raw.profileLayout) ? raw.profileLayout : 'balanced';
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileTagline')) settings.profileTagline = String(raw.profileTagline || '').replace(/[<>\r\n]/g, '').trim().slice(0, 100);
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
     const adultAllowed = adultBirthdateIs18(settings.adultBirthdate);
@@ -15874,6 +15880,33 @@ app.get('/api/public/players/search', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/library/:game/metadata', async (req, res) => {
+  try { res.setHeader('Cache-Control', 'public, max-age=300'); res.json(await gameLibrary.metadata(req.params.game)); }
+  catch (error) { setNoStore(res); res.status(error.status || 503).json({ error: error.status === 404 ? 'Game not found' : 'Store media is temporarily unavailable.' }); }
+});
+
+app.get('/api/library/:game/players', requireUser, async (req, res) => {
+  setNoStore(res);
+  const game = Object.hasOwn(LIBRARY_GAMES, req.params.game) ? LIBRARY_GAMES[req.params.game] : null;
+  if (!game) return res.status(404).json({ error: 'Game not found' });
+  try {
+    const result = await pool.query(`SELECT p.steam_id, p.uid, p.username, p.avatar,
+      us.settings->>'profileNameColor' AS profile_name_color, us.settings->>'profileNameFont' AS profile_name_font,
+      EXISTS(SELECT 1 FROM friends f WHERE f.status = 'accepted' AND
+        ((f.steam_id = $1 AND f.friend_steam_id = p.steam_id) OR (f.friend_steam_id = $1 AND f.steam_id = p.steam_id))) AS friend
+      FROM user_presence up JOIN players p ON p.steam_id = up.account_id
+      LEFT JOIN user_settings us ON us.steam_id = p.steam_id
+      WHERE p.deleted_at IS NULL AND p.steam_id <> $1
+        AND (up.game_id = $2 OR up.game_id = $3 OR lower(up.game_name) = lower($4))
+        AND up.game_updated_at > now() - interval '5 minutes'
+        AND COALESCE(us.settings->>'publicProfile', 'true') = 'true'
+        AND COALESCE(us.settings->>'publicActivity', 'true') = 'true'
+        AND COALESCE(p.hide_from_leaderboard, false) = false
+      ORDER BY friend DESC, p.username LIMIT 24`, [req.steamId, game.steamId || req.params.game, req.params.game, game.name]);
+    res.json({ players: result.rows.map(row => ({ ...row, profile_name_color: sanitizeProfileNameColor(row.profile_name_color), profile_name_font: sanitizeProfileNameFont(row.profile_name_font) })), scope: 'playing_now' });
+  } catch (error) { res.status(503).json({ error: 'Community activity is temporarily unavailable.' }); }
+});
+
 app.get('/api/public/leaderboard', async (req, res) => {
   setPublicCache(res, 45);
   if (!dbConnected) return res.json([]);
@@ -16737,6 +16770,15 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     }
 
     const statsPayload = { ...(statsRows[0] || {}), ...(typingRows[0] || {}) };
+    if (privacy.publicActivity || isSelfRequest) {
+      const records = await optionalRows('community game records', `SELECT
+        (SELECT count(*) FROM chess_rooms WHERE status = 'finished' AND (white_id = $1 OR black_id = $1)) AS chess_games,
+        (SELECT count(*) FROM chess_rooms WHERE status = 'finished' AND ((white_id = $1 AND result LIKE 'White wins%') OR (black_id = $1 AND result LIKE 'Black wins%'))) AS chess_wins,
+        (SELECT count(*) FROM chess_rooms WHERE status = 'finished' AND result = 'Draw.' AND (white_id = $1 OR black_id = $1)) AS chess_draws,
+        (SELECT count(*) FROM place_world_receipts WHERE steam_id = $1) AS place_pixels,
+        (SELECT count(*) FROM reward_claims WHERE steam_id = $1 AND kind = 'achievement') AS achievements_claimed`, [steamId]);
+      if (records[0]) Object.assign(statsPayload, records[0]);
+    }
     statsPayload.webfishing_in_game = statsPayload.webfishing_last_seen_at
       ? Date.now() - new Date(statsPayload.webfishing_last_seen_at).getTime() < 5 * 60 * 1000
       : false;
@@ -16842,6 +16884,9 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_guns: sanitizeGunsLolUrl(profileSettings.profileGuns),
         profile_name_color: sanitizeProfileNameColor(profileSettings.profileNameColor),
         profile_name_font: sanitizeProfileNameFont(profileSettings.profileNameFont),
+        profile_cover: ['aurora', 'grid', 'dusk', 'plain'].includes(profileSettings.profileCover) ? profileSettings.profileCover : 'aurora',
+        profile_layout: ['balanced', 'showcase', 'stats'].includes(profileSettings.profileLayout) ? profileSettings.profileLayout : 'balanced',
+        profile_tagline: String(profileSettings.profileTagline || '').slice(0, 100),
         avatar_shape: profileSettings.avatarShape === 'square' ? 'square' : 'circle'
       },
       identities: identityPayloads,
@@ -20869,6 +20914,9 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // Lock the account even when no effect row exists, so parallel activations
+      // cannot consume two boosters and overwrite each other.
+      await client.query('SELECT steam_id FROM players WHERE steam_id = $1 FOR UPDATE', [req.steamId]);
       const active = await client.query(
         `SELECT multiplier, expires_at FROM active_effects
          WHERE steam_id = $1 AND effect_type = 'coin_booster' AND expires_at > NOW()
@@ -25787,6 +25835,16 @@ app.get('/arcade-assets/:file', (req,res) => {
   if(!allowed.includes(req.params.file))return res.sendStatus(404);
   res.setHeader('Cache-Control','public, max-age=60');
   res.sendFile(path.join(__dirname,'support','arcade-lab',req.params.file));
+});
+
+app.get('/community-pages.css', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.type('text/css').sendFile(path.join(__dirname, 'community-pages.css'));
+});
+
+app.get('/assets/library/minecraft.jpg', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.sendFile(path.join(__dirname, 'assets', 'library', 'minecraft.jpg'));
 });
 
 app.get('/interface-languages.js', (req, res) => {

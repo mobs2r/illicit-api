@@ -230,9 +230,9 @@ test('public inventory preview preserves quantity, identity, and claim traits', 
   assert.equal(state.instanceId, 'instance');
   assert.equal(state.traits.claimValue, 'Unique');
 });
-test('avatar preference stays in the account settings renderer and public grids share geometry', () => {
+test('account and public profile avatars respect their own preferences and grids share geometry', () => {
   assert.equal((html.match(/const avatarShape = userSettings.avatarShape/g) || []).length, 1);
-  assert.ok(!html.includes("const avatarShape = profilePlayer.avatar_shape"));
+  assert.ok(html.includes("const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle'"));
   assert.ok(html.includes(':is(#inventoryGrid, .public-inventory-grid)'));
   assert.ok(html.includes('item-grid public-inventory-grid'));
   assert.ok(html.includes("furry: 'furry'"));
