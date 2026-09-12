@@ -32372,7 +32372,7 @@
     }
 
     function leaderboardStatChip(iconHtml, label, value) {
-      return `<span class="player-stat-chip" title="${escapeHtml(label)}">${iconHtml}<span>${escapeHtml(value)}</span></span>`;
+      return `<span class="player-stat-chip"><span class="directory-game-icon" aria-hidden="true">${iconHtml}</span><span class="directory-stat-copy"><strong>${escapeHtml(value)}</strong><small>${escapeHtml(label)}</small></span></span>`;
     }
 
     function seasonStatScore(player = {}) {
@@ -32398,10 +32398,12 @@
     }
 
     function leaderboardStatsHtml(player = {}) {
-      const equippedBall = catalogItemOrRaw(player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
-      const equippedBallState = inventoryPreviewState(player.equipped_ball_state || { source: 'default', quality: 'default', wearClass: 'default' });
+      if (player.public_activity === false) return '<div class="player-stat-row"><span class="directory-private-activity">Game activity is private</span></div>';
+      const atlantis = typeof IS_ATLANTIS !== 'undefined' && IS_ATLANTIS;
+      const equippedBall = catalogItemOrRaw(player.public_inventory === false ? 'clash' : player.equipped_ball_item_id || player.ball_item_id || player.ball || 'clash');
+      const equippedBallState = inventoryPreviewState(player.public_inventory === false ? {} : player.equipped_ball_state || { source: 'default', quality: 'default', wearClass: 'default' });
       const betsProfit = Number(player.bets_profit ?? player.pachinko_profit) || 0;
-      const betsWagered = Number(player.bets_wagered ?? player.pachinko_wagered ?? player.pachinko_drops) || 0;
+      const betsWagered = Number(player.bets_wagered ?? player.pachinko_wagered) || 0;
       const pool8Games = Number(player.pool_8_games) || 0;
       const pool8Wins = Number(player.pool_8_wins) || 0;
       const pool9Games = Number(player.pool_9_games) || 0;
@@ -32413,12 +32415,14 @@
       const typingInputDevice = player.typing_input_device === 'mobile' ? 'Mobile' : 'Desktop';
       const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
-      chips.push(leaderboardStatChip(renderBallPreview(equippedBall, equippedBallState), 'Profit / Bet', player.show_bets === false ? '✱/✱' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
-      chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('eightball')), '8-Ball Win / Loss', player.show_8ball === false ? '✱/✱' : `8 ${formatCompactStat(pool8Wins)}/${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
-      chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball Win / Loss', player.show_9ball === false ? '✱/✱' : `9 ${formatCompactStat(pool9Wins)}/${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
+      if (!atlantis) chips.push(leaderboardStatChip(renderBallPreview(equippedBall, equippedBallState), 'Profit / Wagered', player.show_bets === false ? 'Private' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
+      // This is a game-mode icon, not an inventory item; keep it independent of shop availability.
+      const eightBallIcon = SPINNER_RARES.find(item => item.id === 'eightball') || getCatalogItem('eightball');
+      chips.push(leaderboardStatChip(renderBallPreview(eightBallIcon), '8-Ball wins / losses', player.show_8ball === false ? 'Private' : `${formatCompactStat(pool8Wins)} / ${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
+      chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball wins / losses', player.show_9ball === false ? 'Private' : `${formatCompactStat(pool9Wins)} / ${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
       if (typingRuns > 0) chips.push(leaderboardStatChip(`<span class="leaderboard-icon">${typingInputDevice === 'Mobile' ? '&#128241;' : '&#9000;'}</span>`, `Typing Personal Best · ${typingInputDevice}`, `${formatCompactStat(typingBestWpm)} WPM`));
-      if (canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster Active / Total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
-      return chips.length ? `<span class="player-stat-row">${chips.join('')}</span>` : '';
+      if (!atlantis && canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster active / total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
+      return chips.length ? `<div class="player-stat-row" aria-label="Game records">${chips.join('')}</div>` : '';
     }
 
     function leaderboardItemCount(player = {}) {
@@ -32540,41 +32544,47 @@
       return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind] || paths.profile}</svg>`;
     }
 
+    function leaderboardMetricIcon(mode, player = {}) {
+      if (mode === 'b1') return '<span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1" loading="lazy"></span>';
+      if (mode === 'sar') return sarLevelIconHtml(player.sar_level ?? player.sarLevel);
+      return `<span class="leaderboard-icon" aria-hidden="true">${({ uid:'&#127380;', items:'&#128230;', season:'&#127937;', coins:'&#129689;', stats:'&#127918;', bonus:'&#9889;' })[mode] || '&#127918;'}</span>`;
+    }
+
     function directoryHighlightsHtml(player, mode) {
-      const chips = [];
-      const add = (label, value) => chips.push(`<span class="directory-stat"><strong>${escapeHtml(String(value))}</strong> ${escapeHtml(label)}</span>`);
-      if (player.public_activity !== false) {
-        if (Number(player.typing_runs) > 0 && Number(player.typing_best_wpm) > 0) add('WPM best', formatCompactStat(player.typing_best_wpm));
-        const wins = (player.show_8ball !== false ? Number(player.pool_8_wins) || 0 : 0) + (player.show_9ball !== false ? Number(player.pool_9_wins) || 0 : 0);
-        if (wins > 0) add(wins === 1 ? 'pool win' : 'pool wins', formatCompactStat(wins));
-      }
-      const items = leaderboardItemCount(player);
-      if (mode !== 'items' && items > 0) add(items === 1 ? 'item' : 'items', formatCompactStat(items));
-      if (mode !== 'b1' && Number(player.b1_count ?? player.b1Count) > 0) add('B1', formatCompactStat(player.b1_count ?? player.b1Count));
-      if (Number(player.coin_bonus_percent) > 0) add('arcade bonus', '+' + formatCompactStat(player.coin_bonus_percent) + '%');
-      return chips.length ? `<div class="directory-highlights">${chips.slice(0, 3).join('')}</div>` : '';
+      const itemCount = leaderboardItemCount(player);
+      const entries = [
+        ['coins', 'Coins', (Number(player.balance) || 0).toFixed(3)],
+        ['items', 'Items', itemCount === null ? 'Private' : formatCompactStat(itemCount)],
+        ['season', 'Season 0', player.public_activity === false ? 'Private' : formatCompactStat(Number(player.season_score ?? seasonLeaderboardScore(player)) || 0)],
+        ['b1', 'B1', formatCompactStat(player.b1_count ?? player.b1Count)],
+        ['sar', 'SAR level', formatCompactStat(Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0))]
+      ];
+      if (Number(player.coin_bonus_percent) > 0) entries.push(['bonus', 'Arcade bonus', '+' + formatCompactStat(player.coin_bonus_percent) + '%']);
+      return `<div class="directory-highlights" aria-label="Player totals">${entries.filter(([key]) => key !== mode).map(([key, label, value]) =>
+        `<span class="directory-stat" data-directory-stat="${key}">${leaderboardMetricIcon(key, player)}<span class="directory-stat-copy"><strong>${escapeHtml(value)}</strong><small>${label}</small></span></span>`).join('')}</div>`;
     }
 
     function publicPlayerRowHtml(player, idx, options = {}) {
       const mode = leaderboardSortMode;
       const metrics = { coins: ['Coins', Number(player.balance) || 0], b1: ['B1', Number(player.b1_count ?? player.b1Count) || 0],
         items: ['Items', leaderboardItemCount(player)], uid: ['UID', player.uid],
-        stats: ['Activity score', seasonStatScore(player)], season: ['Season 0 score', Number(player.season_score) || seasonLeaderboardScore(player)] };
+        stats: ['Activity score', seasonStatScore(player)], season: ['Season 0 score', Number(player.season_score ?? seasonLeaderboardScore(player)) || 0] };
       const [label, value] = metrics[mode] || metrics.season;
       const hidden = value === null || player.public_activity === false && ['stats','season'].includes(mode);
       const rank = options.rank || idx + 1;
       const isSelf = !!currentUser && player.steam_id === currentUser.steamId;
       const profileId = player.uid || player.vanity_url || player.profile_username || player.steam_id;
       const href = '?id=' + encodeURIComponent(profileId || '');
-      const connections = publicIdentityLinksLimited(player.identities, player.steam_id, { website: player.profile_website, guns: player.profile_guns }, 5);
+      const connections = publicIdentityLinks(player.identities, player.steam_id, { website: player.profile_website, guns: player.profile_guns });
       const presence = player.public_activity === false ? '' : playerPresenceLineHtml(player.presence);
       return `<div class="${options.rowClass || 'player-item'} directory-entry${isSelf ? ' is-self' : ''}" ${options.dataAttr || 'data-player-index'}="${idx}" data-rank="${rank}" style="--player-accent:${normalizeProfileNameColor(player.profile_name_color) || 'var(--community-accent)'}">
         <span class="directory-rank" aria-label="Rank ${rank}">${rank < 4 ? '<span class="directory-rank-star" aria-hidden="true">✦</span>' : ''}${rank}</span>
         <a href="${href}" class="directory-avatar-link" data-open-directory-profile aria-label="Open ${escapeHtml(player.username || 'player')} profile"><img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.onerror=null;this.src=B1_COLLECTOR_AVATAR_FALLBACK"></a>
-        <div class="directory-player"><div class="directory-name-row"><a href="${href}" class="directory-name" data-open-directory-profile>${styledProfileNameHtml(player.username || 'Anonymous', player)}</a>${isSelf ? '<span class="directory-you">You</span>' : ''}<span class="directory-uid">#${Number(player.uid) || '—'}</span></div>
-          ${presence}${connections ? '<div class="directory-connections">' + connections + '</div>' : ''}${directoryHighlightsHtml(player, mode)}</div>
-        <div class="directory-metric"><small>${label}</small><strong>${hidden ? 'Private' : formatCompactStat(value)}</strong></div>
-        <div class="directory-actions">${!isSelf && player.steam_id ? `<button type="button" class="directory-action" data-directory-message aria-label="Message ${escapeHtml(player.username || 'player')}">${communityActionIcon('message')}</button>` : ''}<a class="directory-action" href="${href}" data-open-directory-profile aria-label="View ${escapeHtml(player.username || 'player')} profile">${communityActionIcon('profile')}</a></div></div>`;
+        <div class="directory-player"><div class="directory-name-row"><a href="${href}" class="directory-name" data-open-directory-profile>${styledProfileNameHtml(player.username || 'Anonymous', player)}</a>${isSelf ? '<span class="directory-you">You</span>' : ''}<span class="directory-uid" aria-label="UID ${Number(player.uid) || 'unknown'}">${leaderboardMetricIcon('uid')} ${Number(player.uid) || '—'}</span></div>
+          ${presence}${connections ? '<div class="directory-connections">' + connections + '</div>' : ''}</div>
+        <div class="directory-metric"><small>${leaderboardMetricIcon(mode)} ${label}</small><strong>${hidden ? 'Private' : mode === 'coins' ? Number(value).toFixed(3) : formatCompactStat(value)}</strong></div>
+        <div class="directory-actions">${!isSelf && player.steam_id ? `<button type="button" class="directory-action" data-directory-message aria-label="Message ${escapeHtml(player.username || 'player')}">${communityActionIcon('message')}</button>` : ''}<a class="directory-action" href="${href}" data-open-directory-profile aria-label="View ${escapeHtml(player.username || 'player')} profile">${communityActionIcon('profile')}</a></div>
+        <div class="directory-records">${directoryHighlightsHtml(player, mode)}${leaderboardStatsHtml(player)}</div></div>`;
     }
 
     function bindDirectoryRows(container, players, attribute = 'data-player-index') {
@@ -33671,7 +33681,7 @@
           balance: parseFloat(p.balance) || 0,
           b1_count: parseInt(p.b1_count) || 0,
           item_count: p.public_inventory === false ? null : (parseInt(p.item_count, 10) || 0),
-          season_score: Number(p.season_score) || seasonLeaderboardScore(p)
+          season_score: Number(p.season_score ?? seasonLeaderboardScore(p)) || 0
         }));
 
         renderPlayerList(allPlayersData);
@@ -33709,7 +33719,7 @@
         if (leaderboardSortMode === 'items') return leaderboardItemCount(player) ?? -1;
         if (leaderboardSortMode === 'uid') return -1 * (Number(player.uid) || 999999999);
         if (leaderboardSortMode === 'stats') return seasonStatScore(player);
-        return Number(player.season_score) || seasonLeaderboardScore(player);
+        return Number(player.season_score ?? seasonLeaderboardScore(player)) || 0;
       };
       return [...players].sort((a, b) => {
         const diff = valueFor(b) - valueFor(a);
