@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(700);
     await page.locator("#tabGames").click();
     for (const size of [
+      { width: 1920, height: 1080 },
       { width: 1440, height: 900 },
       { width: 1024, height: 620 },
       { width: 390, height: 700 },
@@ -82,7 +83,31 @@ const server = http.createServer((req, res) => {
           mode + " vertical overflow " + JSON.stringify(box),
         );
         assert.ok(box.scrollW <= box.w + 2, mode + " horizontal overflow");
+        const outer = await page.evaluate(() => { const r=document.querySelector('#chatWrapper').getBoundingClientRect();return {bottom:r.bottom,h:innerHeight,top:r.top}; });
+        assert.ok(outer.bottom<=outer.h+1, mode+' pushed chat outside viewport '+JSON.stringify(outer));
+        if (mode === "pool") {
+          const g = await page.evaluate(() => {
+            const table=document.querySelector('#poolTable'),field=table.parentElement,panel=field.parentElement;
+            const rect=e=>e.getBoundingClientRect().toJSON();
+            return {table:rect(table),field:rect(field),panel:rect(panel),style:{width:getComputedStyle(field).width,maxWidth:getComputedStyle(field).maxWidth,justify:getComputedStyle(field).justifySelf}};
+          });
+          assert.ok(Math.abs(g.table.x+g.table.width/2-g.panel.x-g.panel.width/2)<2, 'Pool must be centered '+JSON.stringify(g));
+          const expected = Math.min(g.field.width-28, (g.field.height-14)*2);
+          assert.ok(g.table.width >= expected-2, 'Pool must use the available stage, not a fixed maximum');
+        }
+        if (["crash","pachinko","roulette"].includes(mode) && size.width>760) {
+          const layout=await page.locator('#'+mode+'Panel').evaluate(el=>{
+            const rect=e=>e.getBoundingClientRect().toJSON(),stage=el.querySelector('.'+el.id.replace('Panel','')+'-stage'),rail=el.querySelector('.arcade-rail');
+            return {panel:rect(el),stage:rect(stage),rail:rect(rail),buttons:[...rail.querySelectorAll('button')].filter(e=>e.offsetHeight).map(rect)};
+          });
+          assert.ok(layout.stage.height >= layout.panel.height-3, mode+' stage must fill live window '+JSON.stringify(layout));
+          assert.ok(layout.rail.x >= layout.stage.right, mode+' uses the same right-hand rail');
+          if(mode==='crash') assert.ok(Math.abs(layout.buttons[0].y-layout.buttons[1].y)<1 && layout.buttons[0].height===layout.buttons[1].height,'Crash actions must align');
+        }
         if (mode === "roulette") {
+          assert.equal(await page.locator('#rouletteNumberGrid button').count(),37);
+          const numbers=await page.locator('#rouletteNumberGrid').evaluate(el=>{const b=el.getBoundingClientRect();return [...el.children].every(c=>{const r=c.getBoundingClientRect();return r.right<=b.right+1&&r.bottom<=b.bottom+1&&r.width>10;});});
+          assert.ok(numbers,'All 37 number buttons must fit');
           const amount = page.locator("#rouletteBetAmount");
           await amount.fill("20");
           await page.locator('[data-amount-factor="2"]').click();
@@ -121,6 +146,16 @@ const server = http.createServer((req, res) => {
         .locator("#" + mode + "Panel")
         .evaluate((el) => ({ h: el.clientHeight, scroll: el.scrollHeight }));
       assert.ok(fit.scroll <= fit.h + 2, mode + " fits with chat open");
+    }
+    await page.goto(base + "/arcade-lab/feed");
+    await page.locator('#feedCanvas').waitFor();
+    for (const size of [{width:1920,height:1080},{width:1024,height:500},{width:390,height:700}]) {
+      await page.setViewportSize(size);
+      const fit=await page.evaluate(()=>({w:document.querySelector('#game').getBoundingClientRect().width,h:document.querySelector('.arena').getBoundingClientRect().height,scroll:document.body.scrollHeight,canvas:document.querySelector('#feedCanvas').getBoundingClientRect().toJSON()}));
+      assert.ok(fit.w>=size.width-2,'Feed should use the whole window width');
+      assert.ok(fit.scroll<=size.height+2,'Feed must not overflow');
+      assert.ok(fit.h>=size.height*(size.width>760?.98:.7),'Feed arena should fill available height '+JSON.stringify(fit));
+      if(shots&&size.width===1920)await page.screenshot({path:path.join(shots,'studio-feed.png')});
     }
     await page.goto(base + "/arcade-lab/chess");
     await page.locator("#board .square").first().waitFor();
