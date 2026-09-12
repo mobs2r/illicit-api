@@ -22557,7 +22557,7 @@
             <button type="button" class="back-to-games" onclick="hideGameDetail()">Back to games</button>
           </div>
           <div class="library-detail-grid"><section class="library-media"><div id="libraryMediaStage"><img id="detailGameImage" class="detail-image" src="" alt="game art"></div><div id="libraryMediaRail" class="library-media-rail" aria-label="Screenshots and trailers"></div></section>
-          <aside class="library-overview"><div id="detailDescription" class="detail-description"></div><dl id="libraryMetadata" class="library-metadata"></dl><div>
+          <aside class="library-overview"><img id="libraryOverviewArt" alt="" class="library-overview-art"><div id="detailDescription" class="detail-description"></div><dl id="libraryMetadata" class="library-metadata"></dl><div>
             <button id="quickLaunchBtn" class="quick-launch-btn">🚀 QUICK LAUNCH</button>
           </div>
           <div class="detail-links" id="detailLinks"></div>
@@ -34534,7 +34534,7 @@
     Object.assign(gameIcons, {
       gta_v: gameIconSvgDataUri('GTA', '#E4572E'),
       red_dead_redemption_2: gameIconSvgDataUri('RDR2', '#8B2D17'),
-      webfishing_lure: gameIconSvgDataUri('WF', '#1EA7FF'),
+      webfishing_lure: '/assets/library/webfishing.jpg',
       project_zomboid: gameIconSvgDataUri('PZ', '#6E4F2A')
     });
 
@@ -43003,11 +43003,14 @@
     const steamMirrors = ['shared.steamstatic.com', 'fastly.steamstatic.com', 'akamai.steamstatic.com'];
 
     function setupSteamImage(img) {
-      if (!img || img.hasAttribute('data-steam-fallback')) return;
+      if (!img) return;
+      if (img._steamError) img.removeEventListener('error', img._steamError);
+      img.removeAttribute('data-steam-fallback');
+      img.removeAttribute('data-retry-count');
       try { if (!new URL(img.src).hostname.endsWith('.steamstatic.com')) return; } catch (_) { return; }
       img.setAttribute('data-steam-fallback', 'true');
       const originalSrc = img.src;
-      img.addEventListener('error', function onError() {
+      img._steamError = function onError() {
         let retries = parseInt(img.getAttribute('data-retry-count') || '0', 10);
         if (retries >= steamMirrors.length) return;
         try {
@@ -43024,7 +43027,8 @@
         } catch (e) {
           img.setAttribute('data-retry-count', retries + 1);
         }
-      });
+      };
+      img.addEventListener('error', img._steamError);
     }
 
     function applySteamImageFallback() {
@@ -44385,10 +44389,24 @@
 
     let libraryDetailSequence = 0;
     let libraryDetailController = null;
+    let libraryHls = null;
+    let libraryHlsLoader = null;
+    function loadLibraryHls() {
+      if (window.Hls) return Promise.resolve(window.Hls);
+      if (!libraryHlsLoader) libraryHlsLoader = new Promise((resolve, reject) => {
+        const script = document.createElement('script'); script.src = '/library-assets/hls.min.js';
+        script.onload = () => resolve(window.Hls);
+        script.onerror = () => { libraryHlsLoader = null; script.remove(); reject(new Error('Trailer player unavailable')); };
+        document.head.appendChild(script);
+      });
+      return libraryHlsLoader;
+    }
     function stopLibraryMedia() {
       libraryDetailSequence += 1;
       libraryDetailController?.abort();
+      libraryHls?.destroy(); libraryHls = null;
       document.querySelectorAll('#libraryMediaStage iframe, #libraryMediaStage video').forEach(el => { if (el.pause) el.pause(); el.remove(); });
+      document.querySelector('#libraryMediaStage .library-media-error')?.remove();
     }
 
     async function hydrateLibraryDetail(gameId, game) {
@@ -44399,27 +44417,64 @@
       const stage = document.getElementById('libraryMediaStage');
       const image = document.getElementById('detailGameImage'); image.hidden = false;
       const rail = document.getElementById('libraryMediaRail'); rail.replaceChildren();
+      let chosenByUser = false;
+      let railFrame = 0, lastRailTime = 0, railDirection = 1, manualUntil = 0;
+      rail.tabIndex = 0;
+      const railTick = time => {
+        const elapsed = Math.min(40, time - (lastRailTime || time)); lastRailTime = time;
+        if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches && !rail.matches(':hover,:focus-within') && time > manualUntil) {
+          const end = rail.scrollWidth - rail.clientWidth;
+          if (end > 1) { rail.scrollLeft += railDirection * elapsed * .024; if (rail.scrollLeft >= end - 1) railDirection = -1; else if (rail.scrollLeft <= 0) railDirection = 1; }
+        }
+        railFrame = requestAnimationFrame(railTick);
+      };
+      railFrame = requestAnimationFrame(railTick);
+      controller.signal.addEventListener('abort', () => cancelAnimationFrame(railFrame), { once: true });
+      rail.addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && rail.scrollWidth > rail.clientWidth) { event.preventDefault(); rail.scrollLeft += event.deltaY; } manualUntil = performance.now() + 2500; }, { passive: false, signal: controller.signal });
+      rail.addEventListener('keydown', event => { if (event.target === rail && ['ArrowLeft','ArrowRight'].includes(event.key)) { event.preventDefault(); rail.scrollLeft += event.key === 'ArrowLeft' ? -130 : 130; } }, { signal: controller.signal });
+      const overviewArt = document.getElementById('libraryOverviewArt');
+      overviewArt.src = game.headerImage || gameIcons[gameId]; setupSteamImage(overviewArt);
       const metadata = document.getElementById('libraryMetadata');
       metadata.innerHTML = `<div><dt>Developer</dt><dd>${escapeHtml(game.developer || '—')}</dd></div><div><dt>Genre</dt><dd>${escapeHtml((game.tags || []).join(' · '))}</dd></div>`;
       const source = document.getElementById('libraryMetadataSource'); source.textContent = ''; source.removeAttribute('href');
       const people = document.getElementById('libraryPlayers'); people.textContent = currentUser ? 'Loading community activity…' : 'Sign in to see friends and community activity.';
-      const showMedia = media => {
+      const showMedia = async media => {
+        libraryHls?.destroy(); libraryHls = null;
         stage.querySelectorAll('iframe,video').forEach(el => { if (el.pause) el.pause(); el.remove(); });
-        if (media.image) { image.hidden = false; image.src = media.image; image.alt = `${game.name} screenshot`; return; }
+        stage.querySelector('.library-media-error')?.remove();
+        if (media.image) { image.hidden = false; image.src = media.image; setupSteamImage(image); image.alt = `${game.name} screenshot`; return; }
         image.hidden = true;
         if (media.youtube && /^[A-Za-z0-9_-]{11}$/.test(media.youtube)) {
           const frame = document.createElement('iframe'); frame.src = `https://www.youtube-nocookie.com/embed/${media.youtube}?rel=0`;
           frame.title = `${game.name} official trailer`; frame.allowFullscreen = true; frame.allow = 'encrypted-media; picture-in-picture'; frame.referrerPolicy = 'strict-origin-when-cross-origin'; stage.appendChild(frame);
         } else if (media.url) {
-          const video = document.createElement('video'); video.src = media.url; video.controls = true; video.preload = 'metadata'; stage.appendChild(video);
+          const video = document.createElement('video'); video.controls = true; video.playsInline = true; video.preload = 'metadata'; video.poster = media.thumbnail || game.headerImage || ''; stage.appendChild(video);
+          const unavailable = () => {
+            if (!current() || !stage.contains(video) || stage.querySelector('.library-media-error')) return;
+            const notice = document.createElement('a'); notice.className = 'library-media-error'; notice.textContent = 'Trailer unavailable here · Watch on Steam ↗';
+            notice.href = `https://store.steampowered.com/app/${game.steamId}/`; notice.target = '_blank'; notice.rel = 'noopener noreferrer'; stage.appendChild(notice);
+          };
+          video.addEventListener('error', unavailable, { once: true });
+          if (media.format !== 'hls' || video.canPlayType('application/vnd.apple.mpegurl')) video.src = media.url;
+          else try {
+            const Hls = await loadLibraryHls();
+            if (!current() || !stage.contains(video)) return;
+            if (!Hls?.isSupported()) { unavailable(); return; }
+            libraryHls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 15 });
+            libraryHls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { libraryHls?.destroy(); libraryHls = null; unavailable(); } });
+            libraryHls.loadSource(media.url); libraryHls.attachMedia(video);
+          } catch (_) { unavailable(); }
         }
       };
       const addMedia = (media, label) => {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'library-media-choice'; button.setAttribute('aria-label', label);
         if (media.thumbnail || media.image) { const thumb = document.createElement('img'); thumb.src = media.thumbnail || media.image; thumb.alt = ''; thumb.loading = 'lazy'; button.appendChild(thumb); }
         const caption = document.createElement('span'); caption.textContent = label; button.appendChild(caption);
-        button.onclick = () => { rail.querySelectorAll('button').forEach(el => el.classList.toggle('active', el === button)); showMedia(media); };
+        button.setAttribute('aria-pressed', 'false');
+        const select = () => { rail.querySelectorAll('button').forEach(el => { el.classList.toggle('active', el === button); el.setAttribute('aria-pressed', String(el === button)); }); showMedia(media); };
+        button.onclick = () => { chosenByUser = true; select(); };
         rail.appendChild(button);
+        return select;
       };
       addMedia({ image: game.headerImage || gameIcons[gameId] }, 'Cover');
       const mediaTask = (async () => {
@@ -44428,9 +44483,11 @@
           const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Store media unavailable.'); if (!current()) return;
           document.getElementById('detailDescription').textContent = data.description || game.description || '';
           metadata.innerHTML = [['Developer',data.developer],['Publisher',data.publisher],['Released',data.releaseDate],['Genre',(data.genres || []).join(' · ')]].filter(([,v]) => v).map(([k,v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
-          for (const video of data.videos || []) addMedia(video, '▶ Trailer');
-          for (const video of data.movies || []) addMedia(video, `▶ ${video.name || 'Trailer'}`);
+          let firstTrailer;
+          for (const video of data.movies || []) { const select = addMedia(video, `▶ ${video.name || 'Trailer'}`); firstTrailer ||= select; }
+          for (const video of data.videos || []) { const select = addMedia({ ...video, thumbnail: game.headerImage }, '▶ Trailer'); firstTrailer ||= select; }
           (data.screenshots || []).forEach((s,i) => addMedia(s, `Screenshot ${i + 1}`));
+          if (!chosenByUser && firstTrailer) firstTrailer();
           source.textContent = `View on ${data.source || 'official site'} ↗`; source.href = data.sourceUrl;
           if (data.videos?.[0]?.youtube) { const link = document.createElement('a'); link.href = `https://www.youtube.com/watch?v=${data.videos[0].youtube}`; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Watch on YouTube ↗'; rail.appendChild(link); }
         } catch (error) { if (current() && error.name !== 'AbortError') source.textContent = 'Store media unavailable. Official game links are still available.'; }
@@ -44472,6 +44529,7 @@
       document.getElementById('detailGameTitle').innerHTML = `${gameIconUrl ? `<img src="${escapeHtml(gameIconUrl)}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;" alt="">` : ''} ${escapeHtml(game.name)}`;
       const detailImg = document.getElementById('detailGameImage');
       detailImg.src = game.headerImage || gameIconUrl;
+      detailImg.alt = `${game.name} artwork`;
       setupSteamImage(detailImg);
       let detailDescription = game.description || '';
       if (game.profileBonus === 'sar') {

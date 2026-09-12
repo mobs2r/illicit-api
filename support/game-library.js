@@ -37,8 +37,10 @@ function steamMetadata(data, game) {
     genres: list(data.genres).slice(0, 6).map(g => text(g?.description)), headerImage: mediaUrl(data.header_image),
     screenshots: list(data.screenshots).slice(0, 12).map(s => ({ image: mediaUrl(s?.path_full), thumbnail: mediaUrl(s?.path_thumbnail) })).filter(s => s.image),
     videos: game.youtube ? [{ youtube: game.youtube, name: 'Official trailer' }] : [],
-    // Only expose browser-playable files, not DASH manifests presented as MP4.
-    movies: list(data.movies).slice(0, 3).map(m => ({ name: text(m?.name), url: mediaUrl(m?.mp4?.max || m?.mp4?.['480']), thumbnail: mediaUrl(m?.thumbnail) })).filter(m => m.url) };
+    // Steam now supplies HLS. Keep its format explicit; DASH is not an MP4 file.
+    movies: list(data.movies).slice(0, 3).map(m => ({ name: text(m?.name),
+      url: mediaUrl(m?.hls_h264 || m?.mp4?.max || m?.mp4?.['480']),
+      format: m?.hls_h264 ? 'hls' : 'mp4', thumbnail: mediaUrl(m?.thumbnail) })).filter(m => m.url) };
 }
 function createLibrary({ fetchImpl = fetch, now = Date.now } = {}) {
   const cache = new Map();
