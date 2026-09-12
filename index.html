@@ -19274,7 +19274,23 @@
     :is(#welcomeZap,#rewardsZap):hover .zap-logo,:is(#welcomeZap,#rewardsZap):focus-visible .zap-logo { animation:none;opacity:1; }
     .omerta-home-side .omerta-home-panel { flex:0 0 auto; }
     .omerta-home-links span img { width:18px;height:18px;object-fit:contain;display:block; }
-    #homeProfileSummary { padding:16px; }
+    /* Navigation has its own welcome strip; Rewards retains the full banner. */
+    .navigation-home .navigation-welcome { display:flex;align-items:center;gap:36px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;height:auto;min-height:220px;margin-bottom:24px; }
+    body.omerta-light-mode .navigation-home .navigation-welcome { background:none; }
+    .navigation-home .navigation-welcome .omerta-welcome-art { flex:0 0 240px;align-self:stretch;min-height:220px; }
+    .navigation-home .omerta-welcome-grid { inset:-12px -80px -12px -24px;mask-image:radial-gradient(ellipse at 42% 50%,#000 8%,transparent 70%); }
+    .navigation-home .omerta-welcome-art::before { border-style:dashed;border-top-color:var(--home-accent);animation:navigation-orbit 48s linear infinite reverse; }
+    .navigation-home .omerta-welcome-art::after { border-style:dashed;border-right-color:var(--home-accent);animation:navigation-orbit 32s linear infinite; }
+    @keyframes navigation-orbit { from { transform:translate(-50%,-50%) rotate(0deg); } to { transform:translate(-50%,-50%) rotate(360deg); } }
+    #navigationGreeting { position:relative;min-width:0;flex:1;padding:24px 0; }
+    #navigationGreeting h1 { margin:0 0 16px;color:var(--home-text);font-size:clamp(25px,3vw,42px);font-weight:600;line-height:1.2;text-align:left;overflow-wrap:anywhere; }
+    #navigationGreeting h1 span { display:block;margin-top:6px; }
+    .navigation-balance { color:var(--home-muted);font-size:14px;font-variant-numeric:tabular-nums;margin:0 0 18px; }
+    .navigation-welcome-action { padding:9px 16px;border:1px solid var(--home-line);border-radius:7px;background:var(--home-bg);color:var(--home-accent);cursor:pointer; }
+    .navigation-welcome-action:hover { border-color:var(--home-accent);background:var(--home-inset); }
+    .navigation-welcome-action:focus-visible { outline:2px solid var(--home-accent);outline-offset:4px; }
+    @media(max-width:600px) { .navigation-home .navigation-welcome { gap:12px;min-height:190px; }.navigation-home .navigation-welcome .omerta-welcome-art { flex-basis:144px;min-height:190px; }.navigation-home .omerta-welcome-art::before { width:140px;height:140px; }.navigation-home .omerta-welcome-art::after { width:108px;height:108px; }#navigationGreeting { padding:16px 0; }#navigationGreeting h1 { font-size:24px; } }
+    @media(prefers-reduced-motion:reduce) { .navigation-home .omerta-welcome-art::before,.navigation-home .omerta-welcome-art::after { animation:none; } }
     .home-profile-identity { display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:var(--home-text);text-align:left;cursor:pointer; }
     .home-profile-identity img { width:48px;height:48px;object-fit:cover;border-radius:12px;border:1px solid var(--home-line); }
     .home-profile-identity strong { overflow-wrap:anywhere;font-size:15px; }
@@ -19429,25 +19445,20 @@
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
         <!-- Navigation View -->
         <div id="navigationView">
-          <section class="omerta-home" aria-labelledby="omertaHomeTitle">
-            <div class="omerta-home-grid">
-              <div>
-                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
-                <div class="omerta-home-games">
-                  <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
-                  <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
-                </div>
-                <div class="home-third-party"></div>
-                <div class="home-services"></div>
-              </div>
-              <div class="omerta-home-side">
-                <section class="omerta-home-panel home-profile-panel" aria-labelledby="homeProfileHeading"><h2 id="homeProfileHeading">Your Profile</h2><div id="homeProfileSummary"></div></section>
-                <section class="omerta-home-panel" aria-labelledby="omertaHomeCollection"><h2 id="omertaHomeCollection">Your Collection</h2><div class="omerta-home-links"><a href="/?loadout" data-home-tab="inventory"><span aria-hidden="true">▦</span>Inventory</a><a href="/?shop" data-home-tab="market"><span aria-hidden="true">▱</span>Shop</a><a href="/?market" data-home-tab="auction"><span aria-hidden="true">◇</span>Player Market</a><a href="/?wiki" data-home-tab="wiki"><span aria-hidden="true">▤</span>Item Wiki</a></div></section>
-                <section class="omerta-home-panel" aria-labelledby="omertaHomeCommunity"><h2 id="omertaHomeCommunity">Community</h2><div class="omerta-home-links"><a href="/?art" data-home-tab="furry"><span aria-hidden="true">✦</span>Art &amp; Artists</a><a href="/?stats" data-home-tab="profiles"><span aria-hidden="true">◉</span>Profiles</a><a href="/?music" data-home-tab="music"><span aria-hidden="true">♫</span>Music</a><a href="/?downloads" data-home-tab="downloads"><span aria-hidden="true">↓</span>Downloads</a></div></section>
-              </div>
-            </div>
+          <section class="omerta-home navigation-home" aria-label="Omerta navigation">
+            <header class="omerta-welcome navigation-welcome">
+              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
+              <div id="navigationGreeting"><h1>Welcome to Omerta</h1></div>
+            </header>
+            <div class="omerta-home-games"></div>
+            <div class="home-services"></div>
+            <div class="home-third-party"></div>
           </section>
         </div>
+
+        <template id="rewardsWelcomeTemplate">
+          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap to earn one coin"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
+        </template>
 
         <!-- Music View -->
         <div id="musicView" style="display:none;">
@@ -44912,7 +44923,42 @@
     }
 
     function renderHomeProfile() {
-      ['homeProfileSummary','rewardsProfileSummary'].forEach(id => renderProfileTile(document.getElementById(id)));
+      renderNavigationGreeting();
+      renderProfileTile(document.getElementById('rewardsProfileSummary'));
+    }
+
+    function renderNavigationGreeting() {
+      const root = document.getElementById('navigationGreeting');
+      if (!root) return;
+      const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, currentUser?.balance, profileStyle]);
+      if (root.dataset.signature === signature) return;
+      root.dataset.signature = signature;
+      root.replaceChildren();
+      const heading = document.createElement('h1');
+      heading.textContent = currentUser ? 'Welcome, ' : 'Welcome to Omerta';
+      if (currentUser) {
+        const name = document.createElement('span');
+        name.textContent = currentUser.username || 'player';
+        name.setAttribute('style', profileStyle);
+        heading.append(name);
+      }
+      root.append(heading);
+      if (currentUser) {
+        const balance = document.createElement('p');
+        balance.className = 'navigation-balance';
+        const amount = Number(currentUser.balance);
+        balance.textContent = `🪙 ${Number.isFinite(amount) ? amount.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—'} Coins`;
+        root.append(balance);
+      }
+      const action = document.createElement('button');
+      action.type = 'button'; action.className = 'navigation-welcome-action';
+      action.textContent = currentUser ? 'View Rewards ↗' : 'Sign In';
+      action.addEventListener('click', () => {
+        if (!currentUser) return openAccountSettings();
+        switchTab('games'); activateArcadePanel('dailyPanel');
+      });
+      root.append(action);
     }
 
     function renderProfileTile(root) {
@@ -45100,17 +45146,12 @@
             const name = document.createElement('strong'); name.className = 'omerta-home-card-copy'; name.textContent = game.name;
             link.append(visual, name); thirdParty.append(link);
           }
-          mountHomeScroller(thirdParty, 'Third-party Games');
+          mountHomeScroller(thirdParty, 'Third-Party');
         }
         const services = document.querySelector('.home-services');
-        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, 'Connections', true); }
+        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, 'Integrations', true); }
         refreshHomeGamePreviews();
         document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
-        for (const link of document.querySelectorAll('.omerta-home-links [data-home-tab]')) {
-          const sourceId = {inventory:'tabInventory',market:'tabMarket',auction:'tabAuction',wiki:'tabWiki',furry:'tabFurry',profiles:'tabProfiles',music:'tabMusic',downloads:'tabDownloads'}[link.dataset.homeTab];
-          const source = document.getElementById(sourceId), icon = link.querySelector('span');
-          if (source && icon) { icon.replaceChildren(...[...source.childNodes].map(node => node.cloneNode(true))); icon.querySelectorAll('[id]').forEach(node => node.removeAttribute('id')); }
-        }
         setupRewardsIntro();
         renderHomeProfile();
         quietNavigationTooltips();
@@ -45118,7 +45159,7 @@
     }
 
     function setupRewardsIntro() {
-      const root=document.getElementById('rewardsWelcome'),source=document.querySelector('#navigationView .omerta-welcome');
+      const root=document.getElementById('rewardsWelcome'),source=document.getElementById('rewardsWelcomeTemplate')?.content.firstElementChild;
       if(!root || !source || root.children.length) return;
       const banner=source.cloneNode(true);
       const ids={omertaHomeTitle:'rewardsWelcomeTitle',welcomeZap:'rewardsZap',welcomeZapStatus:'rewardsZapStatus'};
