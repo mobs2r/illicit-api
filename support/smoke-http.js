@@ -133,6 +133,11 @@ async function stopServer() {
 
 async function run() {
   await waitForServer();
+  const unsignedKick = await fetch(`${baseUrl}/webhooks/kick`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender: { identity: { badges: [{ type: 'subscriber' }] } } })
+  });
+  assert(unsignedKick.status === 401, 'Kick webhook must reject unsigned subscription claims before database access');
   const allowed = await fetch(`${baseUrl}/api/auth/config`, {
     headers: { Origin: 'https://allowed-smoke.example' }
   });

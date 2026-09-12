@@ -35506,6 +35506,14 @@
       const scopeLabel = communityChatEmoteProviderFilter === 'all'
         ? 'connected emotes'
         : `${CHAT_EMOTE_PROVIDER_LABELS[communityChatEmoteProviderFilter] || 'provider'} emotes`;
+      const kickNotice = document.getElementById('communityChatKickNotice');
+      if (kickNotice) {
+        const kick = providerMap.get('kick');
+        kickNotice.hidden = communityChatEmoteProviderFilter !== 'kick' || !kick || kick.state === 'needs_link';
+        kickNotice.textContent = kick?.error || (kick?.verification === 'awaiting_channel_event'
+          ? 'Global emotes are ready. Subscriber emotes require a verified Kick channel event; linking alone cannot import subscriptions.'
+          : 'Kick globals and verified channel emotes. Refresh after subscription verification.');
+      }
 
       if (visibleEmotes.length) {
         if (options.append) {
@@ -35613,6 +35621,7 @@
         <select class="chat-emote-search" id="communityChatEmoteSort" aria-label="Sort emotes"><option value="name">Name A–Z</option><option value="source">Game / Channel</option></select>
       </div>
       <div class="chat-emote-results-head"><span class="chat-emote-results-meta" id="communityChatEmoteResultMeta" aria-live="polite"></span><span id="communityChatEmoteResultAction" hidden></span></div>
+      <div class="chat-emote-results-meta" id="communityChatKickNotice" hidden></div>
       <div class="chat-emote-grid" id="communityChatEmoteGrid" tabindex="0" aria-label="Available emotes, scroll to load more"></div>`;
 
       const collectionSelect = document.getElementById('communityChatEmoteCollection');
