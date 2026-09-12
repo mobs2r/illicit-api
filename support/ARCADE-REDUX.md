@@ -19,14 +19,23 @@ This is an implementation tracker, not a claim that every game has been rebuilt.
 
 ## New games: decisions and acceptance criteria
 
-These games are not implemented or charged by this change.
+- **Chess is playable:** free computer opponent or two players on one device; original white/black SVG pieces; legal moves, checkmate, castling, en passant, promotion choice, draws, flip, restart, and resignation. It is not online multiplayer. Games are not persisted after a reload. The computer uses a modest two-ply search, not a competitive chess engine.
+- **Feed is playable:** free solo bot arena with the equipped ball and trail colors, food, splitting, ejection, merging, viruses, elimination, and free restart. No coins are spent or earned. This is not yet an authoritative online arena.
+- **Place is playable:** shared persistent 96×96 canvas; exactly 1 coin per confirmed pixel; 16 standard colors plus owned usable shop-felt colors. Selection, panning, and zooming are free. Server-side account and pixel locks protect concurrent placement; debit, pixel, receipt, and ledger entry commit together. Pending receipts survive a reload and retries cannot debit twice. Same-color placements are rejected without charge.
 
-- **Chess:** decide computer opponents versus live multiplayer first. Include legal move enforcement, check/checkmate/stalemate, promotion, castling, en passant, repetition/draw rules, accessible board controls, and restart/resign handling.
-- **Feed:** original cell-eating game with Omerta cosmetics. Decide computer opponents versus live multiplayer and the entry fee. Proposed prototype fee: 10 coins, no coin winnings. Require a server-authorized entry receipt, retry-safe charging, clear elimination/re-entry, bounded world population, and input validation.
-- **Place:** original collaborative pixel board. Confirm per-pixel pricing (proposed: 1 coin). Require persistent board revisions, server-side ownership checks for cosmetic palettes, atomic debit plus placement, retry-safe receipts, rate limits, moderation/rollback, and coherent concurrent updates.
+The user confirmed free Feed and optional wagers, and 1 coin per Place pixel. Feed wager transfer rules are still undecided. Feed and Chess wagers remain disabled: no entry fees, stake custody, cash-out, or live-player payouts have been implemented. Define full-pot versus entry-only transfer, banking, disconnects, timeouts, draws, anti-cheat, and server-authoritative settlement before enabling them.
+
+## New-game deployment and maintenance
+
+- Game modules live in `support/arcade-lab/`, served through explicit `/arcade-lab/:game` and `/arcade-assets/:file` allowlists. The parent passes session/theme/loadout context only to its trusted API origin; credentials never appear in iframe URLs or DOM attributes.
+- Chess rules use pinned `chess.js` 1.4.0. Run the normal dependency installation before starting the server.
+- Apply `supabase/migrations/20260912020822_place_board.sql` to each independent instance. This additive migration was applied and verified on Omerta's Supabase project for this change; no continued-dev.sql rerun is required for Place there. Atlantis was not changed.
+- Place tables are server-only: RLS enabled, no browser policies, anon/authenticated grants revoked. Supabase's informational "RLS enabled, no policy" notice is intentional for these tables.
+- Operators can audit placement account/coordinates/colors through `place_receipts` and the `place_pixel` ledger reason. A moderation UI, automated abuse detection, revision history/rollback tooling, and board expansion remain follow-up work; do not describe them as shipped.
+- Checks: `support/place.test.js` covers transaction order, replay, bad input, funds, ownership, rollback, and chess rules. `support/new-games-browser-check.cjs` exercises real served assets and embedded UI with mocked account/Place responses, including a dropped response followed by a reload and a single-charge retry. It needs Playwright with Edge; set `PLAYWRIGHT_MODULE` or `NODE_PATH` when installed outside this project. Optional `QA_SCREENSHOTS` selects an existing output directory. No real user coins are spent by these tests.
 
 Use original code, art, branding, and interface design; emulate the requested game mechanics rather than copying another game's assets or service.
 
 ## Release gate
 
-New paid modes must not launch with client-only balance changes, temporary in-memory persistence, or placeholder payment success. Test insufficient balance, duplicate requests, disconnect/retry, authorization, and concurrency before enabling fees. No production database or hosting changes are part of this first slice.
+New paid modes must not launch with client-only balance changes, temporary in-memory persistence, or placeholder payment success. Test insufficient balance, duplicate requests, disconnect/retry, authorization, and concurrency before enabling fees. The Place schema is additive; existing accounts, balances, rewards, and game settlements are not migrated. Full multi-session load testing and moderation tooling remain necessary before promoting Place beyond a small prototype release.

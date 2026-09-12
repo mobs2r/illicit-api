@@ -11,7 +11,7 @@
     "doctor:strict": "node support/doctor.js --strict",
     "check:quick": "node --check server.js && node support/doctor.js",
     "test": "npm run check",
-    "check": "node --check server.js && node --test support/emote-picker.test.js support/shop-purchase.test.js support/chat-reliability.test.js support/kick-oauth.test.js support/x-oauth.test.js support/site-polish.test.js support/arcade-rewards.test.js support/arcade-redux.test.js support/rewards.test.js support/profile-sar.test.js support/art-contributions.test.js support/economy-bonds.test.js support/runtime-contracts.test.js && node support/auth/totp.test.js && node support/chasterstrike/rules.test.js && node support/chasterstrike/share-codes.test.js && node support/typing-content.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
+    "check": "node --check server.js && node --test support/emote-picker.test.js support/shop-purchase.test.js support/chat-reliability.test.js support/kick-oauth.test.js support/x-oauth.test.js support/site-polish.test.js support/arcade-rewards.test.js support/arcade-redux.test.js support/place.test.js support/rewards.test.js support/profile-sar.test.js support/art-contributions.test.js support/economy-bonds.test.js support/runtime-contracts.test.js && node support/auth/totp.test.js && node support/chasterstrike/rules.test.js && node support/chasterstrike/share-codes.test.js && node support/typing-content.test.js && node support/check-inline-scripts.js && node support/check-mmm-embed.js && node support/audit-endpoints.js && node support/smoke-http.js",
     "check:qol": "node --test support/emote-picker.test.js support/shop-purchase.test.js support/chat-reliability.test.js support/x-oauth.test.js support/site-polish.test.js support/profile-sar.test.js support/art-contributions.test.js",
     "check:postgres": "node support/check-postgres-parameter-reuse.js",
     "smoke": "node support/smoke-http.js"
@@ -22,6 +22,7 @@
   "dependencies": {
     "@laihoe/demoparser2": "0.41.3",
     "busboy": "^1.6.0",
+    "chess.js": "1.4.0",
     "compression": "^1.8.1",
     "connect-pg-simple": "^9.0.1",
     "cors": "^2.8.5",
