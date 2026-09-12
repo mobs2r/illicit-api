@@ -16,7 +16,7 @@ const {dailyCatalog,achievements}=require('./rewards');
   await page.route('https://**/*',async route=>{
    const p=new URL(route.request().url()).pathname;
    const send=data=>route.fulfill({json:data});
-   if(p==='/api/me')return send({steamId:'fixture',username:'Test Player',balance,uid:42,b1Count:12,b1BonusPercent:1.2,sarLevel:25,sarBonusPercent:2.5,arcadeBonusPercent:3.7,identities:[]});
+   if(p==='/api/me')return send({steamId:'fixture',username:'Test Player',balance,uid:42,b1Count:12,b1BonusPercent:1.2,sarLevel:25,sarBonusPercent:2.5,arcadeBonusPercent:3.7,identities:[{provider:'steam',providerUserId:'fixture'},{provider:'kick',providerUserId:'fixture-kick'}]});
    if(p==='/api/settings')return send({settings:{profileNameColor:'#22bb66',profileNameFont:'Times New Roman'}});
    if(p==='/api/rewards')return send(state);
    if(p==='/api/rewards/claim'){
@@ -32,6 +32,13 @@ const {dailyCatalog,achievements}=require('./rewards');
   if(process.env.QA_SCREENSHOTS)await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,'navigation-signed-in.png')});
   assert.equal(await page.locator('#navigationGreeting button').count(),0);
   assert.equal(await page.locator('#navigationGreeting h1').textContent(),'Welcome to Omerta Chat!');
+  assert.equal(await page.locator('.navigation-profile-link').getAttribute('href'),'/?id=42');
+  assert.equal(await page.locator('.navigation-profile-link img').count(),1);
+  assert.equal(await page.locator('.home-services').getAttribute('data-static'),'true');
+  assert.equal(await page.locator('.home-services > [data-scroller-copy]').count(),0);
+  assert.deepEqual(await page.locator('.home-services > button').evaluateAll(els=>els.map(el=>el.dataset.homeService)),['steam','kick']);
+  const connectionsStart=await page.locator('.home-services').evaluate(el=>el.scrollLeft);
+  await page.waitForTimeout(500);assert.equal(await page.locator('.home-services').evaluate(el=>el.scrollLeft),connectionsStart);
   await page.locator('#tabGames').click();
   await page.locator('[data-mini-tab="dailyPanel"]').click();
   await page.locator('.reward-row').first().waitFor();

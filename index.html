@@ -19287,7 +19287,7 @@
     .navigation-home .omerta-welcome-art { --dial-radius:95px; }
     .navigation-home .omerta-welcome-art .welcome-mark-name { top:50%;left:50%;bottom:auto;width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2);transform:translate(-50%,-50%);z-index:2;pointer-events:none;letter-spacing:0; }
     .navigation-home .welcome-mark-name span { position:absolute;top:-6px;left:calc(50% - 6px);width:12px;height:12px;font:600 11px/12px monospace;transform-origin:50% calc(var(--dial-radius) + 6px);transform:rotate(var(--letter-angle));text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent);animation:dial-letter-pass 48s linear infinite;animation-delay:var(--letter-delay); }
-    @keyframes dial-letter-pass { 0%,25%,100% { opacity:.12;text-shadow:none; } .556%,24.444%,25.556%,99.444% { opacity:1;text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent); } }
+    @keyframes dial-letter-pass { 0%,24.444%,100% { opacity:.12;text-shadow:none; } 25.556%,99.444% { opacity:1;text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent); } }
     @media(max-width:600px) { .navigation-home .omerta-welcome-art { --dial-radius:70px; } }
     @media(prefers-reduced-motion:reduce) { .navigation-home .welcome-mark-name span { animation:none;opacity:1; } }
     #navigationGreeting { position:relative;min-width:0;flex:1;padding:24px 0; }
@@ -19341,8 +19341,19 @@
     .navigation-welcome-content { flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(4px,1.8cqh,12px); }
     #navigationGreeting { padding:0;flex:none; }
     #navigationGreeting h1 { margin:0;font-size:clamp(16px,4.8cqh,34px);line-height:1.15; }
-    #navigationGreeting .navigation-username { margin:clamp(4px,1.2cqh,10px) 0 0;font-size:clamp(14px,5cqh,32px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-    #navigationGreeting .navigation-welcome-action { margin-top:8px;padding:6px 12px; }
+    .navigation-profile-link { display:flex;align-items:center;gap:10px;min-width:0;margin-top:clamp(4px,1.2cqh,10px);text-decoration:none!important; }
+    .navigation-profile-link img { width:clamp(24px,6cqh,40px);height:clamp(24px,6cqh,40px);border-radius:9px;object-fit:cover;flex:none; }
+    #navigationGreeting .navigation-username { margin:0;font-size:clamp(14px,5cqh,32px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .navigation-connections { display:flex;align-items:center;gap:8px;min-width:0; }
+    .navigation-connections[hidden],.navigation-connections.is-signed-in .navigation-signin-symbol { display:none; }
+    .navigation-connections .home-scroller { flex:1;min-width:0; }
+    .navigation-signin-symbol { flex:none;background:none;border:0;color:var(--home-accent);font-size:22px;padding:4px;cursor:pointer; }
+    .navigation-home .home-scroll-rail { mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent); }
+    .navigation-home .home-scroll-rail[data-static="true"] { mask-image:none; }
+    .navigation-home .home-scroller:has([data-static="true"]) .home-scroll-edge { display:none; }
+    .navigation-home .home-keyboard-prompt { display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:2px; }
+    .home-typing-ball { display:inline-flex;width:22px;height:22px;flex:none;letter-spacing:0; }
+    .home-typing-ball .ball-preview { width:100%;height:100%; }
     .navigation-home .home-scroller { min-height:0;margin:0; }
     .navigation-home > .home-scroller :is(.home-scroller-viewport,.home-scroll-rail) { height:100%;min-height:0; }
     .navigation-home .home-scroll-rail > .omerta-home-card { display:flex;flex-direction:column;flex-basis:clamp(180px,26%,280px); }
@@ -19478,10 +19489,10 @@
         <div id="navigationView">
           <section class="omerta-home navigation-home" aria-label="Omerta navigation">
             <header class="omerta-welcome navigation-welcome">
-              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 30% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
+              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 15% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
               <div class="navigation-welcome-content">
                 <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
-                <div class="home-services"></div>
+                <div class="navigation-connections"><button type="button" class="navigation-signin-symbol" data-home-account aria-label="Sign in options">➜]</button><div class="home-services"></div></div>
               </div>
             </header>
             <div class="omerta-home-games"></div>
@@ -19490,7 +19501,7 @@
         </div>
 
         <template id="rewardsWelcomeTemplate">
-          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 30% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
+          <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2 id="omertaHomeTitle">Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 15% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><small class="welcome-mark-motto">WELCOME TO THE FAMILY</small><span id="welcomeZapStatus" class="sr-only" role="status"></span></div></div>
         </template>
 
         <!-- Music View -->
@@ -23048,6 +23059,7 @@
     let currentUser = null;
     let pendingTwoFactorChallenge = '';
     try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
+    let authConfigValidated = false;
     let authConfig = {
       appVersion: '1.0.0',
       providers: {
@@ -24567,12 +24579,15 @@
         const data = await res.json();
         if (data?.providers) {
           authConfig = data;
+          authConfigValidated = true;
           refreshNavigationStatuses();
           updateBrowserTitleScroller();
           updateSteamUI();
         }
       } catch (err) {
         console.warn('Could not load auth provider config:', err);
+        authConfigValidated = false;
+        refreshHomeServices();
       }
       return authConfig;
     }
@@ -44894,8 +44909,13 @@
     }
 
     async function pingWelcomeZap(button) {
-      if (!currentUser || !getSessionToken()) return showToast('Sign in to earn coins from the zap.', 'info');
       if (button.disabled) return;
+      if (!currentUser || !getSessionToken()) {
+        animateWelcomeZap(button, Math.random() < .15);
+        button.closest('.omerta-welcome').querySelector('[role="status"]').textContent = 'Just for fun. Sign in to earn coins.';
+        playSound('click');
+        return;
+      }
       const clickToken = getSessionToken();
       button.disabled = true;
       const status = button.closest('.omerta-welcome').querySelector('[role="status"]');
@@ -44937,8 +44957,8 @@
         node.textContent = letter; node.setAttribute('aria-hidden', 'true');
         node.style.setProperty('--letter-angle', `${angle}deg`);
         // The counterclockwise top-border arc leads at -135deg: -45deg from noon.
-        // Both arc boundaries dim letters (90deg apart / 25% of the cycle).
-        // Each four-degree fade is narrower than the nine-degree letter spacing.
+        // Keep letters dim across the whole 90deg arc, restoring them at its trailing edge.
+        // Each boundary fade is narrower than the nine-degree letter spacing.
         node.style.setProperty('--letter-delay', `${(-45 - angle) / 360 * 48000}ms`);
         label.append(node);
       }
@@ -44977,7 +44997,7 @@
       else if(route==='pachinko') scene=svg(`<rect width="280" height="146" fill="#12100e"/>${Array.from({length:6},(_,r)=>Array.from({length:9},(_,c)=>`<circle cx="${22+c*28+(r%2)*10}" cy="${20+r*17}" r="2.5" fill="#a78c75"/>`).join('')).join('')}<path d="M15 125H265" stroke="#df9f43" stroke-width="12"/>`)+ball;
       else if(route==='roulette') scene=svg(`<rect width="280" height="146" fill="${felt}"/><circle cx="140" cy="73" r="60" fill="#a77938"/><circle cx="140" cy="73" r="51" fill="#251a17"/>${Array.from({length:16},(_,i)=>`<path d="M140 73 L${140+50*Math.cos(i*Math.PI/8)} ${73+50*Math.sin(i*Math.PI/8)}" stroke="${i%2?'#c54839':'#d6b97c'}" stroke-width="8"/>`).join('')}<circle cx="140" cy="73" r="20" fill="#9f783e"/>`);
       else if(route==='crash') scene=svg('<path d="M25 20V122H258" fill="none" stroke="#58463c"/><path d="M30 116 Q110 113 151 82 T248 23" fill="none" stroke="#eeab49" stroke-width="4"/><text x="38" y="48" fill="#f8d397" font-size="22" font-family="monospace">1.00×</text>')+ball;
-      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt">a s d f ▏</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i>${key}</i>`).join('')}</span>`).join('')}</span>`;
+      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt">brown fox <span class="home-typing-ball">${item(getEquippedBallId())}</span></span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i>${key}</i>`).join('')}</span>`).join('')}</span>`;
       return `<span class="home-scene">${scene}</span>`;
     }
 
@@ -44999,6 +45019,7 @@
 
     function renderHomeProfile() {
       renderNavigationGreeting();
+      refreshHomeServices();
       renderProfileTile(document.getElementById('rewardsProfileSummary'));
     }
 
@@ -45006,7 +45027,9 @@
       const root = document.getElementById('navigationGreeting');
       if (!root) return;
       const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
-      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle]);
+      const avatarUrl = currentUser ? getAvatarUrl() : '';
+      const profileId = currentUser?.uid || currentUser?.vanityUrl || currentUser?.profileUsername || currentUser?.username || currentUser?.steamId || currentUser?.id;
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId]);
       if (root.dataset.signature === signature) return;
       root.dataset.signature = signature;
       root.replaceChildren();
@@ -45014,17 +45037,15 @@
       heading.textContent = 'Welcome to Omerta Chat!';
       root.append(heading);
       if (currentUser) {
-        const name = document.createElement('p');
-        name.className = 'navigation-username';
-        name.textContent = currentUser.username || 'player';
+        const link = document.createElement('a');
+        link.className = 'navigation-profile-link'; link.href = '/?id=' + encodeURIComponent(profileId || '');
+        link.dataset.homeProfile = 'true'; link.setAttribute('aria-label', 'Open your profile');
+        const avatar = document.createElement('img');
+        avatar.src = avatarUrl; avatar.alt = ''; avatar.width = 40; avatar.height = 40;
+        const name = document.createElement('span');
+        name.className = 'navigation-username'; name.textContent = currentUser.username || 'player';
         name.setAttribute('style', profileStyle);
-        root.append(name);
-      } else {
-        const action = document.createElement('button');
-        action.type = 'button'; action.className = 'navigation-welcome-action';
-        action.textContent = 'Sign In';
-        action.addEventListener('click', openAccountSettings);
-        root.append(action);
+        link.append(avatar, name); root.append(link);
       }
     }
 
@@ -45116,21 +45137,28 @@
       });
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
       let paused = reduced.matches, hovering = false, touching = false, focused = false, visible = false, span = 0, holdUntil = 0, frame = 0, lastTime = 0, motionCarry = 0;
+      let travelDirection = rail.classList.contains('omerta-home-games') ? 1 : -1;
       reduced.addEventListener('change', event => { paused = event.matches; });
       rail.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Space');
       const rebuild = () => {
         rail.querySelectorAll('[data-scroller-copy]').forEach(node => node.remove());
         const originals = [...rail.children];
         span = 0;
-        if (!originals.length || rail.clientWidth === 0) return;
-        if (rail.scrollWidth <= rail.clientWidth + 2) { rail.scrollLeft = 0; return; }
+        if (!originals.length || rail.clientWidth === 0 || rail.dataset.static === 'true') { rail.scrollLeft = 0; return; }
         const clone = node => {
           const copy = node.cloneNode(true); copy.dataset.scrollerCopy = 'true'; copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
           copy.removeAttribute('id'); copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
           copy.querySelectorAll('a,button,input,[tabindex]').forEach(child => child.tabIndex = -1);
           return copy;
         };
-        const before = originals.map(clone), after = originals.map(clone);
+        // A short enabled-login list still fills an infinite ribbon.
+        if (compact) {
+          let repeats = 0;
+          while (rail.scrollWidth <= rail.clientWidth + 2 && repeats++ < 100) rail.append(...originals.map(clone));
+        }
+        if (rail.scrollWidth <= rail.clientWidth + 2) { rail.scrollLeft = 0; return; }
+        const band = [...rail.children];
+        const before = band.map(clone), after = band.map(clone);
         rail.prepend(...before); rail.append(...after);
         span = originals[0].offsetLeft - before[0].offsetLeft;
         rail.scrollLeft = span;
@@ -45141,6 +45169,7 @@
       viewport.addEventListener('pointermove', event => {
         const box = viewport.getBoundingClientRect(), x = event.clientX - box.left;
         shell.dataset.edge = x < 58 ? 'left' : x > box.width - 58 ? 'right' : '';
+        if (shell.dataset.edge) travelDirection = shell.dataset.edge === 'left' ? 1 : -1;
         hovering = !!event.target.closest('.omerta-home-card,.home-service-icon');
       });
       shell.addEventListener('focusin', event => focused = event.target.matches(':focus-visible'));
@@ -45160,11 +45189,11 @@
         if (!visible || document.hidden) return;
         const elapsed = lastTime ? Math.min(50, time - lastTime) : 0; lastTime = time;
         if (span && !touching) {
-          // Content travels right; the three repeated bands meet seamlessly.
+          // Keep the last chosen direction when the pointer leaves an edge.
           if (!paused && (!hovering || shell.dataset.edge) && !focused && time >= holdUntil) {
             motionCarry += elapsed * (compact ? .018 : .024);
             const pixels = Math.floor(motionCarry); motionCarry -= pixels;
-            rail.scrollLeft += shell.dataset.edge === 'left' ? pixels : -pixels;
+            rail.scrollLeft += travelDirection * pixels;
           }
           if (rail.scrollLeft < span * .5) rail.scrollLeft += span;
           else if (rail.scrollLeft >= span * 1.5) rail.scrollLeft -= span;
@@ -45185,11 +45214,19 @@
     function refreshHomeServices() {
       const rail = document.querySelector('.home-services[data-ready]');
       if (!rail) return;
-      const providers = Object.keys(AUTH_PROVIDER_META).filter(id => !['local','website','gunslol'].includes(id)).filter(id => canViewAdultContent() || !isAdultAuthProvider(id));
-      const signature = providers.map(id => id + ':' + authProviderEnabled(id)).join('|');
+      const signedIn = !!currentUser;
+      const providers = signedIn
+        ? [...new Set(linkedAccountEntries().map(entry => entry.provider))]
+        : Object.keys(AUTH_PROVIDER_META).filter(id => authConfigValidated && !['local','website','gunslol'].includes(id) && authProviderEnabled(id) && !authConfig.providers[id]?.manualOnly && !isAdultAuthProvider(id));
+      const signature = JSON.stringify([signedIn, providers]);
       if (signature === rail.dataset.signature) return;
       rail.dataset.signature = signature;
-      rail.innerHTML = providers.map(id => '<button type="button" class="home-service-icon' + (authProviderEnabled(id) ? '' : ' is-disabled') + '" data-home-service="' + id + '" aria-label="' + escapeHtml(providerName(id) + (authProviderEnabled(id) ? ' · Available' : ' · Disabled')) + '">' + providerFaviconImg(id) + '</button>').join('');
+      rail.dataset.static = String(signedIn);
+      const container = rail.closest('.navigation-connections');
+      container.classList.toggle('is-signed-in', signedIn);
+      container.hidden = signedIn && !providers.length;
+      rail.setAttribute('aria-label', signedIn ? 'Your connected accounts' : 'Sign in with a connected service');
+      rail.innerHTML = providers.map(id => '<button type="button" class="home-service-icon" data-home-service="' + escapeHtml(id) + '" aria-label="' + escapeHtml((signedIn ? 'Connected: ' : 'Sign in with ') + providerName(id)) + '">' + providerFaviconImg(id) + '</button>').join('');
       rail._homeScroller?.rebuild();
     }
 
@@ -45215,7 +45252,7 @@
           mountHomeScroller(thirdParty, 'Third-Party');
         }
         const services = document.querySelector('.home-services');
-        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, 'Integrations', true); }
+        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, currentUser ? 'Your connected accounts' : 'Sign in with a connected service', true); }
         refreshHomeGamePreviews();
         document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
         setupRewardsIntro();
@@ -45236,10 +45273,16 @@
     }
 
     function handleHomeNavigation(event) {
-      const link = event.target.closest('[data-home-panel],[data-home-tab],[data-home-game],[data-home-service]');
+      const link = event.target.closest('[data-home-panel],[data-home-tab],[data-home-game],[data-home-service],[data-home-account],[data-home-profile]');
       if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (link.dataset.homeService) return openAccountSettings();
+      if (link.dataset.homeAccount !== undefined) return openAccountSettings();
+      if (link.dataset.homeProfile) {
+        if (!currentUser) return;
+        switchTab('profiles');
+        return openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id, profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username });
+      }
+      if (link.dataset.homeService) return currentUser ? openAccountSettings() : beginAuthProvider(link.dataset.homeService);
       if (link.dataset.homeGame) return showGameDetail(link.dataset.homeGame);
       if (link.dataset.homePanel) { if (!blockArcadeNavigation(link.dataset.homePanel)) { switchTab('games'); activateArcadePanel(link.dataset.homePanel); } }
       else switchTab(link.dataset.homeTab);

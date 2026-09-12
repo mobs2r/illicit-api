@@ -53,14 +53,17 @@ const assert=require('node:assert/strict');
    animations.forEach(a=>a.pause());
    const letters=[...el.querySelectorAll('.welcome-mark-name span')];
    const phases=[315,45].flatMap(edge=>letters.map((_,index)=>{
-    const angle=(index-2.5)*9, crossing=(edge-angle)/360*48000;
+    const angle=(index-2.5)*9, crossing=(edge-angle)/360*48000+300;
     animations.forEach(a=>a.currentTime=crossing);
     return letters.map(l=>Number(getComputedStyle(l).opacity));
    }));
    animations.forEach(a=>a.play());
    return phases;
   });
-  samples.forEach((phase,index)=>phase.forEach((opacity,letter)=>assert.ok(letter===index%6?opacity<.15:opacity>.98,`phase ${index}, letter ${letter}: ${opacity}`)));
+  samples.forEach((phase,index)=>phase.forEach((opacity,letter)=>{
+   const dim=index<6?letter>=index:letter<index%6;
+   assert.ok(dim?opacity<.15:opacity>.98,`phase ${index}, letter ${letter}: ${opacity}`);
+  }));
   await zap.click();await page.waitForTimeout(150);
   assert.equal(balance,111);assert.equal(await page.locator('#welcomeZapStatus').textContent(),'NOT CONFIRMED · RETRY');
   const retryReceipt=await zap.getAttribute('data-receipt');assert.ok(retryReceipt);

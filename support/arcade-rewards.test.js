@@ -45,12 +45,12 @@ test('zap retries return current balance without a second credit', async () => {
   }
 });
 
-test('exactly 30 of 100 server roll outcomes award five coins consistently across the ledger', async () => {
+test('exactly 15 of 100 server roll outcomes award five coins consistently across the ledger', async () => {
   let bonuses=0;
   for(let roll=0;roll<100;roll++){
     const {queries,award,rolls}=zapHarness({roll});
     const result=await award('user','receipt');
-    const expected=roll<30?5:1;
+    const expected=roll<15?5:1;
     assert.equal(result.amount,expected);assert.equal(result.bonus,expected===5);
     assert.equal(result.new_balance,12.345+expected);assert.equal(rolls(),1);
     for(const prefix of ['INSERT INTO clicker_stats','UPDATE players','INSERT INTO transactions']){
@@ -60,7 +60,7 @@ test('exactly 30 of 100 server roll outcomes award five coins consistently acros
     assert.match(queries.find(q=>q.sql.startsWith('UPDATE players')).sql,/balance = balance \+ \$2/);
     bonuses+=Number(result.bonus);
   }
-  assert.equal(bonuses,30);
+  assert.equal(bonuses,15);
 });
 test('rate-limited or failed zap writes roll back', async () => {
   for (const options of [{ limited: true }, { fail: true }, { limited: true, roll: 0 }, { fail: true, roll: 0 }]) {
