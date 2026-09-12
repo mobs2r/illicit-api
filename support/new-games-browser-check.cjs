@@ -102,16 +102,17 @@ const { roomDb } = require("./chess-rooms.fixture.cjs");
           tileUrl: "https://tiles.example.test/{z}/{x}/{y}.png",
         });
       if (p === "/api/place/world") return send({ pixels, truncated: false });
-      if (p === "/api/place/world/pixel") {
+      if (p === "/api/place/world/pixel") return send({pixel:null});
+      if (p === "/api/place/world/batch") {
         assert.equal(
           route.request().headers().authorization,
           "Bearer qa-fixture",
         );
-        const body = route.request().postDataJSON();
+        const body = route.request().postDataJSON().pixels[0];
         writes++;
         if (lastReceipt) {
           assert.equal(body.receipt, lastReceipt);
-          return send({ replayed: true, new_balance: coins, price: 1 });
+          return send({ results:[{receipt:body.receipt,ok:true,replayed:true}], new_balance: coins });
         }
         assert.equal(body.color, "#12AB34");
         lastReceipt = body.receipt;
@@ -269,7 +270,7 @@ const { roomDb } = require("./chess-rooms.fixture.cjs");
     let place = page.frameLocator('[data-arcade-lab="place"]');
     await place.locator("#pixelHex").fill("#12AB34");
     await place.locator("#pixelHex").blur();
-    await place.locator("#goRegion").click();
+    await place.locator("#worldMap").click({position:{x:350,y:300}});
     await page.waitForTimeout(600);
     await place.locator("#worldMap").click({ position: { x: 350, y: 300 } });
     await place.locator("#placeConfirm").click();
@@ -286,7 +287,7 @@ const { roomDb } = require("./chess-rooms.fixture.cjs");
       .click();
     await place
       .locator("#notice")
-      .getByText(/No second charge/)
+      .getByText(/Paint confirmed/)
       .waitFor();
     assert.equal(writes, 2);
     assert.equal(charges, 1);
