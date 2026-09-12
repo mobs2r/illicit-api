@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="OMERTA is an accessible cross-game arcade, wallet, profile, and community chat.">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17512,11 +17512,11 @@
 
     /* Navigation is a calm directory instead of one uninterrupted red table.
        Lightweight labels preserve organization without restoring title bars. */
-    #navigationView .item-hover-url {
+    #integrationsDirectory .item-hover-url {
       display: none !important;
     }
 
-    #navigationView .section {
+    #integrationsDirectory .section {
       background: transparent;
       border: 0;
       border-radius: 0;
@@ -17526,11 +17526,11 @@
       width: 100%;
     }
 
-    #navigationView .section:last-child {
+    #integrationsDirectory .section:last-child {
       margin-bottom: 0;
     }
 
-    #navigationView .section-header {
+    #integrationsDirectory .section-header {
       background: transparent;
       border: 0;
       display: flex;
@@ -17538,7 +17538,7 @@
       padding: 0 2px 6px;
     }
 
-    #navigationView .section-title {
+    #integrationsDirectory .section-title {
       color: #BDAEAA;
       font-size: 9px;
       font-weight: 800;
@@ -17547,19 +17547,19 @@
       text-transform: uppercase;
     }
 
-    #navigationView .section > div:last-child {
+    #integrationsDirectory .section > div:last-child {
       display: grid;
       gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
-    #navigationView #expandedDependencyList {
+    #integrationsDirectory #expandedDependencyList {
       display: grid;
       gap: 6px;
       grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
 
-    #navigationView .section-item {
+    #integrationsDirectory .section-item {
       background: #171412;
       border: 1px solid #302725;
       border-radius: 7px;
@@ -17567,27 +17567,27 @@
       overflow: hidden;
     }
 
-    #navigationView .section-item:hover {
+    #integrationsDirectory .section-item:hover {
       background: #211817;
       border-color: #6A2C27;
     }
 
-    #navigationView .item-content {
+    #integrationsDirectory .item-content {
       min-height: 34px;
       padding: 6px 8px;
     }
 
-    #navigationView .item-left {
+    #integrationsDirectory .item-left {
       gap: 6px;
     }
 
-    #navigationView .item-name {
+    #integrationsDirectory .item-name {
       color: #E6DAD4;
       font-size: 11px;
       line-height: 1.2;
     }
 
-    #navigationView .item-status {
+    #integrationsDirectory .item-status {
       background: #100E0D;
       border-color: #4B3430;
       color: #C6AAA4;
@@ -17595,65 +17595,65 @@
       padding: 3px 7px;
     }
 
-    #navigationView .item-status.inactive {
+    #integrationsDirectory .item-status.inactive {
       background: #151312;
       border-color: #302B29;
       color: #77706C;
     }
 
-    #navigationView .item-status.disabled {
+    #integrationsDirectory .item-status.disabled {
       background: #1B160C;
       border-color: #66521E;
       color: #D8B85E;
     }
 
-    #navigationView .item-favicon {
+    #integrationsDirectory .item-favicon {
       height: 14px;
       width: 14px;
     }
 
     @media (min-width: 821px) {
-      #navigationView #navigationNetworkLinks,
-      #navigationView #navigationPartnerLinks {
+      #integrationsDirectory #navigationNetworkLinks,
+      #integrationsDirectory #navigationPartnerLinks {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 720px) {
-      #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .section:not(:last-child) > div:last-child,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 480px) {
-      #navigationView .section:not(:last-child) > div:last-child,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .section:not(:last-child) > div:last-child,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: 1fr;
       }
     }
 
-    body.omerta-light-mode #navigationView .section-item {
+    body.omerta-light-mode #integrationsDirectory .section-item {
       background: #FFF;
       border-color: #D8C9C4;
     }
 
-    body.omerta-light-mode #navigationView .section-item:hover {
+    body.omerta-light-mode #integrationsDirectory .section-item:hover {
       background: #F7EFEA;
       border-color: #A95A4D;
     }
 
-    body.omerta-light-mode #navigationView :is(.item-name, .section-title) {
+    body.omerta-light-mode #integrationsDirectory :is(.item-name, .section-title) {
       color: #4C2924;
     }
 
-    body.omerta-light-mode #navigationView .item-status {
+    body.omerta-light-mode #integrationsDirectory .item-status {
       background: #F6F0ED;
       border-color: #C9AAA3;
       color: #6B3A33;
     }
 
-    body.omerta-light-mode #navigationView .item-status.disabled {
+    body.omerta-light-mode #integrationsDirectory .item-status.disabled {
       background: #FFF8DF;
       border-color: #C8A84B;
       color: #725A11;
@@ -18226,7 +18226,7 @@
     }
 
     /* Navigation and inventory geometry: one predictable rhythm at every width. */
-    #navigationView .nav-section-toggle {
+    #integrationsDirectory .nav-section-toggle {
       appearance: none;
       align-items: center;
       color: inherit;
@@ -18236,18 +18236,18 @@
       width: 100%;
     }
 
-    #navigationView .nav-section-toggle:hover .section-title,
-    #navigationView .nav-section-toggle:focus-visible .section-title {
+    #integrationsDirectory .nav-section-toggle:hover .section-title,
+    #integrationsDirectory .nav-section-toggle:focus-visible .section-title {
       color: #F4EFEA;
     }
 
-    #navigationView .nav-section-toggle:focus-visible {
+    #integrationsDirectory .nav-section-toggle:focus-visible {
       border-radius: 7px;
       box-shadow: 0 0 0 2px #D00000;
       outline: 2px solid transparent;
     }
 
-    #navigationView .nav-section-summary {
+    #integrationsDirectory .nav-section-summary {
       align-items: center;
       color: #8F8580;
       display: inline-flex;
@@ -18259,7 +18259,7 @@
       text-transform: none;
     }
 
-    #navigationView .nav-section-chevron {
+    #integrationsDirectory .nav-section-chevron {
       border-bottom: 2px solid currentColor;
       border-right: 2px solid currentColor;
       display: block;
@@ -18269,39 +18269,39 @@
       width: 7px;
     }
 
-    #navigationView .nav-section-toggle[aria-expanded="false"] .nav-section-chevron {
+    #integrationsDirectory .nav-section-toggle[aria-expanded="false"] .nav-section-chevron {
       transform: rotate(-45deg);
     }
 
-    #navigationView .nav-section-grid,
-    #navigationView #expandedDependencyList {
+    #integrationsDirectory .nav-section-grid,
+    #integrationsDirectory #expandedDependencyList {
       align-items: stretch;
       display: grid;
       gap: 8px;
       grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     }
 
-    #navigationView .nav-section-grid[hidden] {
+    #integrationsDirectory .nav-section-grid[hidden] {
       display: none !important;
     }
 
-    #navigationView .section-item {
+    #integrationsDirectory .section-item {
       box-sizing: border-box;
       display: block;
       height: 100%;
       min-width: 0;
     }
 
-    #navigationView .section-item[data-directory-status="disabled"],
-    #navigationView .section-item[data-directory-status="former"] {
+    #integrationsDirectory .section-item[data-directory-status="disabled"],
+    #integrationsDirectory .section-item[data-directory-status="former"] {
       background: #13110F;
     }
 
-    #navigationView .section-item[data-directory-status="former"] {
+    #integrationsDirectory .section-item[data-directory-status="former"] {
       opacity: .72;
     }
 
-    #navigationView .item-content {
+    #integrationsDirectory .item-content {
       align-items: center;
       box-sizing: border-box;
       display: grid;
@@ -18312,13 +18312,13 @@
       padding: 8px 10px;
     }
 
-    #navigationView .item-left {
+    #integrationsDirectory .item-left {
       align-items: center;
       display: flex;
       min-width: 0;
     }
 
-    #navigationView .item-name {
+    #integrationsDirectory .item-name {
       display: block;
       min-width: 0;
       overflow: hidden;
@@ -18326,7 +18326,7 @@
       white-space: nowrap;
     }
 
-    #navigationView :is(.item-favicon, .favicon-error, .nav-link-mark) {
+    #integrationsDirectory :is(.item-favicon, .favicon-error, .nav-link-mark) {
       align-items: center;
       box-sizing: border-box;
       display: inline-flex;
@@ -18340,8 +18340,8 @@
       width: 20px;
     }
 
-    #navigationView .favicon-error,
-    #navigationView .nav-link-mark {
+    #integrationsDirectory .favicon-error,
+    #integrationsDirectory .nav-link-mark {
       background: #211C19;
       border: 1px solid #3C322D;
       border-radius: 5px;
@@ -18352,7 +18352,7 @@
       line-height: 1;
     }
 
-    #navigationView .item-status {
+    #integrationsDirectory .item-status {
       align-items: center;
       box-sizing: border-box;
       display: inline-flex;
@@ -18565,8 +18565,8 @@
     }
 
     @media (max-width: 720px) {
-      #navigationView .nav-section-grid,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .nav-section-grid,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
@@ -18592,12 +18592,12 @@
     }
 
     @media (max-width: 420px) {
-      #navigationView .nav-section-grid,
-      #navigationView #expandedDependencyList {
+      #integrationsDirectory .nav-section-grid,
+      #integrationsDirectory #expandedDependencyList {
         grid-template-columns: 1fr;
       }
 
-      #navigationView .nav-section-count {
+      #integrationsDirectory .nav-section-count {
         display: none;
       }
 
@@ -18612,12 +18612,12 @@
       }
     }
 
-    body.omerta-light-mode #navigationView .nav-section-toggle:hover .section-title,
-    body.omerta-light-mode #navigationView .nav-section-toggle:focus-visible .section-title {
+    body.omerta-light-mode #integrationsDirectory .nav-section-toggle:hover .section-title,
+    body.omerta-light-mode #integrationsDirectory .nav-section-toggle:focus-visible .section-title {
       color: #1C1917;
     }
 
-    body.omerta-light-mode #navigationView :is(.favicon-error, .nav-link-mark) {
+    body.omerta-light-mode #integrationsDirectory :is(.favicon-error, .nav-link-mark) {
       background: #F4EFEA;
       border-color: #D8C9C4;
       color: #4C2924;
@@ -18750,8 +18750,8 @@
 
     .nav-filter-empty[hidden] { display: none !important; }
 
-    #navigationView .section-item[data-nav-filtered="true"],
-    #navigationView .section[data-nav-empty="true"] {
+    #integrationsDirectory .section-item[data-nav-filtered="true"],
+    #integrationsDirectory .section[data-nav-empty="true"] {
       display: none !important;
     }
 
@@ -19011,19 +19011,19 @@
     }
 
     /* Shared public/private card geometry and stable overlay boundaries. */
-    #navigationView .nav-section-toggle {
+    #integrationsDirectory .nav-section-toggle {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
       min-height: 38px;
       gap: 8px;
     }
-    #navigationView .nav-section-toggle .section-title {
+    #integrationsDirectory .nav-section-toggle .section-title {
       grid-column: 2;
       text-align: center;
       justify-self: center;
       margin: 0;
     }
-    #navigationView .nav-section-summary { grid-column: 3; justify-self: end; }
+    #integrationsDirectory .nav-section-summary { grid-column: 3; justify-self: end; }
     #gallery-modal .art-viewer-body { grid-template-rows: minmax(0, 1fr) auto; }
     #gallery-link { width: 100%; height: 100%; min-width: 0; }
     #gallery-image { width: 100%; height: 100%; min-height: 0; max-height: min(56dvh, 540px) !important; object-fit: contain !important; }
@@ -19056,7 +19056,7 @@
     .directory-widget .chat-dock-head:has(#omertaAssistant.open) > #assistantToggle { visibility:hidden; }
     @media(max-width:520px) { .directory-widget .chat-dock-head > #assistantToggle { width:76px;height:90px;right:12px; } }
     @media (max-width: 520px) {
-      #navigationView .nav-section-count { display: none; }
+      #integrationsDirectory .nav-section-count { display: none; }
       #gallery-image { max-height: 45dvh !important; }
       .directory-widget .chat-dock-head > #omertaAssistant,
       .directory-widget .chat-dock-head > #omertaAssistant.open {
@@ -19174,7 +19174,7 @@
     .omerta-home-visual { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:146px;background:radial-gradient(ellipse at 50% 80%,#8d35213a,transparent 80%),var(--home-inset);border-bottom:1px solid var(--home-line);overflow:hidden; }
     .omerta-home-keys { display:flex;gap:6px; }
     .omerta-home-keys i { display:grid;place-items:center;width:32px;height:31px;font:12px Consolas,monospace;font-style:normal;color:var(--home-muted);background:var(--home-bg);border:1px solid var(--home-line);border-bottom-width:3px;border-radius:5px; }
-    .omerta-home-keys i:nth-child(3) { color:var(--home-accent);border-color:#a34e3a; }
+    .omerta-home-keys i.is-active { color:var(--home-accent);border-color:var(--home-accent);box-shadow:0 0 10px color-mix(in srgb,var(--home-accent) 22%,transparent); }
     .omerta-home-table { display:block;position:relative;width:210px;height:100px;border:10px solid #47312a;border-radius:12px;transform:rotate(-7deg);background:#542b28;box-shadow:0 10px 20px #0004; }
     .omerta-home-table::before { content:'';position:absolute;width:18px;height:18px;border-radius:50%;top:38px;left:40px;background:#f0e8da;box-shadow:79px -11px #dba84e,99px 3px #6398cf; }
     .omerta-home-table::after { content:'';position:absolute;width:84px;height:4px;left:-26px;top:59px;background:#c39766;transform:rotate(-25deg);border-radius:3px; }
@@ -19203,13 +19203,252 @@
     @keyframes welcome-zap-glow { 0%,100% { opacity:.85; } 50% { opacity:1; } }
     body.omerta-light-mode .omerta-home .omerta-welcome-art { --mark-color:#39ff14;--grid-color:#32873b36; }
     body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
-    body.omerta-light-mode .omerta-home .omerta-home-keys i:nth-child(3) { border-color:#448e42; }
+    body.omerta-light-mode .omerta-home .omerta-home-keys i.is-active { border-color:#448e42; }
     body.omerta-light-mode #languageSelect,body.omerta-light-mode .audio-volume-menu { background:#f8fff8;color:#18351d;border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu button { border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu input { accent-color:#2e7d32; }
     @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art .zap-logo { animation:none; } }
     @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
     @media(max-width:440px) { .omerta-home-head { align-items:flex-start; }.omerta-home h1 { font-size:22px; }.omerta-home-head p { font-size:10px; }.omerta-home-head button { font-size:10px;padding:8px; }.omerta-home-visual { height:114px; }.omerta-home-table { transform:rotate(-7deg) scale(.7);flex-shrink:0; }.omerta-home-keys { gap:4px; }.omerta-home-keys i { width:23px;height:25px;font-size:10px; }.omerta-home-card-copy { padding:12px 10px; }.omerta-home-card-copy strong { font-size:14px; }.omerta-home-card-copy small { font-size:9px; }.omerta-home-quick { gap:5px; }.omerta-home-quick a,.omerta-home-quick button { font-size:10px; } }
+    /* Keep the betting desk visible. The playfield scrolls instead of being
+       stretched or clipped when the chat dock takes part of the viewport. */
+    html #gamesView :is(#pachinkoPanel,#crashPanel).active {
+      display:flex!important;flex-direction:column;overflow-y:auto!important;
+      overflow-x:hidden;gap:12px;scrollbar-gutter:stable;align-items:stretch;
+    }
+    html #gamesView :is(.pachinko-controls,.crash-controls) {
+      order:-1;position:sticky;top:0;z-index:5;flex:0 0 auto;margin:0;
+      display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+      padding:10px;border:1px solid var(--home-line,#59352e);
+      border-radius:10px;background:#1c1816;max-width:none;
+    }
+    html #gamesView :is(.pachinko-controls,.crash-controls)>* { flex:1 1 100px;min-width:90px; }
+    html #gamesView .arcade-field { display:grid;gap:5px;font-size:12px;color:inherit; }
+    html #gamesView .arcade-field input { width:100%;min-height:36px; }
+    html #gamesView :is(.pachinko-layout,.crash-layout) {
+      display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,26%);
+      align-items:start;gap:14px;height:auto!important;max-height:none!important;overflow:visible!important;min-height:0;flex:0 0 auto;
+      width:100%;max-width:none;margin:0;
+    }
+    html #gamesView #pachinkoPanel .pachinko-stage {
+      width:min(100%,780px)!important;height:auto!important;min-height:0;max-height:none!important;box-sizing:border-box;
+      aspect-ratio:26/15;margin:0 auto;display:grid;place-items:center;
+    }
+    html #gamesView #pachinkoPanel .pachinko-stage canvas {
+      width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:26/15;object-fit:contain;
+    }
+    html #gamesView #crashPanel .crash-stage {
+      width:100%;height:clamp(240px,45vh,460px)!important;aspect-ratio:auto;min-height:240px;
+    }
+    html #gamesView :is(.pachinko-side,.crash-side) { height:auto!important;min-height:0; }
+    html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:330px;overflow:auto; }
+    body.omerta-light-mode #gamesView :is(.pachinko-controls,.crash-controls) { background:#f8fff8;border-color:#bfd6bf;color:#18351d; }
+    :is(#welcomeZap,#rewardsZap) { position:relative;width:110px;height:110px;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1;touch-action:manipulation; }
+    :is(#welcomeZap,#rewardsZap):disabled { cursor:progress; }
+    .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap).is-pinging .zap-logo { animation:zap-bump .24s ease-out; }
+    .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap).is-bonus .zap-logo { animation:zap-bonus-spin .9s cubic-bezier(.22,.6,.3,1); }
+    @keyframes zap-bump { 0%,100% { transform:translate(-50%,-50%) scale(1); } 40% { transform:translate(-50%,-50%) scale(1.065); } }
+    @keyframes zap-bonus-spin { 0% { transform:translate(-50%,-50%) rotate(0deg); } 40% { transform:translate(-50%,-50%) rotate(170deg) scale(1.07); } 100% { transform:translate(-50%,-50%) rotate(360deg); } }
+    .home-scene .home-pool-render { position:absolute;left:50%;top:50%;width:min(58%,240px);height:112px;transform:translate(-50%,-50%) rotate(-8deg);border:8px solid #392b26;border-radius:14px;background:var(--preview-felt);box-shadow:0 18px 28px #0005,inset 0 0 20px #0004; }
+    .home-pool-render::before { content:'';position:absolute;inset:-5px;background:radial-gradient(circle at 0 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 0,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 0 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 50% 100%,#070b0d 0 7px,transparent 8px),radial-gradient(circle at 100% 100%,#070b0d 0 7px,transparent 8px); }
+    .home-pool-render .home-equipped { left:33%;top:56%;width:22px;height:22px; }
+    .home-pool-render .home-cue { left:-16%;top:72%;width:90px;height:4px;transform:rotate(-24deg);border-radius:2px;background:var(--preview-cue);box-shadow:0 2px 3px #0005; }
+    .home-object-ball { position:absolute;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff9,transparent 60%),#dda93e;left:70%;top:37%;box-shadow:0 3px 5px #0006; }
+    .home-object-ball.blue { background-color:#5799d0;left:62%;top:19%; }
+    .home-keyboard-render { display:grid;place-content:center;gap:12px;height:100%;transform:perspective(450px) rotateX(12deg); }
+    .home-keyboard-prompt { text-align:center;font:16px monospace;letter-spacing:10px;color:var(--home-muted); }
+    .home-keyboard-render .omerta-home-keys { justify-content:center; }
+    .home-card-meta { display:flex;justify-content:space-between;gap:8px;padding:9px 16px;border-top:1px solid var(--home-line);font-size:11px;color:var(--home-muted); }
+    @media(max-width:700px) {
+      html #gamesView :is(.pachinko-controls,.crash-controls) { position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:6px; }
+      html #gamesView :is(.pachinko-layout,.crash-layout) { grid-template-columns:1fr!important; }
+      html #gamesView :is(.pachinko-side,.crash-side) { display:grid!important; }
+      html #gamesView :is(.pachinko-live-feed,.crash-bet-feed) { max-height:140px; }
+    }
+    @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art :is(#welcomeZap,#rewardsZap):is(.is-pinging,.is-bonus) .zap-logo { animation:none; } }
+    /* Navigation: three quiet, independently controllable ribbons. */
+    .sr-only { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important; }
+    .omerta-home .omerta-welcome-art small { color:var(--home-accent); }
+    .omerta-home .omerta-welcome-art .welcome-mark-name { display:block;top:18px;bottom:auto;letter-spacing:5px; }
+    .omerta-home .omerta-welcome-art .welcome-mark-motto { bottom:18px; }
+    :is(#welcomeZap,#rewardsZap)::before { content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,var(--mark-color),transparent 68%);opacity:.08;transition:opacity .3s ease;pointer-events:none; }
+    :is(#welcomeZap,#rewardsZap):hover::before,:is(#welcomeZap,#rewardsZap):focus-visible::before { opacity:.28; }
+    :is(#welcomeZap,#rewardsZap):hover .zap-logo,:is(#welcomeZap,#rewardsZap):focus-visible .zap-logo { animation:none;opacity:1; }
+    .omerta-home-side .omerta-home-panel { flex:0 0 auto; }
+    .omerta-home-links span img { width:18px;height:18px;object-fit:contain;display:block; }
+    /* Navigation has its own welcome strip; Rewards retains the full banner. */
+    .navigation-home .navigation-welcome { display:flex;align-items:center;gap:36px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;height:auto;min-height:220px;margin-bottom:24px; }
+    body.omerta-light-mode .navigation-home .navigation-welcome { background:none; }
+    .navigation-home .navigation-welcome .omerta-welcome-art { flex:0 0 240px;align-self:stretch;min-height:220px; }
+    .navigation-home .omerta-welcome-grid { inset:-12px -80px -12px -24px;mask-image:radial-gradient(ellipse at 42% 50%,#000 8%,transparent 70%); }
+    .navigation-home .omerta-welcome-art::before { border-style:dashed;border-top-color:var(--home-accent);animation:navigation-orbit 48s linear infinite reverse; }
+    .navigation-home .omerta-welcome-art::after { border-style:dashed;border-right-color:var(--home-accent);animation:navigation-orbit 32s linear infinite; }
+    @keyframes navigation-orbit { from { transform:translate(-50%,-50%) rotate(0deg); } to { transform:translate(-50%,-50%) rotate(360deg); } }
+    .navigation-home .omerta-welcome-art { --dial-radius:95px; }
+    .navigation-home .omerta-welcome-art .welcome-mark-name { top:50%;left:50%;bottom:auto;width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2);transform:translate(-50%,-50%);z-index:2;pointer-events:none;letter-spacing:0; }
+    .navigation-home .welcome-mark-name span { position:absolute;top:-6px;left:calc(50% - 6px);width:12px;height:12px;font:600 11px/12px monospace;transform-origin:50% calc(var(--dial-radius) + 6px);transform:rotate(var(--letter-angle));text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent);animation:dial-letter-pass 48s linear infinite;animation-delay:var(--letter-delay); }
+    @keyframes dial-letter-pass { 0%,24.444%,100% { opacity:.12;text-shadow:none; } 25.556%,99.444% { opacity:1;text-shadow:0 0 4px currentColor,0 0 9px var(--home-accent); } }
+    @media(max-width:600px) { .navigation-home .omerta-welcome-art { --dial-radius:70px; } }
+    @media(prefers-reduced-motion:reduce) { .navigation-home .welcome-mark-name span { animation:none;opacity:1; } }
+    #navigationGreeting { position:relative;min-width:0;flex:1;padding:24px 0; }
+    #navigationGreeting h1 { margin:0 0 16px;color:var(--home-text);font-size:clamp(25px,3vw,42px);font-weight:600;line-height:1.2;text-align:left;overflow-wrap:anywhere; }
+    .navigation-welcome-action { padding:9px 16px;border:1px solid var(--home-line);border-radius:7px;background:var(--home-bg);color:var(--home-accent);cursor:pointer; }
+    .navigation-welcome-action:hover { border-color:var(--home-accent);background:var(--home-inset); }
+    .navigation-welcome-action:focus-visible { outline:2px solid var(--home-accent);outline-offset:4px; }
+    @media(max-width:600px) { .navigation-home .navigation-welcome { gap:12px;min-height:190px; }.navigation-home .navigation-welcome .omerta-welcome-art { flex-basis:144px;min-height:190px; }.navigation-home .omerta-welcome-art::before { width:140px;height:140px; }.navigation-home .omerta-welcome-art::after { width:108px;height:108px; }#navigationGreeting { padding:16px 0; }#navigationGreeting h1 { font-size:24px; } }
+    @media(prefers-reduced-motion:reduce) { .navigation-home .omerta-welcome-art::before,.navigation-home .omerta-welcome-art::after { animation:none; } }
+    .home-profile-identity { display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:var(--home-text);text-align:left;cursor:pointer; }
+    .home-profile-identity img { width:48px;height:48px;object-fit:cover;border-radius:12px;border:1px solid var(--home-line); }
+    .home-profile-identity strong { overflow-wrap:anywhere;font-size:15px; }
+    .home-profile-stats { display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:16px 0 0; }
+    .home-profile-stats dt { color:var(--home-muted);font-size:11px; }
+    .home-profile-stats dd { margin:4px 0 0;color:var(--home-text);font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+    .home-profile-signin { width:100%;padding:9px;margin-top:14px;background:var(--home-inset);border:1px solid var(--home-line);border-radius:7px;color:var(--home-accent);cursor:pointer; }
+    .home-scroller { min-width:0;margin:10px 0 8px; }
+    .home-scroller-viewport { position:relative;min-width:0; }
+    .omerta-home .home-scroll-rail { position:relative;display:flex;flex:none;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;scrollbar-width:none;scroll-behavior:auto;overscroll-behavior-x:contain;min-width:0;padding:2px 0 4px; }
+    .home-scroll-rail::-webkit-scrollbar { display:none; }
+    .omerta-home .home-scroll-rail>.omerta-home-card { flex:0 0 clamp(210px,32%,300px);border-radius:8px; }
+    .home-scroll-rail .omerta-home-card-copy { padding:11px 13px;color:var(--home-text);font-size:13px; }
+    .home-scroll-rail .omerta-home-card-copy strong { font-size:14px; }
+    .home-scroll-rail :is(.omerta-home-visual,.home-scene) { height:132px; }
+    .home-third-party .omerta-home-visual { height:114px; }
+    .home-scroll-edge { position:absolute;top:0;bottom:0;width:48px;border:0;border-radius:8px;opacity:0;pointer-events:none;z-index:3;color:var(--home-text);font-size:30px;cursor:pointer;transition:opacity .25s ease;text-shadow:0 0 12px var(--home-accent); }
+    .home-scroll-edge.edge-left { left:0;background:linear-gradient(90deg,var(--home-inset),transparent); }
+    .home-scroll-edge.edge-right { right:0;background:linear-gradient(-90deg,var(--home-inset),transparent); }
+    .home-scroller[data-edge="left"] .edge-left,.home-scroller[data-edge="right"] .edge-right,.home-scroll-edge:focus-visible { opacity:1;pointer-events:auto; }
+    .home-scroller:focus-within .home-scroll-edge { opacity:.8;pointer-events:auto; }
+    .home-service-icon { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid var(--home-line);border-radius:9px;background:var(--home-bg);color:var(--home-text);cursor:pointer; }
+    .home-service-icon .social-favicon { width:22px;height:22px;object-fit:contain; }
+    .home-service-icon.is-disabled { opacity:.42;filter:grayscale(.75); }
+    .home-service-icon:hover,.home-service-icon:focus-visible { opacity:1;border-color:var(--home-accent); }
+    #integrationsDirectory { min-width:0; }
+    #integrationsDirectory .nav-section-grid,#integrationsDirectory #expandedDependencyList { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+    @media(max-width:760px) { .omerta-home-side { grid-template-columns:1fr 1fr; }.home-profile-panel { grid-column:1/-1; } }
+    @media(max-width:440px) { .omerta-home-side { grid-template-columns:1fr; }.omerta-home .home-scroll-rail>.omerta-home-card { flex-basis:76%; }.home-scroll-edge { width:36px; } }
+    @media(pointer:coarse) { .home-scroll-edge { opacity:.8;pointer-events:auto; } }
+    @media(prefers-reduced-motion:reduce) { :is(#welcomeZap,#rewardsZap)::before,.home-scroll-edge { transition:none; } }
+    /* Navigation fits its actual window/chat allocation without a page scrollport. */
+    #dynamicContent:has(> #navigationView:not([style*="display: none"])) { overflow:hidden;padding:clamp(6px,1.6vh,18px); }
+    #navigationView { height:100%;min-height:0;overflow:clip; }
+    .navigation-home { width:100%;height:100%;max-height:620px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(116px,1.3fr) repeat(2,minmax(0,1fr));gap:clamp(6px,1.5vh,16px);container:navigation / size; }
+    .navigation-home .navigation-welcome { min-width:0;min-height:0;height:100%;gap:clamp(12px,3vw,36px);margin:0; }
+    .navigation-home .navigation-welcome .omerta-welcome-art { flex:0 0 clamp(110px,20vw,240px);min-height:0;container-type:size; }
+    .navigation-home .omerta-welcome-art::before { width:calc(var(--dial-radius) * 2);height:calc(var(--dial-radius) * 2); }
+    .navigation-home .omerta-welcome-art::after { width:calc(var(--dial-radius) * 1.45);height:calc(var(--dial-radius) * 1.45); }
+    .navigation-home .omerta-welcome-art { --dial-radius:min(95px,43cqh,43cqw); }
+    .navigation-home .omerta-welcome-art .zap-logo { font-size:clamp(28px,32cqh,64px); }
+    .navigation-welcome-content { flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(4px,1.8cqh,12px); }
+    #navigationGreeting { padding:0;flex:none; }
+    #navigationGreeting h1 { margin:0;font-size:clamp(16px,4.8cqh,34px);line-height:1.15; }
+    .navigation-profile-link { display:flex;align-items:center;gap:10px;min-width:0;margin-top:clamp(4px,1.2cqh,10px);text-decoration:none!important; }
+    .navigation-profile-link img { width:clamp(24px,6cqh,40px);height:clamp(24px,6cqh,40px);border-radius:9px;object-fit:cover;flex:none; }
+    #navigationGreeting .navigation-username { margin:0;font-size:clamp(14px,5cqh,32px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .navigation-connections { display:flex;align-items:center;gap:8px;min-width:0; }
+    .navigation-connections[hidden],.navigation-connections.is-signed-in .navigation-signin-symbol { display:none; }
+    .navigation-connections .home-scroller { flex:1;min-width:0; }
+    .navigation-signin-symbol { flex:none;background:none;border:0;color:var(--home-accent);font-size:22px;padding:4px;cursor:pointer; }
+    .navigation-home .home-scroll-rail { mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent); }
+    .navigation-home .home-scroll-rail[data-static="true"] { mask-image:none; }
+    .navigation-home .home-scroller:has([data-static="true"]) .home-scroll-edge { display:none; }
+    .navigation-home .home-keyboard-prompt { display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:2px; }
+    .home-typing-ball { display:inline-flex;width:22px;height:22px;flex:none;letter-spacing:0; }
+    .home-typing-ball .ball-preview { width:100%;height:100%; }
+    .navigation-home .home-scroller { min-height:0;margin:0; }
+    .navigation-home > .home-scroller :is(.home-scroller-viewport,.home-scroll-rail) { height:100%;min-height:0; }
+    .navigation-home .home-scroll-rail > .omerta-home-card { display:flex;flex-direction:column;flex-basis:clamp(180px,26%,280px); }
+    .navigation-home .home-scroll-rail :is(.omerta-home-visual,.home-scene) { flex:1;min-height:0;height:auto; }
+    .navigation-home .home-scroll-rail .omerta-home-card-copy { flex:none;padding:7px 12px;font-size:12px;line-height:1.3; }
+    .navigation-home .home-scroll-rail .omerta-home-card-copy strong { font-size:12px; }
+    .navigation-home .home-pool-render { height:65%;width:auto;aspect-ratio:2;max-width:75%;border-width:clamp(3px,1cqh,8px); }
+    .navigation-home .home-service-icon { width:clamp(24px,6cqh,40px);height:clamp(24px,6cqh,40px);flex-basis:clamp(24px,6cqh,40px); }
+    .navigation-home .home-service-icon .social-favicon { width:60%;height:60%; }
+    .navigation-home .home-scroll-edge { display:grid;place-items:center;cursor:default; }
+    @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px; }.navigation-home .omerta-home-keys i { height:18px;width:22px;font-size:9px; }.navigation-home .home-scroll-rail .omerta-home-card-copy { padding:4px 8px;font-size:10px; }.navigation-home .home-scroll-rail .omerta-home-card-copy strong { font-size:10px; } }
+    @media(max-width:440px) { .navigation-home .home-scroll-rail > .omerta-home-card { flex-basis:70%; } }
+    @media(pointer:coarse) { .navigation-home .home-scroll-edge { display:none; } }
+    @media(max-height:700px) { html:not(.chat-popout-mode) .directory-widget:has(#navigationView:not([style*="display: none"])) .chat-wrapper:not(.collapsed) .chat-panel { max-height:max(120px,calc(100dvh - 400px)); } }
+    /* Shared identity tile and Rewards. */
+    #rewardsProfileSummary { padding:16px; }
+    .profile-tile-bonuses { border-top:1px solid var(--home-line);margin-top:14px;padding-top:12px;display:grid;gap:9px;font-size:11px;color:var(--home-muted); }
+    .profile-tile-bonuses>div { display:flex;justify-content:space-between;gap:8px; }
+    .profile-tile-bonuses strong { color:var(--home-text);font-variant-numeric:tabular-nums; }
+    .profile-tile-bonuses small { line-height:1.5;font-size:10px; }
+    .profile-tile-uid { display:block;margin-top:12px;color:var(--home-muted);font:10px monospace; }
+    .navigation-home { grid-template-rows:minmax(110px,1.3fr) minmax(0,1fr) auto minmax(0,1fr); }
+    .navigation-worlds { margin:0;text-align:center;font-size:12px;line-height:1.4;letter-spacing:.06em;color:var(--home-muted); }
+    @media(max-height:600px) { .navigation-home { grid-template-rows:minmax(96px,1.3fr) minmax(0,1fr) auto minmax(0,1fr);gap:4px; } }
+    .navigation-home .home-scene { color:var(--home-accent);background:radial-gradient(ellipse at 50% 85%,var(--home-inset),transparent 75%); }
+    .home-scene.preview-pool > svg { transform:rotate(-7deg) scale(.96); }
+    .home-scene.preview-roulette > svg { transform:rotate(-12deg) scale(.96); }
+    .home-scene.preview-pool > .home-equipped { left:33%;top:64%;width:18px;height:18px; }
+    .preview-pool-cue { position:absolute;left:9%;top:80%;width:24%;height:3px;border-radius:2px;transform:rotate(-31deg);transform-origin:right;box-shadow:0 2px 3px #0006; }
+    .home-scene.preview-pachinko > .home-equipped { left:49%;top:59%;width:17px;height:17px; }
+    .home-scene.preview-crash > .home-equipped { left:84%;top:17%;width:20px;height:20px; }
+    .navigation-home .home-keyboard-render { gap:5px;transform:none; }
+    .navigation-home .home-keyboard-prompt { display:block;white-space:pre;font:13px monospace;letter-spacing:2px;margin:0 0 20px; }
+    .home-typing-target { position:relative;display:inline-block;color:var(--home-accent);font-weight:bold;text-shadow:0 0 8px var(--home-accent); }
+    .navigation-home .home-typing-target .home-typing-ball { position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;width:16px;height:16px; }
+    .navigation-home .home-keyboard-render .omerta-home-keys { gap:5px; }
+    .navigation-home .home-keyboard-render .omerta-home-keys i { width:25px;height:23px;font-size:10px; }
+    @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px;margin-bottom:14px; }.navigation-home .home-typing-target .home-typing-ball { width:11px;height:11px; }.navigation-home .home-keyboard-render .omerta-home-keys i { height:15px;width:18px;font-size:8px; }.navigation-worlds { font-size:10px; } }
+    .home-trail-render { position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none; }
+    #poolTable .pool-pocket { box-sizing:border-box;width:6.2%;height:auto;aspect-ratio:1;border:clamp(2px,.45vw,6px) solid #231a13;background:radial-gradient(ellipse at 50% 23%,#32261c 0, #0a0806 32%,#000 68%);box-shadow:inset 0 7px 9px #000,0 0 0 2px #90714477,0 3px 5px #0009; }
+    .navigation-home { max-width:1180px; }
+    #navigationGreeting:has(.navigation-avatar-edit) { display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 18px;align-items:center; }
+    #navigationGreeting:has(.navigation-avatar-edit) h1 { grid-column:2;grid-row:1;font-size:clamp(20px,3vw,36px); }
+    .navigation-avatar-edit { grid-column:1;grid-row:1/3;width:88px;height:88px;border:1px solid var(--home-line);border-radius:14px;padding:0;background:var(--home-inset);overflow:hidden;cursor:pointer; }
+    .navigation-avatar-edit img { display:block;width:100%;height:100%;object-fit:cover; }
+    .navigation-avatar-edit:hover,.navigation-avatar-edit:focus-visible { border-color:var(--home-accent);box-shadow:0 0 16px color-mix(in srgb,var(--home-accent) 20%,transparent); }
+    #navigationGreeting:has(.navigation-avatar-edit) .navigation-profile-link { grid-column:2;grid-row:2; }
+    .navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:106px; }
+    @container navigation (max-height:400px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:48px minmax(0,1fr);gap:4px 10px; }.navigation-avatar-edit { width:48px;height:48px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:16px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:58px; } }
+    @media(max-width:540px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:42px minmax(0,1fr);gap:4px 8px; }.navigation-avatar-edit { width:42px;height:42px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:15px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:0; } }
+    #gamesView .arcade-lab-panel.active { display:block;padding:0;overflow:hidden; }
+    .arcade-lab-frame { display:block;width:100%;height:100%;min-height:300px;border:0;background:transparent; }
+    /* Rewards is a single, readable task list; no promotional or profile panels. */
+    .omerta-rewards { --home-bg:#171412;--home-inset:#211b18;--home-line:#40332c;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;display:grid;gap:18px;width:100%;max-width:980px;margin:0 auto;padding:8px 0 24px;color:var(--home-text); }
+    body.omerta-light-mode .omerta-rewards { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
+    #gamesView #dailyPanel.active { display:block;padding:clamp(8px,2vw,24px); }
+    #gamesView #dailyBoardContent { max-width:980px;min-height:0;align-content:start; }
+    .omerta-rewards .daily-board-state { padding:24px;background:var(--home-bg);border:1px solid var(--home-line);border-radius:8px;box-shadow:none; }
+    .omerta-rewards .daily-board-state strong { color:var(--home-text);font-size:18px; }
+    .omerta-rewards .daily-board-state p { color:var(--home-muted);font-size:13px; }
+    .rewards-heading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+    .rewards-heading h2 { margin:0;text-align:left;font-size:24px;color:var(--home-text); }
+    .rewards-heading-actions { display:flex;gap:8px; }
+    .rewards-heading button,.rewards-tabs button,.rewards-reset button { min-height:40px;padding:8px 12px;border:1px solid var(--home-line);background:transparent;color:var(--home-text);border-radius:6px;cursor:pointer; }
+    .rewards-tabs { display:flex;gap:4px;border-bottom:1px solid var(--home-line); }
+    .rewards-tabs button { border:0;border-bottom:2px solid transparent;border-radius:0; }
+    .rewards-tabs button[aria-pressed="true"] { border-bottom-color:var(--home-accent);color:var(--home-accent); }
+    .rewards-tabs button span { margin-left:6px;font-size:11px; }
+    .rewards-overview { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:var(--home-muted);font-size:12px; }
+    .rewards-overview strong { color:var(--home-text);font-weight:500; }
+    .rewards-overview progress { flex-basis:100%; }
+    .rewards-reset { display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums; }
+    .omerta-rewards progress { display:block;width:100%;height:3px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:var(--home-line);accent-color:var(--home-accent); }
+    .omerta-rewards progress::-webkit-progress-bar { background:var(--home-line); }
+    .omerta-rewards progress::-webkit-progress-value { background:var(--home-accent); }
+    .omerta-rewards progress::-moz-progress-bar { background:var(--home-accent); }
+    .rewards-list { display:grid;border:1px solid var(--home-line);border-radius:8px;overflow:hidden; }
+    .reward-row { display:grid;grid-template-columns:28px minmax(0,1fr) 60px 112px;align-items:center;gap:14px;padding:12px 16px;background:var(--home-bg);border-bottom:1px solid var(--home-line); }
+    .reward-row:last-child { border-bottom:0; }
+    .reward-row[data-state="ready"] { box-shadow:inset 3px 0 var(--home-accent); }
+    .reward-row[data-state="claimed"] .reward-icon,.reward-row[data-state="claimed"] .reward-payout { opacity:.55; }
+    .reward-icon { font-size:20px;text-align:center;color:var(--home-accent); }
+    .reward-title h3 { margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--home-text); }
+    .reward-detail p { font-size:12px;color:var(--home-muted);margin:3px 0 5px;line-height:1.5; }
+    .reward-progress { display:flex;align-items:center;gap:10px; }
+    .reward-progress span { flex-shrink:0;font:11px monospace;color:var(--home-muted); }
+    .reward-payout { text-align:right;color:var(--home-accent);font-variant-numeric:tabular-nums; }
+    .reward-payout strong { display:block;font-size:16px;font-weight:500; }.reward-payout small { font-size:10px; }
+    .reward-action { min-height:40px;padding:8px;border:1px solid var(--home-line);background:transparent;border-radius:6px;color:var(--home-text);cursor:pointer;font-size:12px; }
+    .reward-row[data-state="ready"] .reward-action { border-color:var(--home-accent);background:var(--home-inset);color:var(--home-accent); }
+    .reward-action:disabled { opacity:.6;cursor:default; }
+    .omerta-rewards button:focus-visible,.reward-row:focus-visible { outline:2px solid var(--home-accent);outline-offset:-3px; }
+    .rewards-empty { padding:24px;margin:0;color:var(--home-muted);font-size:13px; }
+    @media(max-width:560px) { .omerta-rewards { gap:12px; }.reward-row { grid-template-columns:22px minmax(0,1fr) 56px;gap:8px 10px;padding:12px; }.reward-action { grid-column:2/4; }.reward-detail p { font-size:11px; }.rewards-heading h2 { font-size:22px; }.rewards-heading button { padding:8px;font-size:11px; } }
+    @media(max-width:440px) { .rewards-overview { grid-template-columns:1fr; }.rewards-reset { justify-self:start; }.rewards-tabs button { padding:10px;font-size:11px; }.rewards-footer { align-items:stretch;flex-direction:column; } }
   </style>
 </head>
 
@@ -19274,346 +19513,20 @@
       <div id="dynamicContent" role="tabpanel" tabindex="-1">
         <!-- Navigation View -->
         <div id="navigationView">
-          <section class="omerta-home" aria-labelledby="omertaHomeTitle">
-            <div class="omerta-home-head"><div><h1 id="omertaHomeTitle">Omerta Chat</h1><p>Arcade · Collections · Community</p></div><button type="button" id="omertaBrowseDirectory">Sites &amp; Integrations ↓</button></div>
-            <div class="omerta-home-grid">
-              <div>
-                <div class="omerta-welcome"><div class="omerta-welcome-copy"><small>WELCOME TO THE FAMILY</small><h2>Omerta Chat</h2><p>Play a round. Build your collection.<br>Make a little progress every day.</p><a href="/?loadout" data-home-tab="inventory">Explore the Collection ↗</a></div><div class="omerta-welcome-art" aria-hidden="true"><i class="omerta-welcome-grid"></i><span class="zap-logo">⚡</span><small>WELCOME TO THE FAMILY</small></div></div>
-                <div class="omerta-home-games">
-                  <a class="omerta-home-card" href="/?arcade=typing" data-home-panel="typingPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i></span><span class="omerta-home-keys"><i>A</i><i>S</i><i>D</i><i>F</i></span></span><span class="omerta-home-card-copy"><span><strong>Typing</strong><small>Speed &amp; Accuracy</small></span><span aria-hidden="true">↗</span></span></a>
-                  <a class="omerta-home-card" href="/?arcade=pool" data-home-panel="poolPanel"><span class="omerta-home-visual" aria-hidden="true"><span class="omerta-home-table"></span></span><span class="omerta-home-card-copy"><span><strong>Pool</strong><small>Aim &amp; Precision</small></span><span aria-hidden="true">↗</span></span></a>
-                </div>
-                <div class="omerta-home-quick"><a href="/?arcade=daily" data-home-panel="dailyPanel">Daily Board ↗</a><a href="/?arcade=library" data-home-panel="libraryPanel">Game Library ↗</a><button type="button" id="omertaHomeChat">Community Chat ↗</button></div>
+          <section class="omerta-home navigation-home" aria-label="Omerta navigation">
+            <header class="omerta-welcome navigation-welcome">
+              <div class="omerta-welcome-art"><i class="omerta-welcome-grid" aria-hidden="true"></i><small class="welcome-mark-name">OMERTA</small><button type="button" id="welcomeZap" aria-label="Ping the zap: one coin, with a 15% chance of five coins"><span class="zap-logo" aria-hidden="true">⚡</span></button><span id="welcomeZapStatus" class="sr-only" role="status"></span></div>
+              <div class="navigation-welcome-content">
+                <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
+                <div class="navigation-connections"><button type="button" class="navigation-signin-symbol" data-home-account aria-label="Sign in options">➜]</button><div class="home-services"></div></div>
               </div>
-              <div class="omerta-home-side">
-                <section class="omerta-home-panel" aria-labelledby="omertaHomeCollection"><h2 id="omertaHomeCollection">Your Collection</h2><div class="omerta-home-links"><a href="/?loadout" data-home-tab="inventory"><span aria-hidden="true">▦</span>Inventory</a><a href="/?shop" data-home-tab="market"><span aria-hidden="true">▱</span>Shop</a><a href="/?market" data-home-tab="auction"><span aria-hidden="true">◇</span>Player Market</a><a href="/?wiki" data-home-tab="wiki"><span aria-hidden="true">▤</span>Item Wiki</a></div></section>
-                <section class="omerta-home-panel" aria-labelledby="omertaHomeCommunity"><h2 id="omertaHomeCommunity">Community</h2><div class="omerta-home-links"><a href="/?art" data-home-tab="furry"><span aria-hidden="true">✦</span>Art &amp; Artists</a><a href="/?stats" data-home-tab="profiles"><span aria-hidden="true">◉</span>Profiles</a><a href="/?music" data-home-tab="music"><span aria-hidden="true">♫</span>Music</a><a href="/?downloads" data-home-tab="downloads"><span aria-hidden="true">↓</span>Downloads</a></div></section>
-              </div>
-            </div>
+            </header>
+            <div class="omerta-home-games"></div>
+            <p class="navigation-worlds">One coin, many worlds.</p>
+            <div class="home-third-party"></div>
           </section>
-          <div class="nav-discovery" role="search" aria-label="Filter navigation links">
-            <label class="nav-search-field" for="navigationSearch">
-              <span aria-hidden="true">&#8981;</span>
-              <input id="navigationSearch" type="search" placeholder="Find a site or integration" autocomplete="off" spellcheck="false">
-              <kbd class="nav-key-hint" aria-hidden="true">/</kbd>
-            </label>
-            <div class="nav-status-filters" role="group" aria-label="Link status">
-              <button type="button" class="nav-filter-chip" data-nav-status="all" aria-pressed="true">All</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
-              <button type="button" class="nav-filter-chip" data-nav-status="banned" aria-pressed="false">Banned</button>
-            </div>
-            <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
-            <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
-          </div>
-          <div class="nav-filter-empty" id="navigationFilterEmpty" role="status" hidden>No links match this search and status filter.</div>
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
-              <span class="section-title">Network</span>
-              <span class="nav-section-summary"><span class="nav-section-count">5 active</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationNetworkLinks">
-              <a href="https://illicit.page/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">illicit.page</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://illicit.page/</div>
-              </a>
-              <a href="https://crab.quest/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">crab.quest</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://crab.quest/</div>
-              </a>
-              <a href="https://resupply.locker/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">resupply.locker</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://resupply.locker/</div>
-              </a>
-              <a href="https://vandambash.com/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">vandambash.com</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://vandambash.com/</div>
-              </a>
-              <a href="https://vandamebash.com/" class="section-item" target="_blank">
-                <div class="item-content">
-                  <div class="item-left"><span class="item-name">vandamebash.com</span></div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://vandamebash.com/</div>
-              </a>
-            </div>
-          </div>
-
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationPartnerLinks">
-              <span class="section-title">Partners</span>
-              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationPartnerLinks">
-              <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://treason.eu/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">treason.eu</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://treason.eu/</div>
-              </a>
-              <a href="https://snksrv.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SN</span><span class="item-name">snksrv.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://snksrv.com/</div>
-              </a>
-              <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://rampagecoffee.com/cdn/shop/files/RCC-round-Logo-white_background_-_Large_PNG_file_32x32.png?v=1614324660" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://rampagecoffee.com/mobs2r</div>
-              </a>
-              <a href="https://edan.gg/r/J2YRRKZ" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://edan.gg/r/J2YRRKZ</div>
-              </a>
-              <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://xplay.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">xplay.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://xplay.gg/ref/mobs2r/</div>
-              </a>
-              <a href="https://overwolf.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://overwolf.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">OW</span><span class="item-name">overwolf.com</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://overwolf.com/</div>
-              </a>
-              <a href="https://excorp.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon theme-monochrome" src="https://www.google.com/s2/favicons?domain=excorp.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EX</span><span class="item-name">excorp.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://excorp.gg/</div>
-              </a>
-              <a href="https://cs.money/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=cs.money&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CS</span><span class="item-name">cs.money</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://cs.money/</div>
-              </a>
-              <a href="https://scope.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://scope.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SC</span><span class="item-name">scope.gg</span>
-                  </div>
-                  <span class="item-status inactive">Former</span>
-                </div>
-                <div class="item-hover-url">https://scope.gg/</div>
-              </a>
-            </div>
-          </div>
-
-          <div class="section">
-            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationServiceLinks">
-              <span class="section-title">Services &amp; Integrations</span>
-              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
-            </button>
-            <div class="nav-section-grid" id="navigationServiceLinks">
-              <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=guns.lol&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://guns.lol/</div>
-              </a>
-              <a href="https://gravatar.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://gravatar.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">AV</span><span class="item-name">gravatar.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://gravatar.com/</div>
-              </a>
-              <a href="https://hover.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://hover.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🌐</span><span class="item-name">hover.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://hover.com/</div>
-              </a>
-              <a href="https://imgur.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://imgur.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🖼️</span><span class="item-name">imgur.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://imgur.com/</div>
-              </a>
-              <a href="https://kinguin.net/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://kinguin.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">👑</span><span class="item-name">kinguin.net</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://kinguin.net/</div>
-              </a>
-              <a href="https://wiki.gg/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=wiki.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">WG</span><span class="item-name">wiki.gg</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://wiki.gg/</div>
-              </a>
-              <a href="https://github.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon github theme-monochrome" src="https://github.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GH</span><span class="item-name">github.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://github.com/</div>
-              </a>
-              <a href="https://mmm.page/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://asset.mmm.dev/82/b701b8222d4617af8916f7b9b76ffe/1yqyzj7.png?width=128" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">mmm.page</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://mmm.page/</div>
-              </a>
-              <a href="https://railway.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://railway.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🚂</span><span class="item-name">railway.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://railway.com/</div>
-              </a>
-              <a href="https://supabase.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://supabase.com/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">supabase.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://supabase.com/</div>
-              </a>
-              <a href="https://steampowered.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://steampowered.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🎮</span><span class="item-name">steampowered.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://steampowered.com/</div>
-              </a>
-              <a href="https://discord.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://cdn.discordapp.com/embed/avatars/0.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">DC</span><span class="item-name">discord.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://discord.com/</div>
-              </a>
-              <a href="https://www.google.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GO</span><span class="item-name">google.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.google.com/</div>
-              </a>
-              <a href="https://www.reddit.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RD</span><span class="item-name">reddit.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.reddit.com/</div>
-              </a>
-              <a href="https://www.xbox.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.xbox.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">XB</span><span class="item-name">xbox.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.xbox.com/</div>
-              </a>
-              <a href="https://www.epicgames.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.epicgames.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EP</span><span class="item-name">epicgames.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.epicgames.com/</div>
-              </a>
-              <a href="https://www.playstation.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=playstation.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PS</span><span class="item-name">playstation.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://www.playstation.com/</div>
-              </a>
-              <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
-                <div class="item-content">
-                  <div class="item-left">
-                    <img class="item-favicon" src="https://www.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CF</span><span class="item-name">cloudflare.com</span>
-                  </div>
-                  <span class="item-status">Active</span>
-                </div>
-                <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
-              </a>
-              <div id="expandedDependencyList"></div>
-            </div>
-          </div>
         </div>
+
 
         <!-- Music View -->
         <div id="musicView" style="display:none;">
@@ -19661,7 +19574,7 @@
           <div class="tool-section">
             <div class="tool-body">
               <div class="mini-tabs" role="tablist" aria-label="Arcade games">
-                <button type="button" class="mini-tab active" data-mini-tab="dailyPanel" role="tab" aria-controls="dailyPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#9733;</span><span>Daily</span></button>
+                <button type="button" class="mini-tab active" data-mini-tab="dailyPanel" role="tab" aria-controls="dailyPanel" aria-selected="true" tabindex="0"><span class="mini-tab-icon" aria-hidden="true">&#9733;</span><span>Rewards</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="poolPanel" role="tab" aria-controls="poolPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#127921;</span><span>Pool</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="typingPanel" role="tab" aria-controls="typingPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9000;</span><span>Typing</span></button>
                 <button type="button" class="mini-tab" data-mini-tab="pachinkoPanel" role="tab" aria-controls="pachinkoPanel" aria-selected="false" tabindex="-1"><span class="mini-tab-icon" aria-hidden="true">&#9679;</span><span>Pachinko</span></button>
@@ -19673,10 +19586,10 @@
                 <strong>Wagering locked</strong>
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
               </div>
-              <div id="dailyPanel" class="game-panel active" aria-label="Daily CrabCoin board">
-                <div class="daily-board-shell" id="dailyBoardContent" aria-live="polite">
+              <div id="dailyPanel" class="game-panel active" aria-label="Omerta Rewards">
+                <div class="daily-board-shell omerta-rewards" id="dailyBoardContent">
                   <div class="daily-board-state daily-board-skeleton">
-                    <strong>Opening the Daily Board…</strong>
+                    <strong>Opening Rewards…</strong>
                     <p>Checking today’s route, rewards, and wallet activity.</p>
                   </div>
                 </div>
@@ -19849,8 +19762,8 @@
                     <input type="checkbox" id="pachinkoSocialBalls" checked>
                     <span class="pachinko-switch" aria-hidden="true"></span>
                   </label>
-                  <input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10" placeholder="🪙">
-                  <input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5" placeholder="Balls">
+                  <label class="arcade-field">Coins per ball<input type="number" id="pachinkoBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="10"></label>
+                  <label class="arcade-field">Bundle size<input type="number" id="pachinkoAutoCount" class="setting-input" min="1" step="1" value="5"></label>
                   <button type="button" class="omerta-btn" id="pachinkoDropOne">Drop 1</button>
                   <button type="button" class="omerta-btn" id="pachinkoAutoDrop">Bundle</button>
                 </div>
@@ -19874,6 +19787,9 @@
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
+              <div id="chessPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="chess" title="Omerta Chess"></iframe></div>
+              <div id="feedPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="feed" title="Omerta Feed"></iframe></div>
+              <div id="placePanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="place" title="Omerta Place"></iframe></div>
               <div id="poolPanel" class="game-panel">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
                 <div class="pool-playfield">
@@ -19915,9 +19831,9 @@
                   <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
                   <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
-                  <input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25" placeholder="🪙">
+                  <label class="arcade-field">Bet amount<input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25"></label>
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
-                  <button type="button" class="omerta-btn" id="crashCashout">Cash</button>
+                  <button type="button" class="omerta-btn" id="crashCashout">Cash out</button>
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
@@ -22129,6 +22045,7 @@
           <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
             <aside class="legal-nav">
               <div class="legal-kicker">About</div>
+              <button type="button" class="legal-nav-item" data-legal-topic="integrations"><span class="legal-nav-icon" aria-hidden="true">🔌</span><span>Sites &amp; Integrations</span></button>
               <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="omerta"><span class="legal-nav-icon">&#128172;</span><span>What is Omerta Chat?</span></button>
@@ -22138,6 +22055,333 @@
               <button type="button" class="legal-nav-item" data-legal-topic="credits"><span class="legal-nav-icon">&#10084;</span><span>Credits, Thanks, &amp; Licenses</span></button>
             </aside>
             <section class="legal-panel">
+              <article class="legal-topic" data-legal-panel="integrations">
+                <h2>Sites &amp; Integrations</h2>
+                <div id="integrationsDirectory">
+          <div class="nav-discovery" role="search" aria-label="Filter navigation links">
+            <label class="nav-search-field" for="navigationSearch">
+              <span aria-hidden="true">&#8981;</span>
+              <input id="navigationSearch" type="search" placeholder="Find a site or integration" autocomplete="off" spellcheck="false">
+              <kbd class="nav-key-hint" aria-hidden="true">/</kbd>
+            </label>
+            <div class="nav-status-filters" role="group" aria-label="Link status">
+              <button type="button" class="nav-filter-chip" data-nav-status="all" aria-pressed="true">All</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="active" aria-pressed="false">Active</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="disabled" aria-pressed="false">Disabled</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="former" aria-pressed="false">Former</button>
+              <button type="button" class="nav-filter-chip" data-nav-status="banned" aria-pressed="false">Banned</button>
+            </div>
+            <button type="button" class="nav-filter-clear" id="clearNavigationFilters" hidden>Clear</button>
+            <span class="nav-filter-meta" id="navigationFilterMeta" aria-live="polite"></span>
+          </div>
+          <div class="nav-filter-empty" id="navigationFilterEmpty" role="status" hidden>No links match this search and status filter.</div>
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationNetworkLinks">
+              <span class="section-title">Network</span>
+              <span class="nav-section-summary"><span class="nav-section-count">5 active</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationNetworkLinks">
+              <a href="https://illicit.page/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">illicit.page</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://illicit.page/</div>
+              </a>
+              <a href="https://crab.quest/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">crab.quest</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://crab.quest/</div>
+              </a>
+              <a href="https://resupply.locker/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">resupply.locker</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://resupply.locker/</div>
+              </a>
+              <a href="https://vandambash.com/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">vandambash.com</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://vandambash.com/</div>
+              </a>
+              <a href="https://vandamebash.com/" class="section-item" target="_blank">
+                <div class="item-content">
+                  <div class="item-left"><span class="item-name">vandamebash.com</span></div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://vandamebash.com/</div>
+              </a>
+            </div>
+          </div>
+
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationPartnerLinks">
+              <span class="section-title">Partners</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationPartnerLinks">
+              <a href="https://treason.eu/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://treason.eu/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">treason.eu</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://treason.eu/</div>
+              </a>
+              <a href="https://snksrv.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SN</span><span class="item-name">snksrv.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://snksrv.com/</div>
+              </a>
+              <a href="https://rampagecoffee.com/mobs2r" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://rampagecoffee.com/cdn/shop/files/RCC-round-Logo-white_background_-_Large_PNG_file_32x32.png?v=1614324660" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RC</span><span class="item-name">rampagecoffee.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://rampagecoffee.com/mobs2r</div>
+              </a>
+              <a href="https://edan.gg/r/J2YRRKZ" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://edan.gg/edan-logo-v3.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">ED</span><span class="item-name">edan.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://edan.gg/r/J2YRRKZ</div>
+              </a>
+              <a href="https://xplay.gg/ref/mobs2r/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://xplay.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">xplay.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://xplay.gg/ref/mobs2r/</div>
+              </a>
+              <a href="https://overwolf.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://overwolf.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">OW</span><span class="item-name">overwolf.com</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://overwolf.com/</div>
+              </a>
+              <a href="https://excorp.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon theme-monochrome" src="https://www.google.com/s2/favicons?domain=excorp.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EX</span><span class="item-name">excorp.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://excorp.gg/</div>
+              </a>
+              <a href="https://cs.money/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=cs.money&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CS</span><span class="item-name">cs.money</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://cs.money/</div>
+              </a>
+              <a href="https://scope.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://scope.gg/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">SC</span><span class="item-name">scope.gg</span>
+                  </div>
+                  <span class="item-status inactive">Former</span>
+                </div>
+                <div class="item-hover-url">https://scope.gg/</div>
+              </a>
+            </div>
+          </div>
+
+          <div class="section">
+            <button type="button" class="section-header nav-section-toggle" aria-expanded="true" aria-controls="navigationServiceLinks">
+              <span class="section-title">Services &amp; Integrations</span>
+              <span class="nav-section-summary"><span class="nav-section-count">Loading status</span><span class="nav-section-chevron" aria-hidden="true"></span></span>
+            </button>
+            <div class="nav-section-grid" id="navigationServiceLinks">
+              <a href="https://guns.lol/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=guns.lol&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GL</span><span class="item-name">guns.lol</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://guns.lol/</div>
+              </a>
+              <a href="https://gravatar.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://gravatar.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">AV</span><span class="item-name">gravatar.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://gravatar.com/</div>
+              </a>
+              <a href="https://hover.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://hover.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🌐</span><span class="item-name">hover.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://hover.com/</div>
+              </a>
+              <a href="https://imgur.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://imgur.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🖼️</span><span class="item-name">imgur.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://imgur.com/</div>
+              </a>
+              <a href="https://kinguin.net/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://kinguin.net/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">👑</span><span class="item-name">kinguin.net</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://kinguin.net/</div>
+              </a>
+              <a href="https://wiki.gg/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=wiki.gg&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">WG</span><span class="item-name">wiki.gg</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://wiki.gg/</div>
+              </a>
+              <a href="https://github.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon github theme-monochrome" src="https://github.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GH</span><span class="item-name">github.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://github.com/</div>
+              </a>
+              <a href="https://mmm.page/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://asset.mmm.dev/82/b701b8222d4617af8916f7b9b76ffe/1yqyzj7.png?width=128" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">mmm.page</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://mmm.page/</div>
+              </a>
+              <a href="https://railway.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://railway.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🚂</span><span class="item-name">railway.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://railway.com/</div>
+              </a>
+              <a href="https://supabase.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://supabase.com/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">📄</span><span class="item-name">supabase.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://supabase.com/</div>
+              </a>
+              <a href="https://steampowered.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://steampowered.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">🎮</span><span class="item-name">steampowered.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://steampowered.com/</div>
+              </a>
+              <a href="https://discord.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://cdn.discordapp.com/embed/avatars/0.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">DC</span><span class="item-name">discord.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://discord.com/</div>
+              </a>
+              <a href="https://www.google.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">GO</span><span class="item-name">google.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.google.com/</div>
+              </a>
+              <a href="https://www.reddit.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">RD</span><span class="item-name">reddit.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.reddit.com/</div>
+              </a>
+              <a href="https://www.xbox.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.xbox.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">XB</span><span class="item-name">xbox.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.xbox.com/</div>
+              </a>
+              <a href="https://www.epicgames.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.epicgames.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">EP</span><span class="item-name">epicgames.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.epicgames.com/</div>
+              </a>
+              <a href="https://www.playstation.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.google.com/s2/favicons?domain=playstation.com&sz=32" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">PS</span><span class="item-name">playstation.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://www.playstation.com/</div>
+              </a>
+              <a href="https://cdnjs.cloudflare.com/" class="section-item external-favicon" target="_blank">
+                <div class="item-content">
+                  <div class="item-left">
+                    <img class="item-favicon" src="https://www.cloudflare.com/favicon.ico" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" alt=""><span class="favicon-error" style="display:none;">CF</span><span class="item-name">cloudflare.com</span>
+                  </div>
+                  <span class="item-status">Active</span>
+                </div>
+                <div class="item-hover-url">https://cdnjs.cloudflare.com/</div>
+              </a>
+              <div id="expandedDependencyList"></div>
+            </div>
+          </div>
+                </div>
+              </article>
               <article class="legal-topic active" data-legal-panel="mobs2r">
                 <h2>Who is mobs2r?</h2>
                 <p>mobs2r is the independent creator and operator behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
@@ -22786,7 +23030,8 @@
     // ============================================================================
     // STEAM LOGIN FUNCTIONALITY (updated for avatar)
     // ============================================================================
-    const CANONICAL_API_BASE = 'https://illicit.up.railway.app';
+    const IS_ATLANTIS = window.ATLANTIS_PROFILE?.product === 'atlantis';
+    const CANONICAL_API_BASE = IS_ATLANTIS ? window.location.origin : 'https://illicit.up.railway.app';
     const API_BASE = /^https?:$/.test(window.location.protocol) && !/\.mmm\.page$/i.test(window.location.hostname)
       ? window.location.origin
       : CANONICAL_API_BASE;
@@ -22841,6 +23086,7 @@
     let currentUser = null;
     let pendingTwoFactorChallenge = '';
     try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
+    let authConfigValidated = false;
     let authConfig = {
       appVersion: '1.0.0',
       providers: {
@@ -23354,7 +23600,7 @@
         mood: 'cheerful',
         title: 'Earning and Spending Coins',
         keywords: 'crabcoin balance daily reward quests spinner wager economy',
-        text: "Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
+        text: "Check Rewards for daily challenges, achievements, and the reward wheel. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.",
         actions: [{ label: 'Open Arcade', type: 'tab', tab: 'games' }, { label: 'Open Shop', type: 'tab', tab: 'market' }]
       },
       {
@@ -23476,6 +23722,13 @@
       }
     ];
 
+    if (IS_ATLANTIS) {
+      ASSISTANT_TOPICS.splice(0, ASSISTANT_TOPICS.length, ...ASSISTANT_TOPICS.filter(topic => !['art','music','downloads'].includes(topic.id)));
+      for (const topic of ASSISTANT_TOPICS) {
+        const replacement = window.ATLANTIS_PROFILE.topics.find(entry => entry.id === topic.id);
+        if (replacement) { topic.text = replacement.text; topic.title = replacement.title; }
+      }
+    }
     const ASSISTANT_CONVERSATION_LIMIT = 18;
     const ASSISTANT_STOP_WORDS = new Set(['a', 'an', 'and', 'are', 'can', 'do', 'for', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'the', 'to', 'what', 'where', 'with']);
     let assistantMood = 'still';
@@ -24333,6 +24586,7 @@
     }
 
     function authProviderEnabled(provider) {
+      if (IS_ATLANTIS && !['steam','google','discord','twitch','local'].includes(provider)) return false;
       if (AUTH_PROVIDER_META[provider]?.adult) return canViewAdultContent() && adultAuthConfig?.providers?.[provider]?.enabled === true;
       return authConfig?.providers?.[provider]?.enabled === true;
     }
@@ -24347,6 +24601,7 @@
     }
 
     function authProviderButton(provider, attributes, label, options = {}) {
+      if (IS_ATLANTIS && !['steam','google','discord','twitch','local'].includes(provider)) return '';
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
@@ -24360,12 +24615,15 @@
         const data = await res.json();
         if (data?.providers) {
           authConfig = data;
+          authConfigValidated = true;
           refreshNavigationStatuses();
           updateBrowserTitleScroller();
           updateSteamUI();
         }
       } catch (err) {
         console.warn('Could not load auth provider config:', err);
+        authConfigValidated = false;
+        refreshHomeServices();
       }
       return authConfig;
     }
@@ -24525,6 +24783,7 @@
     }
 
     function canViewAdultContent() {
+      if (IS_ATLANTIS) return false;
       const hasServerProof = hasCurrentAdultServerProof();
       return !!userSettings.adultMode && hasServerProof;
     }
@@ -24709,7 +24968,8 @@
     }
 
     function refreshNavigationStatuses() {
-      document.querySelectorAll('#navigationView a.section-item').forEach(row => {
+      refreshHomeServices();
+      document.querySelectorAll('#integrationsDirectory a.section-item').forEach(row => {
         const pill = row.querySelector('.item-status');
         if (!pill) return;
         const status = navigationRowStatus(row);
@@ -24842,6 +25102,7 @@
     function persistUserSettings(options = {}) {
       updateAdultControls();
       saveSettingsToLocal();
+      renderHomeProfile();
       return options.remote === false ? Promise.resolve(null) : saveSettingsToProfile();
     }
 
@@ -24862,6 +25123,7 @@
           applyTheme(userSettings.theme);
           updateAdultControls();
           loadUserSettings();
+          renderHomeProfile();
           if (userSettings.adultBirthdate) saveSettingsToProfile();
         }
       } catch (e) {
@@ -25419,7 +25681,7 @@
     }
 
     function syncArcadeDebtLock() {
-      const locked = hasNegativeArcadeBalance();
+      const locked = !IS_ATLANTIS && hasNegativeArcadeBalance();
       const games = document.getElementById('gamesView');
       const notice = document.getElementById('arcadeDebtNotice');
       games?.classList.toggle('has-debt-lock', locked);
@@ -25669,6 +25931,7 @@
     ];
 
     const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...STACKABLE_UTILITY_ITEMS, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
+    if (IS_ATLANTIS) ALL_ITEMS.splice(0, ALL_ITEMS.length, ...ALL_ITEMS.filter(item => window.ATLANTIS_PROFILE.items.includes(item.id)));
     const DEFAULT_LOADOUT = {
       ball: 'clash', ballInstanceId: null,
       trail: 'none', trailInstanceId: null,
@@ -27956,6 +28219,7 @@
     }
 
     async function renderEconomyDesk(options = {}) {
+      if (IS_ATLANTIS) return;
       const summary = document.getElementById('economySummary');
       if (!summary) return;
       bindEconomyDeskControls();
@@ -31466,6 +31730,7 @@
     }
 
     function openSpinModal() {
+      if (IS_ATLANTIS) { switchTab('games'); activateArcadePanel('dailyPanel'); return; }
       if (!requireSignedIn('daily spins')) return;
       document.getElementById('spinModal')?.classList.add('active');
       if (typeof checkSpinStatus === 'function') checkSpinStatus();
@@ -31473,6 +31738,8 @@
     }
 
     function updateStatusBar() {
+      renderHomeProfile();
+      syncRewardsIdentity();
       syncArcadeDebtLock();
       updateBrowserTitleScroller();
       const statusRight = document.getElementById('statusRight');
@@ -34220,6 +34487,7 @@
     }
 
     async function loadOwnMusicPresence() {
+      if (IS_ATLANTIS) return;
       if (!currentUser || !getSessionToken()) {
         renderMusicDock(null);
         return;
@@ -35361,6 +35629,7 @@
     }
 
     async function loadCommunityChatEmotes() {
+      if (IS_ATLANTIS) { communityChatEmotes = window.ATLANTIS_PROFILE.reactions; return; }
       if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
       const accountId = String(currentChatAccountId());
       const sessionToken = getSessionToken();
@@ -36074,6 +36343,14 @@
       const level = type === 'hover' ? 0.028 : type === 'crashTick' ? 0.048 : type === 'crashImpact' ? 0.075 : 0.055;
         gainNode.gain.setValueAtTime(level, audioContext.currentTime);
         switch (type) {
+          case 'coin':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(1320, audioContext.currentTime + 0.06);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.18);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.2);
+            break;
           case 'click':
             oscillator.frequency.setValueAtTime(220, audioContext.currentTime);
             gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.075);
@@ -39678,6 +39955,16 @@
     }
 
     async function startPoolBotMatch() {
+      if (IS_ATLANTIS) {
+        poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
+        poolMatchSessionId = null;
+        poolMatchStake = poolMatchReward = 0;
+        poolBotEnabled = true;
+        poolTurn = 'player';
+        setPoolMatchFeltMode('bot', choosePoolOpponentFeltId(`bot-${poolBotDifficulty}`));
+        animatePoolRack(`${poolBotConfig(poolBotDifficulty).label} bot · Free practice.`);
+        return;
+      }
       if (!requireSignedIn('Pool')) return;
       if (!allowArcadeWager()) return;
       poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
@@ -39752,8 +40039,8 @@
     const POOL_AIM_MAX_PULL = 38;
     const POOL_BOUNDS = { minX: 5.4, maxX: 94.6, minY: 11.8, maxY: 88.2 };
     const POOL_POCKETS = [[4.1,9.4],[50,8.1],[95.9,9.4],[4.1,90.6],[50,91.9],[95.9,90.6]];
-    const POOL_POCKET_MOUTH_RADIUS = 6.9;
-    const POOL_POCKET_SINK_RADIUS = 2.9;
+    const POOL_POCKET_MOUTH_RADIUS = 4.6;
+    const POOL_POCKET_SINK_RADIUS = 2.4;
     const POOL_FRICTION = 0.962;
     const POOL_RESTITUTION = 0.84;
     const POOL_BALL_RESTITUTION = 0.93;
@@ -40268,8 +40555,8 @@
       const ux = dx / rawLen;
       const uy = dy / rawLen;
       const power = Math.min(6.6, Math.max(0.85, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.19));
-      cue.vx = Math.max(-6.6, Math.min(6.6, ux * power));
-      cue.vy = Math.max(-6.6, Math.min(6.6, uy * power * POOL_TABLE_ASPECT));
+      cue.vx = ux * power;
+      cue.vy = uy * power * POOL_TABLE_ASPECT;
       poolAim = null;
       stopPoolShotClock();
       poolShotPocketed = [];
@@ -40305,9 +40592,14 @@
       if (ball.trail.length > maxTrail) ball.trail.length = maxTrail;
     }
 
-    function runPoolPhysics() {
-      if (poolAnim) return;
-      const step = () => {
+    function capPoolVelocity(ball, maximum = 6.6) {
+      ball.vx = Number.isFinite(ball.vx) ? ball.vx : 0;
+      ball.vy = Number.isFinite(ball.vy) ? ball.vy : 0;
+      const speed = Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT);
+      if (speed > maximum) { ball.vx *= maximum / speed; ball.vy *= maximum / speed; }
+    }
+
+    function advancePoolPhysics() {
         let moving = false;
         const fastest = poolBallsState.reduce((max, ball) => Math.max(max, Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT)), 0);
         const subSteps = Math.max(3, Math.min(7, Math.ceil(fastest / 1.65)));
@@ -40316,6 +40608,8 @@
             if (!ball.trail) ball.trail = [];
             ball.x += (ball.vx || 0) / subSteps;
             ball.y += (ball.vy || 0) / subSteps;
+            applyPocketGravity(ball, 1 / subSteps);
+            if (pocketForBall(ball)) { pocketBall(ball); return; }
             if (ball.x < POOL_BOUNDS.minX || ball.x > POOL_BOUNDS.maxX) {
               if (poolFirstHit) poolRailContactAfterHit = true;
               if (ball.id !== 'cue') poolObjectRailContacts.add(String(ball.num));
@@ -40330,15 +40624,12 @@
               ball.y = Math.max(POOL_BOUNDS.minY, Math.min(POOL_BOUNDS.maxY, ball.y));
               if (performance.now() - lastPoolBounceSoundAt > 85) { lastPoolBounceSoundAt = performance.now(); playSound('gballBounce'); }
             }
-            applyPocketGravity(ball);
-            if (pocketForBall(ball)) pocketBall(ball);
           });
           resolvePoolBallCollisions(3);
         }
         resolvePoolBallCollisions(4);
         poolBallsState.forEach(ball => {
-          ball.vx = Math.max(-6.6, Math.min(6.6, ball.vx || 0));
-          ball.vy = Math.max(-6.6, Math.min(6.6, ball.vy || 0));
+          capPoolVelocity(ball);
           ball.vx *= POOL_FRICTION;
           ball.vy *= POOL_FRICTION;
           const visualVy = ball.vy / POOL_TABLE_ASPECT;
@@ -40352,12 +40643,27 @@
           else { ball.vx = 0; ball.vy = 0; }
           recordPoolTrailPoint(ball);
         });
+      return moving;
+    }
+
+    function runPoolPhysics() {
+      if (poolAnim) return;
+      // Velocities are measured per 60 Hz simulation tick, never per display frame.
+      const tickMs = 1000 / 60;
+      let previous = performance.now(), accumulator = tickMs;
+      const step = now => {
+        accumulator += Math.min(100, Math.max(0, now - previous));
+        previous = now;
+        let moving = poolMoving();
+        while (accumulator >= tickMs) {
+          moving = advancePoolPhysics();
+          accumulator -= tickMs;
+          if (!moving) break;
+        }
         if (poolNeedsTableRebuild) {
           poolNeedsTableRebuild = false;
           renderPoolTable();
-        } else {
-          updatePoolTablePositions();
-        }
+        } else updatePoolTablePositions();
         if (moving) poolAnim = requestAnimationFrame(step);
         else {
           poolAnim = null;
@@ -40366,7 +40672,7 @@
           fadePoolTrailsToClear(0.13);
         }
       };
-      step();
+      step(previous);
     }
 
     function poolLowestNineBall() {
@@ -40541,15 +40847,16 @@
       return best;
     }
 
-    function applyPocketGravity(ball) {
+    function applyPocketGravity(ball, tickFraction = 1) {
       const pocket = nearestPoolPocket(ball);
       if (!pocket || pocket.dist > POOL_POCKET_MOUTH_RADIUS) return;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
-      const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032);
+      const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032) * tickFraction;
       ball.vx += (pocket.dx / Math.max(0.001, pocket.dist)) * pull;
       ball.vy += (pocket.dy / Math.max(0.001, pocket.dist)) * pull * POOL_TABLE_ASPECT;
-      ball.vx *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
-      ball.vy *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
+      const damping = Math.pow(speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91, tickFraction);
+      ball.vx *= damping;
+      ball.vy *= damping;
     }
 
     function pocketForBall(ball) {
@@ -40557,7 +40864,7 @@
       if (!pocket) return null;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
       if (pocket.dist <= POOL_POCKET_SINK_RADIUS) return pocket;
-      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 1.35 && speed < 1.18) return pocket;
+      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 0.4 && speed < 0.8) return pocket;
       return null;
     }
 
@@ -40683,8 +40990,28 @@
       poolMatchSessionId = null;
     }
 
+    function animatePoolPocket(ball) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const table = document.getElementById('poolTable');
+      const source = [...(table?.querySelectorAll('[data-pool-ball]') || [])].find(el => el.dataset.poolBall === String(ball.id));
+      const pocket = nearestPoolPocket(ball);
+      if (!source || !pocket) return;
+      const rect = source.getBoundingClientRect(), bounds = table.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const ghost = source.cloneNode(true);
+      ghost.removeAttribute('data-pool-ball'); ghost.removeAttribute('id');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:1000;margin:0;transform:none;`;
+      document.body.append(ghost);
+      const x = bounds.left + bounds.width * pocket.x / 100 - rect.left - rect.width / 2;
+      const y = bounds.top + bounds.height * pocket.y / 100 - rect.top - rect.height / 2;
+      const animation = ghost.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${x}px,${y}px) scale(.15)`,opacity:0}],{duration:260,easing:'cubic-bezier(.3,.05,.65,1)',fill:'forwards'});
+      animation.finished.finally(() => ghost.remove());
+    }
+
     function pocketBall(ball) {
       if (poolMatchOver) return;
+      animatePoolPocket(ball);
       if (ball.id === 'cue') {
         poolBallsState = poolBallsState.filter(item => item !== ball);
         poolNeedsTableRebuild = true;
@@ -41402,6 +41729,21 @@
     let dailyBoardData = null;
     let dailyBoardRequest = null;
     let dailyBoardCountdownTimer = null;
+    let dailyBoardGeneration = 0;
+    let dailyBoardRetryAt = 0;
+    let dailyBoardLastLoaded = 0;
+
+    function syncRewardsIdentity() {
+      const token = currentUser ? getSessionToken() : '';
+      if (syncRewardsIdentity.token === token) return;
+      syncRewardsIdentity.token = token;
+      dailyBoardGeneration += 1;
+      dailyBoardRequest = null;
+      dailyBoardData = null;
+      clearInterval(dailyBoardCountdownTimer);
+      renderDailyBoardState(token ? 'Opening Rewards…' : 'Your rewards are waiting.', token ? 'Checking your challenges and achievements.' : 'Sign in to see your challenges and achievements.', token ? 'refresh' : 'signin');
+      if (token && document.getElementById('dailyPanel')?.getClientRects().length) loadDailyBoard();
+    }
 
     function formatDailyBoardCoins(value) {
       return (Number(value) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -41418,10 +41760,11 @@
     }
 
     function updateDailyBoardCountdown() {
+      if (document.hidden || !document.getElementById('dailyPanel')?.getClientRects().length) return;
       const target = document.getElementById('dailyBoardResetCountdown');
-      if (!target || !dailyBoardData?.reset_at) return;
-      target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
-      if (new Date(dailyBoardData.reset_at).getTime() <= Date.now()) loadDailyBoard({ force: true, silent: true });
+      if (!dailyBoardData?.reset_at) return;
+      if (target) target.textContent = dailyBoardCountdown(dailyBoardData.reset_at);
+      if ((new Date(dailyBoardData.reset_at).getTime() <= Date.now() || Date.now() - dailyBoardLastLoaded >= 15000) && Date.now() >= dailyBoardRetryAt && !dailyBoardRequest) loadDailyBoard({ silent: true });
     }
 
     function startDailyBoardCountdown() {
@@ -41430,122 +41773,100 @@
       dailyBoardCountdownTimer = setInterval(updateDailyBoardCountdown, 1000);
     }
 
+    let rewardsSection = 'daily';
     function dailyQuestAction(quest) {
       if (quest.claimed) return { action: '', label: 'Claimed', disabled: true };
-      if (quest.completed) return { action: 'claim', label: `Claim +${formatDailyBoardCoins(quest.reward_coins)}` };
-      return ({
-        daily_spin: { action: 'spin', label: 'Open wheel' },
-        typing_run: { action: 'typing', label: 'Start Type Run' },
-        community_message: { action: 'chat', label: 'Open chat' }
-      })[quest.quest_type] || { action: 'refresh', label: 'Check progress' };
+      if (quest.completed) return { action: 'claim', label: 'Claim coins' };
+      return { action: quest.action || 'refresh', label: 'Continue' };
     }
 
     function renderDailyBoard(data) {
       const root = document.getElementById('dailyBoardContent');
       if (!root) return;
+      if (dailyBoardData && root.dataset.section === rewardsSection && JSON.stringify(data) === JSON.stringify(dailyBoardData)) return;
+      const focused = root.contains(document.activeElement) ? document.activeElement.dataset : null;
+      const focusReward = focused?.questId, focusSection = focused?.section;
+      root.dataset.section = rewardsSection;
       dailyBoardData = data;
-      const wallet = data.wallet || {};
-      const spin = data.spin || {};
-      const summary = data.summary || {};
       const quests = Array.isArray(data.quests) ? data.quests : [];
-      const spinCopy = spin.can_spin
-        ? 'Your daytime wheel is ready. Spin once before the window closes.'
-        : spin.window_open
-          ? 'Today’s wheel is banked. Keep the streak moving tomorrow.'
-          : 'The daytime wheel opens at 8:00 AM Regina time.';
+      const achievements = Array.isArray(data.achievements) ? data.achievements : [];
+      const rows = rewardsSection === 'achievement' ? achievements : quests;
+      const claimed = rows.filter(row => row.claimed).length;
+      const ready = rows.filter(row => row.completed && !row.claimed).length;
       root.innerHTML = `
-        <section class="daily-board-hero">
-          <div>
-            <span class="daily-board-kicker">Daily operations</span>
-            <h2>Your CrabCoin route</h2>
-            <p>One clean circuit through rewards, a skill run, and the community. Progress comes from verified activity already inside Omerta.</p>
-          </div>
-          <div class="daily-board-reset">
-            <span>Board resets in</span>
-            <strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong>
-            <button type="button" class="daily-board-button secondary" data-daily-action="refresh">Refresh</button>
-          </div>
+        <header class="rewards-heading"><h2>Rewards</h2><div class="rewards-heading-actions"><button type="button" data-daily-action="spin">Daily wheel ↗</button><button type="button" data-daily-action="refresh" aria-label="Refresh reward progress">↻</button></div></header>
+        <div class="rewards-tabs" role="group" aria-label="Reward categories">
+          <button type="button" data-daily-action="section" data-section="daily" aria-pressed="${rewardsSection === 'daily'}">Daily challenges <span aria-label="ready to claim">${quests.filter(row=>row.completed&&!row.claimed).length}</span></button>
+          <button type="button" data-daily-action="section" data-section="achievement" aria-pressed="${rewardsSection === 'achievement'}">Achievements <span aria-label="ready to claim">${achievements.filter(row=>row.completed&&!row.claimed).length}</span></button>
+        </div>
+        <section class="rewards-overview">
+          <span><strong>${ready} ready to claim</strong> · ${claimed} / ${rows.length} claimed</span>
+          ${rewardsSection === 'daily' ? `<div class="rewards-reset"><span>Resets in</span><strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong></div>` : '<span>One-time rewards</span>'}
+          <progress value="${claimed}" max="${Math.max(1,rows.length)}" aria-label="${claimed} of ${rows.length} rewards claimed"></progress>
         </section>
-        <section class="daily-board-summary" aria-label="Today’s account activity">
-          <div class="daily-summary-card" data-tone="gold"><span>Wallet</span><strong>${formatDailyBoardCoins(wallet.balance)} coins</strong></div>
-          <div class="daily-summary-card" data-tone="good"><span>Earned today</span><strong>+${formatDailyBoardCoins(wallet.earned_today)}</strong></div>
-          <div class="daily-summary-card"><span>Spent today</span><strong>${formatDailyBoardCoins(wallet.spent_today)}</strong></div>
-          <div class="daily-summary-card"><span>Route</span><strong>${Number(summary.completed) || 0}/${Number(summary.total) || 0} complete</strong></div>
-        </section>
-        <section class="daily-route-grid">
-          <article class="daily-route-card">
-            <div class="daily-route-card-head">
-              <span>Daytime wheel</span>
-              <span class="daily-streak-badge">${Number(spin.streak) || 0} day streak</span>
-            </div>
-            <h3>${spin.can_spin ? 'A reward is waiting.' : spin.window_open ? 'Today’s spin is secured.' : 'The wheel is off-hours.'}</h3>
-            <p>${spinCopy}</p>
-            <button type="button" class="daily-board-button${spin.can_spin ? '' : ' secondary'}" data-daily-action="spin"${spin.window_open ? '' : ' disabled'}>${spin.can_spin ? 'Open reward wheel' : spin.window_open ? 'View reward wheel' : 'Opens at 8:00 AM'}</button>
-          </article>
-          <div class="daily-quest-list" aria-label="Daily objectives">
-            ${quests.length ? quests.map(quest => {
-              const action = dailyQuestAction(quest);
-              const target = Math.max(1, Number(quest.target) || 1);
-              const progress = Math.max(0, Math.min(target, Number(quest.progress) || 0));
-              const state = quest.claimed ? 'claimed' : quest.completed ? 'ready' : 'active';
-              const width = Math.round((progress / target) * 100);
-              return `<article class="daily-quest-card" data-state="${state}">
-                <div class="daily-quest-heading"><span class="daily-quest-eyebrow">Objective</span><span class="daily-ready-badge">+${formatDailyBoardCoins(quest.reward_coins)}</span></div>
-                <h3>${escapeHtml(quest.name)}</h3>
-                <p>${escapeHtml(quest.description)}</p>
-                <div class="daily-progress-track" aria-label="${progress} of ${target} complete"><div class="daily-progress-fill" style="width:${width}%"></div></div>
-                <div class="daily-quest-foot">
-                  <span class="daily-quest-progress">${progress}/${target}</span>
-                  <button type="button" class="daily-board-button${quest.completed ? '' : ' secondary'}" data-daily-action="${action.action}"${action.action === 'claim' ? ` data-quest-id="${escapeHtml(String(quest.id))}"` : ''}${action.disabled ? ' disabled' : ''}>${escapeHtml(action.label)}</button>
-                </div>
-              </article>`;
-            }).join('') : '<div class="daily-board-state"><strong>No objectives are posted.</strong><p>The reward desk is between rotations. Your wallet and wheel remain available.</p></div>'}
-          </div>
-        </section>
-        <section class="daily-route-card">
-          <div class="daily-route-card-head"><span>Next moves</span>${Number(summary.ready) ? `<span class="daily-ready-badge">${Number(summary.ready)} reward${Number(summary.ready) === 1 ? '' : 's'} ready</span>` : '<span class="daily-ready-badge">Build momentum</span>'}</div>
-          <h3>Earn freely, then put the balance to work.</h3>
-          <p>Type Run is the reliable no-wager earner. The Shop turns progress into collectibles, and Game Integrations carries your identity into supported titles.</p>
-          <div class="daily-next-actions">
-            <button type="button" class="daily-board-button" data-daily-action="typing">Start Type Run</button>
-            <button type="button" class="daily-board-button secondary" data-daily-action="shop">Browse Shop</button>
-            <button type="button" class="daily-board-button secondary" data-daily-action="integrations">Game Integrations</button>
-          </div>
-        </section>`;
+        <div class="rewards-list">
+          ${rows.length ? '' : '<p class="rewards-empty">No rewards available right now. Check back soon.</p>'}
+          ${rows.map(quest=>{
+            const action=dailyQuestAction(quest),target=Math.max(1,Number(quest.target)||1),progress=Math.min(target,Math.max(0,Number(quest.progress)||0));
+            return `<article class="reward-row" data-state="${quest.claimed?'claimed':quest.completed?'ready':'active'}">
+              <span class="reward-icon" aria-hidden="true">${escapeHtml(quest.icon||'★')}</span>
+              <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3></div><p>${escapeHtml(quest.description)}</p>
+                <div class="reward-progress"><progress value="${progress}" max="${target}" aria-label="${escapeHtml(quest.name)}: ${progress} of ${target}"></progress><span>${progress} / ${target}</span></div>
+              </div>
+              <div class="reward-payout"><strong>+${formatDailyBoardCoins(quest.reward_coins)}</strong><small>coins</small></div>
+              <button type="button" class="reward-action" aria-label="${escapeHtml(action.label)}: ${escapeHtml(quest.name)}" data-daily-action="${action.action}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
+            </article>`;
+          }).join('')}
+        </div>`;
+      if (focusReward || focusSection) {
+        const match=[...root.querySelectorAll('button')].find(button=>focusReward ? button.dataset.questId===focusReward : button.dataset.section===focusSection);
+        if(match?.disabled) { const row=match.closest('.reward-row');if(row){row.tabIndex=-1;row.focus({preventScroll:true});} }
+        else match?.focus({preventScroll:true});
+      }
+      renderHomeProfile();
       startDailyBoardCountdown();
     }
 
     function renderDailyBoardState(title, detail, action = '') {
       const root = document.getElementById('dailyBoardContent');
       if (!root) return;
+      delete root.dataset.section; // A retry must replace this state even when progress is unchanged.
       root.innerHTML = `<div class="daily-board-state"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p>${action ? `<button type="button" class="daily-board-button" data-daily-action="${escapeHtml(action)}">${action === 'signin' ? 'Sign in' : 'Try again'}</button>` : ''}</div>`;
     }
 
     async function loadDailyBoard(options = {}) {
       const token = getSessionToken();
       if (!token) {
+        dailyBoardGeneration += 1;
+        dailyBoardRequest = null;
+        clearInterval(dailyBoardCountdownTimer);
         dailyBoardData = null;
-        renderDailyBoardState('Your route starts after sign-in.', 'Sign in to sync your wallet, daily objectives, and verified progress across devices.', 'signin');
+        renderDailyBoardState('Your rewards are waiting.', 'Sign in for daily challenges, achievements, and rewards you can claim across devices.', 'signin');
         return null;
       }
       if (dailyBoardRequest && !options.force) return dailyBoardRequest;
-      if (!options.silent && !dailyBoardData) renderDailyBoardState('Opening the Daily Board…', 'Checking today’s route, rewards, and wallet activity.');
+      const generation = ++dailyBoardGeneration;
+      if (!options.silent && !dailyBoardData) renderDailyBoardState('Opening Rewards…', 'Checking your challenges and achievements.');
       dailyBoardRequest = (async () => {
         try {
-          const response = await fetch(`${API_BASE}/api/engagement/daily`, {
+          const response = await fetch(`${API_BASE}/api/rewards`, {
             credentials: 'include',
             headers: getSessionAuthHeaders(),
             cache: 'no-store'
           });
-          const data = await readApiJson(response, 'Could not load the Daily Board.');
-          if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not load the Daily Board.'));
+          const data = await readApiJson(response, 'Could not load Rewards.');
+          if (getSessionToken() !== token || generation !== dailyBoardGeneration) return null;
+          if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not load Rewards.'));
+          dailyBoardLastLoaded = Date.now();
           renderDailyBoard(data);
           return data;
         } catch (error) {
-          if (!options.silent || !dailyBoardData) renderDailyBoardState('The board missed a connection.', error.message || 'Try again in a moment.', 'refresh');
+          if (getSessionToken() !== token || generation !== dailyBoardGeneration) return null;
+          dailyBoardRetryAt = Date.now() + 30000;
+          if (!options.silent || !dailyBoardData) renderDailyBoardState('Rewards are temporarily unavailable.', error.message || 'Try again in a moment.', 'refresh');
           return null;
         } finally {
-          dailyBoardRequest = null;
+          if (generation === dailyBoardGeneration) dailyBoardRequest = null;
         }
       })();
       return dailyBoardRequest;
@@ -41554,16 +41875,18 @@
     async function claimDailyQuest(questId, button) {
       if (!requireSignedIn('daily rewards')) return;
       if (!questId || button?.disabled) return;
+      const token = getSessionToken();
       const previousLabel = button?.textContent || 'Claim';
       if (button) { button.disabled = true; button.textContent = 'Claiming…'; }
       try {
-        const response = await fetch(`${API_BASE}/api/quests/claim`, {
+        const response = await fetch(`${API_BASE}/api/rewards/claim`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ questId })
+          body: JSON.stringify({ id: questId, kind: button.dataset.rewardKind, period: button.dataset.period })
         });
         const data = await readApiJson(response, 'Could not claim this reward.');
+        if (getSessionToken() !== token) return;
         if (!response.ok) throw new Error(apiErrorMessage(data, 'Could not claim this reward.'));
         if (currentUser && Number.isFinite(Number(data.new_balance))) {
           currentUser.balance = Number(data.new_balance);
@@ -41571,9 +41894,10 @@
         }
         playSound('coin');
         confettiBurst();
-        showToast(`Daily objective paid ${formatDailyBoardCoins(data.reward)} coins.`, 'success');
+        showToast(data.already_claimed ? 'That reward was already claimed.' : `Reward claimed: ${formatDailyBoardCoins(data.reward)} coins.`, 'success');
         await loadDailyBoard({ force: true, silent: true });
       } catch (error) {
+        if (getSessionToken() !== token) return;
         showToast(error.message || 'Could not claim this reward.', 'warning');
         if (button) { button.disabled = false; button.textContent = previousLabel; }
       }
@@ -41583,10 +41907,14 @@
       const button = event.target.closest('[data-daily-action]');
       if (!button) return;
       const action = button.dataset.dailyAction;
-      if (action === 'refresh') loadDailyBoard({ force: true });
+      if (action === 'section') { rewardsSection = button.dataset.section === 'achievement' ? 'achievement' : 'daily'; if(dailyBoardData) renderDailyBoard(dailyBoardData); }
+      else if (action === 'refresh') loadDailyBoard({ force: true });
       else if (action === 'signin') openAccountSettings();
       else if (action === 'spin') openSpinModal();
       else if (action === 'typing') activateArcadePanel('typingPanel');
+      else if (['pool','pachinko','roulette','crash'].includes(action)) activateArcadePanel(action+'Panel');
+      else if (action === 'zap') { switchTab('navigation'); document.getElementById('welcomeZap')?.focus(); }
+      else if (action === 'rewards') { rewardsSection='daily';if(dailyBoardData)renderDailyBoard(dailyBoardData); }
       else if (action === 'integrations') activateArcadePanel('libraryPanel');
       else if (action === 'shop') switchTab('market');
       else if (action === 'chat') {
@@ -41604,6 +41932,7 @@
         poolPanel: 'pool',
         crashPanel: 'crash',
         typingPanel: 'typing',
+        chessPanel: 'chess',feedPanel: 'feed',placePanel: 'place',
         libraryPanel: 'library'
       }[panelId] || '';
     }
@@ -41630,6 +41959,7 @@
         crash: 'crashPanel',
         typing: 'typingPanel',
         typer: 'typingPanel',
+        chess: 'chessPanel',feed: 'feedPanel',place: 'placePanel',
         library: 'libraryPanel'
       }[normalized] || '';
     }
@@ -41654,6 +41984,7 @@
     }
 
     function activateArcadePanel(targetPanelId, options = {}) {
+      if (IS_ATLANTIS && !['dailyPanel','typingPanel','poolPanel','libraryPanel','chessPanel','feedPanel','placePanel'].includes(targetPanelId)) targetPanelId = 'dailyPanel';
       return safeArcadeStep('tab switch', () => {
         if (!document.getElementById(targetPanelId)) targetPanelId = 'dailyPanel';
         if (blockArcadeNavigation(targetPanelId)) return false;
@@ -41664,7 +41995,7 @@
           tab.setAttribute('aria-selected', 'false');
           tab.tabIndex = -1;
         });
-        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel').forEach(panel => {
+        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel,#chessPanel,#feedPanel,#placePanel').forEach(panel => {
           panel.classList.remove('active');
           panel.setAttribute('aria-hidden', 'true');
           panel.setAttribute('role', 'tabpanel');
@@ -41676,6 +42007,9 @@
         const targetPanel = document.getElementById(targetPanelId);
         targetPanel?.classList.add('active');
         targetPanel?.setAttribute('aria-hidden', 'false');
+        const lab = targetPanel?.querySelector('[data-arcade-lab]');
+        if(lab&&!lab.getAttribute('src'))lab.src=API_BASE+'/arcade-lab/'+lab.dataset.arcadeLab;
+        syncArcadeLabs();
         revealActiveStripItem(targetButton);
         if (options.updateRoute !== false) {
           const routeValue = arcadePanelRouteValue(targetPanelId);
@@ -41695,12 +42029,15 @@
         if (targetPanelId === 'typingPanel') initTyping();
         if (targetPanelId === 'dailyPanel') loadDailyBoard({ silent: Boolean(dailyBoardData) });
         const arcadeNames = {
-          dailyPanel: 'Omerta Daily Board',
+          dailyPanel: 'Omerta Rewards',
           poolPanel: 'Omerta Pool',
           pachinkoPanel: 'Omerta Pachinko',
           roulettePanel: 'Omerta Roulette',
           crashPanel: 'Omerta Crash',
           typingPanel: 'Type Run',
+          chessPanel: 'Omerta Chess',
+          feedPanel: 'Omerta Feed',
+          placePanel: 'Omerta Place',
           libraryPanel: 'Game Integrations'
         };
         if (targetPanelId === 'libraryPanel') {
@@ -41716,7 +42053,32 @@
       });
     }
 
+    const arcadeLabSignatures = new WeakMap();
+    let arcadeSkinPack;
+    function syncArcadeLabs() {
+      const origin=new URL(API_BASE).origin;
+      document.querySelectorAll('[data-arcade-lab][src]').forEach(frame=>{
+        if(!arcadeSkinPack)arcadeSkinPack=Object.fromEntries(ALL_ITEMS.filter(item=>item.type==='ball').map(item=>[item.id,'data:image/svg+xml,'+encodeURIComponent(ballSvg(item,128))]));
+        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
+        message.name=currentUser?.username||'';message.avatar=currentUser?.avatar||'';message.skins=arcadeSkinPack;
+        frame.allowFullscreen=true;
+        const signature=JSON.stringify(message);if(arcadeLabSignatures.get(frame)===signature)return;
+        arcadeLabSignatures.set(frame,signature);frame.contentWindow?.postMessage(message,origin);
+      });
+    }
+
     function setupArcadeControls() {
+      const strip=document.querySelector('[aria-label="Arcade games"]');
+      for(const [game,label,icon] of [['chess','Chess','♟'],['feed','Feed','◉'],['place','Place','▦']]) {
+        const button=document.createElement('button');button.type='button';button.className='mini-tab';button.dataset.miniTab=game+'Panel';button.setAttribute('role','tab');button.setAttribute('aria-controls',game+'Panel');button.setAttribute('aria-selected','false');button.tabIndex=-1;button.innerHTML=`<span class="mini-tab-icon" aria-hidden="true">${icon}</span><span>${label}</span>`;strip?.append(button);
+      }
+      window.addEventListener('message',event=>{
+        if(event.origin!==new URL(API_BASE).origin)return;
+        const frame=[...document.querySelectorAll('[data-arcade-lab][src]')].find(frame=>frame.contentWindow===event.source);if(!frame)return;
+        if(event.data?.type==='omerta-arcade-ready'){arcadeLabSignatures.delete(frame);syncArcadeLabs();}
+        if(event.data?.type==='omerta-arcade-balance'&&currentUser&&Number.isFinite(event.data.balance)){currentUser.balance=event.data.balance;updateStatusBar();}
+      });
+      setInterval(syncArcadeLabs,1000);
       const arcadeTabs = Array.from(document.querySelectorAll('[data-mini-tab]'));
       arcadeTabs.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -42075,6 +42437,7 @@
     }
 
     async function loadIntegrationDownloads(force = false) {
+      if (IS_ATLANTIS) return;
       loadRepositoryLanguages(force);
       const root = document.getElementById('integrationDownloadGrid');
       if (!root || (integrationDownloadsLoaded && !force)) return;
@@ -42135,6 +42498,7 @@
     }
 
     function switchTab(tabName, options = {}) {
+      if (IS_ATLANTIS && ['music','furry','downloads','donations'].includes(tabName)) tabName = 'navigation';
       if (tabName !== 'games' && blockArcadeNavigation()) return;
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
       setB1CollectorsMode(hiddenB1Leaderboard);
@@ -42515,6 +42879,7 @@
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
       'project_zomboid'
     ];
+    if (IS_ATLANTIS) gameLibraryIds.splice(0, gameLibraryIds.length, ...gameLibraryIds.filter(id => ['webfishing_lure','super_animal_royale'].includes(id)));
 
     function renderGameLibraryTiles() {
       const root = document.getElementById('gameLibraryTiles');
@@ -43919,6 +44284,7 @@
     }
 
     window.showGameDetail = function(gameId) {
+      if (IS_ATLANTIS && !gameLibraryIds.includes(gameId)) return;
       if (blockArcadeNavigation()) return;
       playSound('click');
       const game = gameDB[gameId];
@@ -44562,7 +44928,7 @@
     }
 
     function updateNavigationCategorySummaries() {
-      document.querySelectorAll('#navigationView .section').forEach(section => {
+      document.querySelectorAll('#integrationsDirectory .section').forEach(section => {
         const counter = section.querySelector(':scope > .nav-section-toggle .nav-section-count');
         if (!counter) return;
         const rows = [...section.querySelectorAll('a.section-item[href]')]
@@ -44614,7 +44980,7 @@
     }
 
     function applyNavigationFilters() {
-      const navigation = document.getElementById('navigationView');
+      const navigation = document.getElementById('integrationsDirectory');
       if (!navigation) return;
       const input = document.getElementById('navigationSearch');
       const query = String(input?.value || '').trim().toLowerCase();
@@ -44672,72 +45038,428 @@
       if (options.focus !== false) document.getElementById('navigationSearch')?.focus({ preventScroll: true });
     }
 
+    async function pingWelcomeZap(button) {
+      if (button.disabled) return;
+      if (!currentUser || !getSessionToken()) {
+        animateWelcomeZap(button, Math.random() < .15);
+        button.closest('.omerta-welcome').querySelector('[role="status"]').textContent = 'Just for fun. Sign in to earn coins.';
+        playSound('click');
+        return;
+      }
+      const clickToken = getSessionToken();
+      button.disabled = true;
+      const status = button.closest('.omerta-welcome').querySelector('[role="status"]');
+      // Preserve the receipt across an uncertain network response: retrying the
+      // same click must never issue a second credit.
+      button.dataset.receipt ||= crypto.randomUUID();
+      try {
+        const response = await fetch(`${API_BASE}/api/game/zap`, {
+          method: 'POST', headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt: button.dataset.receipt })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'The zap could not award a coin.');
+        delete button.dataset.receipt;
+        if (!currentUser || getSessionToken() !== clickToken) return;
+        setPachinkoBalance(Number(data.new_balance));
+        currentUser.balance = Number(data.new_balance);
+        updateStatusBar();
+        const amount = Number(data.amount) === 5 ? 5 : 1;
+        status.textContent = `+${amount} ${amount === 1 ? 'COIN' : 'COINS · BONUS SPIN'}`;
+        animateWelcomeZap(button, amount === 5);
+        playSound('coin');
+      } catch (error) {
+        if (!currentUser || getSessionToken() !== clickToken) return;
+        status.textContent = 'NOT CONFIRMED · RETRY';
+        showToast(error.message, 'warning');
+      } finally { button.disabled = false; }
+    }
+
+    function setupZapDial() {
+      const art = document.querySelector('#navigationView .omerta-welcome-art');
+      const label = art?.querySelector('.welcome-mark-name');
+      if (!label || label.dataset.curved) return;
+      label.dataset.curved = 'true';
+      label.setAttribute('role', 'img'); label.setAttribute('aria-label', 'OMERTA');
+      label.replaceChildren();
+      for (const [index, letter] of [...'OMERTA'].entries()) {
+        const node = document.createElement('span'), angle = (index - (IS_ATLANTIS ? 3.5 : 2.5)) * 9;
+        node.textContent = letter; node.setAttribute('aria-hidden', 'true');
+        node.style.setProperty('--letter-angle', `${angle}deg`);
+        // The counterclockwise top-border arc leads at -135deg: -45deg from noon.
+        // Keep letters dim across the whole 90deg arc, restoring them at its trailing edge.
+        // Each boundary fade is narrower than the nine-degree letter spacing.
+        node.style.setProperty('--letter-delay', `${(-45 - angle) / 360 * 48000}ms`);
+        label.append(node);
+      }
+      // Share the outer dial's clock so the dimming follows its passing arc.
+      const animations = art.getAnimations({ subtree: true });
+      const outer = animations.find(animation => animation.animationName === 'navigation-orbit' && animation.effect.getTiming().direction === 'reverse');
+      if (outer) for (const animation of animations) {
+        if (animation.animationName === 'dial-letter-pass') animation.currentTime = outer.currentTime;
+      }
+    }
+
+    function animateWelcomeZap(button, bonus) {
+      const art = button.closest('.omerta-welcome-art');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // A normal click during a bonus doesn't interrupt its single full turn.
+      if (!bonus && button.classList.contains('is-bonus')) return;
+      clearTimeout(button._zapMotionTimer);
+      button.classList.remove('is-pinging', 'is-bonus');
+      void button.offsetWidth;
+      button.classList.add(bonus ? 'is-bonus' : 'is-pinging');
+      const dials = art.getAnimations({ subtree: true }).filter(animation => ['navigation-orbit', 'dial-letter-pass'].includes(animation.animationName));
+      if (bonus) dials.forEach(animation => animation.updatePlaybackRate(28));
+      button._zapMotionTimer = setTimeout(() => {
+        button.classList.remove('is-pinging', 'is-bonus');
+        dials.forEach(animation => animation.updatePlaybackRate(1));
+      }, bonus ? 900 : 240);
+    }
+
+    const homeTrailPreviewCache = new Map();
+    function homeTrailPreview(route) {
+      const trailId = getEquippedTrailId(), trailName = getEquippedTrailName();
+      if (trailId === 'none' || trailName === 'none') return '';
+      const light = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
+      const key = [route, trailId, light].join(':');
+      if (homeTrailPreviewCache.has(key)) return homeTrailPreviewCache.get(key);
+      const canvas = document.createElement('canvas'); canvas.width = 560; canvas.height = 292;
+      const ctx = canvas.getContext('2d'); if (!ctx) return '';
+      ctx.scale(2, 2);
+      if (route === 'crash') drawCrashTickerLine(ctx, {x:29,y:120}, {x:237,y:23}, trailName);
+      else {
+        const points = [{x:137,y:87},{x:126,y:72},{x:139,y:55},{x:128,y:39},{x:140,y:24}];
+        const trail = points.flatMap((p,i) => i===points.length-1 ? [p] : Array.from({length:5},(_,j)=>({x:p.x+(points[i+1].x-p.x)*j/5,y:p.y+(points[i+1].y-p.y)*j/5,alpha:1-i/6})));
+        drawPachinkoTrail(ctx, {x:137,y:87,r:8,trail}, trailName);
+      }
+      const markup = `<img class="home-trail-render" data-trail="${encodeURIComponent(trailId)}" src="${canvas.toDataURL()}" alt="">`;
+      if (homeTrailPreviewCache.size >= 24) homeTrailPreviewCache.clear();
+      homeTrailPreviewCache.set(key, markup);
+      return markup;
+    }
+
     function homeGamePreview(route) {
       const felt = safePreviewColor(getEquippedFeltColor(), '#0B6E35');
       const item = id => renderBallPreview(getCatalogItem(id));
       const svg = content => `<svg viewBox="0 0 280 146" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
       const ball = `<span class="home-equipped">${item(route==='pool'?getEquippedCueBallId():getEquippedBallId())}</span>`;
       let scene='';
-      if(route==='pool') scene=svg(`<rect x="18" y="15" width="244" height="116" rx="14" fill="#38291f"/><rect x="28" y="25" width="224" height="96" rx="7" fill="${felt}"/>${[[30,27],[140,25],[250,27],[30,119],[140,121],[250,119]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#080a0b"/>`).join('')}<circle cx="190" cy="62" r="8" fill="#e7b953"/><circle cx="205" cy="78" r="8" fill="#427de0"/>`)+ball+`<span class="home-equipped home-cue">${item(getEquippedCueId())}</span>`;
-      else if(route==='pachinko') scene=svg(`<rect width="280" height="146" fill="#12100e"/>${Array.from({length:6},(_,r)=>Array.from({length:9},(_,c)=>`<circle cx="${22+c*28+(r%2)*10}" cy="${20+r*17}" r="2.5" fill="#a78c75"/>`).join('')).join('')}<path d="M15 125H265" stroke="#df9f43" stroke-width="12"/>`)+ball;
-      else if(route==='roulette') scene=svg(`<rect width="280" height="146" fill="${felt}"/><circle cx="140" cy="73" r="60" fill="#a77938"/><circle cx="140" cy="73" r="51" fill="#251a17"/>${Array.from({length:16},(_,i)=>`<path d="M140 73 L${140+50*Math.cos(i*Math.PI/8)} ${73+50*Math.sin(i*Math.PI/8)}" stroke="${i%2?'#c54839':'#d6b97c'}" stroke-width="8"/>`).join('')}<circle cx="140" cy="73" r="20" fill="#9f783e"/>`);
-      else if(route==='crash') scene=svg('<path d="M25 20V122H258" fill="none" stroke="#58463c"/><path d="M30 116 Q110 113 151 82 T248 23" fill="none" stroke="#eeab49" stroke-width="4"/><text x="38" y="48" fill="#f8d397" font-size="22" font-family="monospace">1.00×</text>')+ball;
-      else scene=svg(`<rect x="20" y="20" width="240" height="106" rx="8" fill="${felt}"/><text x="38" y="56" fill="#fff" font-family="monospace" font-size="17">the quick brown fox</text><path d="M38 68H126" stroke="#e8b758" stroke-width="2"/><text x="38" y="103" fill="#eee" font-family="monospace" font-size="12">Speed · Accuracy</text>`);
-      return `<span class="home-scene">${scene}</span>`;
+      if(route==='pool') {
+        scene=svg(`<rect x="31" y="14" width="224" height="121" rx="16" fill="#201a17" stroke="#765543" stroke-width="2"/><rect x="40" y="23" width="206" height="103" rx="9" fill="${felt}" stroke="#0006" stroke-width="7"/><path d="M44 28H242M44 121H242" stroke="#fff2" stroke-width="2"/>
+          ${[[42,25],[143,23],[244,25],[42,124],[143,126],[244,124]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#060908" stroke="#9f8055" stroke-width="1"/>`).join('')}
+          ${[77,109,177,209].map(x=>`<path d="M${x} 16l2 2-2 2-2-2Z M${x} 129l2 2-2 2-2-2Z" fill="#c7ad87"/>`).join('')}
+          <path d="M91 94L181 53" stroke="#fff5" stroke-dasharray="3 5"/><circle cx="190" cy="48" r="9" fill="#0004"/><circle cx="189" cy="46" r="8" fill="#e9b94f"/><circle cx="187" cy="43" r="2" fill="#fff8"/><circle cx="208" cy="65" r="8" fill="#508fb9"/><circle cx="206" cy="62" r="2" fill="#fff8"/>`)+ball+`<span class="preview-pool-cue" data-item="${encodeURIComponent(getEquippedCueId())}" style="background:${poolCueSkin()}"></span>`;
+      } else if(route==='pachinko') {
+        scene=svg(`<path d="M140 14L45 124H235Z" fill="#ffffff03"/>
+          <path d="M140 17L128 35L140 51L126 68L138 84L126 102" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 4"/>
+          ${Array.from({length:7},(_,r)=>Array.from({length:r+3},(_,c)=>{const x=140+(c-(r+2)/2)*21,y=24+r*14;return `<circle cx="${x}" cy="${y+1}" r="3" fill="#0005"/><circle cx="${x}" cy="${y}" r="2.2" fill="#d9cec4"/><circle cx="${x-.6}" cy="${y-.7}" r=".7" fill="#fff"/>`;}).join('')).join('')}
+          ${Array.from({length:9},(_,i)=>`<rect x="${43+i*22}" y="123" width="19" height="13" rx="3" fill="${i===4?'#d4a95c':i<2||i>6?'#a23140':'#713337'}"/><path d="M${48+i*22} 128h9" stroke="#fff5"/>`).join('')}`)+ball;
+      } else if(route==='roulette') {
+        const point=(radius,angle)=>[140+radius*Math.cos(angle),73+radius*Math.sin(angle)];
+        const sectors=Array.from({length:37},(_,i)=>{const a=i*Math.PI*2/37,b=(i+1)*Math.PI*2/37,p=point(55,a),q=point(55,b),u=point(37,b),v=point(37,a);return `<path d="M${p}A55 55 0 0 1 ${q}L${u}A37 37 0 0 0 ${v}Z" fill="${i===0?'#3b805a':i%2?'#af3942':'#171b1c'}" stroke="#c6a471" stroke-width=".5"/>`;}).join('');
+        scene=svg(`<ellipse cx="140" cy="80" rx="73" ry="64" fill="#0005"/><circle cx="140" cy="73" r="65" fill="#3b2921" stroke="#9e7d51" stroke-width="2"/><circle cx="140" cy="73" r="59" fill="#c3a16d"/>${sectors}<circle cx="140" cy="73" r="34" fill="#382a24" stroke="#a7895c"/><circle cx="140" cy="73" r="26" fill="#604332"/><path d="M120 73H160M140 53V93" stroke="#c8ad77" stroke-width="4" stroke-linecap="round"/><circle cx="140" cy="73" r="8" fill="#dbc18a"/><circle cx="167" cy="22" r="3.5" fill="#fff5"/><circle cx="166" cy="21" r="3" fill="#f9f1d8"/>`);
+      } else if(route==='crash') {
+        scene=svg(`${[34,61,88,115].map(y=>`<path d="M27 ${y}H258" stroke="currentColor" stroke-opacity=".08"/>`).join('')}
+          <path d="M29 120L237 23V124H29Z" fill="currentColor" fill-opacity=".07"/>
+          <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="9"/>
+          <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <text x="29" y="38" fill="currentColor" font-size="24" font-family="monospace">2.48×</text><text x="30" y="52" fill="currentColor" opacity=".55" font-size="7" letter-spacing="2">MULTIPLIER</text><path d="M27 126H258" stroke="currentColor" stroke-opacity=".2"/>`)+ball;
+      } else if(route==='chess') scene=svg(`<g transform="translate(70 8)">${Array.from({length:8},(_,y)=>Array.from({length:8},(_,x)=>`<rect x="${x*16}" y="${y*16}" width="16" height="16" fill="${(x+y)%2?'#657166':'#c8c1b3'}"/>`).join('')).join('')}<g fill="#f4f0e5" stroke="#34363a" stroke-width="2"><path d="M34 83h14v8h-4l5 22H33l5-22h-4Z"/><circle cx="41" cy="76" r="8"/></g><path d="M78 25h8v8h7v7h-7v8l9 24H69l9-24v-8h-7v-7h7Z" fill="#17191e" stroke="#eee"/></g>`);
+      else if(route==='feed') scene=svg(`${Array.from({length:32},(_,i)=>`<circle cx="${12+(i*73)%260}" cy="${12+(i*47)%120}" r="2.5" fill="${['#e9bd6c','#87bb85','#849dde'][i%3]}"/>`).join('')}<circle cx="103" cy="78" r="36" fill="#cb775f" stroke="#f4c4a4"/><circle cx="176" cy="45" r="20" fill="#7c9fd1" stroke="#cee4ff"/><circle cx="202" cy="110" r="12" fill="#86af71"/>`)+ball;
+      else if(route==='place') scene=svg(`<rect x="65" y="8" width="150" height="130" rx="4" fill="#e8e8e3"/>${Array.from({length:13},(_,y)=>Array.from({length:15},(_,x)=>{const bolt=(y<6&&x>=7-y/2&&x<10)||(y>=6&&x>4&&x<12-y/2);return `<rect x="${65+x*10}" y="${8+y*10}" width="9" height="9" fill="${bolt?'#b2223c':(x+y)%4===0?'#c3d5c2':'#e0e6db'}"/>`;}).join('')).join('')}`);
+      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
+      if (route === 'crash' || route === 'pachinko') scene = scene.replace(ball, homeTrailPreview(route) + ball);
+      return `<span class="home-scene preview-${route}">${scene}</span>`;
     }
 
     function refreshHomeGamePreviews() {
       const rail=document.querySelector?.('.omerta-home-games[data-ready]');
       if(!rail) return;
       rail.querySelectorAll('[data-home-preview]').forEach(el=>{el.innerHTML=homeGamePreview(el.dataset.homePreview);});
-      rail.querySelector('[data-home-adult]')?.remove();
-      if(canViewAdultContent()) {
+      const adult = String(canViewAdultContent());
+      if (rail.dataset.adult === adult) { refreshHomeServices(); return; }
+      rail.dataset.adult = adult;
+      rail.querySelectorAll('[data-home-adult]').forEach(link => link.remove());
+      if(adult === 'true') {
         const link=document.createElement('a');link.className='omerta-home-card';link.dataset.homeAdult='true';link.href='/?chaster-strike';
         link.innerHTML='<span class="omerta-home-visual" aria-hidden="true">🔒</span><span class="omerta-home-card-copy">Chaster · Integration ↗</span>';rail.append(link);
       }
+      rail._homeScroller?.rebuild();
+      refreshHomeServices();
+    }
+
+    function renderHomeProfile() {
+      renderNavigationGreeting();
+      refreshHomeServices();
+    }
+
+    function renderNavigationGreeting() {
+      const root = document.getElementById('navigationGreeting');
+      if (!root) return;
+      const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
+      const avatarUrl = currentUser ? getAvatarUrl() : '';
+      const profileId = currentUser?.uid || currentUser?.vanityUrl || currentUser?.profileUsername || currentUser?.username || currentUser?.steamId || currentUser?.id;
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId]);
+      if (root.dataset.signature === signature) return;
+      root.dataset.signature = signature;
+      root.replaceChildren();
+      const heading = document.createElement('h1');
+      heading.textContent = 'Welcome to Omerta Chat!';
+      root.append(heading);
+      if (currentUser) {
+        const link = document.createElement('a');
+        link.className = 'navigation-profile-link'; link.href = '/?id=' + encodeURIComponent(profileId || '');
+        link.dataset.homeProfile = 'true'; link.setAttribute('aria-label', 'Open your profile');
+        const avatar = document.createElement('img');
+        avatar.src = avatarUrl; avatar.alt = ''; avatar.width = 88; avatar.height = 88;
+        const avatarButton = document.createElement('button');
+        avatarButton.type = 'button'; avatarButton.className = 'navigation-avatar-edit';
+        avatarButton.setAttribute('aria-label', 'Change your avatar');
+        avatarButton.append(avatar);
+        avatarButton.addEventListener('click', () => {
+          openAccountSettings();
+          const source = document.getElementById('avatarSource');
+          const section = source?.closest('.settings-section');
+          section?.classList.remove('collapsed');
+          section?.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true');
+          source?.scrollIntoView({ block: 'center' });
+          source?.focus({ preventScroll: true });
+        });
+        const name = document.createElement('span');
+        name.className = 'navigation-username'; name.textContent = currentUser.username || 'player';
+        name.setAttribute('style', profileStyle);
+        link.append(name); root.append(avatarButton, link);
+      }
+    }
+
+    function renderProfileTile(root) {
+      if (!root) return;
+      const profileStyle = profileNameStyle({ ...currentUser, ...userSettings });
+      const b1Bonus = Math.max(0,Number(currentUser?.b1BonusPercent ?? currentUser?.b1_bonus_percent) || 0);
+      const sarBonus = Math.max(0,Number(currentUser?.sarBonusPercent ?? currentUser?.sar_bonus_percent) || 0);
+      const arcadeBonus = Math.max(0,Number(currentUser?.arcadeBonusPercent ?? currentUser?.coin_bonus_percent) || 0);
+      const sarLevel = Math.max(0,Number(currentUser?.sarLevel ?? currentUser?.sar_level) || 0);
+      const signature = JSON.stringify([currentUser?.steamId || currentUser?.id, currentUser?.username, currentUser?.balance, currentUser?.b1Count || currentUser?.b1_count, getAvatarUrl(),profileStyle,b1Bonus,sarBonus,arcadeBonus,sarLevel,currentUser?.uid]);
+      if (root.dataset.signature === signature) return;
+      root.dataset.signature = signature;
+      root.replaceChildren();
+      const identity = document.createElement('button');
+      identity.type = 'button'; identity.className = 'home-profile-identity';
+      const avatar = document.createElement('img');
+      avatar.src = getAvatarUrl(); avatar.alt = ''; avatar.width = 48; avatar.height = 48;
+      const name = document.createElement('strong');
+      name.textContent = currentUser?.username || 'Welcome, guest';
+      name.setAttribute('style',profileStyle);
+      identity.append(avatar, name);
+      identity.setAttribute('aria-label', currentUser ? 'Open your profile' : 'Sign in');
+      identity.addEventListener('click', () => {
+        if (!currentUser) return openAccountSettings();
+        switchTab('profiles');
+        openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id, profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username });
+      });
+      root.append(identity);
+      if (!currentUser) {
+        const signIn = document.createElement('button');
+        signIn.type = 'button'; signIn.className = 'home-profile-signin'; signIn.textContent = 'Sign In';
+        signIn.addEventListener('click', openAccountSettings); root.append(signIn); return;
+      }
+      const stats = document.createElement('dl'); stats.className = 'home-profile-stats';
+      for (const [label, value] of [['🪙 Coins', Number(currentUser.balance)], ['😎 B1', Number(currentUser.b1Count || currentUser.b1_count || 0)]]) {
+        const cell = document.createElement('div'), term = document.createElement('dt'), amount = document.createElement('dd');
+        term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label.includes('Coins') ? 3 : 0 }) : '—';
+        cell.append(term, amount); stats.append(cell);
+      }
+      root.append(stats);
+      const bonuses=document.createElement('div');bonuses.className='profile-tile-bonuses';
+      for(const [label,value] of [['🎮 Arcade bonus',`+${arcadeBonus.toFixed(2)}%`],['😎 B1 bonus',`+${b1Bonus.toFixed(2)}%`],['🐾 SAR level',`${sarLevel} · +${sarBonus.toFixed(2)}%`]]) {
+        const row=document.createElement('div'),term=document.createElement('span'),amount=document.createElement('strong');
+        term.textContent=label;amount.textContent=value;row.append(term,amount);bonuses.append(row);
+      }
+      const note=document.createElement('small');note.textContent='Bonuses apply to eligible game earnings; challenge rewards are fixed.';bonuses.append(note);root.append(bonuses);
+      if(currentUser.uid){const uid=document.createElement('small');uid.className='profile-tile-uid';uid.textContent=`UID ${currentUser.uid}`;root.append(uid);}
+    }
+
+    function openHomeIntegrations() {
+      switchTab('info');
+      document.querySelector('[data-legal-topic="integrations"]')?.click();
+    }
+
+    function quietNavigationTooltips() {
+      for (const root of document.querySelectorAll('#navigationView, #dailyPanel, #tabBar, .win-titlebar')) {
+        const clean = element => {
+          if (!element.hasAttribute('title')) return;
+          if (!element.hasAttribute('aria-label') && element.matches('button, input, select')) element.setAttribute('aria-label', element.getAttribute('title'));
+          element.removeAttribute('title');
+        };
+        root.querySelectorAll('[title]').forEach(clean);
+        new MutationObserver(records => records.forEach(record => {
+          if (record.type === 'attributes') clean(record.target);
+          else record.addedNodes.forEach(node => {
+            if (node.nodeType !== 1) return;
+            clean(node); node.querySelectorAll('[title]').forEach(clean);
+          });
+        })).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+      }
+    }
+
+    function mountHomeScroller(rail, label, compact = false) {
+      if (!rail || rail._homeScroller) return;
+      rail.classList.add('home-scroll-rail');
+      const shell = document.createElement('section'); shell.className = 'home-scroller' + (compact ? ' home-scroller-compact' : '');
+      shell.setAttribute('aria-label', label);
+      rail.before(shell);
+      const viewport = document.createElement('div'); viewport.className = 'home-scroller-viewport';
+      shell.append(viewport); viewport.append(rail);
+      rail.tabIndex = 0; rail.setAttribute('role', 'region'); rail.setAttribute('aria-label', label);
+      [-1, 1].forEach(direction => {
+        const button = document.createElement('span');
+        button.className = 'home-scroll-edge ' + (direction < 0 ? 'edge-left' : 'edge-right');
+        button.textContent = direction < 0 ? '‹' : '›'; button.setAttribute('aria-hidden', 'true');
+        button.addEventListener('pointerdown', event => event.preventDefault());
+        viewport.append(button);
+      });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let paused = reduced.matches, hovering = false, touching = false, focused = false, visible = false, span = 0, holdUntil = 0, frame = 0, lastTime = 0, motionCarry = 0;
+      let travelDirection = rail.classList.contains('omerta-home-games') ? 1 : -1;
+      reduced.addEventListener('change', event => { paused = event.matches; });
+      rail.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Space');
+      const rebuild = () => {
+        rail.querySelectorAll('[data-scroller-copy]').forEach(node => node.remove());
+        const originals = [...rail.children];
+        span = 0;
+        if (!originals.length || rail.clientWidth === 0 || rail.dataset.static === 'true') { rail.scrollLeft = 0; return; }
+        const clone = node => {
+          const copy = node.cloneNode(true); copy.dataset.scrollerCopy = 'true'; copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
+          copy.removeAttribute('id'); copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
+          copy.querySelectorAll('a,button,input,[tabindex]').forEach(child => child.tabIndex = -1);
+          return copy;
+        };
+        // A short enabled-login list still fills an infinite ribbon.
+        if (compact) {
+          let repeats = 0;
+          while (rail.scrollWidth <= rail.clientWidth + 2 && repeats++ < 100) rail.append(...originals.map(clone));
+        }
+        if (rail.scrollWidth <= rail.clientWidth + 2) { rail.scrollLeft = 0; return; }
+        const band = [...rail.children];
+        const before = band.map(clone), after = band.map(clone);
+        rail.prepend(...before); rail.append(...after);
+        span = originals[0].offsetLeft - before[0].offsetLeft;
+        rail.scrollLeft = span;
+      };
+      rail._homeScroller = { rebuild };
+      shell.addEventListener('pointerleave', () => { hovering = false; shell.removeAttribute('data-edge'); });
+      viewport.addEventListener('pointerleave', () => shell.removeAttribute('data-edge'));
+      viewport.addEventListener('pointermove', event => {
+        const box = viewport.getBoundingClientRect(), x = event.clientX - box.left;
+        shell.dataset.edge = x < 58 ? 'left' : x > box.width - 58 ? 'right' : '';
+        if (shell.dataset.edge) travelDirection = shell.dataset.edge === 'left' ? 1 : -1;
+        hovering = !!event.target.closest('.omerta-home-card,.home-service-icon');
+      });
+      shell.addEventListener('focusin', event => focused = event.target.matches(':focus-visible'));
+      shell.addEventListener('focusout', event => focused = !!event.relatedTarget && shell.contains(event.relatedTarget) && event.relatedTarget.matches(':focus-visible'));
+      rail.addEventListener('pointerdown', () => touching = true);
+      window.addEventListener('pointerup', () => { touching = false; });
+      rail.addEventListener('pointercancel', () => touching = false);
+      rail.addEventListener('wheel', () => holdUntil = performance.now() + 1800, { passive: true });
+      rail.addEventListener('keydown', event => {
+        if (event.target !== rail) return;
+        if (event.code === 'Space') { event.preventDefault(); paused = !paused; return; }
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault(); rail.scrollLeft += event.key === 'ArrowLeft' ? -220 : 220;
+      });
+      const tick = time => {
+        frame = 0;
+        if (!visible || document.hidden) return;
+        const elapsed = lastTime ? Math.min(50, time - lastTime) : 0; lastTime = time;
+        if (span && !touching) {
+          // Keep the last chosen direction when the pointer leaves an edge.
+          if (!paused && (!hovering || shell.dataset.edge) && !focused && time >= holdUntil) {
+            motionCarry += elapsed * (compact ? .018 : .024);
+            const pixels = Math.floor(motionCarry); motionCarry -= pixels;
+            rail.scrollLeft += travelDirection * pixels;
+          }
+          if (rail.scrollLeft < span * .5) rail.scrollLeft += span;
+          else if (rail.scrollLeft >= span * 1.5) rail.scrollLeft -= span;
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      const start = () => { if (visible && !document.hidden && !frame) { lastTime = 0; frame = requestAnimationFrame(tick); } };
+      new IntersectionObserver(entries => {
+        visible = entries[0].isIntersecting;
+        if (visible) { if (!span) rebuild(); start(); }
+        else { cancelAnimationFrame(frame); frame = 0; }
+      }).observe(rail);
+      document.addEventListener('visibilitychange', start);
+      new ResizeObserver(rebuild).observe(rail);
+      rebuild();
+    }
+
+    function refreshHomeServices() {
+      const rail = document.querySelector('.home-services[data-ready]');
+      if (!rail) return;
+      const signedIn = !!currentUser;
+      const providers = signedIn
+        ? [...new Set(linkedAccountEntries().map(entry => entry.provider))]
+        : Object.keys(AUTH_PROVIDER_META).filter(id => authConfigValidated && !['local','website','gunslol'].includes(id) && authProviderEnabled(id) && !authConfig.providers[id]?.manualOnly && !isAdultAuthProvider(id));
+      const signature = JSON.stringify([signedIn, providers]);
+      if (signature === rail.dataset.signature) return;
+      rail.dataset.signature = signature;
+      rail.dataset.static = String(signedIn);
+      const container = rail.closest('.navigation-connections');
+      container.classList.toggle('is-signed-in', signedIn);
+      container.hidden = signedIn && !providers.length;
+      rail.setAttribute('aria-label', signedIn ? 'Your connected accounts' : 'Sign in with a connected service');
+      rail.innerHTML = providers.map(id => '<button type="button" class="home-service-icon" data-home-service="' + escapeHtml(id) + '" aria-label="' + escapeHtml((signedIn ? 'Connected: ' : 'Sign in with ') + providerName(id)) + '">' + providerFaviconImg(id) + '</button>').join('');
+      rail._homeScroller?.rebuild();
     }
 
     function setupOmertaHome() {
+      setupZapDial();
+      document.getElementById('welcomeZap')?.addEventListener('click', event => pingWelcomeZap(event.currentTarget));
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
-        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel']];
-        const controls = document.createElement('div'); controls.className='home-carousel-controls';
-        controls.innerHTML='<span>Games &amp; Integrations</span><div><button type="button" aria-label="Previous Games">←</button> <button type="button" aria-label="Next Games">→</button></div>';
-        rail.before(controls); rail.tabIndex=0; rail.setAttribute('aria-label','Games and Integrations');
-        const step = direction => { const end=rail.scrollWidth-rail.clientWidth; rail.scrollTo({left:direction>0?(rail.scrollLeft>=end-2?0:Math.min(end,rail.scrollLeft+rail.clientWidth)):(rail.scrollLeft<=2?end:Math.max(0,rail.scrollLeft-rail.clientWidth)),behavior:'auto'}); };
-        controls.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>step(i?1:-1)));
-        rail.innerHTML=games.map(([name,route,panel])=>`<a class="omerta-home-card" href="/?arcade=${route}" data-home-panel="${panel}"><span class="omerta-home-visual" data-home-preview="${route}" aria-hidden="true"></span><span class="omerta-home-card-copy"><span><strong>${name}</strong><small>Arcade</small></span><span aria-hidden="true">↗</span></span></a>`).join('');
-        for (const [id,game] of Object.entries(gameDB)) {
-          if (!game.headerImage || !['webfishing_lure','super_animal_royale'].includes(id)) continue;
-          const link=document.createElement('a');link.className='omerta-home-card';link.href=`/?arcade=${encodeURIComponent(id)}`;
-          const picture=document.createElement('img');picture.src=game.headerImage;picture.alt='';picture.loading='lazy';
-          const visual=document.createElement('span');visual.className='omerta-home-visual';visual.append(picture);
-          const copy=document.createElement('span');copy.className='omerta-home-card-copy';copy.textContent=game.name;
-          link.append(visual,copy);rail.append(link);
+        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel'],['Chess','chess','chessPanel'],['Feed','feed','feedPanel'],['Place','place','placePanel']];
+        if (IS_ATLANTIS) games.splice(0, games.length, ...games.filter(([,route]) => !['pachinko','roulette','crash'].includes(route)));
+        rail.innerHTML = games.map(([name,route,panel]) => '<a class="omerta-home-card" href="/?arcade=' + route + '" data-home-panel="' + panel + '"><span class="omerta-home-visual" data-home-preview="' + route + '" aria-hidden="true"></span><span class="omerta-home-card-copy"><strong>' + name + '</strong></span></a>').join('');
+        rail.dataset.ready = 'true';
+        mountHomeScroller(rail, 'Arcade');
+        const thirdParty = document.querySelector('.home-third-party');
+        if (thirdParty) {
+          for (const id of gameLibraryIds) {
+            const game = gameDB[id]; if (!game) continue;
+            const link = document.createElement('a'); link.className = 'omerta-home-card'; link.href = '/?arcade=' + encodeURIComponent(id); link.dataset.homeGame = id;
+            const image = document.createElement('img'); image.src = game.headerImage || gameIcons[id]; image.alt = ''; image.loading = 'lazy'; image.width = 460; image.height = 215; setupSteamImage(image);
+            const visual = document.createElement('span'); visual.className = 'omerta-home-visual'; visual.append(image);
+            const name = document.createElement('strong'); name.className = 'omerta-home-card-copy'; name.textContent = game.name;
+            link.append(visual, name); thirdParty.append(link);
+          }
+          mountHomeScroller(thirdParty, 'Third-Party');
         }
-        rail.dataset.ready='true';refreshHomeGamePreviews();
+        const services = document.querySelector('.home-services');
+        if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, currentUser ? 'Your connected accounts' : 'Sign in with a connected service', true); }
+        refreshHomeGamePreviews();
+        document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
+        renderHomeProfile();
+        quietNavigationTooltips();
       }
-      document.querySelectorAll('.omerta-home a[data-home-tab], .omerta-home a[data-home-panel]').forEach(link => {
-        link.addEventListener('click', event => {
-          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const panel = link.dataset.homePanel;
-          if (panel) {
-            if (blockArcadeNavigation(panel)) return;
-            switchTab('games');
-            activateArcadePanel(panel);
-          } else switchTab(link.dataset.homeTab);
-        });
-      });
-      document.getElementById('omertaBrowseDirectory')?.addEventListener('click', () => {
-        const search = document.getElementById('navigationSearch');
-        search?.scrollIntoView({ block:'center' }); search?.focus({ preventScroll:true });
-      });
-      document.getElementById('omertaHomeChat')?.addEventListener('click', () => {
-        if (document.getElementById('chatWrapper')?.classList.contains('collapsed')) document.getElementById('chatToggleBtn')?.click();
-        document.querySelector('[data-chat-channel="general"]')?.click();
-        setTimeout(() => document.getElementById('communityChatInput')?.focus(), 80);
-      });
+    }
+
+
+    function handleHomeNavigation(event) {
+      const link = event.target.closest('[data-home-panel],[data-home-tab],[data-home-game],[data-home-service],[data-home-account],[data-home-profile]');
+      if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.dataset.homeAccount !== undefined) return openAccountSettings();
+      if (link.dataset.homeProfile) {
+        if (!currentUser) return;
+        switchTab('profiles');
+        return openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id, profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username });
+      }
+      if (link.dataset.homeService) return currentUser ? openAccountSettings() : beginAuthProvider(link.dataset.homeService);
+      if (link.dataset.homeGame) return showGameDetail(link.dataset.homeGame);
+      if (link.dataset.homePanel) { if (!blockArcadeNavigation(link.dataset.homePanel)) { switchTab('games'); activateArcadePanel(link.dataset.homePanel); } }
+      else switchTab(link.dataset.homeTab);
     }
 
     function setupNavigationFilters() {
@@ -44748,7 +45470,7 @@
         event.preventDefault();
         clearNavigationFilters();
       });
-      document.querySelectorAll('#navigationView [data-nav-status]').forEach(button => {
+      document.querySelectorAll('#integrationsDirectory [data-nav-status]').forEach(button => {
         button.addEventListener('click', () => {
           setNavigationFilter(button.dataset.navStatus || 'all');
           playSound('click');
@@ -44768,7 +45490,7 @@
       toggle.setAttribute('aria-expanded', String(expanded));
       content.hidden = !expanded;
       if (options.persist === false) return;
-      const collapsed = [...document.querySelectorAll('#navigationView .nav-section-toggle[aria-expanded="false"]')]
+      const collapsed = [...document.querySelectorAll('#integrationsDirectory .nav-section-toggle[aria-expanded="false"]')]
         .map(button => button.getAttribute('aria-controls'))
         .filter(Boolean);
       localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed));
@@ -44780,7 +45502,7 @@
         const stored = JSON.parse(localStorage.getItem('omerta_navigation_collapsed') || '[]');
         if (Array.isArray(stored)) collapsed = new Set(stored.map(String));
       } catch (error) {}
-      document.querySelectorAll('#navigationView .nav-section-toggle').forEach(toggle => {
+      document.querySelectorAll('#integrationsDirectory .nav-section-toggle').forEach(toggle => {
         const contentId = toggle.getAttribute('aria-controls');
         setNavigationCategoryExpanded(toggle, !collapsed.has(contentId), { persist: false });
         toggle.addEventListener('click', () => {
@@ -44789,7 +45511,7 @@
           playSound('click');
         });
       });
-      document.querySelectorAll('#navigationView .item-left').forEach(item => {
+      document.querySelectorAll('#integrationsDirectory .item-left').forEach(item => {
         if (item.querySelector('.item-favicon, .favicon-error, .nav-link-mark')) return;
         const mark = document.createElement('span');
         mark.className = 'nav-link-mark';
@@ -44802,7 +45524,7 @@
     }
 
     function sortNavigationLinks() {
-      const nav = document.getElementById('navigationView');
+      const nav = document.getElementById('integrationsDirectory');
       if (!nav) return;
       nav.querySelectorAll('.section').forEach(section => {
         const container = section.querySelector(':scope > .nav-section-grid');
@@ -44826,7 +45548,7 @@
     }
 
     function setAllNavigationCategoriesExpanded(expanded) {
-      const toggles = [...document.querySelectorAll('#navigationView .nav-section-toggle')];
+      const toggles = [...document.querySelectorAll('#integrationsDirectory .nav-section-toggle')];
       toggles.forEach(toggle => setNavigationCategoryExpanded(toggle, expanded, { persist: false }));
       const collapsed = expanded ? [] : toggles.map(toggle => toggle.getAttribute('aria-controls')).filter(Boolean);
       try { localStorage.setItem('omerta_navigation_collapsed', JSON.stringify(collapsed)); } catch (error) {}
@@ -44835,7 +45557,7 @@
 
     const COMMAND_RECENTS_STORAGE_KEY = 'omerta_command_recent_views';
     const COMMAND_VIEW_DEFINITIONS = Object.freeze([
-      { id: 'navigation', label: 'Navigation', icon: '⌕', description: 'Sites, partners, and integrations', keywords: 'home links services dependencies directory' },
+      { id: 'navigation', label: 'Navigation', icon: '⌕', description: 'Your profile, collection, and games', keywords: 'home welcome profile arcade connections' },
       { id: 'games', label: 'Games', icon: '🎮', description: 'Arcade, pool, pachinko, and play tools', keywords: 'arcade pool pachinko games play' },
       { id: 'music', label: 'Music + radio', icon: '♫', description: 'Stations, streams, and listening activity', keywords: 'music radio stations streams audio' },
       { id: 'furry', label: 'Art', icon: '🦊', description: 'Browse the community art gallery', keywords: 'art gallery community images' },
@@ -44846,7 +45568,7 @@
       { id: 'auction', label: 'Player Market', icon: '🏷', description: 'Auctions, listings, and buy orders', keywords: 'market auction listings trading buy orders' },
       { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },
       { id: 'downloads', label: 'Integration Downloads', icon: '⇩', description: 'Download companion integrations', keywords: 'downloads integrations tools desktop' },
-      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'Policies, terms, and project information', keywords: 'legal privacy terms information policies' }
+      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'About, integrations, and policies', keywords: 'legal privacy terms information policies services dependencies directory' }
     ]);
     let commandPaletteItems = [];
     let commandPaletteActiveIndex = 0;
@@ -44878,7 +45600,7 @@
     function currentCommandSearchInput() {
       const view = currentCommandView();
       const inputId = view === 'profiles' && b1CollectorsMode ? 'b1CollectorSearch' : ({
-        navigation: 'navigationSearch',
+        info: 'navigationSearch',
         music: 'radioSearchInput',
         profiles: 'playerSearch',
         inventory: 'inventorySearch',
@@ -44886,7 +45608,7 @@
         auction: 'auctionSearch'
       })[view];
       const input = inputId ? document.getElementById(inputId) : null;
-      return input && !input.disabled && !input.hidden ? input : null;
+      return input && !input.disabled && !input.hidden && input.getClientRects().length ? input : null;
     }
 
     async function copyCommandText(text) {
@@ -44944,7 +45666,7 @@
           run: () => window.toggleAudio()
         },
         {
-          id: 'daily-board', group: 'Arcade tools', icon: '★', label: 'Open Daily Board',
+          id: 'daily-board', group: 'Arcade tools', icon: '★', label: 'Open Rewards',
           description: 'Check today’s route, rewards, streak, and wallet activity', keywords: 'daily quests objectives rewards streak coins economy engagement',
           run: () => {
             switchTab('games');
@@ -44961,9 +45683,9 @@
         },
         {
           id: 'active-integrations', group: 'Navigation tools', icon: '●', label: 'Show active integrations',
-          description: 'Open Navigation with only ready links', keywords: 'active enabled live services dependencies filter',
+          description: 'Open About with only ready links', keywords: 'active enabled live services dependencies filter',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setNavigationFilter('active', '');
           }
         },
@@ -44971,7 +45693,7 @@
           id: 'all-integrations', group: 'Navigation tools', icon: '◎', label: 'Show all integrations',
           description: 'Open the complete service directory', keywords: 'all links services dependencies reset clear filter',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             clearNavigationFilters({ focus: false });
           }
         },
@@ -44979,7 +45701,7 @@
           id: 'expand-navigation', group: 'Navigation tools', icon: '+', label: 'Expand all navigation categories',
           description: 'Open every service group', keywords: 'expand open categories navigation',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setAllNavigationCategoriesExpanded(true);
           }
         },
@@ -44987,7 +45709,7 @@
           id: 'collapse-navigation', group: 'Navigation tools', icon: '−', label: 'Collapse all navigation categories',
           description: 'Fold every service group', keywords: 'collapse close categories navigation',
           run: () => {
-            switchTab('navigation');
+            openHomeIntegrations();
             setAllNavigationCategoriesExpanded(false);
           }
         },
@@ -45039,6 +45761,7 @@
     }
 
     function commandMatchesQuery(item, query) {
+      if (IS_ATLANTIS && /pachinko|roulette|crash|scratcher|spin|wager|gambl|chaster|adult|18\+|art gallery|music|radio|download|donat|salvage|trade.up|workshop|bond|lottery/i.test(`${item.id} ${item.label} ${item.description}`)) return false;
       if (!query) return true;
       const translatedLabel = window.OmertaI18n?.t(item.label) || item.label;
       const haystack = `${item.label} ${translatedLabel} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();

@@ -1,0 +1,194 @@
+"use strict";
+const test = require("node:test"),
+  assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path"),
+  vm = require("node:vm");
+process.env.PRODUCT_PROFILE = "atlantis";
+const policy = require("./atlantis-policy");
+const { configure } = require("./atlantis-runtime");
+test("Atlantis fails closed for adult, wagering, random purchases and new unreviewed routes", () => {
+  for (const route of [
+    "/auth/kick",
+    "/auth/chaster",
+    "/api/auth/adult-config",
+    "/api/me/adult-session",
+    "/api/me/e621-link",
+    "/api/locked-launch/session",
+    "/api/game/daily-spin",
+    "/api/game/nightly-spin",
+    "/api/game/pachinko-score",
+    "/api/game/deduct-coins",
+    "/api/game/mines/start",
+    "/api/game/crash/bet",
+    "/api/lottery/buy",
+    "/api/inventory/use",
+    "/api/inventory/trade-up",
+    "/api/inventory/workshop/craft",
+    "/api/private/add",
+    "/api/new-omerta-feature",
+  ])
+    assert.equal(policy.httpAllowed(route), false, route);
+  for (const route of [
+    "/",
+    "/auth/steam",
+    "/auth/steam/callback",
+    "/api/me/refresh-b1",
+    "/api/me/refresh-sar",
+    "/api/chat/history",
+    "/api/chat/message",
+    "/api/chat/message/12/reaction",
+    "/api/rewards/claim",
+    "/api/chess/rooms/abc123",
+    "/api/place/world/pixel",
+    "/api/game/typing/races/quickplay",
+    "/api/game/pool-result",
+    "/api/inventory/equip",
+  ])
+    assert.equal(policy.httpAllowed(route), true, route);
+});
+test("HTTP guard rejects encoded and mixed-case forbidden paths before handlers", () => {
+  for (const route of [
+    "/API/GAME/CRASH/BET/",
+    "/api/game/%63rash/bet",
+    "/auth/%63haster",
+    "/api/lottery/buy",
+  ]) {
+    let passed = false,
+      status = 0;
+    const res = {
+      status(n) {
+        status = n;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    policy.middleware(
+      { path: route, query: {}, headers: {} },
+      res,
+      () => (passed = true),
+    );
+    assert.equal(passed, false);
+    assert.equal(status, 404);
+  }
+});
+test("chat is live-capable while wagering, adult channels and remote GIF sockets fail closed", () => {
+  for (const type of [
+    "auth",
+    "chat_join",
+    "chat_leave",
+    "chat_message",
+    "chat_edit",
+    "chat_delete",
+    "chat_react",
+  ])
+    assert.equal(policy.socketAllowed({ type }), true, type);
+  for (const message of [
+    { type: "roulette_bet" },
+    { type: "pachinko_drop" },
+    { type: "chat_join", channel: "nsfw" },
+    { type: "chat_message", gifUrl: "https://example.test/a.gif" },
+    { type: "chat_message", wager: 5 },
+    { type: "auth", adultSession: "proof" },
+  ])
+    assert.equal(policy.socketAllowed(message), false);
+  assert.throws(() => policy.assertText("https://example.test"));
+  assert.throws(() => policy.assertText("hello", { gifUrl: "x" }));
+  assert.doesNotThrow(() => policy.assertText("Nice game!"));
+});
+test("dedicated environment cannot silently share Omerta database or OAuth credentials", () => {
+  const env = {
+    PRODUCT_PROFILE: "atlantis",
+    NODE_ENV: "production",
+    ATLANTIS_PUBLIC_RELEASE: "true",
+    ATLANTIS_DATABASE_URL:
+      "postgres://postgres:fixture@db.example.test/db?sslmode=no-verify",
+    ATLANTIS_SESSION_SECRET: "a".repeat(40),
+    ATLANTIS_ORIGIN: "https://atlantis.example.test",
+    ATLANTIS_STEAM_API_KEY: "own-key",
+    KICK_CLIENT_ID: "inherited",
+    GOOGLE_CLIENT_ID: "wrong-app",
+    STEAM_API_KEY: "wrong-key",
+  };
+  configure(env);
+  assert.equal(env.STEAM_API_KEY, "own-key");
+  assert.equal(env.GOOGLE_CLIENT_ID, "");
+  assert.equal(env.KICK_CLIENT_ID, undefined);
+  assert.equal(env.API_BASE_URL, env.ATLANTIS_ORIGIN);
+  assert.notEqual(env.API_SECRET, env.SESSION_SECRET);
+  assert.doesNotMatch(env.DATABASE_URL, /sslmode/);
+  assert.throws(() =>
+    configure({
+      ...env,
+      ATLANTIS_DATABASE_URL:
+        "postgres://postgres:x@db.fsaksmrgevuzdpcsfexj.supabase.co/db",
+    }),
+  );
+});
+test("reward rotation and achievements never ask Atlantis players to wager", () => {
+  const rewards = require("./rewards");
+  for (let day = 1; day <= 28; day++) {
+    const quests = rewards.dailyCatalog(
+      "fixture",
+      `2026-09-${String(day).padStart(2, "0")}`,
+    );
+    assert.equal(quests.length, 6);
+    assert.equal(new Set(quests.map((q) => q.id)).size, 6);
+    for (const q of [...quests, ...rewards.achievements])
+      assert.ok(!["pool", "pachinko", "roulette", "crash"].includes(q.action));
+  }
+});
+test("shared catalog only includes reviewed arcade cosmetics and free defaults", () => {
+  for (const id of ["clash", "gball", "nineball", "defaultCue", "greenFelt"])
+    assert.ok(policy.itemIds.has(id));
+  for (const id of ["lotteryTicket", "bitcoin", "scratcher", "chaster"])
+    assert.equal(policy.itemIds.has(id), false);
+});
+test("Atlantis Pool bots never call the paid entry path, even for guests", async () => {
+  const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const start=source.indexOf('    async function startPoolBotMatch()');
+  const end=source.indexOf('    function renderPoolRackAnimation',start);
+  let racks=0;
+  const context={IS_ATLANTIS:true,document:{getElementById:()=>({value:'hard'})},
+    setPoolMatchFeltMode(){},choosePoolOpponentFeltId:()=>null,poolBotConfig:()=>({label:'Hard'}),
+    animatePoolRack(){racks++;},requireSignedIn(){throw Error('Paid path reached');}};
+  const startMatch=vm.runInNewContext(source.slice(start,end)+';startPoolBotMatch',context);
+  await startMatch();
+  assert.equal(racks,1);assert.equal(context.poolMatchStake,0);assert.equal(context.poolMatchReward,0);
+  assert.equal(context.poolBotEnabled,true);
+});
+test("daily streak increases safely, caps at thirty percent and resets after a gap", async () => {
+  const {readState}=require('./rewards');
+  const date='2026-09-11';
+  const slot={slotStart:new Date('2026-09-11T14:00:00Z'),nextStart:new Date('2026-09-12T14:00:00Z')};
+  const previous=offset=>new Date(Date.parse(date+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10);
+  for(const [offsets,expected] of [[[],100],[[1,2],102],[[2,3],100],[Array.from({length:31},(_,i)=>i+1),130]]) {
+    const client={async query(sql){return {rows:sql.startsWith('SELECT period')?offsets.map(offset=>({period:previous(offset)})):[]};}};
+    const state=await readState(client,'fixture',slot,date);
+    assert.equal(state.quests[0].reward_coins,expected);
+    assert.ok(state.quests.every(q=>q.reward_coins<=130));
+  }
+});
+test("shared interface preserves core shell and game code with its own theme and trident", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const html = require("./atlantis-interface").render(source);
+  for (const id of [
+    "tabBar",
+    "chatWrapper",
+    "communityChatPanel",
+    "navigationGreeting",
+    "poolPanel",
+    "typingPanel",
+    "dailyPanel",
+  ])
+    assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /Welcome to Atlantis Chat!/);
+  assert.match(html, /🔱/);
+  assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
+  for (const match of html.matchAll(
+    /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g,
+  ))
+    if (match[1].trim()) assert.doesNotThrow(() => new vm.Script(match[1]));
+});

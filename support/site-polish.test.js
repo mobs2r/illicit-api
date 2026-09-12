@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('welcome branding shares the footer silhouette and respects light mode and reduced motion', () => {
-  assert.match(html, /omerta-welcome-grid[^>]*><\/i><span class="zap-logo">/);
+  assert.match(html, /id="welcomeZap"[^>]*><span class="zap-logo" aria-hidden="true">⚡<\/span>/);
+  assert.doesNotMatch(html, /<div class="omerta-home-head">/);
   assert.match(html, /mask-image:radial-gradient\(ellipse at center/);
   assert.match(html, /--mark-color:#39ff14/);
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)[^\n]*animation:none/);
@@ -16,18 +17,107 @@ test('welcome branding shares the footer silhouette and respects light mode and 
 });
 
 test('home game scenes use equipped pool equipment and distinct game geometry', () => {
-  const preview=helper('homeGamePreview',{safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
+  const preview=helper('homeGamePreview',{homeTrailPreview:()=>'<img data-trail="equipped">',poolCueSkin:()=> 'linear-gradient(#123456,#fff)',safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
   const pool=preview('pool');assert.match(pool,/#123456/);assert.match(pool,/data-item="cueball"/);assert.match(pool,/data-item="cue"/);
   const scenes=['typing','pool','pachinko','roulette','crash'].map(preview);
   assert.equal(new Set(scenes).size,5);assert.match(preview('pachinko'),/data-item="ball"/);
+  for(const game of ['pachinko','crash']) assert.match(preview(game),/data-trail="equipped"/);
+  assert.match(preview('typing'),/brown fox/);assert.match(preview('typing'),/data-item="ball"/);
+  assert.match(preview('typing'),/home-typing-target">f<span class="home-typing-ball"/);
+  assert.equal((preview('typing').match(/class="is-active"/g)||[]).length,1);
+  assert.match(preview('typing'),/<i class="is-active">F<\/i>/);
+});
+
+test('guest zap is cosmetic only, including its 15 percent spin animation', async () => {
+  for(const [roll,bonus] of [[.149,true],[.15,false]]){
+    const status={},animations=[];
+    const button={disabled:false,dataset:{},closest:()=>({querySelector:()=>status})};
+    const context={currentUser:null,Math:{random:()=>roll},animateWelcomeZap:(_button,value)=>animations.push(value),playSound(){},fetch(){throw new Error('Guest must not call reward API');},setPachinkoBalance(){throw new Error('Guest must not change balance');}};
+    const ping=helper('pingWelcomeZap',context);
+    await ping(button);await ping(button);
+    assert.deepEqual(animations,[bonus,bonus]);
+    assert.deepEqual(button.dataset,{});
+    assert.match(status.textContent,/Just for fun/);
+  }
+});
+
+test('navigation profile opens the existing public profile and preserves modified clicks', () => {
+  const calls=[],link={dataset:{homeProfile:'true'}};
+  const context={currentUser:{steamId:'fixture',uid:42,username:'Player'},switchTab:tab=>calls.push(tab),openPublicProfile:player=>calls.push(player.steam_id)};
+  const navigate=helper('handleHomeNavigation',context);
+  const event={target:{closest:()=>link},button:0,preventDefault(){}};
+  navigate({...event,ctrlKey:true});assert.deepEqual(calls,[]);
+  navigate(event);assert.deepEqual(calls,['profiles','fixture']);
 });
 
 test('home removes adult integration before reevaluating the verified gate', () => {
   let removed=0,appended=0;
-  const rail={querySelectorAll:()=>[],querySelector:()=>({remove:()=>removed++}),append:()=>appended++};
-  helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false})();
-  assert.equal(removed,1);assert.equal(appended,0);
-  assert.match(html,/WELCOME TO THE FAMILY/);
+  const rail={dataset:{adult:'true'},querySelectorAll:selector=>selector==='[data-home-adult]'?[{remove:()=>removed++},{remove:()=>removed++}]:[],append:()=>appended++};
+  helper('refreshHomeGamePreviews',{document:{querySelector:()=>rail},canViewAdultContent:()=>false,refreshHomeServices(){}})();
+  assert.equal(removed,2);assert.equal(appended,0);
+  assert.equal(rail.dataset.adult,'false');
+  assert.match(html,/One coin, many worlds\./);
+});
+
+test('guest services require validated enabled OAuth; signed-in services are linked and static', () => {
+  const container={classList:{toggle(){}},hidden:false};
+  const rail={dataset:{},innerHTML:'',setAttribute(){},closest:()=>container,_homeScroller:{rebuild(){}}};
+  const context={currentUser:null,authConfigValidated:false,authConfig:{providers:{steam:{enabled:true}}},linkedAccountEntries:()=>[{provider:'kick'},{provider:'kick'}],document:{querySelector:()=>rail},AUTH_PROVIDER_META:{local:{},steam:{},kick:{},soundcloud:{},chaster:{}},canViewAdultContent:()=>false,isAdultAuthProvider:id=>id==='chaster',authProviderEnabled:id=>id==='steam',escapeHtml:value=>value,providerName:id=>id,providerFaviconImg:id=>`<img alt="" src="${id}">`};
+  const render=helper('refreshHomeServices',context);
+  render();assert.equal(rail.innerHTML,'');
+  context.authConfigValidated=true;render();
+  assert.match(rail.innerHTML,/data-home-service="steam"/);
+  assert.doesNotMatch(rail.innerHTML,/kick|soundcloud|chaster|data-home-service="local"/);
+  assert.equal(rail.dataset.static,'false');
+  context.currentUser={};render();
+  assert.match(rail.innerHTML,/Connected: kick/);assert.doesNotMatch(rail.innerHTML,/steam/);
+  assert.equal(rail.dataset.static,'true');
+  assert.equal((rail.innerHTML.match(/data-home-service=/g)||[]).length,1);
+  context.currentUser=null;render();assert.equal(rail.dataset.static,'false');
+});
+
+test('home profile safely renders the active balance and clears details on logout', () => {
+  const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
+  const root=element('div'),calls=[];
+  const user={id:'test',username:'<img onerror=bad()>',balance:123.456,b1Count:7};
+  const context={currentUser:user,userSettings:{},profileNameStyle:()=>'',getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
+  const renderTile=helper('renderProfileTile',context),render=()=>renderTile(root);render();
+  assert.equal(root.children[0].children[1].textContent,user.username);
+  assert.equal(root.children[1].children[0].children[1].textContent,'123.456');
+  user.balance=124.456;render();assert.equal(root.children[1].children[0].children[1].textContent,'124.456');
+  context.currentUser=null;render();
+  assert.equal(root.children[0].children[1].textContent,'Welcome, guest');
+  assert.equal(root.children[1].textContent,'Sign In');root.children[1].listeners.click();assert.deepEqual(calls,['settings']);
+});
+
+test('navigation keeps its greeting, safely styles the username, and omits balance and Rewards action', () => {
+  const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
+  const root=element('div'),calls=[];
+  const context={currentUser:{uid:42,username:'<img onerror=bad()>',balance:123},getAvatarUrl:()=>'/avatar.png',userSettings:{},profileNameStyle:()=>'',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('signin'),switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)};
+  const render=helper('renderNavigationGreeting',context);
+  render();
+  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
+  assert.equal(root.children[2].children[0].textContent,context.currentUser.username);
+  assert.equal(root.children.length,3);assert.equal(root.children[2].tag,'a');
+  assert.equal(root.children[2].href,'/?id=42');assert.equal(root.children[1].children[0].src,'/avatar.png');
+  assert.equal(root.children[1].tag,'button');
+  context.currentUser.balance=124;render();assert.equal(root.children.length,3);
+  context.currentUser=null;render();
+  assert.equal(root.children.length,1);
+  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
+});
+
+test('home layout retains static branding and puts the full directory before the About biography', () => {
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<!-- Music View -->'));
+  assert.match(home, /class="welcome-mark-name">OMERTA<\/small>/);
+  assert.doesNotMatch(home, /WELCOME TO THE FAMILY|omerta-welcome-copy|Explore the Collection/);
+  assert.match(home, /id="welcomeZapStatus" class="sr-only"/);
+  assert.doesNotMatch(home, /title=|omerta-home-quick|nav-discovery/);
+  assert.doesNotMatch(home, /homeProfileSummary|omerta-home-side|omertaHomeCollection|omertaHomeCommunity/);
+  assert.ok(home.indexOf('home-services')<home.indexOf('home-third-party'));
+  assert.match(home, /id="navigationGreeting"/);
+  assert.ok(html.indexOf('data-legal-panel="integrations"')<html.indexOf('data-legal-panel="mobs2r"'));
+  assert.match(html, /:is\(#welcomeZap,#rewardsZap\):hover::before[^}]+opacity:\.28/);
 });
 
 test('Crash effects cannot start outside the active Crash panel', () => {
@@ -50,18 +140,21 @@ test('sound controls apply volume once and mute the master output', () => {
 });
 
 test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {
-  const calls=[], listeners=[];
-  const links=[{dataset:{homePanel:'typingPanel'}},{dataset:{homeTab:'inventory'}}].map(link=>({...link,addEventListener:(_event,handler)=>listeners.push(handler)}));
-  const setup=helper('setupOmertaHome',{document:{querySelectorAll:()=>links,getElementById:()=>null},blockArcadeNavigation:()=>false,switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)});
-  setup();
-  const event={button:0,preventDefault(){calls.push('prevented');}};
-  listeners[0](event);assert.deepEqual(calls,['prevented','games','typingPanel']);calls.length=0;
-  listeners[1]({...event,ctrlKey:true});assert.deepEqual(calls,[]);
-  listeners[1](event);assert.deepEqual(calls,['prevented','inventory']);
+  const calls=[];
+  let link={dataset:{homePanel:'typingPanel'}},blocked=false;
+  const navigate=helper('handleHomeNavigation',{currentUser:null,beginAuthProvider:id=>calls.push(id),blockArcadeNavigation:()=>blocked,switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel),openAccountSettings:()=>calls.push('settings'),showGameDetail:id=>calls.push(id)});
+  const event={target:{closest:()=>link},button:0,preventDefault(){calls.push('prevented');}};
+  navigate(event);assert.deepEqual(calls,['prevented','games','typingPanel']);calls.length=0;
+  blocked=true;navigate(event);assert.deepEqual(calls,['prevented']);calls.length=0;
+  link={dataset:{homeTab:'inventory'}};
+  navigate({...event,ctrlKey:true});assert.deepEqual(calls,[]);
+  navigate(event);assert.deepEqual(calls,['prevented','inventory']);calls.length=0;
+  link={dataset:{homeService:'kick'}};navigate(event);assert.deepEqual(calls,['prevented','kick']);calls.length=0;
+  link={dataset:{homeGame:'webfishing'}};navigate(event);assert.deepEqual(calls,['prevented','webfishing']);
   assert.match(html,/safeStartupStep\('home shortcuts', setupOmertaHome\)/);
-  const home=html.slice(html.indexOf('<section class="omerta-home"'),html.indexOf('<div class="nav-discovery"'));
+  const home=html.slice(html.indexOf('<div id="navigationView">'),html.indexOf('<!-- Music View -->'));
   assert.doesNotMatch(home,/class="section(?:\s|")|item-status|data-nav-status/);
-  assert.match(home,/href="\/\?art" data-home-tab="furry"/);
+  assert.match(home,/id="welcomeZap"/);
 });
 test('SoundCloud library strips private data and unsafe links', () => {
   const { publicTrack } = require('./soundcloud-library');
@@ -111,9 +204,10 @@ test('interface language selection supports regional defaults and safe fallbacks
   assert.equal(Object.keys(window.OmertaI18n.languages).length, 7);
 });
 function helper(name, context = {}) {
-  const start = html.indexOf('    function ' + name + '(');
+  const start = Math.max(html.indexOf('    function ' + name + '('), html.indexOf('    async function ' + name + '('));
   assert.ok(start >= 0);
   const end = html.indexOf('\n    function ', start + 1);
+  if (!Object.hasOwn(context, 'IS_ATLANTIS')) context.IS_ATLANTIS = false;
   return vm.runInNewContext(html.slice(start, end) + ';' + name, context);
 }
 test('configured identity tags never consolidate even when the utility is stackable', () => {

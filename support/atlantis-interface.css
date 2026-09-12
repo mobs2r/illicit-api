@@ -1,0 +1,130 @@
+/* Same Omerta geometry. Only Atlantis palette and unavailable features differ. */
+html,
+body {
+  background: #09111c;
+}
+.directory-widget {
+  --mark-color: #65b5ff !important;
+  --grid-color: #23415c !important;
+}
+.directory-widget[data-theme="light"] {
+  --mark-color: #d49b00 !important;
+  --grid-color: #dcc985 !important;
+}
+.zap-logo,
+body.omerta-light-mode .zap-logo,
+.directory-widget[data-theme="light"] .zap-logo {
+  filter: none !important;
+  color: var(--mark-color, #65b5ff) !important;
+  font-size: 0 !important;
+}
+.zap-logo::after {
+  content: "";
+  display: block;
+  width: 1em;
+  height: 1em;
+  min-width: 16px;
+  min-height: 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='none' stroke='black' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' d='M32 57V9m-7 7 7-8 7 8M13 21v15c0 12 38 12 38 0V21M7 26l6-8 6 8m26 0 6-8 6 8'/%3E%3C/svg%3E")
+    center/contain no-repeat;
+}
+.omerta-welcome-art .zap-logo::after {
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+#adultToggle,
+.adult-toggle,
+.menu-status,
+#tabMusic,
+#tabFurry,
+#tabDownloads,
+#tabDonations,
+[data-mini-tab="pachinkoPanel"],
+[data-mini-tab="roulettePanel"],
+[data-mini-tab="crashPanel"],
+#pachinkoPanel,
+#roulettePanel,
+#crashPanel,
+#chatGifToggle,
+#communityChatGifRow,
+[data-chat-channel="nsfw"],
+[data-provider="chaster"],
+[data-provider="kick"],
+[data-provider="e621"],
+[data-provider="lovense"],
+[data-provider="pishock"],
+[data-auth-provider="kick"],
+[data-home-service="kick"],
+.adult-connection-controls,
+#adultModeSettings,
+#adultSettings,
+#adultConnections,
+#adultConnectionSettings,
+#adultConnectionsSection,
+.setting-item:has(#adultModeSettingBtn),
+[data-adult-dependency],
+#spinModal,
+#statusSpinBtn,
+#chatEmoteToggle,
+#selectShownSalvageBtn,
+#reviewSalvageBtn,
+#tradeUpContractModal,
+.inventory-workspace:has(#inventoryWorkshopLevel),
+.inventory-workspace:has(#tradeUpBar),
+#inventoryStateFilter option[value="salvageable"],
+[data-leaderboard-sort="art"],
+.economy-desk,
+#dailySpinBtn,
+#nightlySpinBtn,
+#spinBtn,
+#nightSpinBtn,
+[onclick*="openSpinner"],
+[onclick*="showSpinner"],
+[onclick*="openSpin"],
+[data-market-category="scratcher"],
+[data-market-category="crate"],
+[data-inventory-action="trade-up"],
+[data-inventory-action="use"],
+[data-quick-route="pachinko"],
+[data-quick-route="roulette"],
+[data-quick-route="crash"] {
+  display: none !important;
+}
+.directory-widget[data-theme="light"] .omerta-welcome-art {
+  --mark-color: #bd8500 !important;
+  --grid-color: #c5b681 !important;
+}
+body.omerta-light-mode,
+html.omerta-light-mode {
+  background: #fcfaf2;
+}
+.directory-widget[data-theme="light"]
+  :is(
+    .tab-bar,
+    .chat-header,
+    .status-bar,
+    .omerta-home-card,
+    .omerta-home-card-copy,
+    .omerta-home-visual
+  ) {
+  background: #fff8e4 !important;
+  border-color: #d5c697 !important;
+  color: #332c18;
+}
+.directory-widget[data-theme="light"]
+  :is(.hud-controls button, .window-controls button) {
+  background: #fffaf0 !important;
+  color: #664c0c !important;
+}
+.directory-widget[data-theme="light"] .omerta-home-visual {
+  background:
+    radial-gradient(ellipse at 50% 100%, #ead6a2, transparent 80%), #fffaf0 !important;
+}
+@media (max-height: 640px) {
+  .omerta-welcome-art .zap-logo::after {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -1,5 +1,7 @@
 # Atlantis Chat
 
+> Historical prototype reference. The `atlantis` branch now runs the root Omerta interface and server with `PRODUCT_PROFILE=atlantis`. Do not deploy this directory's old server or upload its old index as the current release. See [the shared-interface runbook](../../support/ATLANTIS-SHARED.md). The descriptions below apply only to the retired standalone prototype.
+
 Private, independent application in the same repository as Omerta. This build prepares a limited Neocities release: a curated collection, daily coins, and solo practice. **Publishing remains gated on dedicated credentials and live sign-in verification.** Nothing in this directory changes the root application's entry point or deploys a service.
 
 ## Implemented

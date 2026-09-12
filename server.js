@@ -1,3 +1,7 @@
+async function startApplication() {
+require('./support/atlantis-runtime').configure();
+await require('./support/atlantis-runtime').verifyDatabase();
+const atlantis = require('./support/atlantis-policy');
 const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
@@ -22,6 +26,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
+const rewards = require('./support/rewards');
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
 const {
   buildOtpAuthUri,
@@ -71,8 +76,9 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+app.use(atlantis.middleware);
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, maxPayload: 8192 });
 const startedAt = Date.now();
 const mainHtmlPath = path.join(__dirname, 'index.html');
 const manifestPath = path.join(__dirname, 'manifest.webmanifest');
@@ -556,7 +562,7 @@ if (productionConfigProblems.length) {
 const SESSION_TTL_DAYS = Math.max(1, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 1));
 const WEBFISHING_TOKEN_TTL_DAYS_VALUE = Math.max(7, Math.min(365, parseInt(WEBFISHING_TOKEN_TTL_DAYS, 10) || 180));
 const WEBFISHING_STEAM_APP_ID_VALUE = String(WEBFISHING_STEAM_APP_ID || '3146520');
-const SESSION_TOKEN_COOKIE = 'omerta_session_token';
+const SESSION_TOKEN_COOKIE = atlantis.enabled ? 'atlantis_session_token' : 'omerta_session_token';
 const ADULT_SESSION_COOKIE = 'omerta_adult_session';
 const ADULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_LINK_TICKET_TTL_MS = 2 * 60 * 1000;
@@ -630,12 +636,14 @@ const embedFrameAncestors = Array.from(new Set([
   'https://mobs2r.tumblr.com',
   ...configuredEmbedOrigins
 ]));
+if (atlantis.enabled) embedFrameAncestors.splice(0, embedFrameAncestors.length, "'self'", ...configuredEmbedOrigins);
 
 if (configuredEmbedOrigins.length > 0) {
   console.log(`Embed origins ${configuredEmbedOrigins.join(', ')}`);
 }
 
 function isAllowedOrigin(origin) {
+  if (atlantis.enabled) return !origin || origin === API_ORIGIN;
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
@@ -729,7 +737,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
+    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -767,6 +775,7 @@ function logEndpointError(req, error, context = 'Request failed') {
 }
 
 app.use(express.json({ limit: '256kb' }));
+app.use(atlantis.bodyPolicy);
 
 function makeApiRateLimiter(options) {
   if (rateLimitMiddlewareFactory) {
@@ -808,7 +817,7 @@ let authSessionRoundTripStatus = { state: 'pending', checkedAt: null };
 let webfishingCatalogStatus = { state: 'pending', checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
-  ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
+  ssl: DATABASE_SSL === 'false' ? false : atlantis.enabled ? { rejectUnauthorized: true, ca: fs.readFileSync(path.join(__dirname, 'apps/atlantis/certs/supabase-prod-ca-2021.crt'), 'utf8') } : { rejectUnauthorized: false },
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
   max: 10
@@ -891,6 +900,7 @@ const typingRaceLobbies = new Map();
 
 async function ensureSessionTable() {
   try {
+    if (atlantis.enabled) { await pool.query('SELECT sid FROM "session" LIMIT 0'); return; }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS "session" (
         "sid"    varchar      NOT NULL COLLATE "default",
@@ -1107,6 +1117,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['friends', 'friend_steam_id'],
   ['user_daily_quests', 'steam_id'],
   ['user_achievements', 'steam_id'],
+  ['reward_claims', 'steam_id'],
   ['lottery_tickets', 'steam_id'],
   ['lottery_contributions', 'steam_id'],
   ['weekly_leaderboard', 'steam_id'],
@@ -1198,6 +1209,11 @@ async function widenAccountIdColumns() {
 }
 
 async function prepareAuthSchema() {
+  if (atlantis.enabled) {
+    await pool.query('SELECT provider, provider_user_id, account_id FROM auth_identities LIMIT 0');
+    accountIdSchemaRepairStatus = { attempted: true, failed: [] };
+    return;
+  }
   await widenAccountIdColumns();
   await pool.query(`
     CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
@@ -2033,6 +2049,15 @@ async function verifyAuthSessionRoundTrip() {
 }
 
 async function ensureArcadeEconomyTables() {
+  if (atlantis.enabled) {
+    try {
+      await verifyPostgresParameterReuseQueries();
+      await verifyAuthSessionRoundTrip();
+      arcadeEconomySchemaStatus = { state:'ready', checkedAt:new Date().toISOString() };
+      webfishingCatalogStatus = { state:'disabled', checkedAt:new Date().toISOString() };
+    } catch (error) { arcadeEconomySchemaStatus = { state:'failed', checkedAt:new Date().toISOString(), code:error.code }; }
+    return;
+  }
   arcadeEconomySchemaStatus = { state: 'preparing', checkedAt: null };
   try {
     await pool.query(`
@@ -3356,7 +3381,7 @@ async function ensureArcadeEconomyTables() {
           ('players','balance'), ('transactions','amount'), ('auction_listings','price'),
           ('buy_orders','price'), ('clicker_stats','pending'), ('pool_matches','stake'),
           ('pool_matches','reward'), ('promo_codes','reward_coins'), ('lottery_draws','ticket_price'),
-          ('lottery_draws','jackpot')
+          ('lottery_draws','jackpot'), ('pachinko_scores','score')
         ) AS columns_to_convert(table_name, column_name)
         LOOP
           IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN
@@ -3373,6 +3398,7 @@ async function ensureArcadeEconomyTables() {
         WHERE status = 'active' AND wear_class = 'wear' AND wear_float >= 1;
       CREATE INDEX IF NOT EXISTS idx_promo_redemptions_account ON promo_code_redemptions(steam_id, redeemed_at DESC);
       CREATE INDEX IF NOT EXISTS idx_pachinko_scores_steam_id ON pachinko_scores(steam_id);
+      CREATE INDEX IF NOT EXISTS idx_transactions_zap_receipt ON transactions(steam_id, reference_id) WHERE reason = 'welcome_zap';
       CREATE INDEX IF NOT EXISTS idx_pool_matches_steam_id ON pool_matches(steam_id, created_at DESC);
     `);
     await verifyPostgresParameterReuseQueries();
@@ -3429,6 +3455,7 @@ function resumeDatabaseBootstrap(reason = 'recovery') {
 }
 
 app.use(session({
+  name: atlantis.enabled ? 'atlantis.sid' : 'connect.sid',
   store: new pgSession({
     pool,
     tableName: 'session',
@@ -5448,6 +5475,7 @@ const ARCADE_CATALOG = [
   { id: 'valentinesScratcher', type: 'scratcher', price: 45, rarity: 'Rare', eventShopOnly: 'valentines' },
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
+if (atlantis.enabled) ARCADE_CATALOG.splice(0, ARCADE_CATALOG.length, ...ARCADE_CATALOG.filter(item => atlantis.itemIds.has(item.id)));
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const WEBFISHING_NATIVE_CATALOG = require('./support/integrations/webfishing_lure/catalog.json');
 const WEBFISHING_ITEMS_ENABLED = true;
@@ -6039,6 +6067,7 @@ async function accountHasAdultAccess(accountId, db = pool) {
 }
 
 async function requestHasAdultAccess(req, accountId, db = pool, tokenOverride = null) {
+  if (atlantis.enabled) return false;
   const token = tokenOverride || getBearerToken(req);
   if (!adultSessionProofIsValid(adultSessionProofFromRequest(req), accountId, token)) return false;
   return accountHasAdultAccess(accountId, db);
@@ -7047,6 +7076,7 @@ async function requireUser(req, res, next) {
 }
 
 async function requireAdultAccess(req, res, next) {
+  if (atlantis.enabled) return res.status(404).json({ error: 'Unavailable on Atlantis.' });
   if (!req.steamId) return res.status(401).json({ error: 'Sign in before using adult integrations' });
   if (!await requestHasAdultAccess(req, req.steamId, pool, req.token)) {
     return res.status(403).json({ error: 'Fresh 18+ session verification is required for this integration' });
@@ -7869,6 +7899,7 @@ function webfishingVirtualItem(itemId) {
 }
 
 function getArcadeItem(itemId) {
+  if (atlantis.enabled && !atlantis.itemIds.has(itemId)) return null;
   const cleanId = cleanItemId(itemId);
   return ARCADE_CATALOG_BY_ID.get(cleanId) || webfishingVirtualItem(cleanId);
 }
@@ -8460,7 +8491,8 @@ async function getOrCreateCurrentLotteryDraw(db) {
     [LOTTERY_TICKET_PRICE, normalizeCoinAmount(LOTTERY_BASE_JACKPOT + rollover, LOTTERY_BASE_JACKPOT)]
   );
   if (rolloverRows.rows.length) {
-    await db.query('UPDATE lottery_draws SET rollover_applied = true WHERE id = ANY($1::bigint[])', [rolloverRows.rows.map(row => row.id)]);
+    // Older installations use bigint IDs; current installations use UUIDs.
+    await db.query('UPDATE lottery_draws SET rollover_applied = true WHERE id::text = ANY($1::text[])', [rolloverRows.rows.map(row => String(row.id))]);
   }
   return created.rows[0];
 }
@@ -8570,6 +8602,7 @@ function sanitizeChaoticIntegrations(value) {
 }
 
 async function applyInactivityTaxWithoutBlockingAuth(db, steamId, req, context = 'sign-in') {
+  if (atlantis.enabled) return null;
   try {
     return await withSavepoint(
       db,
@@ -9705,6 +9738,7 @@ async function moderateChatBody(accountId, body, options = {}, client = pool) {
 
 async function isChatModerator(accountId, capability = 'can_moderate', client = pool) {
   if (!accountId) return false;
+  if (atlantis.enabled && String(process.env.ATLANTIS_CHAT_MODERATORS || '').split(',').map(id=>id.trim()).includes(accountId)) return true;
   const column = capability === 'can_ban' ? 'can_ban' : 'can_moderate';
   const result = await client.query(
     `SELECT ${column} AS allowed
@@ -9963,6 +9997,7 @@ function chatEmotesUsedByBody(body, ownedEmotes = []) {
 }
 
 async function resolveChatEmotesForBody(accountId, body, client = pool) {
+  if (atlantis.enabled) return [];
   const usedNames = chatEmoteNamesFromBody(body);
   if (!usedNames.length) return [];
   let available = await loadAvailableChatEmotes(accountId, client);
@@ -10003,6 +10038,7 @@ async function rememberChatDmMessage(senderAccountId, recipientAccountId, client
 }
 
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
+  atlantis.assertText(body, options);
   const thread = chatThreadFromInput(options, accountId);
   await ensureChatCanPost(accountId, client);
   await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true);
@@ -10038,6 +10074,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
 }
 
 async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
+  atlantis.assertText(body, options);
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
@@ -10098,6 +10135,11 @@ async function deleteChatMessage(accountId, messageId, client = pool, options = 
 
 async function resolveChatReactionEmote(accountId, value, client = pool) {
   const name = normalizeEmoteName(value);
+  if (atlantis.enabled) {
+    const reaction = atlantis.reactionEntries.find(entry => entry.name === name);
+    if (!reaction) throw Object.assign(new Error('Choose a standard Atlantis reaction.'), { statusCode: 400 });
+    return { ...reaction, iconUrl: API_ORIGIN + reaction.iconUrl };
+  }
   if (!name) {
     const err = new Error('Choose an emote');
     err.statusCode = 400;
@@ -17741,6 +17783,47 @@ app.post('/api/game/nightly-spin', requireUser, async (req, res) => {
   return processSpin(req, res, 'night');
 });
 
+async function awardWelcomeZap(steamId, receipt) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    if (!player.rows.length) throw new Error('Account not found');
+    const reference = `zap:${receipt}`;
+    const previous = await client.query('SELECT amount FROM transactions WHERE steam_id = $1 AND reason = $2 AND reference_id = $3', [steamId, 'welcome_zap', reference]);
+    if (previous.rows.length) {
+      await client.query('COMMIT');
+      const amount = Number(previous.rows[0].amount);
+      return { new_balance: Number(player.rows[0].balance), amount, bonus: amount === 5, replayed: true };
+    }
+    // Only the server rolls. A committed receipt keeps its original award on retry.
+    const amount = !atlantis.enabled && crypto.randomInt(0, 100) < 15 ? 5 : 1;
+    const click = await client.query(`INSERT INTO clicker_stats (steam_id, clicks, total_earned, last_claim_at)
+      VALUES ($1, 1, $2, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
+      clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + EXCLUDED.total_earned,
+      last_claim_at = clock_timestamp(), updated_at = clock_timestamp()
+      WHERE clicker_stats.last_claim_at IS NULL OR clicker_stats.last_claim_at < clock_timestamp() - INTERVAL '100 milliseconds'
+      RETURNING clicks`, [steamId, amount]);
+    if (!click.rows.length) throw Object.assign(new Error('Give the zap a moment, then try again.'), { status: 429 });
+    const balance = await client.query('UPDATE players SET balance = balance + $2 WHERE steam_id = $1 RETURNING balance', [steamId, amount]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id, balance_after) VALUES ($1, $2, $3, $4, $5)', [steamId, amount, 'welcome_zap', reference, balance.rows[0].balance]);
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(steamId);
+    return { new_balance: Number(balance.rows[0].balance), amount, bonus: amount === 5 };
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
+app.post('/api/game/zap', requireUser, async (req, res) => {
+  setNoStore(res);
+  const receipt = String(req.body?.receipt || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt)) return res.status(400).json({ error: 'Invalid click receipt' });
+  if (!rateLimit(`welcome-zap:${req.steamId}`, 60000, 240)) return res.status(429).json({ error: 'The zap is cooling down. Try again shortly.' });
+  try { res.json(await awardWelcomeZap(req.steamId, receipt)); }
+  catch (error) { logEndpointError(req, error, 'Welcome zap failed'); res.status(error.status || 503).json({ error: error.status === 429 ? error.message : 'Coin award not confirmed. Retry this click.' }); }
+});
+
 app.use(/^\/api\/game\/(?:click$|clicker(?:-|$))/, requireUser, (req, res) => {
   setNoStore(res);
   res.status(410).json({ error: 'Idler is temporarily retired.' });
@@ -18787,6 +18870,7 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
 });
 
 function arcadeShopPayload() {
+  if (atlantis.enabled) return { week: currentWeekNumber(), scratchers: [], ...currentArcadeShopItems() };
   return { week: currentWeekNumber(), scratchers: scratcherGuide(), ...currentArcadeShopItems() };
 }
 
@@ -19661,6 +19745,7 @@ require('./support/art-contributions').registerArtRoutes(app, {
 });
 
 app.get('/api/guide', (req, res) => {
+  if (atlantis.enabled) return res.json({ source:'Atlantis', topics:require('./support/atlantis-interface').topics });
   try {
     res.set('Cache-Control', 'public, max-age=300');
     res.json({ source: 'README.md', topics: require('./support/guide-content').readGuideTopics() });
@@ -21207,6 +21292,102 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
   }
 });
 
+const placeBoard = require('./support/place');
+const chessRooms = require('./support/chess-rooms').createChessRooms(pool);
+const feedService = require('./support/feed-arena').createFeedService({
+  authenticate:token=>getUserFromToken(token),isAllowedOrigin,clientIp:requestClientIp,
+  profile:async account=>{
+    const result=await pool.query("SELECT ul.ball_item_id FROM players p LEFT JOIN user_loadout ul ON ul.steam_id=p.steam_id WHERE p.steam_id=$1 AND p.deleted_at IS NULL",[account]);
+    if(!result.rows.length)throw new Error('Player not found');
+    const id=result.rows[0].ball_item_id;return {skin:ARCADE_CATALOG_BY_ID.get(id)?.type==='ball'?id:'clash'};
+  }
+});
+app.post('/api/chess/rooms',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-create:${req.steamId}`,60000,8))return res.status(429).json({error:'Please wait before creating another room.'});
+  try{res.json(await chessRooms.create(req.steamId));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Chess rooms are temporarily unavailable.'});}
+});
+app.get('/api/chess/rooms/:id',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-read:${req.steamId}`,60000,80))return res.status(429).json({error:'Please wait.'});
+  try{res.json(await chessRooms.read(req.params.id,req.steamId));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Chess rooms are temporarily unavailable.'});}
+});
+app.post('/api/chess/rooms/:id',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`chess-action:${req.steamId}`,60000,60))return res.status(429).json({error:'Please wait.'});
+  try{res.json(await chessRooms.action(req.params.id,req.steamId,req.body||{}));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Move not confirmed. Refresh the room before retrying.'});}
+});
+app.get('/api/place/world/config',(req,res)=>{
+  res.json({size:3072000,regionSize:1500,regions:2048,price:1,tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+});
+app.get('/api/place/world',async(req,res)=>{
+  if(!rateLimit(`place-world-read:${req.ip}`,60000,60))return res.status(429).json({error:'Please wait before refreshing.'});
+  const values=['x0','y0','x1','y1'].map(k=>Number(req.query[k])),[x0,y0,x1,y1]=values;
+  if(values.some(v=>!Number.isInteger(v)||v<0||v>=3072000)||x1<x0||y1<y0||x1-x0>8192||y1-y0>8192)return res.status(400).json({error:'Zoom in to read a bounded map region.'});
+  try{const result=await pool.query('SELECT x,y,color FROM place_world_pixels WHERE region_x BETWEEN $1 AND $2 AND region_y BETWEEN $3 AND $4 AND x BETWEEN $5 AND $6 AND y BETWEEN $7 AND $8 ORDER BY x,y LIMIT 20001',[Math.floor(x0/1500),Math.floor(x1/1500),Math.floor(y0/1500),Math.floor(y1/1500),x0,x1,y0,y1]);res.setHeader('Cache-Control','public, max-age=2');res.json({pixels:result.rows.slice(0,20000),truncated:result.rows.length>20000});}catch(e){res.status(503).json({error:'Painted pixels are unavailable. No coins were spent.'});}
+});
+app.post('/api/place/world/pixel',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});let client;
+  try{client=await pool.connect();const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID,true);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipt safely.'});}finally{client?.release();}
+});
+app.get('/api/place', async (req,res) => {
+  if (!rateLimit(`place-read:${req.ip}`,60000,60)) return res.status(429).json({error:'Please wait before refreshing the board.'});
+  try {
+    const pixels=await pool.query('SELECT x,y,color FROM place_pixels ORDER BY y,x');
+    res.setHeader('Cache-Control','public, max-age=2');
+    res.json({size:placeBoard.SIZE,price:1,palette:placeBoard.PALETTE,pixels:pixels.rows});
+  } catch(error) { logEndpointError(req,error,'Place board unavailable');res.status(503).json({error:'Place is not ready yet. No coins have been spent.'}); }
+});
+app.get('/api/place/palette', requireUser, async (req,res) => {
+  setNoStore(res);
+  if(!rateLimit(`place-palette:${req.steamId}`,60000,15))return res.status(429).json({error:'Please wait.'});
+  try {
+    const owned=await pool.query("SELECT DISTINCT item_id FROM user_inventory WHERE steam_id=$1 AND quantity>0 AND status='active' AND COALESCE(wear_float,0)<1",[req.steamId]);
+    const colors=owned.rows.map(row=>ARCADE_CATALOG_BY_ID.get(row.item_id)).filter(item=>item?.type==='felt'&&/^#[0-9a-f]{6}$/i.test(item.felt||item.color||'')).map(item=>({item_id:item.id,name:item.name,color:String(item.felt||item.color).toUpperCase()}));
+    res.json({colors});
+  }catch(error){logEndpointError(req,error,'Place palette unavailable');res.status(503).json({error:'Shop colors are unavailable. The standard palette still works.'});}
+});
+app.post('/api/place/pixel', requireUser, async (req,res) => {
+  setNoStore(res);
+  if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});
+  let client;
+  try {
+    client=await pool.connect();
+    const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID);
+    invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);
+  }catch(error){logEndpointError(req,error,'Place placement failed');res.status(error.status||503).json({error:error.status?error.message:'Placement not confirmed. Retry the same placement safely.'});}
+  finally{client?.release();}
+});
+
+app.get('/api/rewards', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`rewards-read:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Please wait a moment before refreshing Rewards.' });
+  if (!dbConnected) return res.status(503).json({ error: 'Rewards are temporarily unavailable.' });
+  try {
+    const slot = reginaDailyResetSlot();
+    res.json(await rewards.readState(pool, req.steamId, slot, dailyQuestDate(slot)));
+  } catch (error) {
+    logEndpointError(req, error, 'Rewards lookup failed');
+    res.status(503).json({ error: 'Rewards are temporarily unavailable. Your progress is safe; try again shortly.' });
+  }
+});
+
+app.post('/api/rewards/claim', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`rewards-claim:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Please wait a moment before claiming another reward.' });
+  if (!dbConnected) return res.status(503).json({ error: 'Rewards are temporarily unavailable.' });
+  let client;
+  try {
+    client = await pool.connect();
+    const slot = reginaDailyResetSlot();
+    const result = await rewards.claimReward(client, req.steamId, req.body || {}, slot, dailyQuestDate(slot));
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(req.steamId);
+    res.json(result);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logEndpointError(req, error, 'Reward claim failed');
+    res.status(503).json({ error: 'The reward could not be confirmed. You can safely retry.' });
+  } finally { client?.release(); }
+});
+
 function dailyQuestDate(resetSlot = reginaDailyResetSlot()) {
   const parts = getReginaParts(resetSlot.slotStart);
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
@@ -21875,10 +22056,11 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
     const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
     const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    if (!player.rows.length) throw new Error('Pachinko account not found');
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     const balanceDelta = boostedScore;
     const rawNewBalance = currentBalance + balanceDelta;
-    const newBalance = normalizeCoinAmount(rawNewBalance, -1000000, 1000000);
+    const newBalance = Number(rawNewBalance.toFixed(3));
     if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
       await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
@@ -21904,22 +22086,22 @@ async function awardPachinkoScore(steamId, score, options = {}) {
       winnings: Number(daily.rows[0]?.winnings) || 0
     };
     let itemReward = null;
+    await client.query('SAVEPOINT pachinko_cosmetics');
     try {
       await applyInventoryWear(client, steamId, options.itemIds || [], 0.0025);
-      const rewardItemId = cleanItemId(options.itemRewardId);
-      if (rewardItemId) {
-        const rewardItem = getArcadeItem(rewardItemId);
-        const [granted] = await grantInventoryItem(client, steamId, rewardItemId, 1, 'pachinko_item_slot');
-        itemReward = {
-          itemId: rewardItemId,
-          kind: options.itemRewardKind || rewardItem?.type || 'item',
-          instanceId: granted?.instanceId || null
-        };
-      } else if (options.repairKitAwarded) {
-        await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
-      }
     } catch (sideEffectErr) {
+      await client.query('ROLLBACK TO SAVEPOINT pachinko_cosmetics');
       console.warn('Pachinko score side effect skipped:', sideEffectErr.message);
+    }
+    await client.query('RELEASE SAVEPOINT pachinko_cosmetics');
+    // Item-slot awards are part of the payout, not optional cosmetics.
+    const rewardItemId = cleanItemId(options.itemRewardId);
+    if (rewardItemId) {
+      const rewardItem = getArcadeItem(rewardItemId);
+      const [granted] = await grantInventoryItem(client, steamId, rewardItemId, 1, 'pachinko_item_slot');
+      itemReward = { itemId: rewardItemId, kind: options.itemRewardKind || rewardItem?.type || 'item', instanceId: granted?.instanceId || null };
+    } else if (options.repairKitAwarded) {
+      await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
     }
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
@@ -22350,9 +22532,13 @@ function stepPachinkoServer() {
 async function settlePachinkoAwards(awards) {
   await Promise.all(awards.map(async award => {
     const result = await awardPachinkoScore(award.steamId, award.score, award);
+    if (!result) {
+      sendPachinkoToSteamId(award.steamId, { type: 'pachinko_error', clientIds: [award.clientId], error: 'Payout could not be confirmed. Please contact support with this drop ID: ' + award.id });
+      return;
+    }
     const feedEntry = pachinkoFeed.find(entry => entry.id === award.batchId);
     if (feedEntry) {
-      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + (result?.score ?? award.score));
+      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + result.score);
       feedEntry.settled += 1;
       if (result?.itemReward?.itemId) {
         feedEntry.itemRewards.unshift({
@@ -22367,7 +22553,7 @@ async function settlePachinkoAwards(awards) {
       ballId: award.id,
       clientId: award.clientId,
       steamId: award.steamId,
-      score: result?.score ?? award.score,
+      score: result.score,
       base_score: award.score,
       multiplier: award.multiplier,
       board_id: award.boardId,
@@ -22400,6 +22586,7 @@ function nextPachinkoBalanceSeq() {
 }
 setInterval(() => {
   const now = Date.now();
+  if (atlantis.enabled) return;
   pachinkoTickAccumulator += Math.min(100, now - pachinkoLastTickAt);
   pachinkoLastTickAt = now;
   const awards = [];
@@ -22420,6 +22607,7 @@ setInterval(() => {
 
 setInterval(async () => {
   const now = Date.now();
+  if (atlantis.enabled) return;
   if (now < rouletteState.nextSpinAt || rouletteState.phase !== 'betting') return;
   rouletteState.phase = 'spinning';
   const number = Math.floor(Math.random() * 37);
@@ -22501,6 +22689,7 @@ function broadcastChatDelete(deletedMessage) {
 }
 
 async function websocketHasAdultAccess(ws) {
+  if (atlantis.enabled) return false;
   if (!adultSessionProofIsValid(ws.adultSessionProof, ws.steamId, ws.sessionToken)) return false;
   return accountHasAdultAccess(ws.steamId, pool);
 }
@@ -22590,6 +22779,7 @@ async function handleChatReaction(ws, data) {
 }
 
 wss.on('connection', (ws, req) => {
+  if(new URL(req.url,'http://localhost').pathname==='/arcade-live/feed'){feedService.attach(ws,req);return;}
   if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
     ws.close(1008, 'Origin not allowed');
     return;
@@ -22618,6 +22808,10 @@ wss.on('connection', (ws, req) => {
         return;
       }
       const data = JSON.parse(rawMessage);
+      if (atlantis.enabled && !atlantis.socketAllowed(data || {})) {
+        ws.send(JSON.stringify({ type: 'chat_error', error: 'This action is unavailable on Atlantis.' }));
+        return;
+      }
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') {
         ws.send(JSON.stringify({ type: 'message_error', error: 'Invalid message.' }));
         return;
@@ -25356,6 +25550,7 @@ app.get('/ready', (req, res) => {
 function sendWidgetHtml(res) {
   if (fs.existsSync(mainHtmlPath)) {
     res.setHeader('Cache-Control', 'no-cache');
+    if (atlantis.enabled) return res.type('html').send(require('./support/atlantis-interface').render(fs.readFileSync(mainHtmlPath, 'utf8')));
     return res.sendFile(mainHtmlPath);
   }
   return sendFrontendMissingPage(res);
@@ -25572,12 +25767,35 @@ app.get('/support/embed-layers', (req, res) => {
   return res.sendFile(guidePath);
 });
 
+app.get('/arcade-lab/:game', (req,res) => {
+  if(!['feed','chess','place'].includes(req.params.game))return res.sendStatus(404);
+  setNoStore(res);
+  if (atlantis.enabled) return res.type('html').send(fs.readFileSync(path.join(__dirname,'support','arcade-lab','index.html'),'utf8').replace('Omerta Arcade','Atlantis Arcade'));
+  res.sendFile(path.join(__dirname,'support','arcade-lab','index.html'));
+});
+app.get('/arcade-assets/:file', (req,res) => {
+  if (atlantis.enabled && req.params.file === 'style.css') return res.type('css').send(require('./support/atlantis-interface').tintCss(fs.readFileSync(path.join(__dirname,'support','arcade-lab','style.css'),'utf8')));
+  if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
+  const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
+  if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.join(__dirname,'node_modules','chess.js','dist','esm','chess.js'));
+  if(!allowed.includes(req.params.file))return res.sendStatus(404);
+  res.setHeader('Cache-Control','public, max-age=60');
+  res.sendFile(path.join(__dirname,'support','arcade-lab',req.params.file));
+});
+
 app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
 });
+app.get('/atlantis-icon.svg', (req, res) => res.type('svg').send(require('./support/atlantis-interface').icon));
+app.get('/atlantis-reactions/:name.svg', (req,res) => {
+  const symbol=atlantis.reactions[req.params.name];
+  if (!symbol) return res.sendStatus(404);
+  return res.type('svg').send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="26">${symbol}</text></svg>`);
+});
 
 app.get('/manifest.webmanifest', (req, res) => {
+  if (atlantis.enabled) return res.json({ name: 'Atlantis Chat', short_name: 'Atlantis', start_url: '/', display: 'standalone', background_color: '#09111c', theme_color: '#163857', icons: [{ src: '/atlantis-icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('application/manifest+json').sendFile(manifestPath);
@@ -25726,3 +25944,8 @@ function shutdown(signal) {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+}
+startApplication().catch(error => {
+  console.error('Application startup failed:', String(error.code || error.name || 'CONFIGURATION_ERROR'));
+  process.exitCode = 1;
+});
