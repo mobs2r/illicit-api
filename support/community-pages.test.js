@@ -54,6 +54,115 @@ test('profiles are a separate view and privacy guards remain on records, collect
   assert.match(activity,/requireUser/);assert.match(activity,/publicProfile/);assert.match(activity,/publicActivity/);assert.match(activity,/interval '5 minutes'/);
   assert.ok(html.includes('data-profile-tab'));assert.ok(html.includes('libraryDetailController?.abort()'));
 });
+test('library player cards preserve public identity styling and escape names and links', () => {
+  const start=html.indexOf('    function libraryPlayerCardHtml(');
+  const end=html.indexOf('    async function loadLibraryPlayers(',start);
+  assert.ok(start > 0 && end > start);
+  const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  let styled;
+  const context=vm.createContext({escapeHtml,encodeURIComponent,String,currentUser:null,
+    safePublicProfileIconUrl:value=>String(value).startsWith('https://') ? value : '',
+    B1_COLLECTOR_AVATAR_FALLBACK:'/avatar.svg',
+    styledProfileNameHtml:(name,player)=>{styled=player;return escapeHtml(name);}});
+  vm.runInContext(html.slice(start,end),context);
+  const player={steam_id:'account"<',uid:'12&34',username:'<img onerror=attack()>',avatar:'javascript:attack()',friend:true,profile_name_font:'Georgia'};
+  const card=context.libraryPlayerCardHtml(player);
+  assert.ok(card.includes('href="?id=12%2634"'));
+  assert.ok(card.includes('src="/avatar.svg"'));
+  assert.ok(card.includes('&lt;img onerror=attack()&gt;'));
+  assert.ok(!card.includes('javascript:'));
+  assert.ok(card.includes('library-friend-badge'));
+  assert.equal(styled,player);
+  assert.ok(card.includes('data-library-message="account&quot;&lt;"'));
+  for (const viewer of [{steamId:player.steam_id}, {id:player.steam_id}]) {
+    context.currentUser=viewer;
+    const selfCard=context.libraryPlayerCardHtml(player);
+    assert.ok(selfCard.includes('>You</span>'));
+    assert.ok(!selfCard.includes('data-library-message'));
+  }
+});
+
+test('library activity rejects responses from a previous account or closed game', async () => {
+  const start=html.indexOf('    async function loadLibraryPlayers(');
+  const end=html.indexOf('    async function hydrateLibraryDetail(',start);
+  assert.ok(start > 0 && end > start);
+  const makeNode=()=>({innerHTML:'',textContent:'',hidden:false,disabled:false,setAttribute(){},querySelectorAll(){return [];},querySelector(){return {};}});
+  for(const stale of ['account','game']) {
+    const nodes=Object.fromEntries(['libraryPlayers','libraryPeopleStatus','libraryPlayerCount','libraryPlayersRefresh'].map(id=>[id,makeNode()]));
+    let resolveFetch,active=true;
+    const context=vm.createContext({document:{getElementById:id=>nodes[id]},currentUser:{steamId:'first'},String,Array,API_BASE:'',getSessionAuthHeaders:()=>({}),
+      fetch:()=>new Promise(resolve=>{resolveFetch=resolve;}),libraryPlayerCardHtml:()=>'<article>PRIVATE RESPONSE</article>'});
+    vm.runInContext(html.slice(start,end),context);
+    const request=context.loadLibraryPlayers('tf2',new AbortController(),()=>active);
+    if(stale==='account') context.currentUser={steamId:'second'};else active=false;
+    resolveFetch({ok:true,json:async()=>({players:[{steam_id:'player'}]})});
+    await request;
+    assert.ok(!nodes.libraryPlayers.innerHTML.includes('PRIVATE RESPONSE'));
+  }
+});
+
+test('library activity gives signed-out and failed requests usable recovery controls', async () => {
+  const start=html.indexOf('    async function loadLibraryPlayers(');
+  const end=html.indexOf('    async function hydrateLibraryDetail(',start);
+  const action={};
+  const nodes=Object.fromEntries(['libraryPlayers','libraryPeopleStatus','libraryPlayerCount','libraryPlayersRefresh'].map(id=>[id,{innerHTML:'',textContent:'',setAttribute(){},querySelectorAll(){return [];},querySelector(){return action;}}]));
+  let opened=0;
+  const context=vm.createContext({document:{getElementById:id=>nodes[id]},currentUser:null,String,Array,API_BASE:'',openAccountSettings:()=>opened++,getSessionAuthHeaders:()=>({}),fetch:async()=>{throw new Error('offline');}});
+  vm.runInContext(html.slice(start,end),context);
+  await context.loadLibraryPlayers('tf2',new AbortController(),()=>true);
+  assert.equal(nodes.libraryPlayersRefresh.hidden,true);
+  assert.ok(nodes.libraryPlayers.innerHTML.includes('data-library-signin'));
+  action.onclick(); assert.equal(opened,1);
+  context.currentUser={steamId:'account'};
+  await context.loadLibraryPlayers('tf2',new AbortController(),()=>true);
+  assert.ok(nodes.libraryPlayers.innerHTML.includes('data-library-retry'));
+  assert.equal(nodes.libraryPlayersRefresh.disabled,false);
+});
+
+test('directory highlights respect private activity, hidden collections, and per-game visibility', () => {
+  const start=html.indexOf('    function directoryHighlightsHtml('),end=html.indexOf('    function publicPlayerRowHtml(',start);
+  const context=vm.createContext({escapeHtml:String,formatCompactStat:String,leaderboardItemCount:p=>p.public_inventory===false?null:p.item_count});
+  vm.runInContext(html.slice(start,end),context);
+  const player={typing_runs:10,typing_best_wpm:99,pool_8_wins:8,pool_9_wins:7,item_count:42};
+  const visible=context.directoryHighlightsHtml(player,'coins');
+  assert.match(visible,/99.*WPM best/);assert.match(visible,/15.*pool wins/);assert.match(visible,/42.*items/);
+  assert.equal(context.directoryHighlightsHtml({...player,public_activity:false,public_inventory:false},'coins'),'');
+  const pool=context.directoryHighlightsHtml({...player,typing_runs:0,show_8ball:false,public_inventory:false},'coins');
+  assert.match(pool,/7.*pool wins/);assert.doesNotMatch(pool,/15|42/);
+});
+
+test('directory search persists across sort changes and retains the original rank', () => {
+  const start=html.indexOf('    function renderPlayerList('),end=html.indexOf('    function b1CollectorHasCount(',start);
+  const list={innerHTML:''},summary={},search={value:'night'},rendered=[];
+  const players=[{username:'Monstr',uid:7},{username:'Night',uid:4}];
+  const context=vm.createContext({allPlayersData:players,leaderboardSortMode:'coins',
+    document:{getElementById:id=>({allPlayersList:list,directoryResults:summary,playerSearch:search}[id]),querySelectorAll:()=>[]},
+    sortedLeaderboardPlayers:values=>values,
+    publicPlayerRowHtml:(p,i,options)=>{rendered.push({name:p.username,rank:options.rank});return p.username;},
+    bindDirectoryRows(){}});
+  vm.runInContext(html.slice(start,end),context);context.renderPlayerList(players);
+  assert.equal(list.innerHTML,'Night');assert.equal(rendered.at(-1).rank,2);
+  context.leaderboardSortMode='uid';context.renderPlayerList(players);
+  assert.equal(list.innerHTML,'Night');assert.match(summary.textContent,/1 of 2/);
+  search.value='7';context.renderPlayerList(players);assert.equal(list.innerHTML,'Monstr');
+});
+
+test('friend state ignores a response after account change and exposes accepted, incoming, and outgoing states', async () => {
+  const start=html.indexOf('    async function syncProfileFriendButton('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  for(const state of ['friends','pendingIncoming','pendingOutgoing','changed']) {
+    const button={innerHTML:'Add friend',disabled:false,isConnected:true,dataset:{addFriendPlayer:'target'}},panel={querySelector:()=>button};
+    let complete;
+    const context=vm.createContext({currentUser:{steamId:'viewer'},API_BASE:'',getSessionAuthHeaders:()=>({}),communityActionIcon:()=>'',fetch:()=>new Promise(resolve=>complete=resolve)});
+    vm.runInContext(html.slice(start,end),context);
+    const request=context.syncProfileFriendButton(panel,'target');
+    if(state==='changed')context.currentUser={steamId:'different-viewer'};
+    complete({ok:true,json:async()=>({[state==='changed'?'friends':state]:[{steam_id:'target'}]})});await request;
+    const expected={friends:'Friends',pendingIncoming:'Accept request',pendingOutgoing:'Request sent',changed:'Add friend'};
+    assert.equal(button.innerHTML,expected[state]);
+    if(state!=='changed')assert.equal(button.disabled,state!=='pendingIncoming');
+  }
+});
+
 test('both inventory and shop offer type sorting without replacing existing choices', () => {
   for(const id of ['inventorySort','shopSort']) {const start=html.indexOf(`id="${id}"`);assert.match(html.slice(start,html.indexOf('</select>',start)),/value="type"/);}
   assert.ok(html.includes("if (sortMode === 'type')") || html.includes("sort === 'type'"));
