@@ -9,7 +9,7 @@ function helper(name, context) {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   const end = source.indexOf('\n}', start) + 2;
   assert.ok(start >= 0 && end > start);
-  return vm.runInNewContext(`(${source.slice(start, end)})`, context);
+  return vm.runInNewContext(`(${source.slice(start, end)})`, { atlantis:{enabled:false}, ...context });
 }
 function zapHarness({ replay = false, replayAmount = 1, roll = 30, limited = false, fail = false } = {}) {
   const queries = [];

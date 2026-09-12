@@ -1,3 +1,7 @@
+async function startApplication() {
+require('./support/atlantis-runtime').configure();
+await require('./support/atlantis-runtime').verifyDatabase();
+const atlantis = require('./support/atlantis-policy');
 const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
@@ -72,6 +76,7 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+app.use(atlantis.middleware);
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, maxPayload: 8192 });
 const startedAt = Date.now();
@@ -557,7 +562,7 @@ if (productionConfigProblems.length) {
 const SESSION_TTL_DAYS = Math.max(1, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 1));
 const WEBFISHING_TOKEN_TTL_DAYS_VALUE = Math.max(7, Math.min(365, parseInt(WEBFISHING_TOKEN_TTL_DAYS, 10) || 180));
 const WEBFISHING_STEAM_APP_ID_VALUE = String(WEBFISHING_STEAM_APP_ID || '3146520');
-const SESSION_TOKEN_COOKIE = 'omerta_session_token';
+const SESSION_TOKEN_COOKIE = atlantis.enabled ? 'atlantis_session_token' : 'omerta_session_token';
 const ADULT_SESSION_COOKIE = 'omerta_adult_session';
 const ADULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_LINK_TICKET_TTL_MS = 2 * 60 * 1000;
@@ -631,12 +636,14 @@ const embedFrameAncestors = Array.from(new Set([
   'https://mobs2r.tumblr.com',
   ...configuredEmbedOrigins
 ]));
+if (atlantis.enabled) embedFrameAncestors.splice(0, embedFrameAncestors.length, "'self'", ...configuredEmbedOrigins);
 
 if (configuredEmbedOrigins.length > 0) {
   console.log(`Embed origins ${configuredEmbedOrigins.join(', ')}`);
 }
 
 function isAllowedOrigin(origin) {
+  if (atlantis.enabled) return !origin || origin === API_ORIGIN;
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
@@ -768,6 +775,7 @@ function logEndpointError(req, error, context = 'Request failed') {
 }
 
 app.use(express.json({ limit: '256kb' }));
+app.use(atlantis.bodyPolicy);
 
 function makeApiRateLimiter(options) {
   if (rateLimitMiddlewareFactory) {
@@ -809,7 +817,7 @@ let authSessionRoundTripStatus = { state: 'pending', checkedAt: null };
 let webfishingCatalogStatus = { state: 'pending', checkedAt: null };
 const pool = new Pool({
   connectionString: DATABASE_CONNECTION_URL,
-  ssl: DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
+  ssl: DATABASE_SSL === 'false' ? false : atlantis.enabled ? { rejectUnauthorized: true, ca: fs.readFileSync(path.join(__dirname, 'apps/atlantis/certs/supabase-prod-ca-2021.crt'), 'utf8') } : { rejectUnauthorized: false },
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
   max: 10
@@ -892,6 +900,7 @@ const typingRaceLobbies = new Map();
 
 async function ensureSessionTable() {
   try {
+    if (atlantis.enabled) { await pool.query('SELECT sid FROM "session" LIMIT 0'); return; }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS "session" (
         "sid"    varchar      NOT NULL COLLATE "default",
@@ -1200,6 +1209,11 @@ async function widenAccountIdColumns() {
 }
 
 async function prepareAuthSchema() {
+  if (atlantis.enabled) {
+    await pool.query('SELECT provider, provider_user_id, account_id FROM auth_identities LIMIT 0');
+    accountIdSchemaRepairStatus = { attempted: true, failed: [] };
+    return;
+  }
   await widenAccountIdColumns();
   await pool.query(`
     CREATE SEQUENCE IF NOT EXISTS player_uid_seq;
@@ -2035,6 +2049,15 @@ async function verifyAuthSessionRoundTrip() {
 }
 
 async function ensureArcadeEconomyTables() {
+  if (atlantis.enabled) {
+    try {
+      await verifyPostgresParameterReuseQueries();
+      await verifyAuthSessionRoundTrip();
+      arcadeEconomySchemaStatus = { state:'ready', checkedAt:new Date().toISOString() };
+      webfishingCatalogStatus = { state:'disabled', checkedAt:new Date().toISOString() };
+    } catch (error) { arcadeEconomySchemaStatus = { state:'failed', checkedAt:new Date().toISOString(), code:error.code }; }
+    return;
+  }
   arcadeEconomySchemaStatus = { state: 'preparing', checkedAt: null };
   try {
     await pool.query(`
@@ -3432,6 +3455,7 @@ function resumeDatabaseBootstrap(reason = 'recovery') {
 }
 
 app.use(session({
+  name: atlantis.enabled ? 'atlantis.sid' : 'connect.sid',
   store: new pgSession({
     pool,
     tableName: 'session',
@@ -5451,6 +5475,7 @@ const ARCADE_CATALOG = [
   { id: 'valentinesScratcher', type: 'scratcher', price: 45, rarity: 'Rare', eventShopOnly: 'valentines' },
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
+if (atlantis.enabled) ARCADE_CATALOG.splice(0, ARCADE_CATALOG.length, ...ARCADE_CATALOG.filter(item => atlantis.itemIds.has(item.id)));
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
 const WEBFISHING_NATIVE_CATALOG = require('./support/integrations/webfishing_lure/catalog.json');
 const WEBFISHING_ITEMS_ENABLED = true;
@@ -6042,6 +6067,7 @@ async function accountHasAdultAccess(accountId, db = pool) {
 }
 
 async function requestHasAdultAccess(req, accountId, db = pool, tokenOverride = null) {
+  if (atlantis.enabled) return false;
   const token = tokenOverride || getBearerToken(req);
   if (!adultSessionProofIsValid(adultSessionProofFromRequest(req), accountId, token)) return false;
   return accountHasAdultAccess(accountId, db);
@@ -7050,6 +7076,7 @@ async function requireUser(req, res, next) {
 }
 
 async function requireAdultAccess(req, res, next) {
+  if (atlantis.enabled) return res.status(404).json({ error: 'Unavailable on Atlantis.' });
   if (!req.steamId) return res.status(401).json({ error: 'Sign in before using adult integrations' });
   if (!await requestHasAdultAccess(req, req.steamId, pool, req.token)) {
     return res.status(403).json({ error: 'Fresh 18+ session verification is required for this integration' });
@@ -7872,6 +7899,7 @@ function webfishingVirtualItem(itemId) {
 }
 
 function getArcadeItem(itemId) {
+  if (atlantis.enabled && !atlantis.itemIds.has(itemId)) return null;
   const cleanId = cleanItemId(itemId);
   return ARCADE_CATALOG_BY_ID.get(cleanId) || webfishingVirtualItem(cleanId);
 }
@@ -8574,6 +8602,7 @@ function sanitizeChaoticIntegrations(value) {
 }
 
 async function applyInactivityTaxWithoutBlockingAuth(db, steamId, req, context = 'sign-in') {
+  if (atlantis.enabled) return null;
   try {
     return await withSavepoint(
       db,
@@ -9709,6 +9738,7 @@ async function moderateChatBody(accountId, body, options = {}, client = pool) {
 
 async function isChatModerator(accountId, capability = 'can_moderate', client = pool) {
   if (!accountId) return false;
+  if (atlantis.enabled && String(process.env.ATLANTIS_CHAT_MODERATORS || '').split(',').map(id=>id.trim()).includes(accountId)) return true;
   const column = capability === 'can_ban' ? 'can_ban' : 'can_moderate';
   const result = await client.query(
     `SELECT ${column} AS allowed
@@ -9967,6 +9997,7 @@ function chatEmotesUsedByBody(body, ownedEmotes = []) {
 }
 
 async function resolveChatEmotesForBody(accountId, body, client = pool) {
+  if (atlantis.enabled) return [];
   const usedNames = chatEmoteNamesFromBody(body);
   if (!usedNames.length) return [];
   let available = await loadAvailableChatEmotes(accountId, client);
@@ -10007,6 +10038,7 @@ async function rememberChatDmMessage(senderAccountId, recipientAccountId, client
 }
 
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
+  atlantis.assertText(body, options);
   const thread = chatThreadFromInput(options, accountId);
   await ensureChatCanPost(accountId, client);
   await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true);
@@ -10042,6 +10074,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
 }
 
 async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
+  atlantis.assertText(body, options);
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
@@ -10102,6 +10135,11 @@ async function deleteChatMessage(accountId, messageId, client = pool, options = 
 
 async function resolveChatReactionEmote(accountId, value, client = pool) {
   const name = normalizeEmoteName(value);
+  if (atlantis.enabled) {
+    const reaction = atlantis.reactionEntries.find(entry => entry.name === name);
+    if (!reaction) throw Object.assign(new Error('Choose a standard Atlantis reaction.'), { statusCode: 400 });
+    return { ...reaction, iconUrl: API_ORIGIN + reaction.iconUrl };
+  }
   if (!name) {
     const err = new Error('Choose an emote');
     err.statusCode = 400;
@@ -17759,7 +17797,7 @@ async function awardWelcomeZap(steamId, receipt) {
       return { new_balance: Number(player.rows[0].balance), amount, bonus: amount === 5, replayed: true };
     }
     // Only the server rolls. A committed receipt keeps its original award on retry.
-    const amount = crypto.randomInt(0, 100) < 15 ? 5 : 1;
+    const amount = !atlantis.enabled && crypto.randomInt(0, 100) < 15 ? 5 : 1;
     const click = await client.query(`INSERT INTO clicker_stats (steam_id, clicks, total_earned, last_claim_at)
       VALUES ($1, 1, $2, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
       clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + EXCLUDED.total_earned,
@@ -18832,6 +18870,7 @@ app.post('/api/game/pool-result', requireUser, async (req, res) => {
 });
 
 function arcadeShopPayload() {
+  if (atlantis.enabled) return { week: currentWeekNumber(), scratchers: [], ...currentArcadeShopItems() };
   return { week: currentWeekNumber(), scratchers: scratcherGuide(), ...currentArcadeShopItems() };
 }
 
@@ -19706,6 +19745,7 @@ require('./support/art-contributions').registerArtRoutes(app, {
 });
 
 app.get('/api/guide', (req, res) => {
+  if (atlantis.enabled) return res.json({ source:'Atlantis', topics:require('./support/atlantis-interface').topics });
   try {
     res.set('Cache-Control', 'public, max-age=300');
     res.json({ source: 'README.md', topics: require('./support/guide-content').readGuideTopics() });
@@ -22546,6 +22586,7 @@ function nextPachinkoBalanceSeq() {
 }
 setInterval(() => {
   const now = Date.now();
+  if (atlantis.enabled) return;
   pachinkoTickAccumulator += Math.min(100, now - pachinkoLastTickAt);
   pachinkoLastTickAt = now;
   const awards = [];
@@ -22566,6 +22607,7 @@ setInterval(() => {
 
 setInterval(async () => {
   const now = Date.now();
+  if (atlantis.enabled) return;
   if (now < rouletteState.nextSpinAt || rouletteState.phase !== 'betting') return;
   rouletteState.phase = 'spinning';
   const number = Math.floor(Math.random() * 37);
@@ -22647,6 +22689,7 @@ function broadcastChatDelete(deletedMessage) {
 }
 
 async function websocketHasAdultAccess(ws) {
+  if (atlantis.enabled) return false;
   if (!adultSessionProofIsValid(ws.adultSessionProof, ws.steamId, ws.sessionToken)) return false;
   return accountHasAdultAccess(ws.steamId, pool);
 }
@@ -22765,6 +22808,10 @@ wss.on('connection', (ws, req) => {
         return;
       }
       const data = JSON.parse(rawMessage);
+      if (atlantis.enabled && !atlantis.socketAllowed(data || {})) {
+        ws.send(JSON.stringify({ type: 'chat_error', error: 'This action is unavailable on Atlantis.' }));
+        return;
+      }
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') {
         ws.send(JSON.stringify({ type: 'message_error', error: 'Invalid message.' }));
         return;
@@ -25503,6 +25550,7 @@ app.get('/ready', (req, res) => {
 function sendWidgetHtml(res) {
   if (fs.existsSync(mainHtmlPath)) {
     res.setHeader('Cache-Control', 'no-cache');
+    if (atlantis.enabled) return res.type('html').send(require('./support/atlantis-interface').render(fs.readFileSync(mainHtmlPath, 'utf8')));
     return res.sendFile(mainHtmlPath);
   }
   return sendFrontendMissingPage(res);
@@ -25722,9 +25770,11 @@ app.get('/support/embed-layers', (req, res) => {
 app.get('/arcade-lab/:game', (req,res) => {
   if(!['feed','chess','place'].includes(req.params.game))return res.sendStatus(404);
   setNoStore(res);
+  if (atlantis.enabled) return res.type('html').send(fs.readFileSync(path.join(__dirname,'support','arcade-lab','index.html'),'utf8').replace('Omerta Arcade','Atlantis Arcade'));
   res.sendFile(path.join(__dirname,'support','arcade-lab','index.html'));
 });
 app.get('/arcade-assets/:file', (req,res) => {
+  if (atlantis.enabled && req.params.file === 'style.css') return res.type('css').send(require('./support/atlantis-interface').tintCss(fs.readFileSync(path.join(__dirname,'support','arcade-lab','style.css'),'utf8')));
   if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
   const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
   if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.join(__dirname,'node_modules','chess.js','dist','esm','chess.js'));
@@ -25737,8 +25787,15 @@ app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
 });
+app.get('/atlantis-icon.svg', (req, res) => res.type('svg').send(require('./support/atlantis-interface').icon));
+app.get('/atlantis-reactions/:name.svg', (req,res) => {
+  const symbol=atlantis.reactions[req.params.name];
+  if (!symbol) return res.sendStatus(404);
+  return res.type('svg').send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="26">${symbol}</text></svg>`);
+});
 
 app.get('/manifest.webmanifest', (req, res) => {
+  if (atlantis.enabled) return res.json({ name: 'Atlantis Chat', short_name: 'Atlantis', start_url: '/', display: 'standalone', background_color: '#09111c', theme_color: '#163857', icons: [{ src: '/atlantis-icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('application/manifest+json').sendFile(manifestPath);
@@ -25887,3 +25944,8 @@ function shutdown(signal) {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+}
+startApplication().catch(error => {
+  console.error('Application startup failed:', String(error.code || error.name || 'CONFIGURATION_ERROR'));
+  process.exitCode = 1;
+});

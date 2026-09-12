@@ -5,9 +5,10 @@
   "description": "Single-page Omerta widget and CrabCoin API server.",
   "main": "server.js",
   "scripts": {
-    "start": "node apps/atlantis/server.js",
+    "start": "node support/atlantis-start.js",
     "start:omerta": "node server.js",
-    "test:atlantis": "node --test apps/atlantis/test/*.test.js support/atlantis-catalog.test.js",
+    "test:atlantis": "node --test support/atlantis-policy.test.js && node support/atlantis-http-check.cjs",
+    "test:atlantis:prototype": "node --test apps/atlantis/test/*.test.js support/atlantis-catalog.test.js",
     "dev": "node --watch server.js",
     "doctor": "node support/doctor.js",
     "doctor:strict": "node support/doctor.js --strict",

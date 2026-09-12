@@ -1,0 +1,230 @@
+"use strict";
+const fs = require("node:fs"),
+  path = require("node:path"),
+  http = require("node:http");
+const assert = require("node:assert/strict");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { render, icon } = require("./atlantis-interface");
+const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const html = render(source);
+let signedIn = false;
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/") {
+    res.setHeader("Content-Type", "text/html");
+    return res.end(html);
+  }
+  if (url.pathname === "/atlantis-icon.svg") {
+    res.setHeader("Content-Type", "image/svg+xml");
+    return res.end(icon);
+  }
+  if (url.pathname === "/interface-languages.js") {
+    res.setHeader("Content-Type", "application/javascript");
+    return res.end(
+      fs.readFileSync(path.join(__dirname, "interface-languages.js")),
+    );
+  }
+  res.setHeader("Content-Type", "application/json");
+  if (url.pathname === "/api/me") {
+    if (!signedIn) {
+      res.statusCode = 401;
+      return res.end("{}");
+    }
+    return res.end(
+      JSON.stringify({
+        steamId: "fixture",
+        username: "Test Navigator",
+        balance: 120,
+        uid: 42,
+        b1Count: 12,
+        b1BonusPercent: 1.2,
+        sarLevel: 25,
+        sarBonusPercent: 2.5,
+        arcadeBonusPercent: 3.7,
+        identities: [{ provider: "steam", providerUserId: "fixture" }],
+      }),
+    );
+  }
+  if (url.pathname === "/api/settings")
+    return res.end(
+      JSON.stringify({
+        settings: {
+          profileNameColor: "#65b5ff",
+          profileNameFont: "Times New Roman",
+        },
+      }),
+    );
+  if (url.pathname === "/api/rewards")
+    return res.end(
+      JSON.stringify({
+        period: "2026-09-11",
+        reset_at: new Date(Date.now() + 100000).toISOString(),
+        quests: [
+          {
+            id: "v1.checkin",
+            name: "Daily check-in",
+            description: "Claim daily coins.",
+            kind: "daily",
+            period: "2026-09-11",
+            target: 1,
+            progress: 1,
+            completed: true,
+            claimed: false,
+            reward_coins: 20,
+            action: "rewards",
+            icon: "★",
+          },
+        ],
+        achievements: [],
+      }),
+    );
+  if (url.pathname === "/api/auth/config")
+    return res.end(
+      JSON.stringify({
+        providers: {
+          steam: { enabled: true },
+          google: { enabled: false },
+          discord: { enabled: false },
+          twitch: { enabled: false },
+        },
+      }),
+    );
+  if (url.pathname === "/api/chat/history")
+    return res.end(JSON.stringify({ messages: [] }));
+  return res.end(
+    JSON.stringify({
+      providers: [],
+      items: [],
+      emotes: [],
+      players: [],
+      quests: [],
+      achievements: [],
+      sessions: [],
+      identities: [],
+      messages: [],
+      reset_at: new Date(Date.now() + 100000).toISOString(),
+    }),
+  );
+});
+(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const browser = await chromium.launch({ headless: true, channel: "msedge" });
+  try {
+    const page = await browser.newPage({
+        viewport: { width: 1440, height: 1000 },
+      }),
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("https://**/*", (r) =>
+      r.request().resourceType() === "image" ? r.continue() : r.abort(),
+    );
+    await page.goto("http://127.0.0.1:" + server.address().port + "/?nav");
+    await page.waitForTimeout(1600);
+    assert.equal(
+      await page.locator("#navigationGreeting h1").textContent(),
+      "Welcome to Atlantis Chat!",
+    );
+    assert.equal(
+      await page.locator("#navigationView .welcome-mark-name").textContent(),
+      "ATLANTIS",
+    );
+    assert.equal(
+      await page
+        .locator(".omerta-home-games > :not([data-scroller-copy])")
+        .count(),
+      5,
+    );
+    assert.equal(await page.locator("#adultToggle").isVisible(), false);
+    await page.locator("#chatToggleBtn").click();
+    assert.equal(await page.locator("#communityChatPanel").isVisible(), true);
+    await page.locator("#chatToggleBtn").click();
+    await page.locator("#tabGames").click();
+    assert.equal(
+      await page.locator('[data-mini-tab="pachinkoPanel"]').isVisible(),
+      false,
+    );
+    assert.equal(
+      await page.locator('[data-mini-tab="chessPanel"]').isVisible(),
+      true,
+    );
+    await page.goto(
+      "http://127.0.0.1:" + server.address().port + "/?arcade=crash",
+    );
+    await page.waitForTimeout(900);
+    assert.equal(
+      await page.locator("#dailyPanel").getAttribute("aria-hidden"),
+      "false",
+    );
+    await page.locator("#tabNavigation").click();
+    await page.locator("#themeToggle").click();
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({
+        path: path.join(process.env.QA_SCREENSHOTS, "atlantis-light.png"),
+      });
+    await page.locator("#themeToggle").click();
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({
+        path: path.join(process.env.QA_SCREENSHOTS, "atlantis-dark.png"),
+      });
+    await page.locator("#settingsToggle").click();
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({
+        path: path.join(process.env.QA_SCREENSHOTS, "atlantis-settings.png"),
+      });
+    assert.equal(await page.locator("#adultModeSettingBtn").isVisible(), false);
+    assert.equal(
+      await page
+        .locator("#soundcloudLoginModalBtn,#tumblrLoginModalBtn")
+        .count(),
+      0,
+    );
+    await page.locator("#closeSettings").click();
+    signedIn = true;
+    await page.evaluate(() =>
+      localStorage.setItem("crabcoin_token", "local-fixture-not-real"),
+    );
+    await page.reload();
+    await page.waitForTimeout(1500);
+    assert.equal(
+      await page.locator(".navigation-profile-link").getAttribute("href"),
+      "/?id=42",
+    );
+    assert.match(
+      await page.locator(".navigation-profile-link").textContent(),
+      /Test Navigator/,
+    );
+    assert.equal(await page.locator(".navigation-avatar-edit img").count(), 1);
+    await page.locator(".navigation-avatar-edit").click();
+    assert.equal(await page.locator("#avatarSource").isVisible(), true);
+    await page.locator("#closeSettings").click();
+    await page.locator("#tabGames").click();
+    await page.locator('[data-mini-tab="dailyPanel"]').click();
+    assert.match(
+      await page.locator("#dailyPanel").textContent(),
+      /Daily check-in/,
+    );
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({
+        path: path.join(process.env.QA_SCREENSHOTS, "atlantis-rewards.png"),
+      });
+    await page.locator("#tabNavigation").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("#chatToggleBtn").isVisible(), true);
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({
+        path: path.join(process.env.QA_SCREENSHOTS, "atlantis-mobile.png"),
+      });
+    assert.deepEqual(errors, []);
+    console.log(
+      "Atlantis shared interface: branding, five free arcades, direct-route policy, light/dark, settings passed",
+    );
+  } finally {
+    await browser.close();
+    server.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  server.close();
+  process.exitCode = 1;
+});

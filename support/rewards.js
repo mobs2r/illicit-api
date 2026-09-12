@@ -41,17 +41,17 @@ function dailyCatalog(account, date) {
   const seed = `omerta-rewards-v1:${account}:${date}`;
   // Always offer check-in + community + skill play; two wildcards rotate across
   // the remaining modes. There is no completion bonus requiring a wager.
-  const pick = rows => [...rows].sort((a,b)=>hash(seed+a[0])-hash(seed+b[0])||a[0].localeCompare(b[0]));
+  const pick = rows => [...rows].filter(row => process.env.PRODUCT_PROFILE !== 'atlantis' || !['pool','pachinko','roulette','crash'].includes(row[0])).sort((a,b)=>hash(seed+a[0])-hash(seed+b[0])||a[0].localeCompare(b[0]));
   const chosen = [pick(dailyPool.filter(row=>['type','clean'].includes(row[0])))[0],pick(dailyPool.filter(row=>['chat','react'].includes(row[0])))[0]];
   chosen.push(...pick(dailyPool.filter(row=>!chosen.includes(row))).slice(0,3));
-  return [{id:'v1.checkin',name:'Daily check-in',description:'Drop by and claim your daily coins.',metric:'checkin_ready',target:1,reward_coins:20,icon:'★',action:'rewards',difficulty:'Easy'}, ...chosen.map(row=>{
+  return [{id:'v1.checkin',name:'Daily check-in',description:'Drop by and claim your daily coins.',metric:'checkin_ready',target:1,reward_coins:process.env.PRODUCT_PROFILE==='atlantis'?100:20,icon:'★',action:'rewards',difficulty:'Easy'}, ...chosen.map(row=>{
     const [id,name,description,metric,targets,rewards,icon,action]=row,variant=hash(seed+id+':target')%targets.length;
     const target=targets[variant];
     const detail = target>1 ? ({type:`Complete ${target} verified typing runs.`,pool:`Finish ${target} tracked Pool matches. Untracked practice does not count.`,zap:`Collect ${target} coins from the welcome zap.`})[id] || description : description;
     return {id:`v1.${id}`,name,description:detail,metric,target,reward_coins:rewards[variant],icon,action,difficulty:target>1?'Medium':'Easy'};
   })];
 }
-const achievements = achievementPool.map(([id,name,description,metric,target,reward_coins,icon,action])=>({id:`v1.${id}`,name,description,metric,target,reward_coins,icon,action}));
+const achievements = achievementPool.filter(row => process.env.PRODUCT_PROFILE !== 'atlantis' || !['pool','pachinko','roulette','crash'].includes(row[7])).map(([id,name,description,metric,target,reward_coins,icon,action])=>({id:`v1.${id}`,name,description,metric,target,reward_coins,icon,action}));
 
 // Existing, account-scoped records only. No generic browser-supplied progress API.
 const activitySql = `WITH events AS (
@@ -79,7 +79,22 @@ async function readState(client, account, slot, date) {
     const progress=Math.min(item.target,Math.max(0,stats[item.metric]||0)),isClaimed=claimed.has(`${kind}:${period}:${item.id}`);
     return {...item,kind,period,progress:isClaimed?item.target:progress,completed:isClaimed||progress>=item.target,claimed:isClaimed};
   });
-  return {reset_at:slot.nextStart.toISOString(),period:date,quests:decorate(dailyCatalog(account,date),'daily',date,daily),achievements:decorate(achievements,'achievement','lifetime',lifetime)};
+  const quests=decorate(dailyCatalog(account,date),'daily',date,daily);
+  let streak;
+  if (process.env.PRODUCT_PROFILE === 'atlantis') {
+    const history=await client.query("SELECT period FROM reward_claims WHERE steam_id=$1 AND kind='daily' AND reward_id='v1.checkin' ORDER BY period DESC LIMIT 32",[account]);
+    const days=new Set(history.rows.map(row=>row.period));
+    streak=1;
+    for(let offset=1;offset<=30;offset++) {
+      const previous=new Date(Date.parse(date+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10);
+      if(!days.has(previous)) break;
+      streak++;
+    }
+    quests[0].reward_coins=100+Math.min(30,streak-1);
+    quests[0].description=`Claim daily coins · ${streak}${streak===31?'+':''}-day streak · +${Math.min(30,streak-1)}% daily bonus.`;
+    for(const quest of quests) quest.description=quest.description.replace(/welcome zap/g,'trident');
+  }
+  return {reset_at:slot.nextStart.toISOString(),period:date,quests,achievements:decorate(achievements,'achievement','lifetime',lifetime),...(streak?{streak}:{})};
 }
 
 function rewardError(message,status=400){return Object.assign(new Error(message),{status});}

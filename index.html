@@ -23030,7 +23030,8 @@
     // ============================================================================
     // STEAM LOGIN FUNCTIONALITY (updated for avatar)
     // ============================================================================
-    const CANONICAL_API_BASE = 'https://illicit.up.railway.app';
+    const IS_ATLANTIS = window.ATLANTIS_PROFILE?.product === 'atlantis';
+    const CANONICAL_API_BASE = IS_ATLANTIS ? window.location.origin : 'https://illicit.up.railway.app';
     const API_BASE = /^https?:$/.test(window.location.protocol) && !/\.mmm\.page$/i.test(window.location.hostname)
       ? window.location.origin
       : CANONICAL_API_BASE;
@@ -23721,6 +23722,13 @@
       }
     ];
 
+    if (IS_ATLANTIS) {
+      ASSISTANT_TOPICS.splice(0, ASSISTANT_TOPICS.length, ...ASSISTANT_TOPICS.filter(topic => !['art','music','downloads'].includes(topic.id)));
+      for (const topic of ASSISTANT_TOPICS) {
+        const replacement = window.ATLANTIS_PROFILE.topics.find(entry => entry.id === topic.id);
+        if (replacement) { topic.text = replacement.text; topic.title = replacement.title; }
+      }
+    }
     const ASSISTANT_CONVERSATION_LIMIT = 18;
     const ASSISTANT_STOP_WORDS = new Set(['a', 'an', 'and', 'are', 'can', 'do', 'for', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'the', 'to', 'what', 'where', 'with']);
     let assistantMood = 'still';
@@ -24578,6 +24586,7 @@
     }
 
     function authProviderEnabled(provider) {
+      if (IS_ATLANTIS && !['steam','google','discord','twitch','local'].includes(provider)) return false;
       if (AUTH_PROVIDER_META[provider]?.adult) return canViewAdultContent() && adultAuthConfig?.providers?.[provider]?.enabled === true;
       return authConfig?.providers?.[provider]?.enabled === true;
     }
@@ -24592,6 +24601,7 @@
     }
 
     function authProviderButton(provider, attributes, label, options = {}) {
+      if (IS_ATLANTIS && !['steam','google','discord','twitch','local'].includes(provider)) return '';
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
@@ -24773,6 +24783,7 @@
     }
 
     function canViewAdultContent() {
+      if (IS_ATLANTIS) return false;
       const hasServerProof = hasCurrentAdultServerProof();
       return !!userSettings.adultMode && hasServerProof;
     }
@@ -25670,7 +25681,7 @@
     }
 
     function syncArcadeDebtLock() {
-      const locked = hasNegativeArcadeBalance();
+      const locked = !IS_ATLANTIS && hasNegativeArcadeBalance();
       const games = document.getElementById('gamesView');
       const notice = document.getElementById('arcadeDebtNotice');
       games?.classList.toggle('has-debt-lock', locked);
@@ -25920,6 +25931,7 @@
     ];
 
     const ALL_ITEMS = [...BALL_CATALOG, ...SPINNER_RARES, ...STACKABLE_UTILITY_ITEMS, ...CRAB_QUEST_ITEMS, ...CSGO_LEGACY_ITEMS, ...ARCADE_CONCEPT_ITEMS, ...CSGO_GC_CONCEPT_ITEMS, ...CSGO_MASK_ITEMS];
+    if (IS_ATLANTIS) ALL_ITEMS.splice(0, ALL_ITEMS.length, ...ALL_ITEMS.filter(item => window.ATLANTIS_PROFILE.items.includes(item.id)));
     const DEFAULT_LOADOUT = {
       ball: 'clash', ballInstanceId: null,
       trail: 'none', trailInstanceId: null,
@@ -28207,6 +28219,7 @@
     }
 
     async function renderEconomyDesk(options = {}) {
+      if (IS_ATLANTIS) return;
       const summary = document.getElementById('economySummary');
       if (!summary) return;
       bindEconomyDeskControls();
@@ -31717,6 +31730,7 @@
     }
 
     function openSpinModal() {
+      if (IS_ATLANTIS) { switchTab('games'); activateArcadePanel('dailyPanel'); return; }
       if (!requireSignedIn('daily spins')) return;
       document.getElementById('spinModal')?.classList.add('active');
       if (typeof checkSpinStatus === 'function') checkSpinStatus();
@@ -34473,6 +34487,7 @@
     }
 
     async function loadOwnMusicPresence() {
+      if (IS_ATLANTIS) return;
       if (!currentUser || !getSessionToken()) {
         renderMusicDock(null);
         return;
@@ -35614,6 +35629,7 @@
     }
 
     async function loadCommunityChatEmotes() {
+      if (IS_ATLANTIS) { communityChatEmotes = window.ATLANTIS_PROFILE.reactions; return; }
       if (!currentUser || !getSessionToken()) return renderCommunityChatEmotes();
       const accountId = String(currentChatAccountId());
       const sessionToken = getSessionToken();
@@ -39939,6 +39955,16 @@
     }
 
     async function startPoolBotMatch() {
+      if (IS_ATLANTIS) {
+        poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
+        poolMatchSessionId = null;
+        poolMatchStake = poolMatchReward = 0;
+        poolBotEnabled = true;
+        poolTurn = 'player';
+        setPoolMatchFeltMode('bot', choosePoolOpponentFeltId(`bot-${poolBotDifficulty}`));
+        animatePoolRack(`${poolBotConfig(poolBotDifficulty).label} bot · Free practice.`);
+        return;
+      }
       if (!requireSignedIn('Pool')) return;
       if (!allowArcadeWager()) return;
       poolBotDifficulty = document.getElementById('poolBotDifficulty')?.value || 'normal';
@@ -41958,6 +41984,7 @@
     }
 
     function activateArcadePanel(targetPanelId, options = {}) {
+      if (IS_ATLANTIS && !['dailyPanel','typingPanel','poolPanel','libraryPanel','chessPanel','feedPanel','placePanel'].includes(targetPanelId)) targetPanelId = 'dailyPanel';
       return safeArcadeStep('tab switch', () => {
         if (!document.getElementById(targetPanelId)) targetPanelId = 'dailyPanel';
         if (blockArcadeNavigation(targetPanelId)) return false;
@@ -42410,6 +42437,7 @@
     }
 
     async function loadIntegrationDownloads(force = false) {
+      if (IS_ATLANTIS) return;
       loadRepositoryLanguages(force);
       const root = document.getElementById('integrationDownloadGrid');
       if (!root || (integrationDownloadsLoaded && !force)) return;
@@ -42470,6 +42498,7 @@
     }
 
     function switchTab(tabName, options = {}) {
+      if (IS_ATLANTIS && ['music','furry','downloads','donations'].includes(tabName)) tabName = 'navigation';
       if (tabName !== 'games' && blockArcadeNavigation()) return;
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
       setB1CollectorsMode(hiddenB1Leaderboard);
@@ -42850,6 +42879,7 @@
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
       'project_zomboid'
     ];
+    if (IS_ATLANTIS) gameLibraryIds.splice(0, gameLibraryIds.length, ...gameLibraryIds.filter(id => ['webfishing_lure','super_animal_royale'].includes(id)));
 
     function renderGameLibraryTiles() {
       const root = document.getElementById('gameLibraryTiles');
@@ -44254,6 +44284,7 @@
     }
 
     window.showGameDetail = function(gameId) {
+      if (IS_ATLANTIS && !gameLibraryIds.includes(gameId)) return;
       if (blockArcadeNavigation()) return;
       playSound('click');
       const game = gameDB[gameId];
@@ -45052,7 +45083,7 @@
       label.setAttribute('role', 'img'); label.setAttribute('aria-label', 'OMERTA');
       label.replaceChildren();
       for (const [index, letter] of [...'OMERTA'].entries()) {
-        const node = document.createElement('span'), angle = (index - 2.5) * 9;
+        const node = document.createElement('span'), angle = (index - (IS_ATLANTIS ? 3.5 : 2.5)) * 9;
         node.textContent = letter; node.setAttribute('aria-hidden', 'true');
         node.style.setProperty('--letter-angle', `${angle}deg`);
         // The counterclockwise top-border arc leads at -135deg: -45deg from noon.
@@ -45389,6 +45420,7 @@
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
         const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel'],['Chess','chess','chessPanel'],['Feed','feed','feedPanel'],['Place','place','placePanel']];
+        if (IS_ATLANTIS) games.splice(0, games.length, ...games.filter(([,route]) => !['pachinko','roulette','crash'].includes(route)));
         rail.innerHTML = games.map(([name,route,panel]) => '<a class="omerta-home-card" href="/?arcade=' + route + '" data-home-panel="' + panel + '"><span class="omerta-home-visual" data-home-preview="' + route + '" aria-hidden="true"></span><span class="omerta-home-card-copy"><strong>' + name + '</strong></span></a>').join('');
         rail.dataset.ready = 'true';
         mountHomeScroller(rail, 'Arcade');
@@ -45729,6 +45761,7 @@
     }
 
     function commandMatchesQuery(item, query) {
+      if (IS_ATLANTIS && /pachinko|roulette|crash|scratcher|spin|wager|gambl|chaster|adult|18\+|art gallery|music|radio|download|donat|salvage|trade.up|workshop|bond|lottery/i.test(`${item.id} ${item.label} ${item.description}`)) return false;
       if (!query) return true;
       const translatedLabel = window.OmertaI18n?.t(item.label) || item.label;
       const haystack = `${item.label} ${translatedLabel} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();

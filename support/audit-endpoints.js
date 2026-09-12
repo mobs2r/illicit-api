@@ -1604,7 +1604,7 @@ for (const marker of [
 }
 if (index.includes('id="downloadsDirectoryLink"')) fail('Integration Downloads must live in the header, not the Navigation directory');
 for (const marker of [
-  "const CANONICAL_API_BASE = 'https://illicit.up.railway.app'",
+  "const CANONICAL_API_BASE = IS_ATLANTIS ? window.location.origin : 'https://illicit.up.railway.app'",
   '? window.location.origin',
   "!/\\.mmm\\.page$/i.test(window.location.hostname)"
 ]) {

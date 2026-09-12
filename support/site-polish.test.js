@@ -207,6 +207,7 @@ function helper(name, context = {}) {
   const start = Math.max(html.indexOf('    function ' + name + '('), html.indexOf('    async function ' + name + '('));
   assert.ok(start >= 0);
   const end = html.indexOf('\n    function ', start + 1);
+  if (!Object.hasOwn(context, 'IS_ATLANTIS')) context.IS_ATLANTIS = false;
   return vm.runInNewContext(html.slice(start, end) + ';' + name, context);
 }
 test('configured identity tags never consolidate even when the utility is stackable', () => {
