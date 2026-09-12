@@ -5663,6 +5663,20 @@ const TYPING_WORD_BANK = Object.freeze([
 
 const TYPING_NUMBER_WORDS = Object.freeze(['7', '12', '18', '24', '42', '64', '128', '404', '730', '2026']);
 const TYPING_QUOTE_PASSAGES = Object.freeze([
+{"id":"omerta-031","size":"short","title":"Harbor Lights","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"Rain softened the harbor lights while the last ferry made its way home."},
+{"id":"omerta-032","size":"short","title":"The Spare Key","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"The spare key was under a blue flowerpot, exactly where nobody thought to look."},
+{"id":"omerta-033","size":"short","title":"Paper Planes","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"A paper plane crossed the room and landed neatly beside the unfinished map."},
+{"id":"omerta-034","size":"short","title":"First Snow","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"Fresh snow turned the noisy avenue into a quiet path between warm windows."},
+{"id":"omerta-035","size":"short","title":"Small Orbit","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"Somewhere above the clouds, a small satellite completed another patient orbit."},
+{"id":"omerta-036","size":"medium","title":"Night Market","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"By midnight, the market had traded its busy voices for the sound of rain. One stall remained open, selling warm bread to anyone still finding their way home."},
+{"id":"omerta-037","size":"medium","title":"The Workshop","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"The workshop smelled of cedar and machine oil. On the bench sat a tiny wooden boat, waiting for its final coat of paint and a name worthy of the journey."},
+{"id":"omerta-038","size":"medium","title":"The Library Cat","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"The library cat had strong opinions about the best chair. Visitors were welcome to borrow any book, but the sunny window seat was apparently not part of the lending collection."},
+{"id":"omerta-039","size":"medium","title":"The Signal","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"Three short flashes came from the distant hill. Mara checked the old notebook, turned the dial two notches, and sent a reply that had waited twenty years to be heard."},
+{"id":"omerta-040","size":"medium","title":"Sunday Kitchen","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"There was no recipe for Sunday breakfast, just flour on the counter and a radio playing softly. The first pancake was always a disaster; the next four usually made up for it."},
+{"id":"omerta-041","size":"long","title":"Beyond the Bridge","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"Beyond the bridge, the road narrowed into a trail lined with wild mint. We followed it until the town disappeared behind the trees. At the river bend, someone had left a small red canoe and a handwritten note: take your time, and bring it back before sunset. For once, there was nowhere else we needed to be."},
+{"id":"omerta-042","size":"long","title":"The Observatory","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"The observatory opened only after the streetlights came on. Its keeper would climb the spiral stairs, unlock the heavy dome, and point the telescope toward a patch of sky that looked empty to everyone else. Each visitor left with the same surprising discovery: darkness was not the absence of things, but the space between more things than anyone could count."},
+{"id":"omerta-043","size":"long","title":"A Better Route","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"The old station clock was seven minutes slow, which suited the stationmaster perfectly. It gave late passengers a little hope and early passengers a reason to talk. When a technician finally repaired it, the whole village arrived at the wrong time. By the following morning, a note beside the clock explained that punctuality was still under review."},
+{"id":"omerta-044","size":"long","title":"The Arcade After Hours","author":"Omerta Arcade","source":"Arcade stories","year":2026,"text":"After the arcade closed, the machines settled into a quiet conversation of fans and relays. A forgotten coin rested beneath the pool table, and the high score screen glowed above an empty chair. Tomorrow someone would find that coin, choose a game, and begin a story that nobody in the room could predict."},
   { id: 'omerta-001', size: 'short', title: 'Steady Start', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'A clean run begins with a steady rhythm, not a frantic first word.' },
   { id: 'omerta-002', size: 'short', title: 'Accuracy First', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'Accuracy builds speed because every correction costs more than one careful key.' },
   { id: 'omerta-003', size: 'short', title: 'Honest Clock', author: 'Omerta Arcade', source: 'Arcade field notes', year: 2026, text: 'The arcade clock is honest: breathe, look ahead, and keep moving.' },
@@ -21323,6 +21337,39 @@ app.get('/api/place/world',async(req,res)=>{
   if(values.some(v=>!Number.isInteger(v)||v<0||v>=3072000)||x1<x0||y1<y0||x1-x0>8192||y1-y0>8192)return res.status(400).json({error:'Zoom in to read a bounded map region.'});
   try{const result=await pool.query('SELECT x,y,color FROM place_world_pixels WHERE region_x BETWEEN $1 AND $2 AND region_y BETWEEN $3 AND $4 AND x BETWEEN $5 AND $6 AND y BETWEEN $7 AND $8 ORDER BY x,y LIMIT 20001',[Math.floor(x0/1500),Math.floor(x1/1500),Math.floor(y0/1500),Math.floor(y1/1500),x0,x1,y0,y1]);res.setHeader('Cache-Control','public, max-age=2');res.json({pixels:result.rows.slice(0,20000),truncated:result.rows.length>20000});}catch(e){res.status(503).json({error:'Painted pixels are unavailable. No coins were spent.'});}
 });
+app.get('/api/place/world/pixel',async(req,res)=>{
+  setNoStore(res);
+  if(!rateLimit(`place-inspect:${req.ip}`,60000,30))return res.status(429).json({error:'Please wait.'});
+  const x=Number(req.query.x),y=Number(req.query.y);
+  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=3072000||y>=3072000)return res.status(400).json({error:'Invalid pixel.'});
+  try {
+    const pixel=(await pool.query('SELECT color,updated_at FROM place_world_pixels WHERE x=$1 AND y=$2',[x,y])).rows[0];
+    if(!pixel)return res.json({pixel:null});
+    const placed=(await pool.query({text:`SELECT r.steam_id,p.uid,p.username,p.avatar,p.deleted_at,s.settings
+      FROM place_world_receipts r LEFT JOIN players p ON p.steam_id=r.steam_id
+      LEFT JOIN user_settings s ON s.steam_id=r.steam_id
+      WHERE r.x=$1 AND r.y=$2 AND r.color=$3 ORDER BY r.created_at DESC LIMIT 1`,values:[x,y,pixel.color],query_timeout:4000})).rows[0];
+    const settings=placed?.settings||{};
+    if(!placed||placed.deleted_at||settings.publicProfile===false)return res.json({pixel,artist:null});
+    const identities=(await pool.query(`SELECT provider,provider_user_id,username,avatar,metadata,display_on_profile
+      FROM auth_identities WHERE account_id=$1 AND provider<>'local' AND display_on_profile=true`,[placed.steam_id])).rows;
+    let stats=null;
+    if(settings.publicActivity!==false){
+      const colors=(await pool.query('SELECT color,COUNT(*)::int AS count FROM place_world_receipts WHERE steam_id=$1 GROUP BY color ORDER BY count DESC,color',[placed.steam_id])).rows;
+      stats={placements:colors.reduce((n,r)=>n+r.count,0),favoriteColor:colors[0]?.color||null};
+    }
+    res.json({pixel,artist:{uid:placed.uid,name:placed.username,avatar:placed.avatar,
+      color:sanitizeProfileNameColor(settings.profileNameColor),font:sanitizeProfileNameFont(settings.profileNameFont),
+      connections:identities.filter(r=>!ADULT_AUTH_PROVIDER_NAMES.has(r.provider)).flatMap(publicIdentityPayloads),stats}});
+  }catch(e){res.status(503).json({error:'Pixel details are temporarily unavailable.'});}
+});
+app.post('/api/place/world/batch',requireUser,async(req,res)=>{
+  setNoStore(res);if(!rateLimit(`place-batch:${req.steamId}`,60000,8))return res.status(429).json({error:'Please wait before painting another batch.'});
+  let client;
+  try{client=await pool.connect();const result=await require('./support/place-batch').placeBatch(client,req.steamId,req.body,ARCADE_CATALOG_BY_ID);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}
+  catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipts safely.'});}
+  finally{client?.release();}
+});
 app.post('/api/place/world/pixel',requireUser,async(req,res)=>{
   setNoStore(res);if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});let client;
   try{client=await pool.connect();const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID,true);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipt safely.'});}finally{client?.release();}
@@ -25777,7 +25824,7 @@ app.get('/arcade-assets/:file', (req,res) => {
   if (atlantis.enabled && req.params.file === 'style.css') return res.type('css').send(require('./support/atlantis-interface').tintCss(fs.readFileSync(path.join(__dirname,'support','arcade-lab','style.css'),'utf8')));
   if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
   const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
-  if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.join(__dirname,'node_modules','chess.js','dist','esm','chess.js'));
+  if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.resolve(path.dirname(require.resolve('chess.js')),'../esm/chess.js'));
   if(!allowed.includes(req.params.file))return res.sendStatus(404);
   res.setHeader('Cache-Control','public, max-age=60');
   res.sendFile(path.join(__dirname,'support','arcade-lab',req.params.file));
