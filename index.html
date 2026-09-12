@@ -19542,6 +19542,7 @@
       html body #gamesView .roulette-quick-bets button { height:32px; }
     }
   </style>
+  <link rel="stylesheet" href="/community-pages.css">
 </head>
 
 <body>
@@ -19939,6 +19940,7 @@
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
+                <header class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world.</p></div><input id="librarySearch" class="setting-input" type="search" placeholder="Find a game or genre" aria-label="Search game library" oninput="renderGameLibraryTiles()"></header>
                 <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
               </div>
             </div>
@@ -21657,8 +21659,9 @@
           <div class="profile-section">
             <div class="profile-content">
               <div id="standardLeaderboardPanel" class="standard-leaderboard-panel">
-                <div id="globalStatsInside" class="global-economy-card">
-                  <div class="global-economy-title">&#127760; Global Economy</div>
+                <header class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></header>
+                <details id="globalStatsInside" class="global-economy-card">
+                  <summary class="global-economy-title">Community totals</summary>
                   <div class="global-economy-stats">
                     <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon">&#129689;</span><span id="globalCoinCountInside">0</span></div>
                     <div class="global-economy-stat" style="color: #D9A94A;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
@@ -21667,9 +21670,8 @@
                     <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
                     <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
                   </div>
-                </div>
-                <input type="text" id="playerSearch" class="player-list-search" placeholder="🔎 Filter by username...">
-                <div class="leaderboard-headings" id="leaderboardSortBar">
+                </details>
+                <div class="leaderboard-headings" id="leaderboardSortBar" aria-label="Rank players by">
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
                   <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
@@ -21678,11 +21680,11 @@
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
                   <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="art" title="Featured artists">Art Contributions</button>
                 </div>
-                <div id="publicProfilePanel"></div>
                 <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
                   <div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>
                 </div>
               </div>
+              <div id="publicProfilePanel" hidden tabindex="-1" aria-label="Player profile page"></div>
               <div id="b1CollectorsPanel" class="b1-collectors-panel" hidden>
                 <div class="b1-collector-summary">
                   <div class="b1-collector-summary-top">
@@ -21807,7 +21809,7 @@
                   <select class="filter-select" id="inventoryDomainFilter" aria-label="World"><option value="all">All worlds</option><option value="Arcade">Arcade</option><option value="Pool">Pool</option><option value="WEBFISHING">WEBFISHING</option></select>
                   <select class="filter-select" id="inventoryCategoryFilter" aria-label="Category"><option value="all">All categories</option><option value="Style">Style</option><option value="Equipment">Equipment</option><option value="Utility">Utility</option><option value="Collectible">Collectible</option></select>
                   <select class="filter-select" id="inventoryStateFilter" aria-label="Item state"><option value="all">All states</option><option value="equipped">Equipped</option><option value="favorite">Favorites</option><option value="protected">Protected</option><option value="unprotected">Unprotected</option><option value="mastered">Mastery 10+</option><option value="damaged">Needs care</option><option value="salvageable">Salvageable</option></select>
-                  <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option><option value="condition">Best condition</option><option value="quantity">Quantity</option></select>
+                  <select class="filter-select" id="inventorySort" aria-label="Sort Backpack"><option value="smart">Smart sort</option><option value="type">Type</option><option value="newest">Newest</option><option value="name">Name</option><option value="mastery">Mastery</option><option value="rarity">Rarity</option><option value="condition">Best condition</option><option value="quantity">Quantity</option></select>
                 </div>
                 <div class="inventory-result-line"><span id="inventoryResultCount" aria-live="polite">0 items</span><div class="inventory-result-actions"><button type="button" class="omerta-btn" id="selectShownSalvageBtn" disabled>Select salvageable</button><button type="button" class="omerta-btn" id="reviewSalvageBtn" disabled>Review Salvage (0)</button><button type="button" class="omerta-btn" id="inventoryDensityBtn" aria-pressed="false">Compact view</button><button type="button" class="omerta-btn" id="exportInventoryBtn">Export</button><button type="button" class="omerta-btn" id="clearInventoryFiltersBtn">Clear filters</button></div></div>
                 <div class="item-grid" id="inventoryGrid"></div>
@@ -22554,12 +22556,13 @@
             <h2 id="detailGameTitle">Game Title</h2>
             <button type="button" class="back-to-games" onclick="hideGameDetail()">Back to games</button>
           </div>
-          <img id="detailGameImage" class="detail-image" src="" alt="game art">
-          <div style="text-align: center;">
+          <div class="library-detail-grid"><section class="library-media"><div id="libraryMediaStage"><img id="detailGameImage" class="detail-image" src="" alt="game art"></div><div id="libraryMediaRail" class="library-media-rail" aria-label="Screenshots and trailers"></div></section>
+          <aside class="library-overview"><div id="detailDescription" class="detail-description"></div><dl id="libraryMetadata" class="library-metadata"></dl><div>
             <button id="quickLaunchBtn" class="quick-launch-btn">🚀 QUICK LAUNCH</button>
           </div>
           <div class="detail-links" id="detailLinks"></div>
-          <div id="detailDescription" class="detail-description"></div>
+          <a id="libraryMetadataSource" target="_blank" rel="noopener noreferrer"></a></aside></div>
+          <section class="library-community"><h3>People who play</h3><p class="item-meta">Friends and community members sharing current activity.</p><div id="libraryPlayers" class="library-players"></div></section>
           <div class="webfishing-profile-panel" id="webfishingProfilePanel"></div>
           <div class="servers-section" id="serverSection">
             <div class="servers-title" id="serverSectionTitle">Community Servers</div>
@@ -23343,6 +23346,9 @@
       vanityUrl: '',
       profileNameColor: '',
       profileNameFont: '',
+      profileCover: 'aurora',
+      profileLayout: 'balanced',
+      profileTagline: '',
       profileShowcaseItem: 'clash',
       displayBirthday: true,
       soundEnabled: true,
@@ -27880,6 +27886,7 @@
             <option value="price-low" ${selected(shopFilterState.sort, 'price-low')}>Price: Low to High</option>
             <option value="price-high" ${selected(shopFilterState.sort, 'price-high')}>Price: High to Low</option>
             <option value="name" ${selected(shopFilterState.sort, 'name')}>Name: A to Z</option>
+            <option value="type" ${selected(shopFilterState.sort, 'type')}>Type</option>
           </select>
           <button type="button" class="omerta-btn" id="clearShopFilters">Clear</button>
         </div>
@@ -28010,6 +28017,7 @@
           if (shopFilterState.sort === 'price-low') return Number(a.dataset.shopPrice) - Number(b.dataset.shopPrice) || a.dataset.shopName.localeCompare(b.dataset.shopName);
           if (shopFilterState.sort === 'price-high') return Number(b.dataset.shopPrice) - Number(a.dataset.shopPrice) || a.dataset.shopName.localeCompare(b.dataset.shopName);
           if (shopFilterState.sort === 'name') return a.dataset.shopName.localeCompare(b.dataset.shopName);
+          if (shopFilterState.sort === 'type') return String(a.dataset.shopCategory).localeCompare(String(b.dataset.shopCategory)) || a.dataset.shopName.localeCompare(b.dataset.shopName);
           return Number(a.dataset.shopOrder) - Number(b.dataset.shopOrder);
         }).forEach((card, index) => {
           if (grid.children[index] !== card) grid.insertBefore(card, grid.children[index] || null);
@@ -28795,6 +28803,7 @@
         const itemB = inventoryCatalogItem(b);
         if (sort === 'newest') return new Date(b.acquiredAt || 0) - new Date(a.acquiredAt || 0);
         if (sort === 'name') return String(a.nickname || itemA.name).localeCompare(String(b.nickname || itemB.name));
+        if (sort === 'type') return inventoryCategoryLabel(itemA).localeCompare(inventoryCategoryLabel(itemB)) || String(a.nickname || itemA.name).localeCompare(String(b.nickname || itemB.name));
         if (sort === 'mastery') return Number(b.masteryLevel || 1) - Number(a.masteryLevel || 1) || Number(b.masteryXp || 0) - Number(a.masteryXp || 0);
         if (sort === 'rarity') return rarityTier(itemB) - rarityTier(itemA) || String(itemA.name).localeCompare(String(itemB.name));
         if (sort === 'condition') return inventoryConditionScore(b) - inventoryConditionScore(a) || String(itemA.name).localeCompare(String(itemB.name));
@@ -32439,37 +32448,17 @@
     }
 
     function publicPlayerRowHtml(player, idx, options = {}) {
-      const balance = typeof player.balance === 'number' ? player.balance : parseFloat(player.balance) || 0;
-      const b1Count = Number.isFinite(Number(player.b1Count))
-        ? Number(player.b1Count)
-        : (typeof player.b1_count === 'number' ? player.b1_count : parseInt(player.b1_count, 10) || 0);
-      const sarLevel = Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0);
-      const itemCount = leaderboardItemCount(player);
-      const itemCountLabel = itemCount === null ? '✱' : formatCompactStat(itemCount);
-      const seasonScore = Number(player.season_score) || seasonLeaderboardScore(player);
-      const rowClass = options.rowClass || 'player-item';
-      const dataAttr = options.dataAttr || 'data-player-index';
-      const uid = Number(player.uid) || idx + 1;
-      return `<div class="${rowClass}" ${dataAttr}="${idx}" style="cursor:pointer;">
-        <span class="player-rank" title="UID"><span class="leaderboard-icon">&#127380;</span> ${uid}</span>
-        <span class="player-name">
-          <span class="leaderboard-player-identity">
-            <img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
-            <span class="leaderboard-player-copy">
-              <span class="player-name-line">${styledProfileNameHtml(player.username || 'Anonymous', player, 'player-name-text')}${publicIdentityLinks(player.identities || [], player.steam_id, { website: player.profile_website, guns: player.profile_guns })}</span>
-              ${playerPresenceLineHtml(player.presence)}
-              ${leaderboardStatsHtml(player)}
-            </span>
-          </span>
-        </span>
-        <span class="player-items" title="${itemCount === null ? 'Inventory private' : 'Owned items'}"><span class="leaderboard-icon">&#128230;</span> ${itemCountLabel}</span>
-        <span class="player-balance" title="Season 0 score"><span class="leaderboard-icon">&#127937;</span> ${formatCompactStat(seasonScore)}</span>
-        <span class="player-balance"><span class="leaderboard-icon">&#129689;</span> ${balance.toFixed(3)}</span>
-        <span class="player-bonus-stack">
-          <span class="player-b1"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span> ${b1Count}</span>
-          <span class="player-sar" title="Super Animal Royale level">${sarLevelIconHtml(sarLevel)} ${sarLevel.toLocaleString()}</span>
-        </span>
-      </div>`;
+      const mode = leaderboardSortMode;
+      const metrics = { coins: ['Coins', Number(player.balance) || 0], b1: ['B1', Number(player.b1_count ?? player.b1Count) || 0],
+        items: ['Items', leaderboardItemCount(player)], uid: ['UID', player.uid],
+        stats: ['Activity score', seasonStatScore(player)], season: ['Season 0 score', Number(player.season_score) || seasonLeaderboardScore(player)] };
+      const [label, value] = metrics[mode] || metrics.season;
+      const hidden = value === null || player.public_activity === false && ['stats','season'].includes(mode);
+      return `<div class="${options.rowClass || 'player-item'}" ${options.dataAttr || 'data-player-index'}="${idx}" role="button" tabindex="0" aria-label="Open ${escapeHtml(player.username || 'player')} profile">
+        <span class="directory-rank">${idx + 1}</span><img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy">
+        <div class="directory-player"><strong>${styledProfileNameHtml(player.username || 'Anonymous', player)}</strong><span>UID ${Number(player.uid) || '—'}${player.presence?.game?.name ? ' · ' + escapeHtml(player.presence.game.name) : ''}</span></div>
+        <div class="directory-metric"><small>${label}</small><strong>${hidden ? 'Private' : formatCompactStat(value)}</strong></div>
+        <span class="directory-open" aria-hidden="true">↗</span></div>`;
     }
 
     async function fetchPublicProfileData(steamId) {
@@ -33257,17 +33246,77 @@
       return bio ? `<div class="profile-bio">${escapeHtml(bio)}</div>` : '';
     }
 
+    function profileGameRecordsHtml(player, stats = {}, privacy = {}) {
+      const n = key => Math.max(0, Number(stats[key]) || 0);
+      const format = value => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      const groups = [];
+      if (n('typing_runs')) groups.push(['Typing', [['Best speed', `${format(n('typing_best_wpm'))} WPM`], ['Accuracy', `${format(n('typing_average_accuracy'))}%`], ['Runs', format(n('typing_runs'))], ['Ranked runs', format(n('typing_ranked_runs'))], ['Coins earned', format(n('typing_lifetime_reward'))]]]);
+      for (const [mode, label, visible] of [['8', '8 Ball', privacy.show8Ball !== false], ['9', '9 Ball', privacy.show9Ball !== false]]) {
+        const games = n(`pool_${mode}_games`), wins = n(`pool_${mode}_wins`);
+        if (visible && games) groups.push([label, [['Matches', format(games)], ['Wins', format(wins)], ['Win rate', `${format(wins / games * 100)}%`]]]);
+      }
+      if (n('chess_games')) groups.push(['Chess', [['Matches', format(n('chess_games'))], ['Wins', format(n('chess_wins'))], ['Draws', format(n('chess_draws'))]]]);
+      if (n('place_pixels')) groups.push(['Place', [['Pixels placed', format(n('place_pixels'))]]]);
+      if (n('webfishing_fish_caught')) groups.push(['WEBFISHING', [['Fish caught', format(n('webfishing_fish_caught'))], ['Species found', format(n('webfishing_species_discovered'))], ['Quests completed', format(n('webfishing_quests_completed'))], ['Fish sold', format(n('webfishing_fish_sold'))]]]);
+      if (privacy.showBets !== false) {
+        for (const [key, label, activity] of [['pachinko', 'Pachinko', 'drops'], ['roulette', 'Roulette', 'bets'], ['crash', 'Crash', 'games']]) {
+          if (n(`season_${key}_${activity}`)) groups.push([`${label} · Season 0`, [['Rounds', format(n(`season_${key}_${activity}`))], ['Wagered', format(n(`season_${key}_wagered`))], ['Net result', format(n(`season_${key}_winnings`) - n(`season_${key}_wagered`))]]]);
+        }
+      }
+      return `<div class="profile-records">${groups.length ? groups.map(([name, values]) => `<section class="profile-record"><h3>${escapeHtml(name)}</h3><dl>${values.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></section>`).join('') : '<div class="community-empty">No public game records yet. Completed, tracked games appear here.</div>'}</div>`;
+    }
+
+    function profileAppearanceHtml(player) {
+      const cover = player.profile_cover || 'aurora', layout = player.profile_layout || 'balanced';
+      const options = (values, selected) => values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value.charAt(0).toUpperCase() + value.slice(1)}</option>`).join('');
+      return `<form id="profileAppearanceForm" class="profile-appearance">
+        <h3>Make it yours</h3><p>Your equipped name font and color stay with your profile everywhere.</p>
+        <label>Tagline<input name="tagline" maxlength="100" value="${escapeHtml(player.profile_tagline || '')}" placeholder="A little about you"></label>
+        <label>Cover style<select name="cover">${options(['aurora', 'grid', 'dusk', 'plain'], cover)}</select></label>
+        <label>Opening section<select name="layout">${options(['balanced', 'showcase', 'stats'], layout)}</select></label>
+        <button class="omerta-btn" type="submit">Save appearance</button><span id="profileAppearanceStatus" role="status"></span>
+        <button class="omerta-btn" type="button" onclick="openAccountSettings()">Avatar, bio &amp; privacy settings</button>
+      </form>`;
+    }
+
+    function bindProfilePage(panel, player, isSelf) {
+      const select = section => {
+        panel.querySelectorAll('[data-profile-section]').forEach(el => el.hidden = el.dataset.profileSection !== section);
+        panel.querySelectorAll('[data-profile-tab]').forEach(button => { button.classList.toggle('active', button.dataset.profileTab === section); button.setAttribute('aria-pressed', String(button.dataset.profileTab === section)); });
+      };
+      panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => select(button.dataset.profileTab));
+      select(player.profile_layout === 'showcase' ? 'collection' : player.profile_layout === 'stats' ? 'stats' : 'overview');
+      const form = panel.querySelector('#profileAppearanceForm');
+      if (isSelf && form) form.onsubmit = async event => {
+        event.preventDefault(); const status = panel.querySelector('#profileAppearanceStatus');
+        const values = new FormData(form); const before = { ...userSettings };
+        userSettings.profileCover = values.get('cover'); userSettings.profileLayout = values.get('layout'); userSettings.profileTagline = String(values.get('tagline') || '').trim();
+        const button = form.querySelector('[type=submit]'); button.disabled = true; status.textContent = 'Saving…';
+        const saved = await saveSettingsToProfile(); button.disabled = false;
+        if (!saved) { userSettings = before; status.textContent = 'Could not save. Try again.'; return; }
+        saveSettingsToLocal(); panel.querySelector('.public-profile-page').dataset.cover = userSettings.profileCover;
+        panel.querySelector('.profile-tagline').textContent = userSettings.profileTagline;
+        status.textContent = 'Saved.';
+      };
+      panel.focus({ preventScroll: true });
+    }
+
     function closePublicProfile(options = {}) {
       chaoticProfileRenderSequence += 1;
       const panel = document.getElementById('publicProfilePanel');
-      if (panel) panel.innerHTML = '';
+      if (panel) { panel.innerHTML = ''; panel.hidden = true; }
+      const directory = document.getElementById('standardLeaderboardPanel');
+      if (directory) directory.hidden = Boolean(b1CollectorsMode);
       if (options.updateRoute !== false && document.getElementById('tabProfiles')?.classList.contains('active')) {
         updateCleanRouteForTab('profiles');
       }
     }
 
     async function openPublicProfile(player){
+      switchTab('profiles', { updateRoute: false });
       const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent'); if (!panel || !player) return;
+      document.getElementById('standardLeaderboardPanel').hidden = true;
+      panel.hidden = false;
       const chaoticRenderSequence = ++chaoticProfileRenderSequence;
       const restoreScroll = capturePageScroll();
       panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Loading stats and items.</div></div></div>';
@@ -33278,12 +33327,15 @@
           ? await fetchPublicProfileData(player.steam_id)
           : await fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username);
       } catch (err) {
+        if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
+        const back = document.createElement('button'); back.className = 'omerta-btn'; back.textContent = '← Profiles'; back.onclick = () => closePublicProfile(); panel.prepend(back);
         restoreScroll();
         scrollWidgetToElement(panel);
         return;
       }
       const profilePlayer = { ...player, ...(profileData.player || {}) };
+      if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
       if (profilePlayer.account_deleted || profilePlayer.deleted_at) {
         const uid = Number(profilePlayer.uid) || null;
         if (uid) replaceQueryRoute('id', uid);
@@ -33329,11 +33381,22 @@
       const privacy = profileData.privacy || {};
       const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
       const privateInventory = privacy.publicInventory === false && !isSelf;
-      const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : publicProfileStatsGrid(profilePlayer, profileStats, inventory, privacy);
+      const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : profileGameRecordsHtml(profilePlayer, profileStats, privacy);
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
-      const avatarShape = 'circle';
-      panel.innerHTML = `<div class="public-profile-panel"><div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg')}" onerror="this.src='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg'"><div><div style="color:#FFF;font-size:16px;font-weight:700;">${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</div>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add Friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send Coins</button></div></div><button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button></div>${profilePresenceHtml(profileData.presence)}${externalConnectionsHtml}${chaoticWidgetsHtml}${statsHtml}${loadoutSectionHtml}${inventorySectionHtml}</div>`;
+      const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle';
+      panel.innerHTML = `<article class="public-profile-page" data-cover="${escapeHtml(profilePlayer.profile_cover || 'aurora')}" style="--profile-accent:${normalizeProfileNameColor(profilePlayer.profile_name_color) || 'var(--home-accent)'}">
+        <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>UID ${Number(profilePlayer.uid) || '—'}</span>${isSelf ? '<button type="button" class="omerta-btn" onclick="openAccountSettings()">Account settings</button>' : ''}</header>
+        <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
+          <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
+          <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
+        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
+        <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Arcade earnings bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0}${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${loadoutSectionHtml}</section>
+        <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
+        <section data-profile-section="connections" hidden>${externalConnectionsHtml}${chaoticWidgetsHtml}${!externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">Public account connections appear above. No additional services are shared.</div>' : ''}</section>
+        ${isSelf ? `<section data-profile-section="appearance" hidden>${profileAppearanceHtml(profilePlayer)}</section>` : ''}
+      </article>`;
+      bindProfilePage(panel, profilePlayer, isSelf);
       hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
       const profileActions = panel.querySelector('[data-trade-player]')?.parentElement;
       if (!isSelf && profileActions && profilePlayer.steam_id) profileActions.insertAdjacentHTML('afterbegin', `<button type="button" class="omerta-btn" data-dm-player="${escapeHtml(profilePlayer.steam_id)}">Message</button>`);
@@ -33356,19 +33419,7 @@
     }
 
     async function openPublicProfileByUsername(username) {
-      const panel = document.getElementById('publicProfilePanel') || document.getElementById('leaderboardContent');
-      if (!panel || !username) return;
-      const restoreScroll = capturePageScroll();
-      panel.innerHTML = '<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Loading profile...</div><div class="item-meta">Opening profile link.</div></div></div>';
-      restoreScroll();
-      try {
-        const profileData = await fetchPublicProfileByAnyIdentifier(username);
-        await openPublicProfile(profileData.player || { username });
-      } catch (err) {
-        panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
-      }
-      restoreScroll();
-      scrollWidgetToElement(panel);
+      if (username) return openPublicProfile({ profile_username: String(username) });
     }
 
     async function loadAllPlayers(options = {}) {
@@ -33537,6 +33588,7 @@
       if (!sorted.length) { container.innerHTML = '<div style="text-align:center; padding:20px; color:#E08578;">No players found.</div>'; return; }
       container.innerHTML = sorted.map((player, idx) => publicPlayerRowHtml(player, idx)).join('');
       container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('click', (e) => { if (e.target.closest('a')) return; openPublicProfile(sorted[parseInt(row.getAttribute('data-player-index'), 10)]); }));
+      container.querySelectorAll('[data-player-index]').forEach(row => row.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); } }));
     }
 
     function b1CollectorHasCount(collector = {}) {
@@ -42542,6 +42594,7 @@
 
     function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return;
+      stopLibraryMedia();
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
       setB1CollectorsMode(hiddenB1Leaderboard);
       const restoreScroll = capturePageScroll();
@@ -42735,6 +42788,12 @@
     });
 
     const gameDB = {
+      minecraft: {
+        name: 'Minecraft', developer: 'Mojang Studios', tags: ['Sandbox', 'Survival'],
+        description: 'Build, explore, and survive in a block-built world. Play solo or join friends in Java and Bedrock Edition.',
+        headerImage: '/assets/library/minecraft.jpg',
+        official: 'https://www.minecraft.net/en-us/about-minecraft'
+      },
       treason: {
         name: "Klaus Veen's Treason",
         developer: 'Tomorrow Software',
@@ -42919,22 +42978,21 @@
     const gameLibraryIds = [
       'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
-      'project_zomboid'
+      'project_zomboid', 'minecraft'
     ];
 
     function renderGameLibraryTiles() {
       const root = document.getElementById('gameLibraryTiles');
       if (!root) return;
-      root.innerHTML = gameLibraryIds.map(gameId => {
-        const game = gameDB[gameId];
-        if (!game) return '';
-        const art = game.headerImage || gameIcons[gameId] || '';
-        return `
-          <button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}" title="${escapeHtml(game.name)}">
-            <img class="game-library-art" src="${escapeHtml(art)}" alt="${escapeHtml(game.name)}" loading="lazy">
-          </button>
-        `;
-      }).join('');
+      const query = String(document.getElementById('librarySearch')?.value || '').toLowerCase().trim();
+      const ids = gameLibraryIds.filter(id => gameDB[id] && [gameDB[id].name, ...(gameDB[id].tags || [])].join(' ').toLowerCase().includes(query));
+      root.innerHTML = ids.map(gameId => {
+        const game = gameDB[gameId], art = game.headerImage || gameIcons[gameId] || '';
+        return `<button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
+          <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
+          <span class="library-card-copy"><strong>${escapeHtml(game.name)}</strong><small>${escapeHtml((game.tags || []).join(' · '))}</small><span aria-hidden="true">↗</span></span>
+        </button>`;
+      }).join('') || '<div class="community-empty">No games match your search.</div>';
       root.querySelectorAll('.game-library-art').forEach(setupSteamImage);
     }
 
@@ -42946,6 +43004,7 @@
 
     function setupSteamImage(img) {
       if (!img || img.hasAttribute('data-steam-fallback')) return;
+      try { if (!new URL(img.src).hostname.endsWith('.steamstatic.com')) return; } catch (_) { return; }
       img.setAttribute('data-steam-fallback', 'true');
       const originalSrc = img.src;
       img.addEventListener('error', function onError() {
@@ -44324,6 +44383,69 @@
       }
     }
 
+    let libraryDetailSequence = 0;
+    let libraryDetailController = null;
+    function stopLibraryMedia() {
+      libraryDetailSequence += 1;
+      libraryDetailController?.abort();
+      document.querySelectorAll('#libraryMediaStage iframe, #libraryMediaStage video').forEach(el => { if (el.pause) el.pause(); el.remove(); });
+    }
+
+    async function hydrateLibraryDetail(gameId, game) {
+      stopLibraryMedia();
+      const sequence = libraryDetailSequence;
+      const controller = new AbortController(); libraryDetailController = controller;
+      const current = () => sequence === libraryDetailSequence;
+      const stage = document.getElementById('libraryMediaStage');
+      const image = document.getElementById('detailGameImage'); image.hidden = false;
+      const rail = document.getElementById('libraryMediaRail'); rail.replaceChildren();
+      const metadata = document.getElementById('libraryMetadata');
+      metadata.innerHTML = `<div><dt>Developer</dt><dd>${escapeHtml(game.developer || '—')}</dd></div><div><dt>Genre</dt><dd>${escapeHtml((game.tags || []).join(' · '))}</dd></div>`;
+      const source = document.getElementById('libraryMetadataSource'); source.textContent = ''; source.removeAttribute('href');
+      const people = document.getElementById('libraryPlayers'); people.textContent = currentUser ? 'Loading community activity…' : 'Sign in to see friends and community activity.';
+      const showMedia = media => {
+        stage.querySelectorAll('iframe,video').forEach(el => { if (el.pause) el.pause(); el.remove(); });
+        if (media.image) { image.hidden = false; image.src = media.image; image.alt = `${game.name} screenshot`; return; }
+        image.hidden = true;
+        if (media.youtube && /^[A-Za-z0-9_-]{11}$/.test(media.youtube)) {
+          const frame = document.createElement('iframe'); frame.src = `https://www.youtube-nocookie.com/embed/${media.youtube}?rel=0`;
+          frame.title = `${game.name} official trailer`; frame.allowFullscreen = true; frame.allow = 'encrypted-media; picture-in-picture'; frame.referrerPolicy = 'strict-origin-when-cross-origin'; stage.appendChild(frame);
+        } else if (media.url) {
+          const video = document.createElement('video'); video.src = media.url; video.controls = true; video.preload = 'metadata'; stage.appendChild(video);
+        }
+      };
+      const addMedia = (media, label) => {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'library-media-choice'; button.setAttribute('aria-label', label);
+        if (media.thumbnail || media.image) { const thumb = document.createElement('img'); thumb.src = media.thumbnail || media.image; thumb.alt = ''; thumb.loading = 'lazy'; button.appendChild(thumb); }
+        const caption = document.createElement('span'); caption.textContent = label; button.appendChild(caption);
+        button.onclick = () => { rail.querySelectorAll('button').forEach(el => el.classList.toggle('active', el === button)); showMedia(media); };
+        rail.appendChild(button);
+      };
+      addMedia({ image: game.headerImage || gameIcons[gameId] }, 'Cover');
+      const mediaTask = (async () => {
+        try {
+          const response = await fetch(`${API_BASE}/api/library/${encodeURIComponent(gameId)}/metadata`, { signal: controller.signal });
+          const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Store media unavailable.'); if (!current()) return;
+          document.getElementById('detailDescription').textContent = data.description || game.description || '';
+          metadata.innerHTML = [['Developer',data.developer],['Publisher',data.publisher],['Released',data.releaseDate],['Genre',(data.genres || []).join(' · ')]].filter(([,v]) => v).map(([k,v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
+          for (const video of data.videos || []) addMedia(video, '▶ Trailer');
+          for (const video of data.movies || []) addMedia(video, `▶ ${video.name || 'Trailer'}`);
+          (data.screenshots || []).forEach((s,i) => addMedia(s, `Screenshot ${i + 1}`));
+          source.textContent = `View on ${data.source || 'official site'} ↗`; source.href = data.sourceUrl;
+          if (data.videos?.[0]?.youtube) { const link = document.createElement('a'); link.href = `https://www.youtube.com/watch?v=${data.videos[0].youtube}`; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Watch on YouTube ↗'; rail.appendChild(link); }
+        } catch (error) { if (current() && error.name !== 'AbortError') source.textContent = 'Store media unavailable. Official game links are still available.'; }
+      })();
+      const peopleTask = currentUser ? (async () => {
+        try {
+          const response = await fetch(`${API_BASE}/api/library/${encodeURIComponent(gameId)}/players`, { headers: getSessionAuthHeaders(), signal: controller.signal });
+          const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Activity unavailable.'); if (!current()) return;
+          people.innerHTML = (data.players || []).map(player => `<button type="button" class="library-player" data-library-player="${escapeHtml(player.steam_id)}"><img src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt=""><span>${styledProfileNameHtml(player.username, player)}<small>${player.friend ? 'Friend · ' : ''}Playing now</small></span></button>`).join('') || '<div class="community-empty">Nobody is sharing current activity in this game. Private activity stays private.</div>';
+          people.querySelectorAll('[data-library-player]').forEach(button => button.onclick = () => openPublicProfile({ steam_id: button.dataset.libraryPlayer }));
+        } catch (error) { if (current() && error.name !== 'AbortError') people.textContent = 'Community activity is temporarily unavailable.'; }
+      })() : Promise.resolve();
+      await Promise.all([mediaTask, peopleTask]);
+    }
+
     window.showGameDetail = function(gameId) {
       if (blockArcadeNavigation()) return;
       playSound('click');
@@ -44425,9 +44547,11 @@
         iconContainer.textContent = '🎮';
       }
       document.getElementById('currentViewTitle').textContent = game.name;
+      hydrateLibraryDetail(gameId, game);
     };
 
     window.hideGameDetail = function() {
+      stopLibraryMedia();
       playSound('click');
       document.getElementById('gameDetailContent').style.display = 'none';
       document.getElementById('gamesView').style.display = 'block';
@@ -44437,7 +44561,7 @@
       iconContainer.innerHTML = '';
       iconContainer.textContent = '🎮';
       document.getElementById('currentViewTitle').textContent = 'Games';
-      replaceQueryRoute('arcade');
+      activateArcadePanel('libraryPanel');
     };
 
     const settingsModal = document.getElementById('settingsModal');
