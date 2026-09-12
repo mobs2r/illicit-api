@@ -17,10 +17,11 @@ test('welcome branding shares the footer silhouette and respects light mode and 
 });
 
 test('home game scenes use equipped pool equipment and distinct game geometry', () => {
-  const preview=helper('homeGamePreview',{poolCueSkin:()=> 'linear-gradient(#123456,#fff)',safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
+  const preview=helper('homeGamePreview',{homeTrailPreview:()=>'<img data-trail="equipped">',poolCueSkin:()=> 'linear-gradient(#123456,#fff)',safePreviewColor:x=>x,getEquippedFeltColor:()=> '#123456',getCatalogItem:id=>({id}),renderBallPreview:item=>`<img data-item="${item.id}">`,getEquippedCueBallId:()=> 'cueball',getEquippedCueId:()=> 'cue',getEquippedBallId:()=> 'ball'});
   const pool=preview('pool');assert.match(pool,/#123456/);assert.match(pool,/data-item="cueball"/);assert.match(pool,/data-item="cue"/);
   const scenes=['typing','pool','pachinko','roulette','crash'].map(preview);
   assert.equal(new Set(scenes).size,5);assert.match(preview('pachinko'),/data-item="ball"/);
+  for(const game of ['pachinko','crash']) assert.match(preview(game),/data-trail="equipped"/);
   assert.match(preview('typing'),/brown fox/);assert.match(preview('typing'),/data-item="ball"/);
   assert.match(preview('typing'),/home-typing-target">f<span class="home-typing-ball"/);
   assert.equal((preview('typing').match(/class="is-active"/g)||[]).length,1);
@@ -96,10 +97,11 @@ test('navigation keeps its greeting, safely styles the username, and omits balan
   const render=helper('renderNavigationGreeting',context);
   render();
   assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
-  assert.equal(root.children[1].children[1].textContent,context.currentUser.username);
-  assert.equal(root.children.length,2);assert.equal(root.children[1].tag,'a');
-  assert.equal(root.children[1].href,'/?id=42');assert.equal(root.children[1].children[0].src,'/avatar.png');
-  context.currentUser.balance=124;render();assert.equal(root.children.length,2);
+  assert.equal(root.children[2].children[0].textContent,context.currentUser.username);
+  assert.equal(root.children.length,3);assert.equal(root.children[2].tag,'a');
+  assert.equal(root.children[2].href,'/?id=42');assert.equal(root.children[1].children[0].src,'/avatar.png');
+  assert.equal(root.children[1].tag,'button');
+  context.currentUser.balance=124;render();assert.equal(root.children.length,3);
   context.currentUser=null;render();
   assert.equal(root.children.length,1);
   assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
