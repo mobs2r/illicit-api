@@ -839,7 +839,7 @@ for (const marker of ['class="player-sar"', '${sarLevelIconHtml(sarLevel)} ${sar
 
 for (const marker of [
   'function ensureWagerAllowed',
-  'normalizeCoinAmount(rawNewBalance, -1000000, 1000000)',
+  'Number(rawNewBalance.toFixed(3))',
   'itemRewards: []',
   'feedEntry.itemRewards.unshift'
 ]) {
@@ -908,7 +908,7 @@ for (const removedMarker of ['function preloadImageForPreview', '.image-preview-
   if (index.includes(removedMarker)) fail(`Obsolete art gallery preview code returned: ${removedMarker}`);
 }
 
-const navigationDirectory = contentBlock(index, 'id="navigationView"', 'id="gamesView"', 'navigation directory');
+const navigationDirectory = contentBlock(index, 'id="integrationsDirectory"', 'data-legal-panel="mobs2r"', 'About integrations directory');
 for (const marker of [
   'https://illicit.page/',
   'https://crab.quest/',
@@ -918,20 +918,20 @@ for (const marker of [
 ]) {
   if (!navigationDirectory.includes(marker)) fail(`Compact navigation directory is missing: ${marker}`);
 }
-if (index.includes('#navigationView .section:first-child .section-item:not(:first-child)')) {
+if (index.includes('#integrationsDirectory .section:first-child .section-item:not(:first-child)')) {
   fail('Navigation directory links must not be collapsed to a single row');
 }
-if (index.includes('#navigationView .section:not(:first-child)')) {
+if (index.includes('#integrationsDirectory .section:not(:first-child)')) {
   fail('Navigation directory groups must not be hidden');
 }
 for (const marker of [
   'https://treason.eu/',
   'https://guns.lol/',
   'https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsnksrv.com&sz=64',
-  '#navigationView .section > div:last-child',
-  '#navigationView #expandedDependencyList',
+  '#integrationsDirectory .section > div:last-child',
+  '#integrationsDirectory #expandedDependencyList',
   'repeat(auto-fit, minmax(250px, 1fr))',
-  '#navigationView .section:nth-child(-n + 2) > div:last-child',
+  '#integrationsDirectory .section:not(:last-child) > div:last-child',
   'function navigationVanityLabel(value)',
   'organizeNavigationDependencies(container)',
   'NAVIGATION_AUTH_HOSTS',
@@ -1291,6 +1291,8 @@ const browserElementReferences = [...new Set(
   [...index.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1])
 )];
 for (const id of browserElementReferences) {
+  // Rewards reuses the welcome component via cloneNode and remaps its IDs.
+  if (id === 'rewardsZap' && index.includes("welcomeZap:'rewardsZap'")) continue;
   if (!index.includes(`id="${id}"`)) fail(`Browser code references an element that is never rendered: #${id}`);
 }
 
@@ -1579,8 +1581,9 @@ for (const marker of [
 ]) {
   if (!integrationDownloads.includes(marker)) fail(`Download icon or runnable adapter example is missing: ${marker}`);
 }
-for (const marker of ["status: 'insecure'", 'riskNote:', 'automatically terminated']) {
-  if (!integrationDownloads.includes(marker)) fail(`Tumblr relay warning is missing: ${marker}`);
+const tumblrDownload = contentBlock(integrationDownloads, "id: 'resupplylocker-tumblr'", "downloadFileName: 'ResupplyLocker-Tumblr.html'", 'Tumblr relay');
+for (const marker of ["status: 'test'", 'riskNote:', 'current end-to-end publishing has not been reverified']) {
+  if (!tumblrDownload.includes(marker)) fail(`Tumblr relay warning is missing: ${marker}`);
 }
 for (const marker of ['renderStaticEmbedTemplate', "status: 'restricted'", "embedId: 'netlify'", "embedId: 'nekoweb'"]) {
   if (!integrationDownloads.includes(marker)) fail(`Generated static-host package contract is missing: ${marker}`);
@@ -1785,7 +1788,10 @@ const runtimeSources = [
 for (const dependency of Object.keys(packageJson.dependencies || {})) {
   const single = `require('${dependency}')`;
   const double = `require("${dependency}")`;
-  if (!runtimeSources.includes(single) && !runtimeSources.includes(double)) fail(`Unused dependency: ${dependency}`);
+  // Browser-only packages can be resolved to local static assets without executing their DOM code in Node.
+  const resolvedSingle = `require.resolve('${dependency}')`;
+  const resolvedDouble = `require.resolve("${dependency}")`;
+  if (![single,double,resolvedSingle,resolvedDouble].some(marker=>runtimeSources.includes(marker))) fail(`Unused dependency: ${dependency}`);
 }
 
 if (failures.length) {
