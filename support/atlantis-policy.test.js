@@ -27,6 +27,9 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
     "/api/inventory/workshop/craft",
     "/api/private/add",
     "/api/new-omerta-feature",
+    "/api/library/gta_v/metadata",
+    "/api/library/l4d2/players",
+    "/api/library/minecraft/admin",
   ])
     assert.equal(policy.httpAllowed(route), false, route);
   for (const route of [
@@ -45,6 +48,10 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
     "/api/game/typing/races/quickplay",
     "/api/game/pool-result",
     "/api/inventory/equip",
+    "/api/library/minecraft/metadata",
+    "/api/library/webfishing_lure/players",
+    "/community-pages.css",
+    "/assets/library/minecraft.jpg",
   ])
     assert.equal(policy.httpAllowed(route), true, route);
 });

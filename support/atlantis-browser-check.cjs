@@ -4,7 +4,7 @@ const fs = require("node:fs"),
   http = require("node:http");
 const assert = require("node:assert/strict");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const { render, icon } = require("./atlantis-interface");
+const { render, icon, tintCss } = require("./atlantis-interface");
 const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const html = render(source);
 let signedIn = false;
@@ -18,6 +18,16 @@ const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "image/svg+xml");
     return res.end(icon);
   }
+  if (url.pathname === "/community-pages.css") {
+    res.setHeader("Content-Type", "text/css");
+    return res.end(tintCss(fs.readFileSync(path.join(__dirname, "../community-pages.css"), "utf8")));
+  }
+  if (url.pathname === "/assets/library/minecraft.jpg") {
+    res.setHeader("Content-Type", "image/jpeg");
+    return res.end(fs.readFileSync(path.join(__dirname, "../assets/library/minecraft.jpg")));
+  }
+  if (url.pathname === "/api/library/minecraft/metadata")
+    return res.end(JSON.stringify({description:"Build, explore, and survive.",developer:"Mojang Studios",source:"Minecraft",sourceUrl:"https://www.minecraft.net/",videos:[{youtube:"MmB9b5njVbA"}],screenshots:[]}));
   if (url.pathname === "/interface-languages.js") {
     res.setHeader("Content-Type", "application/javascript");
     return res.end(
@@ -147,6 +157,17 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-mini-tab="chessPanel"]').isVisible(),
       true,
     );
+    await page.locator('[data-mini-tab="libraryPanel"]').click();
+    assert.equal(await page.locator('#libraryPanel [data-game-tile]').count(), 3);
+    const card = page.locator('[data-game-tile="minecraft"]');
+    assert.ok((await card.boundingBox()).height > 200);
+    await page.waitForTimeout(350);
+    if (process.env.QA_SCREENSHOTS) await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,"atlantis-library.png")});
+    await card.click();
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('.library-media-choice').count(), 2);
+    assert.equal(await page.locator('#libraryMediaStage img').evaluate(img=>img.naturalWidth>0),true);
+    if (process.env.QA_SCREENSHOTS) await page.screenshot({path:path.join(process.env.QA_SCREENSHOTS,"atlantis-library-detail.png")});
     await page.goto(
       "http://127.0.0.1:" + server.address().port + "/?arcade=crash",
     );

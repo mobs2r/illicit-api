@@ -55,6 +55,7 @@ const socketTypes = new Set([
   "ping",
 ]);
 const allowedApi = [
+  /^\/api\/library\/(?:webfishing_lure|super_animal_royale|minecraft)\/(?:metadata|players)$/,
   /^\/api\/auth\/(?:config|session-token|link-ticket|register|local|2fa\/verify|recovery\/(?:request|reset))$/,
   /^\/api\/me(?:\/(?:refresh-b1|refresh-sar|identities|identity|identity-display|google-profile-display|credentials|account|connections|socials|2fa(?:\/(?:setup|enable))?|recovery|recovery-codes|phone\/(?:request|verify)))?$/,
   /^\/api\/(?:logout|logout-all|sessions(?:\/[^/]+)?|settings|guide|transactions)$/,
@@ -74,6 +75,8 @@ function httpAllowed(path) {
       "/health",
       "/ready",
       "/interface-languages.js",
+      "/community-pages.css",
+      "/assets/library/minecraft.jpg",
       "/manifest.webmanifest",
       "/atlantis-icon.svg",
     ].includes(path)
