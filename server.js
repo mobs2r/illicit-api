@@ -17759,7 +17759,7 @@ async function awardWelcomeZap(steamId, receipt) {
       return { new_balance: Number(player.rows[0].balance), amount, bonus: amount === 5, replayed: true };
     }
     // Only the server rolls. A committed receipt keeps its original award on retry.
-    const amount = crypto.randomInt(0, 100) < 30 ? 5 : 1;
+    const amount = crypto.randomInt(0, 100) < 15 ? 5 : 1;
     const click = await client.query(`INSERT INTO clicker_stats (steam_id, clicks, total_earned, last_claim_at)
       VALUES ($1, 1, $2, clock_timestamp()) ON CONFLICT (steam_id) DO UPDATE SET
       clicks = clicker_stats.clicks + 1, total_earned = clicker_stats.total_earned + EXCLUDED.total_earned,
