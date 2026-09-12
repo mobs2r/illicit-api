@@ -35,7 +35,15 @@ const server = http.createServer((req, res) => {
           ? "text/javascript"
           : "text/html",
     );
-    res.end(fs.readFileSync(file));
+    if(file===path.join(root,'index.html')) {
+      // Fixture-only ball: exercise the actual renderer without a paid drop.
+      const source=fs.readFileSync(file,'utf8')
+        .replace('function drawPachinkoBall(ctx, ball, item, alpha = 1) {', `function drawPachinkoBall(ctx, ball, item, alpha = 1) {
+          (window.__qaBallPixels ||= {})[ctx.canvas.id] = ball.r * 2 * ctx.getTransform().a * ctx.canvas.getBoundingClientRect().width / ctx.canvas.width;`)
+        .replace('const visualRadius = arcadeCanvasBallRadius(canvas, PACHINKO_LOGICAL_WIDTH);', `const visualRadius = arcadeCanvasBallRadius(canvas, PACHINKO_LOGICAL_WIDTH);
+          visibleBalls.push({x:260,y:150,r:10,itemId:'clash',rot:0,trail:[]});`);
+      res.end(source);
+    } else res.end(fs.readFileSync(file));
   } catch {
     res.statusCode = 404;
     res.end();
@@ -64,6 +72,7 @@ const server = http.createServer((req, res) => {
       { width: 390, height: 700 },
     ]) {
       await page.setViewportSize(size);
+      let poolBallPixels;
       for (const mode of ["pool", "pachinko", "crash", "roulette", "typing"]) {
         await page
           .locator('[data-mini-tab="' + mode + 'Panel"]')
@@ -94,6 +103,16 @@ const server = http.createServer((req, res) => {
           assert.ok(Math.abs(g.table.x+g.table.width/2-g.panel.x-g.panel.width/2)<2, 'Pool must be centered '+JSON.stringify(g));
           const expected = Math.min(g.field.width-28, (g.field.height-14)*2);
           assert.ok(g.table.width >= expected-2, 'Pool must use the available stage, not a fixed maximum');
+          poolBallPixels=g.table.width*.032;
+        }
+        if(mode==='pachinko') {
+          const c=await page.locator('#omertaPachinkoCanvas').evaluate(el=>{const r=e=>e.getBoundingClientRect().toJSON();return {canvas:r(el),stage:r(el.parentElement),css:{width:getComputedStyle(el).width,maxWidth:getComputedStyle(el).maxWidth,height:getComputedStyle(el).height,maxHeight:getComputedStyle(el).maxHeight}};});
+          assert.ok(c.canvas.width>=Math.min(c.stage.width-2,(c.stage.height-2)*26/15)-3,'Pachinko canvas must fill the stage '+JSON.stringify(c));
+          assert.ok(Math.abs(c.canvas.width/c.canvas.height-26/15)<.01,'Pachinko must not stretch circles');
+        }
+        if(['pachinko','roulette','crash'].includes(mode)) {
+          const pixels=await page.evaluate(mode=>mode==='crash' ? parseFloat(getComputedStyle(document.querySelector('#crashRocket .ball-preview')).width) : window.__qaBallPixels[mode==='pachinko'?'omertaPachinkoCanvas':'rouletteCanvas'],mode);
+          assert.ok(Math.abs(pixels-Math.max(8,poolBallPixels))<1.5,mode+' ball must match Pool: '+JSON.stringify({pixels,poolBallPixels,size}));
         }
         if (["crash","pachinko","roulette"].includes(mode) && size.width>760) {
           const layout=await page.locator('#'+mode+'Panel').evaluate(el=>{
@@ -137,6 +156,7 @@ const server = http.createServer((req, res) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator("#chatToggleBtn").click();
     await page.waitForTimeout(350);
+    let chatPoolBall;
     for (const mode of ["pool", "pachinko", "crash", "roulette", "typing"]) {
       await page
         .locator('[data-mini-tab="' + mode + 'Panel"]')
@@ -146,6 +166,11 @@ const server = http.createServer((req, res) => {
         .locator("#" + mode + "Panel")
         .evaluate((el) => ({ h: el.clientHeight, scroll: el.scrollHeight }));
       assert.ok(fit.scroll <= fit.h + 2, mode + " fits with chat open");
+      if(mode==='pool') chatPoolBall=await page.locator('#poolTable').evaluate(el=>el.getBoundingClientRect().width*.032);
+      if(['pachinko','roulette','crash'].includes(mode)) {
+        const ball=await page.evaluate(mode=>mode==='crash'?parseFloat(getComputedStyle(document.querySelector('#crashRocket .ball-preview')).width):window.__qaBallPixels[mode==='pachinko'?'omertaPachinkoCanvas':'rouletteCanvas'],mode);
+        assert.ok(Math.abs(ball-Math.max(8,chatPoolBall))<1.5,mode+' keeps the shared ball scale with chat open');
+      }
     }
     await page.goto(base + "/arcade-lab/feed");
     await page.locator('#feedCanvas').waitFor();
