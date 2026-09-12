@@ -30,6 +30,7 @@
     "express-rate-limit": "^7.5.0",
     "express-session": "^1.18.0",
     "express-validator": "^7.2.1",
+    "hls.js": "1.7.3",
     "leaflet": "1.9.4",
     "node-cron": "^4.6.0",
     "passport": "^0.7.0",

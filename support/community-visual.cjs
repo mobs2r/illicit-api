@@ -51,6 +51,8 @@ const path=require('node:path');
     await page.evaluate(()=>showGameDetail('minecraft'));
     await page.waitForTimeout(200);
     assert.equal(await page.locator('.library-media-choice').count(),2);
+    assert.equal(await page.locator('#libraryMediaStage iframe').count(),1,'Trailer is embedded automatically');
+    assert.ok((await page.locator('#libraryMediaRail').boundingBox()).height < 110);
     await page.screenshot({path:path.resolve('qa-library-detail.png')});
     await page.locator('.library-media-choice').nth(1).click({force:true});
     assert.equal(await page.locator('#libraryMediaStage iframe').count(),1);

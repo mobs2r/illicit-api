@@ -25,6 +25,9 @@ test('upstream failures cool down then retry; media does not accept attacker URL
   assert.ok(mediaUrl('https://shared.steamstatic.com/a.jpg'));
   const data=steamMetadata({movies:[{dash_av1:'https://shared.steamstatic.com/a.mpd'}],screenshots:[{path_full:'https://evil.test/a'}]}, {name:'Test',steamId:'440'});
   assert.equal(data.movies.length,0);assert.equal(data.screenshots.length,0);
+  const streaming = steamMetadata({ movies: [{ name:'Official trailer', hls_h264:'https://video.akamai.steamstatic.com/a.m3u8' }] }, {name:'Test',steamId:'440'});
+  assert.equal(streaming.movies[0].format, 'hls');
+  assert.match(streaming.movies[0].url, /\.m3u8$/);
 });
 test('timed boosters permit NULL uses and serialize activation before inventory consumption', async () => {
   const start=server.indexOf('  if (Number(item.boosterMultiplier) > 1) {',server.indexOf("app.post('/api/inventory/use'"));
