@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="OMERTA is an accessible cross-game arcade, wallet, profile, and community chat.">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19404,6 +19404,8 @@
     .navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:106px; }
     @container navigation (max-height:400px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:48px minmax(0,1fr);gap:4px 10px; }.navigation-avatar-edit { width:48px;height:48px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:16px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:58px; } }
     @media(max-width:540px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:42px minmax(0,1fr);gap:4px 8px; }.navigation-avatar-edit { width:42px;height:42px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:15px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:0; } }
+    #gamesView .arcade-lab-panel.active { display:block;padding:0;overflow:hidden; }
+    .arcade-lab-frame { display:block;width:100%;height:100%;min-height:300px;border:0;background:transparent; }
     /* Rewards is a single, readable task list; no promotional or profile panels. */
     .omerta-rewards { --home-bg:#171412;--home-inset:#211b18;--home-line:#40332c;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;display:grid;gap:18px;width:100%;max-width:980px;margin:0 auto;padding:8px 0 24px;color:var(--home-text); }
     body.omerta-light-mode .omerta-rewards { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
@@ -19785,6 +19787,9 @@
                 <div class="roulette-bet-terminal" id="rouletteBets"></div>
                 <div class="roulette-felt-mark" id="rouletteFeltMark">OMERTA LIVE TABLE</div>
               </div>
+              <div id="chessPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="chess" title="Omerta Chess"></iframe></div>
+              <div id="feedPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="feed" title="Omerta Feed"></iframe></div>
+              <div id="placePanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="place" title="Omerta Place"></iframe></div>
               <div id="poolPanel" class="game-panel">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
                 <div class="pool-playfield">
@@ -41901,6 +41906,7 @@
         poolPanel: 'pool',
         crashPanel: 'crash',
         typingPanel: 'typing',
+        chessPanel: 'chess',feedPanel: 'feed',placePanel: 'place',
         libraryPanel: 'library'
       }[panelId] || '';
     }
@@ -41927,6 +41933,7 @@
         crash: 'crashPanel',
         typing: 'typingPanel',
         typer: 'typingPanel',
+        chess: 'chessPanel',feed: 'feedPanel',place: 'placePanel',
         library: 'libraryPanel'
       }[normalized] || '';
     }
@@ -41961,7 +41968,7 @@
           tab.setAttribute('aria-selected', 'false');
           tab.tabIndex = -1;
         });
-        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel').forEach(panel => {
+        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel,#chessPanel,#feedPanel,#placePanel').forEach(panel => {
           panel.classList.remove('active');
           panel.setAttribute('aria-hidden', 'true');
           panel.setAttribute('role', 'tabpanel');
@@ -41973,6 +41980,9 @@
         const targetPanel = document.getElementById(targetPanelId);
         targetPanel?.classList.add('active');
         targetPanel?.setAttribute('aria-hidden', 'false');
+        const lab = targetPanel?.querySelector('[data-arcade-lab]');
+        if(lab&&!lab.getAttribute('src'))lab.src=API_BASE+'/arcade-lab/'+lab.dataset.arcadeLab;
+        syncArcadeLabs();
         revealActiveStripItem(targetButton);
         if (options.updateRoute !== false) {
           const routeValue = arcadePanelRouteValue(targetPanelId);
@@ -41998,6 +42008,9 @@
           roulettePanel: 'Omerta Roulette',
           crashPanel: 'Omerta Crash',
           typingPanel: 'Type Run',
+          chessPanel: 'Omerta Chess',
+          feedPanel: 'Omerta Feed',
+          placePanel: 'Omerta Place',
           libraryPanel: 'Game Integrations'
         };
         if (targetPanelId === 'libraryPanel') {
@@ -42013,7 +42026,28 @@
       });
     }
 
+    const arcadeLabSignatures = new WeakMap();
+    function syncArcadeLabs() {
+      const origin=new URL(API_BASE).origin;
+      document.querySelectorAll('[data-arcade-lab][src]').forEach(frame=>{
+        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
+        const signature=JSON.stringify(message);if(arcadeLabSignatures.get(frame)===signature)return;
+        arcadeLabSignatures.set(frame,signature);frame.contentWindow?.postMessage(message,origin);
+      });
+    }
+
     function setupArcadeControls() {
+      const strip=document.querySelector('[aria-label="Arcade games"]');
+      for(const [game,label,icon] of [['chess','Chess','♟'],['feed','Feed','◉'],['place','Place','▦']]) {
+        const button=document.createElement('button');button.type='button';button.className='mini-tab';button.dataset.miniTab=game+'Panel';button.setAttribute('role','tab');button.setAttribute('aria-controls',game+'Panel');button.setAttribute('aria-selected','false');button.tabIndex=-1;button.innerHTML=`<span class="mini-tab-icon" aria-hidden="true">${icon}</span><span>${label}</span>`;strip?.append(button);
+      }
+      window.addEventListener('message',event=>{
+        if(event.origin!==new URL(API_BASE).origin)return;
+        const frame=[...document.querySelectorAll('[data-arcade-lab][src]')].find(frame=>frame.contentWindow===event.source);if(!frame)return;
+        if(event.data?.type==='omerta-arcade-ready'){arcadeLabSignatures.delete(frame);syncArcadeLabs();}
+        if(event.data?.type==='omerta-arcade-balance'&&currentUser&&Number.isFinite(event.data.balance)){currentUser.balance=event.data.balance;updateStatusBar();}
+      });
+      setInterval(syncArcadeLabs,1000);
       const arcadeTabs = Array.from(document.querySelectorAll('[data-mini-tab]'));
       arcadeTabs.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -45096,7 +45130,10 @@
           <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="9"/>
           <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-width="2.5"/>
           <text x="29" y="38" fill="currentColor" font-size="24" font-family="monospace">2.48×</text><text x="30" y="52" fill="currentColor" opacity=".55" font-size="7" letter-spacing="2">MULTIPLIER</text><path d="M27 126H258" stroke="currentColor" stroke-opacity=".2"/>`)+ball;
-      } else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
+      } else if(route==='chess') scene=svg(`<g transform="translate(70 8)">${Array.from({length:8},(_,y)=>Array.from({length:8},(_,x)=>`<rect x="${x*16}" y="${y*16}" width="16" height="16" fill="${(x+y)%2?'#657166':'#c8c1b3'}"/>`).join('')).join('')}<g fill="#f4f0e5" stroke="#34363a" stroke-width="2"><path d="M34 83h14v8h-4l5 22H33l5-22h-4Z"/><circle cx="41" cy="76" r="8"/></g><path d="M78 25h8v8h7v7h-7v8l9 24H69l9-24v-8h-7v-7h7Z" fill="#17191e" stroke="#eee"/></g>`);
+      else if(route==='feed') scene=svg(`${Array.from({length:32},(_,i)=>`<circle cx="${12+(i*73)%260}" cy="${12+(i*47)%120}" r="2.5" fill="${['#e9bd6c','#87bb85','#849dde'][i%3]}"/>`).join('')}<circle cx="103" cy="78" r="36" fill="#cb775f" stroke="#f4c4a4"/><circle cx="176" cy="45" r="20" fill="#7c9fd1" stroke="#cee4ff"/><circle cx="202" cy="110" r="12" fill="#86af71"/>`)+ball;
+      else if(route==='place') scene=svg(`<rect x="65" y="8" width="150" height="130" rx="4" fill="#e8e8e3"/>${Array.from({length:13},(_,y)=>Array.from({length:15},(_,x)=>{const bolt=(y<6&&x>=7-y/2&&x<10)||(y>=6&&x>4&&x<12-y/2);return `<rect x="${65+x*10}" y="${8+y*10}" width="9" height="9" fill="${bolt?'#b2223c':(x+y)%4===0?'#c3d5c2':'#e0e6db'}"/>`;}).join('')).join('')}`);
+      else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
       if (route === 'crash' || route === 'pachinko') scene = scene.replace(ball, homeTrailPreview(route) + ball);
       return `<span class="home-scene preview-${route}">${scene}</span>`;
     }
@@ -45347,7 +45384,7 @@
       document.getElementById('welcomeZap')?.addEventListener('click', event => pingWelcomeZap(event.currentTarget));
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
-        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel']];
+        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel'],['Chess','chess','chessPanel'],['Feed','feed','feedPanel'],['Place','place','placePanel']];
         rail.innerHTML = games.map(([name,route,panel]) => '<a class="omerta-home-card" href="/?arcade=' + route + '" data-home-panel="' + panel + '"><span class="omerta-home-visual" data-home-preview="' + route + '" aria-hidden="true"></span><span class="omerta-home-card-copy"><strong>' + name + '</strong></span></a>').join('');
         rail.dataset.ready = 'true';
         mountHomeScroller(rail, 'Arcade');

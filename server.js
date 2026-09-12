@@ -730,7 +730,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
+    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -21252,6 +21252,36 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
   }
 });
 
+const placeBoard = require('./support/place');
+app.get('/api/place', async (req,res) => {
+  if (!rateLimit(`place-read:${req.ip}`,60000,60)) return res.status(429).json({error:'Please wait before refreshing the board.'});
+  try {
+    const pixels=await pool.query('SELECT x,y,color FROM place_pixels ORDER BY y,x');
+    res.setHeader('Cache-Control','public, max-age=2');
+    res.json({size:placeBoard.SIZE,price:1,palette:placeBoard.PALETTE,pixels:pixels.rows});
+  } catch(error) { logEndpointError(req,error,'Place board unavailable');res.status(503).json({error:'Place is not ready yet. No coins have been spent.'}); }
+});
+app.get('/api/place/palette', requireUser, async (req,res) => {
+  setNoStore(res);
+  if(!rateLimit(`place-palette:${req.steamId}`,60000,15))return res.status(429).json({error:'Please wait.'});
+  try {
+    const owned=await pool.query("SELECT DISTINCT item_id FROM user_inventory WHERE steam_id=$1 AND quantity>0 AND status='active' AND COALESCE(wear_float,0)<1",[req.steamId]);
+    const colors=owned.rows.map(row=>ARCADE_CATALOG_BY_ID.get(row.item_id)).filter(item=>item?.type==='felt'&&/^#[0-9a-f]{6}$/i.test(item.felt||item.color||'')).map(item=>({item_id:item.id,name:item.name,color:String(item.felt||item.color).toUpperCase()}));
+    res.json({colors});
+  }catch(error){logEndpointError(req,error,'Place palette unavailable');res.status(503).json({error:'Shop colors are unavailable. The standard palette still works.'});}
+});
+app.post('/api/place/pixel', requireUser, async (req,res) => {
+  setNoStore(res);
+  if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});
+  let client;
+  try {
+    client=await pool.connect();
+    const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID);
+    invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);
+  }catch(error){logEndpointError(req,error,'Place placement failed');res.status(error.status||503).json({error:error.status?error.message:'Placement not confirmed. Retry the same placement safely.'});}
+  finally{client?.release();}
+});
+
 app.get('/api/rewards', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`rewards-read:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Please wait a moment before refreshing Rewards.' });
@@ -25652,6 +25682,19 @@ app.get('/support/embed-layers', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('text/markdown; charset=utf-8');
   return res.sendFile(guidePath);
+});
+
+app.get('/arcade-lab/:game', (req,res) => {
+  if(!['feed','chess','place'].includes(req.params.game))return res.sendStatus(404);
+  setNoStore(res);
+  res.sendFile(path.join(__dirname,'support','arcade-lab','index.html'));
+});
+app.get('/arcade-assets/:file', (req,res) => {
+  const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
+  if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.join(__dirname,'node_modules','chess.js','dist','esm','chess.js'));
+  if(!allowed.includes(req.params.file))return res.sendStatus(404);
+  res.setHeader('Cache-Control','public, max-age=60');
+  res.sendFile(path.join(__dirname,'support','arcade-lab',req.params.file));
 });
 
 app.get('/interface-languages.js', (req, res) => {
