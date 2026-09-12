@@ -50,16 +50,17 @@ const assert=require('node:assert/strict');
   // Scrub both clocks together: letters dim individually as the arc passes.
   const samples=await art.evaluate(el=>{
    const animations=el.getAnimations({subtree:true}).filter(a=>['navigation-orbit','dial-letter-pass'].includes(a.animationName));
-   animations.forEach(a=>{a.pause();a.currentTime=0;});
+   animations.forEach(a=>a.pause());
    const letters=[...el.querySelectorAll('.welcome-mark-name span')];
-   const first=letters.map(l=>Number(getComputedStyle(l).opacity));
-   animations.forEach(a=>a.currentTime=3000);
-   const second=letters.map(l=>Number(getComputedStyle(l).opacity));
+   const phases=[315,45].flatMap(edge=>letters.map((_,index)=>{
+    const angle=(index-2.5)*9, crossing=(edge-angle)/360*48000;
+    animations.forEach(a=>a.currentTime=crossing);
+    return letters.map(l=>Number(getComputedStyle(l).opacity));
+   }));
    animations.forEach(a=>a.play());
-   return {first,second};
+   return phases;
   });
-  assert.ok(new Set(samples.first.map(n=>n.toFixed(2))).size>1);
-  assert.notDeepEqual(samples.first,samples.second);
+  samples.forEach((phase,index)=>phase.forEach((opacity,letter)=>assert.ok(letter===index%6?opacity<.15:opacity>.98,`phase ${index}, letter ${letter}: ${opacity}`)));
   await zap.click();await page.waitForTimeout(150);
   assert.equal(balance,111);assert.equal(await page.locator('#welcomeZapStatus').textContent(),'NOT CONFIRMED · RETRY');
   const retryReceipt=await zap.getAttribute('data-receipt');assert.ok(retryReceipt);

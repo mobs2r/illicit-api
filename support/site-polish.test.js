@@ -56,19 +56,19 @@ test('home profile safely renders the active balance and clears details on logou
   assert.equal(root.children[1].textContent,'Sign In');root.children[1].listeners.click();assert.deepEqual(calls,['settings']);
 });
 
-test('navigation greeting safely updates identity and balance and clears them on logout', () => {
+test('navigation keeps its greeting, safely styles the username, and omits balance and Rewards action', () => {
   const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
   const root=element('div'),calls=[];
   const context={currentUser:{username:'<img onerror=bad()>',balance:123},userSettings:{},profileNameStyle:()=>'',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('signin'),switchTab:tab=>calls.push(tab),activateArcadePanel:panel=>calls.push(panel)};
   const render=helper('renderNavigationGreeting',context);
   render();
-  assert.equal(root.children[0].children[0].textContent,context.currentUser.username);
-  assert.match(root.children[1].textContent,/123 Coins/);
-  root.children[2].listeners.click();assert.deepEqual(calls,['games','dailyPanel']);
-  context.currentUser.balance=124;render();assert.match(root.children[1].textContent,/124 Coins/);
+  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
+  assert.equal(root.children[1].textContent,context.currentUser.username);
+  assert.equal(root.children.length,2);assert.equal(root.children[1].tag,'p');
+  context.currentUser.balance=124;render();assert.equal(root.children.length,2);
   context.currentUser=null;render();
   assert.equal(root.children.length,2);
-  assert.equal(root.children[0].textContent,'Welcome to Omerta');
+  assert.equal(root.children[0].textContent,'Welcome to Omerta Chat!');
   assert.equal(root.children[1].textContent,'Sign In');
   root.children[1].listeners.click();assert.equal(calls.at(-1),'signin');
 });
