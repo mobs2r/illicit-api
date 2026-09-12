@@ -33305,7 +33305,7 @@
         userSettings.profileCover = values.get('cover'); userSettings.profileLayout = values.get('layout'); userSettings.profileTagline = String(values.get('tagline') || '').trim();
         const button = form.querySelector('[type=submit]'); button.disabled = true; status.textContent = 'Saving…';
         const saved = await saveSettingsToProfile(); button.disabled = false;
-        if (!saved) { userSettings = before; status.textContent = 'Could not save. Try again.'; return; }
+        if (!saved) { for (const key of ['profileCover','profileLayout','profileTagline']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
         saveSettingsToLocal(); panel.querySelector('.public-profile-page').dataset.cover = userSettings.profileCover;
         panel.querySelector('.profile-tagline').textContent = userSettings.profileTagline;
         status.textContent = 'Saved.';
@@ -42604,7 +42604,7 @@
         openAccountSettings();
         tabName = 'navigation';
       }
-      if (tabName !== 'profiles' || hiddenB1Leaderboard) closePublicProfile({ updateRoute: false });
+      closePublicProfile({ updateRoute: false });
       if (tabName !== 'furry') window.closeArtGalleryViewer?.();
       document.body.classList.toggle('games-view-active', tabName === 'games');
       document.querySelectorAll('.tab').forEach(tab => {
@@ -42980,7 +42980,7 @@
       'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
       'project_zomboid', 'minecraft'
     ];
-    if (IS_ATLANTIS) gameLibraryIds.splice(0, gameLibraryIds.length, ...gameLibraryIds.filter(id => ['webfishing_lure','super_animal_royale'].includes(id)));
+    if (IS_ATLANTIS) gameLibraryIds.splice(0, gameLibraryIds.length, ...gameLibraryIds.filter(id => ['webfishing_lure','super_animal_royale','minecraft'].includes(id)));
 
     function renderGameLibraryTiles() {
       const root = document.getElementById('gameLibraryTiles');

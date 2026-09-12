@@ -25880,6 +25880,7 @@ app.get('/arcade-assets/:file', (req,res) => {
 
 app.get('/community-pages.css', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
+  if (atlantis.enabled) return res.type('css').send(require('./support/atlantis-interface').tintCss(fs.readFileSync(path.join(__dirname, 'community-pages.css'), 'utf8')));
   return res.type('text/css').sendFile(path.join(__dirname, 'community-pages.css'));
 });
 
