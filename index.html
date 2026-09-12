@@ -19392,6 +19392,18 @@
     .navigation-home .home-keyboard-render .omerta-home-keys { gap:5px; }
     .navigation-home .home-keyboard-render .omerta-home-keys i { width:25px;height:23px;font-size:10px; }
     @container navigation (max-height:400px) { .navigation-home .home-keyboard-render { gap:2px; }.navigation-home .home-keyboard-prompt { font-size:10px;margin-bottom:14px; }.navigation-home .home-typing-target .home-typing-ball { width:11px;height:11px; }.navigation-home .home-keyboard-render .omerta-home-keys i { height:15px;width:18px;font-size:8px; }.navigation-worlds { font-size:10px; } }
+    .home-trail-render { position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none; }
+    #poolTable .pool-pocket { box-sizing:border-box;width:6.2%;height:auto;aspect-ratio:1;border:clamp(2px,.45vw,6px) solid #231a13;background:radial-gradient(ellipse at 50% 23%,#32261c 0, #0a0806 32%,#000 68%);box-shadow:inset 0 7px 9px #000,0 0 0 2px #90714477,0 3px 5px #0009; }
+    .navigation-home { max-width:1180px; }
+    #navigationGreeting:has(.navigation-avatar-edit) { display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 18px;align-items:center; }
+    #navigationGreeting:has(.navigation-avatar-edit) h1 { grid-column:2;grid-row:1;font-size:clamp(20px,3vw,36px); }
+    .navigation-avatar-edit { grid-column:1;grid-row:1/3;width:88px;height:88px;border:1px solid var(--home-line);border-radius:14px;padding:0;background:var(--home-inset);overflow:hidden;cursor:pointer; }
+    .navigation-avatar-edit img { display:block;width:100%;height:100%;object-fit:cover; }
+    .navigation-avatar-edit:hover,.navigation-avatar-edit:focus-visible { border-color:var(--home-accent);box-shadow:0 0 16px color-mix(in srgb,var(--home-accent) 20%,transparent); }
+    #navigationGreeting:has(.navigation-avatar-edit) .navigation-profile-link { grid-column:2;grid-row:2; }
+    .navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:106px; }
+    @container navigation (max-height:400px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:48px minmax(0,1fr);gap:4px 10px; }.navigation-avatar-edit { width:48px;height:48px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:16px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:58px; } }
+    @media(max-width:540px) { #navigationGreeting:has(.navigation-avatar-edit) { grid-template-columns:42px minmax(0,1fr);gap:4px 8px; }.navigation-avatar-edit { width:42px;height:42px;border-radius:8px; }#navigationGreeting:has(.navigation-avatar-edit) h1 { font-size:15px; }.navigation-welcome-content:has(.navigation-avatar-edit) .navigation-connections { margin-left:0; } }
     /* Rewards is a single, readable task list; no promotional or profile panels. */
     .omerta-rewards { --home-bg:#171412;--home-inset:#211b18;--home-line:#40332c;--home-text:#f2e8df;--home-muted:#bda99d;--home-accent:#ec9279;display:grid;gap:18px;width:100%;max-width:980px;margin:0 auto;padding:8px 0 24px;color:var(--home-text); }
     body.omerta-light-mode .omerta-rewards { --home-bg:#f8fff8;--home-inset:#e5f2e5;--home-line:#bfd6bf;--home-text:#18351d;--home-muted:#4c6852;--home-accent:#23752c; }
@@ -39996,8 +40008,8 @@
     const POOL_AIM_MAX_PULL = 38;
     const POOL_BOUNDS = { minX: 5.4, maxX: 94.6, minY: 11.8, maxY: 88.2 };
     const POOL_POCKETS = [[4.1,9.4],[50,8.1],[95.9,9.4],[4.1,90.6],[50,91.9],[95.9,90.6]];
-    const POOL_POCKET_MOUTH_RADIUS = 6.9;
-    const POOL_POCKET_SINK_RADIUS = 2.9;
+    const POOL_POCKET_MOUTH_RADIUS = 4.6;
+    const POOL_POCKET_SINK_RADIUS = 2.4;
     const POOL_FRICTION = 0.962;
     const POOL_RESTITUTION = 0.84;
     const POOL_BALL_RESTITUTION = 0.93;
@@ -40512,8 +40524,8 @@
       const ux = dx / rawLen;
       const uy = dy / rawLen;
       const power = Math.min(6.6, Math.max(0.85, Math.min(POOL_AIM_MAX_PULL, rawLen) * 0.19));
-      cue.vx = Math.max(-6.6, Math.min(6.6, ux * power));
-      cue.vy = Math.max(-6.6, Math.min(6.6, uy * power * POOL_TABLE_ASPECT));
+      cue.vx = ux * power;
+      cue.vy = uy * power * POOL_TABLE_ASPECT;
       poolAim = null;
       stopPoolShotClock();
       poolShotPocketed = [];
@@ -40549,9 +40561,14 @@
       if (ball.trail.length > maxTrail) ball.trail.length = maxTrail;
     }
 
-    function runPoolPhysics() {
-      if (poolAnim) return;
-      const step = () => {
+    function capPoolVelocity(ball, maximum = 6.6) {
+      ball.vx = Number.isFinite(ball.vx) ? ball.vx : 0;
+      ball.vy = Number.isFinite(ball.vy) ? ball.vy : 0;
+      const speed = Math.hypot(ball.vx, ball.vy / POOL_TABLE_ASPECT);
+      if (speed > maximum) { ball.vx *= maximum / speed; ball.vy *= maximum / speed; }
+    }
+
+    function advancePoolPhysics() {
         let moving = false;
         const fastest = poolBallsState.reduce((max, ball) => Math.max(max, Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT)), 0);
         const subSteps = Math.max(3, Math.min(7, Math.ceil(fastest / 1.65)));
@@ -40560,6 +40577,8 @@
             if (!ball.trail) ball.trail = [];
             ball.x += (ball.vx || 0) / subSteps;
             ball.y += (ball.vy || 0) / subSteps;
+            applyPocketGravity(ball, 1 / subSteps);
+            if (pocketForBall(ball)) { pocketBall(ball); return; }
             if (ball.x < POOL_BOUNDS.minX || ball.x > POOL_BOUNDS.maxX) {
               if (poolFirstHit) poolRailContactAfterHit = true;
               if (ball.id !== 'cue') poolObjectRailContacts.add(String(ball.num));
@@ -40574,15 +40593,12 @@
               ball.y = Math.max(POOL_BOUNDS.minY, Math.min(POOL_BOUNDS.maxY, ball.y));
               if (performance.now() - lastPoolBounceSoundAt > 85) { lastPoolBounceSoundAt = performance.now(); playSound('gballBounce'); }
             }
-            applyPocketGravity(ball);
-            if (pocketForBall(ball)) pocketBall(ball);
           });
           resolvePoolBallCollisions(3);
         }
         resolvePoolBallCollisions(4);
         poolBallsState.forEach(ball => {
-          ball.vx = Math.max(-6.6, Math.min(6.6, ball.vx || 0));
-          ball.vy = Math.max(-6.6, Math.min(6.6, ball.vy || 0));
+          capPoolVelocity(ball);
           ball.vx *= POOL_FRICTION;
           ball.vy *= POOL_FRICTION;
           const visualVy = ball.vy / POOL_TABLE_ASPECT;
@@ -40596,12 +40612,27 @@
           else { ball.vx = 0; ball.vy = 0; }
           recordPoolTrailPoint(ball);
         });
+      return moving;
+    }
+
+    function runPoolPhysics() {
+      if (poolAnim) return;
+      // Velocities are measured per 60 Hz simulation tick, never per display frame.
+      const tickMs = 1000 / 60;
+      let previous = performance.now(), accumulator = tickMs;
+      const step = now => {
+        accumulator += Math.min(100, Math.max(0, now - previous));
+        previous = now;
+        let moving = poolMoving();
+        while (accumulator >= tickMs) {
+          moving = advancePoolPhysics();
+          accumulator -= tickMs;
+          if (!moving) break;
+        }
         if (poolNeedsTableRebuild) {
           poolNeedsTableRebuild = false;
           renderPoolTable();
-        } else {
-          updatePoolTablePositions();
-        }
+        } else updatePoolTablePositions();
         if (moving) poolAnim = requestAnimationFrame(step);
         else {
           poolAnim = null;
@@ -40610,7 +40641,7 @@
           fadePoolTrailsToClear(0.13);
         }
       };
-      step();
+      step(previous);
     }
 
     function poolLowestNineBall() {
@@ -40785,15 +40816,16 @@
       return best;
     }
 
-    function applyPocketGravity(ball) {
+    function applyPocketGravity(ball, tickFraction = 1) {
       const pocket = nearestPoolPocket(ball);
       if (!pocket || pocket.dist > POOL_POCKET_MOUTH_RADIUS) return;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
-      const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032);
+      const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032) * tickFraction;
       ball.vx += (pocket.dx / Math.max(0.001, pocket.dist)) * pull;
       ball.vy += (pocket.dy / Math.max(0.001, pocket.dist)) * pull * POOL_TABLE_ASPECT;
-      ball.vx *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
-      ball.vy *= speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91;
+      const damping = Math.pow(speed > 3.35 && pocket.dist > POOL_POCKET_SINK_RADIUS ? 0.985 : 0.91, tickFraction);
+      ball.vx *= damping;
+      ball.vy *= damping;
     }
 
     function pocketForBall(ball) {
@@ -40801,7 +40833,7 @@
       if (!pocket) return null;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
       if (pocket.dist <= POOL_POCKET_SINK_RADIUS) return pocket;
-      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 1.35 && speed < 1.18) return pocket;
+      if (pocket.dist <= POOL_POCKET_SINK_RADIUS + 0.4 && speed < 0.8) return pocket;
       return null;
     }
 
@@ -40927,8 +40959,28 @@
       poolMatchSessionId = null;
     }
 
+    function animatePoolPocket(ball) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const table = document.getElementById('poolTable');
+      const source = [...(table?.querySelectorAll('[data-pool-ball]') || [])].find(el => el.dataset.poolBall === String(ball.id));
+      const pocket = nearestPoolPocket(ball);
+      if (!source || !pocket) return;
+      const rect = source.getBoundingClientRect(), bounds = table.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const ghost = source.cloneNode(true);
+      ghost.removeAttribute('data-pool-ball'); ghost.removeAttribute('id');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:1000;margin:0;transform:none;`;
+      document.body.append(ghost);
+      const x = bounds.left + bounds.width * pocket.x / 100 - rect.left - rect.width / 2;
+      const y = bounds.top + bounds.height * pocket.y / 100 - rect.top - rect.height / 2;
+      const animation = ghost.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${x}px,${y}px) scale(.15)`,opacity:0}],{duration:260,easing:'cubic-bezier(.3,.05,.65,1)',fill:'forwards'});
+      animation.finished.finally(() => ghost.remove());
+    }
+
     function pocketBall(ball) {
       if (poolMatchOver) return;
+      animatePoolPocket(ball);
       if (ball.id === 'cue') {
         poolBallsState = poolBallsState.filter(item => item !== ball);
         poolNeedsTableRebuild = true;
@@ -44996,6 +45048,28 @@
       }, bonus ? 900 : 240);
     }
 
+    const homeTrailPreviewCache = new Map();
+    function homeTrailPreview(route) {
+      const trailId = getEquippedTrailId(), trailName = getEquippedTrailName();
+      if (trailId === 'none' || trailName === 'none') return '';
+      const light = document.querySelector('.directory-widget')?.getAttribute('data-theme') === 'light';
+      const key = [route, trailId, light].join(':');
+      if (homeTrailPreviewCache.has(key)) return homeTrailPreviewCache.get(key);
+      const canvas = document.createElement('canvas'); canvas.width = 560; canvas.height = 292;
+      const ctx = canvas.getContext('2d'); if (!ctx) return '';
+      ctx.scale(2, 2);
+      if (route === 'crash') drawCrashTickerLine(ctx, {x:29,y:120}, {x:237,y:23}, trailName);
+      else {
+        const points = [{x:137,y:87},{x:126,y:72},{x:139,y:55},{x:128,y:39},{x:140,y:24}];
+        const trail = points.flatMap((p,i) => i===points.length-1 ? [p] : Array.from({length:5},(_,j)=>({x:p.x+(points[i+1].x-p.x)*j/5,y:p.y+(points[i+1].y-p.y)*j/5,alpha:1-i/6})));
+        drawPachinkoTrail(ctx, {x:137,y:87,r:8,trail}, trailName);
+      }
+      const markup = `<img class="home-trail-render" data-trail="${encodeURIComponent(trailId)}" src="${canvas.toDataURL()}" alt="">`;
+      if (homeTrailPreviewCache.size >= 24) homeTrailPreviewCache.clear();
+      homeTrailPreviewCache.set(key, markup);
+      return markup;
+    }
+
     function homeGamePreview(route) {
       const felt = safePreviewColor(getEquippedFeltColor(), '#0B6E35');
       const item = id => renderBallPreview(getCatalogItem(id));
@@ -45018,11 +45092,12 @@
         scene=svg(`<ellipse cx="140" cy="80" rx="73" ry="64" fill="#0005"/><circle cx="140" cy="73" r="65" fill="#3b2921" stroke="#9e7d51" stroke-width="2"/><circle cx="140" cy="73" r="59" fill="#c3a16d"/>${sectors}<circle cx="140" cy="73" r="34" fill="#382a24" stroke="#a7895c"/><circle cx="140" cy="73" r="26" fill="#604332"/><path d="M120 73H160M140 53V93" stroke="#c8ad77" stroke-width="4" stroke-linecap="round"/><circle cx="140" cy="73" r="8" fill="#dbc18a"/><circle cx="167" cy="22" r="3.5" fill="#fff5"/><circle cx="166" cy="21" r="3" fill="#f9f1d8"/>`);
       } else if(route==='crash') {
         scene=svg(`${[34,61,88,115].map(y=>`<path d="M27 ${y}H258" stroke="currentColor" stroke-opacity=".08"/>`).join('')}
-          <path d="M29 120C95 119 119 97 145 81S204 44 237 23V124H29Z" fill="currentColor" fill-opacity=".07"/>
-          <path d="M29 120C95 119 119 97 145 81S204 44 237 23" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="9"/>
-          <path d="M29 120C95 119 119 97 145 81S204 44 237 23" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M29 120L237 23V124H29Z" fill="currentColor" fill-opacity=".07"/>
+          <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="9"/>
+          <path d="M29 120L237 23" fill="none" stroke="currentColor" stroke-width="2.5"/>
           <text x="29" y="38" fill="currentColor" font-size="24" font-family="monospace">2.48×</text><text x="30" y="52" fill="currentColor" opacity=".55" font-size="7" letter-spacing="2">MULTIPLIER</text><path d="M27 126H258" stroke="currentColor" stroke-opacity=".2"/>`)+ball;
       } else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
+      if (route === 'crash' || route === 'pachinko') scene = scene.replace(ball, homeTrailPreview(route) + ball);
       return `<span class="home-scene preview-${route}">${scene}</span>`;
     }
 
@@ -45065,11 +45140,24 @@
         link.className = 'navigation-profile-link'; link.href = '/?id=' + encodeURIComponent(profileId || '');
         link.dataset.homeProfile = 'true'; link.setAttribute('aria-label', 'Open your profile');
         const avatar = document.createElement('img');
-        avatar.src = avatarUrl; avatar.alt = ''; avatar.width = 40; avatar.height = 40;
+        avatar.src = avatarUrl; avatar.alt = ''; avatar.width = 88; avatar.height = 88;
+        const avatarButton = document.createElement('button');
+        avatarButton.type = 'button'; avatarButton.className = 'navigation-avatar-edit';
+        avatarButton.setAttribute('aria-label', 'Change your avatar');
+        avatarButton.append(avatar);
+        avatarButton.addEventListener('click', () => {
+          openAccountSettings();
+          const source = document.getElementById('avatarSource');
+          const section = source?.closest('.settings-section');
+          section?.classList.remove('collapsed');
+          section?.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true');
+          source?.scrollIntoView({ block: 'center' });
+          source?.focus({ preventScroll: true });
+        });
         const name = document.createElement('span');
         name.className = 'navigation-username'; name.textContent = currentUser.username || 'player';
         name.setAttribute('style', profileStyle);
-        link.append(avatar, name); root.append(link);
+        link.append(name); root.append(avatarButton, link);
       }
     }
 
