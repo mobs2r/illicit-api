@@ -20,7 +20,7 @@ module.exports = function createIntegrationDownloads(rootDir) {
     {
       id: 'resupplylocker-mmm-page',
       title: 'ResupplyLocker · mmm.page',
-      game: 'illicit.page',
+      game: 'atlantis.chat',
       iconUrl: serviceFavicon('mmm.page'),
       iconLabel: 'RL',
       iconFit: 'contain',
@@ -62,11 +62,11 @@ module.exports = function createIntegrationDownloads(rootDir) {
     {
       id: 'resupplylocker-tumblr',
       title: 'ResupplyLocker · Tumblr',
-      game: 'illicit.page',
+      game: 'atlantis.chat',
       iconUrl: serviceFavicon('tumblr.com'),
       iconLabel: 'TU',
       iconFit: 'contain',
-      summary: 'Omerta custom-theme relay for Tumblr. Account access has been restored; verify the published embed after installation.',
+      summary: 'Atlantis Chat custom-theme relay for Tumblr. Tumblr receives the separate family-friendly build; restricted Omerta features stay on the direct site.',
       status: 'test',
       riskNote: 'The operator reports the Tumblr account is restored. Custom themes remain subject to Tumblr policies; current end-to-end publishing has not been reverified.',
       format: 'html',
@@ -75,7 +75,7 @@ module.exports = function createIntegrationDownloads(rootDir) {
         'Read the account-risk warning and Tumblr policies before using this layer.',
         'Enable Custom Theme for the Tumblr blog and open Edit HTML.',
         'Replace the complete theme source with this file, update the preview, and save.',
-        'Add the exact https://<blog>.tumblr.com origin to Railway EMBED_ALLOWED_ORIGINS and verify the public routes.'
+        'Add the exact https://<blog>.tumblr.com origin to the Atlantis Railway service ATLANTIS_EMBED_ALLOWED_ORIGINS and verify the public routes.'
       ],
       directFile: path.join(rootDir, 'support', 'tumblr-embed.html'),
       downloadFileName: 'ResupplyLocker-Tumblr.html',

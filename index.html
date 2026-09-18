@@ -19082,7 +19082,9 @@
       box-sizing: border-box; width: 26px; height: 26px; min-width: 26px; padding: 0;
       border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
     }
-    #languageSelect { max-width: 108px; min-width: 0; height: 26px; border: 1px solid var(--border, #743126); border-radius: 7px; background: var(--panel-bg, #191311); color: inherit; font: inherit; font-size: 11px; }
+    #languageSelect { flex: 0 0 82px; width: 82px; min-width: 82px; height: 26px; border: 1px solid var(--border, #743126); border-radius: 7px; background: var(--panel-bg, #191311); color: inherit; font: inherit; font-size: 10px; line-height: 24px; text-align: center; }
+    .shop-tab-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; color: currentColor; }
+    .shop-tab-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .hud-controls [hidden] { display: none !important; }
     .hud-controls { flex-wrap: wrap; }
     /* Home dashboard stays in normal document flow; directory filters own only their rows. */
@@ -19435,15 +19437,17 @@
     .navigation-status-strip { grid-column:2;grid-row:1;align-self:center;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-width:230px;min-height:130px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
     .navigation-status-icon-stack { display:grid;place-items:center;align-content:center;gap:8px; }
     .navigation-status-icon { display:grid;place-items:center;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--home-accent) 42%,var(--home-line));border-radius:10px;background:color-mix(in srgb,var(--home-accent) 11%,var(--home-inset));color:var(--home-accent);box-shadow:0 0 15px color-mix(in srgb,var(--home-accent) 12%,transparent); }
+    button.navigation-status-icon { padding:0; font:inherit; cursor:pointer; }
+    .navigation-status-icon:hover { border-color:var(--home-accent); color:var(--home-text); box-shadow:0 0 18px color-mix(in srgb,var(--home-accent) 24%,transparent); }
     .navigation-status-icon svg { width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
     .navigation-status-details { display:grid;gap:7px;min-width:0; }
     .navigation-status-clock,.navigation-status-reset { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;min-width:0;white-space:normal; }
     .navigation-status-clock { color:var(--home-text); }
     .navigation-status-clock strong,.navigation-status-reset strong { color:var(--home-text);font-weight:600;font-variant-numeric:tabular-nums; }
     .navigation-status-clock small { width:100%;color:var(--home-muted);font-size:9px; }
+    .navigation-status-clock small [data-home-weather-icon] { color:var(--home-accent);font-size:11px; }
     .navigation-status-reset { padding-top:6px;border-top:1px solid var(--home-line); }
-    .navigation-status-reset span { color:var(--home-muted);font-size:10px; }
-    .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums; }
+    .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em; }
     .chaster-mode-context { display:flex;align-items:center;gap:9px;margin:0 0 8px;padding:8px 10px;border:1px solid color-mix(in srgb,#C65A7A 38%,var(--home-line));border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,#C65A7A 10%,var(--home-bg)),var(--home-bg));color:var(--home-muted);font-size:11px;line-height:1.35; }
     .chaster-mode-context > span:nth-child(2) { display:grid;gap:2px;min-width:0; }
     .chaster-mode-context strong { color:var(--home-text);font-weight:650; }
@@ -19688,7 +19692,7 @@
       <button type="button" class="tab" id="tabProfiles" role="tab" aria-label="Profiles" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">
         <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="" onerror="this.style.display='none';">
       </button>
-      <button type="button" class="tab" id="tabMarket" role="tab" aria-label="Shop" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🛒</button>
+      <button type="button" class="tab" id="tabMarket" role="tab" aria-label="Shop" aria-controls="dynamicContent" aria-selected="false" tabindex="-1"><span class="shop-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span></button>
       <button type="button" class="tab" id="tabInventory" role="tab" aria-label="Inventory" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📦</button>
       <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
@@ -19731,13 +19735,13 @@
                 <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
                 <div class="navigation-connections"><button type="button" class="navigation-signin-symbol" data-home-account aria-label="Sign in options">➜]</button><div class="home-services"></div></div>
                 <div class="navigation-status-strip" aria-label="Server timing and reset status">
-                  <span class="navigation-status-icon-stack" aria-hidden="true">
-                    <span class="navigation-status-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
-                    <span class="navigation-status-icon"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span>
+                  <span class="navigation-status-icon-stack">
+                    <span class="navigation-status-icon" data-home-sky-icon role="img" aria-label="Daytime"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span>
+                    <button type="button" class="navigation-status-icon navigation-status-shop" data-home-shop-link aria-label="Open shop"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></button>
                   </span>
                   <span class="navigation-status-details">
-                    <span class="navigation-status-clock"><strong data-home-clock>--:-- CST</strong><small>Regina · CST</small></span>
-                    <span class="navigation-status-reset"><strong>Shop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
+                    <span class="navigation-status-clock"><strong data-home-clock>--:--:-- CST</strong><small><span data-home-weather-icon aria-hidden="true">☀</span> <span data-home-weather-label>Regina · CST</span></small></span>
+                    <span class="navigation-status-reset"><b data-home-reset>--h --m --s</b></span>
                   </span>
                 </div>
               </div>
@@ -23275,6 +23279,10 @@
     // ============================================================================
     // STEAM LOGIN FUNCTIONALITY (updated for avatar)
     // ============================================================================
+    // Keep the shared client safe when this file is served outside the Atlantis
+    // wrapper. Atlantis injects the same flag, while Omerta simply evaluates to
+    // false instead of throwing during status/adult-control initialization.
+    const IS_ATLANTIS = window.ATLANTIS_PROFILE?.product === 'atlantis';
     const CANONICAL_API_BASE = 'https://illicit.up.railway.app';
     const API_BASE = /^https?:$/.test(window.location.protocol) && !/\.mmm\.page$/i.test(window.location.hostname)
       ? window.location.origin
@@ -24233,6 +24241,12 @@
     }
 
     function initOmertaAssistant() {
+      if (IS_ATLANTIS) {
+        document.getElementById('assistantToggle')?.remove();
+        document.getElementById('omertaAssistant')?.remove();
+        document.querySelector('#mascotGuideSetting')?.closest('.setting-item')?.remove();
+        return;
+      }
       const els = assistantElements();
       if (!els.root) return;
       if (els.root.dataset.bound === '1') {
@@ -24860,6 +24874,7 @@
     let adultAuthConfig = null;
     let adultAuthConfigLoading = false;
     async function loadAdultAuthConfig() {
+      if (IS_ATLANTIS) return;
       if (!canViewAdultContent() || adultAuthConfigLoading) return;
       adultAuthConfigLoading = true;
       const sessionToken = getSessionToken();
@@ -25169,6 +25184,7 @@
     }
 
     async function refreshHomeChasterStatus() {
+      if (IS_ATLANTIS) { clearHomeChasterStatus(); return; }
       if (!isChasterModeEnabled() || !getSessionToken()) {
         clearHomeChasterStatus();
         return;
@@ -25196,6 +25212,12 @@
     }
 
     function updateChasterModeUI() {
+      if (IS_ATLANTIS) {
+        userSettings.chasterMode = false;
+        document.querySelector('[data-chaster-mode-setting]')?.remove();
+        clearHomeChasterStatus();
+        return;
+      }
       const available = chasterModeAvailable();
       const row = document.querySelector('[data-chaster-mode-setting]');
       const input = document.getElementById('chasterModeSetting');
@@ -25568,6 +25590,15 @@
     }
 
     function updateAdultControls() {
+      if (IS_ATLANTIS) {
+        userSettings.adultMode = false;
+        userSettings.chasterMode = false;
+        document.getElementById('adultToggle')?.remove();
+        document.getElementById('adultModeSettingBtn')?.closest('.setting-item')?.remove();
+        document.querySelector('[data-chaster-mode-setting]')?.remove();
+        document.getElementById('adultConnectionsSection')?.remove();
+        return;
+      }
       refreshHomeGamePreviews();
       const isAdult = hasCurrentAdultServerProof();
       if (!isAdult) userSettings.adultMode = false;
@@ -25666,6 +25697,10 @@
     }
 
     function renderAdultConnections() {
+      if (IS_ATLANTIS) {
+        document.getElementById('adultConnectionsSection')?.remove();
+        return;
+      }
       const container = document.getElementById('adultConnectionsSection');
       if (!container) return;
       if (!canViewAdultContent()) {
@@ -25692,6 +25727,7 @@
     }
 
     function renderChasterIntegration() {
+      if (IS_ATLANTIS) return;
       renderAdultConnections();
     }
 
@@ -43468,6 +43504,8 @@
         img.style.height = '18px';
         img.style.objectFit = 'contain';
         iconContainer.appendChild(img);
+      } else if (tabName === 'market') {
+        iconContainer.innerHTML = '<span class="shop-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span>';
       } else {
         iconContainer.textContent = iconMap[tabName];
       }
@@ -46319,7 +46357,7 @@
       const avatarShape = userSettings.avatarShape === 'square' ? 'square' : 'circle';
       const b1Count = Math.max(0, Number(currentUser?.b1Count ?? currentUser?.b1_count) || 0);
       const arcadeBonus = Math.max(0, Number(currentUser?.arcadeBonusPercent ?? currentUser?.coin_bonus_percent) || 0);
-      const adultAssurance = currentUser?.adultVerification?.layer === 'zero' && currentUser?.adultVerification?.assuranceMethod
+      const adultAssurance = !(typeof IS_ATLANTIS !== 'undefined' && IS_ATLANTIS) && currentUser?.adultVerification?.layer === 'zero' && currentUser?.adultVerification?.assuranceMethod
         ? 'Layer 0' : '';
       const socials = currentUser ? publicIdentityLinks(currentUser.identities || [], currentUser.steamId || currentUser.id, {
         website: userSettings.profileWebsite, guns: userSettings.profileGuns
@@ -46601,20 +46639,37 @@
       if (!strip) return;
       const clock = strip.querySelector('[data-home-clock]');
       const reset = strip.querySelector('[data-home-reset]');
+      const sky = strip.querySelector('[data-home-sky-icon]');
+      const weatherIcon = strip.querySelector('[data-home-weather-icon]');
+      const weatherLabel = strip.querySelector('[data-home-weather-label]');
       if (!clock || !reset) return;
       const now = new Date();
       try {
-        const clockText = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Regina', hour: 'numeric', minute: '2-digit', hour12: true }).format(now);
+        const parts = reginaNowParts(now);
+        const isDay = parts.hour >= 7 && parts.hour < 19;
+        const clockText = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Regina', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).format(now);
         const rotation = typeof shopRotation === 'function' ? shopRotation(now) : null;
         const nextReset = rotation?.featuredEnd instanceof Date ? rotation.featuredEnd.getTime() : now.getTime() + 3600000;
-        const minutes = Math.max(0, Math.ceil((nextReset - now.getTime()) / 60000));
+        const totalSeconds = Math.max(0, Math.ceil((nextReset - now.getTime()) / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
         clock.textContent = clockText + ' CST';
-        reset.textContent = String(Math.floor(minutes / 60)).padStart(2, '0') + 'h ' + String(minutes % 60).padStart(2, '0') + 'm';
+        reset.textContent = String(hours).padStart(2, '0') + 'h ' + String(minutes).padStart(2, '0') + 'm ' + String(seconds).padStart(2, '0') + 's';
+        if (sky) {
+          sky.innerHTML = isDay
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.2A8.4 8.4 0 0 1 8.8 4a8.3 8.3 0 1 0 11.2 11.2Z"></path></svg>';
+          sky.setAttribute('aria-label', isDay ? 'Daytime in Regina' : 'Nighttime in Regina');
+        }
+        const weather = (typeof apiConnections !== 'undefined' ? apiConnections : []).find(connection => connection?.provider === 'openweather' && connection?.metadata?.locationName);
+        if (weatherLabel) weatherLabel.textContent = weather ? `${weather.metadata.locationName}${weather.metadata.temperatureC != null && Number.isFinite(Number(weather.metadata.temperatureC)) ? ` · ${Number(weather.metadata.temperatureC).toFixed(1)}°C` : ''}` : 'Regina · CST';
+        if (weatherIcon) weatherIcon.textContent = weather?.metadata?.conditionGroup ? weatherConditionIcon(weather.metadata.conditionGroup) : (isDay ? '☀' : '☾');
       } catch {
         clock.textContent = 'CST';
         reset.textContent = 'soon';
       }
-      if (!strip._homeStatusTimer) strip._homeStatusTimer = window.setInterval(updateHomeStatusStrip, 30000);
+      if (!strip._homeStatusTimer) strip._homeStatusTimer = window.setInterval(updateHomeStatusStrip, 1000);
     }
 
     function setupOmertaHome() {
@@ -46643,6 +46698,7 @@
         if (services) { services.dataset.ready = 'true'; refreshHomeServices(); mountHomeScroller(services, currentUser ? 'Your connected accounts' : 'Sign in with a connected service', true); }
         refreshHomeGamePreviews();
         document.querySelector('.omerta-home').addEventListener('click', handleHomeNavigation);
+        document.querySelector('[data-home-shop-link]')?.addEventListener('click', () => switchTab('market'));
         renderHomeProfile();
         quietNavigationTooltips();
       }
