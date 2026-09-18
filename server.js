@@ -433,6 +433,12 @@ const MANUAL_ADULT_VERIFICATION_PARTNERS = new Set(
     .map(value => value.trim().toLowerCase())
     .filter(Boolean)
 );
+const MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS = new Set(
+  String(process.env.MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean)
+);
 const DIDIT_AGE_CONFIGURED = Boolean(DIDIT_AGE_API_KEY && DIDIT_AGE_WORKFLOW_ID && DIDIT_AGE_WEBHOOK_SECRET);
 
 const oauthCallbackConfigurationWarnings = [];
@@ -7151,8 +7157,8 @@ async function requireUser(req, res, next) {
 }
 
 // Manual adult assurance is deliberately an operator action. Admin status is
-// not itself proof of age; it only permits an audited staff member to issue or
-// revoke a bounded Layer 0 attestation for a specific account.
+// not itself proof of age; it only permits an audited staff or allowlisted
+// trusted-partner operator to issue or revoke a bounded Layer 0 attestation.
 async function requireStaffOperator(req, res, next) {
   if (!req.steamId) return res.status(401).json({ error: 'Sign in as an authorized staff operator' });
   try {
@@ -7160,12 +7166,16 @@ async function requireStaffOperator(req, res, next) {
       'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
       [req.steamId]
     );
-    if (!result.rows[0]?.is_admin) {
+    const isAdmin = result.rows[0]?.is_admin === true;
+    const isTrustedPartner = MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS.has(String(req.steamId));
+    if (!isAdmin && !isTrustedPartner) {
       return res.status(403).json({ error: 'Staff authorization is required for manual age assurance' });
     }
     req.staffOperator = {
       accountId: req.steamId,
-      username: result.rows[0].username || null
+      username: result.rows[0].username || null,
+      isAdmin,
+      issuerType: isAdmin ? 'staff' : 'trusted_partner'
     };
     return next();
   } catch (err) {
@@ -12582,13 +12592,20 @@ async function resolveManualAdultTarget(value) {
 }
 
 // Staff/trusted-partner manual approval. This never accepts a browser-only
-// flag: the actor must already be an admin account and every grant is bounded,
-// reasoned, and persisted in the existing backend-only age_verifications table.
+// flag: the actor must already be an admin or allowlisted partner account, and
+// every grant is bounded, reasoned, and persisted in the backend-only table.
 app.post('/api/admin/adult-verification/manual', requireUser, requireStaffOperator, async (req, res) => {
   setNoStore(res);
   const issuerType = String(req.body?.issuerType || 'staff').trim().toLowerCase();
   if (!['staff', 'trusted_partner'].includes(issuerType)) {
     return res.status(400).json({ error: 'issuerType must be staff or trusted_partner' });
+  }
+  if (issuerType === 'staff' && req.staffOperator?.isAdmin !== true) {
+    return res.status(403).json({ error: 'Only staff admins may issue a staff attestation' });
+  }
+  if (issuerType === 'trusted_partner' && req.staffOperator?.isAdmin !== true
+    && req.staffOperator?.issuerType !== 'trusted_partner') {
+    return res.status(403).json({ error: 'Trusted partner authorization is required' });
   }
   const reason = String(req.body?.reason || '').replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
   if (reason.length < 10) return res.status(400).json({ error: 'Provide an audit reason of at least 10 characters' });

@@ -19,7 +19,9 @@ images, selfies, birth dates, and other documents are never accepted or saved.
 
 Trusted partners use `issuerType: "trusted_partner"` and must be present in the
 comma-separated, server-only `MANUAL_ADULT_VERIFICATION_PARTNERS` allowlist.
-This is still an operator-issued grant; a third-party client cannot self-verify.
+Their account IDs must also be listed in
+`MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS`. This is still an operator-issued
+grant; a third-party client cannot self-verify.
 
 The staff routes are:
 
