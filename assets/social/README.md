@@ -1,9 +1,10 @@
 # Social marks
 
 These are flat, transparent PNG exports for social avatars and small profile
-cards. `light` uses the green light-mode accent and `dark` uses the gold dark-
-mode accent. The banner exports are 2400×900 with a quiet grid and generous
-safe space for platform crops.
+cards. They use the actual UI glyphs (`⚡` and `🔱`), not replacement geometric
+logos. Omerta is green in light mode and red in dark mode; Atlantis is gold in
+light mode and blue in dark mode. The banner exports are 2400×900 with a quiet
+grid and generous safe space for platform crops.
 
 Files:
 
@@ -12,8 +13,8 @@ Files:
 - `omerta-banner-light.png`, `omerta-banner-dark.png`
 - `atlantis-banner-light.png`, `atlantis-banner-dark.png`
 
-Regenerate from the dependency-free drawing source with:
+Regenerate from the Windows glyph source with:
 
 ```text
-node support/build-social-assets.js
+powershell -NoProfile -ExecutionPolicy Bypass -File support/build-social-glyph-assets.ps1
 ```
