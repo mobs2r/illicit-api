@@ -6,10 +6,38 @@ body {
 .directory-widget {
   --mark-color: #65b5ff !important;
   --grid-color: #23415c !important;
+  --ui-accent: #65b5ff !important;
+  --ui-accent-strong: #8bd1ff !important;
+  --ui-border: #294861 !important;
+  --ui-border-strong: #477da4 !important;
+  --ui-surface: #0d1722 !important;
+  --ui-surface-2: #111f2c !important;
+  --ui-text: #eaf6ff !important;
+  --ui-muted: #9bb8cc !important;
+  --home-bg: #0d1722 !important;
+  --home-inset: #09111a !important;
+  --home-line: #294861 !important;
+  --home-text: #eaf6ff !important;
+  --home-muted: #9bb8cc !important;
+  --home-accent: #65b5ff !important;
 }
 .directory-widget[data-theme="light"] {
-  --mark-color: #d49b00 !important;
-  --grid-color: #dcc985 !important;
+  --mark-color: #2c83be !important;
+  --grid-color: #b9d7e8 !important;
+  --ui-accent: #237caf !important;
+  --ui-accent-strong: #176291 !important;
+  --ui-border: #a9c9db !important;
+  --ui-border-strong: #6ca6c9 !important;
+  --ui-surface: #f5fbff !important;
+  --ui-surface-2: #eaf5fb !important;
+  --ui-text: #173247 !important;
+  --ui-muted: #527287 !important;
+  --home-bg: #f5fbff !important;
+  --home-inset: #e8f4fb !important;
+  --home-line: #a9c9db !important;
+  --home-text: #173247 !important;
+  --home-muted: #527287 !important;
+  --home-accent: #237caf !important;
 }
 .zap-logo,
 body.omerta-light-mode .zap-logo,
@@ -93,12 +121,12 @@ body.omerta-light-mode .zap-logo,
   display: none !important;
 }
 .directory-widget[data-theme="light"] .omerta-welcome-art {
-  --mark-color: #bd8500 !important;
-  --grid-color: #c5b681 !important;
+  --mark-color: #237caf !important;
+  --grid-color: #b9d7e8 !important;
 }
 body.omerta-light-mode,
 html.omerta-light-mode {
-  background: #fcfaf2;
+  background: #f5fbff;
 }
 .directory-widget[data-theme="light"]
   :is(
@@ -120,7 +148,127 @@ html.omerta-light-mode {
 }
 .directory-widget[data-theme="light"] .omerta-home-visual {
   background:
-    radial-gradient(ellipse at 50% 100%, #ead6a2, transparent 80%), #fffaf0 !important;
+    radial-gradient(ellipse at 50% 100%, #cfe8f5, transparent 80%), #f5fbff !important;
+}
+
+/* Keep the shared leaderboard/chat surfaces on the Atlantis blue palette in
+   both themes. These rules are intentionally late so hard-coded legacy green
+   accents cannot leak through the product-profile boundary. */
+.directory-widget :is(.leaderboard-item, .leaderboard-headings, .leaderboard-sort-btn, .player-item, .b1-collector-summary, .b1-collector-row, .b1-collector-table, .chat-header, .chat-panel, .chat-wrapper, .chat-input, .chat-emote-btn, .chat-send, .status-bar, .section-item, .social-favicon-link) {
+  border-color: var(--ui-border) !important;
+}
+.directory-widget :is(.leaderboard-item, .leaderboard-headings, .player-item, .b1-collector-summary, .b1-collector-row, .chat-header, .chat-panel, .chat-wrapper, .status-bar, .section-item) {
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+.directory-widget :is(.leaderboard-rank, .leaderboard-balance, .leaderboard-name, .leaderboard-heading-btn, .leaderboard-heading-player, .player-name, .player-rank, .chat-name, .chat-header-title, .status-action, .status-user, .status-balance) {
+  color: var(--ui-accent) !important;
+}
+.directory-widget[data-theme="light"] :is(.leaderboard-item, .leaderboard-headings, .player-item, .b1-collector-summary, .b1-collector-row, .chat-header, .chat-panel, .chat-wrapper, .status-bar, .section-item) {
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+.directory-widget[data-theme="light"] :is(.leaderboard-name, .leaderboard-heading-player, .player-name, .chat-name, .chat-header-title, .setting-label, .detail-description) {
+  color: var(--ui-text) !important;
+}
+.directory-widget[data-theme="light"] :is(.leaderboard-rank, .leaderboard-balance, .leaderboard-heading-btn, .player-rank, .status-action, .status-user, .status-balance, .section-footer, .tab.active, .tab:hover) {
+  color: var(--ui-accent) !important;
+}
+.directory-widget[data-theme="light"] :is(.leaderboard-sort-btn, .leaderboard-heading-btn, .social-favicon-link, .chat-emote-btn, .chat-send, .tab) {
+  border-color: var(--ui-border-strong) !important;
+  background: var(--ui-surface-2) !important;
+}
+.directory-widget[data-theme="light"] :is(.b1-collector-stat strong, .b1-collector-summary strong, .b1-collector-name, .b1-collector-head, .b1-collector-rank, .b1-collector-count, .b1-collector-summary, .b1-collector-table, .b1-collector-row) {
+  color: var(--ui-accent) !important;
+  border-color: var(--ui-border) !important;
+}
+.directory-widget[data-theme="light"] :is(.omerta-home-card, .omerta-home-card-copy, .navigation-profile-card, .navigation-status-strip) {
+  color: var(--home-text) !important;
+  border-color: var(--home-line) !important;
+  background-color: var(--home-bg) !important;
+}
+.directory-widget[data-theme="light"] :is(.leaderboard-sort-btn.active, .leaderboard-heading-btn.active, .tab.active) {
+  background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-surface)) !important;
+}
+
+/* The shared client keeps the live theme on body.omerta-light-mode. Mirror
+   the palette there as well so Atlantis' light leaderboard, chat and settings
+   never fall back to Omerta's green success colors. Atlantis light uses the
+   warm gold accent; dark mode remains the blue/cyan palette above. */
+body.omerta-light-mode {
+  --ui-accent: #a8761c !important;
+  --ui-accent-strong: #79530d !important;
+  --ui-border: #d5c697 !important;
+  --ui-border-strong: #b99b57 !important;
+  --ui-surface: #fffdf5 !important;
+  --ui-surface-2: #fff8e4 !important;
+  --ui-text: #332c18 !important;
+  --ui-muted: #6b5b35 !important;
+  --home-bg: #fffdf5 !important;
+  --home-inset: #fff8e4 !important;
+  --home-line: #d5c697 !important;
+  --home-text: #332c18 !important;
+  --home-muted: #6b5b35 !important;
+  --home-accent: #a8761c !important;
+}
+.directory-widget :is(#profilesView, #libraryPanel, #gameDetailContent, #leaderboardContent, .chat-tools-dialog) {
+  --community-bg: #0d1722 !important;
+  --community-card: #111f2c !important;
+  --community-line: #294861 !important;
+  --community-text: #eaf6ff !important;
+  --community-muted: #9bb8cc !important;
+  --community-accent: #65b5ff !important;
+}
+body.omerta-light-mode :is(#profilesView, #libraryPanel, #gameDetailContent, #leaderboardContent, .chat-tools-dialog) {
+  --community-bg: #fffdf5 !important;
+  --community-card: #fff8e4 !important;
+  --community-line: #d5c697 !important;
+  --community-text: #332c18 !important;
+  --community-muted: #6b5b35 !important;
+  --community-accent: #a8761c !important;
+}
+.directory-widget[data-theme="light"] :is(#profilesView, #libraryPanel, #gameDetailContent, #leaderboardContent, .chat-tools-dialog) {
+  --community-bg: #fffdf5 !important;
+  --community-card: #fff8e4 !important;
+  --community-line: #d5c697 !important;
+  --community-text: #332c18 !important;
+  --community-muted: #6b5b35 !important;
+  --community-accent: #a8761c !important;
+}
+body.omerta-light-mode :is(.leaderboard-item, .leaderboard-headings, .leaderboard-sort-btn, .player-item, .directory-entry, .b1-collector-summary, .b1-collector-row, .b1-collector-table, .chat-header, .chat-panel, .chat-wrapper, .chat-input, .chat-emote-btn, .chat-send, .status-bar, .section-item, .social-favicon-link) {
+  border-color: var(--ui-border) !important;
+}
+body.omerta-light-mode :is(.leaderboard-item, .leaderboard-headings, .player-item, .directory-entry, .b1-collector-summary, .b1-collector-row, .chat-header, .chat-panel, .chat-wrapper, .status-bar, .section-item) {
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+body.omerta-light-mode :is(.leaderboard-rank, .directory-rank, .leaderboard-balance, .leaderboard-name, .directory-name, .leaderboard-heading-btn, .leaderboard-heading-player, .player-name, .player-rank, .chat-name, .chat-header-title, .status-action, .status-user, .status-balance, .directory-uid, .directory-you) {
+  color: var(--ui-accent) !important;
+}
+body.omerta-light-mode :is(.leaderboard-name, .leaderboard-heading-player, .directory-name, .player-name, .chat-name, .chat-header-title, .setting-label, .detail-description) {
+  color: var(--ui-text) !important;
+}
+body.omerta-light-mode :is(.leaderboard-sort-btn, .leaderboard-heading-btn, .social-favicon-link, .chat-emote-btn, .chat-send, .tab) {
+  border-color: var(--ui-border-strong) !important;
+  background: var(--ui-surface-2) !important;
+}
+body.omerta-light-mode :is(.leaderboard-sort-btn.active, .leaderboard-heading-btn.active, .tab.active, .directory-entry.is-self) {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface)) !important;
+  border-color: var(--ui-border-strong) !important;
+}
+body.omerta-light-mode .directory-entry.is-self {
+  border-left-color: var(--ui-accent) !important;
+  box-shadow: inset 3px 0 var(--ui-accent) !important;
+}
+.directory-widget .directory-entry.is-self {
+  box-shadow: inset 3px 0 var(--community-accent) !important;
+}
+body.omerta-light-mode .directory-widget .directory-entry.is-self,
+.directory-widget[data-theme="light"] .directory-entry.is-self {
+  box-shadow: inset 3px 0 #a8761c !important;
+}
+body.omerta-light-mode :is(.b1-collector-stat strong, .b1-collector-summary strong, .b1-collector-name, .b1-collector-head, .b1-collector-rank, .b1-collector-count) {
+  color: var(--ui-accent) !important;
 }
 @media (max-height: 640px) {
   .omerta-welcome-art .zap-logo::after {

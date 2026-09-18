@@ -41,7 +41,7 @@ File: `mmm-page-embed.html`
 
 ## Neocities
 
-**Current direction (September 11, 2026):** Atlantis is shelved. Use `support/neocities-embed.html` for the Neocities main page and `support/tumblr-embed.html` for Tumblr. Both load the canonical Omerta service. Back up the existing hosted document before replacing it. Archived Atlantis wrappers under `support/atlantis` are not releases or downloads.
+**Current direction (September 18, 2026):** Neocities remains the Omerta relay. Tumblr uses `support/tumblr-embed.html`, which points at the dedicated Atlantis Chat service so Tumblr only receives the family-friendly product profile. Back up the existing hosted document before replacing it. The Atlantis service must be deployed from its own Railway environment and database; never point a Tumblr wrapper at the Omerta origin.
 
 File: `neocities-embed.html`
 
@@ -52,9 +52,11 @@ File: `neocities-embed.html`
 
 The free Neocities plan is enough for this one-file relay. A custom domain is a paid Supporter feature and is not required.
 
-## Tumblr
+## Tumblr (Atlantis Chat)
 
 File: `tumblr-embed.html`
+
+This layer intentionally targets `https://ill.up.railway.app` (Atlantis), not `https://illicit.up.railway.app` (Omerta). Keep the Atlantis policy allow-list and response sanitizer enabled; do not add adult, Chaster, gambling, or restricted provider routes to the Atlantis service.
 
 > **Insecure / not recommended:** the relay rendered successfully at first, but the project's Tumblr account was automatically terminated immediately after testing. The termination screen did not identify a specific rule. This label describes platform/account-enforcement risk, not a confirmed credential leak in the relay. Do not test this layer on an account you cannot afford to lose; a normal Tumblr page with an ordinary link to `https://illicit.page/` is the safer Tumblr presence.
 
@@ -62,7 +64,7 @@ The HTML remains downloadable for inspection and for an approved/restored accoun
 
 1. On the web, open **Settings**, choose the blog, turn on **Enable custom theme**, and select **Edit Theme → Edit HTML**.
 2. Back up the old theme, replace the complete theme source with this file, choose **Update Preview**, then **Save**.
-3. Add the exact `https://<blog>.tumblr.com` origin to `EMBED_ALLOWED_ORIGINS` and redeploy Railway.
+3. Add the exact `https://<blog>.tumblr.com` origin to the Atlantis service's `ATLANTIS_EMBED_ALLOWED_ORIGINS` and redeploy that service.
 4. Confirm the blog remains public and verify the relay without assuming that a successful preview means the account is safe from later enforcement.
 
 ## GitHub Pages

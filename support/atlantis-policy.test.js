@@ -11,6 +11,7 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
   for (const route of [
     "/auth/kick",
     "/auth/chaster",
+    "/api/guide",
     "/api/auth/adult-config",
     "/api/me/adult-session",
     "/api/me/e621-link",
@@ -111,6 +112,19 @@ test("chat is live-capable while wagering, adult channels and remote GIF sockets
   assert.throws(() => policy.assertText("hello", { gifUrl: "x" }));
   assert.doesNotThrow(() => policy.assertText("Nice game!"));
 });
+test("Atlantis response policy strips restricted fields and historical adult chat", () => {
+  const payload = policy.sanitizePayload({
+    username: "sailor",
+    adultVerification: { provider: "manual_staff", status: "approved" },
+    settings: { theme: "dark", chasterMode: true },
+    messages: [
+      { channel: "general", body: "hello" },
+      { channel: "nsfw", body: "hidden" },
+      { channel: "general", body: "visit chaster.app" },
+    ],
+  }, "/api/chat/history");
+  assert.deepEqual(payload, { username: "sailor", settings: { theme: "dark" }, messages: [{ channel: "general", body: "hello" }] });
+});
 test("dedicated environment cannot silently share Omerta database or OAuth credentials", () => {
   const env = {
     PRODUCT_PROFILE: "atlantis",
@@ -201,6 +215,8 @@ test("shared interface preserves core shell and game code with its own theme and
   assert.doesNotMatch(html, /<div class="typing-training-links">/);
   assert.match(html, /🔱/);
   assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
+  assert.doesNotMatch(html, /id="(?:adultToggle|adultModeSettingBtn|assistantToggle|omertaAssistant)"/);
+  assert.doesNotMatch(html, /<span class="setting-label">Chaster mode<\/span>/);
   for (const match of html.matchAll(
     /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g,
   ))

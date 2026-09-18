@@ -59,6 +59,22 @@ function tintCss(css) {
       },
     );
 }
+function stripRestrictedMarkup(source) {
+  let html = String(source || "");
+  // These controls are part of the shared Omerta document, but must not be
+  // shipped in the Atlantis DOM at all. Route and response policy below is a
+  // second boundary for clients that do not execute the browser helpers.
+  html = html
+    .replace(/<button\b[^>]*\bid="adultToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<div class="setting-item">\s*<span class="setting-label">Alyx Guide<\/span>[\s\S]*?<\/div>/gi, "")
+    .replace(/<div class="setting-item chaster-mode-setting"[\s\S]*?<span class="setting-label">Chaster mode<\/span>[\s\S]*?<\/div>\s*<\/div>/gi, "")
+    .replace(/<div[^>]*id="adultConnectionsSection"[^>]*>[\s\S]*?<\/div>/gi, "")
+    .replace(/<button\b[^>]*\bid="assistantToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<aside\b[^>]*\bid="omertaAssistant"[^>]*>[\s\S]*?<\/aside>/gi, "")
+    .replace(/Alyx, the Traitor Fox|Alyx Gallery|Alyx Guide|Message Alyx(?:…)?/g, "Community Guide");
+  return html;
+}
 let cachedSource, cachedHtml;
 function render(source) {
   if (source === cachedSource) return cachedHtml;
@@ -68,7 +84,7 @@ function render(source) {
     reactions: policy.reactionEntries,
     topics,
   });
-  let html = source
+  let html = stripRestrictedMarkup(source)
     .replace(
       /<style>([\s\S]*?)<\/style>/g,
       (_, css) => `<style>${tintCss(css)}</style>`,
@@ -100,7 +116,7 @@ function render(source) {
     .replace(/15% chance of five coins/g, "one coin per click");
   html = html.replace(
     "<head>",
-    `<head><script>window.ATLANTIS_PROFILE=${config};</script>`,
+    `<head><script>window.ATLANTIS_PROFILE=${config};window.ATLANTIS_SFW=true;</script>`,
   );
   html = html.replace(
     "</head>",
@@ -146,4 +162,4 @@ const topics = [
     text: "Open the chat bar at the bottom to join. Sign in to send messages and use standard reactions. Keep conversations family-friendly. External GIFs, links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
   },
 ];
-module.exports = { render, tintCss, icon, topics };
+module.exports = { render, tintCss, stripRestrictedMarkup, icon, topics };

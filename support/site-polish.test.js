@@ -151,14 +151,17 @@ test('home layout retains static branding and puts the full directory before the
 
 test('home ribbons provide compact status context and fast wheel travel', () => {
   assert.match(html, /class="navigation-status-strip"[^>]*aria-label="Server timing and reset status"/);
-  assert.match(html, /class="navigation-status-icon-stack"[^>]*aria-hidden="true"/);
+  assert.match(html, /class="navigation-status-icon-stack"/);
+  assert.match(html, /data-home-sky-icon/);
+  assert.match(html, /data-home-shop-link/);
   assert.match(html, /navigation-status-icon-stack[\s\S]*?M4 5h2l1\.4 9\.3/);
   assert.match(html, /navigation-status-strip \{[^}]*align-self:center[^}]*min-height:130px/);
   assert.match(html, /navigation-status-strip \{[^}]*grid-row:1;/);
   assert.match(html, /navigation-home \.navigation-welcome-content \{[^}]*top:clamp\(0px,3cqh,22px\)/);
   assert.match(html, /data-home-clock/);
   assert.match(html, /data-home-reset/);
-  assert.match(html, /<strong>Shop reset<\/strong>/);
+  assert.doesNotMatch(html, /<strong>Shop reset<\/strong>/);
+  assert.match(html, /data-home-reset>--h --m --s/);
   assert.match(html, /shopRotation\(now\)[\s\S]*featuredEnd/);
   assert.match(html, /rail\.addEventListener\('wheel',[\s\S]*event\.preventDefault\(\)[\s\S]*rail\.scrollLeft \+= delta \* scale/);
   assert.match(html, /while \(rail\.scrollWidth <= rail\.clientWidth \+ 2 && repeats\+\+ < 1\)/);

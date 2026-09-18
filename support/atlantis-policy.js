@@ -58,7 +58,7 @@ const allowedApi = [
   /^\/api\/library\/(?:webfishing_lure|super_animal_royale|minecraft)\/(?:metadata|players)$/,
   /^\/api\/auth\/(?:config|session-token|link-ticket|register|local|2fa\/verify|recovery\/(?:request|reset))$/,
   /^\/api\/me(?:\/(?:refresh-b1|refresh-sar|identities|identity|identity-display|google-profile-display|credentials|account|connections|socials|2fa(?:\/(?:setup|enable))?|recovery|recovery-codes|phone\/(?:request|verify)))?$/,
-  /^\/api\/(?:logout|logout-all|sessions(?:\/[^/]+)?|settings|guide|transactions)$/,
+  /^\/api\/(?:logout|logout-all|sessions(?:\/[^/]+)?|settings|transactions)$/,
   /^\/api\/public\/(?:leaderboard|weekly-leaderboard|global-stats|tip-leaderboard|players\/search|b1-collectors(?:\/refresh)?|b1count\/[^/]+|profile\/(?:username\/|id\/|uid\/)?[^/]+|item\/[^/]+)$/,
   /^\/api\/chat\/(?:history|resolve-user|dm-contacts|dm-threads|rooms|message(?:\/\d+(?:\/reaction)?)?|moderation(?:\/(?:message\/\d+\/hide|ban|unban))?)$/,
   /^\/api\/game\/(?:zap|send|typing\/(?:start|submit|stats|races(?:\/(?:quickplay|[^/]+)(?:\/(?:join|start|progress|leave))?)?)|pool-result)$/,
@@ -66,6 +66,34 @@ const allowedApi = [
   /^\/api\/(?:auction(?:\/(?:history\/[^/]+|list|cancel-listing|buy|buy-order|cancel-order|fill-order))?|trades(?:\/(?:create|respond))?|trade-candidates(?:\/hide)?|follows\/add|friends(?:\/(?:add|accept|remove))?)$/,
   /^\/api\/(?:rewards(?:\/claim)?|chess\/rooms(?:\/[a-f0-9]+)?|place(?:\/world(?:\/config|\/pixel|\/batch)?|\/palette|\/pixel)?)$/,
 ];
+const restrictedRoute = /^(?:\/auth\/chaster(?:\/|$)|\/api\/(?:guide|(?:chaster|chasterstrike)(?:\/|$)|(?:adult|nsfw|e621|lovense|pishock)(?:[-/]|$)))/i;
+const restrictedKey = /^(?:adult|nsfw|chaster|e621|lovense|pishock)(?:_|[A-Z]|$)|_(?:adult|nsfw|chaster|e621|lovense|pishock)(?:_|$)/i;
+const restrictedText = /(?:https?:\/\/|www\.)?(?:chaster(?:\.app)?|e621(?:\.net)?|lovense(?:\.com)?|pishock|nsfw)/i;
+
+function sanitizePayload(value, route = "") {
+  if (Array.isArray(value)) {
+    const items = value
+      .map((item) => sanitizePayload(item, route))
+      .filter((item) => item !== undefined);
+    if (/^\/api\/chat\/(?:history|message)/.test(route)) {
+      return items.filter((item) => {
+        if (!item || typeof item !== "object") return true;
+        const channel = String(item.channel || "").toLowerCase();
+        const body = String(item.body || item.content || "");
+        return channel !== "nsfw" && !restrictedText.test(body);
+      });
+    }
+    return items;
+  }
+  if (!value || typeof value !== "object") return value;
+  const output = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (restrictedKey.test(key) || /^(?:provider|type)$/i.test(key) && restrictedText.test(String(child))) continue;
+    const cleaned = sanitizePayload(child, route);
+    if (cleaned !== undefined) output[key] = cleaned;
+  }
+  return output;
+}
 function httpAllowed(path) {
   if (
     path === "/" ||
@@ -98,12 +126,13 @@ function httpAllowed(path) {
 function socketAllowed(data) {
   return (
     socketTypes.has(data.type) &&
-    data.channel !== "nsfw" &&
+    String(data.channel || "").toLowerCase() !== "nsfw" &&
     !data.adultSession &&
     !data.gifUrl &&
     !data.gif_url &&
     !(Number(data.wager) > 0) &&
-    !(Number(data.bet) > 0)
+    !(Number(data.bet) > 0) &&
+    !/(?:https?:\/\/|www\.|\b(?:chaster|e621|lovense|pishock|nsfw)\b)/i.test(String(data.content || data.body || ""))
   );
 }
 function assertText(body, options = {}) {
@@ -153,6 +182,8 @@ function middleware(req, res, next) {
   } catch (_) {
     return res.status(400).json({ error: "Invalid path" });
   }
+  if (restrictedRoute.test(route))
+    return res.status(404).json({ error: "This feature is not part of Atlantis Chat." });
   if (route === "/api/integrations/catalog") return res.json({ providers: [] });
   if (route === "/api/chat/emotes")
     return res.json({
@@ -182,7 +213,7 @@ function middleware(req, res, next) {
           ),
         ),
       };
-    return original(payload);
+    return original(sanitizePayload(payload, route));
   };
   next();
 }
@@ -216,6 +247,8 @@ module.exports = {
   itemIds,
   catalog,
   reactions,
+  restrictedRoute,
+  sanitizePayload,
   reactionEntries,
   socketAllowed,
   httpAllowed,
