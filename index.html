@@ -19409,6 +19409,7 @@
     .navigation-profile-link:hover .navigation-profile-arrow { color:var(--profile-accent);opacity:1; }
     .navigation-profile-tagline { margin:5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--home-text);font-size:12px;line-height:1.4; }
     .navigation-profile-meta { display:flex;flex-wrap:nowrap;align-items:center;gap:5px 12px;overflow:hidden;white-space:nowrap;margin-top:6px;font-size:10px;line-height:1.3;color:var(--home-muted); }
+    .navigation-account-banner { grid-column:1/-1;display:flex;align-items:center;gap:7px;margin-top:2px;padding:7px 9px;border:1px solid color-mix(in srgb,#ffb454 45%,var(--home-line));border-radius:8px;background:color-mix(in srgb,#ffb454 10%,transparent);color:#ffd18c;font-size:11px;line-height:1.35; }
     .navigation-profile-context { display:inline-flex;align-items:baseline;gap:4px; }
     .navigation-profile-context strong { font-weight:500;font-variant-numeric:tabular-nums;color:var(--home-text); }
     .navigation-profile-footer { grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0; }
@@ -31842,6 +31843,9 @@
             balance: data.balance,
             avatar: data.avatar,
             isAdmin: data.isAdmin,
+            accountBanned: !!(data.accountBanned ?? data.account_banned),
+            banReason: data.banReason || data.ban_reason || null,
+            bannedAt: data.bannedAt || data.banned_at || null,
             uid: data.uid || null,
             provider: data.provider,
             isSteam: data.isSteam,
@@ -46102,7 +46106,9 @@
       const socials = currentUser ? publicIdentityLinks(currentUser.identities || [], currentUser.steamId || currentUser.id, {
         website: userSettings.profileWebsite, guns: userSettings.profileGuns
       }) : '';
-      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId, cover, tagline, avatarShape, b1Count, arcadeBonus, socials]);
+      const accountBanned = !!(currentUser?.accountBanned ?? currentUser?.account_banned);
+      const banReason = String(currentUser?.banReason ?? currentUser?.ban_reason ?? 'This account is suspended from interactive features.').trim();
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId, cover, tagline, avatarShape, b1Count, arcadeBonus, socials, accountBanned, banReason]);
       if (root.dataset.signature === signature) return;
       root.dataset.signature = signature;
       root.classList.toggle('is-signed-in', !!currentUser);
@@ -46127,6 +46133,13 @@
 
       const copy = document.createElement('div'); copy.className = 'navigation-profile-copy';
       copy.append(heading);
+      if (accountBanned) {
+        const banner = document.createElement('div');
+        banner.className = 'navigation-account-banner';
+        banner.innerHTML = '<span aria-hidden="true">⛔</span><span></span>';
+        banner.lastElementChild.textContent = banReason;
+        card.append(banner);
+      }
       const link = document.createElement('a');
       link.className = 'navigation-profile-link'; link.href = '/?id=' + encodeURIComponent(profileId || '');
       link.dataset.homeProfile = 'true'; link.setAttribute('aria-label', 'Open your profile');

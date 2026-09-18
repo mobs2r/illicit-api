@@ -869,6 +869,9 @@ pool.connect((err, client, release) => {
 
 const ECONOMY_MIN_AMOUNT = 0.1;
 const GAME_MAX_BET = 5000;
+// Wallets are numeric(20,3); keep gameplay bets bounded while allowing a
+// realistic long-lived balance instead of the old one-million placeholder.
+const COIN_MAX_BALANCE = 32000000000;
 const LOTTERY_TICKET_PRICE = 10;
 const LOTTERY_TICKET_POOL_SHARE = 0.85;
 const LOTTERY_BASE_JACKPOT = 500;
@@ -1248,6 +1251,9 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS hide_from_leaderboard boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
       ADD COLUMN IF NOT EXISTS deletion_notice text,
+      ADD COLUMN IF NOT EXISTS banned_at timestamptz,
+      ADD COLUMN IF NOT EXISTS ban_reason text,
+      ADD COLUMN IF NOT EXISTS banned_by text REFERENCES players(steam_id) ON DELETE SET NULL,
       ADD COLUMN IF NOT EXISTS chaster_username text,
       ADD COLUMN IF NOT EXISTS chaster_profile_url text,
       ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -2091,6 +2097,9 @@ async function ensureArcadeEconomyTables() {
         ADD COLUMN IF NOT EXISTS profile_showcase_item text,
         ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
         ADD COLUMN IF NOT EXISTS deletion_notice text,
+        ADD COLUMN IF NOT EXISTS banned_at timestamptz,
+        ADD COLUMN IF NOT EXISTS ban_reason text,
+        ADD COLUMN IF NOT EXISTS banned_by text REFERENCES players(steam_id) ON DELETE SET NULL,
         ADD COLUMN IF NOT EXISTS chaster_username text,
         ADD COLUMN IF NOT EXISTS chaster_profile_url text,
         ADD COLUMN IF NOT EXISTS chaster_linked_at timestamptz,
@@ -7087,6 +7096,20 @@ function getBearerToken(req) {
   return getRequestAuthToken(req);
 }
 
+async function getAccountBanStatus(accountId) {
+  if (!accountId || !dbConnected) return { banned: false, reason: null, bannedAt: null };
+  const result = await pool.query(
+    'SELECT banned_at, ban_reason FROM players WHERE steam_id = $1 LIMIT 1',
+    [accountId]
+  );
+  const row = result.rows[0] || {};
+  return {
+    banned: !!row.banned_at,
+    bannedAt: row.banned_at || null,
+    reason: row.ban_reason || 'This account is suspended from interactive features.'
+  };
+}
+
 async function requireUser(req, res, next) {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const token = getBearerToken(req);
@@ -7095,6 +7118,22 @@ async function requireUser(req, res, next) {
   if (!steamId) return res.status(401).json({ error: 'Invalid token' });
   req.token = token;
   req.steamId = steamId;
+  try {
+    req.accountBan = await getAccountBanStatus(steamId);
+  } catch {
+    return res.status(503).json({
+      code: 'account_status_unavailable',
+      error: 'Account status is temporarily unavailable; write access is disabled.'
+    });
+  }
+  if (req.accountBan.banned && !['GET', 'HEAD', 'OPTIONS'].includes(String(req.method || '').toUpperCase())) {
+    return res.status(403).json({
+      code: 'account_banned',
+      error: req.accountBan.reason,
+      accountBanned: true,
+      bannedAt: req.accountBan.bannedAt
+    });
+  }
   next();
 }
 
@@ -13663,7 +13702,7 @@ app.get('/api/me', requireUser, async (req, res) => {
     const steamId = req.steamId;
 
     const player = await pool.query(`
-      SELECT uid, username, balance, avatar, is_admin, created_at,
+      SELECT uid, username, balance, avatar, is_admin, created_at, banned_at, ban_reason,
              login_username, email, password_hash, totp_enabled_at, b1_count, b1_last_synced, vanity_slug,
              sar_level, sar_level_synced_at, sar_level_sync_status, sar_level_source,
              e621_username, e621_user_id, e621_profile_url, e621_linked_at, e621_display_on_profile,
@@ -13695,8 +13734,11 @@ app.get('/api/me', requireUser, async (req, res) => {
       steamId: steamId,
       username: player.rows[0]?.username || 'User',
       balance: parseFloat(player.rows[0]?.balance) || 0,
-      avatar: player.rows[0]?.avatar || null,
+      avatar: player.rows[0]?.banned_at ? null : (player.rows[0]?.avatar || null),
       isAdmin: player.rows[0]?.is_admin || false,
+      accountBanned: !!player.rows[0]?.banned_at,
+      banReason: player.rows[0]?.ban_reason || null,
+      bannedAt: player.rows[0]?.banned_at || null,
       uid: Number(player.rows[0]?.uid) || null,
       joinedAt: player.rows[0]?.created_at || null,
       loginUsername: player.rows[0]?.login_username || null,
@@ -15960,7 +16002,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
     let result;
     try {
       result = await pool.query(`
-        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
+        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.banned_at, p.ban_reason, p.balance,
                p.b1_count, p.b1_last_synced, p.sar_level, p.sar_level_synced_at,
                ul.ball_item_id AS equipped_ball_item_id,
                ul.ball_instance_id AS equipped_ball_instance_id,
@@ -16113,7 +16155,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
     } catch (err) {
       console.warn('Public leaderboard stat joins skipped:', err.message);
       result = await pool.query(`
-        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.balance,
+        SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar, p.banned_at, p.ban_reason, p.balance,
                p.b1_count, p.b1_last_synced, p.sar_level, p.sar_level_synced_at,
                'clash'::text AS equipped_ball_item_id,
                NULL::uuid AS equipped_ball_instance_id,
@@ -16237,7 +16279,10 @@ app.get('/api/public/leaderboard', async (req, res) => {
         profile_guns: sanitizeGunsLolUrl(row.profile_guns),
         profile_name_color: sanitizeProfileNameColor(row.profile_name_color),
         profile_name_font: sanitizeProfileNameFont(row.profile_name_font),
-        avatar: row.avatar || null,
+        avatar: row.banned_at ? null : (row.avatar || null),
+        account_banned: !!row.banned_at,
+        ban_reason: row.ban_reason || null,
+        banned_at: row.banned_at || null,
         balance: parseFloat(row.balance) || 0,
         b1_count: parseInt(row.b1_count) || 0,
         b1_last_synced: row.b1_last_synced || null,
@@ -16565,7 +16610,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     let playerResult;
     try {
       playerResult = await pool.query(`
-        SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, b1_count, b1_last_synced,
+        SELECT steam_id, uid, username, login_username, vanity_slug, balance, avatar, banned_at, ban_reason, b1_count, b1_last_synced,
                sar_level, sar_level_synced_at, pool_elo, created_at,
                deleted_at, deletion_notice,
                profile_bio, profile_showcase_item, chaotic_integrations
@@ -16576,7 +16621,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     } catch (err) {
       console.warn(`Public profile core fields fallback for ${steamId}: ${err.message}`);
       playerResult = await pool.query(`
-        SELECT steam_id, uid, username, balance, avatar, b1_count, b1_last_synced,
+        SELECT steam_id, uid, username, balance, avatar, banned_at, ban_reason, b1_count, b1_last_synced,
                sar_level, sar_level_synced_at, created_at,
                deleted_at, deletion_notice
         FROM players
@@ -16906,7 +16951,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_username: player.vanity_slug || player.login_username || player.username || 'Anonymous',
         vanity_url: player.vanity_slug || '',
         balance: parseFloat(player.balance) || 0,
-        avatar: player.avatar || null,
+        avatar: player.banned_at ? null : (player.avatar || null),
+        account_banned: !!player.banned_at,
+        ban_reason: player.ban_reason || null,
+        banned_at: player.banned_at || null,
         b1_count: playerB1Count,
         b1_bonus_percent: Number(playerCoinBonus.bonusPercent) || 0,
         b1_last_synced: player.b1_last_synced || null,
@@ -17325,7 +17373,7 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
     const steamId = isValidPlayerId(query) ? query : await resolvePublicPlayerIdByUsername(query);
     if (steamId === req.steamId) return res.status(400).json({ error: 'Choose another user' });
     const result = await pool.query(
-      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, banned_at, ban_reason, uid
        FROM players
        WHERE steam_id = $1
        LIMIT 1`,
@@ -17338,7 +17386,10 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
         steamId: player.steam_id,
         username: player.username || player.login_username || 'Steam User',
         profileUsername: player.vanity_slug || player.login_username || player.username || 'Steam User',
-        avatar: player.avatar || null,
+        avatar: player.banned_at ? null : (player.avatar || null),
+        accountBanned: !!player.banned_at,
+        banReason: player.ban_reason || null,
+        bannedAt: player.banned_at || null,
         uid: player.uid || null
       }
     });
@@ -17627,7 +17678,7 @@ app.post('/api/game/deduct-coins', requireUser, async (req, res) => {
   const gameBet = ['pachinko_bet', 'roulette_bet', 'crash_bet', 'pool_bot_easy', 'pool_bot_normal', 'pool_bot_hard', 'game_bet'].includes(reason);
   let amount;
   try {
-    amount = requestedCoinAmount(req.body.amount, { maximum: gameBet ? GAME_MAX_BET : 1000000, label: gameBet ? 'Bet' : 'Amount' });
+    amount = requestedCoinAmount(req.body.amount, { maximum: gameBet ? GAME_MAX_BET : COIN_MAX_BALANCE, label: gameBet ? 'Bet' : 'Amount' });
     poolSessionSpecFromSpend(reason, amount);
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Invalid amount' });
@@ -18794,7 +18845,7 @@ app.post('/api/game/typing/submit', requireUser, async (req, res) => {
 
     let newBalance = Number(player.rows[0].balance) || 0;
     if (reward > 0) {
-      newBalance = normalizeCoinAmount(newBalance + reward, -1000000, 1000000);
+      newBalance = normalizeCoinAmount(newBalance + reward, -COIN_MAX_BALANCE, COIN_MAX_BALANCE);
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
       await client.query(
         'INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)',
@@ -20422,7 +20473,7 @@ app.get('/api/economy/account', requireUser, async (req, res) => {
                     FROM coin_bonds WHERE steam_id = $1 AND claimed_at IS NULL`, [req.steamId])
     ]);
     await client.query('COMMIT');
-    const balance = normalizeCoinAmount(player.rows[0]?.balance || 0, -1000000, 1000000);
+    const balance = normalizeCoinAmount(player.rows[0]?.balance || 0, -COIN_MAX_BALANCE, COIN_MAX_BALANCE);
     res.json({
       balance,
       debt: normalizeCoinAmount(Math.max(0, -balance), 0),
@@ -20924,10 +20975,10 @@ app.post('/api/inventory/use', requireUser, async (req, res) => {
       await consumeInventoryItem(client, req.steamId, itemId, 'active', instanceId);
       const result = buildScratcherResult(item);
       const player = await ensurePlayer(client, req.steamId);
-      let newBalance = normalizeCoinAmount(Number(player.balance) || 0, -1000000, 1000000);
+      let newBalance = normalizeCoinAmount(Number(player.balance) || 0, -COIN_MAX_BALANCE, COIN_MAX_BALANCE);
       let grantedItems = [];
       if (result.prize.type === 'coins') {
-        newBalance = normalizeCoinAmount(newBalance + Number(result.prize.amount || 0), -1000000, 1000000);
+        newBalance = normalizeCoinAmount(newBalance + Number(result.prize.amount || 0), -COIN_MAX_BALANCE, COIN_MAX_BALANCE);
         await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.steamId]);
         await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [req.steamId, result.prize.amount, `scratcher:${itemId}`]);
       } else if (result.prize.type === 'item') {
@@ -21629,7 +21680,7 @@ app.get('/api/engagement/daily', requireUser, async (req, res) => {
       window_started_at: resetSlot.slotStart.toISOString(),
       quest_date: questState.questDate,
       wallet: {
-        balance: normalizeCoinAmount(Number(wallet.balance) || 0, -1000000, 1000000),
+        balance: normalizeCoinAmount(Number(wallet.balance) || 0, -COIN_MAX_BALANCE, COIN_MAX_BALANCE),
         earned_today: normalizeCoinAmount(Number(wallet.earned_today) || 0, 0, 1000000),
         spent_today: normalizeCoinAmount(Number(wallet.spent_today) || 0, 0, 1000000)
       },
@@ -21854,7 +21905,7 @@ app.post('/api/lottery/buy', requireUser, async (req, res) => {
     await client.query('UPDATE lottery_draws SET tickets_sold = tickets_sold + $2 WHERE id = $1', [draw_id, quantity]);
     
     await client.query('COMMIT');
-    const newBalance = normalizeCoinAmount(balance - totalPrice, -1000000, 1000000);
+    const newBalance = normalizeCoinAmount(balance - totalPrice, -COIN_MAX_BALANCE, COIN_MAX_BALANCE);
     res.json({ success: true, quantity, numbers: requestedNumbers, tickets, total_price: totalPrice, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -22017,31 +22068,40 @@ function pachinkoPickSlots(seed, salt, count, excluded = new Set()) {
   return slots;
 }
 
-function pachinkoRandomSlotMultiplier(seed, slot) {
+function pachinkoRandomSlotMultiplier(seed, slot, polarity = 'balanced') {
   const edge = slot === 0 || slot === PACHINKO_SLOT_COUNT - 1;
-  const min = edge ? PACHINKO_SLOT_MIN_MULTIPLIER - 1 : PACHINKO_SLOT_MIN_MULTIPLIER;
-  const max = edge ? PACHINKO_EDGE_MAX_MULTIPLIER : PACHINKO_SLOT_MAX_MULTIPLIER;
+  let min;
+  let max;
+  if (polarity === 'positive') {
+    min = edge ? 0.5 : 0.35;
+    max = edge ? 4.5 : 3.25;
+  } else if (polarity === 'negative') {
+    min = edge ? -5.5 : -4.25;
+    max = -0.35;
+  } else {
+    min = edge ? PACHINKO_SLOT_MIN_MULTIPLIER - 1 : PACHINKO_SLOT_MIN_MULTIPLIER;
+    max = edge ? PACHINKO_EDGE_MAX_MULTIPLIER : PACHINKO_SLOT_MAX_MULTIPLIER;
+  }
   let value = min + pachinkoSeedUnit(seed, `multiplier:${slot}`) * (max - min);
   if (Math.abs(value) < 0.075) value = value < 0 ? -0.075 : 0.075;
   return Number(value.toFixed(3));
 }
 
 function pachinkoGeneratedBoard(seed) {
-  const reverseCount = pachinkoSeedUnit(seed, 'reverse-count') < 0.42 ? 2 : 1;
+  const reverseCount = pachinkoSeedUnit(seed, 'reverse-count') < 0.35 ? 3 : 2;
   const reverseSlots = pachinkoPickSlots(seed, 'reverse', reverseCount);
   const excluded = new Set(reverseSlots);
-  const itemSlots = pachinkoPickSlots(seed, 'item', 1, excluded);
+  const itemCount = pachinkoSeedUnit(seed, 'item-count') < 0.22 ? 2 : 1;
+  const itemSlots = pachinkoPickSlots(seed, 'item', itemCount, excluded);
   itemSlots.forEach(slot => excluded.add(slot));
-  const values = Array.from({ length: PACHINKO_SLOT_COUNT }, (_, slot) => excluded.has(slot) ? 0 : pachinkoRandomSlotMultiplier(seed, slot));
-  const available = values.map((value, slot) => ({ value, slot })).filter(entry => !excluded.has(entry.slot));
-  if (available.length && !available.some(entry => entry.value < 0)) {
-    const forced = available[hashPachinkoSeed(`${seed}:force-negative`) % available.length];
-    values[forced.slot] = -Math.max(0.25, Math.abs(forced.value || 1.111));
-  }
-  if (available.length && !available.some(entry => entry.value > 0)) {
-    const forced = available[hashPachinkoSeed(`${seed}:force-positive`) % available.length];
-    values[forced.slot] = Math.max(0.25, Math.abs(forced.value || 1.111));
-  }
+  const values = Array.from({ length: PACHINKO_SLOT_COUNT }, () => 0);
+  const available = values.map((_, slot) => slot).filter(slot => !excluded.has(slot));
+  const positiveCount = Math.min(4, Math.max(2, available.length - 3));
+  const positiveSlots = new Set(pachinkoPickSlots(seed, 'positive', positiveCount, excluded));
+  available.forEach(slot => {
+    const polarity = positiveSlots.has(slot) ? 'positive' : 'negative';
+    values[slot] = pachinkoRandomSlotMultiplier(seed, slot, polarity);
+  });
   return { values: values.map(value => Number(value.toFixed(3))), reverseSlots, itemSlots };
 }
 
@@ -24753,7 +24813,7 @@ app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, a
         } else {
           approvedAmount = expected;
           const player = await ensurePlayer(client, req.integration.accountId);
-          const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + approvedAmount, ECONOMY_MIN_AMOUNT, 1000000);
+          const newBalance = normalizeCoinAmount((Number(player.balance) || 0) + approvedAmount, ECONOMY_MIN_AMOUNT, COIN_MAX_BALANCE);
           await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.integration.accountId]);
           await client.query(
             `INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)`,
@@ -24792,7 +24852,7 @@ app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, a
         approvedAmount = declaredAmount;
         const player = await ensurePlayer(client, req.integration.accountId);
         ensureBalanceReserve(player.balance, approvedAmount);
-        const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - approvedAmount, ECONOMY_MIN_AMOUNT, 1000000);
+        const newBalance = normalizeCoinAmount((Number(player.balance) || 0) - approvedAmount, ECONOMY_MIN_AMOUNT, COIN_MAX_BALANCE);
         await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, req.integration.accountId]);
         await client.query(
           `INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)`,
@@ -25358,7 +25418,7 @@ app.post('/api/private/add', requireApiKey, async (req, res) => {
   if (!isValidPlayerId(steam_id)) return res.status(400).json({ error: 'Invalid account id' });
   let amount;
   try {
-    amount = requestedCoinAmount(req.body.amount, { maximum: 1000000, label: 'Amount' });
+    amount = requestedCoinAmount(req.body.amount, { maximum: COIN_MAX_BALANCE, label: 'Amount' });
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
@@ -25392,7 +25452,7 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
   if (!isValidPlayerId(steam_id)) return res.status(400).json({ error: 'Invalid account id' });
   let amount;
   try {
-    amount = requestedCoinAmount(req.body.amount, { maximum: 1000000, label: 'Amount' });
+    amount = requestedCoinAmount(req.body.amount, { maximum: COIN_MAX_BALANCE, label: 'Amount' });
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
