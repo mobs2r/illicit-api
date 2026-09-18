@@ -19433,6 +19433,11 @@
     .navigation-home #navigationGreeting { width:min(100%,600px);max-width:600px; }
     .navigation-home .navigation-connections { width:min(100%,460px);max-width:460px; }
     .navigation-home .navigation-connections { align-self:start; }
+    /* Keep the signed-out provider ribbon in the same visual band as the
+       lower status badge, without changing the profile layout slot. */
+    @media(min-width:761px) {
+      .navigation-home .navigation-connections:not(.is-signed-in) { transform:translateY(calc(-1 * clamp(38px,5vw,64px))); }
+    }
     .navigation-home .navigation-profile-card { max-width:600px;padding:clamp(8px,1.7cqh,13px);grid-template-columns:clamp(48px,12cqh,72px) minmax(0,1fr);gap:7px 13px;border-radius:12px; }
     .navigation-status-strip { grid-column:2;grid-row:1;align-self:center;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-width:230px;min-height:130px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
     .navigation-status-icon-stack { display:grid;place-items:center;align-content:center;gap:8px; }
