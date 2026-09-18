@@ -151,8 +151,9 @@ test('home layout retains static branding and puts the full directory before the
 
 test('home ribbons provide compact status context and fast wheel travel', () => {
   assert.match(html, /class="navigation-status-strip"[^>]*aria-label="Server timing and reset status"/);
-  assert.match(html, /class="navigation-status-icon"[^>]*aria-hidden="true"/);
-  assert.match(html, /navigation-status-strip \{[^}]*align-self:center[^}]*min-height:96px/);
+  assert.match(html, /class="navigation-status-icon-stack"[^>]*aria-hidden="true"/);
+  assert.match(html, /navigation-status-icon-stack[\s\S]*?M4 5h2l1\.4 9\.3/);
+  assert.match(html, /navigation-status-strip \{[^}]*align-self:center[^}]*min-height:130px/);
   assert.match(html, /navigation-status-strip \{[^}]*grid-row:1;/);
   assert.match(html, /navigation-home \.navigation-welcome-content \{[^}]*top:clamp\(0px,3cqh,22px\)/);
   assert.match(html, /data-home-clock/);
@@ -162,6 +163,12 @@ test('home ribbons provide compact status context and fast wheel travel', () => 
   assert.match(html, /rail\.addEventListener\('wheel',[\s\S]*event\.preventDefault\(\)[\s\S]*rail\.scrollLeft \+= delta \* scale/);
   assert.match(html, /while \(rail\.scrollWidth <= rail\.clientWidth \+ 2 && repeats\+\+ < 1\)/);
   assert.match(html, /grid-template-columns:minmax\(0,600px\) minmax\(230px,1fr\)/);
+  assert.match(html, /data-chaster-mode-setting/);
+  assert.match(html, /id="chasterModeSetting"/);
+  assert.match(html, /id="statusChasterTimer"/);
+  assert.match(html, /function refreshHomeChasterStatus\(\)/);
+  assert.match(html, /\/api\/chaster\/locks/);
+  assert.match(html, /Game penalties stay off until both accounts approve a bounded rule/);
 });
 
 test('Crash effects cannot start outside the active Crash panel', () => {
