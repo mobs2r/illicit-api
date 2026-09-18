@@ -19426,20 +19426,20 @@
     .navigation-welcome-content .navigation-connections.is-signed-in { display:none; }
     /* Keep the connection ribbon to the same visual measure as the welcome
        copy, leaving the remaining header space for useful server context. */
-    .navigation-home .navigation-welcome-content { display:grid;grid-template-columns:minmax(0,600px) minmax(230px,1fr);grid-template-rows:auto auto;align-content:center;column-gap:clamp(14px,3vw,42px); }
+    .navigation-home .navigation-welcome-content { display:grid;grid-template-columns:minmax(0,600px) minmax(230px,1fr);grid-template-rows:auto auto;align-content:center;column-gap:clamp(14px,3vw,42px);position:relative;top:clamp(0px,3cqh,22px); }
     .navigation-home #navigationGreeting { width:min(100%,600px);max-width:600px; }
     .navigation-home .navigation-connections { width:min(100%,460px);max-width:460px; }
     .navigation-home .navigation-connections { align-self:start; }
     .navigation-home .navigation-profile-card { max-width:600px;padding:clamp(8px,1.7cqh,13px);grid-template-columns:clamp(48px,12cqh,72px) minmax(0,1fr);gap:7px 13px;border-radius:12px; }
-    .navigation-status-strip { grid-column:2;grid-row:1 / span 2;align-self:start;display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:12px;min-width:230px;min-height:130px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
-    .navigation-status-icon { display:grid;place-items:center;width:38px;height:38px;border:1px solid color-mix(in srgb,var(--home-accent) 42%,var(--home-line));border-radius:11px;background:color-mix(in srgb,var(--home-accent) 11%,var(--home-inset));color:var(--home-accent);box-shadow:0 0 15px color-mix(in srgb,var(--home-accent) 12%,transparent); }
-    .navigation-status-icon svg { width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
-    .navigation-status-details { display:grid;gap:9px;min-width:0; }
+    .navigation-status-strip { grid-column:2;grid-row:1;align-self:center;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-width:230px;min-height:96px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
+    .navigation-status-icon { display:grid;place-items:center;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--home-accent) 42%,var(--home-line));border-radius:10px;background:color-mix(in srgb,var(--home-accent) 11%,var(--home-inset));color:var(--home-accent);box-shadow:0 0 15px color-mix(in srgb,var(--home-accent) 12%,transparent); }
+    .navigation-status-icon svg { width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
+    .navigation-status-details { display:grid;gap:7px;min-width:0; }
     .navigation-status-clock,.navigation-status-reset { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;min-width:0;white-space:normal; }
     .navigation-status-clock { color:var(--home-text); }
     .navigation-status-clock strong,.navigation-status-reset strong { color:var(--home-text);font-weight:600;font-variant-numeric:tabular-nums; }
     .navigation-status-clock small { width:100%;color:var(--home-muted);font-size:9px; }
-    .navigation-status-reset { padding-top:8px;border-top:1px solid var(--home-line); }
+    .navigation-status-reset { padding-top:6px;border-top:1px solid var(--home-line); }
     .navigation-status-reset span { color:var(--home-muted);font-size:10px; }
     .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums; }
     @keyframes home-status-pulse { 0%,100% { opacity:.55;transform:scale(.85); } 50% { opacity:1;transform:scale(1); } }
@@ -19722,7 +19722,7 @@
                   <span class="navigation-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
                   <span class="navigation-status-details">
                     <span class="navigation-status-clock"><strong data-home-clock>--:-- CST</strong><small>Regina · CST</small></span>
-                    <span class="navigation-status-reset"><strong>Drop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
+                    <span class="navigation-status-reset"><strong>Shop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
                   </span>
                 </div>
               </div>
@@ -46407,8 +46407,8 @@
       const now = new Date();
       try {
         const clockText = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Regina', hour: 'numeric', minute: '2-digit', hour12: true }).format(now);
-        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
-        const nextReset = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1, 6, 0, 0);
+        const rotation = typeof shopRotation === 'function' ? shopRotation(now) : null;
+        const nextReset = rotation?.featuredEnd instanceof Date ? rotation.featuredEnd.getTime() : now.getTime() + 3600000;
         const minutes = Math.max(0, Math.ceil((nextReset - now.getTime()) / 60000));
         clock.textContent = clockText + ' CST';
         reset.textContent = String(Math.floor(minutes / 60)).padStart(2, '0') + 'h ' + String(minutes % 60).padStart(2, '0') + 'm';
