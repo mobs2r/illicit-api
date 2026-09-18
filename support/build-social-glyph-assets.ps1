@@ -103,23 +103,19 @@ function SaveTumblrBanner($theme, [string]$mode) {
   for ($y = 0; $y -lt 1152; $y += 80) { $g.DrawLine($linePen, 0, $y, 900, $y) }
   $ringPen = New-Object Drawing.Pen ([Drawing.Color]::FromArgb(150, $mark.R, $mark.G, $mark.B), 4)
   $g.DrawEllipse($ringPen, 110, 176, 620, 620)
-  $g.DrawEllipse($ringPen, 205, 271, 430, 430)
-  $g.DrawEllipse((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(72, $mark.R, $mark.G, $mark.B), 2)), 270, 336, 300, 300)
   $brush = New-Object Drawing.SolidBrush $mark
   DrawCenteredGlyph $g $theme.glyph 'Segoe UI Emoji' 390 $brush 420 486
-  $arcBrush = New-Object Drawing.SolidBrush $ink
-  DrawArcLetters $g 'ATLANTIS' 420 486 294 -142 -38 $arcBrush
   $inkBrush = New-Object Drawing.SolidBrush $ink
   $wordFont = New-Object Drawing.Font('Segoe UI Semibold', 94, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
   $smallFont = New-Object Drawing.Font('Segoe UI', 34, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
   $g.DrawString('ATLANTIS CHAT', $wordFont, $inkBrush, 850, 345)
-  $g.DrawString('mobs2r.tumblr.com', $smallFont, $inkBrush, 855, 485)
+  $g.DrawString('One coin, many worlds.', $smallFont, $inkBrush, 855, 485)
   $railPen = New-Object Drawing.Pen ([Drawing.Color]::FromArgb(190, $mark.R, $mark.G, $mark.B), 5)
   $g.DrawLine($railPen, 855, 585, 1900, 585)
-  $g.DrawString('PG ARCADE  /  COMMUNITY CHAT', $smallFont, $inkBrush, 855, 640)
+  $g.DrawString('mobs2r.tumblr.com  /  PLAY, COLLECT, CONNECT', $smallFont, $inkBrush, 855, 640)
   $path = Join-Path $root ("atlantis-banner-tumblr-{0}.png" -f $mode)
   $bmp.Save($path, [Drawing.Imaging.ImageFormat]::Png)
-  $inkBrush.Dispose(); $arcBrush.Dispose(); $railPen.Dispose(); $smallFont.Dispose(); $wordFont.Dispose(); $brush.Dispose(); $ringPen.Dispose(); $linePen.Dispose(); $g.Dispose(); $bmp.Dispose()
+  $inkBrush.Dispose(); $railPen.Dispose(); $smallFont.Dispose(); $wordFont.Dispose(); $brush.Dispose(); $ringPen.Dispose(); $linePen.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
 
 foreach ($theme in $themes) {
