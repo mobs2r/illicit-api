@@ -3,7 +3,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {dailyCatalog,achievements,activitySql,readState,claimReward}=require('./rewards');
+const vm=require('node:vm');
+const {dailyCatalog,achievements,achievementTiers,activitySql,readState,claimReward}=require('./rewards');
 const date='2026-09-11',slot={slotStart:new Date('2026-09-11T14:00:00Z'),nextStart:new Date('2026-09-12T14:00:00Z')};
 function db({activity=[],claimed=[],failCredit=false}={}){
  const calls=[];
@@ -31,6 +32,53 @@ test('milestones include each Arcade mode without rewards based on losses or sta
  for(const mode of ['typing','pool','pachinko','roulette','crash'])assert.ok(achievements.some(q=>q.action===mode));
  assert.ok(achievements.every(q=>q.reward_coins>0&&q.reward_coins<=250));
  assert.ok(achievements.every(q=>!/loss|stake|wager|spent/.test(q.metric)));
+});
+test('six achievement tiers are deterministic presentation metadata with existing IDs and payouts',()=>{
+ assert.deepEqual(achievementTiers,['iron','bronze','silver','gold','platinum','diamond']);
+ assert.deepEqual([...new Set(achievements.map(row=>row.tier))].sort(),[...achievementTiers].sort());
+ assert.ok(achievements.every(row=>achievementTiers.includes(row.tier)));
+ const expected={hello:[1,25,'iron'],regular:[7,100,'gold'],resident:[30,250,'diamond'],typing1:[1,25,'iron'],typing25:[25,100,'gold'],typing100:[100,250,'diamond'],clean:[1,50,'silver'],speed:[1,75,'platinum'],pool:[1,25,'bronze'],pool8:[1,25,'bronze'],pool9:[1,25,'bronze'],pool25:[25,100,'platinum'],pachinko:[1,20,'bronze'],roulette:[1,20,'bronze'],crash:[1,20,'bronze'],chat:[1,15,'iron'],chat25:[25,50,'silver'],reaction:[1,15,'iron'],reaction10:[10,50,'silver'],zap:[25,25,'bronze']};
+ for(const reward of achievements) assert.deepEqual([reward.target,reward.reward_coins,reward.tier],expected[reward.id.replace('v1.','')]);
+ assert.equal(achievements.length,Object.keys(expected).length);
+ assert.ok(dailyCatalog('alice',date).every(row=>!('tier' in row)));
+});
+function achievementUi(){
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const start=html.indexOf("    let rewardsSection = 'daily';"),end=html.indexOf('    function renderDailyBoard(data)',start);
+ assert.ok(start>0&&end>start);
+ const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+ const context=vm.createContext({escapeHtml,formatDailyBoardCoins:value=>String(Number(value)||0)});
+ vm.runInContext(html.slice(start,end),context);
+ return context;
+}
+test('achievement list groups all records into labeled tiers, sorts claims first, and filters without mutation',()=>{
+ const ui=achievementUi();
+ const rows=achievements.map((row,index)=>({...row,kind:'achievement',period:'lifetime',progress:0,claimed:index===0,completed:index===0||row.id==='v1.reaction'}));
+ const snapshot=JSON.stringify(rows),all=ui.achievementGroupsHtml(rows),filters=ui.achievementTierFiltersHtml(rows);
+ assert.equal((all.match(/class="reward-row"/g)||[]).length,rows.length);
+ assert.equal((all.match(/class="achievement-group"/g)||[]).length,6);
+ assert.ok(all.indexOf('data-quest-id="v1.reaction"')<all.indexOf('data-quest-id="v1.typing1"'));
+ assert.ok(all.indexOf('data-quest-id="v1.typing1"')<all.indexOf('data-quest-id="v1.hello"'));
+ for(const tier of achievementTiers) assert.match(filters,new RegExp(`data-achievement-tier="${tier}"`));
+ assert.match(filters,/Platinum/);assert.doesNotMatch(filters,/Platnium/);
+ assert.match(filters,/aria-label="Iron: 4 achievements, 1 ready to claim"/);
+ vm.runInContext("achievementTierFilter='diamond'",ui);
+ const diamond=ui.achievementGroupsHtml(rows);
+ assert.equal((diamond.match(/class="reward-row"/g)||[]).length,2);
+ assert.match(diamond,/v1.resident/);assert.match(diamond,/v1.typing100/);assert.doesNotMatch(diamond,/v1.hello/);
+ assert.match(ui.achievementTierFiltersHtml(rows),/data-achievement-tier="diamond" aria-pressed="true"/);
+ assert.equal(JSON.stringify(rows),snapshot);
+});
+test('daily row rendering keeps its original claim contract and escapes achievement text and attributes',()=>{
+ const ui=achievementUi(),daily=dailyCatalog('alice',date)[0];
+ const row=ui.rewardRowHtml({...daily,kind:'daily',period:date,progress:1,completed:true});
+ assert.match(row,/data-daily-action="claim"/);assert.match(row,/data-reward-kind="daily"/);assert.match(row,/data-quest-id="v1.checkin"/);assert.match(row,/\+20/);
+ assert.doesNotMatch(row,/achievement-tier/);
+ const injected=ui.achievementGroupsHtml([{id:'x" onfocus="attack()',name:'<script>bad()</script>',description:'<img src=x>',tier:'diamond" style="bad',target:1,reward_coins:25,action:'x" onfocus="bad'}]);
+ assert.match(injected,/data-achievement-tier="iron"/);assert.match(injected,/&lt;script&gt;/);assert.match(injected,/&quot;/);
+ assert.doesNotMatch(injected,/<script>|<img src=x>| onfocus="/);
+ vm.runInContext("achievementTierFilter='diamond'",ui);
+ assert.match(ui.achievementGroupsHtml([]),/No achievements in this tier yet/);
 });
 test('progress uses visible public chat and other-person reactions, ignores bare Pool reports',()=>{
  assert.match(activitySql,/recipient_steam_id IS NULL/);assert.match(activitySql,/moderation_status='visible'/);

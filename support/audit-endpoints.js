@@ -1288,10 +1288,11 @@ for (const reference of frontendApiReferences) {
 const browserElementReferences = [...new Set(
   [...index.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1])
 )];
+const generatedElementIds = new Set([...index.matchAll(/\b\w+\.id\s*=\s*(['"])([\w:-]+)\1/g)].map(match => match[2]));
 for (const id of browserElementReferences) {
   // Rewards reuses the welcome component via cloneNode and remaps its IDs.
   if (id === 'rewardsZap' && index.includes("welcomeZap:'rewardsZap'")) continue;
-  if (!index.includes(`id="${id}"`)) fail(`Browser code references an element that is never rendered: #${id}`);
+  if (!index.includes(`id="${id}"`) && !generatedElementIds.has(id)) fail(`Browser code references an element that is never rendered: #${id}`);
 }
 
 for (const marker of ['class="auth-more-panel"', 'class="local-register-panel"', 'class="auth-divider"']) {

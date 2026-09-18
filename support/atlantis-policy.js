@@ -60,7 +60,7 @@ const allowedApi = [
   /^\/api\/me(?:\/(?:refresh-b1|refresh-sar|identities|identity|identity-display|google-profile-display|credentials|account|connections|socials|2fa(?:\/(?:setup|enable))?|recovery|recovery-codes|phone\/(?:request|verify)))?$/,
   /^\/api\/(?:logout|logout-all|sessions(?:\/[^/]+)?|settings|guide|transactions)$/,
   /^\/api\/public\/(?:leaderboard|weekly-leaderboard|global-stats|tip-leaderboard|players\/search|b1-collectors(?:\/refresh)?|b1count\/[^/]+|profile\/(?:username\/|id\/|uid\/)?[^/]+|item\/[^/]+)$/,
-  /^\/api\/chat\/(?:history|resolve-user|dm-contacts|dm-threads|message(?:\/\d+(?:\/reaction)?)?|moderation\/(?:message\/\d+\/hide|ban))$/,
+  /^\/api\/chat\/(?:history|resolve-user|dm-contacts|dm-threads|rooms|message(?:\/\d+(?:\/reaction)?)?|moderation(?:\/(?:message\/\d+\/hide|ban|unban))?)$/,
   /^\/api\/game\/(?:zap|send|typing\/(?:start|submit|stats|races(?:\/(?:quickplay|[^/]+)(?:\/(?:join|start|progress|leave))?)?)|pool-result)$/,
   /^\/api\/(?:arcade\/shop|arcade\/buy|shop\/items|shop\/buy|inventory(?:\/(?:overview|equip|repair|effects|[^/]+\/preferences))?)$/,
   /^\/api\/(?:auction(?:\/(?:history\/[^/]+|list|cancel-listing|buy|buy-order|cancel-order|fill-order))?|trades(?:\/(?:create|respond))?|trade-candidates(?:\/hide)?|follows\/add|friends(?:\/(?:add|accept|remove))?)$/,

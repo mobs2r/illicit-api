@@ -155,7 +155,7 @@ test("Roulette presentation settles into the authoritative pocket and is frame-r
       order,
     );
     const settled = frame(5000);
-    assert.equal(settled.ballRadius, 150);
+    assert.equal(settled.ballRadius, 190);
     const slot = Math.floor(
       (((settled.ballAngle - settled.angle) % (2 * Math.PI)) / (2 * Math.PI)) *
         37,

@@ -20,6 +20,10 @@ export function castleTarget(game, from, to) {
   }
   return to;
 }
+export function chessMatchIsActive(mode, room, resigned, gameOver, plies) {
+  if (mode === "online") return !!room?.side && ["waiting", "playing"].includes(room.status);
+  return !resigned && !gameOver && plies > 0;
+}
 export function mount() {
   const game = new Chess();
   let selected = null,
@@ -35,6 +39,18 @@ export function mount() {
     '<header><div><h1>Chess</h1><small>Drag a piece to move · Free play</small></div><div class="controls"><label class="sr-only" for="opponent">Opponent</label><select id="opponent"><option value="computer">Computer</option><option value="local">Two players · this device</option><option value="online">Multiplayer · 10 minutes</option></select><button id="flip">Flip</button><button id="newGame">New game</button></div></header><div class="chess-layout"><div class="chess-stage"><div id="opponentProfile" class="chess-person"></div><div id="board" class="chess-board" role="group" aria-label="Chess board"></div><div id="playerProfile" class="chess-person"></div></div><aside class="panel"><div id="onlineTools" hidden><button id="createRoom">Create room</button><label for="roomCode">Room code</label><input id="roomCode" maxlength="18" autocomplete="off" spellcheck="false"><button id="joinRoom">Join room</button><button id="copyRoom" hidden>Copy invitation</button></div><div id="chessStatus" role="status" aria-live="polite"></div><div id="promotion" hidden aria-label="Choose promotion"></div><p class="muted">Castle by dragging your king two squares, or onto its rook.</p><h2>Moves</h2><ol id="moves"></ol><button id="resign">Resign</button></aside></div>';
   const board = document.getElementById("board"),
     opponent = document.getElementById("opponent");
+  let opponentMode = opponent.value;
+  function matchActive() {
+    return chessMatchIsActive(opponentMode, room, resigned, game.isGameOver(), game.history().length);
+  }
+  function syncMatchGuard() {
+    parent.postMessage({ type: "omerta-arcade-session", game: "chess", active: matchActive() }, location.origin);
+  }
+  window.addEventListener("beforeunload", (event) => {
+    if (!matchActive()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
   const names = {
     p: "pawn",
     r: "rook",
@@ -267,10 +283,14 @@ export function mount() {
       (opponent.value === "online" &&
         (!room?.side || room.status === "finished"));
     document.getElementById("onlineTools").hidden = opponent.value !== "online";
-    document.getElementById("createRoom").disabled = !context.token || thinking;
-    document.getElementById("joinRoom").disabled = !context.token || thinking;
+    document.getElementById("createRoom").disabled = !context.token || thinking || matchActive();
+    document.getElementById("joinRoom").disabled = !context.token || thinking || matchActive();
+    document.getElementById("newGame").disabled = thinking || matchActive();
+    opponent.disabled = thinking || matchActive();
+    document.getElementById("resign").textContent = room?.status === "waiting" ? "Cancel room" : "Resign";
     document.getElementById("copyRoom").hidden = !room;
     profiles();
+    syncMatchGuard();
   }
   function position(e) {
     if (drag) {
@@ -466,7 +486,7 @@ export function mount() {
     render();
   }
   async function roomAction(create) {
-    if (!context.token) return;
+    if (!context.token || thinking || matchActive()) return;
     const turn = generation,
       code = document.getElementById("roomCode").value.trim().toLowerCase();
     thinking = true;
@@ -500,13 +520,19 @@ export function mount() {
     }
   };
   document.getElementById("newGame").onclick = () => {
-    if (opponent.value === "online") {
-      notice("Resign or finish this room before starting another.");
+    if (thinking || matchActive()) {
+      notice("Finish or resign before starting another game.");
       return;
     }
     reset();
   };
   opponent.onchange = () => {
+    if (thinking || matchActive()) {
+      opponent.value = opponentMode;
+      notice("Finish or resign before changing opponents.");
+      return;
+    }
+    opponentMode = opponent.value;
     reset();
     if (opponent.value === "online") {
       try {
@@ -521,13 +547,19 @@ export function mount() {
     render();
   };
   document.getElementById("resign").onclick = async () => {
+    if (thinking) return;
     if (opponent.value === "online" && room) {
+      thinking = true;
+      render();
       try {
         applyRoom(
           await api("/api/chess/rooms/" + room.id, { action: "resign" }),
         );
       } catch (e) {
         notice(e.message);
+      } finally {
+        thinking = false;
+        render();
       }
       return;
     }
@@ -541,7 +573,10 @@ export function mount() {
     if (context.token !== token) {
       token = context.token;
       reset();
-    } else profiles();
+    } else {
+      profiles();
+      syncMatchGuard();
+    }
   });
   setInterval(() => {
     if (context.active && !document.hidden) readRoom();

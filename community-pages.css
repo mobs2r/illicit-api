@@ -1,10 +1,21 @@
 /* Shared community surfaces: brand colors can be overridden by Atlantis. */
-:is(#profilesView,#libraryPanel,#gameDetailContent,#leaderboardContent) {
+.chat-tools-dialog {color:var(--community-text);background:var(--community-bg);border:1px solid var(--community-line);border-radius:16px;width:min(560px,calc(100vw - 32px));max-height:85dvh;padding:22px;box-sizing:border-box;box-shadow:0 24px 80px #0009}
+.chat-tools-dialog::backdrop {background:#0009;backdrop-filter:blur(5px)}
+.chat-tools-dialog header,.chat-tools-row {display:flex;gap:10px;align-items:center}
+.chat-tools-dialog header {justify-content:space-between}.chat-tools-dialog h2 {font-size:19px;margin:0}.chat-tools-dialog h3 {font-size:14px;margin:0 0 12px}
+.chat-tools-dialog section {border-top:1px solid var(--community-line);margin-top:18px;padding-top:18px}.chat-tools-dialog label {font-size:12px;display:block;margin-bottom:8px}
+.chat-tools-dialog :is(input,select,button) {font:inherit;color:inherit;background:var(--community-card);border:1px solid var(--community-line);border-radius:8px;padding:9px;min-height:36px;box-sizing:border-box;max-width:100%}
+.chat-tools-dialog :is(input,select) {min-width:0;width:100%}.chat-tools-row {margin-top:10px}.chat-tools-row select {flex:1}.chat-tools-dialog button {cursor:pointer;flex-shrink:0}.chat-tools-dialog button:disabled {opacity:.5;cursor:wait}
+.chat-tools-dialog :focus-visible {outline:2px solid var(--community-accent);outline-offset:3px}.chat-tools-note,.chat-tools-restriction small {font-size:12px;line-height:1.5;color:var(--community-muted)}
+.chat-tools-dialog .chat-tools-checkbox {display:flex;align-items:center;gap:8px;margin-top:12px}.chat-tools-checkbox input {width:16px;min-height:16px}
+.chat-tools-restriction {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0}.chat-tools-restriction span {display:grid;gap:4px;overflow-wrap:anywhere;min-width:0}.chat-tools-dialog [role=status] {font-size:12px;line-height:1.5}
+@media(max-width:480px) {.chat-tools-dialog {padding:16px}.chat-tools-row {flex-wrap:wrap}.chat-tools-row select {flex-basis:100%}}
+:is(#profilesView,#libraryPanel,#gameDetailContent,#leaderboardContent,.chat-tools-dialog) {
   --community-bg:#141211;--community-card:#1d1916;--community-line:#403630;
   --community-text:#f4efe9;--community-muted:#b9aba1;--community-accent:#ef947c;
   color:var(--community-text);font-family:Arial,sans-serif;
 }
-body.omerta-light-mode :is(#profilesView,#libraryPanel,#gameDetailContent,#leaderboardContent) {
+body.omerta-light-mode :is(#profilesView,#libraryPanel,#gameDetailContent,#leaderboardContent,.chat-tools-dialog) {
   --community-bg:#f5faf5;--community-card:#fff;--community-line:#c6d8c7;
   --community-text:#203b26;--community-muted:#506b55;--community-accent:#287335;
 }
@@ -150,11 +161,14 @@ html body #profilesView {overflow-y:auto;min-height:0;padding:clamp(12px,2vw,28p
 .profile-page-tabs {display:flex;gap:8px;flex-wrap:wrap;padding:16px 24px;border-bottom:1px solid var(--community-line)}
 .profile-connection-grid>.social-link-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin:0 0 20px}
 .profile-connection-grid .social-favicon-link {display:flex;align-items:center;gap:12px;width:auto;height:auto;min-height:52px;padding:12px 14px;border:1px solid var(--community-line);border-radius:9px;background:var(--community-card);color:var(--community-text);text-decoration:none;box-sizing:border-box}
-.profile-connection-grid .social-favicon-link::after {content:attr(aria-label);font:12px/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
+.profile-connection-grid .social-favicon-link::after {content:attr(data-connection-name);font:12px/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
 .profile-connection-grid .social-favicon {width:21px;height:21px;flex:none;object-fit:contain}
+.profile-api-connection {display:inline-flex;align-items:center;gap:9px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.profile-api-connection .social-favicon {width:20px;height:20px;flex:none;object-fit:contain}
 .profile-share-url {max-width:100%;min-width:0;flex:1;border:1px solid var(--community-line);border-radius:6px;padding:8px;background:var(--community-card);color:var(--community-text)}
 .profile-page-toolbar {flex-wrap:wrap}
 .profile-page-tabs .active {border-color:var(--community-accent)!important;background:var(--community-card)!important;color:var(--community-text)!important}
+#publicProfilePanel .profile-page-tabs .omerta-btn {width:auto;flex:0 0 auto}
 .public-profile-page>section {padding:24px}
 .profile-overview-grid,.profile-records {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .profile-record {padding:20px;background:var(--community-card);border:1px solid var(--community-line);border-radius:10px;display:flex;flex-direction:column;gap:10px}
@@ -172,6 +186,11 @@ html body #profilesView {overflow-y:auto;min-height:0;padding:clamp(12px,2vw,28p
 .profile-appearance p {color:var(--community-muted);font-size:13px;line-height:1.6}
 .profile-appearance label {display:grid;gap:8px;font-size:12px}
 .profile-appearance :is(input,select) {width:100%;padding:12px;border:1px solid var(--community-line);border-radius:8px;background:var(--community-card);color:var(--community-text);box-sizing:border-box}
+.profile-appearance [type=submit] {align-self:end;justify-self:start;min-height:42px;padding:10px 18px}
+.profile-appearance [role=status] {grid-column:1/-1;color:var(--community-muted);font-size:12px}
+.profile-appearance-shortcuts {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;border-top:1px solid var(--community-line)}
+.profile-appearance-shortcuts .omerta-btn {min-height:36px}
+.settings-shortcut-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .community-empty {grid-column:1/-1;padding:24px;border:1px dashed var(--community-line);border-radius:10px;color:var(--community-muted);font-size:13px;line-height:1.7}
 html body #gamesView #libraryPanel.active {display:block;overflow-y:auto;padding:clamp(12px,2vw,26px);background:var(--community-bg)}
 html body #libraryPanel .game-library-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:18px;align-content:start}

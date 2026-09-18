@@ -117,7 +117,10 @@ export async function mount() {
       };
       pixels.forEach((p) => paint(p));
       [...draft.values(), ...pending].forEach((p) => paint(p, true));
-      if (coords.z >= 18) {
+      // Keep the board legible as soon as the canvas is interactive. At z15
+      // one world pixel is already a few CSS pixels wide, so waiting until z18
+      // made the grid appear to be missing on normal laptop viewports.
+      if (coords.z >= 15) {
         ctx.strokeStyle = "#0002";
         ctx.lineWidth = 0.5;
         ctx.beginPath();
@@ -138,8 +141,13 @@ export async function mount() {
     tileSize: 256,
     noWrap: true,
     keepBuffer: 1,
-    updateWhenZooming: false,
+    // Let Leaflet transform and refresh the pixel tiles during a zoom. A
+    // frozen tile here makes pixels pop into place after the map settles.
+    updateWhenZooming: true,
   }).addTo(map);
+  // The basemap is added after this layer, so explicitly keep pixels/grid on
+  // top of it. Without this, the OSM tiles cover the transparent pixel tile.
+  layer.setZIndex(500);
   function redraw() {
     layer.redraw();
     controls();
@@ -161,7 +169,7 @@ export async function mount() {
         `/api/place/world?x0=${nw.x}&y0=${nw.y}&x1=${se.x}&y1=${se.y}`,
       );
       if (turn !== version) return;
-      pixels = data.pixels;
+      pixels = Array.isArray(data.pixels) ? data.pixels : [];
       layer.redraw();
       $("placeStatus").textContent =
         (data.truncated ? "Dense area · Zoom in" : "Live canvas") +
@@ -191,7 +199,11 @@ export async function mount() {
     if (busy || pending.length || map.getZoom() < 15) return;
     const id = p.x + ":" + p.y;
     if (draft.size >= 64 && !draft.has(id)) return;
-    if (pixels.some((v) => v.x === p.x && v.y === p.y && v.color === color)) {
+    if (
+      pixels.some(
+        (v) => Number(v.x) === p.x && Number(v.y) === p.y && v.color === color,
+      )
+    ) {
       draft.delete(id);
       return;
     }
@@ -382,7 +394,9 @@ export async function mount() {
         if (item.ok) {
           const p = pending.find((p) => p.receipt === item.receipt);
           if (p) {
-            pixels = pixels.filter((v) => v.x !== p.x || v.y !== p.y);
+            pixels = pixels.filter(
+              (v) => Number(v.x) !== p.x || Number(v.y) !== p.y,
+            );
             pixels.push(p);
           }
           pending = pending.filter((p) => p.receipt !== item.receipt);
@@ -496,13 +510,15 @@ export async function mount() {
       !/^https:\/\//.test(config.tileUrl)
     )
       throw new Error("Map configuration changed. Reload before painting.");
-    L.tileLayer(config.tileUrl, {
+    const base = L.tileLayer(config.tileUrl, {
       maxNativeZoom: 19,
       maxZoom: 21,
       noWrap: true,
       attribution:
         '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
     }).addTo(map);
+    base.setZIndex(100);
+    layer.setZIndex(500);
     configured = true;
     controls();
     read();
