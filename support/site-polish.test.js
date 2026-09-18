@@ -149,6 +149,16 @@ test('home layout retains static branding and puts the full directory before the
   assert.match(html, /:is\(#welcomeZap,#rewardsZap\):hover::before[^}]+opacity:\.28/);
 });
 
+test('home ribbons provide compact status context and fast wheel travel', () => {
+  assert.match(html, /class="navigation-status-strip"[^>]*aria-label="Server timing and reset status"/);
+  assert.match(html, /data-home-clock/);
+  assert.match(html, /data-home-reset/);
+  assert.match(html, /Intl\.DateTimeFormat\('en-US',[\s\S]*America\/Regina/);
+  assert.match(html, /rail\.addEventListener\('wheel',[\s\S]*event\.preventDefault\(\)[\s\S]*rail\.scrollLeft \+= delta \* scale/);
+  assert.match(html, /while \(rail\.scrollWidth <= rail\.clientWidth \+ 2 && repeats\+\+ < 1\)/);
+  assert.match(html, /grid-template-columns:minmax\(0,600px\) minmax\(230px,1fr\)/);
+});
+
 test('Crash effects cannot start outside the active Crash panel', () => {
   let attempts=0;
   const sound=helper('playSound', {audioEnabled:true,currentVolume:.5,document:{getElementById:()=>({classList:{contains:()=>false}})},ensureAudio:()=>{attempts++;return true;}});
