@@ -19412,6 +19412,8 @@
     .navigation-account-banner { grid-column:1/-1;display:flex;align-items:center;gap:7px;margin-top:2px;padding:7px 9px;border:1px solid color-mix(in srgb,#ffb454 45%,var(--home-line));border-radius:8px;background:color-mix(in srgb,#ffb454 10%,transparent);color:#ffd18c;font-size:11px;line-height:1.35; }
     .navigation-profile-context { display:inline-flex;align-items:baseline;gap:4px; }
     .navigation-profile-context strong { font-weight:500;font-variant-numeric:tabular-nums;color:var(--home-text); }
+    .navigation-profile-context.assurance { color:#b8e8c2; }
+    .navigation-profile-context.assurance strong { color:#d7f8dc; }
     .navigation-profile-footer { grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0; }
     .navigation-profile-socials { display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none; }
     .navigation-profile-socials::-webkit-scrollbar { display:none; }
@@ -32053,6 +32055,14 @@
             sarLevelStatus: data.sarLevelStatus || 'pending',
             sarLevelSource: data.sarLevelSource || 'royale.pet',
             arcadeBonusPercent: Math.max(0, Number(data.arcadeBonusPercent) || 0),
+            adultVerification: data.adultVerification && typeof data.adultVerification === 'object' ? {
+              provider: data.adultVerification.provider || '',
+              assuranceMethod: data.adultVerification.assuranceMethod || '',
+              verifiedAt: data.adultVerification.verifiedAt || null,
+              expiresAt: data.adultVerification.expiresAt || null,
+              layer: data.adultVerification.layer || '',
+              trustScoreImpact: data.adultVerification.trustScoreImpact || 'none'
+            } : null,
             identities: Array.isArray(data.identities) ? data.identities : [],
             steamLinkedId: data.steamLinkedId || null,
             e621: data.e621 || null,
@@ -46312,12 +46322,14 @@
       const avatarShape = userSettings.avatarShape === 'square' ? 'square' : 'circle';
       const b1Count = Math.max(0, Number(currentUser?.b1Count ?? currentUser?.b1_count) || 0);
       const arcadeBonus = Math.max(0, Number(currentUser?.arcadeBonusPercent ?? currentUser?.coin_bonus_percent) || 0);
+      const adultAssurance = currentUser?.adultVerification?.layer === 'zero' && currentUser?.adultVerification?.assuranceMethod
+        ? 'Layer 0' : '';
       const socials = currentUser ? publicIdentityLinks(currentUser.identities || [], currentUser.steamId || currentUser.id, {
         website: userSettings.profileWebsite, guns: userSettings.profileGuns
       }) : '';
       const accountBanned = !!(currentUser?.accountBanned ?? currentUser?.account_banned);
       const banReason = String(currentUser?.banReason ?? currentUser?.ban_reason ?? 'This account is suspended from interactive features.').trim();
-      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId, cover, tagline, avatarShape, b1Count, arcadeBonus, socials, accountBanned, banReason]);
+      const signature = JSON.stringify([!!currentUser, currentUser?.username, profileStyle, avatarUrl, profileId, cover, tagline, avatarShape, b1Count, arcadeBonus, adultAssurance, socials, accountBanned, banReason]);
       if (root.dataset.signature === signature) return;
       root.dataset.signature = signature;
       root.classList.toggle('is-signed-in', !!currentUser);
@@ -46373,7 +46385,14 @@
         const amount = document.createElement('strong'); amount.textContent = value;
         item.append(term, amount); metadata.append(item);
       }
-      if (context.length) copy.append(metadata);
+      if (adultAssurance) {
+        const item = document.createElement('span'); item.className = 'navigation-profile-context assurance';
+        item.setAttribute('title', 'Manual in-person attestation; does not change Illicit ID trust');
+        const term = document.createElement('span'); term.textContent = '18+';
+        const amount = document.createElement('strong'); amount.textContent = adultAssurance;
+        item.append(term, amount); metadata.append(item);
+      }
+      if (context.length || adultAssurance) copy.append(metadata);
 
       const footer = document.createElement('div'); footer.className = 'navigation-profile-footer';
       const connections = document.createElement('div'); connections.className = 'navigation-profile-socials';

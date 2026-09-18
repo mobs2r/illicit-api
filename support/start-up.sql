@@ -230,6 +230,16 @@ CREATE TABLE IF NOT EXISTS age_verifications (
 
 CREATE INDEX IF NOT EXISTS age_verifications_account_status_idx
   ON age_verifications (account_id, status, expires_at DESC);
+-- Age assurance is backend-only; browser Data API roles receive no access.
+ALTER TABLE public.age_verifications ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM authenticated';
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS daily_spins (
   steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
