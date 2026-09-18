@@ -5,6 +5,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+test('Railway accepts the Omerta custom domain without widening Atlantis or tenant trust', () => {
+  assert.match(server, /'https:\/\/omerta\.chat'/);
+  assert.match(server, /'https:\/\/www\.omerta\.chat'/);
+  assert.match(server, /const allowedOrigins = new Set\([\s\S]*https:\/\/omerta\.chat/);
+  assert.match(server, /const embedFrameAncestors = Array\.from\(new Set\([\s\S]*https:\/\/omerta\.chat/);
+  assert.doesNotMatch(server, /host\.endsWith\('\.omerta\.chat'\)/);
+});
 
 test('welcome branding shares the footer silhouette and respects light mode and reduced motion', () => {
   assert.match(html, /id="welcomeZap"[^>]*><span class="zap-logo" aria-hidden="true">⚡<\/span>/);

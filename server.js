@@ -621,6 +621,10 @@ const configuredEmbedOrigins = parseConfiguredOrigins(EMBED_ALLOWED_ORIGINS, 'EM
 const allowedOrigins = new Set([
   'https://illicit.page',
   'https://www.illicit.page',
+  // First-party custom domain. Keep both apex and www available so Railway
+  // can serve the same deployment while DNS is being moved or redirected.
+  'https://omerta.chat',
+  'https://www.omerta.chat',
   'https://resupply.locker',
   'https://www.resupply.locker',
   'https://crab.quest',
@@ -639,6 +643,8 @@ const embedFrameAncestors = Array.from(new Set([
   "'self'",
   'https://illicit.page',
   'https://www.illicit.page',
+  'https://omerta.chat',
+  'https://www.omerta.chat',
   'https://resupply.locker',
   'https://www.resupply.locker',
   'https://mmm.page',

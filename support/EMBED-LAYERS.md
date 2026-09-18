@@ -10,6 +10,7 @@ These files are tiny public relays. Railway continues to serve the application a
 | <https://mobs2r.mmm.page/> | mmm.page project address | mmm.page |
 | <https://mobs2r.neocities.org/> | Static discovery relay | Neocities |
 | <https://illicit.up.railway.app/> | Canonical application and API | Railway |
+| <https://omerta.chat/> | First-party custom application domain | Railway custom domain |
 
 Railway is the application. The other addresses are public shells that display that same Railway deployment, so an application update does not need to be copied into every host.
 
@@ -28,6 +29,14 @@ EMBED_ALLOWED_ORIGINS=https://mobs2r.neocities.org,https://mobs2r.github.io,http
 Use origins only: `https://` plus the hostname, with no path, query, or trailing slash. A GitHub project site such as `https://example.github.io/omerta/` uses the origin `https://example.github.io`. Keep `ALLOWED_ORIGINS` for frontends that are intentionally trusted to make credentialed cross-origin API requests; these public relays normally belong only in `EMBED_ALLOWED_ORIGINS`.
 
 Railway variables are plain text. Do not paste Markdown brackets, quotes, or the repository path. Set the variable on the same Railway service and environment that serves `illicit.up.railway.app`, then redeploy or restart that deployment. `/health` now reports the normalized values under `configuration.embed_allowed_origins`; the application's `Content-Security-Policy` response header must list the same host in `frame-ancestors`.
+
+`omerta.chat` is a first-party Railway custom domain rather than an iframe
+publisher, so it is already accepted by the application CORS and frame policy.
+In Railway, add `omerta.chat` as a custom domain for the Omerta service and
+point its DNS record at the target Railway hostname. Keep `PUBLIC_API_URL` on
+the canonical HTTPS origin (or set it to `https://omerta.chat` once DNS is
+healthy); OAuth callback URLs are derived from that value. Do not add
+`omerta.chat` to the Atlantis service or to `ATLANTIS_EMBED_ALLOWED_ORIGINS`.
 
 Once Railway is healthy, test each wrapper with `?art`, `?arcade=typing`, and `?id=1`. The wrapper keeps its own pathname while mirroring the app query and hash, so GitHub project sites do not jump out of their repository folder.
 
