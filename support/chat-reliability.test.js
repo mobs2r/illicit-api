@@ -17,7 +17,8 @@ const names = [
   'sendCommunityChatMessage', 'sendCommunityChatGif', 'captureCommunityChatViewport',
   'restoreCommunityChatViewport', 'scrollCommunityChatToBottom', 'updateCommunityChatJumpButton',
   'communityChatDayKey', 'communityChatDayLabel',
-  'communityChatMessageSelector', 'refreshCommunityChatControls', 'connectCommunityChat', 'sendCommunityChatSocket'
+  'communityChatMessageSelector', 'refreshCommunityChatControls', 'connectCommunityChat', 'sendCommunityChatSocket',
+  'chatToolsRequest', 'refreshChatModeration'
 ];
 const source = names.map(name => {
   const start = html.search(new RegExp(`^    (?:async )?function ${name}\\(`, 'm'));
@@ -66,6 +67,7 @@ function harness() {
     communityChatDmResolveVersion: 0, communityChatUnreadCount: 0,
     communityChatMessages: [], communityChatLoaded: false,
     communityChatChannel: 'general', communityChatRecipientSteamId: '', communityChatDmUser: null,
+    communityChatModeration: { canModerate: false, canBan: false, admin: false }, communityStreamRooms: [], communityModerationRequest: 0,
     communityChatDmContacts: [], communityChatDmContactsLoading: false,
     communityChatReactionMessageId: null, communityChatGifPickerOpen: true,
     communityChatEmoteLoadVersion: 0, communityChatEmotesLoading: false,
@@ -83,6 +85,7 @@ function harness() {
     loadCommunityChatDmContacts: async () => {}, renderCommunityChatEmotes() {}, updateCommunityChatContext() {},
     renderCommunityChatGifs() {}, loadCommunityChatEmotes() {}, renderMusicDock() {}, closeCommunityChatOverlays() {},
     updateCommunityChatMessage() {}, removeCommunityChatMessage() {},
+    rerenderCommunityChatMessages() {},
     fetch: (url, options = {}) => new Promise((resolve, reject) => {
       requests.push({ url, options, resolve: (data, ok = true) => resolve({ ok, json: async () => data }), reject });
     })
@@ -99,6 +102,7 @@ function harness() {
   };
   elements.communityChatJumpLatest = element();
   elements.communityChatCharacterCount = element();
+  elements.chatToolsButton = element();
   return { context, requests, rendered, appended, warnings, elements, frames };
 }
 
@@ -291,6 +295,11 @@ test('signing out clears private drafts and disconnects the previous account soc
   h.context.saveCommunityChatDraft();
   let closed = false;
   h.context.communityChatSocket = { close() { closed = true; } };
+  h.context.communityChatModeration = { canModerate: true, canBan: true, admin: true };
+  h.context.communityStreamRooms = [{ channel: 'private-owner-room', owned: true }];
+  h.context.communityModerationRequest = 3;
+  let toolsClosed = false;
+  h.elements.chatToolsDialog = { close() { toolsClosed = true; } };
   h.context.currentUser = null;
   h.context.refreshCommunityChatControls();
   assert.equal(h.context.communityChatDrafts.size, 0);
@@ -298,6 +307,64 @@ test('signing out clears private drafts and disconnects the previous account soc
   assert.equal(h.context.communityChatRecipientSteamId, '');
   assert.equal(h.context.communityChatChannel, 'general');
   assert.equal(closed, true);
+  assert.equal(toolsClosed, true);
+  assert.equal(h.context.communityModerationRequest, 4);
+  assert.equal(h.context.communityStreamRooms.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.context.communityChatModeration)), { canModerate: false, canBan: false, admin: false });
+});
+
+test('moderation refresh discards old channel permissions when requests finish out of order', async () => {
+  const h = harness();
+  const general = h.context.refreshChatModeration();
+  h.context.communityChatChannel = 'trade';
+  const trade = h.context.refreshChatModeration();
+  h.requests[1].resolve({ permissions: { canModerate: true, canBan: false, admin: false } });
+  await trade;
+  h.requests[0].resolve({ permissions: { canModerate: true, canBan: true, admin: true } });
+  await general;
+  assert.equal(h.context.communityChatModeration.admin, false);
+  assert.equal(h.context.communityChatModeration.canBan, false);
+  assert.equal(h.elements.chatToolsButton.textContent, 'Moderation');
+});
+
+test('moderation permissions cannot survive a session change or signout/signin into the same account', async () => {
+  for (const reset of ['session', 'account']) {
+    const h = harness();
+    let token = 'old-session';
+    h.context.getSessionToken = () => token;
+    const pending = h.context.refreshChatModeration();
+    if (reset === 'session') token = 'new-session';
+    else {
+      h.context.currentUser = null;
+      h.context.refreshCommunityChatControls();
+      h.context.currentUser = { steamId: 'me' };
+      h.context.refreshCommunityChatControls();
+    }
+    h.requests[0].resolve({ permissions: { canModerate: true, canBan: true, admin: true } });
+    await pending;
+    assert.equal(h.context.communityChatModeration.admin, false);
+    assert.equal(h.context.communityChatModeration.canModerate, false);
+    assert.equal(h.elements.chatToolsButton.textContent, 'Rooms');
+  }
+});
+
+test('moderation refresh fails closed immediately and does not request permissions for DMs or guests', async () => {
+  const h = harness();
+  let rerenders = 0;
+  h.context.rerenderCommunityChatMessages = () => { rerenders++; };
+  h.context.communityChatModeration = { canModerate: true, canBan: true, admin: true };
+  const pending = h.context.refreshChatModeration();
+  assert.equal(h.context.communityChatModeration.canModerate, false);
+  assert.equal(rerenders, 1);
+  h.requests[0].resolve({ error: 'Permission revoked' }, false);
+  await pending;
+  assert.equal(h.context.communityChatModeration.canBan, false);
+  h.context.communityChatChannel = 'dm';
+  await h.context.refreshChatModeration();
+  h.context.communityChatChannel = 'general';
+  h.context.currentUser = null;
+  await h.context.refreshChatModeration();
+  assert.equal(h.requests.length, 1);
 });
 
 test('a send started in the old session cannot restore a message after account reset', async () => {

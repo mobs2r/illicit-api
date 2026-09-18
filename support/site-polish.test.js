@@ -106,6 +106,7 @@ test('navigation shares profile appearance, keeps safe links and clears personal
     publicIdentityLinks: () => '<span class="social-link-row">public connections</span>',
     document: { getElementById: id => id === 'navigationGreeting' ? root : null, createElement: element, querySelector: () => appearanceTab },
     openAccountSettings: () => calls.push('settings'), switchTab: tab => calls.push(tab),
+    openProfileSettingsSection: (section, focus) => calls.push([section, focus]),
     openPublicProfile: async player => calls.push(player.steam_id)
   };
   const render = helper('renderNavigationGreeting', context);
@@ -127,8 +128,8 @@ test('navigation shares profile appearance, keeps safe links and clears personal
   context.userSettings.profileTagline = 'Updated profile'; render();
   assert.equal(find('navigation-profile-tagline').textContent, 'Updated profile');
   find('navigation-avatar-edit').listeners.click();
-  await find('navigation-profile-edit').listeners.click();
-  assert.deepEqual(calls, ['settings', 'profiles', 'fixture', 'appearance']);
+  assert.equal(find('navigation-profile-edit'), undefined);
+  assert.deepEqual(calls, [['profileIdentitySettings', 'avatarSource']]);
   context.currentUser = null; render();
   assert.equal(root.children.length, 1);
   assert.equal(root.children[0].textContent, 'Welcome to Omerta Chat!');

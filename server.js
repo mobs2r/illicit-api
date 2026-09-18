@@ -23,6 +23,7 @@ const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
+const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
 const gameLibrary = createLibrary();
@@ -830,6 +831,7 @@ const pool = new Pool({
   max: 10
 });
 
+const chatModeration = createChatModeration(pool);
 let dbReconnectAttempts = 0;
 let dbReconnectTimer = null;
 function scheduleDbReconnect() {
@@ -1933,6 +1935,7 @@ async function prepareAuthSchema() {
     'WEBFISHING season presence lookup'
   );
   await repairLegacySteamIdentities();
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/chat-moderation-schema.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -9567,7 +9570,7 @@ function sanitizeChatBody(value) {
 
 function normalizeChatChannel(value) {
   const channel = String(value || 'general').trim().toLowerCase().replace(/^#/, '').replace(/[^a-z0-9_-]/g, '');
-  return CHAT_CHANNELS.has(channel) ? channel : 'general';
+  return CHAT_CHANNELS.has(channel) || ROOM_CHANNEL.test(channel) ? channel : 'general';
 }
 
 function chatThreadFromInput(input = {}, viewerId = null) {
@@ -9661,7 +9664,7 @@ function chatTextContainsBlockedTerm(text, terms) {
   });
 }
 
-async function ensureChatCanPost(accountId, client = pool) {
+async function ensureChatCanPost(accountId, client = pool, channel = 'general') {
   const ban = await client.query(
     `SELECT reason, expires_at
      FROM chat_bans
@@ -9674,6 +9677,10 @@ async function ensureChatCanPost(accountId, client = pool) {
     const err = new Error('Chat access is restricted.');
     err.statusCode = 403;
     throw err;
+  }
+  if (channel !== 'dm') {
+    await chatModeration.assertChannel(channel, client);
+    await chatModeration.assertCanPost(accountId, channel, client);
   }
 }
 
@@ -9697,6 +9704,7 @@ async function ensureChatThreadAllowed(accountId, thread, client = pool, adultAc
     err.statusCode = 403;
     throw err;
   }
+  await chatModeration.assertChannel(thread.channel, client);
 }
 
 async function ensureChatMessageAdultAccess(messageId, adultAccess, client = pool) {
@@ -9742,16 +9750,8 @@ async function moderateChatBody(accountId, body, options = {}, client = pool) {
 }
 
 async function isChatModerator(accountId, capability = 'can_moderate', client = pool) {
-  if (!accountId) return false;
-  const column = capability === 'can_ban' ? 'can_ban' : 'can_moderate';
-  const result = await client.query(
-    `SELECT ${column} AS allowed
-     FROM chat_moderators
-     WHERE steam_id = $1
-     LIMIT 1`,
-    [accountId]
-  );
-  return result.rows[0]?.allowed === true;
+  const role = await chatModeration.role(accountId, client);
+  return capability === 'can_ban' ? role.canBan : role.canModerate;
 }
 
 async function requireChatModerator(req, res, next) {
@@ -9936,6 +9936,7 @@ async function loadSingleChatMessage(messageId, viewerId = null, client = pool) 
 async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, client = pool, viewerId = null, threadInput = {}) {
   const safeLimit = Math.max(1, Math.min(CHAT_HISTORY_LIMIT, parseInt(limit, 10) || CHAT_HISTORY_LIMIT));
   const thread = chatThreadFromInput(threadInput, viewerId);
+  if (!thread.isDm) await chatModeration.assertChannel(thread.channel, client);
   const beforeClause = Number.isFinite(Number(beforeId)) && Number(beforeId) > 0 ? 'AND cm.id < $2' : '';
   const params = beforeClause ? [safeLimit, Number(beforeId)] : [safeLimit];
   let visibilityClause = '';
@@ -10042,7 +10043,7 @@ async function rememberChatDmMessage(senderAccountId, recipientAccountId, client
 
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
   const thread = chatThreadFromInput(options, accountId);
-  await ensureChatCanPost(accountId, client);
+  await ensureChatCanPost(accountId, client, thread.isDm ? 'dm' : thread.channel);
   await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
@@ -10077,6 +10078,9 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
 
 async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
+  const original = await client.query('SELECT channel, recipient_steam_id, moderation_status FROM chat_messages WHERE id = $1 AND steam_id = $2 AND deleted_at IS NULL', [messageId, accountId]);
+  if (!original.rows[0] || original.rows[0].moderation_status !== 'visible') throw Object.assign(new Error('Message is unavailable.'), { statusCode: 404 });
+  await ensureChatCanPost(accountId, client, original.rows[0].recipient_steam_id ? 'dm' : original.rows[0].channel);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
   const result = await client.query(
@@ -10091,6 +10095,7 @@ async function updateChatMessage(accountId, messageId, body, client = pool, opti
      WHERE id = $1
        AND steam_id = $2
        AND deleted_at IS NULL
+       AND moderation_status = 'visible'
        AND message_kind IN ('message', 'gif')
      RETURNING id`,
     [
@@ -10161,7 +10166,7 @@ async function resolveChatReactionEmote(accountId, value, client = pool) {
 async function toggleChatReaction(accountId, messageId, emoteValue, client = pool, options = {}) {
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
   const message = await client.query(
-    `SELECT id
+    `SELECT id, channel, recipient_steam_id
      FROM chat_messages
      WHERE id = $1
        AND deleted_at IS NULL
@@ -10179,6 +10184,7 @@ async function toggleChatReaction(accountId, messageId, emoteValue, client = poo
     err.statusCode = 404;
     throw err;
   }
+  await ensureChatCanPost(accountId, client, message.rows[0].recipient_steam_id ? 'dm' : message.rows[0].channel);
   const emote = await resolveChatReactionEmote(accountId, emoteValue, client);
   const name = normalizeEmoteName(emote.name);
   const existing = await client.query(
@@ -13832,7 +13838,10 @@ function parseAdultProfileLink(provider, rawValue) {
     try {
       const parsed = new URL(raw);
       const host = parsed.hostname.toLowerCase();
-      if (host !== config.domain && !host.endsWith(`.${config.domain}`)) throw new Error();
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error();
+      if (host !== config.domain && host !== `www.${config.domain}`) throw new Error();
+      // Saved social links must not expose tracking, device pairing or session tokens.
+      if (parsed.search || parsed.hash) throw new Error();
       const segments = parsed.pathname.split('/').filter(Boolean);
       username = decodeURIComponent(segments[segments.length - 1] || username).replace(/^@+/, '');
       profileUrl = parsed.toString();
@@ -13875,18 +13884,19 @@ app.post('/api/me/e621-link', requireUser, requireAdultAccess, async (req, res) 
     const auth = Buffer.from(`${username}:${apiKey}`).toString('base64');
     const verifyRes = await fetch('https://e621.net/users/me.json', {
       signal: controller.signal,
+      redirect: 'error',
       headers: {
         Authorization: `Basic ${auth}`,
         'User-Agent': 'IllicitPage/1.0 (by mobs2r on e621)'
       }
     });
     const data = await verifyRes.json().catch(() => ({}));
-    if (!verifyRes.ok) throw new Error(data.message || `e621 returned HTTP ${verifyRes.status}`);
+    if (!verifyRes.ok) throw new Error(verifyRes.status === 401 || verifyRes.status === 403 ? 'e621 could not verify these credentials.' : 'e621 verification is unavailable. Please try again later.');
 
     const identity = data.user || data;
     const verifiedId = identity?.id ? String(identity.id) : '';
     const verifiedName = String(identity?.name || '').trim();
-    if (!verifiedId || !verifiedName || verifiedName.toLowerCase() === 'anonymous') {
+    if (!/^\d+$/.test(verifiedId) || !verifiedName || verifiedName.toLowerCase() === 'anonymous' || verifiedName.toLowerCase() !== username.toLowerCase()) {
       return res.status(400).json({ error: 'e621 did not verify that account' });
     }
 
@@ -13898,7 +13908,7 @@ app.post('/api/me/e621-link', requireUser, requireAdultAccess, async (req, res) 
     clearPublicProfileCache(req.steamId);
     res.json({ success: true, e621: { username: verifiedName, userId: verifiedId, profileUrl, displayOnProfile: true, linkedAt: new Date().toISOString() } });
   } catch (err) {
-    res.status(400).json({ error: err.message || 'Could not verify e621 account' });
+    res.status(400).json({ error: /^(e621 could not verify|e621 verification is unavailable)/.test(err.message || '') ? err.message : 'Could not verify e621 account. Check your credentials or try again later.' });
   } finally {
     clearTimeout(timeout);
   }
@@ -17509,58 +17519,69 @@ app.post('/api/chat/message/:id/reaction', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/chat/moderation/message/:id/hide', requireUser, requireChatModerator, async (req, res) => {
+app.post('/api/chat/moderation/message/:id/hide', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
-    const messageId = Number(req.params.id);
-    if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
-    const result = await pool.query(
-      `UPDATE chat_messages
-       SET moderation_status = 'hidden',
-           moderation_reason = $2,
-           moderated_by = $3,
-           moderated_at = NOW()
-       WHERE id = $1 AND deleted_at IS NULL
-       RETURNING id, steam_id, channel, recipient_steam_id`,
-      [messageId, String(req.body?.reason || 'moderated').slice(0, 160), req.steamId]
-    );
-    if (!result.rows.length) return res.status(404).json({ error: 'Message not found' });
-    broadcastChatDelete({
-      id: Number(result.rows[0].id),
-      steamId: String(result.rows[0].steam_id || ''),
-      channel: result.rows[0].recipient_steam_id ? 'dm' : normalizeChatChannel(result.rows[0].channel),
-      recipientSteamId: String(result.rows[0].recipient_steam_id || '')
-    });
+    if (!rateLimit(`chat:moderation:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Moderation is cooling down.' });
+    const removed = await chatModeration.hideMessage(req.steamId, Number(req.params.id), String(req.body?.reason || 'moderated').slice(0, 160), await requestHasAdultAccess(req, req.steamId));
+    broadcastChatDelete(removed);
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message || 'Could not moderate message' });
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Could not moderate message' });
   }
 });
 
-app.post('/api/chat/moderation/ban', requireUser, requireChatModerator, async (req, res) => {
+app.post('/api/chat/moderation/ban', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
-  if (!(await isChatModerator(req.steamId, 'can_ban'))) return res.status(403).json({ error: 'Chat ban permission required' });
   try {
     const steamId = String(req.body?.steamId || req.body?.steam_id || '').trim();
     if (!isValidPlayerId(steamId) || steamId === req.steamId) return res.status(400).json({ error: 'Invalid user' });
-    const hours = Math.max(0, Math.min(24 * 365, Number(req.body?.hours) || 0));
+    if (!rateLimit(`chat:moderation:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Moderation is cooling down.' });
+    const channel = String(req.body?.channel || 'general');
+    if (channel === 'nsfw' && !(await requestHasAdultAccess(req, req.steamId))) return res.status(403).json({ error: 'Fresh 18+ access is required.' });
+    const minutes = req.body?.permanent === true ? null : Number(req.body?.minutes ?? Number(req.body?.hours || 0) * 60);
     const reason = String(req.body?.reason || 'chat moderation').slice(0, 160);
-    await pool.query(
-      `INSERT INTO chat_bans (steam_id, banned_by, reason, expires_at, created_at)
-       VALUES ($1, $2, $3, CASE WHEN $4::numeric > 0 THEN NOW() + ($4::numeric * INTERVAL '1 hour') ELSE NULL END, NOW())
-       ON CONFLICT (steam_id) DO UPDATE
-         SET banned_by = EXCLUDED.banned_by,
-             reason = EXCLUDED.reason,
-             expires_at = EXCLUDED.expires_at,
-             created_at = NOW()`,
-      [steamId, req.steamId, reason, hours]
-    );
+    await chatModeration.restrict(req.steamId, steamId, channel, minutes, reason, req.body?.global === true);
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message || 'Could not ban user' });
+    res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Could not ban user' });
   }
+});
+
+app.get('/api/chat/rooms', requireUser, async (req, res) => {
+  setNoStore(res);
+  try { res.json({ rooms: await chatModeration.listRooms(req.steamId) }); }
+  catch { res.status(503).json({ error: 'Chat rooms are unavailable.' }); }
+});
+
+app.post('/api/chat/rooms', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`chat:room-create:${req.steamId}`, 60000, 3)) return res.status(429).json({ error: 'Please wait before creating another room.' });
+  try { res.json(await chatModeration.createRoom(req.steamId, String(req.body?.provider || ''))); }
+  catch (err) { res.status(err.statusCode || 503).json({ error: err.statusCode ? err.message : 'Chat rooms are unavailable.' }); }
+});
+
+app.get('/api/chat/moderation', requireUser, async (req, res) => {
+  setNoStore(res);
+  const channel = String(req.query.channel || 'general');
+  try {
+    if (channel === 'nsfw' && !(await requestHasAdultAccess(req, req.steamId))) return res.status(403).json({ error: 'Fresh 18+ access is required.' });
+    const permissions = await chatModeration.capabilities(req.steamId, channel);
+    res.json({ permissions, restrictions: permissions.canBan ? await chatModeration.restrictions(req.steamId, channel) : [] });
+  } catch { res.status(503).json({ error: 'Moderation is unavailable.' }); }
+});
+
+app.post('/api/chat/moderation/unban', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    if (!rateLimit(`chat:moderation:${req.steamId}`, 60000, 30)) return res.status(429).json({ error: 'Moderation is cooling down.' });
+    const channel = String(req.body?.channel || 'general');
+    if (channel === 'nsfw' && !(await requestHasAdultAccess(req, req.steamId))) return res.status(403).json({ error: 'Fresh 18+ access is required.' });
+    await chatModeration.unrestrict(req.steamId, String(req.body?.steamId || ''), channel, req.body?.global === true);
+    res.json({ success: true });
+  } catch (err) { res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Could not remove restriction.' }); }
 });
 
 app.post('/api/game/deduct-coins', requireUser, async (req, res) => {

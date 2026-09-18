@@ -196,3 +196,47 @@ test('both inventory and shop offer type sorting without replacing existing choi
   for(const id of ['inventorySort','shopSort']) {const start=html.indexOf(`id="${id}"`);assert.match(html.slice(start,html.indexOf('</select>',start)),/value="type"/);}
   assert.ok(html.includes("if (sortMode === 'type')") || html.includes("sort === 'type'"));
 });
+
+test('profile shares always use the canonical brand origin, preferring vanity then UID', () => {
+  const start=html.indexOf('    function canonicalProfileUrl('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  const context=vm.createContext({URL,window:{location:{origin:'https://staging.invalid',pathname:'/embed'}},String});
+  vm.runInContext(html.slice(start,end),context);
+  assert.equal(context.canonicalProfileUrl({uid:42,vanity_url:'mobs2r'}),'https://illicit.page/?id=mobs2r');
+  assert.equal(context.canonicalProfileUrl({uid:42,profile_username:'login-name'}),'https://illicit.page/?id=42');
+  assert.equal(context.canonicalProfileUrl({vanityUrl:'a&b'}),'https://illicit.page/?id=a%26b');
+  context.window.ATLANTIS_PROFILE={product:'atlantis'};
+  assert.equal(context.canonicalProfileUrl({uid:42}),'https://ill.up.railway.app/?id=42');
+  context.window.ATLANTIS_PROFILE.publicOrigin='https://atlantis.example/';
+  assert.equal(context.canonicalProfileUrl({uid:42}),'https://atlantis.example/?id=42');
+});
+
+test('public connection tiles show handles while retaining accessible provider names and privacy', () => {
+  const extract=(name,next)=>html.slice(html.indexOf('    function '+name+'('),html.indexOf('    function '+next+'(',html.indexOf('    function '+name+'(')));
+  const escapeHtml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const context=vm.createContext({URL,String,Map,Set,Array,decodeURIComponent,escapeHtml,userSettings:{},providerName:id=>({google:'Google',gunslol:'guns.lol',twitch:'Twitch'})[id]||id,
+    providerProfileUrl:(_provider,_id,url)=>url,providerFaviconImg:()=>'<i></i>',isAdultAuthProvider:id=>id==='chaster',canViewAdultContent:()=>false});
+  for(const [name,next] of [['identityDisplayName','sarLevelIconHtml'],['safePublicProfileIconUrl','publicIdentityLinksData'],['providerFaviconLink','getSessionToken'],['publicIdentityLinksData','publicIdentityLinks']])vm.runInContext(extract(name,next),context);
+  assert.equal(context.identityDisplayName({provider:'google',username:'mobs2r@gmail.com'}),'mobs2r');
+  assert.equal(context.identityDisplayName({provider:'gunslol',profileUrl:'https://guns.lol/mobs2r?ref=omerta'}),'mobs2r');
+  const links=context.publicIdentityLinksData([{provider:'twitch',username:'<night>',profileUrl:'https://twitch.tv/night'},
+    {provider:'google',username:'private@gmail.com'},{provider:'discord',username:'hidden',displayOnProfile:false},{provider:'chaster',username:'restricted'}],null,{guns:'https://guns.lol/mobs2r'}).join('');
+  assert.match(links,/aria-label="Twitch: &lt;night&gt;" data-connection-name="&lt;night&gt;"/);
+  assert.match(links,/data-connection-name="mobs2r"/);
+  assert.doesNotMatch(links,/gmail|private|hidden|restricted/);
+  assert.match(fs.readFileSync(path.join(__dirname,'../community-pages.css'),'utf8'),/content:attr\(data-connection-name\)/);
+});
+
+test('appearance is cosmetic only and the single inventory control preserves restrictive legacy privacy', () => {
+  const start=html.indexOf('    function profileAppearanceHtml('),end=html.indexOf('    function closePublicProfile(',start);
+  const block=html.slice(start,end);
+  assert.doesNotMatch(block,/name="layout"|profileLayout|profile_layout/);
+  assert.match(block,/select\('overview'\)/);
+  assert.match(block,/data-profile-edit-section="profilePrivacySettings"/);
+  assert.doesNotMatch(html,/id="showBackpack"/);
+  assert.equal((html.match(/id="publicInventory"/g)||[]).length,1);
+  const helper=html.slice(html.indexOf('    function inventoryVisibilitySetting('),html.indexOf('    function loadUserSettings('));
+  const context=vm.createContext({});vm.runInContext(helper,context);
+  for(const settings of [{publicInventory:false},{showBackpack:false},{publicInventory:true,showBackpack:false}])assert.equal(context.inventoryVisibilitySetting(settings),false);
+  assert.equal(context.inventoryVisibilitySetting({publicInventory:true,showBackpack:true}),true);
+  assert.match(html,/userSettings\.showBackpack = userSettings\.publicInventory/);
+});

@@ -108,14 +108,38 @@ export function mount() {
   }
   function draw(now) {
     requestAnimationFrame(draw);
-    if (document.hidden || !context.active || !state) return;
+    if (document.hidden || !context.active) return;
     const rect = canvas.getBoundingClientRect(),
       dpr = Math.min(2, devicePixelRatio || 1);
     if (rect.width !== view.w || rect.height !== view.h) {
       view = { w: rect.width, h: rect.height };
-      canvas.width = view.w * dpr;
-      canvas.height = view.h * dpr;
+      canvas.width = Math.max(1, Math.round(view.w * dpr));
+      canvas.height = Math.max(1, Math.round(view.h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // Paint a branded waiting arena even before the first state packet. This
+    // avoids a blank/transparent iframe while the websocket is handshaking.
+    const world = state?.world || 2400;
+    ctx.fillStyle = context.light ? "#dce8df" : "#0e181b";
+    ctx.fillRect(0, 0, view.w, view.h);
+    if (!state) {
+      ctx.save();
+      ctx.translate(view.w / 2, view.h / 2);
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.x, -camera.y);
+      ctx.strokeStyle = context.light ? "#c5d5cc" : "#203135";
+      ctx.lineWidth = 1 / camera.zoom;
+      ctx.beginPath();
+      for (let i = 0; i <= world; i += 80) {
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, world);
+        ctx.moveTo(0, i);
+        ctx.lineTo(world, i);
+      }
+      ctx.stroke();
+      ctx.strokeRect(0, 0, world, world);
+      ctx.restore();
+      return;
     }
     const owned = state.cells.filter((c) => c.owner === state.me),
       mass = owned.reduce((s, c) => s + c.mass, 0),
@@ -136,8 +160,6 @@ export function mount() {
       ) -
         camera.zoom) *
       0.08;
-    ctx.fillStyle = context.light ? "#dce8df" : "#0e181b";
-    ctx.fillRect(0, 0, view.w, view.h);
     ctx.save();
     ctx.translate(view.w / 2, view.h / 2);
     ctx.scale(camera.zoom, camera.zoom);
@@ -145,15 +167,15 @@ export function mount() {
     ctx.strokeStyle = context.light ? "#c5d5cc" : "#203135";
     ctx.lineWidth = 1 / camera.zoom;
     ctx.beginPath();
-    for (let i = 0; i <= state.world; i += 80) {
+    for (let i = 0; i <= world; i += 80) {
       ctx.moveTo(i, 0);
-      ctx.lineTo(i, state.world);
+      ctx.lineTo(i, world);
       ctx.moveTo(0, i);
-      ctx.lineTo(state.world, i);
+      ctx.lineTo(world, i);
     }
     ctx.stroke();
     ctx.strokeStyle = "#72897f";
-    ctx.strokeRect(0, 0, state.world, state.world);
+    ctx.strokeRect(0, 0, world, world);
     const colors = ["#61c3cd", "#e6b663", "#d680a1", "#91b972", "#958bd0"];
     for (const p of state.food) {
       ctx.fillStyle = colors[p.x % colors.length];

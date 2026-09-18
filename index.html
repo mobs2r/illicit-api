@@ -19490,6 +19490,29 @@
     .reward-action:disabled { opacity:.6;cursor:default; }
     .omerta-rewards button:focus-visible,.reward-row:focus-visible { outline:2px solid var(--home-accent);outline-offset:-3px; }
     .rewards-empty { padding:24px;margin:0;color:var(--home-muted);font-size:13px; }
+    .achievement-tiers { display:flex;flex-wrap:wrap;gap:6px; }
+    [data-achievement-tier="iron"] { --tier-color:#9ea8b5; }
+    [data-achievement-tier="bronze"] { --tier-color:#d59b70; }
+    [data-achievement-tier="silver"] { --tier-color:#d4dbe5; }
+    [data-achievement-tier="gold"] { --tier-color:#ecc46b; }
+    [data-achievement-tier="platinum"] { --tier-color:#9cdbd1; }
+    [data-achievement-tier="diamond"] { --tier-color:#aaaefb; }
+    .achievement-tiers button { display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 10px;border:1px solid var(--home-line);border-radius:7px;background:var(--home-bg);color:var(--home-muted);font:inherit;font-size:12px;cursor:pointer; }
+    .achievement-tiers button[aria-pressed="true"] { border-color:var(--tier-color,var(--home-accent));background:var(--home-inset);color:var(--home-text); }
+    .achievement-tiers button:hover { background:var(--home-inset); }
+    .achievement-tiers button small { color:var(--home-muted);font-size:10px;font-variant-numeric:tabular-nums; }
+    .achievement-tier-icon { display:block;flex-shrink:0;width:22px;height:22px;color:var(--tier-color,var(--home-muted)); }
+    .achievement-tier-ready { width:5px;height:5px;border-radius:50%;background:var(--home-accent); }
+    .achievement-groups { display:grid;gap:18px; }
+    .achievement-group { min-width:0; }
+    .achievement-group-heading { display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0 2px; }
+    .achievement-group-heading h3 { margin:0;font-size:13px;line-height:1.4;font-weight:600;color:var(--home-text); }
+    .achievement-group-heading span { margin-left:auto;font-size:11px;color:var(--home-muted);font-variant-numeric:tabular-nums; }
+    .achievement-group .reward-row { padding-top:13px;padding-bottom:13px; }
+    .achievement-group .reward-row[data-state="claimed"] { background:transparent; }
+    .achievement-group .reward-row[data-state="claimed"] .reward-progress { opacity:.65; }
+    body.omerta-light-mode .achievement-tier-icon { color:var(--home-text); }
+    @media(max-width:560px) { .achievement-tiers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); }.achievement-tiers button { padding:7px 5px;font-size:11px; }.achievement-tiers button:first-child { grid-column:1/-1; }.achievement-tier-icon { width:19px;height:19px; } }
     @media(max-width:560px) { .omerta-rewards { gap:12px; }.reward-row { grid-template-columns:22px minmax(0,1fr) 56px;gap:8px 10px;padding:12px; }.reward-action { grid-column:2/4; }.reward-detail p { font-size:11px; }.rewards-heading h2 { font-size:22px; }.rewards-heading button { padding:8px;font-size:11px; } }
     @media(max-width:440px) { .rewards-overview { grid-template-columns:1fr; }.rewards-reset { justify-self:start; }.rewards-tabs button { padding:10px;font-size:11px; }.rewards-footer { align-items:stretch;flex-direction:column; } }
 
@@ -19522,20 +19545,30 @@
     html body #gamesView .arcade-rail input[type=number] { text-align:left;font-size:18px;font-weight:600;line-height:1.2; }
     html body #gamesView .crash-controls .arcade-field { grid-column:1/-1; }
     html body #gamesView .crash-controls>.game-stat:nth-child(2) { display:none; }
-    html body #gamesView .arcade-rail #crashPlaceBet { color:var(--home-bg);background:var(--home-accent);font-weight:700; }
+    html body #gamesView .arcade-rail #crashPlaceBet { grid-column:1/-1;height:52px;min-height:52px;color:var(--home-bg);background:var(--home-accent);font-weight:700;transition:background .18s,box-shadow .18s; }
+    html body #gamesView .arcade-rail #crashPlaceBet[data-action=cashout] { background:#e4be72;color:#20180d;box-shadow:0 0 24px #d5a84b35; }
+    html body #gamesView .arcade-rail #crashPlaceBet:disabled { opacity:.6;box-shadow:none; }
     html body #gamesView .arcade-rail :is(.crash-bet-feed,.pachinko-live-feed,#rouletteBets) { flex:1;min-height:36px;height:auto;max-height:none;overflow:auto;padding:8px;background:var(--home-bg);border:1px solid var(--home-line);border-radius:8px; }
     html body #gamesView .arcade-rail .pool-status { margin:0;width:100%;max-width:none;line-height:1.45;font-size:11px;flex:none; }
     html body #gamesView .arcade-rail #pachinkoLoadoutSummary { font-size:10px;flex:none; }
     html body #gamesView .arcade-rail .pachinko-social-toggle { grid-column:1/-1;min-height:30px; }
     html body #gamesView :is(#crashPanel,#pachinkoPanel) :is(.crash-stage,.pachinko-stage) { margin:0!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto;border:1px solid var(--home-line);border-radius:12px;overflow:hidden;box-sizing:border-box; }
-    html body #gamesView #crashPanel .crash-stage { background:radial-gradient(ellipse at 50% 60%,#753c2818,transparent 70%),var(--home-bg)!important; }
-    html body #gamesView #crashStageMultiplier { left:50%!important;top:25%!important;transform:translate(-50%,-50%)!important;font-size:clamp(40px,7vw,100px);font-weight:750;letter-spacing:-.05em;animation:none!important;text-shadow:none!important; }
+    html body #gamesView #crashPanel .crash-stage { isolation:isolate;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--home-accent) 15%,transparent),transparent 70%),var(--home-bg)!important; }
+    html body #gamesView .crash-grid { position:absolute;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(color-mix(in srgb,var(--home-accent) 22%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--home-accent) 22%,transparent) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at 50% 65%,#000 18%,transparent 85%);transition:opacity .4s;opacity:.5; }
+    html body #gamesView .crash-stage.is-running .crash-grid { opacity:1;animation:crash-grid-drift 12s linear infinite; }
+    html body #gamesView .crash-stage.is-crashed .crash-grid { opacity:.2; }
+    html body #gamesView .crash-flight-label { position:absolute;left:50%;top:15%;transform:translateX(-50%);font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.22em;text-transform:uppercase;color:var(--home-muted);pointer-events:none; }
+    html body #gamesView #crashStageMultiplier { left:50%!important;top:28%!important;transform:translate(-50%,-50%)!important;font-size:clamp(40px,7vw,100px);font-weight:750;letter-spacing:-.05em;text-shadow:0 0 38px color-mix(in srgb,var(--home-accent) 35%,transparent)!important; }
+    html body #gamesView #crashStageMultiplier.bump { animation:crash-multiplier-pulse .35s ease-out; }
+    @keyframes crash-grid-drift { to { background-position:32px -32px,32px -32px; } }
+    @keyframes crash-multiplier-pulse { 50% { filter:brightness(1.3); } }
+    @media(prefers-reduced-motion:reduce) { html body #gamesView :is(.crash-grid,#crashStageMultiplier,.crash-stage) { animation:none!important;transition:none!important; } }
     html body #gamesView #crashRocket { width:var(--arcade-ball-size,38px);height:var(--arcade-ball-size,38px); }
     html body #gamesView #crashRocket .ball-preview { width:100%;height:100%; }
     html body #gamesView .crash-stage::after { display:none; }
     html body #gamesView #pachinkoPanel .pachinko-stage { display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;container-type:size;background:radial-gradient(ellipse at 50% 40%,#70483125,transparent 75%),var(--home-bg); }
     html body #gamesView #pachinkoPanel #omertaPachinkoCanvas { width:min(100cqw,calc(100cqh * 26 / 15))!important;height:min(100cqh,calc(100cqw * 15 / 26))!important;max-width:none!important;max-height:none!important;min-width:0;min-height:0;justify-self:center;align-self:center; }
-    html body #gamesView .roulette-stage { display:grid;grid-template-rows:30px minmax(0,1fr) 92px 40px;gap:10px;min-width:0;min-height:0;padding:12px;border:1px solid var(--home-line);border-radius:12px;background:var(--home-bg);box-sizing:border-box; }
+    html body #gamesView .roulette-stage { display:grid;grid-template-rows:24px minmax(0,1fr) 78px 34px;gap:5px;min-width:0;min-height:0;padding:10px;border:1px solid var(--home-line);border-radius:12px;background:var(--home-bg);box-sizing:border-box; }
     html body #gamesView .roulette-stage>.roulette-table { display:grid;place-items:center;container-type:size;container-name:wheel;position:relative;width:100%;height:100%;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none;border:0;background:radial-gradient(ellipse,#805f3030,transparent 68%);border-radius:0; }
     html body #gamesView #rouletteCanvas { display:block;width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:1;max-width:none;max-height:none;border-radius:0;cursor:default; }
     html body #gamesView .roulette-wager-panel>label,html body #gamesView .roulette-wager-panel #rouletteBetAmount,html body #gamesView .roulette-wager-panel #rouletteSelectedBet,html body #gamesView .roulette-wager-panel .arcade-amount-tools,html body #gamesView .roulette-wager-panel #rouletteBetSlider { grid-column:1/-1;grid-row:auto;display:block; }
@@ -19548,7 +19581,7 @@
     html body #gamesView .roulette-number-grid button:hover,html body #gamesView .roulette-number-grid button:focus-visible { outline:2px solid #edc774;outline-offset:-2px;background:#72552d; }
     html body #gamesView .roulette-number-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 2px #edc774; }
     html body #gamesView .roulette-quick-bets { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px; }
-    html body #gamesView .roulette-quick-bets button { min-height:0;height:40px;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--home-line);background:var(--home-panel);color:var(--home-text);cursor:pointer; }
+    html body #gamesView .roulette-quick-bets button { min-height:0;height:100%;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--home-line);background:var(--home-panel);color:var(--home-text);cursor:pointer; }
     html body #gamesView .roulette-quick-bets button[data-kind=red] { background:#8d2528;color:white; }
     html body #gamesView .arcade-amount-tools button { background:var(--home-bg);border:1px solid var(--home-line);color:var(--home-text);cursor:pointer; }
     html body #gamesView #poolPanel.active { display:grid;grid-template-rows:20px 42px minmax(0,1fr) 40px;gap:8px; }
@@ -19968,6 +20001,8 @@
               <div id="crashPanel" class="game-panel arcade-desk">
                 <div class="crash-layout">
                   <div class="crash-stage">
+                    <div class="crash-grid" aria-hidden="true"></div>
+                    <div class="crash-flight-label" id="crashFlightLabel">Preparing launch</div>
                     <canvas class="crash-trail-canvas" id="crashTrailCanvas"></canvas>
                     <div class="crash-axis-labels" id="crashAxisLabels" aria-hidden="true"><span>3x</span><span>2.5x</span><span>2x</span><span>1.5x</span><span>1x</span></div>
                     <div class="crash-cashout-markers" id="crashCashoutMarkers" aria-hidden="true"></div>
@@ -19989,7 +20024,6 @@
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
                   <label class="arcade-field">Bet amount<input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25"></label>
                   <button type="button" class="omerta-btn" id="crashPlaceBet">Bet</button>
-                  <button type="button" class="omerta-btn" id="crashCashout">Cash out</button>
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
@@ -22682,6 +22716,7 @@
               <button type="button" class="chat-channel-btn" data-chat-channel="trade">#trade</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="nsfw" hidden aria-hidden="true" tabindex="-1">#nsfw</button>
               <button type="button" class="chat-channel-btn" data-chat-channel="dm">DM</button>
+              <button type="button" class="chat-channel-btn" id="chatToolsButton" aria-label="Chat rooms and moderation">Rooms</button>
             </div>
             <div class="chat-context-line" id="communityChatContext" role="status">Public channels · Read-only until sign-in · Provider emotes after sign-in</div>
             <div class="chat-dm-row" id="communityChatDmRow" hidden>
@@ -22906,8 +22941,9 @@
           </div>
         </div>
 
-        <div class="settings-section" data-account-required>
-          <div class="settings-section-title">👤 Profile & Privacy</div>
+        <div class="settings-section" data-account-required id="profileIdentitySettings">
+          <div class="settings-section-title">👤 Profile identity</div>
+          <div class="settings-shortcut-row"><span class="setting-description">Your avatar, bio and public links.</span><button type="button" class="link-cbox-btn" id="openProfileAppearanceSettings">Profile appearance ↗</button></div>
           <div class="setting-row">
             <div>
               <div class="setting-label">Avatar Source</div>
@@ -22991,7 +23027,11 @@
               <input type="checkbox" id="displayBirthday" class="setting-checkbox" checked>
             </div>
           </div>
-          <div class="setting-description" style="margin-bottom:8px;">Show on profile</div>
+        </div>
+
+        <div class="settings-section" data-account-required id="profilePrivacySettings">
+          <div class="settings-section-title">🔒 Privacy</div>
+          <div class="setting-description" style="margin-bottom:8px;">Only these controls change which profile data is public. Appearance never hides your records.</div>
           <div class="setting-row">
             <div>
               <div class="setting-label">Hide From Leaderboards</div>
@@ -23012,7 +23052,7 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Inventory</div>
+              <div class="setting-label">Inventory &amp; loadout</div>
               <div class="setting-description">Show owned Arcade items and preferred loadout.</div>
             </div>
             <div class="setting-control">
@@ -23062,15 +23102,6 @@
             </div>
             <div class="setting-control">
               <input type="checkbox" id="showTips" class="setting-checkbox" checked>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Backpack / Private Inventory</div>
-              <div class="setting-description">Show owned items and loadout publicly.</div>
-            </div>
-            <div class="setting-control">
-              <input type="checkbox" id="showBackpack" class="setting-checkbox" checked>
             </div>
           </div>
         </div>
@@ -23661,15 +23692,16 @@
       return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${escapeHtml(label)}" loading="lazy">`;
     }
 
-    function providerFaviconLink(provider, url = '', title = '') {
+    function providerFaviconLink(provider, url = '', title = '', displayName = '') {
       const safeProvider = String(provider || 'account').toLowerCase();
       const label = title || providerName(safeProvider);
       const content = providerFaviconImg(safeProvider, label);
       const publicUrl = safePublicProfileIconUrl(url);
+      const visibleName = escapeHtml(displayName || label);
       if (!publicUrl) {
-        return `<span class="social-favicon-link" aria-label="${escapeHtml(label)}">${content}</span>`;
+        return `<span class="social-favicon-link" aria-label="${escapeHtml(label)}" data-connection-name="${visibleName}">${content}</span>`;
       }
-      return `<a href="${escapeHtml(publicUrl)}" target="_blank" rel="noopener noreferrer" class="social-favicon-link" aria-label="${escapeHtml(label)}">${content}</a>`;
+      return `<a href="${escapeHtml(publicUrl)}" target="_blank" rel="noopener noreferrer" class="social-favicon-link" aria-label="${escapeHtml(label)}" data-connection-name="${visibleName}">${content}</a>`;
     }
 
     function getSessionToken() {
@@ -23715,6 +23747,32 @@
       modal?.setAttribute('aria-hidden', 'false');
       document.getElementById('closeSettings')?.focus({ preventScroll: true });
     }
+
+    function openProfileSettingsSection(sectionId = 'profileIdentitySettings', focusId = '') {
+      openAccountSettings();
+      const section = document.getElementById(sectionId);
+      document.querySelectorAll('#settingsModal .settings-section').forEach(other => {
+        if (other === section) return;
+        other.classList.add('collapsed');
+        other.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'false');
+      });
+      section?.classList.remove('collapsed');
+      const heading = section?.querySelector('.settings-section-title');
+      heading?.setAttribute('aria-expanded', 'true');
+      const target = document.getElementById(focusId) || heading;
+      target?.scrollIntoView({ block: 'center' });
+      target?.focus({ preventScroll: true });
+    }
+
+    async function openOwnProfileAppearance() {
+      if (!currentUser) return openAccountSettings();
+      document.getElementById('closeSettings')?.click();
+      await openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id });
+      const tab = document.querySelector('#publicProfilePanel [data-profile-tab="appearance"]');
+      tab?.click(); tab?.focus({ preventScroll: true });
+    }
+
+    document.getElementById('openProfileAppearanceSettings')?.addEventListener('click', openOwnProfileAppearance);
 
     const ASSISTANT_IMAGES = {
       still: {
@@ -24310,7 +24368,15 @@
     }
 
     function identityDisplayName(identity) {
-      return identity?.username || providerName(identity?.provider);
+      let name = String(identity?.username || '').trim();
+      if (identity?.provider === 'google') name = name.split('@')[0];
+      if (identity?.provider === 'gunslol') {
+        try {
+          const url = new URL(identity.profileUrl || identity.profile_url || name);
+          if (['guns.lol', 'www.guns.lol'].includes(url.hostname.toLowerCase())) name = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || '');
+        } catch (_) {}
+      }
+      return name || providerName(identity?.provider);
     }
 
     function sarLevelIconHtml(level, label = 'Super Animal Royale level') {
@@ -24328,7 +24394,7 @@
         .filter(identity => canViewAdultContent() || !isAdultAuthProvider(identity.provider));
       if (!identities.length) return '';
       return `<div class="account-identity-pills">${identities.map(identity => {
-        const username = identity.username || providerName(identity.provider);
+        const username = identityDisplayName(identity);
         const title = identity.providerUserId
           ? `${providerName(identity.provider)} · ${identity.providerUserId}`
           : providerName(identity.provider);
@@ -24416,9 +24482,9 @@
       });
       const links = identityList.map(identity => {
         const provider = identity.provider;
-        const name = identity.username || providerName(provider);
+        const name = identityDisplayName(identity);
         const url = providerProfileUrl(provider, identity.provider_user_id || identity.providerUserId, identity.profile_url || identity.profileUrl || '');
-        return providerFaviconLink(provider, url, `${providerName(provider)}${name ? ': ' + name : ''}`);
+        return providerFaviconLink(provider, url, `${providerName(provider)}${name ? ': ' + name : ''}`, name);
       }).filter(Boolean);
       const website = safePublicProfileIconUrl(profileLinks.website || profileLinks.profileWebsite || profileLinks.profile_website);
       const guns = safePublicProfileIconUrl(
@@ -24426,7 +24492,10 @@
         new Set(['guns.lol', 'www.guns.lol'])
       );
       if (website) links.push(providerFaviconLink('website', website, 'Website'));
-      if (guns) links.push(providerFaviconLink('gunslol', guns, 'guns.lol'));
+      if (guns) {
+        const name = identityDisplayName({ provider: 'gunslol', profileUrl: guns });
+        links.push(providerFaviconLink('gunslol', guns, `guns.lol: ${name}`, name));
+      }
       return links;
     }
 
@@ -24455,10 +24524,12 @@
             const weatherDetail = connection.provider === 'openweather' && metadata.locationName
               ? ` · ${weatherConditionIcon(metadata.conditionGroup)} ${metadata.locationName}${metadata.temperatureC != null && Number.isFinite(Number(metadata.temperatureC)) ? ` · ${Number(metadata.temperatureC).toFixed(1)}°C` : ''}${metadata.condition ? ` · ${metadata.condition}` : ''}`
               : '';
-            const label = `${connection.label || connection.provider}${connection.username ? ` / ${connection.username}` : ''}${monkeytypeDetail}${weatherDetail}`;
-            return connection.profileUrl
-              ? `<a class="link-cbox-btn" href="${escapeHtml(connection.profileUrl)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>`
-              : `<span class="item-status">${escapeHtml(label)}</span>`;
+            const label = `${connection.username ? identityDisplayName(connection) : connection.label || connection.provider}${monkeytypeDetail}${weatherDetail}`;
+            const content = `${providerFaviconImg(connection.provider, connection.label || providerName(connection.provider))}<span>${escapeHtml(label)}</span>`;
+            const publicUrl = safePublicProfileIconUrl(connection.profileUrl);
+            return publicUrl
+              ? `<a class="link-cbox-btn profile-api-connection" href="${escapeHtml(publicUrl)}" target="_blank" rel="noopener noreferrer">${content}</a>`
+              : `<span class="item-status profile-api-connection">${content}</span>`;
           }).join('')}
         </div>`;
     }
@@ -25355,10 +25426,10 @@
       const status = !currentUser
         ? `Sign in before linking ${label}.`
         : linked
-          ? `Linked to <a href="${escapeHtml(providerProfileUrl(provider, connection.userId || connection.username, connection.profileUrl || ''))}" target="_blank" class="b1-steam-link">${escapeHtml(connection.username || `${label} profile`)}</a>.`
+          ? `${provider === 'e621' ? 'Verified account' : 'Unverified profile link'}: <a href="${escapeHtml(providerProfileUrl(provider, connection.userId || connection.username, connection.profileUrl || ''))}" target="_blank" rel="noopener noreferrer" class="b1-steam-link">${escapeHtml(connection.username || `${label} profile`)}</a>.${provider === 'e621' ? '' : ' No device-control authorization.'}`
           : provider === 'e621'
             ? 'Verify once with your e621 API key. The key is not stored.'
-            : `Link a ${label} profile for your public profile connections.`;
+            : `Optional ${label} profile link only. This does not verify ownership or authorize device control.`;
       const disabled = currentUser ? '' : 'disabled';
       const genericProviderUrl = providerProfileUrl(provider, '');
       const savedProfileUrl = connection?.profileUrl || '';
@@ -25369,7 +25440,7 @@
       const actions = provider === 'e621'
         ? `<div class="adult-connection-actions e621">
              <input type="text" id="${config.inputId}" class="setting-input" placeholder="${escapeHtml(config.placeholder)}" value="${escapeHtml(connection?.username || '')}" ${disabled}>
-             <input type="text" id="${config.keyId}" class="setting-input" placeholder="e621 API key - verified once, not stored" autocomplete="off" data-no-autofill="true" data-lpignore="true" data-1p-ignore="true" ${disabled}>
+             <input type="password" id="${config.keyId}" class="setting-input" placeholder="e621 API key - verified once, not stored" autocomplete="off" data-no-autofill="true" data-lpignore="true" data-1p-ignore="true" ${disabled}>
              <button type="button" class="omerta-btn" data-adult-link="${escapeHtml(provider)}" ${disabled}>${escapeHtml(config.linkLabel)}</button>
              <button type="button" class="omerta-btn" data-adult-unlink="${escapeHtml(provider)}" ${linked ? '' : 'disabled'}>Unlink</button>
            </div>`
@@ -25443,6 +25514,11 @@
       if (!config) return;
       if (!currentUser) return showToast(`Sign in before linking ${providerName(provider)}.`, 'warning');
       if (!canViewAdultContent()) return showToast('Turn on 18+ mode first.', 'warning');
+      const accountId = currentUser.steamId;
+      const sessionToken = getSessionToken();
+      const linkButton = document.querySelector(`[data-adult-link="${provider}"]`);
+      const keyInput = config.keyId ? document.getElementById(config.keyId) : null;
+      if (linkButton?.disabled) return;
       const body = {};
       if (provider === 'e621') {
         body.username = document.getElementById(config.inputId)?.value.trim() || '';
@@ -25452,6 +25528,7 @@
         body.profileUrl = document.getElementById(config.inputId)?.value.trim() || '';
         if (!body.profileUrl) return showToast(`Enter a ${providerName(provider)} username or profile URL.`, 'warning');
       }
+      if (linkButton) linkButton.disabled = true;
       try {
         const res = await fetch(`${API_BASE}/api/me/${provider}-link`, {
           method: 'POST',
@@ -25461,18 +25538,25 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || `Could not link ${providerName(provider)}`);
+        if (currentUser?.steamId !== accountId || getSessionToken() !== sessionToken || !canViewAdultContent()) return;
         currentUser[provider] = data[provider];
         renderAdultConnections();
         loadLeaderboard?.();
         if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
         showToast(`${providerName(provider)} profile linked.`, 'success');
       } catch (err) {
-        showToast(err.message || `Could not link ${providerName(provider)}.`, 'warning');
+        if (currentUser?.steamId === accountId && getSessionToken() === sessionToken) showToast(err.message || `Could not link ${providerName(provider)}.`, 'warning');
+      } finally {
+        if (keyInput) keyInput.value = '';
+        delete body.apiKey;
+        if (linkButton?.isConnected) linkButton.disabled = false;
       }
     }
 
     async function unlinkAdultProfileConnection(provider) {
       if (!currentUser) return showToast(`Sign in before unlinking ${providerName(provider)}.`, 'warning');
+      if (!ADULT_CONNECTION_UI.some(item => item.provider === provider)) return;
+      const accountId = currentUser.steamId, sessionToken = getSessionToken();
       try {
         const res = await fetch(`${API_BASE}/api/me/${provider}-link`, {
           method: 'DELETE',
@@ -25480,6 +25564,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || `Could not unlink ${providerName(provider)}`);
+        if (currentUser?.steamId !== accountId || getSessionToken() !== sessionToken) return;
         currentUser[provider] = null;
         renderAdultConnections();
         loadLeaderboard?.();
@@ -25492,6 +25577,8 @@
 
     async function setAdultConnectionDisplay(provider, display) {
       if (!currentUser) return showToast('Sign in before updating profile display.', 'warning');
+      if (!ADULT_CONNECTION_UI.some(item => item.provider === provider)) return;
+      const accountId = currentUser.steamId, sessionToken = getSessionToken();
       try {
         const res = await fetch(`${API_BASE}/api/me/adult-connection-display`, {
           method: 'PATCH',
@@ -25501,6 +25588,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not update profile display');
+        if (currentUser?.steamId !== accountId || getSessionToken() !== sessionToken || !canViewAdultContent()) return;
         if (currentUser[provider]) currentUser[provider].displayOnProfile = display;
         loadLeaderboard?.();
         if (document.getElementById('profilesView')?.style.display !== 'none') loadAllPlayers?.();
@@ -25686,6 +25774,11 @@
       requestAccess: requestAdultAccess
     };
 
+    function inventoryVisibilitySetting(settings = {}) {
+      // Honor either legacy privacy switch until the single control is saved.
+      return settings.publicInventory !== false && settings.showBackpack !== false;
+    }
+
     function loadUserSettings() {
       const saved = localStorage.getItem('omerta_settings');
       if (saved) {
@@ -25693,9 +25786,7 @@
           userSettings = { ...userSettings, ...JSON.parse(saved) };
         } catch (e) {}
       }
-      if (Object.prototype.hasOwnProperty.call(userSettings, 'publicInventory')) {
-        userSettings.showBackpack = userSettings.publicInventory !== false;
-      }
+      userSettings.publicInventory = userSettings.showBackpack = inventoryVisibilitySetting(userSettings);
       restoreSessionAdultMode();
       const avatarSourceInput = document.getElementById('avatarSource');
       const avatarShapeInput = document.getElementById('avatarShape');
@@ -25712,7 +25803,6 @@
         show9Ball: userSettings.show9Ball !== false,
         showBets: userSettings.showBets !== false,
         showTips: userSettings.showTips !== false,
-        showBackpack: userSettings.showBackpack !== false,
         mascotGuideSetting: userSettings.mascotGuideEnabled !== false
       };
       Object.entries(checkboxValues).forEach(([id, checked]) => {
@@ -25763,8 +25853,8 @@
       userSettings.gravatarEmail = document.getElementById('gravatarEmail')?.value || '';
       userSettings.hideFromLeaderboard = document.getElementById('hideFromLeaderboard')?.checked === true;
       userSettings.publicProfile = document.getElementById('publicProfile')?.checked !== false;
-      userSettings.showBackpack = document.getElementById('showBackpack')?.checked !== false;
-      userSettings.publicInventory = userSettings.showBackpack && document.getElementById('publicInventory')?.checked !== false;
+      userSettings.publicInventory = document.getElementById('publicInventory')?.checked !== false;
+      userSettings.showBackpack = userSettings.publicInventory;
       userSettings.publicActivity = document.getElementById('publicActivity')?.checked !== false;
       userSettings.show8Ball = document.getElementById('show8Ball')?.checked !== false;
       userSettings.show9Ball = document.getElementById('show9Ball')?.checked !== false;
@@ -33393,6 +33483,15 @@
       }
     }
 
+    function canonicalProfileUrl(player = {}) {
+      const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
+      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://illicit.page/';
+      const url = new URL('/', origin);
+      const identifier = player.vanity_url || player.vanityUrl || player.uid || player.profile_username || player.profileUsername || player.steam_id || player.steamId || player.id;
+      if (identifier) url.searchParams.set('id', String(identifier));
+      return url.href;
+    }
+
     function bindProfileSocialActions(panel, player, isSelf) {
       const target = player.steam_id;
       const actions = panel.querySelector('.profile-social-actions');
@@ -33437,14 +33536,13 @@
       actions.querySelector('[data-edit-own-profile]')?.addEventListener('click', () => panel.querySelector('[data-profile-tab="appearance"]')?.click());
       panel.querySelector('[data-share-profile]')?.addEventListener('click', async event => {
         const button = event.currentTarget;
-        const url = new URL(window.location.pathname, window.location.origin);
-        url.searchParams.set('id', player.uid || player.vanity_url || player.profile_username || target);
+        const url = canonicalProfileUrl(player);
         try {
-          await navigator.clipboard.writeText(url.href);
+          await navigator.clipboard.writeText(url);
           button.innerHTML = communityActionIcon('share') + 'Copied';
         } catch (_) {
           const field = document.createElement('input');
-          field.type = 'text'; field.readOnly = true; field.value = url.href; field.className = 'profile-share-url';
+          field.type = 'text'; field.readOnly = true; field.value = url; field.className = 'profile-share-url';
           field.setAttribute('aria-label', 'Profile link — copy to share'); button.replaceWith(field); field.focus(); field.select();
         }
       });
@@ -33476,15 +33574,14 @@
     }
 
     function profileAppearanceHtml(player) {
-      const cover = player.profile_cover || 'aurora', layout = player.profile_layout || 'balanced';
+      const cover = player.profile_cover || 'aurora';
       const options = (values, selected) => values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value.charAt(0).toUpperCase() + value.slice(1)}</option>`).join('');
       return `<form id="profileAppearanceForm" class="profile-appearance">
-        <h3>Make it yours</h3><p>Your equipped name font and color stay with your profile everywhere.</p>
+        <h3>Make it yours</h3><p>Your font, color and cover stay with your profile everywhere. All records remain available; only Privacy settings change what others can see.</p>
         <label>Tagline<input name="tagline" maxlength="100" value="${escapeHtml(player.profile_tagline || '')}" placeholder="A little about you"></label>
         <label>Cover style<select name="cover">${options(['aurora', 'grid', 'dusk', 'plain'], cover)}</select></label>
-        <label>Opening section<select name="layout">${options(['balanced', 'showcase', 'stats'], layout)}</select></label>
         <button class="omerta-btn" type="submit">Save appearance</button><span id="profileAppearanceStatus" role="status"></span>
-        <button class="omerta-btn" type="button" onclick="openAccountSettings()">Avatar, bio &amp; privacy settings</button>
+        <div class="profile-appearance-shortcuts"><button class="omerta-btn" type="button" data-profile-edit-section="profileIdentitySettings" data-profile-edit-focus="avatarSource">Avatar &amp; bio</button><button class="omerta-btn" type="button" data-profile-loadout>Equipped font &amp; color</button><button class="omerta-btn" type="button" data-profile-edit-section="profilePrivacySettings">Privacy settings</button></div>
       </form>`;
     }
 
@@ -33494,15 +33591,18 @@
         panel.querySelectorAll('[data-profile-tab]').forEach(button => { button.classList.toggle('active', button.dataset.profileTab === section); button.setAttribute('aria-pressed', String(button.dataset.profileTab === section)); });
       };
       panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => select(button.dataset.profileTab));
-      select(player.profile_layout === 'showcase' ? 'collection' : player.profile_layout === 'stats' ? 'stats' : 'overview');
+      panel.querySelectorAll('[data-profile-edit-section]').forEach(button => button.addEventListener('click', () => openProfileSettingsSection(button.dataset.profileEditSection, button.dataset.profileEditFocus)));
+      panel.querySelector('[data-profile-loadout]')?.addEventListener('click', () => switchTab('inventory'));
+      panel.querySelector('[data-profile-account-settings]')?.addEventListener('click', openAccountSettings);
+      select('overview');
       const form = panel.querySelector('#profileAppearanceForm');
       if (isSelf && form) form.onsubmit = async event => {
         event.preventDefault(); const status = panel.querySelector('#profileAppearanceStatus');
         const values = new FormData(form); const before = { ...userSettings };
-        userSettings.profileCover = values.get('cover'); userSettings.profileLayout = values.get('layout'); userSettings.profileTagline = String(values.get('tagline') || '').trim();
+        userSettings.profileCover = values.get('cover'); userSettings.profileTagline = String(values.get('tagline') || '').trim();
         const button = form.querySelector('[type=submit]'); button.disabled = true; status.textContent = 'Saving…';
         const saved = await saveSettingsToProfile(); button.disabled = false;
-        if (!saved) { for (const key of ['profileCover','profileLayout','profileTagline']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
+        if (!saved) { for (const key of ['profileCover','profileTagline']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
         saveSettingsToLocal(); panel.querySelector('.public-profile-page').dataset.cover = userSettings.profileCover;
         panel.querySelector('.profile-tagline').textContent = userSettings.profileTagline;
         renderHomeProfile();
@@ -33575,7 +33675,7 @@
         scrollWidgetToElement(panel);
         return;
       }
-      const profileRouteId = profilePlayer.uid || profilePlayer.vanity_url || profilePlayer.profile_username || profilePlayer.steam_id;
+      const profileRouteId = profilePlayer.vanity_url || profilePlayer.profile_username || profilePlayer.uid || profilePlayer.steam_id;
       if (profileRouteId) replaceQueryRoute('id', profileRouteId);
       const balance = typeof profilePlayer.balance === 'number' ? profilePlayer.balance : parseFloat(profilePlayer.balance) || 0;
       const b1Count = typeof profilePlayer.b1_count === 'number' ? profilePlayer.b1_count : parseInt(profilePlayer.b1_count || profilePlayer.b1Count) || 0;
@@ -33596,7 +33696,7 @@
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle';
       panel.innerHTML = `<article class="public-profile-page" data-cover="${escapeHtml(profilePlayer.profile_cover || 'aurora')}" style="--profile-accent:${normalizeProfileNameColor(profilePlayer.profile_name_color) || 'var(--home-accent)'}">
-        <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>UID ${Number(profilePlayer.uid) || '—'}</span><button type="button" class="omerta-btn" data-share-profile>${communityActionIcon('share')}Share profile</button>${isSelf ? '<button type="button" class="omerta-btn" onclick="openAccountSettings()">Account settings</button>' : ''}</header>
+        <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>UID ${Number(profilePlayer.uid) || '—'}</span><button type="button" class="omerta-btn" data-share-profile>${communityActionIcon('share')}Share profile</button>${isSelf ? '<button type="button" class="omerta-btn" data-profile-account-settings>Account settings</button>' : ''}</header>
         <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
@@ -35119,6 +35219,9 @@
     let communityChatEmoteLookup = new Map();
     let communityChatReactionMessageId = null;
     let communityChatChannel = 'general';
+    let communityChatModeration = { canModerate: false, canBan: false, admin: false };
+    let communityStreamRooms = [];
+    let communityModerationRequest = 0;
     let communityChatRecipientSteamId = '';
     let communityChatDmUser = null;
     let communityChatDmContacts = [];
@@ -35195,11 +35298,16 @@
       }[state] || label;
     }
 
+    function communityChatRoomLabel() {
+      const room = communityStreamRooms.find(entry => entry.channel === communityChatChannel);
+      return room?.username ? `${room.username}'s room` : /^room_/.test(communityChatChannel) ? 'Stream room' : `#${communityChatChannel}`;
+    }
+
     function updateCommunityChatContext() {
       if (!chatContextEl) return;
       const threadLabel = communityChatChannel === 'dm'
         ? (communityChatDmUser?.username ? `Direct message with ${communityChatDmUser.username}` : 'Direct messages')
-        : `#${communityChatChannel}`;
+        : communityChatRoomLabel();
       const accessLabel = currentUser ? 'Signed in' : 'Read-only until sign-in';
       const emoteLabel = currentUser ? `${communityChatOwnedEmoteTotal.toLocaleString()} connected emotes` : 'Provider emotes after sign-in';
       chatContextEl.textContent = `${threadLabel} · ${accessLabel} · ${emoteLabel}`;
@@ -35465,6 +35573,7 @@
     }
 
     function applyCommunityChatChannelUI() {
+      void refreshChatModeration();
       const canUseNsfw = typeof canViewAdultContent === 'function' && canViewAdultContent();
       document.querySelectorAll('[data-chat-channel]').forEach(button => {
         const channel = button.getAttribute('data-chat-channel');
@@ -35483,7 +35592,7 @@
       if (chatInputEl) {
         const label = communityChatChannel === 'dm'
           ? (communityChatDmUser?.username ? `DM ${communityChatDmUser.username}...` : 'Open a DM first...')
-          : `Message #${communityChatChannel}...`;
+          : `Message ${communityChatRoomLabel()}...`;
         chatInputEl.placeholder = currentUser ? label : 'Sign in to chat...';
         chatInputEl.disabled = !currentUser || (communityChatChannel === 'dm' && !communityChatRecipientSteamId);
       }
@@ -35501,7 +35610,8 @@
       const actions = ownMessage ? `<span class="chat-actions">
         <button type="button" class="chat-action-btn" data-chat-edit="${escapeHtml(message.id)}" title="Edit">Edit</button>
         <button type="button" class="chat-action-btn" data-chat-delete="${escapeHtml(message.id)}" title="Delete">Delete</button>
-      </span>` : '';
+      </span>` : communityChatChannel !== 'dm' && (communityChatModeration.canModerate || communityChatModeration.canBan)
+        ? `<span class="chat-actions"><button type="button" class="chat-action-btn" data-chat-moderate="${escapeHtml(message.id)}" aria-label="Moderate ${escapeHtml(displayName)}">Moderate</button></span>` : '';
       return `<div class="chat-message" data-chat-id="${escapeHtml(message.id)}" data-chat-body="${escapeHtml(message.body || '')}">
         <button type="button" class="chat-avatar-button" data-chat-profile="${escapeHtml(profileTarget)}" title="${escapeHtml(displayName)}">
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
@@ -35515,6 +35625,123 @@
         </div>
       </div>`;
     }
+
+    async function chatToolsRequest(path, body) {
+      const response = await fetch(`${API_BASE}/api/chat/${path}`, {
+        method: body === undefined ? 'GET' : 'POST', credentials: 'include',
+        headers: { ...getSessionAuthHeaders(), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Chat tools are unavailable.');
+      return data;
+    }
+
+    async function refreshChatModeration() {
+      const version = ++communityModerationRequest;
+      const accountId = currentChatAccountId();
+      const token = getSessionToken();
+      const channel = communityChatChannel;
+      const before = communityChatModeration.canModerate || communityChatModeration.canBan;
+      communityChatModeration = { canModerate: false, canBan: false, admin: false };
+      if (before) rerenderCommunityChatMessages();
+      const button = document.getElementById('chatToolsButton');
+      if (button) button.textContent = 'Rooms';
+      if (!accountId || channel === 'dm') return;
+      try {
+        const data = await chatToolsRequest(`moderation?channel=${encodeURIComponent(channel)}`);
+        if (version !== communityModerationRequest || accountId !== currentChatAccountId() || token !== getSessionToken() || channel !== communityChatChannel) return;
+        communityChatModeration = data.permissions || {};
+        if (button) button.textContent = data.permissions?.admin ? 'Admin' : data.permissions?.canModerate || data.permissions?.canBan ? 'Moderation' : 'Rooms';
+        rerenderCommunityChatMessages();
+      } catch { /* A missing/expired permission never leaves moderation controls enabled. */ }
+    }
+
+    async function openChatTools(messageId = null) {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in to open chat rooms.', 'warning');
+      const accountId = currentChatAccountId();
+      const token = getSessionToken();
+      const openedChannel = communityChatChannel;
+      const channel = communityChatChannel === 'dm' ? 'general' : communityChatChannel;
+      const target = messageId == null ? null : communityChatMessages.find(message => String(message.id) === String(messageId));
+      document.getElementById('chatToolsDialog')?.close();
+      const dialog = document.createElement('dialog');
+      dialog.id = 'chatToolsDialog';
+      dialog.className = 'chat-tools-dialog';
+      dialog.setAttribute('aria-labelledby', 'chatToolsTitle');
+      dialog.innerHTML = '<header><h2 id="chatToolsTitle">Chat tools</h2><button type="button" data-chat-tools-close aria-label="Close chat tools">×</button></header><p role="status">Loading rooms and permissions…</p>';
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      dialog.querySelector('[data-chat-tools-close]').onclick = () => dialog.close();
+      dialog.showModal();
+      const active = () => dialog.isConnected && dialog.open && accountId === currentChatAccountId() && token === getSessionToken() && openedChannel === communityChatChannel;
+      try {
+        const [roomData, moderation] = await Promise.all([chatToolsRequest('rooms'), chatToolsRequest(`moderation?channel=${encodeURIComponent(channel)}`)]);
+        if (!active()) return dialog.close();
+        communityStreamRooms = roomData.rooms || [];
+        const caps = moderation.permissions || {};
+        const streamProviders = window.ATLANTIS_PROFILE?.product === 'atlantis' ? ['twitch'] : ['twitch', 'kick'];
+        const identities = (currentUser.identities || []).filter(identity => streamProviders.includes(identity.provider));
+        const restrictions = moderation.restrictions || [];
+        const name = target?.user?.username || 'this player';
+        dialog.innerHTML = `<header><h2 id="chatToolsTitle">${caps.admin ? 'Chat administration' : caps.canModerate || caps.canBan ? 'Room moderation' : 'Stream rooms'}</h2><button type="button" data-chat-tools-close aria-label="Close chat tools">×</button></header>
+          <p class="chat-tools-note">${caps.admin ? 'Staff tools. Age verification is managed separately.' : 'Room owners can moderate their own room. Official staff are protected.'}</p>
+          <section><label for="chatRoomPicker">Chat room</label><div class="chat-tools-row"><select id="chatRoomPicker"><option value="general">#general</option><option value="trade">#trade</option>${canViewAdultContent() ? '<option value="nsfw">#nsfw</option>' : ''}${communityStreamRooms.map(room => `<option value="${escapeHtml(room.channel)}">${escapeHtml(room.username || 'Stream room')} · ${escapeHtml(providerName(room.provider))}${room.owned ? ' · Yours' : ''}</option>`).join('')}</select><button type="button" data-join-stream-room>Open</button></div>
+          ${identities.length ? `<div class="chat-tools-row"><select aria-label="Streaming account" id="chatRoomProvider">${identities.map(identity => `<option value="${escapeHtml(identity.provider)}">${escapeHtml(providerName(identity.provider))} · ${escapeHtml(identity.username || '')}</option>`).join('')}</select><button type="button" data-create-stream-room>Open my room</button></div>` : `<p class="chat-tools-note">Connect ${streamProviders.length === 1 ? 'Twitch' : 'Twitch or Kick'} in Settings to open your own room.</p>`}</section>
+          ${target && (caps.canModerate || caps.canBan) ? `<section><h3>${escapeHtml(name)}</h3><label for="chatModerationReason">Reason</label><input id="chatModerationReason" maxlength="160" placeholder="Reason for moderation"><div class="chat-tools-row">${caps.canModerate ? '<button type="button" data-hide-message>Hide message</button>' : ''}${caps.canBan ? '<select id="chatTimeoutLength" aria-label="Restriction duration"><option value="10">10 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option><option value="ban">Permanent ban</option></select><button type="button" data-restrict-player>Apply restriction</button>' : ''}</div>${caps.admin && caps.canBan ? '<label class="chat-tools-checkbox"><input type="checkbox" id="chatRestrictionGlobal"> Apply across all chat rooms</label>' : ''}</section>` : ''}
+          ${caps.canBan ? `<section><h3>Active restrictions</h3>${restrictions.length ? restrictions.map((entry, index) => `<div class="chat-tools-restriction"><span><strong>${escapeHtml(entry.username || 'Player')}</strong><small>${entry.global ? 'All rooms' : 'This room'} · ${entry.expires_at ? escapeHtml(new Date(entry.expires_at).toLocaleString()) : 'Permanent'}${entry.reason ? ' · ' + escapeHtml(entry.reason) : ''}</small></span><button type="button" data-unrestrict="${index}">Remove</button></div>`).join('') : '<p class="chat-tools-note">No active restrictions.</p>'}</section>` : ''}
+          <p role="status" id="chatToolsStatus"></p>`;
+        dialog.querySelector('[data-chat-tools-close]').onclick = () => dialog.close();
+        const picker = dialog.querySelector('#chatRoomPicker');
+        picker.value = channel;
+        if (!picker.value) picker.value = 'general';
+        const run = async (button, work) => {
+          if (dialog.dataset.pending === 'true') return;
+          if (!active()) return dialog.close();
+          dialog.dataset.pending = 'true';
+          const controls = [...dialog.querySelectorAll('button:not([data-chat-tools-close]),input,select')];
+          controls.forEach(control => { control.disabled = true; });
+          const status = dialog.querySelector('#chatToolsStatus');
+          status.textContent = 'Working…';
+          try { await work(); }
+          catch (error) { if (active()) status.textContent = error.message; }
+          finally { controls.forEach(control => { control.disabled = false; }); dialog.dataset.pending = 'false'; }
+        };
+        dialog.querySelector('[data-join-stream-room]').onclick = () => { if (!active() || dialog.dataset.pending === 'true') return; const next = picker.value; dialog.close(); void switchCommunityChatChannel(next); };
+        dialog.querySelector('[data-create-stream-room]')?.addEventListener('click', event => run(event.currentTarget, async () => {
+          const result = await chatToolsRequest('rooms', { provider: dialog.querySelector('#chatRoomProvider').value });
+          if (!active()) return;
+          if (!communityStreamRooms.some(room => room.channel === result.channel)) communityStreamRooms.push(result);
+          dialog.close(); await switchCommunityChatChannel(result.channel);
+        }));
+        dialog.querySelector('[data-hide-message]')?.addEventListener('click', event => run(event.currentTarget, async () => {
+          if (!confirm(`Hide ${name}'s message? This action is logged.`)) { dialog.querySelector('#chatToolsStatus').textContent = ''; return; }
+          await chatToolsRequest(`moderation/message/${encodeURIComponent(String(target.id))}/hide`, { reason: dialog.querySelector('#chatModerationReason').value });
+          if (!active()) return;
+          removeCommunityChatMessage(target.id); dialog.close(); showToast('Message hidden.', 'success');
+        }));
+        dialog.querySelector('[data-restrict-player]')?.addEventListener('click', event => run(event.currentTarget, async () => {
+          const duration = dialog.querySelector('#chatTimeoutLength').value;
+          const global = dialog.querySelector('#chatRestrictionGlobal')?.checked === true;
+          if (!confirm(`${duration === 'ban' ? 'Ban' : 'Time out'} ${name} in ${global ? 'all rooms' : 'this room'}?`)) { dialog.querySelector('#chatToolsStatus').textContent = ''; return; }
+          await chatToolsRequest('moderation/ban', { steamId: target.user.steamId, channel, minutes: Number(duration), permanent: duration === 'ban', global, reason: dialog.querySelector('#chatModerationReason').value });
+          if (!active()) return;
+          dialog.close(); showToast('Restriction applied.', 'success');
+        }));
+        dialog.querySelectorAll('[data-unrestrict]').forEach(button => button.onclick = () => run(button, async () => {
+          const entry = restrictions[Number(button.dataset.unrestrict)];
+          if (!confirm(`Remove the restriction for ${entry.username || 'this player'}?`)) { dialog.querySelector('#chatToolsStatus').textContent = ''; return; }
+          await chatToolsRequest('moderation/unban', { steamId: entry.account_id, channel, global: entry.global });
+          if (!active()) return;
+          dialog.close(); void openChatTools();
+        }));
+      } catch (error) {
+        if (active()) dialog.querySelector('[role="status"]').textContent = error.message;
+        else dialog.close();
+      }
+    }
+
+    document.getElementById('chatToolsButton')?.addEventListener('click', () => openChatTools());
 
     function communityChatDayKey(value) {
       const date = new Date(value || 0);
@@ -35557,6 +35784,11 @@
 
     function bindCommunityChatActions(root = chatMessagesEl) {
       bindCommunityChatProfiles(root);
+      root?.querySelectorAll('[data-chat-moderate]').forEach(button => {
+        if (button.dataset.boundChatModerate === '1') return;
+        button.dataset.boundChatModerate = '1';
+        button.addEventListener('click', () => openChatTools(button.getAttribute('data-chat-moderate')));
+      });
       root?.querySelectorAll('[data-chat-edit]').forEach(button => {
         if (button.dataset.boundChatEdit === '1') return;
         button.dataset.boundChatEdit = '1';
@@ -36081,7 +36313,7 @@
     }
 
     async function switchCommunityChatChannel(channel, options = {}) {
-      let normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) ? String(channel).toLowerCase() : 'general';
+      let normalized = ['general', 'trade', 'nsfw', 'dm'].includes(String(channel || '').toLowerCase()) || /^room_[a-f0-9]{32}$/.test(String(channel || '')) ? String(channel).toLowerCase() : 'general';
       if (normalized === 'nsfw' && !(typeof canViewAdultContent === 'function' && canViewAdultContent())) normalized = 'general';
       const previousThread = currentCommunityChatThreadKey();
       saveCommunityChatDraft();
@@ -36422,6 +36654,10 @@
     function refreshCommunityChatControls() {
       const accountId = String(currentChatAccountId());
       if (accountId !== communityChatDraftAccount) {
+        communityChatModeration = { canModerate: false, canBan: false, admin: false };
+        communityStreamRooms = [];
+        communityModerationRequest += 1;
+        document.getElementById('chatToolsDialog')?.close();
         communityChatDraftAccount = accountId;
         communityChatDrafts.clear();
         communityChatPendingSends.clear();
@@ -36868,6 +37104,8 @@
     let rouletteSpinFrom = 0;
     let rouletteSelectedBets = [];
     let crashState = null;
+    let crashActionPending = false;
+    let chessSessionActive = false;
     let crashAnim = null;
     let crashVisualStartedAt = 0;
     let crashVisualPoint = 1;
@@ -36886,6 +37124,7 @@
     let poolAnim = null;
     let poolTrailFadeAnim = null;
     let poolScratchPlacement = false;
+    let poolCuePlacementBehindHeadString = false;
     let poolCuePlacementInvalid = false;
     let poolNeedsTableRebuild = false;
     let poolBotEnabled = false;
@@ -38404,6 +38643,7 @@
       });
       if (crashState?.phase === 'running' && crashState?.mine?.status === 'active') return { panelId: 'crashPanel', label: 'Crash bet' };
       if (poolSessionActive && !poolMatchOver) return { panelId: 'poolPanel', label: 'Pool match' };
+      if (chessSessionActive) return { panelId: 'chessPanel', label: 'Chess match' };
       if (rouletteLocalBetActive && rouletteLocalBetExpiresAt <= Date.now()) rouletteLocalBetActive = false;
       if (rouletteLocalBetActive) return { panelId: 'roulettePanel', label: 'Roulette bet' };
       if (pachinkoAutoTimer || pachinkoLiveClientIds.size > 0) return { panelId: 'pachinkoPanel', label: 'Pachinko drop' };
@@ -38414,7 +38654,8 @@
     function blockArcadeNavigation(targetPanelId = null) {
       const active = getActiveArcadeSession();
       if (!active || targetPanelId === active.panelId) return false;
-      showToast(`${active.label} is live. Finish or cash out before leaving it.`, 'warning');
+      const instruction = active.panelId === 'chessPanel' ? 'Finish or resign before leaving it.' : active.panelId === 'poolPanel' ? 'Finish or quit before leaving it.' : 'Finish or cash out before leaving it.';
+      showToast(`${active.label} is live. ${instruction}`, 'warning');
       return true;
     }
 
@@ -39825,7 +40066,7 @@
       const pocketAngle = angle + (slot + .5) * Math.PI * 2 / 37;
       const drop = Math.max(0, Math.min(1, (t - .58) / .42));
       return { angle, ballAngle:pocketAngle - Math.PI * 12 * (1 - eased),
-        ballRadius:184 - 34 * (1 - Math.pow(1 - drop, 2)) + Math.sin(drop * Math.PI * 6) * (1 - drop) * 3 };
+        ballRadius:199 - 9 * (1 - Math.pow(1 - drop, 2)) + Math.sin(drop * Math.PI * 6) * (1 - drop) * 2 };
     }
 
     function drawRoulette() {
@@ -39846,20 +40087,20 @@
 
       const cx = 210;
       const cy = 210;
-      const radius = 166;
+      const radius = 207;
       const count = 37;
       const spin = rouletteSpinFrame(Date.now());
       rouletteAngle = spin.angle;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 20, 0, Math.PI * 2);
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fillStyle = '#2A160A';
       ctx.fill();
       ctx.strokeStyle = '#D8B36A';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy, radius - 3, 0, Math.PI * 2);
       ctx.fillStyle = '#101010';
       ctx.fill();
       for (let i = 0; i < count; i++) {
@@ -39868,7 +40109,7 @@
         const n = ROULETTE_WHEEL_ORDER[i] ?? i;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, radius, start, end);
+        ctx.arc(cx, cy, radius - 3, start, end);
         ctx.closePath();
         ctx.fillStyle = n === 0 ? '#0aa34b' : ([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36].includes(n) ? '#9b1010' : '#1C1917');
         ctx.fill();
@@ -39882,12 +40123,15 @@
         ctx.font = 'bold 10px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(n), radius - 18, 0);
+        ctx.fillText(String(n), 151, 0);
         ctx.restore();
       }
+      // Numbers have their own inner band; the outer 37 pockets now have room
+      // for the same equipped-ball diameter used by the other arcade games.
+      ctx.beginPath();ctx.arc(cx,cy,171,0,Math.PI*2);ctx.strokeStyle='#d8b36a';ctx.lineWidth=2;ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx, cy, 126, 0, Math.PI * 2);
-      const bowl = ctx.createRadialGradient(cx-28,cy-40,12,cx,cy,128);
+      ctx.arc(cx, cy, 132, 0, Math.PI * 2);
+      const bowl = ctx.createRadialGradient(cx-28,cy-40,12,cx,cy,134);
       bowl.addColorStop(0,'#70533b');bowl.addColorStop(.46,'#38261c');bowl.addColorStop(.8,'#1c1410');bowl.addColorStop(1,'#a0804a');
       ctx.fillStyle=bowl;ctx.fill();ctx.strokeStyle='#cfb47b';ctx.lineWidth=2;ctx.stroke();
       ctx.save();ctx.translate(cx,cy);ctx.rotate(rouletteAngle);
@@ -39912,10 +40156,12 @@
       const rouletteBallId = getEquippedBallId();
       const item = getCatalogItem(rouletteBallId);
       const rouletteBallState = loadoutPreviewStateFor(rouletteBallId, getLoadout().ballInstanceId);
+      const ballSize = arcadeCanvasBallRadius(canvas, ROULETTE_LOGICAL_WIDTH);
+      const orbit = Math.min(spin.ballRadius, radius - ballSize - 1);
       const ball = {
-        x: cx + Math.cos(spin.ballAngle) * spin.ballRadius,
-        y: cy + Math.sin(spin.ballAngle) * spin.ballRadius,
-        r: arcadeCanvasBallRadius(canvas, ROULETTE_LOGICAL_WIDTH),
+        x: cx + Math.cos(spin.ballAngle) * orbit,
+        y: cy + Math.sin(spin.ballAngle) * orbit,
+        r: ballSize,
         rot: rouletteAngle,
         ...rouletteBallState
       };
@@ -40196,6 +40442,7 @@
       poolBreakShot = true;
       poolMatchOver = false;
       poolScratchPlacement = false;
+      poolCuePlacementBehindHeadString = false;
       poolCuePlacementInvalid = false;
       poolNeedsTableRebuild = false;
       poolBallsState = [{ id: 'cue', num: 'cue', x: 24, y: 50, vx: 0, vy: 0, trail: [] }];
@@ -40239,6 +40486,7 @@
       poolBreakShot = false;
       poolMatchOver = false;
       poolScratchPlacement = false;
+      poolCuePlacementBehindHeadString = false;
       poolCuePlacementInvalid = false;
       poolNeedsTableRebuild = false;
       renderPoolTable();
@@ -40512,6 +40760,9 @@
     }
 
     function cuePlacementLegalAt(x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < POOL_BOUNDS.minX || x > POOL_BOUNDS.maxX || y < POOL_BOUNDS.minY || y > POOL_BOUNDS.maxY) return false;
+      if (poolCuePlacementBehindHeadString && x > 25) return false;
+      if (pocketForBall({ x, y, vx: 0, vy: 0 })) return false;
       return poolBallsState.every(ball => {
         if (ball.id === 'cue') return true;
         const dx = ball.x - x;
@@ -40527,8 +40778,8 @@
       if (!table || !cue) return;
       const rect = table.getBoundingClientRect();
       const move = (evt) => {
-        cue.x = Math.max(7, Math.min(93, ((evt.clientX - rect.left) / rect.width) * 100));
-        cue.y = Math.max(10, Math.min(90, ((evt.clientY - rect.top) / rect.height) * 100));
+        cue.x = Math.max(POOL_BOUNDS.minX, Math.min(poolCuePlacementBehindHeadString ? 25 : POOL_BOUNDS.maxX, ((evt.clientX - rect.left) / rect.width) * 100));
+        cue.y = Math.max(POOL_BOUNDS.minY, Math.min(POOL_BOUNDS.maxY, ((evt.clientY - rect.top) / rect.height) * 100));
         poolCuePlacementInvalid = !cuePlacementLegalAt(cue.x, cue.y);
         updatePoolTablePositions();
       };
@@ -40536,7 +40787,7 @@
         move(evt);
         table.removeEventListener('pointermove', move);
         if (poolCuePlacementInvalid) {
-          setPoolStatus('Place the cue ball clear of other balls.');
+          setPoolStatus('Place the cue ball clear of other balls and pocket openings.');
           renderPoolTable();
           return;
         }
@@ -41139,6 +41390,10 @@
     function applyPocketGravity(ball, tickFraction = 1) {
       const pocket = nearestPoolPocket(ball);
       if (!pocket || pocket.dist > POOL_POCKET_MOUTH_RADIUS) return;
+      // Do not pull a passing or departing ball back toward a pocket. Only an
+      // incoming ball (or a ball already over the lip) enters the funnel.
+      const approach = pocket.dx * (ball.vx || 0) + pocket.dy * ((ball.vy || 0) / POOL_TABLE_ASPECT);
+      if (approach <= 0 && pocket.dist > POOL_POCKET_SINK_RADIUS) return;
       const speed = Math.hypot(ball.vx || 0, (ball.vy || 0) / POOL_TABLE_ASPECT);
       const pull = Math.max(0.01, (POOL_POCKET_MOUTH_RADIUS - pocket.dist) * 0.032) * tickFraction;
       ball.vx += (pocket.dx / Math.max(0.001, pocket.dist)) * pull;
@@ -41185,7 +41440,8 @@
       Object.assign(cue, legal || { x: 24, y: 50 }, { vx: 0, vy: 0, trail: [] });
     }
 
-    function preparePoolBallInHand(nextTurn) {
+    function preparePoolBallInHand(nextTurn, behindHeadString = false) {
+      poolCuePlacementBehindHeadString = behindHeadString;
       resetCueBall();
       poolCuePlacementInvalid = false;
       if (poolBotEnabled && nextTurn === 'bot') {
@@ -41324,10 +41580,8 @@
         }
         return;
       }
-      if ((group === 'solids' || group === 'stripes') && !poolGroups.player && !poolGroups.bot) {
-        poolGroups[shooter] = group;
-        poolGroups[shooter === 'player' ? 'bot' : 'player'] = group === 'solids' ? 'stripes' : 'solids';
-      }
+      // Choose groups only after the whole shot has been judged. A later
+      // scratch, or any break-shot pocket, must leave an open table open.
       if (group === poolGroups[shooter] && !poolScores[shooter].includes(ball.num)) poolScores[shooter].push(ball.num);
       if (group === 'eight') {
         poolEightPocketedBy = shooter;
@@ -41338,6 +41592,7 @@
     function poolFirstHitLegalFor(shooter) {
       if (!poolFirstHit) return false;
       if (poolMode === 9) return !poolRequiredFirstHit || poolFirstHit === poolRequiredFirstHit;
+      if (poolBreakShot) return true;
       const hitGroup = classifyPoolBall(poolFirstHit);
       const group = poolGroups[shooter];
       if (poolRequiredFirstHit === '8') return hitGroup === 'eight';
@@ -41356,6 +41611,24 @@
       });
     }
 
+    function spotPoolObjectBall(num) {
+      const slot = poolMode === 9 ? poolRackSlots(9).find(ball => ball.num === 9) : poolRackSlots(8)[0];
+      const clear = x => poolBallsState.every(ball => Math.hypot(ball.x - x, (ball.y - 50) / POOL_TABLE_ASPECT) >= POOL_BALL_COLLISION_DIAMETER + .01);
+      let x = slot.x;
+      // Spot toward the foot rail first, then toward the head if obstructed.
+      for (const direction of [1, -1]) {
+        for (let step = 0; step < 1000; step++) {
+          const candidate = slot.x + direction * step * .1;
+          if (candidate < POOL_BOUNDS.minX || candidate > POOL_BOUNDS.maxX) break;
+          if (clear(candidate)) { x = candidate; break; }
+        }
+        if (clear(x)) break;
+      }
+      poolBallsState.push({ id: `ball${num}`, num: String(num), x, y: 50, vx: 0, vy: 0, trail: [] });
+      for (const owner of ['player', 'bot']) poolScores[owner] = poolScores[owner].filter(value => String(value) !== String(num));
+      poolNeedsTableRebuild = true;
+    }
+
     function endPoolShot() {
       if (poolMatchOver) {
         poolShotPocketed = [];
@@ -41366,10 +41639,11 @@
         return;
       }
       const shooter = poolTurn;
+      const wasBreak = poolBreakShot;
       const scratch = poolShotPocketed.some(item => item.group === 'scratch');
       const anyObjectPocketed = poolShotPocketed.some(item => item && item.num !== 'cue' && item.group !== 'scratch');
       const legalFirstHit = poolFirstHitLegalFor(shooter);
-      const legalPocket = legalFirstHit && poolLegalPocketedFor(shooter);
+      let legalPocket = legalFirstHit && poolLegalPocketedFor(shooter);
       const noRailAfterContact = legalFirstHit && !anyObjectPocketed && !poolRailContactAfterHit;
       const foul = scratch || !legalFirstHit || noRailAfterContact;
       const nextTurn = shooter === 'player' ? 'bot' : 'player';
@@ -41387,10 +41661,33 @@
       }
       poolBreakShot = false;
 
+      if (poolMode === 8 && !wasBreak && !foul && !poolGroups.player && !poolGroups.bot) {
+        const group = poolShotPocketed.find(item => ['solids', 'stripes'].includes(item.group))?.group;
+        if (group) {
+          poolGroups[shooter] = group;
+          poolGroups[nextTurn] = group === 'solids' ? 'stripes' : 'solids';
+          poolScores[shooter] = poolShotPocketed.filter(item => item.group === group).map(item => item.num);
+          legalPocket = true;
+        }
+      }
+
+      let spottedBall = null;
+      if (poolMode === 9 && poolNinePocketedBy && foul) {
+        spotPoolObjectBall(9);
+        poolNinePocketedBy = null;
+        spottedBall = 9;
+      }
+      if (poolMode === 8 && wasBreak && poolEightPocketedBy) {
+        spotPoolObjectBall(8);
+        poolEightPocketedBy = null;
+        spottedBall = 8;
+        legalPocket = !foul;
+      }
+
       if (poolMode === 9 && poolNinePocketedBy) {
-        const winner = !foul ? poolNinePocketedBy : nextTurn;
+        const winner = poolNinePocketedBy;
         poolMatchOver = true;
-        setPoolStatus(!foul ? '9 ball made. Rack won.' : 'Foul on the 9. Rack lost.');
+        setPoolStatus('9 ball made. Rack won.');
         poolShotPocketed = [];
         poolFirstHit = null;
         poolRequiredFirstHit = null;
@@ -41420,12 +41717,13 @@
       }
 
       if (foul || !legalPocket) poolTurn = nextTurn;
+      const foulReason = scratch ? 'Scratch' : !legalFirstHit ? 'Wrong first contact' : 'No rail after contact';
       const status = foul
-        ? 'Foul. Ball in hand.'
+        ? `${foulReason}. ${spottedBall ? `${spottedBall}-ball re-spotted. ` : ''}Ball in hand${wasBreak && poolMode === 8 ? ' behind the head string' : ''}.`
         : legalPocket
-          ? 'Pocket made. Shoot again.'
+          ? `${spottedBall ? `${spottedBall}-ball re-spotted. ` : ''}Pocket made. Shoot again.${wasBreak && poolMode === 8 ? ' Table remains open.' : ''}`
           : 'Turn changed.';
-      if (foul) preparePoolBallInHand(poolTurn);
+      if (foul) preparePoolBallInHand(poolTurn, wasBreak && poolMode === 8);
       poolShotPocketed = [];
       poolFirstHit = null;
       poolRequiredFirstHit = null;
@@ -41671,18 +41969,24 @@
           stage.style.setProperty('--crash-felt', visualLoadout.feltColor);
         }
         stage.classList.toggle('is-crashed', phase === 'crashed');
+        stage.classList.toggle('is-running', phase === 'running');
       }
+      const flightLabel = document.getElementById('crashFlightLabel');
+      if (flightLabel) flightLabel.textContent = phase === 'running' ? 'In flight' : phase === 'crashed' ? 'Flight ended' : 'Preparing launch';
       if (stageMultiplier) stageMultiplier.classList.toggle('is-crashed', phase === 'crashed');
       bumpCrashMultiplierIfNeeded(currentMultiplier, phase);
       updateCrashAxisLabels(phase === 'crashed' ? (crashVisualPoint || currentMultiplier) : currentMultiplier);
       const mine = crashState?.mine || null;
       const placeBet = document.getElementById('crashPlaceBet');
-      const cashout = document.getElementById('crashCashout');
+      const action = crashActionState(crashState, crashActionPending);
       if (placeBet) {
-        placeBet.disabled = phase !== 'betting' || mine?.status === 'active';
-        placeBet.textContent = mine?.status === 'active' ? 'Bet Placed' : 'Place Bet';
+        placeBet.disabled = action.disabled;
+        placeBet.textContent = action.label;
+        placeBet.dataset.action = action.action;
+        placeBet.setAttribute('aria-busy', String(crashActionPending));
       }
-      if (cashout) cashout.disabled = phase !== 'running' || mine?.status !== 'active';
+      const amountInput = document.getElementById('crashBetAmount');
+      if (amountInput) amountInput.disabled = crashActionPending || mine?.status === 'active';
       const rect = stage?.getBoundingClientRect();
       const geometry = crashVisualGeometry(rect, currentMultiplier);
       const center = geometry.fallCenter || geometry.center;
@@ -41951,6 +42255,30 @@
       if (nextPhase === 'running' || nextPhase === 'crashed') startCrashVisualLoop();
     }
 
+    function crashActionState(state, pending = false) {
+      const phase = state?.phase || 'betting';
+      const status = state?.mine?.status;
+      if (pending) return { action: 'pending', label: 'Confirming…', disabled: true };
+      if (phase === 'running' && status === 'active') return { action: 'cashout', label: 'Cash out', disabled: false };
+      if (phase === 'betting' && status === 'active') return { action: 'queued', label: 'Bet placed · Awaiting launch', disabled: true };
+      if (phase === 'betting') return { action: 'bet', label: 'Place bet', disabled: false };
+      return { action: 'waiting', label: status === 'cashed_out' ? 'Cashed out · Next round soon' : 'Next round soon', disabled: true };
+    }
+
+    async function submitCrashAction() {
+      const action = crashActionState(crashState, crashActionPending);
+      if (action.disabled) return;
+      crashActionPending = true;
+      updateCrashUI();
+      try {
+        if (action.action === 'cashout') await cashoutCrash();
+        else await placeCrashBet();
+      } finally {
+        crashActionPending = false;
+        updateCrashUI();
+      }
+    }
+
     async function placeCrashBet() {
       if (!requireSignedIn('Crash')) return;
       if (!allowArcadeWager()) return;
@@ -42068,19 +42396,69 @@
     }
 
     let rewardsSection = 'daily';
+    let achievementTierFilter = 'all';
+    const rewardAchievementTiers = [
+      {id:'iron',label:'Iron',path:'M8 8h8M12 8v9M8 17h8'},
+      {id:'bronze',label:'Bronze',path:'M8 8v9M16 8v9'},
+      {id:'silver',label:'Silver',path:'M7 8v9M12 8v9M17 8v9'},
+      {id:'gold',label:'Gold',path:'m6 10 3 3 3-6 3 6 3-3-2 7H8Z'},
+      {id:'platinum',label:'Platinum',path:'m12 6 2 4 4 2-4 2-2 4-2-4-4-2 4-2Z'},
+      {id:'diamond',label:'Diamond',path:'m6 10 3-4h6l3 4-6 8Zm0 0h12M9 6l3 12 3-12'}
+    ];
+    function rewardAchievementTier(quest) {
+      return rewardAchievementTiers.find(tier=>tier.id===quest.tier) || rewardAchievementTiers[0];
+    }
+    function rewardTierIconHtml(tier) {
+      return `<svg class="achievement-tier-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 1 9 5v10l-9 7-9-7V6Z" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-opacity=".55"/><path d="${tier.path}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
     function dailyQuestAction(quest) {
       if (quest.claimed) return { action: '', label: 'Claimed', disabled: true };
       if (quest.completed) return { action: 'claim', label: 'Claim coins' };
       return { action: quest.action || 'refresh', label: 'Continue' };
     }
 
+    function rewardRowHtml(quest) {
+      const action=dailyQuestAction(quest),target=Math.max(1,Number(quest.target)||1),progress=Math.min(target,Math.max(0,Number(quest.progress)||0));
+      return `<article class="reward-row" data-state="${quest.claimed?'claimed':quest.completed?'ready':'active'}">
+        <span class="reward-icon" aria-hidden="true">${escapeHtml(quest.icon||'★')}</span>
+        <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3></div><p>${escapeHtml(quest.description)}</p>
+          <div class="reward-progress"><progress value="${progress}" max="${target}" aria-label="${escapeHtml(quest.name)}: ${progress} of ${target}"></progress><span>${progress} / ${target}</span></div>
+        </div>
+        <div class="reward-payout"><strong>+${formatDailyBoardCoins(quest.reward_coins)}</strong><small>coins</small></div>
+        <button type="button" class="reward-action" aria-label="${escapeHtml(action.label)}: ${escapeHtml(quest.name)}" data-daily-action="${escapeHtml(action.action)}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
+      </article>`;
+    }
+
+    function achievementTierFiltersHtml(achievements) {
+      return `<div class="achievement-tiers" role="group" aria-label="Achievement difficulty">${[{id:'all',label:'All'},...rewardAchievementTiers].map(tier=>{
+        const rows=tier.id==='all'?achievements:achievements.filter(row=>rewardAchievementTier(row).id===tier.id);
+        const ready=rows.filter(row=>row.completed&&!row.claimed).length;
+        return `<button type="button" data-daily-action="tier" data-achievement-tier="${tier.id}" aria-pressed="${achievementTierFilter===tier.id}" aria-label="${tier.label}: ${rows.length} achievements, ${ready} ready to claim">${tier.id==='all'?'':rewardTierIconHtml(tier)}${tier.label}<small>${rows.length}</small>${ready?'<i class="achievement-tier-ready" aria-hidden="true"></i>':''}</button>`;
+      }).join('')}</div>`;
+    }
+
+    function achievementGroupsHtml(achievements) {
+      const groups=rewardAchievementTiers.filter(tier=>achievementTierFilter==='all'||tier.id===achievementTierFilter).map(tier=>{
+        const rows=achievements.filter(row=>rewardAchievementTier(row).id===tier.id);
+        if(!rows.length) return '';
+        // Ready claims first, then in-progress milestones, then claimed records.
+        // Copy the array: the original server catalog remains stable.
+        const status=row=>row.claimed?2:row.completed?0:1;
+        rows.sort((a,b)=>status(a)-status(b));
+        const claimed=rows.filter(row=>row.claimed).length;
+        return `<section class="achievement-group" data-achievement-tier="${tier.id}" aria-labelledby="achievement-tier-${tier.id}"><header class="achievement-group-heading">${rewardTierIconHtml(tier)}<h3 id="achievement-tier-${tier.id}">${tier.label}</h3><span>${claimed} / ${rows.length} claimed</span></header><div class="rewards-list">${rows.map(rewardRowHtml).join('')}</div></section>`;
+      }).join('');
+      return `<div class="achievement-groups">${groups||'<p class="rewards-empty">No achievements in this tier yet.</p>'}</div>`;
+    }
+
     function renderDailyBoard(data) {
       const root = document.getElementById('dailyBoardContent');
       if (!root) return;
-      if (dailyBoardData && root.dataset.section === rewardsSection && JSON.stringify(data) === JSON.stringify(dailyBoardData)) return;
+      if (dailyBoardData && root.dataset.section === rewardsSection && root.dataset.tierFilter === achievementTierFilter && JSON.stringify(data) === JSON.stringify(dailyBoardData)) return;
       const focused = root.contains(document.activeElement) ? document.activeElement.dataset : null;
-      const focusReward = focused?.questId, focusSection = focused?.section;
+      const focusReward = focused?.questId, focusSection = focused?.section, focusTier = focused?.achievementTier;
       root.dataset.section = rewardsSection;
+      root.dataset.tierFilter = achievementTierFilter;
       dailyBoardData = data;
       const quests = Array.isArray(data.quests) ? data.quests : [];
       const achievements = Array.isArray(data.achievements) ? data.achievements : [];
@@ -42098,22 +42476,9 @@
           ${rewardsSection === 'daily' ? `<div class="rewards-reset"><span>Resets in</span><strong id="dailyBoardResetCountdown">${dailyBoardCountdown(data.reset_at)}</strong></div>` : '<span>One-time rewards</span>'}
           <progress value="${claimed}" max="${Math.max(1,rows.length)}" aria-label="${claimed} of ${rows.length} rewards claimed"></progress>
         </section>
-        <div class="rewards-list">
-          ${rows.length ? '' : '<p class="rewards-empty">No rewards available right now. Check back soon.</p>'}
-          ${rows.map(quest=>{
-            const action=dailyQuestAction(quest),target=Math.max(1,Number(quest.target)||1),progress=Math.min(target,Math.max(0,Number(quest.progress)||0));
-            return `<article class="reward-row" data-state="${quest.claimed?'claimed':quest.completed?'ready':'active'}">
-              <span class="reward-icon" aria-hidden="true">${escapeHtml(quest.icon||'★')}</span>
-              <div class="reward-detail"><div class="reward-title"><h3>${escapeHtml(quest.name)}</h3></div><p>${escapeHtml(quest.description)}</p>
-                <div class="reward-progress"><progress value="${progress}" max="${target}" aria-label="${escapeHtml(quest.name)}: ${progress} of ${target}"></progress><span>${progress} / ${target}</span></div>
-              </div>
-              <div class="reward-payout"><strong>+${formatDailyBoardCoins(quest.reward_coins)}</strong><small>coins</small></div>
-              <button type="button" class="reward-action" aria-label="${escapeHtml(action.label)}: ${escapeHtml(quest.name)}" data-daily-action="${action.action}" data-quest-id="${escapeHtml(quest.id)}" data-reward-kind="${escapeHtml(quest.kind)}" data-period="${escapeHtml(quest.period)}"${action.disabled?' disabled':''}>${escapeHtml(action.label)}</button>
-            </article>`;
-          }).join('')}
-        </div>`;
-      if (focusReward || focusSection) {
-        const match=[...root.querySelectorAll('button')].find(button=>focusReward ? button.dataset.questId===focusReward : button.dataset.section===focusSection);
+        ${rewardsSection==='achievement'?achievementTierFiltersHtml(rows)+achievementGroupsHtml(rows):`<div class="rewards-list">${rows.length?rows.map(rewardRowHtml).join(''):'<p class="rewards-empty">No rewards available right now. Check back soon.</p>'}</div>`}`;
+      if (focusReward || focusSection || focusTier) {
+        const match=[...root.querySelectorAll('button')].find(button=>focusReward ? button.dataset.questId===focusReward : focusSection ? button.dataset.section===focusSection : button.dataset.achievementTier===focusTier);
         if(match?.disabled) { const row=match.closest('.reward-row');if(row){row.tabIndex=-1;row.focus({preventScroll:true});} }
         else match?.focus({preventScroll:true});
       }
@@ -42202,6 +42567,7 @@
       if (!button) return;
       const action = button.dataset.dailyAction;
       if (action === 'section') { rewardsSection = button.dataset.section === 'achievement' ? 'achievement' : 'daily'; if(dailyBoardData) renderDailyBoard(dailyBoardData); }
+      else if (action === 'tier') { achievementTierFilter=rewardAchievementTiers.some(tier=>tier.id===button.dataset.achievementTier)?button.dataset.achievementTier:'all';if(dailyBoardData)renderDailyBoard(dailyBoardData); }
       else if (action === 'refresh') loadDailyBoard({ force: true });
       else if (action === 'signin') openAccountSettings();
       else if (action === 'spin') openSpinModal();
@@ -42370,6 +42736,7 @@
         const frame=[...document.querySelectorAll('[data-arcade-lab][src]')].find(frame=>frame.contentWindow===event.source);if(!frame)return;
         if(event.data?.type==='omerta-arcade-ready'){arcadeLabSignatures.delete(frame);syncArcadeLabs();}
         if(event.data?.type==='omerta-arcade-balance'&&currentUser&&Number.isFinite(event.data.balance)){currentUser.balance=event.data.balance;updateStatusBar();}
+        if(event.data?.type==='omerta-arcade-session'&&frame.dataset.arcadeLab==='chess'){chessSessionActive=event.data.active===true;}
       });
       setInterval(syncArcadeLabs,1000);
       const arcadeTabs = Array.from(document.querySelectorAll('[data-mini-tab]'));
@@ -42416,8 +42783,7 @@
         const slider = document.getElementById('rouletteBetSlider');
         if (slider) slider.value = String(Math.max(Number(slider.min) || ECONOMY_MIN_AMOUNT, Math.min(Number(slider.max) || GAME_MAX_BET, Number(e.target.value) || ECONOMY_MIN_AMOUNT)));
       });
-      document.getElementById('crashPlaceBet')?.addEventListener('click', placeCrashBet);
-      document.getElementById('crashCashout')?.addEventListener('click', cashoutCrash);
+      document.getElementById('crashPlaceBet')?.addEventListener('click', submitCrashAction);
       window.addEventListener('resize', () => {
         if (isPanelVisible('crashPanel')) updateCrashUI();
       });
@@ -45754,15 +46120,7 @@
       avatar.addEventListener('error', () => { avatar.src = B1_COLLECTOR_AVATAR_FALLBACK; }, { once: true });
       avatarButton.append(avatar);
       avatarButton.insertAdjacentHTML('beforeend', '<span class="navigation-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z"/></svg></span>');
-      avatarButton.addEventListener('click', () => {
-        openAccountSettings();
-        const source = document.getElementById('avatarSource');
-        const section = source?.closest('.settings-section');
-        section?.classList.remove('collapsed');
-        section?.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true');
-        source?.scrollIntoView({ block: 'center' });
-        source?.focus({ preventScroll: true });
-      });
+      avatarButton.addEventListener('click', () => openProfileSettingsSection('profileIdentitySettings', 'avatarSource'));
 
       const copy = document.createElement('div'); copy.className = 'navigation-profile-copy';
       copy.append(heading);
@@ -45803,16 +46161,7 @@
       if (!socials) manage.insertAdjacentHTML('beforeend', '<span>Add connections</span>');
       manage.addEventListener('click', openAccountSettings);
       connections.append(manage);
-      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'navigation-profile-edit';
-      edit.textContent = 'Edit profile'; edit.setAttribute('aria-label', 'Edit your profile appearance');
-      edit.addEventListener('click', async () => {
-        if (!currentUser) return;
-        switchTab('profiles');
-        await openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id, profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username });
-        const appearanceTab = document.querySelector('#publicProfilePanel [data-profile-tab="appearance"]');
-        appearanceTab?.click(); appearanceTab?.focus({ preventScroll: true });
-      });
-      footer.append(connections, edit);
+      footer.append(connections);
       card.append(avatarButton, copy, footer); root.append(card);
     }
 

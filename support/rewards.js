@@ -36,6 +36,18 @@ const achievementPool = [
   ['reaction10','Appreciation society','React to ten different public messages from other people.','reaction',10,50,'♥','chat'],
   ['zap','Static electricity','Collect 25 confirmed zap coins.','zap',25,25,'⚡','zap']
 ];
+// Display-only difficulty: neither the tier nor its order affects eligibility,
+// progress, claim receipts, or payouts. Longer milestones and skill challenges
+// sit above first steps; participation never requires a larger wager or a loss.
+const achievementTiers = Object.freeze(['iron','bronze','silver','gold','platinum','diamond']);
+const achievementTierById = Object.freeze({
+  hello:'iron', typing1:'iron', chat:'iron', reaction:'iron',
+  pool:'bronze', pool8:'bronze', pool9:'bronze', pachinko:'bronze', roulette:'bronze', crash:'bronze', zap:'bronze',
+  clean:'silver', chat25:'silver', reaction10:'silver',
+  regular:'gold', typing25:'gold',
+  speed:'platinum', pool25:'platinum',
+  resident:'diamond', typing100:'diamond'
+});
 const hash = value => createHash('sha256').update(value).digest().readUInt32BE(0);
 function dailyCatalog(account, date) {
   const seed = `omerta-rewards-v1:${account}:${date}`;
@@ -51,7 +63,7 @@ function dailyCatalog(account, date) {
     return {id:`v1.${id}`,name,description:detail,metric,target,reward_coins:rewards[variant],icon,action,difficulty:target>1?'Medium':'Easy'};
   })];
 }
-const achievements = achievementPool.map(([id,name,description,metric,target,reward_coins,icon,action])=>({id:`v1.${id}`,name,description,metric,target,reward_coins,icon,action}));
+const achievements = achievementPool.map(([id,name,description,metric,target,reward_coins,icon,action])=>({id:`v1.${id}`,name,description,metric,target,reward_coins,icon,action,tier:achievementTierById[id]}));
 
 // Existing, account-scoped records only. No generic browser-supplied progress API.
 const activitySql = `WITH events AS (
@@ -107,4 +119,4 @@ async function claimReward(client, account, input, slot, date) {
   } catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
 }
 
-module.exports={dailyCatalog,achievements,activitySql,readState,claimReward};
+module.exports={dailyCatalog,achievements,achievementTiers,activitySql,readState,claimReward};
