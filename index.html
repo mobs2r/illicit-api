@@ -19430,14 +19430,15 @@
     .navigation-home .navigation-connections { width:min(100%,460px);max-width:460px; }
     .navigation-home .navigation-connections { align-self:start; }
     .navigation-home .navigation-profile-card { max-width:600px;padding:clamp(8px,1.7cqh,13px);grid-template-columns:clamp(48px,12cqh,72px) minmax(0,1fr);gap:7px 13px;border-radius:12px; }
-    .navigation-status-strip { grid-column:2;grid-row:1 / span 2;align-self:center;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:230px;min-height:48px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25; }
-    .navigation-status-clock,.navigation-status-reset { display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap; }
+    .navigation-status-strip { grid-column:2;grid-row:1 / span 2;align-self:start;display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:12px;min-width:230px;min-height:130px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
+    .navigation-status-icon { display:grid;place-items:center;width:38px;height:38px;border:1px solid color-mix(in srgb,var(--home-accent) 42%,var(--home-line));border-radius:11px;background:color-mix(in srgb,var(--home-accent) 11%,var(--home-inset));color:var(--home-accent);box-shadow:0 0 15px color-mix(in srgb,var(--home-accent) 12%,transparent); }
+    .navigation-status-icon svg { width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
+    .navigation-status-details { display:grid;gap:9px;min-width:0; }
+    .navigation-status-clock,.navigation-status-reset { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;min-width:0;white-space:normal; }
     .navigation-status-clock { color:var(--home-text); }
     .navigation-status-clock strong,.navigation-status-reset strong { color:var(--home-text);font-weight:600;font-variant-numeric:tabular-nums; }
-    .navigation-status-clock small { color:var(--home-muted);font-size:9px; }
-    .navigation-status-dot { width:6px;height:6px;flex:none;border-radius:50%;background:var(--home-accent);box-shadow:0 0 9px var(--home-accent);animation:home-status-pulse 2.6s ease-in-out infinite; }
-    .navigation-status-divider { width:1px;height:24px;background:var(--home-line); }
-    .navigation-status-reset { flex-direction:column;align-items:flex-start;gap:1px; }
+    .navigation-status-clock small { width:100%;color:var(--home-muted);font-size:9px; }
+    .navigation-status-reset { padding-top:8px;border-top:1px solid var(--home-line); }
     .navigation-status-reset span { color:var(--home-muted);font-size:10px; }
     .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums; }
     @keyframes home-status-pulse { 0%,100% { opacity:.55;transform:scale(.85); } 50% { opacity:1;transform:scale(1); } }
@@ -19719,9 +19720,11 @@
                 <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
                 <div class="navigation-connections"><button type="button" class="navigation-signin-symbol" data-home-account aria-label="Sign in options">➜]</button><div class="home-services"></div></div>
                 <div class="navigation-status-strip" aria-label="Server timing and reset status">
-                  <span class="navigation-status-clock"><span class="navigation-status-dot" aria-hidden="true"></span><strong data-home-clock>--:-- CST</strong><small>Regina · CST</small></span>
-                  <span class="navigation-status-divider" aria-hidden="true"></span>
-                  <span class="navigation-status-reset"><strong>Drop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
+                  <span class="navigation-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
+                  <span class="navigation-status-details">
+                    <span class="navigation-status-clock"><strong data-home-clock>--:-- CST</strong><small>Regina · CST</small></span>
+                    <span class="navigation-status-reset"><strong>Drop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
+                  </span>
                 </div>
               </div>
             </header>
