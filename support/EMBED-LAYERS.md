@@ -67,6 +67,7 @@ The free Neocities plan is enough for this one-file relay. A custom domain is a 
 File: `tumblr-embed.html`
 
 This layer intentionally targets `https://ill.up.railway.app` (Atlantis), not `https://illicit.up.railway.app` (Omerta). Keep the Atlantis policy allow-list and response sanitizer enabled; do not add adult, Chaster, gambling, or restricted provider routes to the Atlantis service.
+The standalone relay's canonical URL is the Tumblr blog (`https://mobs2r.tumblr.com/`); only the iframe `src` and trusted `postMessage` origin point at Railway.
 
 > **Insecure / not recommended:** the relay rendered successfully at first, but the project's Tumblr account was automatically terminated immediately after testing. The termination screen did not identify a specific rule. This label describes platform/account-enforcement risk, not a confirmed credential leak in the relay. Do not test this layer on an account you cannot afford to lose; a normal Tumblr page with an ordinary link to `https://illicit.page/` is the safer Tumblr presence.
 
