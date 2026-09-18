@@ -90,8 +90,42 @@ function SaveBanner($theme, [string]$mode) {
   $inkBrush.Dispose(); $railPen.Dispose(); $smallFont.Dispose(); $wordFont.Dispose(); $brush.Dispose(); $ringPen.Dispose(); $linePen.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
 
+function SaveTumblrBanner($theme, [string]$mode) {
+  # Tumblr's current Help Center recommends a 2048x1152 (16:9) header.
+  $bmp = New-Object Drawing.Bitmap(2048, 1152, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+  $bg = HexColor $theme."${mode}Bg"; $mark = HexColor $theme.$mode; $ink = HexColor $theme."${mode}Ink"
+  $g.Clear($bg)
+  $linePen = New-Object Drawing.Pen ([Drawing.Color]::FromArgb(28, $mark.R, $mark.G, $mark.B), 2)
+  for ($x = 0; $x -lt 900; $x += 80) { $g.DrawLine($linePen, $x, 0, $x, 1152) }
+  for ($y = 0; $y -lt 1152; $y += 80) { $g.DrawLine($linePen, 0, $y, 900, $y) }
+  $ringPen = New-Object Drawing.Pen ([Drawing.Color]::FromArgb(150, $mark.R, $mark.G, $mark.B), 4)
+  $g.DrawEllipse($ringPen, 110, 176, 620, 620)
+  $g.DrawEllipse($ringPen, 205, 271, 430, 430)
+  $g.DrawEllipse((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(72, $mark.R, $mark.G, $mark.B), 2)), 270, 336, 300, 300)
+  $brush = New-Object Drawing.SolidBrush $mark
+  DrawCenteredGlyph $g $theme.glyph 'Segoe UI Emoji' 390 $brush 420 486
+  $arcBrush = New-Object Drawing.SolidBrush $ink
+  DrawArcLetters $g 'ATLANTIS' 420 486 294 -142 -38 $arcBrush
+  $inkBrush = New-Object Drawing.SolidBrush $ink
+  $wordFont = New-Object Drawing.Font('Segoe UI Semibold', 94, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+  $smallFont = New-Object Drawing.Font('Segoe UI', 34, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+  $g.DrawString('ATLANTIS CHAT', $wordFont, $inkBrush, 850, 345)
+  $g.DrawString('mobs2r.tumblr.com', $smallFont, $inkBrush, 855, 485)
+  $railPen = New-Object Drawing.Pen ([Drawing.Color]::FromArgb(190, $mark.R, $mark.G, $mark.B), 5)
+  $g.DrawLine($railPen, 855, 585, 1900, 585)
+  $g.DrawString('PG ARCADE  /  COMMUNITY CHAT', $smallFont, $inkBrush, 855, 640)
+  $path = Join-Path $root ("atlantis-banner-tumblr-{0}.png" -f $mode)
+  $bmp.Save($path, [Drawing.Imaging.ImageFormat]::Png)
+  $inkBrush.Dispose(); $arcBrush.Dispose(); $railPen.Dispose(); $smallFont.Dispose(); $wordFont.Dispose(); $brush.Dispose(); $ringPen.Dispose(); $linePen.Dispose(); $g.Dispose(); $bmp.Dispose()
+}
+
 foreach ($theme in $themes) {
   SaveIcon $theme 'light'; SaveIcon $theme 'dark'
   SaveBanner $theme 'light'; SaveBanner $theme 'dark'
 }
+# Atlantis has a dedicated Tumblr header export in the platform's 16:9 size.
+SaveTumblrBanner $themes[1] 'light'; SaveTumblrBanner $themes[1] 'dark'
 Write-Output "Wrote corrected glyph assets to $root"
