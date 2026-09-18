@@ -11,7 +11,11 @@ const sharedFaviconUrl = 'https://asset.mmm.page/7b/048955273245e39145e1fcae42b2
 const sourceEmbedTargets = [
   { file: 'support/mmm-page-embed.html', id: 'mmm', frameId: 'omerta-mmm-frame', fragment: true },
   { file: 'support/neocities-embed.html', id: 'neocities', frameId: 'omerta-web-frame' },
-  { file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame' },
+  {
+    file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame',
+    appOrigin: 'https://ill.up.railway.app', eventPrefix: 'atlantis',
+    expectedTitle: 'ATLANTIS_v1.0.0 | GUEST_LOGGED', canonical: 'https://mobs2r.tumblr.com/'
+  },
   { file: 'support/github-pages-embed.html', id: 'github-pages', frameId: 'omerta-web-frame' },
   { file: 'support/cloudflare-pages-embed.html', id: 'cloudflare-pages', frameId: 'omerta-web-frame' },
   { file: 'support/hot-page-embed.html', id: 'hot-page', frameId: 'omerta-web-frame' },
@@ -37,12 +41,14 @@ for (const target of embedTargets) {
   const { source, file, id, fragment } = target;
   assert(Buffer.byteLength(source, 'utf8') < 6000, `${file} must stay below 6 KB`);
   assert(/<iframe\b/i.test(source), `${file} must contain an iframe`);
-  assert(source.includes(`src="https://illicit.up.railway.app/?embed=${id}"`), `${file} must use its HTTPS Railway embed URL`);
+  const appOrigin = target.appOrigin || 'https://illicit.up.railway.app';
+  const eventPrefix = target.eventPrefix || 'omerta';
+  assert(source.includes(`src="${appOrigin}/?embed=${id}"`), `${file} must use its HTTPS Railway embed URL`);
   assert(/title="[^"]+"/i.test(source), `${file} must have an accessible iframe title`);
   assert(source.includes('clipboard-write'), `${file} must delegate clipboard writes to the app`);
   assert(source.includes('outer.searchParams.forEach'), `${file} must forward naked and valued query routes`);
-  assert(source.includes("type !== 'omerta:route'"), `${file} must mirror safe in-app route updates`);
-  assert(source.includes("type === 'omerta:title'"), `${file} must mirror the live scrolling browser title`);
+  assert(source.includes(`type !== '${eventPrefix}:route'`), `${file} must mirror safe in-app route updates`);
+  assert(source.includes(`type === '${eventPrefix}:title'`), `${file} must mirror the live scrolling browser title`);
   assert(source.includes('window.location.pathname'), `${file} must preserve static-host project paths`);
   if (fragment) {
     assert(!/<\/?(?:html|head|body)\b/i.test(source), 'mmm.page Code Embed must remain a fragment');
@@ -52,8 +58,8 @@ for (const target of embedTargets) {
     assert(source.includes('data-omerta-favicon'), 'mmm.page fragment must avoid duplicating the shared favicon');
   } else {
     assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
-    assert(source.includes("const APP_ORIGIN = 'https://illicit.up.railway.app'"), `${file} must pin the trusted app origin`);
-    assert(source.includes(`<link rel="canonical" href="https://illicit.page/">`), `${file} must consolidate duplicate search indexing`);
+    assert(source.includes(`const APP_ORIGIN = '${appOrigin}'`), `${file} must pin the trusted app origin`);
+    assert(source.includes(`<link rel="canonical" href="${target.canonical || 'https://illicit.page/'}">`), `${file} must consolidate duplicate search indexing`);
     assert(source.includes(`<link rel="icon" type="image/png" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA favicon`);
     assert(source.includes(`<link rel="apple-touch-icon" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA touch icon`);
     assert(source.includes('#omerta-web-frame {'), `${file} must scope sizing to the OMERTA iframe`);
@@ -69,7 +75,7 @@ for (const target of embedTargets) {
 function runEmbedRoute(target, outerHref) {
   const listeners = new Map();
   const historyUpdates = [];
-  const frame = { src: `https://illicit.up.railway.app/?embed=${target.id}` };
+  const frame = { src: `${target.appOrigin || 'https://illicit.up.railway.app'}/?embed=${target.id}` };
   const windowMock = {
     location: new URL(outerHref),
     history: {
@@ -104,7 +110,7 @@ for (const target of embedTargets) {
   ]) {
     const [outerHref, key, value] = route;
     const forwarded = new URL(runEmbedRoute(target, outerHref).frame.src);
-    assert(forwarded.origin === 'https://illicit.up.railway.app', `${target.file} must retain the Railway origin`);
+    assert(forwarded.origin === (target.appOrigin || 'https://illicit.up.railway.app'), `${target.file} must retain the Railway origin`);
     assert(forwarded.searchParams.get(key) === value, `${target.file} must forward ${outerHref}`);
     assert(forwarded.searchParams.get('embed') === target.id, `${target.file} must retain its embed mode`);
   }
@@ -119,9 +125,12 @@ for (const target of embedTargets) {
   assert(mirroredRoute.historyUpdates.length === 0, `${target.file} must ignore foreign route messages`);
   messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:title', title: 'Foreign title' } });
   assert(mirroredRoute.documentMock.title === 'OMERTA', `${target.file} must ignore foreign title messages`);
-  messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:title', title: 'OMERTA_v1.0.0 | GUEST_LOGGED' } });
-  assert(mirroredRoute.documentMock.title === 'OMERTA_v1.0.0 | GUEST_LOGGED', `${target.file} must mirror the trusted scrolling title`);
-  messageListener({ origin: 'https://illicit.up.railway.app', data: { type: 'omerta:route', path: '/?shop' } });
+  const appOrigin = target.appOrigin || 'https://illicit.up.railway.app';
+  const eventPrefix = target.eventPrefix || 'omerta';
+  const expectedTitle = target.expectedTitle || 'OMERTA_v1.0.0 | GUEST_LOGGED';
+  messageListener({ origin: appOrigin, data: { type: `${eventPrefix}:title`, title: expectedTitle } });
+  assert(mirroredRoute.documentMock.title === expectedTitle, `${target.file} must mirror the trusted scrolling title`);
+  messageListener({ origin: appOrigin, data: { type: `${eventPrefix}:route`, path: '/?shop' } });
   assert(mirroredRoute.historyUpdates.at(-1) === '/omerta/?shop', `${target.file} must preserve its project path while mirroring routes`);
 }
 
