@@ -1,7 +1,6 @@
 # Social marks
 
-Flat, transparent PNG exports for social avatars and profile cards. `light`
-uses the green light-mode accent and `dark` uses the gold dark-mode accent.
-Banner exports are 2400×900 with a quiet grid and safe space for platform
-crops. Atlantis receives the same export family while keeping its trident mark
-and PG brand boundary.
+Flat, transparent PNG exports for social avatars and profile cards. These use
+the actual `⚡` and `🔱` UI glyphs. Omerta is green in light mode and red in
+dark mode; Atlantis is gold in light mode and blue in dark mode. Banner
+exports are 2400×900 with a quiet grid and safe space for platform crops.
