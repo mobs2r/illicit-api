@@ -6116,7 +6116,8 @@ function sanitizeUserSettings(value) {
     'showTips',
     'showBackpack',
     'displayBirthday',
-    'soundEnabled'
+    'soundEnabled',
+    'chasterMode'
   ];
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;

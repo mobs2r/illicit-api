@@ -19430,7 +19430,8 @@
     .navigation-home .navigation-connections { width:min(100%,460px);max-width:460px; }
     .navigation-home .navigation-connections { align-self:start; }
     .navigation-home .navigation-profile-card { max-width:600px;padding:clamp(8px,1.7cqh,13px);grid-template-columns:clamp(48px,12cqh,72px) minmax(0,1fr);gap:7px 13px;border-radius:12px; }
-    .navigation-status-strip { grid-column:2;grid-row:1;align-self:center;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-width:230px;min-height:96px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
+    .navigation-status-strip { grid-column:2;grid-row:1;align-self:center;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-width:230px;min-height:130px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--home-accent) 20%,var(--home-line));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent) 9%,var(--home-bg)),var(--home-bg));box-shadow:inset 0 1px 0 #ffffff05;color:var(--home-muted);font-size:11px;line-height:1.25;box-sizing:border-box; }
+    .navigation-status-icon-stack { display:grid;place-items:center;align-content:center;gap:8px; }
     .navigation-status-icon { display:grid;place-items:center;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--home-accent) 42%,var(--home-line));border-radius:10px;background:color-mix(in srgb,var(--home-accent) 11%,var(--home-inset));color:var(--home-accent);box-shadow:0 0 15px color-mix(in srgb,var(--home-accent) 12%,transparent); }
     .navigation-status-icon svg { width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
     .navigation-status-details { display:grid;gap:7px;min-width:0; }
@@ -19441,8 +19442,16 @@
     .navigation-status-reset { padding-top:6px;border-top:1px solid var(--home-line); }
     .navigation-status-reset span { color:var(--home-muted);font-size:10px; }
     .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums; }
+    .chaster-mode-context { display:flex;align-items:center;gap:9px;margin:0 0 8px;padding:8px 10px;border:1px solid color-mix(in srgb,#C65A7A 38%,var(--home-line));border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,#C65A7A 10%,var(--home-bg)),var(--home-bg));color:var(--home-muted);font-size:11px;line-height:1.35; }
+    .chaster-mode-context > span:nth-child(2) { display:grid;gap:2px;min-width:0; }
+    .chaster-mode-context strong { color:var(--home-text);font-weight:650; }
+    .chaster-mode-context-icon { display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid color-mix(in srgb,#C65A7A 42%,var(--home-line));border-radius:7px;background:color-mix(in srgb,#C65A7A 13%,var(--home-inset)); }
+    .chaster-mode-context .link-cbox-btn { margin-left:auto;flex:none;font-size:10px; }
+    .status-chaster-timer { display:inline-flex;align-items:center;gap:4px;max-width:210px;padding:3px 7px;border:1px solid color-mix(in srgb,#C65A7A 36%,var(--home-line));border-radius:999px;background:color-mix(in srgb,#C65A7A 9%,transparent);color:var(--home-text);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .status-chaster-timer .chaster-lock-icon { color:#FF9BB2; }
+    .status-chaster-timer b { color:#FFB5C9;font-variant-numeric:tabular-nums; }
     @keyframes home-status-pulse { 0%,100% { opacity:.55;transform:scale(.85); } 50% { opacity:1;transform:scale(1); } }
-    @media(max-width:760px) { .navigation-home .navigation-welcome-content { display:flex; }.navigation-home #navigationGreeting,.navigation-home .navigation-connections,.navigation-status-strip { width:min(100%,680px); }.navigation-status-strip { order:3;justify-content:flex-start; } }
+     @media(max-width:760px) { .navigation-home .navigation-welcome-content { display:flex; }.navigation-home #navigationGreeting,.navigation-home .navigation-connections,.navigation-status-strip { width:min(100%,680px); }.navigation-status-strip { order:3;justify-content:flex-start;min-height:110px; } }
     @container navigation (max-height:480px) { .navigation-profile-card { gap:5px 11px;padding:9px 11px;border-radius:11px; }.navigation-profile-tagline { margin-top:3px;font-size:11px; }.navigation-profile-meta { margin-top:3px;gap:8px;font-size:9px; }.navigation-profile-socials .social-favicon-link { width:22px;height:22px; }.navigation-connections-edit { min-width:22px;min-height:22px; }.navigation-profile-edit { font-size:10px; } }
     @container navigation (max-height:360px) { .navigation-profile-card { grid-template-columns:48px minmax(0,1fr);gap:4px 10px;padding:8px 10px; }.navigation-profile-tagline,.navigation-profile-meta { display:none; }#navigationGreeting .navigation-profile-copy h1 { font-size:10px; }#navigationGreeting .navigation-username { font-size:17px; }.navigation-profile-footer { gap:7px; } }
     @media(max-width:540px) { .navigation-home .navigation-welcome { gap:8px; }.navigation-home .navigation-welcome .omerta-welcome-art { flex-basis:94px; }.navigation-profile-card { grid-template-columns:46px minmax(0,1fr);gap:6px 9px;padding:10px; }.navigation-avatar-edit { grid-row:1; }.navigation-profile-footer { grid-column:1/-1; }.navigation-profile-meta { gap:7px;font-size:9px; }.navigation-profile-context:nth-child(n+3) { display:none; }#navigationGreeting .navigation-username { font-size:20px; }.navigation-profile-tagline { font-size:11px; } }
@@ -19720,7 +19729,10 @@
                 <div id="navigationGreeting"><h1>Welcome to Omerta Chat!</h1></div>
                 <div class="navigation-connections"><button type="button" class="navigation-signin-symbol" data-home-account aria-label="Sign in options">➜]</button><div class="home-services"></div></div>
                 <div class="navigation-status-strip" aria-label="Server timing and reset status">
-                  <span class="navigation-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
+                  <span class="navigation-status-icon-stack" aria-hidden="true">
+                    <span class="navigation-status-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
+                    <span class="navigation-status-icon"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span>
+                  </span>
                   <span class="navigation-status-details">
                     <span class="navigation-status-clock"><strong data-home-clock>--:-- CST</strong><small>Regina · CST</small></span>
                     <span class="navigation-status-reset"><strong>Shop reset</strong><span>in <b data-home-reset>--h --m</b></span></span>
@@ -19792,6 +19804,11 @@
               <div class="arcade-debt-notice" id="arcadeDebtNotice" hidden>
                 <strong>Wagering locked</strong>
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
+              </div>
+              <div class="chaster-mode-context" id="chasterArcadeContext" hidden role="status" aria-live="polite">
+                <span class="chaster-mode-context-icon" aria-hidden="true">🔒</span>
+                <span><strong>Chaster mode</strong><span id="chasterArcadeContextText">Read-only lock context. No game action changes your lock.</span></span>
+                <button type="button" class="link-cbox-btn" id="chasterArcadeSettingsBtn">Settings</button>
               </div>
               <div id="dailyPanel" class="game-panel active" aria-label="Omerta Rewards">
                 <div class="daily-board-shell omerta-rewards" id="dailyBoardContent">
@@ -23153,11 +23170,18 @@
             <input type="range" id="volumeSliderSetting" class="volume-slider" min="0" max="100" value="15">
             <span class="volume-value" id="volumeValueSetting">15%</span>
           </div>
-          <div class="setting-item">
-            <span class="setting-label">18+ Mode</span>
-            <button type="button" id="adultModeSettingBtn" class="link-cbox-btn">Off</button>
-          </div>
-        </div>
+           <div class="setting-item">
+             <span class="setting-label">18+ Mode</span>
+             <button type="button" id="adultModeSettingBtn" class="link-cbox-btn">Off</button>
+           </div>
+           <div class="setting-item chaster-mode-setting" data-chaster-mode-setting hidden>
+             <div>
+               <span class="setting-label">Chaster mode</span>
+               <div class="setting-description">Show your active lock timer beside your coins and in Arcade. This is read-only until both linked accounts approve bounded rules.</div>
+             </div>
+             <input type="checkbox" id="chasterModeSetting" class="setting-checkbox" disabled>
+           </div>
+         </div>
 
         <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden></div>
 
@@ -23453,6 +23477,7 @@
       adultBirthdate: '',
       adultVerified: false,
       adultMode: false,
+      chasterMode: false,
       adultBlocked: false,
       profileBio: '',
       profileWebsite: '',
@@ -25052,6 +25077,140 @@
       return !!userSettings.adultMode && hasServerProof;
     }
 
+    let homeChasterLocks = [];
+    let homeChasterTimerInterval = null;
+    let homeChasterPollInterval = null;
+    let homeChasterRequest = null;
+
+    function hasLinkedChasterAccount() {
+      return !!(currentUser?.identities || []).some(identity => String(identity.provider || '').toLowerCase() === 'chaster');
+    }
+
+    function chasterModeAvailable() {
+      return !!currentUser && canViewAdultContent() && hasLinkedChasterAccount();
+    }
+
+    function chasterLockRemainingSeconds(lock, now = Date.now()) {
+      if (!lock) return null;
+      const supplied = Number(lock.remainingSeconds);
+      if (Number.isFinite(supplied)) return Math.max(0, Math.floor(supplied));
+      const endsAt = lock.endsAt || lock.ends_at;
+      if (!endsAt) return null;
+      const endMs = new Date(endsAt).getTime();
+      return Number.isFinite(endMs) ? Math.max(0, Math.ceil((endMs - now) / 1000)) : null;
+    }
+
+    function formatChasterModeDuration(seconds) {
+      const value = Number(seconds);
+      if (!Number.isFinite(value)) return 'unknown';
+      const total = Math.max(0, Math.floor(value));
+      const days = Math.floor(total / 86400);
+      const hours = Math.floor((total % 86400) / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const secs = total % 60;
+      if (days) return `${days}d ${String(hours).padStart(2, '0')}h`;
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function activeHomeChasterLock() {
+      return homeChasterLocks.find(lock => lock && (lock.active || String(lock.status || '').toLowerCase() === 'active')) || null;
+    }
+
+    function renderHomeChasterStatus() {
+      const element = document.getElementById('statusChasterTimer');
+      if (!element) return;
+      if (!isChasterModeEnabled()) {
+        element.hidden = true;
+        element.textContent = '';
+        return;
+      }
+      const lock = activeHomeChasterLock();
+      element.hidden = false;
+      if (!lock) {
+        element.innerHTML = '<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Chaster · no active lock</span>';
+        return;
+      }
+      const remaining = chasterLockRemainingSeconds(lock);
+      const label = remaining === null ? 'timer unavailable' : formatChasterModeDuration(remaining);
+      element.innerHTML = `<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Lock <b>${escapeHtml(label)}</b></span>`;
+    }
+
+    function clearHomeChasterStatus() {
+      homeChasterLocks = [];
+      if (homeChasterTimerInterval) clearInterval(homeChasterTimerInterval);
+      if (homeChasterPollInterval) clearInterval(homeChasterPollInterval);
+      homeChasterTimerInterval = null;
+      homeChasterPollInterval = null;
+      homeChasterRequest = null;
+      renderHomeChasterStatus();
+      renderChasterArcadeContext();
+    }
+
+    function isChasterModeEnabled() {
+      return !!userSettings.chasterMode && chasterModeAvailable();
+    }
+
+    function renderChasterArcadeContext() {
+      const context = document.getElementById('chasterArcadeContext');
+      const text = document.getElementById('chasterArcadeContextText');
+      if (!context || !text) return;
+      if (!isChasterModeEnabled()) {
+        context.hidden = true;
+        return;
+      }
+      const lock = activeHomeChasterLock();
+      const remaining = chasterLockRemainingSeconds(lock);
+      text.textContent = lock
+        ? `Active lock · ${remaining === null ? 'timer unavailable' : formatChasterModeDuration(remaining)} remaining. Game penalties stay off until both accounts approve a bounded rule.`
+        : 'No active lock detected. Game rules remain unchanged; lock actions are never automatic.';
+      context.hidden = false;
+    }
+
+    async function refreshHomeChasterStatus() {
+      if (!isChasterModeEnabled() || !getSessionToken()) {
+        clearHomeChasterStatus();
+        return;
+      }
+      if (homeChasterRequest) return homeChasterRequest;
+      homeChasterRequest = (async () => {
+        try {
+          const response = await fetch(`${API_BASE}/api/chaster/locks`, { credentials: 'include', headers: getSessionAuthHeaders() });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || 'Chaster timer unavailable');
+          homeChasterLocks = Array.isArray(data.activeLocks) ? data.activeLocks : (Array.isArray(data.locks) ? data.locks.filter(lock => lock.active) : []);
+          renderHomeChasterStatus();
+          renderChasterArcadeContext();
+        } catch (error) {
+          homeChasterLocks = [];
+          renderHomeChasterStatus();
+          renderChasterArcadeContext();
+        } finally {
+          homeChasterRequest = null;
+        }
+      })();
+      await homeChasterRequest;
+      if (!homeChasterTimerInterval) homeChasterTimerInterval = window.setInterval(() => { renderHomeChasterStatus(); renderChasterArcadeContext(); }, 1000);
+      if (!homeChasterPollInterval) homeChasterPollInterval = window.setInterval(refreshHomeChasterStatus, 30000);
+    }
+
+    function updateChasterModeUI() {
+      const available = chasterModeAvailable();
+      const row = document.querySelector('[data-chaster-mode-setting]');
+      const input = document.getElementById('chasterModeSetting');
+      if (row) row.hidden = !available;
+      if (input) {
+        input.disabled = !available;
+        input.checked = available && !!userSettings.chasterMode;
+      }
+      if (!available && userSettings.chasterMode) {
+        userSettings.chasterMode = false;
+        saveSettingsToLocal();
+      }
+      if (isChasterModeEnabled()) refreshHomeChasterStatus();
+      else clearHomeChasterStatus();
+      renderChasterArcadeContext();
+    }
+
     function publicAdultQuerySuffix() {
       return canViewAdultContent() ? '?adult=true' : '';
     }
@@ -25411,6 +25570,7 @@
       const isAdult = hasCurrentAdultServerProof();
       if (!isAdult) userSettings.adultMode = false;
       if (!userSettings.adultMode || !isAdult) setAdultModeSession(false);
+      updateChasterModeUI();
 
       const adultToggle = document.getElementById('adultToggle');
       const settingBtn = document.getElementById('adultModeSettingBtn');
@@ -25830,8 +25990,9 @@
         show8Ball: userSettings.show8Ball !== false,
         show9Ball: userSettings.show9Ball !== false,
         showBets: userSettings.showBets !== false,
-        showTips: userSettings.showTips !== false,
-        mascotGuideSetting: userSettings.mascotGuideEnabled !== false
+         showTips: userSettings.showTips !== false,
+         mascotGuideSetting: userSettings.mascotGuideEnabled !== false,
+         chasterModeSetting: !!userSettings.chasterMode
       };
       Object.entries(checkboxValues).forEach(([id, checked]) => {
         const input = document.getElementById(id);
@@ -25896,6 +26057,7 @@
       userSettings.soundEnabled = document.getElementById('soundToggleSetting')?.checked !== false;
       userSettings.soundVolume = Math.max(0, Math.min(100, Number(document.getElementById('volumeSliderSetting')?.value) || 0));
       userSettings.mascotGuideEnabled = document.getElementById('mascotGuideSetting')?.checked !== false;
+      userSettings.chasterMode = document.getElementById('chasterModeSetting')?.checked === true && chasterModeAvailable();
       userSettings.theme = document.getElementById('lightModeSetting')?.checked ? 'light' : 'dark';
       applyTheme(userSettings.theme);
       applyMascotGuideVisibility();
@@ -31963,6 +32125,7 @@
       sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
       sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
       currentUser = null;
+      clearHomeChasterStatus();
       updateSteamUI();
       updateProfileUI();
       updateStatusBar();
@@ -32044,9 +32207,10 @@
       const b1Count = Number(currentUser.b1Count || currentUser.b1_count || 0);
       statusRight.innerHTML = `
         <span class="status-user">➜] <button type="button" class="status-user-btn" id="statusProfileBtn">${escapeHtml(currentUser.username || 'Steam User')}</button></span>
-        <span class="status-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
-        <span class="status-balance" id="statusBalance"><span class="coin-icon">🪙</span> ${balance.toFixed(3)}</span>
-        <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
+         <span class="status-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
+         <span class="status-balance" id="statusBalance"><span class="coin-icon">🪙</span> ${balance.toFixed(3)}</span>
+         <span class="status-chaster-timer" id="statusChasterTimer" hidden aria-live="polite"></span>
+         <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
         <button type="button" class="status-action" id="statusSpinBtn">Daily Spin</button>
       `;
       document.getElementById('statusProfileBtn')?.addEventListener('click', () => {
@@ -32057,8 +32221,9 @@
           profile_username: currentUser.vanityUrl || currentUser.profileUsername || currentUser.username
         });
       });
-      document.getElementById('statusSendBtn')?.addEventListener('click', openSendCoinsModal);
-      document.getElementById('statusSpinBtn')?.addEventListener('click', openSpinModal);
+       document.getElementById('statusSendBtn')?.addEventListener('click', openSendCoinsModal);
+       document.getElementById('statusSpinBtn')?.addEventListener('click', openSpinModal);
+       renderHomeChasterStatus();
     }
 
     async function updateProfileUI() {
@@ -42697,6 +42862,7 @@
         const targetPanel = document.getElementById(targetPanelId);
         targetPanel?.classList.add('active');
         targetPanel?.setAttribute('aria-hidden', 'false');
+        renderChasterArcadeContext();
         const lab = targetPanel?.querySelector('[data-arcade-lab]');
         if(lab&&!lab.getAttribute('src'))lab.src=API_BASE+'/arcade-lab/'+lab.dataset.arcadeLab;
         syncArcadeLabs();
@@ -45332,6 +45498,7 @@
     const volumeValueSetting = document.getElementById('volumeValueSetting');
     const mascotGuideSetting = document.getElementById('mascotGuideSetting');
     const lightModeSetting = document.getElementById('lightModeSetting');
+    const chasterModeSetting = document.getElementById('chasterModeSetting');
     const adultModeSettingBtn = document.getElementById('adultModeSettingBtn');
     const ageModal = document.getElementById('ageModal');
     const ageProviderList = document.getElementById('ageProviderList');
@@ -45366,6 +45533,21 @@
       applyTheme(lightModeSetting.checked ? 'light' : 'dark');
       persistUserSettings();
       playSound('click');
+    });
+
+    safeOn(chasterModeSetting, 'change', () => {
+      if (!chasterModeAvailable()) {
+        chasterModeSetting.checked = false;
+        userSettings.chasterMode = false;
+        updateChasterModeUI();
+        return;
+      }
+      userSettings.chasterMode = chasterModeSetting.checked;
+      updateChasterModeUI();
+      playSound('click');
+    });
+    safeOn(document.getElementById('chasterArcadeSettingsBtn'), 'click', () => {
+      settingsToggle?.click();
     });
 
     async function toggleAdultMode() {
