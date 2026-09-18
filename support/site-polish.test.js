@@ -151,6 +151,8 @@ test('home layout retains static branding and puts the full directory before the
 
 test('home ribbons provide compact status context and fast wheel travel', () => {
   assert.match(html, /class="navigation-status-strip"[^>]*aria-label="Server timing and reset status"/);
+  assert.match(html, /class="navigation-status-icon"[^>]*aria-hidden="true"/);
+  assert.match(html, /navigation-status-strip \{[^}]*align-self:start[^}]*min-height:130px/);
   assert.match(html, /data-home-clock/);
   assert.match(html, /data-home-reset/);
   assert.match(html, /Intl\.DateTimeFormat\('en-US',[\s\S]*America\/Regina/);
