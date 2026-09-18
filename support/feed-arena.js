@@ -345,6 +345,7 @@ function createFeedService({
   authenticate,
   profile,
   isAllowedOrigin,
+  isTrustedCredentialOrigin = isAllowedOrigin,
   clientIp = (req) => req.socket.remoteAddress,
 }) {
   const arena = new FeedArena(),
@@ -370,7 +371,11 @@ function createFeedService({
       for (const ws of connections.values()) ws.close(1001, "Arena restarting");
     },
     attach(ws, req) {
-      if (!req.headers.origin || !isAllowedOrigin(req.headers.origin)) {
+      if (
+        !req.headers.origin ||
+        !isAllowedOrigin(req.headers.origin) ||
+        !isTrustedCredentialOrigin(req.headers.origin)
+      ) {
         ws.close(1008, "Origin not allowed");
         return;
       }

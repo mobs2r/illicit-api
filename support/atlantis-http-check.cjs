@@ -66,6 +66,44 @@ async function socketMessage(url, hello, predicate) {
     const root = await fetch(base);
     assert.equal(root.status, 200);
     assert.match(await root.text(), /Welcome to Atlantis Chat!/);
+    const tumblrRoot = await fetch(base, {
+      headers: { Origin: "https://mobs2r.tumblr.com" },
+    });
+    assert.equal(tumblrRoot.status, 200);
+    assert.match(
+      tumblrRoot.headers.get("content-security-policy") || "",
+      /frame-ancestors[^;]*https:\/\/mobs2r\.tumblr\.com/,
+    );
+    assert.equal(
+      tumblrRoot.headers.get("access-control-allow-origin"),
+      "https://mobs2r.tumblr.com",
+    );
+    const localPreview = await fetch(base, { headers: { Origin: "null" } });
+    assert.equal(localPreview.status, 200);
+    assert.equal(localPreview.headers.get("access-control-allow-origin"), "null");
+    assert.equal(
+      (
+        await fetch(base + "/api/auth/config", {
+          headers: { Origin: "https://mobs2r.tumblr.com" },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await fetch(base + "/api/rewards/claim", {
+          method: "POST",
+          headers: {
+            Origin: "https://mobs2r.tumblr.com",
+            "Sec-Fetch-Site": "cross-site",
+            "Content-Type": "application/json",
+          },
+          body: "{}",
+        })
+      ).status,
+      403,
+      "Tumblr remains a frame-only origin and cannot perform credentialed mutations",
+    );
     for (const [asset, type] of [['/community-pages.css', 'text/css'], ['/assets/library/minecraft.jpg', 'image/jpeg'], ['/assets/library/webfishing.jpg', 'image/jpeg'], ['/library-assets/hls.min.js', 'javascript']]) {
       const response = await fetch(base + asset);
       assert.equal(response.status, 200, asset);

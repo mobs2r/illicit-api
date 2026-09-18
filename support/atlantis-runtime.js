@@ -20,7 +20,17 @@ function configure(env = process.env) {
     env.ATLANTIS_ORIGIN,
     env.NODE_ENV !== "production",
   );
-  embedOrigins(env.ATLANTIS_EMBED_ALLOWED_ORIGINS);
+  // Keep the published Tumblr relay usable even when Railway has not yet
+  // received the optional environment override.  These are frame-only
+  // origins; the server still keeps credentialed API access first-party.
+  const publicEmbedOrigins = [
+    "https://mobs2r.tumblr.com",
+    "https://www.tumblr.com",
+    env.ATLANTIS_EMBED_ALLOWED_ORIGINS,
+  ]
+    .filter(Boolean)
+    .join(",");
+  embedOrigins(publicEmbedOrigins);
   const db = new URL(env.ATLANTIS_DATABASE_URL);
   if (db.href.includes("fsaksmrgevuzdpcsfexj"))
     throw new Error("Atlantis must not use the Omerta database");
@@ -33,7 +43,7 @@ function configure(env = process.env) {
     .digest("hex");
   env.API_BASE_URL = origin;
   env.ALLOWED_ORIGINS = origin;
-  env.EMBED_ALLOWED_ORIGINS = [origin, env.ATLANTIS_EMBED_ALLOWED_ORIGINS]
+  env.EMBED_ALLOWED_ORIGINS = [origin, publicEmbedOrigins]
     .filter(Boolean)
     .join(",");
   // No provider secrets or callback overrides inherited from another service.

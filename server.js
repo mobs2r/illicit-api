@@ -621,6 +621,7 @@ function parseConfiguredOrigins(rawValue, label) {
 
 const configuredAllowedOrigins = parseConfiguredOrigins(ALLOWED_ORIGINS, 'ALLOWED_ORIGINS');
 const configuredEmbedOrigins = parseConfiguredOrigins(EMBED_ALLOWED_ORIGINS, 'EMBED_ALLOWED_ORIGINS');
+const configuredEmbedOriginSet = new Set(configuredEmbedOrigins);
 
 const allowedOrigins = new Set([
   'https://illicit.page',
@@ -661,12 +662,18 @@ if (configuredEmbedOrigins.length > 0) {
 }
 
 function isAllowedOrigin(origin) {
-  if (atlantis.enabled) return !origin || origin === API_ORIGIN;
   if (!origin) return true;
+  // A file:// preview and a published Tumblr relay are allowed to request
+  // the public guest document/configuration.  Neither is a credentialed
+  // application origin; unsafe requests are rejected below by the separate
+  // credential-origin check.
+  if (String(origin).toLowerCase() === 'null') return atlantis.enabled;
   try {
     const parsed = new URL(origin);
+    const normalized = parsed.origin;
+    if (atlantis.enabled) return normalized === API_ORIGIN || configuredEmbedOriginSet.has(normalized);
     const host = parsed.hostname.toLowerCase();
-    return allowedOrigins.has(parsed.origin) || host === 'mmm.page' || host.endsWith('.mmm.page');
+    return allowedOrigins.has(normalized) || host === 'mmm.page' || host.endsWith('.mmm.page');
   } catch (err) {
     return false;
   }
@@ -679,7 +686,11 @@ function isAllowedOrigin(origin) {
 function isTrustedCredentialOrigin(origin) {
   if (!origin) return true;
   try {
-    return allowedOrigins.has(new URL(origin).origin);
+    const normalized = new URL(origin).origin;
+    // Atlantis embeds are intentionally public frame origins only.  Keep
+    // cookies, CSRF-protected mutations, and OAuth state bound to Atlantis.
+    if (atlantis.enabled) return normalized === API_ORIGIN;
+    return allowedOrigins.has(normalized);
   } catch (err) {
     return false;
   }
@@ -775,7 +786,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Request-Id', req.requestId);
   const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
-  if (unsafeMethod && fetchSite === 'cross-site' && !isAllowedOrigin(req.headers.origin)) {
+  if (unsafeMethod && fetchSite === 'cross-site' && !isTrustedCredentialOrigin(req.headers.origin)) {
     return res.status(403).json({ error: 'Cross-site request blocked' });
   }
   next();
@@ -21643,7 +21654,7 @@ app.delete('/api/friends/remove', requireUser, async (req, res) => {
 const placeBoard = require('./support/place');
 const chessRooms = require('./support/chess-rooms').createChessRooms(pool);
 const feedService = require('./support/feed-arena').createFeedService({
-  authenticate:token=>getUserFromToken(token),isAllowedOrigin,clientIp:requestClientIp,
+  authenticate:token=>getUserFromToken(token),isAllowedOrigin,isTrustedCredentialOrigin,clientIp:requestClientIp,
   profile:async account=>{
     const result=await pool.query("SELECT ul.ball_item_id FROM players p LEFT JOIN user_loadout ul ON ul.steam_id=p.steam_id WHERE p.steam_id=$1 AND p.deleted_at IS NULL",[account]);
     if(!result.rows.length)throw new Error('Player not found');
@@ -23170,7 +23181,7 @@ async function handleChatReaction(ws, data) {
 
 wss.on('connection', (ws, req) => {
   if(new URL(req.url,'http://localhost').pathname==='/arcade-live/feed'){feedService.attach(ws,req);return;}
-  if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
+  if (req.headers.origin && (!isAllowedOrigin(req.headers.origin) || !isTrustedCredentialOrigin(req.headers.origin))) {
     ws.close(1008, 'Origin not allowed');
     return;
   }
