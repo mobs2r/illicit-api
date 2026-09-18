@@ -71,3 +71,31 @@ test('admin is not proof of age, Chaster disconnect keeps remote state intact, a
   assert.match(disconnect,/remoteLockChanged: false/);assert.doesNotMatch(disconnect,/chasterApiJson|fetch\(/);
   assert.match(html,/type="password" id="\$\{config.keyId\}"/);
 });
+
+test('Layer 0 manual age assurance is staff-gated, bounded, audited, and separate from Illicit ID trust', () => {
+  const start = server.indexOf("app.post('/api/admin/adult-verification/manual'");
+  const end = server.indexOf("app.get('/api/adult-verification/status'", start);
+  const route = server.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(route, /requireUser, requireStaffOperator/);
+  assert.match(route, /issuerType.*trusted_partner/);
+  assert.match(route, /MANUAL_ADULT_VERIFICATION_PARTNERS/);
+  assert.match(route, /durationDays/);
+  assert.match(route, /manual_staff_attestation/);
+  assert.match(route, /manual_trusted_partner_attestation/);
+  assert.match(route, /metadata/);
+  assert.match(route, /layer: 'zero'/);
+  assert.match(route, /trustScoreImpact: 'none'/);
+  assert.match(route, /manual\/revoke/);
+  assert.doesNotMatch(route, /adultMode\s*=\s*true/);
+  assert.match(server.slice(server.indexOf('async function requireStaffOperator'), server.indexOf('async function requireAdultAccess')), /is_admin/);
+  assert.match(server, /ALTER TABLE public\.age_verifications ENABLE ROW LEVEL SECURITY/);
+  assert.match(server, /REVOKE ALL ON TABLE public\.age_verifications FROM anon/);
+  assert.match(server, /REVOKE ALL ON TABLE public\.age_verifications FROM authenticated/);
+});
+
+test('frontend labels manual assurance as Layer 0 without treating it as a trust score', () => {
+  assert.match(html, /adultVerification: data\.adultVerification/);
+  assert.match(html, /Manual in-person attestation; does not change Illicit ID trust/);
+  assert.match(html, /adultAssurance/);
+});

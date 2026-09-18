@@ -424,6 +424,15 @@ const DIDIT_AGE_WEBHOOK_SECRET = String(process.env.DIDIT_AGE_WEBHOOK_SECRET || 
 const DIDIT_AGE_API_ORIGIN = 'https://verification.didit.me';
 const AGE_VERIFICATION_ALLOW_SELF_ATTESTATION = String(process.env.AGE_VERIFICATION_ALLOW_SELF_ATTESTATION || '').trim().toLowerCase() === 'true';
 const AGE_VERIFICATION_VALID_DAYS = Math.max(1, Math.min(1825, parseInt(process.env.AGE_VERIFICATION_VALID_DAYS, 10) || 365));
+// Layer 0 is an operator-issued assurance signal, not an Illicit ID trust
+// score. Keep it bounded, auditable, and unavailable to client-side toggles.
+const MANUAL_ADULT_VERIFICATION_MAX_DAYS = Math.max(1, Math.min(365, parseInt(process.env.MANUAL_ADULT_VERIFICATION_MAX_DAYS, 10) || 90));
+const MANUAL_ADULT_VERIFICATION_PARTNERS = new Set(
+  String(process.env.MANUAL_ADULT_VERIFICATION_PARTNERS || '')
+    .split(',')
+    .map(value => value.trim().toLowerCase())
+    .filter(Boolean)
+);
 const DIDIT_AGE_CONFIGURED = Boolean(DIDIT_AGE_API_KEY && DIDIT_AGE_WORKFLOW_ID && DIDIT_AGE_WEBHOOK_SECRET);
 
 const oauthCallbackConfigurationWarnings = [];
@@ -1454,6 +1463,17 @@ async function prepareAuthSchema() {
     );
     CREATE INDEX IF NOT EXISTS age_verifications_account_status_idx
       ON age_verifications(account_id, status, expires_at DESC);
+    -- Age assurance is backend-only. The Data API must not expose provider
+    -- references or manual-attestation audit metadata to browser roles.
+    ALTER TABLE public.age_verifications ENABLE ROW LEVEL SECURITY;
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM anon';
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM authenticated';
+      END IF;
+    END $$;
     CREATE INDEX IF NOT EXISTS auth_two_factor_challenges_account_idx
       ON auth_two_factor_challenges(account_id, created_at DESC);
     INSERT INTO b1_inventory_cache (steam_inventory_id, account_id, b1_count, synced_at, sync_status, updated_at)
@@ -7130,6 +7150,30 @@ async function requireUser(req, res, next) {
   next();
 }
 
+// Manual adult assurance is deliberately an operator action. Admin status is
+// not itself proof of age; it only permits an audited staff member to issue or
+// revoke a bounded Layer 0 attestation for a specific account.
+async function requireStaffOperator(req, res, next) {
+  if (!req.steamId) return res.status(401).json({ error: 'Sign in as an authorized staff operator' });
+  try {
+    const result = await pool.query(
+      'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
+      [req.steamId]
+    );
+    if (!result.rows[0]?.is_admin) {
+      return res.status(403).json({ error: 'Staff authorization is required for manual age assurance' });
+    }
+    req.staffOperator = {
+      accountId: req.steamId,
+      username: result.rows[0].username || null
+    };
+    return next();
+  } catch (err) {
+    logEndpointError(req, err, 'Staff authorization lookup failed');
+    return res.status(503).json({ error: 'Staff authorization is temporarily unavailable' });
+  }
+}
+
 async function requireAdultAccess(req, res, next) {
   if (!req.steamId) return res.status(401).json({ error: 'Sign in before using adult integrations' });
   if (!await requestHasAdultAccess(req, req.steamId, pool, req.token)) {
@@ -12499,6 +12543,134 @@ app.get('/api/adult-verification/providers', (req, res) => {
   });
 });
 
+function manualAdultAssurancePayload(row) {
+  if (!row) return null;
+  return {
+    provider: row.provider,
+    status: row.status,
+    assuranceMethod: row.assurance_method || null,
+    verifiedAt: row.verified_at || null,
+    expiresAt: row.expires_at || null
+  };
+}
+
+function manualAdultAuditMetadata(req, issuerType, reason, partnerId = null, extra = {}) {
+  return {
+    layer: 'zero',
+    issuerType,
+    issuerAccountId: req.staffOperator?.accountId || null,
+    issuerUsername: req.staffOperator?.username || null,
+    reason,
+    partnerId,
+    issuedAt: new Date().toISOString(),
+    ...extra
+  };
+}
+
+async function resolveManualAdultTarget(value) {
+  const lookup = String(value || '').trim().slice(0, 180);
+  if (!lookup) return null;
+  const result = await pool.query(
+    `SELECT steam_id, username
+       FROM players
+      WHERE steam_id = $1 OR username = $1 OR vanity_slug = $1 OR login_username = $1
+      ORDER BY CASE WHEN steam_id = $1 THEN 0 WHEN vanity_slug = $1 THEN 1 ELSE 2 END
+      LIMIT 1`,
+    [lookup]
+  );
+  return result.rows[0] || null;
+}
+
+// Staff/trusted-partner manual approval. This never accepts a browser-only
+// flag: the actor must already be an admin account and every grant is bounded,
+// reasoned, and persisted in the existing backend-only age_verifications table.
+app.post('/api/admin/adult-verification/manual', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  const issuerType = String(req.body?.issuerType || 'staff').trim().toLowerCase();
+  if (!['staff', 'trusted_partner'].includes(issuerType)) {
+    return res.status(400).json({ error: 'issuerType must be staff or trusted_partner' });
+  }
+  const reason = String(req.body?.reason || '').replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+  if (reason.length < 10) return res.status(400).json({ error: 'Provide an audit reason of at least 10 characters' });
+  const partnerId = String(req.body?.partnerId || '').trim().toLowerCase().replace(/[^a-z0-9._:-]/g, '').slice(0, 100) || null;
+  if (issuerType === 'trusted_partner' && (!partnerId || !MANUAL_ADULT_VERIFICATION_PARTNERS.has(partnerId))) {
+    return res.status(403).json({ error: 'Trusted partner is not allowlisted for Layer 0 attestation' });
+  }
+  const requestedDays = Number(req.body?.durationDays);
+  const durationDays = Number.isFinite(requestedDays) && requestedDays > 0
+    ? Math.min(MANUAL_ADULT_VERIFICATION_MAX_DAYS, Math.floor(requestedDays))
+    : Math.min(30, MANUAL_ADULT_VERIFICATION_MAX_DAYS);
+  try {
+    const target = await resolveManualAdultTarget(req.body?.accountId || req.body?.username);
+    if (!target) return res.status(404).json({ error: 'Target account was not found' });
+    const provider = issuerType === 'trusted_partner' ? 'manual_partner' : 'manual_staff';
+    const providerSessionHash = ageVerificationReferenceHash(provider, target.steam_id);
+    const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+    await ensureAuthSchemaReady();
+    const metadata = manualAdultAuditMetadata(req, issuerType, reason, partnerId, { durationDays });
+    const result = await pool.query(
+      `INSERT INTO age_verifications (
+         account_id, provider, provider_session_hash, status, age_threshold,
+         assurance_method, verified_at, expires_at, last_event_id, metadata
+       ) VALUES ($1, $2, $3, 'approved', 18, $4, NOW(), $5, $6, $7::jsonb)
+       ON CONFLICT (provider, provider_session_hash) DO UPDATE SET
+         account_id = EXCLUDED.account_id,
+         status = 'approved',
+         age_threshold = 18,
+         assurance_method = EXCLUDED.assurance_method,
+         verified_at = NOW(),
+         expires_at = EXCLUDED.expires_at,
+         last_event_id = EXCLUDED.last_event_id,
+         metadata = EXCLUDED.metadata,
+         updated_at = NOW()
+       RETURNING provider, status, assurance_method, verified_at, expires_at`,
+      [target.steam_id, provider, providerSessionHash,
+        issuerType === 'trusted_partner' ? 'manual_trusted_partner_attestation' : 'manual_staff_attestation',
+        expiresAt.toISOString(), `manual:${crypto.randomUUID()}`, JSON.stringify(metadata)]
+    );
+    return res.status(200).json({
+      success: true,
+      account: { accountId: target.steam_id, username: target.username || null },
+      verification: manualAdultAssurancePayload(result.rows[0]),
+      layer: 'zero',
+      trustScoreImpact: 'none'
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Manual age assurance grant failed');
+    return res.status(500).json({ error: 'Could not save manual age assurance' });
+  }
+});
+
+app.post('/api/admin/adult-verification/manual/revoke', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  const reason = String(req.body?.reason || 'Manual Layer 0 attestation revoked by staff')
+    .replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+  try {
+    const target = await resolveManualAdultTarget(req.body?.accountId || req.body?.username);
+    if (!target) return res.status(404).json({ error: 'Target account was not found' });
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `UPDATE age_verifications
+          SET status = 'expired', expires_at = NOW(),
+              last_event_id = $2,
+              metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+              updated_at = NOW()
+        WHERE account_id = $1 AND provider IN ('manual_staff', 'manual_partner')
+        RETURNING provider, status, assurance_method, verified_at, expires_at`,
+      [target.steam_id, `manual-revoke:${crypto.randomUUID()}`, JSON.stringify(manualAdultAuditMetadata(req, 'staff_revoke', reason))]
+    );
+    return res.json({
+      success: true,
+      account: { accountId: target.steam_id, username: target.username || null },
+      revoked: result.rowCount > 0,
+      verification: manualAdultAssurancePayload(result.rows[0])
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Manual age assurance revoke failed');
+    return res.status(500).json({ error: 'Could not revoke manual age assurance' });
+  }
+});
+
 app.get('/api/adult-verification/status', requireUser, async (req, res) => {
   setNoStore(res);
   try {
@@ -12513,9 +12685,14 @@ app.get('/api/adult-verification/status', requireUser, async (req, res) => {
       [req.steamId]
     );
     const verification = result.rows[0] || null;
+    const publicVerification = verification ? {
+      ...verification,
+      layer: String(verification.provider || '').startsWith('manual_') ? 'zero' : 'certified',
+      trust_score_impact: 'none'
+    } : null;
     res.json({
       verified: Boolean(verification && verification.status === 'approved' && (!verification.expires_at || new Date(verification.expires_at).getTime() > Date.now())),
-      verification
+      verification: publicVerification
     });
   } catch (err) {
     logEndpointError(req, err, 'Age verification status failed');
@@ -13688,6 +13865,16 @@ app.get('/api/me', requireUser, async (req, res) => {
     `, [steamId]);
     const provider = providerFromAccountId(steamId);
     const hasAdultAccess = await requestHasAdultAccess(req, steamId, pool, req.token);
+    const adultVerificationResult = await pool.query(
+      `SELECT provider, status, assurance_method, verified_at, expires_at
+         FROM age_verifications
+        WHERE account_id = $1
+        ORDER BY CASE WHEN status = 'approved' AND (expires_at IS NULL OR expires_at > NOW()) THEN 0 ELSE 1 END,
+                 updated_at DESC
+        LIMIT 1`,
+      [steamId]
+    );
+    const adultVerification = manualAdultAssurancePayload(adultVerificationResult.rows[0]);
     const identities = (await getAccountIdentities(steamId))
       .filter(identity => hasAdultAccess || !ADULT_AUTH_PROVIDER_NAMES.has(identity.provider));
     const steamLinkedId = await getLinkedSteamId(steamId);
@@ -13731,6 +13918,14 @@ app.get('/api/me', requireUser, async (req, res) => {
       sarLevelStatus: sar.status,
       sarLevelSource: sar.source,
       arcadeBonusPercent: bonusPercentFromMultiplier(b1Multiplier + sarMultiplier - 1),
+      adultVerification: adultVerification && adultVerification.status === 'approved' ? {
+        provider: adultVerification.provider,
+        assuranceMethod: adultVerification.assuranceMethod,
+        verifiedAt: adultVerification.verifiedAt,
+        expiresAt: adultVerification.expiresAt,
+        layer: String(adultVerification.provider || '').startsWith('manual_') ? 'zero' : 'certified',
+        trustScoreImpact: 'none'
+      } : null,
       identities,
       steamLinkedId,
       ...(hasAdultAccess ? {
