@@ -152,8 +152,10 @@ function createVerifier(options = {}) {
     return amount;
   }
 
-  async function transfer(chain, txHash) {
-    const recipient = addresses[chain];
+  async function transfer(chain, txHash, quotedRecipient) {
+    // Existing invoices remain verifiable when the configured wallet rotates.
+    // The caller supplies only the recipient persisted on its server-side quote.
+    const recipient = quotedRecipient || addresses[chain];
     if (!recipient) throw donationError('donation_not_configured', `${CHAINS[chain].symbol} donations are not configured.`, 503);
     if (chain === 'eth') {
       const [transaction, receipt, currentBlock] = await Promise.all([

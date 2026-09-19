@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   atomicToDecimal,
+  createVerifier,
   normalizeChain,
   normalizeTransactionId,
   parseBitcoinTransfer,
@@ -64,4 +65,17 @@ test('Solana verification uses the finalized recipient balance delta', () => {
   assert.equal(transfer.amountAtomic, 1000n);
   assert.equal(transfer.sender, 'sender');
   assert.equal(transfer.finalized, true);
+});
+
+test('an issued quote remains verifiable after its configured recipient rotates', async () => {
+  const verifier = createVerifier({ addresses: { btc: 'new-wallet' }, fetch: async url => {
+    if (String(url).endsWith('/blocks/tip/height')) return { ok: true, text: async () => '100' };
+    return { ok: true, json: async () => ({
+      vout: [{ scriptpubkey_address: 'old-wallet', value: 5000 }],
+      status: { confirmed: true, block_height: 98, block_time: 1000 }
+    }) };
+  } });
+  const transfer = await verifier.transfer('btc', 'f'.repeat(64), 'old-wallet');
+  assert.equal(transfer.amountAtomic, 5000n);
+  await assert.rejects(() => verifier.transfer('btc', 'f'.repeat(64)), /does not pay/);
 });

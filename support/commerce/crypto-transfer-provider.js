@@ -27,7 +27,7 @@ function createCryptoTransferProvider({ verifier, addresses }) {
     async verify({ intent, transactionId }) {
       const normalizedId = normalizeTransactionId(intent.chain, transactionId);
       if (!normalizedId) return { assessment: { status: 400, error: 'Enter a valid transaction ID.' } };
-      const transfer = await verifier.transfer(intent.chain, normalizedId);
+      const transfer = await verifier.transfer(intent.chain, normalizedId, intent.recipient_address);
       return { transactionId: normalizedId, transfer,
         assessment: validateSettlement({ intent, transactionId: normalizedId, transfer }) };
     }
