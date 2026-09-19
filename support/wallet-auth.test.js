@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const client = fs.readFileSync(path.join(__dirname, 'walletconnect-client.js'), 'utf8');
+const packageJson = require('../package.json');
 
 test('wallet sign-in challenges are one-use and require an Ethereum ownership proof', () => {
   assert.match(server, /walletAuthChallenges\.delete\(challengeId\);\s*if \(!challenge/);
@@ -41,4 +42,5 @@ test('the Reown verification frames are allowed by the app content policy', () =
   ]) assert.match(server, new RegExp(origin.replaceAll('.', '\\.')));
   assert.match(client, /icons: \[`\$\{appOrigin\}\/assets\/social\/omerta-zap-dark\.png`\]/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'social', 'omerta-zap-dark.png')));
+  assert.equal(packageJson.scripts.prestart, 'node support/build-walletconnect.js');
 });

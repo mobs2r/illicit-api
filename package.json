@@ -8,6 +8,7 @@
     "start": "node server.js",
     "build:walletconnect": "node support/build-walletconnect.js",
     "postinstall": "node support/build-walletconnect.js",
+    "prestart": "node support/build-walletconnect.js",
     "check:crypto": "node --test support/crypto-donations.test.js support/commerce.test.js support/wallet-auth.test.js",
     "dev": "node --watch server.js",
     "doctor": "node support/doctor.js",
