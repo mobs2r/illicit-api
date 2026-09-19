@@ -26,6 +26,12 @@ test('a signed wallet cannot be silently moved to a different account', () => {
   assert.match(server, /options\.linkAccountId \|\| user\.provider === 'wallet'/);
 });
 
+test('new wallet identities stay off public profiles until their owner opts in', () => {
+  assert.match(server, /const displayOnProfile = provider !== 'google' && provider !== 'wallet'/);
+  assert.match(server, /app\.patch\('\/api\/me\/identity-display', requireUser/);
+  assert.match(server, /WHERE account_id = \$2 AND provider = \$3 AND provider_user_id = \$4/);
+});
+
 test('the Reown verification frames are allowed by the app content policy', () => {
   for (const origin of [
     'https://verify.walletconnect.com',

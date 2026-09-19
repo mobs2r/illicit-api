@@ -10546,7 +10546,9 @@ async function saveIdentity(client, accountId, user) {
   let identityMetadata = user.identityMetadata && typeof user.identityMetadata === 'object' && !Array.isArray(user.identityMetadata)
     ? user.identityMetadata
     : {};
-  const displayOnProfile = provider !== 'google';
+  // A public wallet address exposes on-chain activity and account linkages.
+  // Keep it private until its owner explicitly opts into profile display.
+  const displayOnProfile = provider !== 'google' && provider !== 'wallet';
   if (provider === 'google') {
     const existing = await client.query(
       'SELECT metadata FROM auth_identities WHERE provider = $1 AND provider_user_id = $2 LIMIT 1',
