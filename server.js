@@ -305,7 +305,7 @@ const {
   RAILWAY_PUBLIC_DOMAIN,
   ALLOWED_ORIGINS = '',
   EMBED_ALLOWED_ORIGINS = '',
-  FRONTEND_URL = 'https://illicit.page',
+  FRONTEND_URL = 'https://omerta.chat',
   API_SECRET,
   SESSION_SECRET,
   WEB_SESSION_TTL_DAYS,

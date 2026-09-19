@@ -19525,11 +19525,6 @@
     .navigation-status-clock small [data-home-weather-icon] { color:var(--home-accent);font-size:11px; }
     .navigation-status-reset { padding-top:6px;border-top:1px solid var(--home-line); }
     .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em; }
-    .chaster-mode-context { display:flex;align-items:center;gap:9px;margin:0 0 8px;padding:8px 10px;border:1px solid color-mix(in srgb,#C65A7A 38%,var(--home-line));border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,#C65A7A 10%,var(--home-bg)),var(--home-bg));color:var(--home-muted);font-size:11px;line-height:1.35; }
-    .chaster-mode-context > span:nth-child(2) { display:grid;gap:2px;min-width:0; }
-    .chaster-mode-context strong { color:var(--home-text);font-weight:650; }
-    .chaster-mode-context-icon { display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid color-mix(in srgb,#C65A7A 42%,var(--home-line));border-radius:7px;background:color-mix(in srgb,#C65A7A 13%,var(--home-inset)); }
-    .chaster-mode-context .link-cbox-btn { margin-left:auto;flex:none;font-size:10px; }
     .status-chaster-timer { display:inline-flex;align-items:center;gap:4px;max-width:210px;padding:3px 7px;border:1px solid color-mix(in srgb,#C65A7A 36%,var(--home-line));border-radius:999px;background:color-mix(in srgb,#C65A7A 9%,transparent);color:var(--home-text);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
     .status-chaster-timer .chaster-lock-icon { color:#FF9BB2; }
     .status-chaster-timer b { color:#FFB5C9;font-variant-numeric:tabular-nums; }
@@ -19887,11 +19882,6 @@
               <div class="arcade-debt-notice" id="arcadeDebtNotice" hidden>
                 <strong>Wagering locked</strong>
                 <span>Your balance is negative. Earn coins in Typing or another free mode to unlock bets again.</span>
-              </div>
-              <div class="chaster-mode-context" id="chasterArcadeContext" hidden role="status" aria-live="polite">
-                <span class="chaster-mode-context-icon" aria-hidden="true">🔒</span>
-                <span><strong>Chaster mode</strong><span id="chasterArcadeContextText">Read-only lock context. No game action changes your lock.</span></span>
-                <button type="button" class="link-cbox-btn" id="chasterArcadeSettingsBtn">Settings</button>
               </div>
               <div id="dailyPanel" class="game-panel active" aria-label="Omerta Rewards">
                 <div class="daily-board-shell omerta-rewards" id="dailyBoardContent">
@@ -25277,27 +25267,10 @@
       homeChasterPollInterval = null;
       homeChasterRequest = null;
       renderHomeChasterStatus();
-      renderChasterArcadeContext();
     }
 
     function isChasterModeEnabled() {
       return !!userSettings.chasterMode && chasterModeAvailable();
-    }
-
-    function renderChasterArcadeContext() {
-      const context = document.getElementById('chasterArcadeContext');
-      const text = document.getElementById('chasterArcadeContextText');
-      if (!context || !text) return;
-      if (!isChasterModeEnabled()) {
-        context.hidden = true;
-        return;
-      }
-      const lock = activeHomeChasterLock();
-      const remaining = chasterLockRemainingSeconds(lock);
-      text.textContent = lock
-        ? `Active lock · ${remaining === null ? 'timer unavailable' : formatChasterModeDuration(remaining)} remaining. Game penalties stay off until both accounts approve a bounded rule.`
-        : 'No active lock detected. Game rules remain unchanged; lock actions are never automatic.';
-      context.hidden = false;
     }
 
     async function refreshHomeChasterStatus() {
@@ -25314,17 +25287,15 @@
           if (!response.ok) throw new Error(data.error || 'Chaster timer unavailable');
           homeChasterLocks = Array.isArray(data.activeLocks) ? data.activeLocks : (Array.isArray(data.locks) ? data.locks.filter(lock => lock.active) : []);
           renderHomeChasterStatus();
-          renderChasterArcadeContext();
         } catch (error) {
           homeChasterLocks = [];
           renderHomeChasterStatus();
-          renderChasterArcadeContext();
         } finally {
           homeChasterRequest = null;
         }
       })();
       await homeChasterRequest;
-      if (!homeChasterTimerInterval) homeChasterTimerInterval = window.setInterval(() => { renderHomeChasterStatus(); renderChasterArcadeContext(); }, 1000);
+      if (!homeChasterTimerInterval) homeChasterTimerInterval = window.setInterval(renderHomeChasterStatus, 1000);
       if (!homeChasterPollInterval) homeChasterPollInterval = window.setInterval(refreshHomeChasterStatus, 30000);
     }
 
@@ -25350,7 +25321,6 @@
       }
       if (isChasterModeEnabled()) refreshHomeChasterStatus();
       else clearHomeChasterStatus();
-      renderChasterArcadeContext();
     }
 
     function publicAdultQuerySuffix() {
@@ -33889,10 +33859,22 @@
 
     function canonicalProfileUrl(player = {}) {
       const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
-      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://illicit.page/';
+      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
       const url = new URL('/', origin);
       const identifier = player.vanity_url || player.vanityUrl || player.uid || player.profile_username || player.profileUsername || player.steam_id || player.steamId || player.id;
       if (identifier) url.searchParams.set('id', String(identifier));
+      return url.href;
+    }
+
+    function canonicalPublicViewUrl(location = window.location) {
+      const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
+      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
+      const url = new URL('/', origin);
+      const current = new URL(location.href || `${location.origin || origin}${location.pathname || '/'}${location.search || ''}${location.hash || ''}`);
+      current.searchParams.forEach((value, key) => {
+        if (!['embed', 'preview'].includes(key.toLowerCase())) url.searchParams.append(key, value);
+      });
+      url.hash = current.hash;
       return url.href;
     }
 
@@ -43070,7 +43052,6 @@
         const targetPanel = document.getElementById(targetPanelId);
         targetPanel?.classList.add('active');
         targetPanel?.setAttribute('aria-hidden', 'false');
-        renderChasterArcadeContext();
         const lab = targetPanel?.querySelector('[data-arcade-lab]');
         if(lab&&!lab.getAttribute('src'))lab.src=API_BASE+'/arcade-lab/'+lab.dataset.arcadeLab;
         syncArcadeLabs();
@@ -43772,8 +43753,14 @@
       minecraft: {
         name: 'Minecraft', developer: 'Mojang Studios', tags: ['Sandbox', 'Survival'],
         description: 'Build, explore, and survive in a block-built world. Play solo or join friends in Java and Bedrock Edition.',
-        headerImage: '/assets/library/minecraft.jpg',
+        headerImage: 'https://cdn.mos.cms.futurecdn.net/etXuXYf3qsbitV5x5X9kWW.jpg',
         official: 'https://www.minecraft.net/en-us/about-minecraft'
+      },
+      osu: {
+        name: 'osu!', developer: 'ppy', tags: ['Rhythm', 'Competitive'],
+        description: 'A free-to-play rhythm game built around community beatmaps, precise input, and global competition.',
+        headerImage: 'https://cdn2.steamgriddb.com/grid/17dd92eb04070ee9e11fe037e115495c.png',
+        official: 'https://osu.ppy.sh/'
       },
       treason: {
         name: "Klaus Veen's Treason",
@@ -43900,6 +43887,60 @@
         steamdb: 'https://steamdb.info/app/271590/',
         official: 'https://www.rockstargames.com/gta-v',
       },
+      gta_iii: {
+        name: 'Grand Theft Auto III',
+        developer: 'Rockstar Games',
+        tags: ['Open World', 'Action', 'Classic'],
+        releaseDate: '2002-01-04',
+        steamId: '12100',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12100/header.jpg',
+        steam: 'https://store.steampowered.com/app/12100/Grand_Theft_Auto_III/',
+        steamdb: 'https://steamdb.info/app/12100/',
+        official: 'https://www.rockstargames.com/games/grandtheftauto3'
+      },
+      gta_vice_city: {
+        name: 'Grand Theft Auto: Vice City',
+        developer: 'Rockstar Games',
+        tags: ['Open World', 'Action', 'Classic'],
+        releaseDate: '2003-05-12',
+        steamId: '12110',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12110/header.jpg',
+        steam: 'https://store.steampowered.com/app/12110/Grand_Theft_Auto_Vice_City/',
+        steamdb: 'https://steamdb.info/app/12110/',
+        official: 'https://www.rockstargames.com/games/vicecity'
+      },
+      gta_san_andreas: {
+        name: 'Grand Theft Auto: San Andreas',
+        developer: 'Rockstar Games',
+        tags: ['Open World', 'Action', 'Classic'],
+        releaseDate: '2005-06-06',
+        steamId: '12120',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12120/header.jpg',
+        steam: 'https://store.steampowered.com/app/12120/Grand_Theft_Auto_San_Andreas/',
+        steamdb: 'https://steamdb.info/app/12120/',
+        official: 'https://www.rockstargames.com/games/sanandreas'
+      },
+      wardogs: {
+        name: 'WARDOGS',
+        developer: 'BULKHEAD',
+        tags: ['FPS', 'Tactical', 'Multiplayer'],
+        releaseDate: '2026-09-10',
+        steamId: '1867240',
+        headerImage: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1867240/59d4daf753bd5d982e6675f7eee363bc817c574e/header.jpg',
+        steam: 'https://store.steampowered.com/app/1867240/WARDOGS/',
+        steamdb: 'https://steamdb.info/app/1867240/',
+        official: 'https://store.steampowered.com/app/1867240/WARDOGS/'
+      },
+      eve_online: {
+        name: 'EVE Online',
+        developer: 'CCP Games',
+        tags: ['MMO', 'Space', 'Sandbox'],
+        steamId: '8500',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/8500/header.jpg',
+        steam: 'https://store.steampowered.com/app/8500/EVE_Online/',
+        steamdb: 'https://steamdb.info/app/8500/',
+        official: 'https://www.eveonline.com/'
+      },
       red_dead_redemption_2: {
         name: 'Red Dead Redemption 2',
         developer: 'Rockstar Games',
@@ -43958,8 +43999,8 @@
 
     const gameLibraryIds = [
       'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
-      'l4d2', 'sbox', 'treason', 'gta_v', 'red_dead_redemption_2',
-      'project_zomboid', 'minecraft'
+      'l4d2', 'sbox', 'treason', 'wardogs', 'gta_iii', 'gta_vice_city', 'gta_san_andreas',
+      'gta_v', 'red_dead_redemption_2', 'eve_online', 'project_zomboid', 'minecraft', 'osu'
     ];
 
     let libraryGenre = '';
@@ -45744,10 +45785,6 @@
       playSound('click');
     });
 
-    safeOn(document.getElementById('chasterArcadeSettingsBtn'), 'click', () => {
-      settingsToggle?.click();
-    });
-
     async function toggleAdultMode() {
       playSound('click');
       if (userSettings.adultMode && hasCurrentAdultServerProof()) {
@@ -47053,7 +47090,7 @@
           id: 'copy-view-link', group: 'Actions', icon: '↗', label: 'Copy this view link',
           description: `Share a direct link to ${currentViewDefinition?.label || 'this section'}`, keywords: 'copy share url link deep link',
           run: async () => {
-            await copyCommandText(window.location.href);
+            await copyCommandText(canonicalPublicViewUrl());
             showToast('View link copied.', 'success');
           }
         },

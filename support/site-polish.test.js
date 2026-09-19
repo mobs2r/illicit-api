@@ -180,7 +180,7 @@ test('home ribbons provide compact status context and fast wheel travel', () => 
   assert.match(html, /id="statusChasterTimer"/);
   assert.match(html, /function refreshHomeChasterStatus\(\)/);
   assert.match(html, /\/api\/chaster\/locks/);
-  assert.match(html, /Game penalties stay off until both accounts approve a bounded rule/);
+  assert.doesNotMatch(html, /chasterArcadeContext|chaster-mode-context|Read-only lock context/);
 });
 
 test('Crash effects cannot start outside the active Crash panel', () => {
@@ -263,6 +263,7 @@ test('Chaster UI is session-only, buried in 18+ settings, and connections use on
   assert.match(linksSource, /\.\.\.\(canViewAdultContent\(\) \? ADULT_OAUTH_CONNECTION_PROVIDERS : \[\]\)/);
   assert.match(linksSource, /connection-button-cloud/);
   assert.doesNotMatch(linksSource, /connection-tabs|data-connection-panel/);
+  assert.doesNotMatch(html, /chasterArcadeContext|chaster-mode-context|Read-only lock context/);
 });
 test('international display names normalize accents and reject control characters without relaxing login IDs', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');

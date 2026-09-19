@@ -12,13 +12,22 @@ const GAMES = Object.freeze({
   l4d2: { name: 'Left 4 Dead 2', steamId: '550' },
   sbox: { name: 's&box', steamId: '590830' },
   treason: { name: "Klaus Veen's Treason", steamId: '1786950' },
+  wardogs: { name: 'WARDOGS', steamId: '1867240' },
+  gta_iii: { name: 'Grand Theft Auto III', steamId: '12100' },
+  gta_vice_city: { name: 'Grand Theft Auto: Vice City', steamId: '12110' },
+  gta_san_andreas: { name: 'Grand Theft Auto: San Andreas', steamId: '12120' },
   gta_v: { name: 'Grand Theft Auto V', steamId: '271590' },
   red_dead_redemption_2: { name: 'Red Dead Redemption 2', steamId: '1174180' },
+  eve_online: { name: 'EVE Online', steamId: '8500' },
   project_zomboid: { name: 'Project Zomboid', steamId: '108600' },
   minecraft: { name: 'Minecraft', youtube: 'MmB9b5njVbA', developer: 'Mojang Studios',
     description: 'Build, explore, and survive in a block-built world. Play solo or join friends in Java and Bedrock Edition.',
-    headerImage: 'https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/About-Minecraft_Featured-Image-0_570x321.jpg',
-    official: 'https://www.minecraft.net/en-us/about-minecraft' }
+    headerImage: 'https://cdn.mos.cms.futurecdn.net/etXuXYf3qsbitV5x5X9kWW.jpg',
+    official: 'https://www.minecraft.net/en-us/about-minecraft', source: 'Minecraft', genres: ['Sandbox', 'Survival'] },
+  osu: { name: 'osu!', youtube: '0V5GwzmMhpU', developer: 'ppy',
+    description: 'A free-to-play rhythm game built around community beatmaps, precise input, and global competition.',
+    headerImage: 'https://cdn2.steamgriddb.com/grid/17dd92eb04070ee9e11fe037e115495c.png',
+    official: 'https://osu.ppy.sh/', source: 'osu!', genres: ['Rhythm', 'Competitive'] }
 });
 function mediaUrl(value) {
   try {
@@ -47,7 +56,8 @@ function createLibrary({ fetchImpl = fetch, now = Date.now } = {}) {
   async function metadata(key) {
     if (!Object.hasOwn(GAMES, key)) throw Object.assign(new Error('Game not found'), { status: 404 });
     const game = GAMES[key];
-    if (!game.steamId) return { ...game, source: 'Minecraft', sourceUrl: game.official, screenshots: [], videos: [{ youtube: game.youtube, name: 'Official Minecraft trailer' }], movies: [], genres: ['Sandbox', 'Survival'] };
+    if (!game.steamId) return { ...game, source: game.source || game.name, sourceUrl: game.official, screenshots: [],
+      videos: game.youtube ? [{ youtube: game.youtube, name: `${game.name} trailer` }] : [], movies: [], genres: game.genres || [] };
     const existing = cache.get(key);
     if (existing?.until > now()) return existing.promise;
     const entry = { until: now() + 6 * 60 * 60 * 1000 };
