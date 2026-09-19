@@ -17758,6 +17758,39 @@
       width: 52px;
     }
 
+    .project-cost-dashboard { gap: 12px; padding: 16px; }
+    .project-cost-toolbar { align-items: center; display: flex; justify-content: space-between; gap: 12px; }
+    .project-cost-toolbar > span { color: #F4EFEA; font-size: 13px; font-weight: 800; }
+    .project-cost-toolbar label { color: #B99B90; font-size: 10px; white-space: nowrap; }
+    .project-cost-toolbar select { background: #261A17; border: 1px solid #885041; border-radius: 6px; color: #FFF; margin-left: 5px; padding: 5px 7px; }
+    .project-cost-visual { align-items: center; display: grid; gap: 22px; grid-template-columns: minmax(130px, 185px) minmax(220px, 320px) minmax(180px, 1fr); }
+    .project-cost-pie { aspect-ratio: 1; background: #45332E; border: 1px solid #805244; border-radius: 50%; box-sizing: border-box; display: grid; padding: 14%; place-items: center; width: 100%; }
+    .project-cost-pie-hole { align-items: center; background: #100D0C; border-radius: 50%; display: flex; flex-direction: column; height: 100%; justify-content: center; text-align: center; width: 100%; }
+    .project-cost-pie-hole strong { color: #FFF; font-size: clamp(10px, 1.5vw, 17px); line-height: 1.2; }
+    .project-cost-pie-hole span { color: #B9988A; font-size: 10px; margin-top: 3px; }
+    .project-cost-detail { display: grid; gap: 10px; min-width: 0; }
+    .project-cost-detail > span { color: #E9D7CB; font-size: 12px; }
+    .project-cost-detail small { color: #9E8E85; font-size: 9px; line-height: 1.5; }
+    .project-cost-detail small a { color: #EDA28C; }
+    .project-cost-dashboard .project-cost-legend { display: grid; gap: 7px; font-size: 11px; }
+    .project-cost-dashboard .project-cost-key { display: flex; justify-content: space-between; gap: 12px; }
+    .project-cost-dashboard .project-cost-key span:last-child { margin-left: auto; text-align: right; }
+    .project-cost-key.development::before { background: #77B9D2; }
+    .project-cost-context { align-self: stretch; border-left: 1px solid #58332C; display: grid; gap: 14px; padding: 12px 0 12px 20px; }
+    .project-cost-context span { color: #B9988A; display: block; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; }
+    .project-cost-context strong { color: #F4EFEA; display: block; font-size: 14px; margin-top: 4px; }
+    .project-cost-context p { color: #9E8E85; font-size: 10px; line-height: 1.45; margin: 0; }
+    body.omerta-light-mode .project-cost-pie-hole,
+    .directory-widget[data-theme="light"] .project-cost-pie-hole { background: #F7FFF7; }
+    body.omerta-light-mode .project-cost-pie-hole strong,
+    .directory-widget[data-theme="light"] .project-cost-pie-hole strong { color: #173A1B; }
+    body.omerta-light-mode .project-cost-context,
+    .directory-widget[data-theme="light"] .project-cost-context { border-color: #A5D6A7; }
+    body.omerta-light-mode .project-cost-context strong,
+    .directory-widget[data-theme="light"] .project-cost-context strong { color: #173A1B; }
+    @media (max-width: 850px) { .project-cost-visual { grid-template-columns: minmax(125px, 185px) minmax(0, 1fr); } .project-cost-context { border-left: 0; border-top: 1px solid #58332C; gap: 8px; grid-column: 1 / -1; padding: 12px 0 0; } }
+    @media (max-width: 520px) { .project-cost-visual { gap: 12px; grid-template-columns: 125px minmax(0, 1fr); } .project-cost-dashboard .project-cost-legend { font-size: 9px; } .project-cost-context strong { font-size: 11px; } }
+
     #donationsView > .section {
       display: flex;
       flex-direction: column;
@@ -19756,6 +19789,8 @@
     }
   </style>
   <link rel="stylesheet" href="/community-pages.css">
+  <link rel="stylesheet" href="/billing/style.css">
+  <script src="/billing/app.js" defer></script>
 </head>
 
 <body>
@@ -22254,33 +22289,31 @@
             </div>
             <div class="settings-section-title donation-cost-title" style="padding:10px 10px 0;">Project costs</div>
             <div class="domain-cost-panel donation-cost-panel" aria-label="Monthly and annual project cost breakdown">
-              <div class="project-cost-summary">
-                <div class="project-cost-head"><strong>$541.03 USD + $425.00 CAD / year</strong><span>Monthly equivalent: $45.09 USD + $35.42 CAD · currencies kept separate</span></div>
-                <div class="project-cost-bar" role="img" aria-label="Domains are 25.50 percent and services are 74.50 percent of the estimated annual cost">
-                  <span class="project-cost-bar-domains"></span><span class="project-cost-bar-services"></span>
-                </div>
-                <div class="project-cost-legend">
-                  <span class="project-cost-key domains">Domains 25.50% · $137.95</span>
-                  <span class="project-cost-key services">Services 74.50% · $403.08</span>
+              <div class="project-cost-summary project-cost-dashboard">
+                <div class="project-cost-toolbar"><span>Recorded annual upkeep</span><label for="projectCostCurrency">View in <select id="projectCostCurrency" aria-label="Display project costs in currency" disabled><option value="CAD">CAD</option><option value="USD">USD</option></select></label></div>
+                <div class="project-cost-visual">
+                  <div id="projectCostPie" class="project-cost-pie" role="img" aria-label="Cost breakdown loads when the exchange rate is available"><div class="project-cost-pie-hole"><strong id="projectCostTotal">$541.03 USD<br>+ $425.00 CAD</strong><span>per year</span></div></div>
+                  <div class="project-cost-detail"><span id="projectCostMonthly">$45.09 USD + $35.42 CAD per month</span><div id="projectCostLegend" class="project-cost-legend" aria-label="Cost categories"></div><small id="projectCostRate">Loading Bank of Canada exchange rate…</small></div>
+                  <div class="project-cost-context"><div><span>Recorded in USD</span><strong>$541.03 / year</strong></div><div><span>Recorded in CAD</span><strong>$425.00 / year</strong></div><p>Converted totals are a viewing aid. The underlying expenses remain in their original currencies.</p></div>
                 </div>
               </div>
-              <div class="domain-cost-group"><strong>Domains</strong><span>25.50% · $137.95 / year</span></div>
-              <div class="domain-cost-row"><code>resupply.locker</code><span>$49.99 / year</span></div>
+              <div class="domain-cost-group"><strong>Domains</strong><span data-cost-group="domains">$137.95 USD / year</span></div>
+              <div class="domain-cost-row"><code>resupply.locker</code><span data-cost-usd="49.99" data-cost-period="year">$49.99 / year</span></div>
               <div class="domain-cost-row is-free"><code>illicit.page</code><span>$0.00 · included with mmm.page Pro</span></div>
-              <div class="domain-cost-row"><code>vandambash.com</code><span>$18.99 / year</span></div>
-              <div class="domain-cost-row"><code>vandamebash.com</code><span>$18.99 / year</span></div>
-              <div class="domain-cost-row"><code>faked.cc</code><span>$29.99 / year</span></div>
-              <div class="domain-cost-row"><code>crab.quest</code><span>$19.99 / year</span></div>
-              <div class="domain-cost-group"><strong>Services</strong><span>74.50% · $403.08 / year</span></div>
-              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">Mmm Pro</a><span>$25.00 / month · $300.00 / year</span></div>
-              <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span>$5.00 / month · $60.00 / year</span></div>
-              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span>$3.59 / month · $43.08 / year</span></div>
+              <div class="domain-cost-row"><code>vandambash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>vandamebash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
+              <div class="domain-cost-row"><code>faked.cc</code><span data-cost-usd="29.99" data-cost-period="year">$29.99 / year</span></div>
+              <div class="domain-cost-row"><code>crab.quest</code><span data-cost-usd="19.99" data-cost-period="year">$19.99 / year</span></div>
+              <div class="domain-cost-group"><strong>Services</strong><span data-cost-group="services">$403.08 USD / year</span></div>
+              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">Mmm Pro</a><span data-cost-usd="300.00" data-cost-period="monthly">$25.00 / month · $300.00 / year</span></div>
+              <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span data-cost-usd="60.00" data-cost-period="monthly">$5.00 / month · $60.00 / year</span></div>
+              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span data-cost-usd="43.08" data-cost-period="monthly">$3.59 / month · $43.08 / year</span></div>
               <div class="domain-cost-row is-free"><span>Supabase Free + GitHub Free</span><span>$0.00 / year</span></div>
-              <div class="domain-cost-group"><strong>Development &amp; Music Subscriptions</strong><span>Owner-reported expenses</span></div>
-              <div class="domain-cost-row"><a href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener">SoundCloud Artist Pro</a><span>$125.00 CAD / year · paid for one year</span></div>
-              <div class="domain-cost-row"><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT / Codex</a><span>$25.00 CAD / month · $300.00 CAD / year</span></div>
-              <div class="domain-cost-row domain-cost-total"><strong>Recorded Annual Upkeep</strong><span>$541.03 USD + $425.00 CAD / year</span></div>
-              <p class="item-meta">The chart covers the existing USD baseline only. Subscription amounts are owner-reported, not vendor quotes. Taxes, exchange rates, usage charges and future upgrades are not included.</p>
+              <div class="domain-cost-group"><strong>Development &amp; Music</strong><span data-cost-group="development">$425.00 CAD / year</span></div>
+              <div class="domain-cost-row"><a href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener">SoundCloud Artist Pro</a><span data-cost-cad="125.00" data-cost-period="year">$125.00 CAD / year · paid for one year</span></div>
+              <div class="domain-cost-row"><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT / Codex</a><span data-cost-cad="300.00" data-cost-period="monthly">$25.00 CAD / month · $300.00 CAD / year</span></div>
+              <div class="domain-cost-row domain-cost-total"><strong>Recorded annual upkeep</strong><span id="projectCostRowTotal">$541.03 USD + $425.00 CAD / year</span></div>
+              <p class="item-meta">These are owner-reported expense snapshots, not live vendor quotes. Converted totals use the latest available Bank of Canada daily USD/CAD rate for display only; taxes, usage charges and future upgrades are excluded. If the rate cannot load, native-currency amounts remain separate.</p>
               <details class="planned-api-costs">
                 <summary>Future API Costs &amp; Upgrade Watchlist</summary>
                 <p class="item-meta">Planning only—not purchased commitments or included in upkeep. A listed integration or configured variable does not prove billing, access approval, or a completed integration. Check vendor terms before enabling usage.</p>
@@ -22343,6 +22376,52 @@
               <code class="crypto-wallet-value" data-crypto-address="sol">Loading…</code>
               <button type="button" class="copy-wallet-btn" data-crypto-copy="sol">Copy</button>
             </div>
+          </div>
+        </div>
+
+        <div id="billingView" style="display: none;">
+          <div class="billing-shell">
+            <div class="billing-hero">
+              <div class="billing-hero-copy">
+                <span class="billing-eyebrow">OMERTA CHAT <span aria-hidden="true">/</span> FAKED CC</span>
+                <h2>Server billing, without the clutter.</h2>
+                <p>Register a Resupply Locker server, check its access, and keep your payment history in one place. Arcade coins and items stay separate.</p>
+                <div class="billing-hero-chips"><span>ILLICIT ID</span><span>PREPAID ACCESS</span><span>NO AUTO-RENEWAL</span></div>
+              </div>
+              <div class="billing-hero-mark" aria-hidden="true"><span class="zap-logo">⚡</span></div>
+            </div>
+            <div id="billingMessage" class="billing-message" role="status" aria-live="polite"></div>
+            <section id="billingCredentialPanel" class="billing-credential" hidden aria-live="polite">
+              <div><strong>Save your server credential</strong><p>This secret is shown once. Put it in your Resupply connector configuration, never on a public page.</p><code id="billingCredentialValue"></code></div>
+              <div class="billing-credential-actions"><button id="billingCopyCredential" type="button" class="omerta-btn">Copy</button><button id="billingCloseCredential" type="button" class="omerta-btn">I saved it</button></div>
+            </section>
+            <div id="billingAccountContent" class="billing-layout" hidden>
+              <div class="billing-stack">
+                <section class="billing-panel">
+                  <div class="billing-panel-head"><div><span class="billing-eyebrow">01 / CONNECT</span><h3>Your servers</h3></div><span id="billingServerCount" class="billing-count">0</span></div>
+                  <p class="billing-muted">Each server gets a scoped credential that can be rotated. It is not your Illicit ID password or wallet key.</p>
+                  <div id="billingServers" class="billing-cards"></div>
+                  <form id="billingServerForm" class="billing-register"><label for="billingServerName">Register a server</label><div class="billing-field-action"><input id="billingServerName" maxlength="120" required placeholder="My community server" autocomplete="off"><button type="submit" class="omerta-btn">Register</button></div></form>
+                </section>
+                <section class="billing-panel">
+                  <div class="billing-panel-head"><div><span class="billing-eyebrow">02 / HISTORY</span><h3>Orders &amp; access</h3></div></div>
+                  <div id="billingOrders" class="billing-cards"></div>
+                </section>
+              </div>
+              <aside class="billing-panel billing-plan">
+                <span class="billing-eyebrow">03 / PLAN</span>
+                <h3>Resupply Operator Pro</h3>
+                <p class="billing-muted">A 30-day prepaid server license. Access starts only after a matching on-chain transfer has been independently confirmed.</p>
+                <div id="billingAvailability" class="billing-availability">Checking availability…</div>
+                <form id="billingCheckoutForm" hidden><label for="billingCheckoutServer">Server</label><select id="billingCheckoutServer" required></select><label for="billingCheckoutChain">Payment network</label><select id="billingCheckoutChain" required></select><strong id="billingPlanPrice" class="billing-price"></strong><button type="submit" class="omerta-btn billing-primary">Create payment quote</button></form>
+                <div id="billingReceipt" class="billing-receipt" hidden><strong>Exact payment quote</strong><p>Send only the exact amount to this address on the selected network before expiry.</p><dl><dt>Network</dt><dd id="billingReceiptChain"></dd><dt>Amount</dt><dd id="billingReceiptAmount"></dd><dt>Address</dt><dd id="billingReceiptAddress"></dd><dt>Expires</dt><dd id="billingReceiptExpiry"></dd></dl><p>Then enter the transaction ID under Orders &amp; access. Connecting a wallet alone does not pay an invoice.</p></div>
+              </aside>
+            </div>
+            <section id="billingSignedOut" class="billing-panel billing-signed-out" hidden>
+              <div class="billing-signed-out-copy"><span class="billing-eyebrow">ILLICIT ID REQUIRED</span><h3>Sign in to view your servers</h3><p>Your billing history belongs to your account and is never shown on a public profile.</p><button id="billingSignInBtn" type="button" class="omerta-btn billing-primary">Open sign-in</button></div>
+              <div class="billing-steps" aria-label="How operator access works"><div><b>01</b><span>Register a server</span></div><div><b>02</b><span>Keep its scoped credential</span></div><div><b>03</b><span>Access follows verified entitlement</span></div></div>
+            </section>
+            <p class="billing-footnote">Faked CC presents the payment experience. Illicit API keeps the order and access records. <button id="billingAboutBtn" type="button">About Resupply Locker ↗</button></p>
           </div>
         </div>
 
@@ -22733,6 +22812,7 @@
                 <p>Resupply Locker is the suite of tools focused on third-party game integration, hosting example servers, and proving what Illicit API can do outside the browser.</p>
                 <p>The suite acts as a network of game servers sharing economy and statistics data. That data is relayed back into the Omerta Chat front-end so coins, ranks, inventory state, and other player signals can mirror in-game under each game's own rules.</p>
                 <p>Resupply Locker does not require a large front-end display. Its value is engagement: it lets community servers, mods, and hosted examples tap into the same account and economy layer that powers Omerta Chat.</p>
+                <p><a href="/?billing" class="section-item" id="openBillingFromAbout">Open Resupply operator billing ↗</a></p>
               </article>
 
               <article class="legal-topic" data-legal-panel="omerta">
@@ -23915,7 +23995,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'billing', 'info']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -32256,6 +32336,7 @@
         updateAdultControls();
         refreshAuthLockedTabs();
         refreshCommunityChatControls();
+        if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ apiBase: API_BASE });
         return;
       }
 
@@ -32363,6 +32444,7 @@
         }));
       }
       renderChasterIntegration();
+      if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
     }
 
     async function logoutUser() {
@@ -32390,6 +32472,7 @@
       refreshAuthLockedTabs();
       refreshCommunityChatControls();
       renderChasterIntegration();
+      if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ apiBase: API_BASE });
     }
 
     function updateStatusBarLegacy() {
@@ -35597,6 +35680,81 @@
         startMusicHeartbeat();
       } catch (err) {
         showToast(err.message || 'That station could not start.', 'warning');
+      }
+    }
+
+    async function initializeDonationCosts() {
+      const selector = document.getElementById('projectCostCurrency');
+      const pie = document.getElementById('projectCostPie');
+      const legend = document.getElementById('projectCostLegend');
+      if (!selector || !pie || !legend) return;
+      const source = 'https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1';
+      const annual = { domains: 137.95, services: 403.08, development: 425 };
+      const labels = { domains: 'Domains', services: 'Services', development: 'Development & music' };
+      const colors = { domains: '#E65C3A', services: '#F2C94C', development: '#77B9D2' };
+      const format = (value, currency) => `${new Intl.NumberFormat('en-CA', { style: 'currency', currency }).format(value)} ${currency}`;
+      const rateNote = document.getElementById('projectCostRate');
+      const render = rate => {
+        const currency = selector.value;
+        const values = {
+          domains: currency === 'CAD' ? annual.domains * rate : annual.domains,
+          services: currency === 'CAD' ? annual.services * rate : annual.services,
+          development: currency === 'CAD' ? annual.development : annual.development / rate
+        };
+        const total = values.domains + values.services + values.development;
+        const domainEnd = values.domains / total * 100;
+        const serviceEnd = (values.domains + values.services) / total * 100;
+        pie.style.background = `conic-gradient(${colors.domains} 0 ${domainEnd}%, ${colors.services} ${domainEnd}% ${serviceEnd}%, ${colors.development} ${serviceEnd}% 100%)`;
+        pie.setAttribute('aria-label', `Annual costs: ${labels.domains} ${domainEnd.toFixed(1)} percent, ${labels.services} ${(serviceEnd - domainEnd).toFixed(1)} percent, ${labels.development} ${(100 - serviceEnd).toFixed(1)} percent`);
+        document.getElementById('projectCostTotal').textContent = format(total, currency);
+        document.getElementById('projectCostMonthly').textContent = `${format(total / 12, currency)} per month`;
+        document.getElementById('projectCostRowTotal').textContent = `${format(total, currency)} / year`;
+        legend.replaceChildren();
+        Object.entries(values).forEach(([key, amount]) => {
+          const row = document.createElement('div');
+          row.className = `project-cost-key ${key}`;
+          const title = document.createElement('span');
+          title.textContent = `${labels[key]} · ${(amount / total * 100).toFixed(1)}%`;
+          const price = document.createElement('span');
+          price.textContent = format(amount, currency);
+          row.append(title, price);
+          legend.append(row);
+          document.querySelector(`[data-cost-group="${key}"]`).textContent = `${format(amount, currency)} / year`;
+        });
+        document.querySelectorAll('#donationsView [data-cost-usd], #donationsView [data-cost-cad]').forEach(item => {
+          const usd = item.dataset.costUsd;
+          const native = Number(usd ?? item.dataset.costCad);
+          const converted = usd ? (currency === 'CAD' ? native * rate : native) : (currency === 'CAD' ? native : native / rate);
+          const yearly = `${format(converted, currency)} / year`;
+          item.textContent = item.dataset.costPeriod === 'monthly'
+            ? `${format(converted / 12, currency)} / month · ${yearly}`
+            : yearly;
+        });
+      };
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        let response;
+        try { response = await fetch(source, { signal: controller.signal, cache: 'no-store' }); }
+        finally { clearTimeout(timer); }
+        if (!response.ok) throw new Error('Rate unavailable');
+        const data = await response.json();
+        const latest = data.observations?.at(-1);
+        const rate = Number(latest?.FXUSDCAD?.v);
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('Rate unavailable');
+        selector.disabled = false;
+        selector.addEventListener('change', () => render(rate));
+        render(rate);
+        rateNote.replaceChildren(document.createTextNode(`USD/CAD ${rate.toFixed(4)} · ${latest.d} · `));
+        const link = document.createElement('a');
+        link.href = 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Bank of Canada';
+        rateNote.append(link);
+      } catch {
+        rateNote.textContent = 'Exchange rate unavailable. Showing the recorded USD and CAD costs separately; combined totals are paused.';
+        legend.textContent = 'Domains $137.95 USD · Services $403.08 USD · Development & music $425.00 CAD';
       }
     }
 
@@ -43475,6 +43633,7 @@
       auction: 'market',
       furry: 'art',
       donations: 'donate',
+      billing: 'billing',
       downloads: 'downloads',
       info: 'legal'
     };
@@ -43646,6 +43805,7 @@
 
     function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return;
+      if (tabName !== 'billing') window.OmertaBilling?.close();
       stopLibraryMedia();
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
       setB1CollectorsMode(hiddenB1Leaderboard);
@@ -43682,6 +43842,7 @@
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
       document.getElementById('donationsView').style.display = 'none';
+      document.getElementById('billingView').style.display = 'none';
       document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
@@ -43710,6 +43871,7 @@
         wiki: '📚',
         auction: '🏷️',
         donations: '$',
+        billing: '⚡',
         downloads: '⇩',
         info: '📋',
         profile: '👤'
@@ -43725,6 +43887,7 @@
         wiki: 'Item Wiki',
         auction: 'Market',
         donations: 'Donations',
+        billing: 'Operator Billing',
         downloads: 'Integration Downloads',
         info: 'Legal',
         profile: 'Profile'
@@ -43770,6 +43933,7 @@
         renderTipLeaderboard();
         loadCryptoDonationConfig();
       }
+      if (tabName === 'billing') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
       if (tabName === 'downloads') loadIntegrationDownloads();
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
       resetWidgetScroll();
@@ -43787,6 +43951,9 @@
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDownloads', 'click', () => switchTab('downloads'));
     safeOn('tabDonations', 'click', () => switchTab('donations'));
+    safeOn('billingSignInBtn', 'click', openAccountSettings);
+    safeOn('openBillingFromAbout', 'click', event => { event.preventDefault(); switchTab('billing'); });
+    safeOn('billingAboutBtn', 'click', () => { switchTab('info'); document.querySelector('[data-legal-topic="resupply"]')?.click(); });
     safeOn('refreshB1Collectors', 'click', refreshB1CollectorCounts);
     safeOn('b1CollectorSearch', 'input', renderB1Collectors);
     safeOn('b1CollectorScope', 'change', renderB1Collectors);
@@ -45805,6 +45972,7 @@
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
       document.getElementById('donationsView').style.display = 'none';
+      document.getElementById('billingView').style.display = 'none';
       document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
@@ -46243,6 +46411,7 @@
       furry: 'furry',
       donate: 'donations',
       donations: 'donations',
+      billing: 'billing',
       downloads: 'downloads',
       install: 'downloads',
       integrations: 'downloads',
@@ -47194,6 +47363,7 @@
       { id: 'wiki', label: 'Item Wiki', icon: '📚', description: 'Research items, rarity, and market context', keywords: 'wiki catalog knowledge items rarity prices' },
       { id: 'auction', label: 'Player Market', icon: '🏷', description: 'Auctions, listings, and buy orders', keywords: 'market auction listings trading buy orders' },
       { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },
+      { id: 'billing', label: 'Operator Billing', icon: '⚡', description: 'Resupply Locker servers, access, and orders', keywords: 'faked cc resupply operator billing server payments' },
       { id: 'downloads', label: 'Integration Downloads', icon: '⇩', description: 'Download companion integrations', keywords: 'downloads integrations tools desktop' },
       { id: 'info', label: 'Legal + Info', icon: '📋', description: 'About, integrations, and policies', keywords: 'legal privacy terms information policies services dependencies directory' }
     ]);
@@ -47647,6 +47817,7 @@
       safeStartupStep('audio init', initAudio);
       safeStartupStep('mobile experience', setupMobileExperience);
       safeStartupStep('music init', initializeMusicPlayer);
+      safeStartupStep('donation costs init', initializeDonationCosts);
       setTimeout(() => {
         loadOwnMusicPresence();
         refreshSpotifyPresence({ quiet: true });
@@ -47659,7 +47830,7 @@
       const requestedB1Collectors = requestedB1CollectorRoute();
       if (requestedLeaderboardSort) leaderboardSortMode = requestedLeaderboardSort;
       const requestedTab = requestedProfile || requestedGame || requestedLeaderboardSort || requestedWidgetTab();
-      const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'downloads', 'info'];
+      const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'billing', 'downloads', 'info'];
       safeStartupStep('initial tab', () => {
         if (requestedB1Collectors) return openB1CollectorsLeaderboard({ updateRoute: false });
         return switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false });

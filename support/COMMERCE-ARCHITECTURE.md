@@ -1,18 +1,18 @@
 # Illicit Corporation commerce architecture
 
-Status: Phase 1 audit and Phase 2/3 gated implementation (September 2026). This is an engineering boundary document, not a tax, payments, custody, or regulatory opinion.
+Status: Phase 1 audit, Phase 2/3 gated implementation, and an initial Phase 4 operator billing screen (September 2026). This is an engineering boundary document, not a tax, payments, custody, or regulatory opinion.
 
 ## Current map
 
-| Layer | Existing implementation | Commerce gap |
+| Layer | Existing implementation | Remaining gap |
 | --- | --- | --- |
 | Illicit ID | `server.js` owns local/OAuth identities, account linking/unlinking, sessions, TOTP, profile privacy, age assurance, and now one-use SIWE wallet proof with owner-only chain/last-verification metadata. New wallet identities are private on profiles unless their owner opts in. | Scoped claims still need a dedicated contract; financial history must stay out of identity and anti-cheat claims. |
 | Arcade economy | `players.balance`, `transactions`, `user_inventory`, shop rotation, market/trade, games, rewards, and bonds use server-side PostgreSQL transactions. | These are game-currency records, not fiat accounting, purchased credits, or a general entitlement service. Never equate a coin balance with a financial balance. |
-| Payments/donations | External tip links; chain-matched Crypto Ball donation quotes and independently verified BTC/ETH/SOL receipts. Stripe, PayPal, and Coinbase entries are OAuth *identity connections*, not payment processors. | No reusable order/checkout/settlement/refund/ledger abstraction. A donation receipt cannot be treated as a checkout payment for another product. |
-| Resupply Locker | Downloadable connectors, a global private API secret, user-scoped WEBFISHING integration tokens, server-authoritative game sessions and item events. | No operator billing account, per-server credential, plan entitlement, metering, or commercial capability check. A global API secret is not a customer license. |
+| Payments/donations | External tip links; chain-matched Crypto Ball donation quotes and independently verified BTC/ETH/SOL receipts; a gated order/checkout/settlement/ledger kernel. Stripe, PayPal, and Coinbase entries are OAuth *identity connections*, not payment processors. | No operational refund/reversal workflow, provider webhook inbox, or finance-grade reconciliation. A donation receipt cannot be treated as a checkout payment for another product. |
+| Resupply Locker | Downloadable connectors, user-scoped WEBFISHING integration tokens, server-authoritative game events, plus owner-scoped server credentials, plan entitlements, and a capability check. | Usage metering and production connector rollout remain incomplete. The older global API secret is not a customer license. |
 | LockLink/marketplace | Existing Arcade item market and trade code. | No publisher product, version/license entitlement, fee allocation, refund or payout liability. Do not reuse the Arcade item market as financial accounting. |
-| Frontends | Omerta and isolated Atlantis render account/game features. | Faked CC is not yet a dedicated UX; frontends must use common Illicit API commerce contracts rather than processor-specific code. Atlantis must not import Omerta's adult/game-money features. |
-| Events/admin | Domain-specific inventory and game events, moderation audits, and staff APIs. | No durable commerce outbox, billing reconciliation, or audited finance adjustment surface. |
+| Frontends | Omerta and isolated Atlantis render account/game features. Omerta now has a gated `/?billing` Faked CC/Resupply operator view using shared Illicit API contracts and the regular iframe route relay. | The view is not a general wallet/payment console. Atlantis must not import Omerta's adult/game-money features. |
+| Events/admin | Domain-specific events and staff APIs, plus a durable commerce outbox, admin order view, anomaly overview, and audited entitlement revocation. | Outbox delivery, payment reconciliation workflow, refunds, and finance adjustments remain incomplete. |
 
 The root server remains the shared modular Node/Railway backend. `support/atlantis` is isolated, with its own database and no commerce migration in this pass. The duplicate root schema bootstrap blocks in `server.js` and the broad global `/api/private/*` credential are migration risks: commerce should not copy either pattern.
 
@@ -35,7 +35,7 @@ Illicit AC: anti-cheat signals only; no wallet balance or purchase-score feed
 
 Faked CC presents commerce but does not own canonical order state. Resupply and games consume only scoped entitlements or fulfillment events. Illicit ID may attest `wallet_verified` but never expose transaction history as a general profile/anti-cheat claim.
 
-The current implementation stays in the existing modular server: `support/commerce.js` holds credential and settlement rules, `support/commerce/crypto-transfer-provider.js` implements the first payment-provider contract, `support/crypto-donations.js` verifies chain data, and `server.js` owns authenticated HTTP orchestration and short PostgreSQL transactions. The SQL migration owns durable state. Later Faked CC UI should call these APIs rather than adding processor-specific writes to a frontend. A separate service is not justified yet.
+The current implementation stays in the existing modular server: `support/commerce.js` holds credential and settlement rules, `support/commerce/crypto-transfer-provider.js` implements the first payment-provider contract, `support/crypto-donations.js` verifies chain data, and `server.js` owns authenticated HTTP orchestration and short PostgreSQL transactions. The SQL migration owns durable state. The first Faked CC screen in `support/faked-cc/` calls these APIs without processor-specific writes in the frontend. A separate service is not justified yet.
 
 ## Minimal kernel entities
 
@@ -52,12 +52,12 @@ Later phases add refunds, subscriptions with renewal state, provider webhooks/in
 
 ## Lifecycle and API contract
 
-1. `GET /api/commerce/products?context=resupply` returns only active offers and public metadata.
-2. `POST /api/commerce/checkouts` accepts `{offerId, scopeId, idempotencyKey, paymentRail}` from an authenticated Illicit ID. The server snapshots price and creates a pending order/payment intent. An account cannot choose its own price, entitlement, or owner.
+1. `GET /api/commerce/products` returns the available Resupply offer and supported payment chains only when all checkout gates are open.
+2. `POST /api/me/commerce/checkouts` accepts `{offerId, serverId, idempotencyKey, chain}` from an authenticated Illicit ID. The server snapshots price and creates a pending order/payment intent. An account cannot choose its own price, entitlement, or owner.
 3. Faked CC presents the server quote. A browser return URL is informational only. A signed processor webhook or independently verified blockchain transaction settles the payment. The provider adapter validates amount, currency, recipient, chain, confirmations, quote window, and globally unique external reference.
 4. Settlement atomically records the payment, balanced ledger lines, an entitlement, and a sanitized outbox event. Retries return the original result; a different order cannot reuse the transaction.
-5. `GET /api/me/commerce/orders` and `GET /api/me/entitlements` expose only the caller's data. `GET /api/integrations/resupply/capabilities` returns only scoped capability booleans to an authenticated server credential.
-6. Refund/chargeback creates a reversing ledger group and revokes or adjusts the entitlement according to a documented policy; it never deletes the original payment or grant.
+5. `GET /api/me/commerce/orders` and `GET /api/me/commerce/entitlements` expose only the caller's data. `GET /api/integrations/resupply/capabilities` returns only scoped capability booleans to an authenticated server credential.
+6. Future refund/chargeback handling must create a reversing ledger group and adjust the entitlement under a documented policy; it must not delete the original payment or grant. This workflow is **not implemented yet**.
 
 Candidate outbox events: `commerce.checkout.created.v1`, `commerce.order.settled.v1`, `entitlement.granted.v1`, `entitlement.revoked.v1`. They carry IDs and feature keys, not wallet balances, billing addresses, private keys, or full payment-provider payloads.
 
@@ -76,7 +76,7 @@ Implemented API surface:
 - `GET /api/admin/commerce/overview`, `/api/admin/commerce/orders`, and `/api/admin/commerce/reconciliation` — administrator-only counts, queued outbox events, recent orders and structural settlement anomalies.
 - `POST /api/admin/commerce/entitlements/:id/revoke` — audited administrator-only access revocation with a required reason. It does **not** send or record a refund; the original order, payment and ledger remain intact.
 
-The one-use transfer registry spans donation rewards and paid checkout. Each order grants one 30-day entitlement. A second successful purchase extends from the current expiration rather than overlapping it. An administrator can revoke access with an immutable audit record; this is distinct from returning funds. The outbox is durable but **not yet delivered to a downstream event bus**; the live Resupply capability check reads canonical entitlements. Refunds/chargebacks, processor webhook inbox, reconciliation workflow and Faked CC UI are future phases, not implied to exist by these tables.
+The one-use transfer registry spans donation rewards and paid checkout. Each order grants one 30-day entitlement. A second successful purchase extends from the current expiration rather than overlapping it. An administrator can revoke access with an immutable audit record; this is distinct from returning funds. The outbox is durable but **not yet delivered to a downstream event bus**; the live Resupply capability check reads canonical entitlements. Refunds/chargebacks, processor webhook inbox, and reconciliation workflow remain future work. The `/?billing` Faked CC view can register/rotate server credentials and display access/orders now, but it hides checkout while the backend gates are closed; it does not prove the live payment path. `/billing` only redirects to the query route for old links.
 
 Native-chain quotes use integer atomic-unit rounding and a small unique amount marker; the amount sent can be marginally above the $5 offer price. The quote must display the exact native amount before a customer transfers funds. The ledger records the contracted $5 order value, not yet a separately reconciled FX/rounding gain. This is another reason the live checkout gate remains closed until finance and refund handling are reviewed. Bitcoin confirmation delays beyond the quote/grace window can leave a transfer unclaimable; a production invoice-address or payment-processor adapter is preferable before accepting general traffic.
 
@@ -100,7 +100,7 @@ For a later true recurring subscription, add an explicit renewal schedule, provi
 1. SIWE, donation receipts, and private database permissions are implemented. The operator-supplied Reown Project ID is configured on Omerta Railway with deployment skipped. Before releasing wallet sign-in, deploy the reviewed code, allowlist the iframe's actual `https://illicit.up.railway.app` origin in Reown (the `https://omerta.chat` Neocities wrapper alone is insufficient), and run a real wallet sign-in/link/unlink smoke test. Reown reports allowlist changes can take up to 15 minutes.
 2. Add the commerce kernel and private migration without changing Arcade balance paths. Backfill nothing from gameplay `transactions`.
 3. Configure an operator-approved offer price and scoped server registration, then exercise full quote → verified payment → entitlement → connector check on a staging account before accepting live charges.
-4. Add Faked CC UX and provider-specific webhook inboxes behind feature gates. Reconcile against provider records; test duplicate, under/overpaid, late, refunded, and disputed cases.
+4. Expand the initial Faked CC operator UX and add provider-specific webhook inboxes behind feature gates. Reconcile against provider records; test duplicate, under/overpaid, late, refunded, and disputed cases.
 5. Only then expand to marketplace/game/creator billing and accounting exports.
 
 Rollback can disable new checkout creation while retaining immutable receipts, orders, ledger, and entitlements for reconciliation. Never roll back by deleting financial history.

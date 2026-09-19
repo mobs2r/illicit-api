@@ -432,6 +432,19 @@ async function run() {
   assert(healthBody.database_checks?.webfishing_item_catalog?.state === 'pending', 'Readiness payload omitted the pending WEBFISHING catalog check');
   assert(!Object.hasOwn(healthBody.database_checks, 'webfishing_item_withdrawal'), 'Readiness still advertises the retired destructive withdrawal');
 
+  const billingRedirect = await fetch(`${baseUrl}/billing`, { redirect: 'manual' });
+  assert(billingRedirect.status === 308 && billingRedirect.headers.get('location') === '/?billing', 'Legacy operator billing path did not redirect into Omerta');
+  const billingPage = await fetch(`${baseUrl}/?billing`);
+  const billingMarkup = await billingPage.text();
+  assert(billingPage.status === 200 && billingMarkup.includes('id="billingView"') && billingMarkup.includes('class="billing-hero-mark"') && billingMarkup.includes('/billing/app.js'),
+    'Embedded Omerta billing view is unavailable');
+  for (const asset of ['app.js', 'style.css']) {
+    const response = await fetch(`${baseUrl}/billing/${asset}`);
+    assert(response.status === 200, `Operator billing ${asset} is unavailable`);
+  }
+  const hiddenBillingAsset = await fetch(`${baseUrl}/billing/secret.txt`);
+  assert(hiddenBillingAsset.status === 404, 'Operator billing asset route exposed an unlisted file');
+
   const manifestResponse = await fetch(`${baseUrl}/api/integrations/webfishing/manifest`);
   assert(manifestResponse.status === 200, 'Public WEBFISHING bootstrap manifest is unavailable');
   const manifest = await manifestResponse.json();

@@ -1,0 +1,185 @@
+#billingView {
+  --billing-bg: #151211;
+  --billing-surface: #211a17;
+  --billing-surface-raised: #2b201c;
+  --billing-line: #744035;
+  --billing-text: #f4efea;
+  --billing-muted: #c5aea6;
+  --billing-accent: #e5836d;
+  --billing-grid: rgba(201, 64, 46, .09);
+  color: var(--billing-text);
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#billingView *, #billingView *::before, #billingView *::after { box-sizing: border-box; }
+#billingView [hidden] { display: none !important; }
+
+body.omerta-light-mode #billingView,
+.directory-widget[data-theme="light"] #billingView {
+  --billing-bg: #fbfff7;
+  --billing-surface: #f3faef;
+  --billing-surface-raised: #e8f4e5;
+  --billing-line: #91be94;
+  --billing-text: #173a1b;
+  --billing-muted: #4c6651;
+  --billing-accent: #267d3c;
+  --billing-grid: rgba(47, 143, 70, .10);
+}
+
+#billingView .billing-shell {
+  background:
+    radial-gradient(circle at 86% 0%, color-mix(in srgb, var(--billing-accent) 12%, transparent), transparent 33%),
+    linear-gradient(var(--billing-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--billing-grid) 1px, transparent 1px),
+    var(--billing-bg);
+  background-size: auto, 34px 34px, 34px 34px, auto;
+  display: grid;
+  gap: 14px;
+  min-height: 100%;
+  padding: clamp(14px, 2vw, 24px);
+}
+
+#billingView .billing-hero {
+  align-items: center;
+  background: linear-gradient(105deg, var(--billing-surface), color-mix(in srgb, var(--billing-surface) 82%, var(--billing-accent)));
+  border: 1px solid var(--billing-line);
+  border-radius: 18px;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 146px;
+  min-height: 185px;
+  overflow: hidden;
+  padding: 20px clamp(20px, 3vw, 32px);
+  position: relative;
+}
+
+#billingView .billing-hero::before {
+  background: linear-gradient(90deg, var(--billing-accent), transparent 62%);
+  content: '';
+  height: 2px;
+  left: 0;
+  opacity: .8;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+#billingView .billing-eyebrow {
+  color: var(--billing-accent);
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+#billingView .billing-eyebrow span { color: var(--billing-muted); padding: 0 5px; }
+#billingView .billing-hero h2 { color: var(--billing-text); font-size: clamp(21px, 2.9vw, 34px); letter-spacing: -.035em; line-height: 1.1; margin: 8px 0 10px; }
+#billingView .billing-hero p { color: var(--billing-muted); font-size: 12px; line-height: 1.55; margin: 0; max-width: 62ch; }
+#billingView .billing-hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+#billingView .billing-hero-chips span { border: 1px solid var(--billing-line); border-radius: 99px; color: var(--billing-muted); font-size: 9px; font-weight: 750; letter-spacing: .07em; padding: 5px 9px; }
+
+#billingView .billing-hero-mark {
+  align-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--billing-line);
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  justify-self: center;
+  position: relative;
+  width: min(100%, 134px);
+}
+
+#billingView .billing-hero-mark::before {
+  border: 1px dashed var(--billing-line);
+  border-radius: 50%;
+  content: '';
+  inset: 14px;
+  opacity: .7;
+  position: absolute;
+}
+
+#billingView .billing-hero-mark .zap-logo { font-size: 61px; line-height: 1; position: relative; }
+#billingView .billing-message { border-radius: 8px; color: var(--billing-muted); font-size: 12px; line-height: 1.45; }
+#billingView .billing-message:empty { display: none; }
+#billingView .billing-message.error { background: #5d2523; border: 1px solid #ad6254; color: #fff1e9; padding: 10px 12px; }
+#billingView .billing-message.success { background: #193821; border: 1px solid #4b9661; color: #d8f8dd; padding: 10px 12px; }
+
+#billingView .billing-layout { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .9fr); }
+#billingView .billing-stack { display: grid; gap: 14px; min-width: 0; }
+#billingView .billing-panel, #billingView .billing-credential {
+  background: var(--billing-surface);
+  border: 1px solid var(--billing-line);
+  border-radius: 14px;
+  box-shadow: 0 12px 26px #0002;
+  min-width: 0;
+  padding: 18px;
+}
+
+#billingView .billing-panel-head { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+#billingView h3 { color: var(--billing-text); font-size: 18px; line-height: 1.2; margin: 4px 0 10px; }
+#billingView .billing-count { border: 1px solid var(--billing-line); border-radius: 8px; color: var(--billing-accent); font-size: 12px; padding: 5px 9px; }
+#billingView .billing-muted { color: var(--billing-muted); font-size: 11px; line-height: 1.5; }
+#billingView .billing-cards { display: grid; gap: 8px; margin-top: 14px; }
+#billingView .billing-card { background: var(--billing-surface-raised); border: 1px solid var(--billing-line); border-radius: 10px; min-width: 0; padding: 12px; }
+#billingView .billing-card-head { align-items: center; display: flex; gap: 10px; justify-content: space-between; }
+#billingView .billing-card-head strong { font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+#billingView .billing-card p { font-size: 10px; line-height: 1.5; margin: 7px 0 0; overflow-wrap: anywhere; }
+#billingView .billing-card .omerta-btn { margin-top: 10px; }
+#billingView .billing-tag { border: 1px solid var(--billing-line); border-radius: 99px; color: var(--billing-accent); flex: none; font-size: 9px; padding: 4px 8px; text-transform: capitalize; }
+#billingView .billing-tag.active { border-color: #56835f; color: #8fdba1; }
+#billingView .billing-register { border-top: 1px solid var(--billing-line); margin-top: 16px; padding-top: 16px; }
+#billingView .billing-field-action { display: flex; gap: 7px; }
+#billingView label { color: var(--billing-text); display: block; font-size: 10px; font-weight: 700; margin: 0 0 7px; }
+#billingView input, #billingView select { background: var(--billing-bg); border: 1px solid var(--billing-line); border-radius: 8px; color: var(--billing-text); font: inherit; font-size: 11px; min-height: 33px; min-width: 0; padding: 7px 9px; }
+#billingView input:focus-visible, #billingView select:focus-visible { outline: 2px solid var(--billing-accent); outline-offset: 1px; }
+#billingView .billing-field-action input { flex: 1; }
+#billingView .billing-plan { position: sticky; top: 12px; }
+#billingView .billing-plan form { border-top: 1px solid var(--billing-line); display: grid; gap: 7px; margin-top: 15px; padding-top: 15px; }
+#billingView .billing-plan form select { width: 100%; }
+#billingView .billing-price { color: var(--billing-text); font-size: 15px; margin: 6px 0; }
+#billingView .billing-primary { background: var(--billing-accent); border-color: var(--billing-accent); color: var(--billing-bg); font-weight: 800; }
+#billingView .billing-primary:hover { filter: brightness(1.12); }
+#billingView .billing-availability { background: var(--billing-surface-raised); border: 1px dashed var(--billing-line); border-radius: 10px; color: var(--billing-muted); font-size: 11px; line-height: 1.5; margin-top: 16px; padding: 12px; }
+#billingView .billing-receipt { background: var(--billing-surface-raised); border: 1px solid var(--billing-accent); border-radius: 10px; margin-top: 12px; padding: 12px; }
+#billingView .billing-receipt strong { color: var(--billing-text); font-size: 12px; }
+#billingView .billing-receipt p { color: var(--billing-muted); font-size: 10px; line-height: 1.5; }
+#billingView .billing-receipt dl { display: grid; font-size: 10px; gap: 7px; grid-template-columns: 55px 1fr; }
+#billingView .billing-receipt dt { color: var(--billing-muted); }
+#billingView .billing-receipt dd { margin: 0; overflow-wrap: anywhere; }
+#billingView .billing-verify { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+#billingView .billing-verify label { flex: 0 0 100%; margin: 0; }
+#billingView .billing-verify input { flex: 1 1 190px; }
+
+#billingView .billing-credential { border-color: var(--billing-accent); display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+#billingView .billing-credential strong { font-size: 13px; }
+#billingView .billing-credential p { color: var(--billing-muted); font-size: 11px; line-height: 1.4; margin: 6px 0; }
+#billingView .billing-credential code { color: var(--billing-text); display: block; font-size: 11px; overflow-wrap: anywhere; user-select: all; }
+#billingView .billing-credential-actions { align-items: center; display: flex; gap: 7px; }
+#billingView .billing-signed-out { align-items: center; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr); }
+#billingView .billing-signed-out p { color: var(--billing-muted); font-size: 12px; line-height: 1.5; }
+#billingView .billing-steps { border-left: 1px solid var(--billing-line); display: grid; gap: 10px; padding-left: 28px; }
+#billingView .billing-steps div { align-items: center; display: flex; gap: 12px; font-size: 11px; }
+#billingView .billing-steps b { color: var(--billing-accent); font-size: 10px; letter-spacing: .08em; }
+#billingView .billing-steps span { color: var(--billing-muted); }
+#billingView .billing-footnote { color: var(--billing-muted); font-size: 10px; line-height: 1.4; margin: 0; }
+#billingView .billing-footnote button { background: none; border: 0; color: var(--billing-accent); cursor: pointer; font: inherit; margin-left: 3px; padding: 0; text-decoration: underline; }
+
+@media (max-width: 760px) {
+  #billingView .billing-layout { grid-template-columns: 1fr; }
+  #billingView .billing-signed-out { grid-template-columns: 1fr; }
+  #billingView .billing-steps { border-left: 0; border-top: 1px solid var(--billing-line); padding: 16px 0 0; }
+  #billingView .billing-plan { position: static; }
+  #billingView .billing-hero { grid-template-columns: minmax(0, 1fr) 82px; min-height: 150px; }
+  #billingView .billing-hero-mark { width: 82px; }
+  #billingView .billing-hero-mark .zap-logo { font-size: 43px; }
+}
+
+@media (max-width: 460px) {
+  #billingView .billing-hero { grid-template-columns: 1fr; }
+  #billingView .billing-hero-mark { display: none; }
+  #billingView .billing-field-action { flex-direction: column; }
+}

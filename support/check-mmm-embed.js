@@ -106,7 +106,8 @@ for (const target of embedTargets) {
     ['https://relay.example/omerta/?arcade=typing', 'arcade', 'typing'],
     ['https://relay.example/omerta/?music', 'music', ''],
     ['https://relay.example/omerta/?shop', 'shop', ''],
-    ['https://relay.example/omerta/?downloads', 'downloads', '']
+    ['https://relay.example/omerta/?downloads', 'downloads', ''],
+    ...(target.eventPrefix === 'atlantis' ? [] : [['https://relay.example/omerta/?billing', 'billing', '']])
   ]) {
     const [outerHref, key, value] = route;
     const forwarded = new URL(runEmbedRoute(target, outerHref).frame.src);
@@ -144,6 +145,8 @@ assert(indexHtml.includes("type: 'omerta-auth-complete'"), 'OAuth popup must not
 assert(indexHtml.includes("type: 'omerta:route'"), 'application must notify the outer shell when its route changes');
 assert(indexHtml.includes("type: 'omerta:title'"), 'application must publish every scrolling title frame to the outer shell');
 assert(indexHtml.includes("art: 'furry'"), 'application must retain the public art route alias');
+assert(indexHtml.includes("billing: 'billing'"), 'application must retain the embedded billing route alias');
+assert(indexHtml.includes('id="billingView"'), 'application must keep billing inside the Omerta document');
 assert(indexHtml.includes("url.searchParams.get('profile') || url.searchParams.get('id') || url.searchParams.get('user')"), 'application must retain public profile query aliases');
 assert(indexHtml.includes("if (/^\\d{1,10}$/.test(value)) return fetchPublicProfileByUid(value)"), 'numeric profile links must resolve through public UIDs');
 assert(serverSource.includes("https://*.mmm.page"), 'CSP must allow published mmm.page frames');

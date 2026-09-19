@@ -26977,6 +26977,19 @@ app.get('/walletconnect-client.js', (req, res) => {
   return res.type('application/javascript').sendFile(bundlePath);
 });
 
+app.get('/billing', (req, res) => {
+  setNoStore(res);
+  return res.redirect(308, '/?billing');
+});
+
+app.get('/billing/:asset', (req, res) => {
+  const assets = { 'app.js': 'application/javascript', 'style.css': 'text/css' };
+  const type = assets[req.params.asset];
+  if (!type) return res.sendStatus(404);
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.type(type).sendFile(path.join(__dirname, 'support', 'faked-cc', req.params.asset));
+});
+
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
