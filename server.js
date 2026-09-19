@@ -384,6 +384,18 @@ const CRYPTO_DONATION_ADDRESSES = Object.freeze({
   btc: String(process.env.CRYPTO_DONATION_BTC_ADDRESS || 'bc1qx5kqn0euaqsplq5y6j9fx59xl729hz2shvyafj').trim(),
   sol: String(process.env.CRYPTO_DONATION_SOL_ADDRESS || '4J4Xp9ysBS68r9RGjPSULP8ZwUyUYurzRa4FGKH4YoC4').trim()
 });
+const COMMERCE_PAYMENT_ADDRESSES = Object.freeze({
+  eth: String(process.env.COMMERCE_ETH_ADDRESS || '').trim(),
+  btc: String(process.env.COMMERCE_BTC_ADDRESS || '').trim(),
+  sol: String(process.env.COMMERCE_SOL_ADDRESS || '').trim()
+});
+function commerceAddressConfigured(chain) {
+  const address = COMMERCE_PAYMENT_ADDRESSES[chain] || '';
+  if (chain === 'eth') return /^0x[a-f0-9]{40}$/i.test(address);
+  if (chain === 'btc') return /^(?:bc1[a-z0-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(address);
+  if (chain === 'sol') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
+  return false;
+}
 const CRYPTO_DONATION_MIN_USD_CENTS = 200;
 const CRYPTO_DONATION_QUOTE_TTL_MS = 30 * 60 * 1000;
 const CRYPTO_QUOTE_SETTLEMENT_GRACE_MS = 12 * 60 * 1000;
@@ -396,7 +408,7 @@ const cryptoDonationVerifier = createCryptoDonationVerifier({
   solanaRpc: process.env.CRYPTO_SOL_RPC_URL,
   priceApi: process.env.CRYPTO_PRICE_API_URL
 });
-const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: CRYPTO_DONATION_ADDRESSES });
+const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES });
 const RIOT_CLIENT_ID = String(process.env.RIOT_CLIENT_ID || process.env.RIOT_RSO_CLIENT_ID || '').trim();
 const RIOT_CLIENT_SECRET = String(process.env.RIOT_CLIENT_SECRET || process.env.RIOT_RSO_CLIENT_SECRET || '').trim();
 const GITLAB_CLIENT_ID = String(process.env.GITLAB_CLIENT_ID || '').trim();
@@ -13153,7 +13165,10 @@ app.get('/api/commerce/products', async (req, res) => {
         WHERE p.active = true AND o.active = true AND p.id = $1`,
       ['resupply.operator.pro']
     );
-    res.json({ products: RESUPPLY_OPERATOR_CHECKOUT_ENABLED ? result.rows : [], checkoutEnabled: RESUPPLY_OPERATOR_CHECKOUT_ENABLED });
+    const availableChains = Object.keys(CRYPTO_CHAINS).filter(commerceAddressConfigured);
+    const checkoutEnabled = RESUPPLY_OPERATOR_CHECKOUT_ENABLED && availableChains.length > 0 && result.rowCount > 0;
+    res.json({ products: checkoutEnabled ? result.rows : [], checkoutEnabled,
+      availableChains: checkoutEnabled ? availableChains : [] });
   } catch (err) {
     logEndpointError(req, err, 'Commerce catalog failed');
     res.status(503).json({ error: 'Commerce catalog is temporarily unavailable.' });
@@ -13424,6 +13439,7 @@ app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
   if (offerId !== RESUPPLY_OFFER_ID || !/^[a-f0-9-]{36}$/i.test(serverId) || !/^[A-Za-z0-9_-]{8,120}$/.test(idempotencyKey) || !chain) {
     return res.status(400).json({ error: 'Choose the Resupply offer, your server, BTC/ETH/SOL, and a unique checkout key.' });
   }
+  if (!commerceAddressConfigured(chain)) return res.status(503).json({ error: 'This payment chain is not configured for paid checkout.' });
   try {
     await ensureAuthSchemaReady();
     const prior = await pool.query(

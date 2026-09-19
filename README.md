@@ -165,6 +165,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `WALLETCONNECT_PROJECT_ID` | Optional | Enables WalletConnect sign-in/linking through an allowlisted Reown project; the server issues and verifies one-use SIWE challenges |
 | `CRYPTO_DONATION_ETH_ADDRESS`, `CRYPTO_DONATION_BTC_ADDRESS`, `CRYPTO_DONATION_SOL_ADDRESS` | Recommended | Public donation recipients used by exact, expiring account quotes; each independently confirmed donation worth at least $2 can mint another matching tradable Crypto Ball |
 | `RESUPPLY_OPERATOR_CHECKOUT_ENABLED` | No | Gates the new prepaid $5 USD / 30-day Resupply operator checkout; keep `false` until a paid staging transaction and license check are reconciled, then activate its database product/offer as well |
+| `COMMERCE_ETH_ADDRESS`, `COMMERCE_BTC_ADDRESS`, `COMMERCE_SOL_ADDRESS` | No | Paid checkout recipients, deliberately blank and separate from the supplied donation wallets until the operator explicitly chooses where business sales go |
 
 The Illicit Corporation commerce audit, boundary map, API contract, and staged activation checklist are in [`support/COMMERCE-ARCHITECTURE.md`](support/COMMERCE-ARCHITECTURE.md). Arcade coins remain separate from money and Resupply plan entitlements.
 | `TUMBLR_CONSUMER_KEY` / `TUMBLR_CONSUMER_SECRET` / `TUMBLR_CALLBACK_URL` | For Tumblr sign-in | OAuth 2 callback defaults to `<API_BASE_URL>/auth/tumblr/callback` |

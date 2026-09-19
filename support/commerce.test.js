@@ -71,6 +71,8 @@ test('checkout and staff access mutations retain server-side gates', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(source, /app\.post\('\/api\/me\/commerce\/checkouts', requireUser/);
   assert.match(source, /if \(!RESUPPLY_OPERATOR_CHECKOUT_ENABLED\) return res\.status\(503\)/);
+  assert.match(source, /if \(!commerceAddressConfigured\(chain\)\) return res\.status\(503\)/);
+  assert.match(source, /createCryptoTransferProvider\(\{ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES \}\)/);
   assert.match(source, /app\.post\('\/api\/admin\/commerce\/entitlements\/:id\/revoke', requireUser, requireStaffOperator/);
   assert.match(source, /if \(req\.staffOperator\?\.isAdmin !== true\) return res\.status\(403\)/);
   assert.match(source, /INSERT INTO crypto_settlement_claims \(chain, transaction_id, account_id, purpose, reference_id\)/);

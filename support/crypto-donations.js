@@ -64,7 +64,7 @@ function parseHexInteger(value, label) {
 function parseEthereumTransfer(transaction, receipt, block, recipient, currentBlock) {
   if (!transaction || !receipt || !block) throw donationError('transaction_not_found', 'Ethereum transaction was not found.', 404);
   if (String(receipt.status || '').toLowerCase() !== '0x1') throw donationError('transaction_failed', 'Ethereum transaction did not succeed.');
-  if (String(transaction.to || '').toLowerCase() !== String(recipient || '').toLowerCase()) throw donationError('wrong_recipient', 'Ethereum transaction was not sent to the Illicit donation wallet.');
+  if (String(transaction.to || '').toLowerCase() !== String(recipient || '').toLowerCase()) throw donationError('wrong_recipient', 'Ethereum transaction was not sent to the quoted receiving wallet.');
   const blockNumber = parseHexInteger(receipt.blockNumber || transaction.blockNumber, 'block number');
   const tip = parseHexInteger(currentBlock, 'tip height');
   const confirmations = tip >= blockNumber ? Number(tip - blockNumber + 1n) : 0;
@@ -82,7 +82,7 @@ function parseBitcoinTransfer(transaction, recipient, tipHeight) {
   const amountAtomic = transaction.vout.reduce((sum, output) => (
     output?.scriptpubkey_address === recipient ? sum + BigInt(Math.max(0, Number(output.value) || 0)) : sum
   ), 0n);
-  if (amountAtomic <= 0n) throw donationError('wrong_recipient', 'Bitcoin transaction does not pay the Illicit donation wallet.');
+  if (amountAtomic <= 0n) throw donationError('wrong_recipient', 'Bitcoin transaction does not pay the quoted receiving wallet.');
   const status = transaction.status || {};
   const confirmations = status.confirmed && Number.isFinite(Number(status.block_height))
     ? Math.max(0, Number(tipHeight) - Number(status.block_height) + 1)
@@ -105,11 +105,11 @@ function parseSolanaTransfer(transaction, recipient) {
   if (transaction.meta.err) throw donationError('transaction_failed', 'Solana transaction did not succeed.');
   const keys = transaction.transaction.message.accountKeys || [];
   const index = keys.findIndex(entry => solanaAccountKey(entry) === recipient);
-  if (index < 0) throw donationError('wrong_recipient', 'Solana transaction does not include the Illicit donation wallet.');
+  if (index < 0) throw donationError('wrong_recipient', 'Solana transaction does not include the quoted receiving wallet.');
   const before = BigInt(transaction.meta.preBalances?.[index] || 0);
   const after = BigInt(transaction.meta.postBalances?.[index] || 0);
   const amountAtomic = after - before;
-  if (amountAtomic <= 0n) throw donationError('wrong_recipient', 'Solana transaction did not increase the Illicit donation wallet balance.');
+  if (amountAtomic <= 0n) throw donationError('wrong_recipient', 'Solana transaction did not increase the quoted receiving wallet balance.');
   return {
     amountAtomic,
     confirmations: 1,
