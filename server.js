@@ -33,8 +33,11 @@ const {
 } = require('./support/crypto-donations');
 const {
   RESUPPLY_OFFER_ID,
+  RESUPPLY_ENTITLEMENT,
   createServerCredential,
-  hashServerCredential
+  hashServerCredential,
+  summarizeServerCapabilities,
+  formatCheckoutQuote
 } = require('./support/commerce');
 const { createCryptoTransferProvider } = require('./support/commerce/crypto-transfer-provider');
 const createIntegrationDownloads = require('./support/integration-downloads');
@@ -13220,10 +13223,13 @@ app.get('/api/me/commerce/servers', requireUser, async (req, res) => {
     await ensureAuthSchemaReady();
     const result = await pool.query(
       `SELECT s.id, s.display_name, s.created_at, s.revoked_at,
-              MAX(e.valid_until) FILTER (WHERE e.revoked_at IS NULL AND e.valid_from <= NOW() AND e.valid_until > NOW()) AS pro_until
-         FROM commerce_operator_servers s LEFT JOIN commerce_entitlements e ON e.scope_id = s.id
+              CASE WHEN s.revoked_at IS NULL THEN MAX(e.valid_until) END AS pro_until
+         FROM commerce_operator_servers s LEFT JOIN commerce_entitlements e
+           ON e.scope_id = s.id AND e.account_id = s.owner_account_id
+          AND e.entitlement_key = $2 AND e.revoked_at IS NULL
+          AND e.valid_from <= NOW() AND e.valid_until > NOW()
         WHERE s.owner_account_id = $1 GROUP BY s.id ORDER BY s.created_at DESC`,
-      [req.steamId]
+      [req.steamId, RESUPPLY_ENTITLEMENT]
     );
     res.json({ servers: result.rows });
   } catch (err) {
@@ -13278,17 +13284,18 @@ app.get('/api/integrations/resupply/capabilities', async (req, res) => {
   try {
     await ensureAuthSchemaReady();
     const result = await pool.query(
-      `SELECT s.id, s.display_name, MAX(e.valid_until) AS pro_until
+      `SELECT s.id, s.display_name, e.entitlement_key, MAX(e.valid_until) AS valid_until
          FROM commerce_operator_servers s
          LEFT JOIN commerce_entitlements e ON e.scope_id = s.id
-           AND e.entitlement_key = 'resupply.server.pro' AND e.revoked_at IS NULL
+           AND e.account_id = s.owner_account_id AND e.entitlement_key LIKE 'resupply.%'
+           AND e.revoked_at IS NULL
            AND e.valid_from <= NOW() AND e.valid_until > NOW()
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL
-        GROUP BY s.id`,
+        GROUP BY s.id, e.entitlement_key`,
       [tokenHash]
     );
     if (!result.rowCount) return res.status(401).json({ error: 'Invalid or revoked server credential.' });
-    res.json({ serverId: result.rows[0].id, capabilities: { pro: Boolean(result.rows[0].pro_until) }, proUntil: result.rows[0].pro_until });
+    res.json(summarizeServerCapabilities(result.rows));
   } catch (err) {
     logEndpointError(req, err, 'Resupply capability check failed');
     res.status(503).json({ error: 'Capability check is temporarily unavailable.' });
@@ -13472,7 +13479,7 @@ app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
   if (!RESUPPLY_OPERATOR_CHECKOUT_ENABLED) return res.status(503).json({ error: 'Resupply operator checkout is not live yet.' });
   if (!rateLimit(`commerce-checkout:${req.steamId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Checkout is cooling down.' });
   const offerId = String(req.body?.offerId || '').trim();
-  const serverId = String(req.body?.serverId || '').trim();
+  const serverId = String(req.body?.serverId || '').trim().toLowerCase();
   const idempotencyKey = String(req.body?.idempotencyKey || '').trim();
   const chain = normalizeCryptoChain(req.body?.chain);
   if (offerId !== RESUPPLY_OFFER_ID || !/^[a-f0-9-]{36}$/i.test(serverId) || !/^[A-Za-z0-9_-]{8,120}$/.test(idempotencyKey) || !chain) {
@@ -13481,17 +13488,25 @@ app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
   if (!commerceAddressConfigured(chain)) return res.status(503).json({ error: 'This payment chain is not configured for paid checkout.' });
   try {
     await ensureAuthSchemaReady();
-    const prior = await pool.query(
-      `SELECT o.*, i.chain, i.recipient_address, i.expected_atomic::text, i.expires_at
+    const findPreviousCheckout = () => pool.query(
+      `SELECT o.*, i.chain, i.recipient_address, i.expected_atomic::text, i.expires_at,
+              i.status AS intent_status
          FROM commerce_orders o JOIN commerce_payment_intents i ON i.order_id = o.id
         WHERE o.account_id = $1 AND o.idempotency_key = $2`,
       [req.steamId, idempotencyKey]
     );
-    if (prior.rowCount) {
-      if (prior.rows[0].scope_id !== serverId || prior.rows[0].offer_id !== offerId || prior.rows[0].chain !== chain) {
+    const replayPreviousCheckout = row => {
+      if (row.scope_id !== serverId || row.offer_id !== offerId || row.chain !== chain) {
         return res.status(409).json({ error: 'This checkout key was already used for a different purchase.' });
       }
-      return res.json({ order: prior.rows[0], alreadyCreated: true });
+      if (row.status !== 'pending' || row.intent_status !== 'pending' || new Date(row.expires_at).getTime() <= Date.now()) {
+        return res.status(409).json({ error: 'That checkout quote is no longer payable. Refresh your orders, then start a new checkout.' });
+      }
+      return res.json(formatCheckoutQuote(row, true));
+    };
+    const prior = await findPreviousCheckout();
+    if (prior.rowCount) {
+      return replayPreviousCheckout(prior.rows[0]);
     }
     const offer = await pool.query(
       `SELECT o.id, o.price_cents, o.currency, o.access_days, o.entitlement_key
@@ -13541,14 +13556,13 @@ app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
           [order.rows[0].id, JSON.stringify({ orderId: order.rows[0].id, offerId, serverId })]
         );
         await client.query('COMMIT');
-        created = { orderId: order.rows[0].id, chain, symbol: CRYPTO_CHAINS[chain].symbol,
-          address: paymentQuote.recipientAddress, exactAmount: atomicToDecimal(expectedAtomic, CRYPTO_CHAINS[chain].decimals),
-          priceCents: Number(order.rows[0].price_cents), currency: 'USD', expiresAt: expiresAt.toISOString() };
+        created = formatCheckoutQuote({ ...order.rows[0], chain, recipient_address: paymentQuote.recipientAddress,
+          expected_atomic: expectedAtomic.toString(), expires_at: expiresAt });
       } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         if (err.code === '23505' && err.constraint === 'commerce_orders_account_id_idempotency_key_key') {
-          const existing = await pool.query('SELECT id FROM commerce_orders WHERE account_id = $1 AND idempotency_key = $2', [req.steamId, idempotencyKey]);
-          if (existing.rowCount) return res.status(409).json({ error: 'This checkout key was already used. Refresh your orders.' });
+          const existing = await findPreviousCheckout();
+          if (existing.rowCount) return replayPreviousCheckout(existing.rows[0]);
         }
         if (err.code !== '23505') throw err;
       } finally {

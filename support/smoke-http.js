@@ -444,6 +444,10 @@ async function run() {
   }
   const hiddenBillingAsset = await fetch(`${baseUrl}/billing/secret.txt`);
   assert(hiddenBillingAsset.status === 404, 'Operator billing asset route exposed an unlisted file');
+  const rootOnlyCapability = await fetch(`${baseUrl}/api/integrations/resupply/capabilities`, {
+    headers: { 'X-Api-Key': 'smoke-root-key' }
+  });
+  assert(rootOnlyCapability.status === 401, 'A broad root API key must not grant a scoped Resupply capability read');
 
   const manifestResponse = await fetch(`${baseUrl}/api/integrations/webfishing/manifest`);
   assert(manifestResponse.status === 200, 'Public WEBFISHING bootstrap manifest is unavailable');

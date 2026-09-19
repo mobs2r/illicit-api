@@ -155,6 +155,7 @@ body.omerta-light-mode #billingView,
 #billingView .billing-quote-line .omerta-btn { flex: none; margin: 0; }
 #billingView .billing-tag { border: 1px solid var(--billing-line); border-radius: 99px; color: var(--billing-accent); flex: none; font-size: 9px; padding: 4px 8px; text-transform: capitalize; }
 #billingView .billing-tag.active { border-color: #56835f; color: #8fdba1; }
+#billingView .billing-tag.revoked { border-color: #8f5e5e; color: #efb1a7; }
 #billingView .billing-register { border-top: 1px solid var(--billing-line); margin-top: 16px; padding-top: 16px; }
 #billingView .billing-field-action { display: flex; gap: 7px; }
 #billingView label { color: var(--billing-text); display: block; font-size: 10px; font-weight: 700; margin: 0 0 7px; }

@@ -61,8 +61,25 @@ rewardVerifiedQuest().catch(console.error);
 
 For premium server features, provision a server under an Illicit ID, copy its
 one-time `resupply_v1_...` credential into the trusted server environment, and
-call `await api.hasProCapability()` before enabling the premium feature. The
-scoped capability call sends only that server credential, **not** the root
-`ILLICIT_API_KEY`. The API determines `pro` from an active entitlement, not a
-browser payment state. This check is available before premium adapter features
-ship; do not assume ordinary balance/item endpoints become paid or restricted.
+call `await api.hasProCapability()` before enabling the premium feature. For a
+capability-only connector, do not configure the broad root key at all:
+
+```javascript
+const api = new IllicitApiClient({
+  apiUrl: process.env.ILLICIT_API_URL,
+  apiKey: '',
+  serverCredential: process.env.RESUPPLY_SERVER_CREDENTIAL
+});
+
+if (await api.hasEntitlement('resupply.server.pro')) {
+  // Enable this server's licensed feature.
+}
+```
+
+The scoped call sends only the server credential. It returns active `resupply.*`
+feature keys and expiries, while `hasProCapability()` remains compatible with
+older `pro` responses. The API determines access from active entitlements, not
+browser payment state. Calling `balance`, `add`, `deduct`, or `grantItem` without
+`ILLICIT_API_KEY` fails locally; a scoped credential never silently becomes a
+root economy credential. Premium adapter features have not shipped yet, and
+ordinary balance/item endpoints do not automatically become paid or restricted.

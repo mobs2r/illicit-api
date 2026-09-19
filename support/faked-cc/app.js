@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(`billing${id.charAt(0).toUpperCase()}${id.slice(1)}`);
   const state = { servers: [], orders: [], catalog: null, credential: '', authToken: '', apiBase: '', version: 0,
-    serversLoaded: false, ordersLoaded: false, receiptAmount: '', receiptAddress: '' };
+    serversLoaded: false, ordersLoaded: false, receiptAmount: '', receiptAddress: '', checkoutAttempt: null };
   const isCurrent = version => version === state.version && Boolean(state.authToken);
 
   function message(value, kind = '') {
@@ -82,8 +82,10 @@
     state.servers.forEach(server => {
       const card = node('article', 'billing-card');
       const head = node('div', 'billing-card-head');
-      head.append(node('strong', '', server.display_name), node('span', `billing-tag ${server.pro_until ? 'active' : ''}`, server.pro_until ? 'Pro access' : 'No paid access'));
-      card.append(head, node('p', '', server.pro_until ? `Active until ${date(server.pro_until)}` : 'Standard connector access.'));
+      const status = server.revoked_at ? 'Revoked' : server.pro_until ? 'Pro access' : 'No paid access';
+      head.append(node('strong', '', server.display_name), node('span', `billing-tag ${server.revoked_at ? 'revoked' : server.pro_until ? 'active' : ''}`, status));
+      card.append(head, node('p', '', server.revoked_at ? `Credential revoked ${date(server.revoked_at)}. This server cannot access capabilities.`
+        : server.pro_until ? `Active until ${date(server.pro_until)}` : 'Standard connector access.'));
       card.append(node('p', 'billing-muted', `Server ID: ${server.id}`));
       if (!server.revoked_at) {
         const rotate = node('button', 'omerta-btn', 'Rotate credential');
@@ -180,19 +182,23 @@
     if (!enabled) return;
     $('planPrice').textContent = `${money(product.price_cents, product.currency || 'USD')} / ${product.access_days} days, prepaid`;
     const servers = $('checkoutServer');
+    const previousServer = servers.value;
     servers.replaceChildren();
     state.servers.filter(server => !server.revoked_at).forEach(server => {
       const option = node('option', '', server.display_name);
       option.value = server.id;
       servers.append(option);
     });
+    if ([...servers.options].some(option => option.value === previousServer)) servers.value = previousServer;
     const chains = $('checkoutChain');
+    const previousChain = chains.value;
     chains.replaceChildren();
     catalog.availableChains.forEach(chain => {
       const option = node('option', '', chain.toUpperCase());
       option.value = chain;
       chains.append(option);
     });
+    if ([...chains.options].some(option => option.value === previousChain)) chains.value = previousChain;
     $('checkoutForm').querySelector('button').disabled = !servers.options.length;
     if (!servers.options.length) $('availability').textContent = 'Register a server before creating a payment quote.';
   }
@@ -288,6 +294,7 @@
     state.ordersLoaded = false;
     state.receiptAmount = '';
     state.receiptAddress = '';
+    state.checkoutAttempt = null;
     $('servers').replaceChildren();
     $('orders').replaceChildren();
     $('serverCount').textContent = '0';
@@ -337,13 +344,18 @@
   $('checkoutForm').addEventListener('submit', async event => {
     event.preventDefault();
     const version = state.version;
+    if (!isCurrent(version) || $('checkoutForm').hidden || !state.catalog?.products?.[0]) return;
     const button = $('checkoutForm').querySelector('button');
+    const selection = { offerId: state.catalog.products[0].offer_id, serverId: $('checkoutServer').value,
+      chain: $('checkoutChain').value };
+    if (!state.checkoutAttempt || Object.entries(selection).some(([key, value]) => state.checkoutAttempt[key] !== value)) {
+      state.checkoutAttempt = { ...selection, idempotencyKey: crypto.randomUUID() };
+    }
+    const attempt = state.checkoutAttempt;
     button.disabled = true;
     try {
       const result = await request('/api/me/commerce/checkouts', {
-        method: 'POST',
-        body: JSON.stringify({ offerId: state.catalog.products[0].offer_id, serverId: $('checkoutServer').value,
-          chain: $('checkoutChain').value, idempotencyKey: crypto.randomUUID() })
+        method: 'POST', body: JSON.stringify(attempt)
       });
       if (!isCurrent(version)) return;
       $('receiptChain').textContent = result.chain.toUpperCase();
@@ -355,8 +367,19 @@
       $('receipt').hidden = false;
       await loadPrivate(version);
       if (!isCurrent(version)) return;
-      message('Quote created. Send only the exact amount before it expires.', 'success');
-    } catch (error) { if (isCurrent(version)) message(error.message, 'error'); }
+      message(result.alreadyCreated ? 'Your existing quote is restored. Use only its exact amount and network.'
+        : 'Quote created. Send only the exact amount before it expires.', 'success');
+    } catch (error) {
+      if (isCurrent(version)) {
+        if (error.status === 409) {
+          state.checkoutAttempt = null;
+          state.receiptAmount = '';
+          state.receiptAddress = '';
+          $('receipt').hidden = true;
+        }
+        message(error.message, 'error');
+      }
+    }
     finally { if (isCurrent(version)) button.disabled = false; }
   });
 

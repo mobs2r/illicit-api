@@ -10,6 +10,7 @@ const source = fs.readFileSync(path.join(__dirname, 'faked-cc', 'app.js'), 'utf8
 
 function mountBilling(fetchImpl) {
   const copied = [];
+  let nextUuid = 1234;
   class Element {
     constructor(tag = 'div') {
       this.tag = tag;
@@ -37,7 +38,7 @@ function mountBilling(fetchImpl) {
   document.getElementById('billingServerForm').button = new Element('button');
   document.getElementById('billingCheckoutForm').button = new Element('button');
   const window = { confirm: () => true };
-  vm.runInNewContext(source, { window, document, fetch: fetchImpl, navigator: { clipboard: { writeText: async value => { copied.push(value); } } }, crypto: { randomUUID: () => 'test-uuid-1234' }, Intl, Date, BigInt, console });
+  vm.runInNewContext(source, { window, document, fetch: fetchImpl, navigator: { clipboard: { writeText: async value => { copied.push(value); } } }, crypto: { randomUUID: () => `test-uuid-${nextUuid++}` }, Intl, Date, BigInt, console });
   return { billing: window.OmertaBilling, elements, copied, element: id => document.getElementById(`billing${id.charAt(0).toUpperCase()}${id.slice(1)}`) };
 }
 
@@ -127,6 +128,22 @@ test('an expired session clears private billing state even if one request succee
   assert.equal(element('serverCount').textContent, '0');
 });
 
+test('revoked servers never appear as active or offer credential rotation', async () => {
+  const { billing, element } = mountBilling(async url => {
+    if (url.endsWith('/api/me')) return response({ username: 'operator' });
+    if (url.endsWith('/api/me/commerce/servers')) return response({ servers: [{ id: 's1', display_name: 'Retired server',
+      revoked_at: '2026-09-19T00:00:00Z', pro_until: '2099-01-01T00:00:00Z' }] });
+    if (url.endsWith('/api/me/commerce/orders')) return response({ orders: [] });
+    if (url.endsWith('/api/commerce/products')) return response({ products: [], checkoutEnabled: false, availableChains: [] });
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  await billing.open({ token: 'private-token' });
+  const card = element('servers').children[0];
+  assert.equal(card.children[0].children[1].textContent, 'Revoked');
+  assert.equal(card.children.some(child => child.tag === 'button'), false);
+  assert.equal(element('activeCount').textContent, '0');
+});
+
 test('partial billing failures keep available data visible and refresh recovers', async () => {
   let failOrders = true;
   const { billing, element } = mountBilling(async url => {
@@ -204,4 +221,57 @@ test('a gated checkout quote displays exact transfer details and clears them on 
   assert.equal(element('receipt').hidden, true);
   assert.equal(element('receiptAddress').textContent, '');
   assert.equal(element('checkoutForm').hidden, true);
+});
+
+test('checkout retry reuses its key and restores the persisted quote after a lost response', async () => {
+  const submissions = [];
+  const { billing, element } = mountBilling(async (url, options) => {
+    if (url.endsWith('/api/me')) return response({ username: 'operator' });
+    if (url.endsWith('/api/me/commerce/servers')) return response({ servers: [{ id: 's1', display_name: 'Test server' }] });
+    if (url.endsWith('/api/me/commerce/orders')) return response({ orders: [] });
+    if (url.endsWith('/api/commerce/products')) return response({ products: [{ offer_id: 'offer-1', price_cents: 500, access_days: 30 }],
+      checkoutEnabled: true, availableChains: ['eth'] });
+    if (url.endsWith('/api/me/commerce/checkouts')) {
+      submissions.push(JSON.parse(options.body));
+      if (submissions.length === 1) throw new Error('Connection lost after checkout creation');
+      return response({ chain: 'eth', exactAmount: '0.001234', symbol: 'ETH', address: '0xabc',
+        expiresAt: '2099-01-01T00:00:00Z', alreadyCreated: true });
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  await billing.open({ token: 'private-token' });
+  element('checkoutServer').value = 's1';
+  element('checkoutChain').value = 'eth';
+  await element('checkoutForm').handlers.get('submit')({ preventDefault() {} });
+  assert.match(element('message').textContent, /Connection lost/);
+  await element('checkoutForm').handlers.get('submit')({ preventDefault() {} });
+  assert.deepEqual(submissions[0], submissions[1]);
+  assert.equal(element('receiptAmount').textContent, '0.001234 ETH');
+  assert.match(element('message').textContent, /existing quote is restored/);
+});
+
+test('an expired checkout conflict clears its receipt and starts a fresh key on the next attempt', async () => {
+  const submissions = [];
+  const { billing, element } = mountBilling(async (url, options) => {
+    if (url.endsWith('/api/me')) return response({ username: 'operator' });
+    if (url.endsWith('/api/me/commerce/servers')) return response({ servers: [{ id: 's1', display_name: 'Test server' }] });
+    if (url.endsWith('/api/me/commerce/orders')) return response({ orders: [] });
+    if (url.endsWith('/api/commerce/products')) return response({ products: [{ offer_id: 'offer-1', price_cents: 500, access_days: 30 }],
+      checkoutEnabled: true, availableChains: ['eth'] });
+    if (url.endsWith('/api/me/commerce/checkouts')) {
+      submissions.push(JSON.parse(options.body));
+      return submissions.length === 1
+        ? { ok: false, status: 409, json: async () => ({ error: 'That checkout quote is no longer payable.' }) }
+        : response({ chain: 'eth', exactAmount: '0.001234', symbol: 'ETH', address: '0xabc', expiresAt: '2099-01-01T00:00:00Z' });
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  await billing.open({ token: 'private-token' });
+  element('checkoutServer').value = 's1';
+  element('checkoutChain').value = 'eth';
+  await element('checkoutForm').handlers.get('submit')({ preventDefault() {} });
+  assert.equal(element('receipt').hidden, true);
+  await element('checkoutForm').handlers.get('submit')({ preventDefault() {} });
+  assert.notEqual(submissions[0].idempotencyKey, submissions[1].idempotencyKey);
+  assert.equal(element('receipt').hidden, false);
 });

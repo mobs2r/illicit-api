@@ -46,17 +46,17 @@ The current implementation stays in the existing modular server: `support/commer
 - `commerce_ledger_entries`: immutable, balanced lines with transaction/correlation IDs and typed accounts; corrections are reversing entries.
 - `commerce_entitlements`: account or operator/server scope, feature key, valid interval, source order/grant, revocation. Capability checks read this table, never the payment row.
 - `commerce_event_outbox`: versioned, sanitized events written inside the order transaction; a separate publisher can retry without duplicate fulfillment.
-- `commerce_billing_accounts`, `commerce_operator_servers`, `commerce_usage_meters`: introduced only with the first Resupply operator product. A server credential is scoped, hashed, rotatable, and not the root API secret.
+- `commerce_operator_servers`: the first Resupply operator scope. A server credential is scoped, hashed, rotatable, and not the root API secret. Billing-account and usage-meter tables are **not implemented yet**; they require a concrete non-exploitative pricing and retention policy before adding schema.
 
 Later phases add refunds, subscriptions with renewal state, provider webhooks/inbox, marketplace publishers and payout liabilities, purchased/promotional credits, and reconciled creator shares. They should use the same order/entitlement/ledger core, not new product-specific balance fields.
 
 ## Lifecycle and API contract
 
 1. `GET /api/commerce/products` returns the available Resupply offer and supported payment chains only when all checkout gates are open.
-2. `POST /api/me/commerce/checkouts` accepts `{offerId, serverId, idempotencyKey, chain}` from an authenticated Illicit ID. The server snapshots price and creates a pending order/payment intent. An account cannot choose its own price, entitlement, or owner.
+2. `POST /api/me/commerce/checkouts` accepts `{offerId, serverId, idempotencyKey, chain}` from an authenticated Illicit ID. The server snapshots price and creates a pending order/payment intent. An account cannot choose its own price, entitlement, or owner. Retrying the same key and selection returns the original exact quote, including after a concurrent insert race; an expired or settled quote cannot be replayed as payable.
 3. Faked CC presents the server quote. A browser return URL is informational only. A signed processor webhook or independently verified blockchain transaction settles the payment. The provider adapter validates amount, currency, recipient, chain, confirmations, quote window, and globally unique external reference.
 4. Settlement atomically records the payment, balanced ledger lines, an entitlement, and a sanitized outbox event. Retries return the original result; a different order cannot reuse the transaction.
-5. `GET /api/me/commerce/orders` and `GET /api/me/commerce/entitlements` expose only the caller's data. `GET /api/integrations/resupply/capabilities` returns only scoped capability booleans to an authenticated server credential.
+5. `GET /api/me/commerce/orders` and `GET /api/me/commerce/entitlements` expose only the caller's data. `GET /api/integrations/resupply/capabilities` returns active `resupply.*` feature keys and expiry to the scoped server credential; its legacy `capabilities.pro` and `proUntil` fields remain for older connectors. It never returns orders, payments, or wallet details.
 6. Future refund/chargeback handling must create a reversing ledger group and adjust the entitlement under a documented policy; it must not delete the original payment or grant. This workflow is **not implemented yet**.
 
 Candidate outbox events: `commerce.checkout.created.v1`, `commerce.order.settled.v1`, `entitlement.granted.v1`, `entitlement.revoked.v1`. They carry IDs and feature keys, not wallet balances, billing addresses, private keys, or full payment-provider payloads.
@@ -72,7 +72,7 @@ Implemented API surface:
 - `POST /api/me/commerce/checkouts` — authenticated, idempotent order and chain quote; accepts `{offerId, serverId, idempotencyKey, chain}`. No client price or entitlement fields.
 - `POST /api/me/commerce/orders/:id/verify` — independently fetches a finalized matching chain transfer; atomically records global transaction claim, payment, balanced ledger movement, entitlement and outbox events. Accepts `{transactionId}` only.
 - `GET /api/me/commerce/orders`, `GET /api/me/commerce/entitlements` — caller-owned billing history and access.
-- `GET /api/integrations/resupply/capabilities` — `Authorization: Bearer resupply_v1_...` returns only scoped `pro` boolean and expiry.
+- `GET /api/integrations/resupply/capabilities` — `Authorization: Bearer resupply_v1_...` returns active Resupply entitlements and expiries, plus the backward-compatible `pro` boolean and expiry. The generic Node connector can call this with **only** the scoped credential; broad `/api/private/*` economy operations still require the root API key.
 - `GET /api/admin/commerce/overview`, `/api/admin/commerce/orders`, and `/api/admin/commerce/reconciliation` — administrator-only counts, queued outbox events, recent orders and structural settlement anomalies.
 - `POST /api/admin/commerce/entitlements/:id/revoke` — audited administrator-only access revocation with a required reason. It does **not** send or record a refund; the original order, payment and ledger remain intact.
 
