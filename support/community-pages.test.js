@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { createLibrary, steamMetadata, mediaUrl } = require('./game-library');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const communityCss = fs.readFileSync(path.join(__dirname, '../community-pages.css'), 'utf8');
 const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 test('metadata is allowlisted, cached, coalesced, and uses official Steam IDs', async () => {
   let calls = 0;
@@ -28,6 +29,20 @@ test('upstream failures cool down then retry; media does not accept attacker URL
   const streaming = steamMetadata({ movies: [{ name:'Official trailer', hls_h264:'https://video.akamai.steamstatic.com/a.m3u8' }] }, {name:'Test',steamId:'440'});
   assert.equal(streaming.movies[0].format, 'hls');
   assert.match(streaming.movies[0].url, /\.m3u8$/);
+});
+test('library viewer uses edge-to-edge autoplay media and a seamless cover-free rail', () => {
+  const detailMarkup = html.slice(html.indexOf('<div id="gameDetailContent"'), html.indexOf('<div class="music-dock"'));
+  const hydrate = html.slice(html.indexOf('    async function hydrateLibraryDetail('), html.indexOf('    window.showGameDetail =', html.indexOf('    async function hydrateLibraryDetail(')));
+  assert.ok(detailMarkup.indexOf('class="library-media-actions"') < detailMarkup.indexOf('<aside class="library-overview"'));
+  assert.ok(detailMarkup.indexOf('id="quickLaunchBtn"') < detailMarkup.indexOf('<aside class="library-overview"'));
+  assert.match(communityCss, /#libraryMediaStage :is\(img,iframe,video\)[^{]*\{[^}]*object-fit:cover/);
+  assert.match(hydrate, /for \(let setIndex = 0; setIndex < 3; setIndex \+= 1\)/);
+  assert.match(hydrate, /normalizeRail\(\)/);
+  assert.match(hydrate, /video\.autoplay = true/);
+  assert.match(hydrate, /autoplay=1&mute=1[^`]+enablejsapi=1/);
+  assert.match(html, /function libraryMediaVolumeLevel\(\)[\s\S]*?Math\.min\(0\.15,[\s\S]*?currentVolume/);
+  assert.doesNotMatch(hydrate, /addMedia\(\{ image: game\.headerImage[^\n]+['"]Cover['"]/);
+  assert.doesNotMatch(hydrate, /createElement\(['"]span['"]\).*caption|caption\.textContent/);
 });
 test('timed boosters permit NULL uses and serialize activation before inventory consumption', async () => {
   const start=server.indexOf('  if (Number(item.boosterMultiplier) > 1) {',server.indexOf("app.post('/api/inventory/use'"));

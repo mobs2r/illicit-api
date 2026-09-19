@@ -22763,12 +22763,8 @@
             <h2 id="detailGameTitle">Game Title</h2>
             <button type="button" class="back-to-games" onclick="hideGameDetail()">Back to games</button>
           </div>
-          <div class="library-detail-grid"><section class="library-media"><div id="libraryMediaStage"><img id="detailGameImage" class="detail-image" src="" alt="game art"></div><div id="libraryMediaRail" class="library-media-rail" aria-label="Screenshots and trailers"></div></section>
-          <aside class="library-overview"><img id="libraryOverviewArt" alt="" class="library-overview-art"><div id="detailDescription" class="detail-description"></div><dl id="libraryMetadata" class="library-metadata"></dl><div>
-            <button id="quickLaunchBtn" class="quick-launch-btn">🚀 QUICK LAUNCH</button>
-          </div>
-          <div class="detail-links" id="detailLinks"></div>
-          <a id="libraryMetadataSource" target="_blank" rel="noopener noreferrer"></a><div class="library-media-feedback"><span id="libraryMediaStatus" role="status"></span><button id="libraryMediaRetry" type="button" class="library-small-action" hidden>Retry media</button></div></aside></div>
+          <div class="library-detail-grid"><section class="library-media"><div id="libraryMediaStage"><img id="detailGameImage" class="detail-image" src="" alt="game art"></div><div id="libraryMediaRail" class="library-media-rail" aria-label="Screenshots and trailers" hidden></div><div class="library-media-actions"><button id="quickLaunchBtn" class="quick-launch-btn">QUICK LAUNCH</button><div class="detail-links" id="detailLinks"></div><a id="libraryTrailerLink" target="_blank" rel="noopener noreferrer" hidden>Trailer ↗</a><a id="libraryMetadataSource" target="_blank" rel="noopener noreferrer"></a><div class="library-media-feedback"><span id="libraryMediaStatus" role="status"></span><button id="libraryMediaRetry" type="button" class="library-small-action" hidden>Retry media</button></div></div></section>
+          <aside class="library-overview"><img id="libraryOverviewArt" alt="" class="library-overview-art"><div id="detailDescription" class="detail-description"></div><dl id="libraryMetadata" class="library-metadata"></dl></aside></div>
           <section class="library-community"><div class="library-community-heading"><div><small class="library-eyebrow">FIND YOUR PEOPLE</small><h3>Playing now <span id="libraryPlayerCount" class="library-count" hidden></span></h3><p id="libraryPeopleStatus" class="item-meta" role="status">Friends and community members sharing current activity.</p></div><button id="libraryPlayersRefresh" class="library-small-action" type="button" aria-label="Refresh community activity"><span aria-hidden="true">↻</span> Refresh</button></div><div id="libraryPlayers" class="library-players" aria-label="Community members playing this game"></div></section>
           <div class="webfishing-profile-panel" id="webfishingProfilePanel"></div>
           <div class="servers-section" id="serverSection">
@@ -33030,7 +33026,7 @@
       const presence = player.public_activity === false ? '' : playerPresenceLineHtml(player.presence);
       return `<div class="${options.rowClass || 'player-item'} directory-entry${isSelf ? ' is-self' : ''}" ${options.dataAttr || 'data-player-index'}="${idx}" data-rank="${rank}" style="--player-accent:${normalizeProfileNameColor(player.profile_name_color) || 'var(--community-accent)'}">
         <span class="directory-rank" aria-label="Rank ${rank}">${rank < 4 ? '<span class="directory-rank-star" aria-hidden="true">✦</span>' : ''}${rank}</span>
-        <a href="${href}" class="directory-avatar-link" data-open-directory-profile aria-label="Open ${escapeHtml(player.username || 'player')} profile"><img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.onerror=null;this.src=B1_COLLECTOR_AVATAR_FALLBACK"></a>
+        <a href="${href}" class="directory-avatar-link" data-open-directory-profile aria-label="Open ${escapeHtml(player.username || 'player')} profile"><img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
         <div class="directory-player"><div class="directory-name-row"><a href="${href}" class="directory-name" data-open-directory-profile>${styledProfileNameHtml(player.username || 'Anonymous', player)}</a>${isSelf ? '<span class="directory-you">You</span>' : ''}<span class="directory-uid" aria-label="UID ${Number(player.uid) || 'unknown'}">${leaderboardMetricIcon('uid')} ${Number(player.uid) || '—'}</span></div>
           ${presence}${connections ? '<div class="directory-connections">' + connections + '</div>' : ''}</div>
         <div class="directory-metric"><small>${leaderboardMetricIcon(mode)} ${label}</small><strong>${hidden ? 'Private' : mode === 'coins' ? Number(value).toFixed(3) : formatCompactStat(value)}</strong></div>
@@ -37387,6 +37383,7 @@
       if (toggle) { toggle.textContent = audioEnabled && percent > 0 ? '🔊' : '🔇'; toggle.classList.toggle('muted', !audioEnabled || percent === 0); }
       const mute = document.getElementById('quickMute'); if (mute) { mute.textContent = audioEnabled ? 'Mute' : 'Unmute'; mute.setAttribute('aria-pressed',String(!audioEnabled)); }
       const check = document.getElementById('soundToggleSetting'); if (check) check.checked = audioEnabled;
+      if (typeof syncLibraryMediaVolume === 'function') syncLibraryMediaVolume();
     }
 
     window.toggleAudioMenu = function(force) {
@@ -45433,6 +45430,31 @@
     let libraryDetailController = null;
     let libraryHls = null;
     let libraryHlsLoader = null;
+    function libraryMediaVolumeLevel() {
+      return audioEnabled ? Math.min(0.15, Math.max(0, currentVolume)) : 0;
+    }
+    function commandLibraryYoutube(frame, func, args = []) {
+      frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com');
+    }
+    function syncLibraryMediaVolume() {
+      const volume = libraryMediaVolumeLevel();
+      document.querySelectorAll('#libraryMediaStage video').forEach(video => {
+        video.volume = volume;
+        video.muted = volume <= 0;
+      });
+      document.querySelectorAll('#libraryMediaStage iframe[data-library-youtube]').forEach(frame => {
+        commandLibraryYoutube(frame, 'setVolume', [Math.round(volume * 100)]);
+        commandLibraryYoutube(frame, volume > 0 ? 'unMute' : 'mute');
+      });
+    }
+    function playLibraryVideo(video) {
+      syncLibraryMediaVolume();
+      const attempt = video.play();
+      if (attempt?.catch) attempt.catch(() => {
+        video.muted = true;
+        video.play().catch(() => {});
+      });
+    }
     function loadLibraryHls() {
       if (window.Hls) return Promise.resolve(window.Hls);
       if (!libraryHlsLoader) libraryHlsLoader = new Promise((resolve, reject) => {
@@ -45514,26 +45536,39 @@
       const current = () => sequence === libraryDetailSequence;
       const stage = document.getElementById('libraryMediaStage');
       const image = document.getElementById('detailGameImage'); image.hidden = false;
-      const rail = document.getElementById('libraryMediaRail'); rail.replaceChildren();
-      let chosenByUser = false;
-      let railFrame = 0, lastRailTime = 0, railDirection = 1, manualUntil = 0;
+      const rail = document.getElementById('libraryMediaRail'); rail.replaceChildren(); rail.hidden = true;
+      const mediaItems = [];
+      let activeMediaKey = '';
+      let railSetWidth = 0;
+      let railFrame = 0, lastRailTime = 0, manualUntil = 0;
       rail.tabIndex = 0;
+      const normalizeRail = () => {
+        if (railSetWidth <= 1) return;
+        while (rail.scrollLeft < railSetWidth * .5) rail.scrollLeft += railSetWidth;
+        while (rail.scrollLeft >= railSetWidth * 1.5) rail.scrollLeft -= railSetWidth;
+      };
       const railTick = time => {
         const elapsed = Math.min(40, time - (lastRailTime || time)); lastRailTime = time;
         if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches && !rail.matches(':hover,:focus-within') && time > manualUntil) {
-          const end = rail.scrollWidth - rail.clientWidth;
-          if (end > 1) { rail.scrollLeft += railDirection * elapsed * .024; if (rail.scrollLeft >= end - 1) railDirection = -1; else if (rail.scrollLeft <= 0) railDirection = 1; }
+          rail.scrollLeft += elapsed * .026;
+          normalizeRail();
         }
         railFrame = requestAnimationFrame(railTick);
       };
       railFrame = requestAnimationFrame(railTick);
       controller.signal.addEventListener('abort', () => cancelAnimationFrame(railFrame), { once: true });
-      rail.addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && rail.scrollWidth > rail.clientWidth) { event.preventDefault(); rail.scrollLeft += event.deltaY; } manualUntil = performance.now() + 2500; }, { passive: false, signal: controller.signal });
+      rail.addEventListener('wheel', event => {
+        if (rail.scrollWidth <= rail.clientWidth) return;
+        event.preventDefault();
+        rail.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        normalizeRail();
+        manualUntil = performance.now() + 1800;
+      }, { passive: false, signal: controller.signal });
       rail.addEventListener('keydown', event => {
         if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
         event.preventDefault();
-        const choices = [...rail.querySelectorAll('button')];
-        if (event.target === rail) { rail.scrollLeft = event.key === 'Home' ? 0 : event.key === 'End' ? rail.scrollWidth : rail.scrollLeft + (event.key === 'ArrowLeft' ? -130 : 130); return; }
+        const choices = [...rail.querySelectorAll('[data-media-set="1"] button:not([aria-hidden="true"])')];
+        if (event.target === rail) { rail.scrollLeft += event.key === 'ArrowLeft' ? -130 : 130; normalizeRail(); return; }
         const index = choices.indexOf(event.target); if (index < 0) return;
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : Math.max(0, Math.min(choices.length - 1, index + (event.key === 'ArrowLeft' ? -1 : 1)));
         choices[next]?.focus({ preventScroll: true }); choices[next]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
@@ -45545,6 +45580,8 @@
       const source = document.getElementById('libraryMetadataSource'); source.textContent = ''; source.removeAttribute('href');
       const mediaStatus = document.getElementById('libraryMediaStatus');
       const mediaRetry = document.getElementById('libraryMediaRetry');
+      const trailerLink = document.getElementById('libraryTrailerLink');
+      trailerLink.hidden = true; trailerLink.removeAttribute('href');
       mediaStatus.textContent = 'Loading trailers and screenshots…'; mediaRetry.hidden = true;
       const showMedia = async media => {
         libraryHls?.destroy(); libraryHls = null;
@@ -45553,16 +45590,24 @@
         if (media.image) { image.hidden = false; image.src = media.image; setupSteamImage(image); image.alt = `${game.name} screenshot`; return; }
         image.hidden = true;
         if (media.youtube && /^[A-Za-z0-9_-]{11}$/.test(media.youtube)) {
-          const frame = document.createElement('iframe'); frame.src = `https://www.youtube-nocookie.com/embed/${media.youtube}?rel=0`;
-          frame.title = `${game.name} official trailer`; frame.allowFullscreen = true; frame.allow = 'encrypted-media; picture-in-picture'; frame.referrerPolicy = 'strict-origin-when-cross-origin'; stage.appendChild(frame);
+          const frame = document.createElement('iframe');
+          frame.src = `https://www.youtube-nocookie.com/embed/${media.youtube}?rel=0&autoplay=1&mute=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+          frame.dataset.libraryYoutube = 'true';
+          frame.title = `${game.name} official trailer`; frame.allowFullscreen = true; frame.allow = 'autoplay; encrypted-media; picture-in-picture'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
+          frame.addEventListener('load', () => {
+            syncLibraryMediaVolume();
+            commandLibraryYoutube(frame, 'playVideo');
+          }, { once: true });
+          stage.appendChild(frame);
         } else if (media.url) {
-          const video = document.createElement('video'); video.controls = true; video.playsInline = true; video.preload = 'metadata'; video.poster = media.thumbnail || game.headerImage || ''; stage.appendChild(video);
+          const video = document.createElement('video'); video.controls = true; video.autoplay = true; video.playsInline = true; video.preload = 'auto'; video.poster = media.thumbnail || game.headerImage || ''; stage.appendChild(video);
           const unavailable = () => {
             if (!current() || !stage.contains(video) || stage.querySelector('.library-media-error')) return;
             const notice = document.createElement('a'); notice.className = 'library-media-error'; notice.textContent = 'Trailer unavailable here · Watch on Steam ↗';
             notice.href = `https://store.steampowered.com/app/${game.steamId}/`; notice.target = '_blank'; notice.rel = 'noopener noreferrer'; stage.appendChild(notice);
           };
           video.addEventListener('error', unavailable, { once: true });
+          video.addEventListener('canplay', () => playLibraryVideo(video), { once: true });
           if (media.format !== 'hls' || video.canPlayType('application/vnd.apple.mpegurl')) video.src = media.url;
           else try {
             const Hls = await loadLibraryHls();
@@ -45574,32 +45619,67 @@
           } catch (_) { unavailable(); }
         }
       };
-      const addMedia = (media, label) => {
-        const button = document.createElement('button'); button.type = 'button'; button.className = 'library-media-choice'; button.setAttribute('aria-label', label);
-        if (media.thumbnail || media.image) { const thumb = document.createElement('img'); thumb.src = media.thumbnail || media.image; thumb.alt = ''; thumb.loading = 'lazy'; button.appendChild(thumb); }
-        const caption = document.createElement('span'); caption.textContent = label; button.appendChild(caption);
-        button.setAttribute('aria-pressed', 'false');
-        const select = () => { rail.querySelectorAll('button').forEach(el => { el.classList.toggle('active', el === button); el.setAttribute('aria-pressed', String(el === button)); }); showMedia(media); };
-        button.onclick = () => { chosenByUser = true; select(); };
-        rail.appendChild(button);
-        return select;
+      const selectMedia = entry => {
+        activeMediaKey = entry.key;
+        rail.querySelectorAll('button[data-media-key]').forEach(button => {
+          const active = button.dataset.mediaKey === activeMediaKey;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        void showMedia(entry.media);
       };
-      addMedia({ image: game.headerImage || gameIcons[gameId] }, 'Cover')();
+      const addMedia = (media, label, kind) => {
+        const entry = { media, label, kind, key: `media-${mediaItems.length}` };
+        mediaItems.push(entry);
+        return entry;
+      };
+      const renderMediaRail = () => {
+        rail.replaceChildren();
+        if (!mediaItems.length) { rail.hidden = true; railSetWidth = 0; return; }
+        rail.hidden = false;
+        const copiesPerSet = Math.max(1, Math.ceil(((rail.clientWidth || stage.clientWidth || 600) + 130) / (mediaItems.length * 130)));
+        for (let setIndex = 0; setIndex < 3; setIndex += 1) {
+          const set = document.createElement('div'); set.className = 'library-media-set'; set.dataset.mediaSet = String(setIndex);
+          if (setIndex !== 1) set.setAttribute('aria-hidden', 'true');
+          for (let copyIndex = 0; copyIndex < copiesPerSet; copyIndex += 1) {
+            for (const entry of mediaItems) {
+              const button = document.createElement('button'); button.type = 'button'; button.className = 'library-media-choice';
+              button.dataset.mediaKey = entry.key; button.dataset.mediaKind = entry.kind; button.setAttribute('aria-label', entry.label); button.setAttribute('aria-pressed', String(entry.key === activeMediaKey));
+              if (setIndex !== 1 || copyIndex > 0) { button.tabIndex = -1; if (setIndex === 1) button.setAttribute('aria-hidden', 'true'); }
+              const thumbUrl = entry.media.thumbnail || entry.media.image || game.headerImage || gameIcons[gameId];
+              if (thumbUrl) { const thumb = document.createElement('img'); thumb.src = thumbUrl; thumb.alt = ''; thumb.loading = setIndex === 1 && copyIndex === 0 ? 'eager' : 'lazy'; button.appendChild(thumb); }
+              button.onclick = () => selectMedia(entry);
+              set.appendChild(button);
+            }
+          }
+          rail.appendChild(set);
+        }
+        requestAnimationFrame(() => {
+          if (!current()) return;
+          railSetWidth = rail.querySelector('.library-media-set')?.getBoundingClientRect().width || 0;
+          rail.scrollLeft = railSetWidth;
+        });
+      };
       const loadMedia = async () => {
+        mediaItems.length = 0; activeMediaKey = ''; rail.replaceChildren(); rail.hidden = true;
         mediaRetry.hidden = true; mediaStatus.textContent = 'Loading trailers and screenshots…';
         try {
           const response = await fetch(`${API_BASE}/api/library/${encodeURIComponent(gameId)}/metadata`, { signal: controller.signal });
           const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Store media unavailable.'); if (!current()) return;
           document.getElementById('detailDescription').textContent = data.description || game.description || '';
           metadata.innerHTML = [['Developer',data.developer],['Publisher',data.publisher],['Released',data.releaseDate],['Genre',(data.genres || []).join(' · ')]].filter(([,v]) => v).map(([k,v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
-          let firstTrailer;
-          for (const video of data.movies || []) { const select = addMedia(video, `▶ ${video.name || 'Trailer'}`); firstTrailer ||= select; }
-          for (const video of data.videos || []) { const select = addMedia({ ...video, thumbnail: game.headerImage }, '▶ Trailer'); firstTrailer ||= select; }
-          (data.screenshots || []).forEach((s,i) => addMedia(s, `Screenshot ${i + 1}`));
-          if (!chosenByUser && firstTrailer) firstTrailer();
+          let firstTrailer = null;
+          for (const video of data.movies || []) { const entry = addMedia(video, video.name || 'Trailer', 'video'); firstTrailer ||= entry; }
+          for (const video of data.videos || []) {
+            const entry = addMedia({ ...video, thumbnail: video.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(video.youtube)}/hqdefault.jpg` }, video.name || 'Trailer', 'video'); firstTrailer ||= entry;
+          }
+          (data.screenshots || []).forEach((s, i) => addMedia(s, `${game.name} screenshot ${i + 1}`, 'image'));
+          renderMediaRail();
+          const firstMedia = firstTrailer || mediaItems[0];
+          if (firstMedia) selectMedia(firstMedia);
           mediaStatus.textContent = '';
           source.textContent = `View on ${data.source || 'official site'} ↗`; source.href = data.sourceUrl;
-          if (data.videos?.[0]?.youtube) { const link = document.createElement('a'); link.href = `https://www.youtube.com/watch?v=${data.videos[0].youtube}`; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Watch on YouTube ↗'; rail.appendChild(link); }
+          if (data.videos?.[0]?.youtube) { trailerLink.href = `https://www.youtube.com/watch?v=${data.videos[0].youtube}`; trailerLink.hidden = false; }
         } catch (error) {
           if (current() && error.name !== 'AbortError') {
             mediaStatus.textContent = 'Store media is unavailable. You can still open the game.';
