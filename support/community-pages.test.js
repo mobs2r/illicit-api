@@ -201,13 +201,31 @@ test('profile shares always use the canonical brand origin, preferring vanity th
   const start=html.indexOf('    function canonicalProfileUrl('),end=html.indexOf('    function bindProfileSocialActions(',start);
   const context=vm.createContext({URL,window:{location:{origin:'https://staging.invalid',pathname:'/embed'}},String});
   vm.runInContext(html.slice(start,end),context);
-  assert.equal(context.canonicalProfileUrl({uid:42,vanity_url:'mobs2r'}),'https://illicit.page/?id=mobs2r');
-  assert.equal(context.canonicalProfileUrl({uid:42,profile_username:'login-name'}),'https://illicit.page/?id=42');
-  assert.equal(context.canonicalProfileUrl({vanityUrl:'a&b'}),'https://illicit.page/?id=a%26b');
+  assert.equal(context.canonicalProfileUrl({uid:42,vanity_url:'mobs2r'}),'https://omerta.chat/?id=mobs2r');
+  assert.equal(context.canonicalProfileUrl({uid:42,profile_username:'login-name'}),'https://omerta.chat/?id=42');
+  assert.equal(context.canonicalProfileUrl({vanityUrl:'a&b'}),'https://omerta.chat/?id=a%26b');
   context.window.ATLANTIS_PROFILE={product:'atlantis'};
   assert.equal(context.canonicalProfileUrl({uid:42}),'https://ill.up.railway.app/?id=42');
   context.window.ATLANTIS_PROFILE.publicOrigin='https://atlantis.example/';
   assert.equal(context.canonicalProfileUrl({uid:42}),'https://atlantis.example/?id=42');
+});
+
+test('public view links use the brand domain and strip embed-only state', () => {
+  const start=html.indexOf('    function canonicalPublicViewUrl('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  const context=vm.createContext({URL,window:{location:{href:'https://illicit.up.railway.app/?stats&embed=neocities&preview=1#top'}}});
+  vm.runInContext(html.slice(start,end),context);
+  assert.equal(context.canonicalPublicViewUrl(),'https://omerta.chat/?stats=#top');
+  context.window.ATLANTIS_PROFILE={product:'atlantis',publicOrigin:'https://mobs2r.tumblr.com/'};
+  assert.equal(context.canonicalPublicViewUrl(),'https://mobs2r.tumblr.com/?stats=#top');
+});
+
+test('expanded game catalog keeps all requested titles in client and metadata sources', () => {
+  for (const id of ['gta_iii','gta_vice_city','gta_san_andreas','wardogs','osu','eve_online']) {
+    assert.match(html, new RegExp(`\\b${id}: \\{`));
+    assert.match(html, new RegExp(`'${id}'`));
+    assert.ok(require('./game-library').GAMES[id]);
+  }
+  assert.match(html,/cdn\.mos\.cms\.futurecdn\.net\/etXuXYf3qsbitV5x5X9kWW\.jpg/);
 });
 
 test('public connection tiles show handles while retaining accessible provider names and privacy', () => {

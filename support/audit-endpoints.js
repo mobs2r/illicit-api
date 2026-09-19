@@ -992,7 +992,7 @@ for (const marker of ["super_animal_royale: {", "steamId: '843380'", "profileBon
   if (!gameDatabaseBlock.includes(marker)) fail(`Super Animal Royale game entry is missing: ${marker}`);
 }
 const gameLibraryBlock = contentBlock(index, 'const gameLibraryIds = [', 'const csgoOnlyServers = []', 'game library');
-for (const marker of ["'super_animal_royale'", "'minecraft'", 'aria-label="Open ${escapeHtml(game.name)}"', 'library-card-copy']) {
+for (const marker of ["'super_animal_royale'", "'minecraft'", "'gta_iii'", "'gta_vice_city'", "'gta_san_andreas'", "'wardogs'", "'osu'", "'eve_online'", 'aria-label="Open ${escapeHtml(game.name)}"', 'library-card-copy']) {
   if (!gameLibraryBlock.includes(marker)) fail(`Game library artwork tile is missing: ${marker}`);
 }
 if (!gameLibraryBlock.includes('librarySearch')) fail('Game library search is missing');
