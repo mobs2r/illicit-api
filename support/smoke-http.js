@@ -302,7 +302,8 @@ async function run() {
     const source = await response.text();
     assert(response.status === 200, `Expected ${download.id} HTML download 200, received ${response.status}`);
     assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its stable ResupplyLocker filename`);
-    assert(source.includes('omerta:route'), `${download.id} omitted deep-link forwarding`);
+    const routeMessageType = download.id === 'resupplylocker-tumblr' ? 'atlantis:route' : 'omerta:route';
+    assert(source.includes(routeMessageType), `${download.id} omitted deep-link forwarding`);
     if (download.embedId) {
       assert(source.includes(`?embed=${download.embedId}`), `${download.id} did not receive its host-specific embed mode`);
       assert(source.includes(`const EMBED_ID = '${download.embedId}'`), `${download.id} did not receive its host-specific route-sync ID`);
