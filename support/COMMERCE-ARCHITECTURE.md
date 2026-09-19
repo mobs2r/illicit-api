@@ -97,7 +97,7 @@ For a later true recurring subscription, add an explicit renewal schedule, provi
 
 ## Migration sequence
 
-1. Complete SIWE, donation receipts, and private database permissions. Keep WalletConnect disabled until the exact Reown project ID is entered in Railway.
+1. SIWE, donation receipts, and private database permissions are implemented. The operator-supplied Reown Project ID is configured on Omerta Railway with deployment skipped. Before releasing wallet sign-in, deploy the reviewed code, allowlist the iframe's actual `https://illicit.up.railway.app` origin in Reown (the `https://omerta.chat` Neocities wrapper alone is insufficient), and run a real wallet sign-in/link/unlink smoke test. Reown reports allowlist changes can take up to 15 minutes.
 2. Add the commerce kernel and private migration without changing Arcade balance paths. Backfill nothing from gameplay `transactions`.
 3. Configure an operator-approved offer price and scoped server registration, then exercise full quote → verified payment → entitlement → connector check on a staging account before accepting live charges.
 4. Add Faked CC UX and provider-specific webhook inboxes behind feature gates. Reconcile against provider records; test duplicate, under/overpaid, late, refunded, and disputed cases.

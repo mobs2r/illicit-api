@@ -802,7 +802,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
+    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -9629,6 +9629,7 @@ function redirectWithParams(base, params) {
 
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
+  if (error.code === 'IDENTITY_ALREADY_LINKED') return 'identity_already_linked';
   if (['x_api_forbidden', 'x_api_unauthorized', 'x_api_rate_limited', 'x_api_payment_required', 'x_api_unavailable'].includes(error.code)) return error.code;
   if (error.code === '23514' && error.constraint === 'auth_identities_provider_check') return 'auth_provider_schema_outdated';
   const message = String(error.message || '');
@@ -10434,6 +10435,14 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     [provider, providerUserId]
   );
   if (existingIdentity.rows[0]?.existing_deleted_at) throw accountDeletedError();
+  if (provider === 'wallet' && options.linkAccountId
+    && existingIdentity.rows[0]?.account_id
+    && existingIdentity.rows[0].account_id !== options.linkAccountId) {
+    const error = new Error('This wallet is already linked to another Illicit ID.');
+    error.code = 'IDENTITY_ALREADY_LINKED';
+    error.statusCode = 409;
+    throw error;
+  }
   if (existingIdentity.rows[0]?.existing_player_id) {
     if (options.linkAccountId && existingIdentity.rows[0].account_id !== options.linkAccountId) {
       console.warn(`${provider} identity ${providerUserId} already belongs to ${existingIdentity.rows[0].account_id}; signing into that account instead of relinking to ${options.linkAccountId}.`);
@@ -10544,7 +10553,7 @@ async function saveIdentity(client, accountId, user) {
     );
     identityMetadata = mergeGoogleIdentityMetadata(existing.rows[0]?.metadata, identityMetadata);
   }
-  await client.query(
+  const saved = await client.query(
     `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, metadata, linked_at, last_login_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, NOW(), NOW())
      ON CONFLICT (provider, provider_user_id) DO UPDATE
@@ -10555,9 +10564,17 @@ async function saveIdentity(client, accountId, user) {
          email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
          display_on_profile = CASE WHEN EXCLUDED.provider = 'google' THEN false ELSE auth_identities.display_on_profile END,
          metadata = CASE WHEN EXCLUDED.provider IN ('google', 'wallet') THEN EXCLUDED.metadata ELSE auth_identities.metadata END,
-         last_login_at = NOW()`,
+         last_login_at = NOW()
+     WHERE EXCLUDED.provider <> 'wallet' OR auth_identities.account_id = EXCLUDED.account_id
+     RETURNING account_id`,
     [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized, displayOnProfile, JSON.stringify(identityMetadata)]
   );
+  if (provider === 'wallet' && saved.rowCount !== 1) {
+    const error = new Error('This wallet is already linked to another Illicit ID.');
+    error.code = 'IDENTITY_ALREADY_LINKED';
+    error.statusCode = 409;
+    throw error;
+  }
 }
 
 async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
