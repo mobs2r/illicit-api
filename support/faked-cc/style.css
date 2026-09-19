@@ -110,6 +110,24 @@ body.omerta-light-mode #billingView,
 
 #billingView .billing-layout { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .9fr); }
 #billingView .billing-stack { display: grid; gap: 14px; min-width: 0; }
+#billingView .billing-overview {
+  align-items: center;
+  background: var(--billing-surface);
+  border: 1px solid var(--billing-line);
+  border-radius: 14px;
+  display: grid;
+  gap: 16px;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  padding: 13px 18px;
+}
+#billingView .billing-overview-title { display: grid; gap: 3px; min-width: 0; }
+#billingView .billing-overview-title strong { color: var(--billing-text); font-size: 14px; }
+#billingView .billing-overview-title > span:last-child { color: var(--billing-muted); font-size: 10px; }
+#billingView .billing-overview-stat { border-left: 1px solid var(--billing-line); display: grid; gap: 2px; min-width: 92px; padding-left: 16px; }
+#billingView .billing-overview-stat strong { color: var(--billing-accent); font-size: 19px; line-height: 1; }
+#billingView .billing-overview-stat span { color: var(--billing-muted); font-size: 10px; white-space: nowrap; }
+#billingView .billing-refresh { white-space: nowrap; }
 #billingView .billing-panel, #billingView .billing-credential {
   background: var(--billing-surface);
   border: 1px solid var(--billing-line);
@@ -129,6 +147,12 @@ body.omerta-light-mode #billingView,
 #billingView .billing-card-head strong { font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
 #billingView .billing-card p { font-size: 10px; line-height: 1.5; margin: 7px 0 0; overflow-wrap: anywhere; }
 #billingView .billing-card .omerta-btn { margin-top: 10px; }
+#billingView .billing-quote { border-top: 1px solid var(--billing-line); display: grid; gap: 9px; margin-top: 10px; padding-top: 10px; }
+#billingView .billing-quote-line { align-items: center; display: flex; gap: 10px; justify-content: space-between; min-width: 0; }
+#billingView .billing-quote-line > div { display: grid; gap: 3px; min-width: 0; }
+#billingView .billing-quote-line span { color: var(--billing-muted); font-size: 9px; text-transform: uppercase; }
+#billingView .billing-quote-line code { color: var(--billing-text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; overflow-wrap: anywhere; }
+#billingView .billing-quote-line .omerta-btn { flex: none; margin: 0; }
 #billingView .billing-tag { border: 1px solid var(--billing-line); border-radius: 99px; color: var(--billing-accent); flex: none; font-size: 9px; padding: 4px 8px; text-transform: capitalize; }
 #billingView .billing-tag.active { border-color: #56835f; color: #8fdba1; }
 #billingView .billing-register { border-top: 1px solid var(--billing-line); margin-top: 16px; padding-top: 16px; }
@@ -150,9 +174,13 @@ body.omerta-light-mode #billingView,
 #billingView .billing-receipt dl { display: grid; font-size: 10px; gap: 7px; grid-template-columns: 55px 1fr; }
 #billingView .billing-receipt dt { color: var(--billing-muted); }
 #billingView .billing-receipt dd { margin: 0; overflow-wrap: anywhere; }
+#billingView .billing-receipt-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+#billingView .billing-receipt-actions .omerta-btn { font-size: 10px; }
 #billingView .billing-verify { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 #billingView .billing-verify label { flex: 0 0 100%; margin: 0; }
 #billingView .billing-verify input { flex: 1 1 190px; }
+#billingView .billing-text-link { background: none; border: 0; color: var(--billing-accent); cursor: pointer; font: inherit; font-size: 11px; margin-top: 15px; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+#billingView .billing-text-link:focus-visible, #billingView .billing-footnote button:focus-visible { border-radius: 3px; outline: 2px solid var(--billing-accent); outline-offset: 3px; }
 
 #billingView .billing-credential { border-color: var(--billing-accent); display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
 #billingView .billing-credential strong { font-size: 13px; }
@@ -161,6 +189,8 @@ body.omerta-light-mode #billingView,
 #billingView .billing-credential-actions { align-items: center; display: flex; gap: 7px; }
 #billingView .billing-signed-out { align-items: center; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr); }
 #billingView .billing-signed-out p { color: var(--billing-muted); font-size: 12px; line-height: 1.5; }
+#billingView .billing-unavailable { align-items: center; display: flex; flex-wrap: wrap; gap: 22px; justify-content: space-between; }
+#billingView .billing-unavailable p { color: var(--billing-muted); font-size: 12px; line-height: 1.5; margin: 0; }
 #billingView .billing-steps { border-left: 1px solid var(--billing-line); display: grid; gap: 10px; padding-left: 28px; }
 #billingView .billing-steps div { align-items: center; display: flex; gap: 12px; font-size: 11px; }
 #billingView .billing-steps b { color: var(--billing-accent); font-size: 10px; letter-spacing: .08em; }
@@ -170,6 +200,8 @@ body.omerta-light-mode #billingView,
 
 @media (max-width: 760px) {
   #billingView .billing-layout { grid-template-columns: 1fr; }
+  #billingView .billing-overview { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #billingView .billing-overview-title { grid-column: 1 / -1; }
   #billingView .billing-signed-out { grid-template-columns: 1fr; }
   #billingView .billing-steps { border-left: 0; border-top: 1px solid var(--billing-line); padding: 16px 0 0; }
   #billingView .billing-plan { position: static; }
@@ -182,4 +214,7 @@ body.omerta-light-mode #billingView,
   #billingView .billing-hero { grid-template-columns: 1fr; }
   #billingView .billing-hero-mark { display: none; }
   #billingView .billing-field-action { flex-direction: column; }
+  #billingView .billing-overview { gap: 12px; grid-template-columns: 1fr 1fr; }
+  #billingView .billing-overview-stat { min-width: 0; }
+  #billingView .billing-refresh { grid-column: 1 / -1; }
 }

@@ -22396,6 +22396,12 @@
               <div class="billing-credential-actions"><button id="billingCopyCredential" type="button" class="omerta-btn">Copy</button><button id="billingCloseCredential" type="button" class="omerta-btn">I saved it</button></div>
             </section>
             <div id="billingAccountContent" class="billing-layout" hidden>
+              <div class="billing-overview">
+                <div class="billing-overview-title"><span class="billing-eyebrow">YOUR WORKSPACE</span><strong>Operator overview</strong><span id="billingLastUpdated">Checking your account…</span></div>
+                <div class="billing-overview-stat"><strong id="billingActiveCount">0</strong><span>Active servers</span></div>
+                <div class="billing-overview-stat"><strong id="billingOpenQuoteCount">0</strong><span>Open quotes</span></div>
+                <button id="billingRefreshBtn" type="button" class="omerta-btn billing-refresh">Refresh status</button>
+              </div>
               <div class="billing-stack">
                 <section class="billing-panel">
                   <div class="billing-panel-head"><div><span class="billing-eyebrow">01 / CONNECT</span><h3>Your servers</h3></div><span id="billingServerCount" class="billing-count">0</span></div>
@@ -22414,12 +22420,17 @@
                 <p class="billing-muted">A 30-day prepaid server license. Access starts only after a matching on-chain transfer has been independently confirmed.</p>
                 <div id="billingAvailability" class="billing-availability">Checking availability…</div>
                 <form id="billingCheckoutForm" hidden><label for="billingCheckoutServer">Server</label><select id="billingCheckoutServer" required></select><label for="billingCheckoutChain">Payment network</label><select id="billingCheckoutChain" required></select><strong id="billingPlanPrice" class="billing-price"></strong><button type="submit" class="omerta-btn billing-primary">Create payment quote</button></form>
-                <div id="billingReceipt" class="billing-receipt" hidden><strong>Exact payment quote</strong><p>Send only the exact amount to this address on the selected network before expiry.</p><dl><dt>Network</dt><dd id="billingReceiptChain"></dd><dt>Amount</dt><dd id="billingReceiptAmount"></dd><dt>Address</dt><dd id="billingReceiptAddress"></dd><dt>Expires</dt><dd id="billingReceiptExpiry"></dd></dl><p>Then enter the transaction ID under Orders &amp; access. Connecting a wallet alone does not pay an invoice.</p></div>
+                <div id="billingReceipt" class="billing-receipt" hidden><strong>Exact payment quote</strong><p>Send only the exact amount to this address on the selected network before expiry.</p><dl><dt>Network</dt><dd id="billingReceiptChain"></dd><dt>Amount</dt><dd id="billingReceiptAmount"></dd><dt>Address</dt><dd id="billingReceiptAddress"></dd><dt>Expires</dt><dd id="billingReceiptExpiry"></dd></dl><div class="billing-receipt-actions"><button id="billingCopyAmount" type="button" class="omerta-btn">Copy amount</button><button id="billingCopyAddress" type="button" class="omerta-btn">Copy address</button></div><p>Then enter the transaction ID under Orders &amp; access. Connecting a wallet alone does not pay an invoice.</p></div>
+                <button id="billingDownloadsBtn" type="button" class="billing-text-link">Get the Resupply connector ↗</button>
               </aside>
             </div>
             <section id="billingSignedOut" class="billing-panel billing-signed-out" hidden>
               <div class="billing-signed-out-copy"><span class="billing-eyebrow">ILLICIT ID REQUIRED</span><h3>Sign in to view your servers</h3><p>Your billing history belongs to your account and is never shown on a public profile.</p><button id="billingSignInBtn" type="button" class="omerta-btn billing-primary">Open sign-in</button></div>
               <div class="billing-steps" aria-label="How operator access works"><div><b>01</b><span>Register a server</span></div><div><b>02</b><span>Keep its scoped credential</span></div><div><b>03</b><span>Access follows verified entitlement</span></div></div>
+            </section>
+            <section id="billingUnavailable" class="billing-panel billing-unavailable" hidden>
+              <div><span class="billing-eyebrow">CONNECTION INTERRUPTED</span><h3>We could not confirm your billing session.</h3><p>Your servers and orders have not been shown. Try again when the connection is stable.</p></div>
+              <button id="billingRetryBtn" type="button" class="omerta-btn billing-primary">Try again</button>
             </section>
             <p class="billing-footnote">Faked CC presents the payment experience. Illicit API keeps the order and access records. <button id="billingAboutBtn" type="button">About Resupply Locker ↗</button></p>
           </div>
@@ -43954,6 +43965,7 @@
     safeOn('billingSignInBtn', 'click', openAccountSettings);
     safeOn('openBillingFromAbout', 'click', event => { event.preventDefault(); switchTab('billing'); });
     safeOn('billingAboutBtn', 'click', () => { switchTab('info'); document.querySelector('[data-legal-topic="resupply"]')?.click(); });
+    safeOn('billingDownloadsBtn', 'click', () => switchTab('downloads'));
     safeOn('refreshB1Collectors', 'click', refreshB1CollectorCounts);
     safeOn('b1CollectorSearch', 'input', renderB1Collectors);
     safeOn('b1CollectorScope', 'change', renderB1Collectors);
