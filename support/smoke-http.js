@@ -461,6 +461,8 @@ async function run() {
   for (const origin of ['verify.walletconnect.com', 'verify.walletconnect.org', 'secure.walletconnect.com', 'secure.walletconnect.org']) {
     assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted WalletConnect verification origin ${origin}`);
   }
+  const walletIcon = await fetch(`${baseUrl}/assets/social/omerta-zap-dark.png`);
+  assert(walletIcon.status === 200 && (walletIcon.headers.get('content-type') || '').includes('image/png'), 'WalletConnect Omerta icon is not served as a PNG');
 
   const artRoute = await fetch(`${baseUrl}/?art`);
   const artHtml = await artRoute.text();

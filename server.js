@@ -26940,6 +26940,11 @@ app.get('/assets/library/webfishing.jpg', (req, res) => {
   return res.sendFile(path.join(__dirname, 'assets', 'library', 'webfishing.jpg'));
 });
 
+app.get('/assets/social/omerta-zap-dark.png', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  return res.type('image/png').sendFile(path.join(__dirname, 'assets', 'social', 'omerta-zap-dark.png'));
+});
+
 app.get('/library-assets/hls.min.js', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
   return res.type('application/javascript').sendFile(require.resolve('hls.js/dist/hls.min.js'));

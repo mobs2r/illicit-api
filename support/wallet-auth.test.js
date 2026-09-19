@@ -39,4 +39,6 @@ test('the Reown verification frames are allowed by the app content policy', () =
     'https://secure.walletconnect.com',
     'https://secure.walletconnect.org'
   ]) assert.match(server, new RegExp(origin.replaceAll('.', '\\.')));
+  assert.match(client, /icons: \[`\$\{appOrigin\}\/assets\/social\/omerta-zap-dark\.png`\]/);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'social', 'omerta-zap-dark.png')));
 });

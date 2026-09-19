@@ -4,6 +4,7 @@ let provider;
 
 async function authenticate({ projectId, apiBase = '', linkTicket = '' }) {
   if (!projectId) throw new Error('WalletConnect is not configured yet.');
+  const appOrigin = new URL(apiBase || window.location.origin).origin;
   provider ||= await EthereumProvider.init({
     projectId,
     chains: [1],
@@ -14,8 +15,8 @@ async function authenticate({ projectId, apiBase = '', linkTicket = '' }) {
     metadata: {
       name: 'Omerta Chat',
       description: 'Connect a wallet to Illicit ID',
-      url: 'https://omerta.chat',
-      icons: ['https://omerta.chat/assets/icon-192.png']
+      url: appOrigin,
+      icons: [`${appOrigin}/assets/social/omerta-zap-dark.png`]
     },
     qrModalOptions: { themeMode: 'dark' }
   });
