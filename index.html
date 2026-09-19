@@ -8934,6 +8934,25 @@
       min-height: 118px;
     }
 
+    #cryptoDonationClaimPanel[hidden] { display: none; }
+    #cryptoDonationClaimPanel {
+      margin: 0 10px 12px;
+      min-height: 0;
+    }
+    #cryptoDonationClaimPanel .crypto-wallet-value {
+      color: #F4EFEA;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+    .crypto-donation-amount {
+      align-items: center;
+      display: flex;
+      gap: 10px;
+      margin: 8px 10px 0;
+    }
+    .crypto-donation-amount input { max-width: 110px; }
+
     .donation-ball-preview {
       align-items: center;
       background: #0B0908;
@@ -22279,22 +22298,31 @@
               </details>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
+            <div class="item-meta" style="padding:0 10px;">Sign in and create a fresh quote before sending. Only the exact quoted amount and a confirmed transaction can mint a ball; the quote includes a small price-movement buffer. Every separate qualifying donation can mint another tradable ball.</div>
+            <label class="crypto-donation-amount" for="cryptoDonationUsdAmount"><span>Donation amount (USD, $2 minimum)</span><input id="cryptoDonationUsdAmount" class="setting-input" type="number" min="2" max="1000" step="0.01" value="2.00"></label>
             <div class="donation-grid">
               <div class="donation-card">
                 <div class="donation-title">$BTC Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="bitcoin"></div>
-                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
+                <button type="button" class="donation-link" data-crypto-quote="btc">Donate $2+</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$ETH Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="ethereum"></div>
-                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
+                <button type="button" class="donation-link" data-crypto-quote="eth">Donate $2+</button>
               </div>
               <div class="donation-card">
                 <div class="donation-title">$SOL Ball</div>
                 <div class="donation-ball-preview" data-donation-ball="solana"></div>
-                <button type="button" class="donation-link" disabled title="Unavailable">Unlock</button>
+                <button type="button" class="donation-link" data-crypto-quote="sol">Donate $2+</button>
               </div>
+            </div>
+            <div class="donation-card" id="cryptoDonationClaimPanel" hidden>
+              <div class="donation-title" id="cryptoDonationQuoteTitle">Donation quote</div>
+              <div class="item-meta" id="cryptoDonationQuoteDetails"></div>
+              <code class="crypto-wallet-value" id="cryptoDonationExactAmount"></code>
+              <input class="setting-input" id="cryptoDonationTxId" placeholder="Paste the confirmed transaction ID">
+              <button type="button" class="donation-link" id="cryptoDonationClaimBtn">Verify transaction &amp; mint ball</button>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Tip leaderboard</div>
             <div class="tip-leaderboard-note">Verified tips recorded by the app contribute to the public ranking. Hide yours at any time in Settings.</div>
@@ -22302,18 +22330,18 @@
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto wallets</div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">BTC</div>
-              <code class="crypto-wallet-value">&mdash;</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
+              <code class="crypto-wallet-value" data-crypto-address="btc">Loading…</code>
+              <button type="button" class="copy-wallet-btn" data-crypto-copy="btc">Copy</button>
             </div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">ETH</div>
-              <code class="crypto-wallet-value">&mdash;</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
+              <code class="crypto-wallet-value" data-crypto-address="eth">Loading…</code>
+              <button type="button" class="copy-wallet-btn" data-crypto-copy="eth">Copy</button>
             </div>
             <div class="crypto-wallet-row">
               <div class="crypto-wallet-label">SOL</div>
-              <code class="crypto-wallet-value">&mdash;</code>
-              <button type="button" class="copy-wallet-btn" data-wallet="" disabled>Copy</button>
+              <code class="crypto-wallet-value" data-crypto-address="sol">Loading…</code>
+              <button type="button" class="copy-wallet-btn" data-crypto-copy="sol">Copy</button>
             </div>
           </div>
         </div>
@@ -22695,9 +22723,9 @@
               </article>
               <article class="legal-topic active" data-legal-panel="mobs2r">
                 <h2>Who is mobs2r?</h2>
-                <p>mobs2r is the independent creator and operator behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
+                <p>mobs2r is the founder and operator of Illicit Corporation, the registered business name behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
                 <p>The project is experimental, community-driven, and built around small internet tools, games, cosmetics, and social spaces that can eventually be self-hosted by other server operators.</p>
-                <div class="legal-note">Illicit is not a corporation, publisher, or official representative of any third-party platform named on the site.</div>
+                <div class="legal-note">Illicit Corporation is an independent business and is not a publisher or official representative of any third-party platform named on the site.</div>
               </article>
 
               <article class="legal-topic" data-legal-panel="resupply">
@@ -22717,7 +22745,7 @@
 
               <article class="legal-topic" data-legal-panel="privacy">
                 <h2>Privacy Policy</h2>
-                <p>This policy explains what Illicit collects, why it is used, how it is stored, and what happens when account data is removed. The short version is that Omerta Chat, Resupply Locker, and Illicit API need account, economy, inventory, chat, social, session, and integration data to keep persistent profiles, Steam emotes, Arcade games, trades, leaderboards, and connected game servers working.</p>
+                <p>Illicit Corporation operates Omerta Chat, Resupply Locker, and Illicit API. This policy explains what the services collect, why it is used, how it is stored, and what happens when account data is removed. The services need account, economy, inventory, chat, social, session, and integration data to keep persistent profiles, Steam emotes, Arcade games, trades, leaderboards, and connected game servers working.</p>
                 <p>Account data may include your internal account ID, permanent UID, username, avatar, profile settings, privacy choices, linked-provider identities, session records, recovery email where provided, password hash for local login, OAuth connection state, and display preferences. Economy and Arcade data may include coins, B1 counts, item ownership, loadouts, repair state, scratchers, utility items, trades, market listings, lottery records, tips, transfers, promo redemptions, daily spins, game results, achievements, quests, active effects, and audit reasons for balance or inventory changes.</p>
                 <p>Chat and social data may include public channel messages, direct messages, trade messages, reactions, edits, deleted-message state, emote metadata, GIF metadata, moderation state, bans, blocked-term matches, friends, friend requests, followers, following, hidden trade candidates, and trade notifications. Connected integrations may include Steam profile data, Steam backpack and emote cache, current Steam game, selected or currently playing music and radio station metadata, Google profile or email data where linked, Spotify or SoundCloud identity and encrypted OAuth tokens where linked, external API usernames, encrypted personal API credentials, normalized activity statistics, Discord or other provider IDs where configured, and restricted profile links only when a user explicitly enables verified 18+ access.</p>
                 <p>Illicit uses this data to sign users in, keep sessions persistent, sync eligible emotes, run the economy, protect balances and item ownership, prevent spam or exploits, moderate harmful content, and let Resupply Locker mirror selected coins, ranks, stats, or profile data inside third-party games. Passwords are hashed, sensitive connection tokens are encrypted when storage is required, and public data may be cached briefly.</p>
@@ -22732,7 +22760,7 @@
 
               <article class="legal-topic" data-legal-panel="terms">
                 <h2>Terms &amp; Conditions</h2>
-                <p>By using illicit.page, Omerta Chat, Resupply Locker, Illicit API, or the connected Arcade economy, you agree that the service is experimental, early access, and provided as-is. Features may change, break, be reset, be restricted, or be removed while the project is developed. No uninterrupted access, permanent feature availability, market value, cash value, or future compatibility is promised.</p>
+                <p>These services are operated by Illicit Corporation. By using illicit.page, Omerta Chat, Resupply Locker, Illicit API, or the connected Arcade economy, you agree that the service is experimental, early access, and provided as-is. Features may change, break, be reset, be restricted, or be removed while the project is developed. No uninterrupted access, permanent feature availability, market value, cash value, or future compatibility is promised.</p>
                 <p>Coins, items, tickets, cosmetics, ranks, stats, emotes, and other account features are digital service records for this ecosystem. They are not legal tender, securities, stored-value accounts, or promises of real-world payout. You may not exploit bugs, duplicate items, automate abuse, evade moderation, harass users, use slurs, spam links, launder compromised assets, or interfere with the economy. Illicit may reverse abusive activity, moderate messages, limit accounts, remove access, or burn illegitimate assets when needed to protect the service.</p>
                 <p>Account deletion follows the Privacy Policy. Your UID is retained as a deleted-account tombstone, remaining coins and items in your own wallet/backpack are permanently burned, and mints already transferred to other users remain with their current owners. Market, trade, chat, moderation, and audit records may preserve enough context to keep other users' histories and the economy consistent.</p>
                 <p>Restricted features require verified 18+ access. Users are responsible for what they connect, display, trade, say, upload, or send through the service.</p>
@@ -22748,7 +22776,7 @@
                 <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
                 <p>Restricted integrations are omitted from the default experience and returned only during a verified 18+ session. Google Fonts powers site typography and Name Font Change cosmetics. GIPHY or Tenor may be used for optional GIF search. SteamDB and Steam store assets may be used for game references and Arcade artwork. Open-source dependencies retain their original licenses; the complete dependency and implementation notes live in the GitHub README.</p>
                 <p>Game names, logos, screenshots, emotes, profile images, partner logos, trademarks, and hosted brand assets remain the property of their respective owners. Their presence is for identification, interoperability, credit, navigation, user profile display, or integration behavior and does not imply endorsement unless a relationship is explicitly stated.</p>
-                <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA</div>
+                <div class="legal-note"><span class="zap-logo">&#9889;</span> OMERTA · An Illicit Corporation service</div>
               </article>
             </section>
           </div>
@@ -23720,6 +23748,34 @@
       lovense: { name: 'Lovense', domain: 'lovense.com', className: '', adult: true },
       pishock: { name: 'PiShock', domain: 'pishock.com', className: '', adult: true }
     };
+
+    // Product reach is only an ordering hint. We never display made-up DAU
+    // figures, and only providers validated by the server appear in the UI.
+    const AUTH_PROVIDER_POPULARITY = [
+      'google', 'facebook', 'apple', 'discord', 'tiktok', 'x', 'steam', 'reddit',
+      'twitch', 'github', 'linkedin', 'roblox', 'spotify', 'tumblr', 'kick',
+      'xbox', 'epic', 'yandex', 'vk', 'battlenet', 'riot', 'soundcloud', 'osu',
+      'pinterest', 'line', 'kakao', 'naver', 'wallet', 'gitlab', 'bitbucket',
+      'strava', 'patreon', 'eve', 'bungie', 'huggingface', 'netlify', 'school42'
+    ];
+    const AUTH_PROVIDER_POPULARITY_INDEX = new Map(AUTH_PROVIDER_POPULARITY.map((id, index) => [id, index]));
+    const CONNECTION_ONLY_PROVIDERS = new Set(['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']);
+
+    function sortAuthProvidersByPopularity(providers) {
+      return [...new Set(providers)].sort((a, b) =>
+        (AUTH_PROVIDER_POPULARITY_INDEX.get(a) ?? 9999) - (AUTH_PROVIDER_POPULARITY_INDEX.get(b) ?? 9999)
+        || providerName(a).localeCompare(providerName(b))
+      );
+    }
+
+    function configuredAuthProviders(options = {}) {
+      return sortAuthProvidersByPopularity(Object.keys(AUTH_PROVIDER_META).filter(id => {
+        if (!authConfigValidated || ['local', 'website', 'gunslol'].includes(id)) return false;
+        if (!authProviderEnabled(id) || authConfig.providers?.[id]?.manualOnly) return false;
+        if (!options.includeConnectionOnly && CONNECTION_ONLY_PROVIDERS.has(id)) return false;
+        return !isAdultAuthProvider(id) || canViewAdultContent();
+      }));
+    }
 
     function providerName(provider) {
       return AUTH_PROVIDER_META[provider]?.name || 'Account';
@@ -27284,6 +27340,83 @@
         target.innerHTML = renderBallPreview(item);
       });
     }
+
+    let cryptoDonationConfig = null;
+    let activeCryptoDonationQuote = null;
+
+    async function loadCryptoDonationConfig() {
+      try {
+        const response = await fetch(`${API_BASE}/api/public/crypto-donations/config`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not load crypto wallets.');
+        cryptoDonationConfig = data;
+        document.querySelectorAll('[data-crypto-address]').forEach(node => {
+          node.textContent = data.chains?.[node.dataset.cryptoAddress]?.address || 'Unavailable';
+        });
+        document.querySelectorAll('[data-crypto-copy]').forEach(button => {
+          button.disabled = !data.chains?.[button.dataset.cryptoCopy]?.address;
+          button.onclick = () => copyDonationWallet({ getAttribute: () => data.chains?.[button.dataset.cryptoCopy]?.address || '' });
+        });
+        document.querySelectorAll('[data-crypto-quote]').forEach(button => {
+          button.onclick = () => createCryptoDonationQuote(button.dataset.cryptoQuote);
+        });
+      } catch (err) {
+        showToast(err.message || 'Could not load crypto wallets.', 'warning');
+      }
+    }
+
+    async function createCryptoDonationQuote(chain) {
+      if (!currentUser || !getSessionToken()) return showToast('Sign in before creating a donation quote.', 'warning');
+      const amountUsd = Number(document.getElementById('cryptoDonationUsdAmount')?.value || 2);
+      if (!Number.isFinite(amountUsd) || amountUsd < 2) return showToast('Donation quotes start at $2 USD.', 'warning');
+      try {
+        const response = await fetch(`${API_BASE}/api/me/crypto-donations/intents`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ chain, amountUsd })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not create a donation quote.');
+        activeCryptoDonationQuote = data;
+        const panel = document.getElementById('cryptoDonationClaimPanel');
+        panel.hidden = false;
+        document.getElementById('cryptoDonationQuoteTitle').textContent = `${data.symbol} donation → ${providerName('local')} ${getCatalogItem(data.rewardItemId)?.name || 'Crypto Ball'}`;
+        document.getElementById('cryptoDonationQuoteDetails').textContent = `Send this exact amount to ${data.address}. This quote expires ${new Date(data.expiresAt).toLocaleTimeString()}. Every separate qualifying transaction can mint another ball.`;
+        document.getElementById('cryptoDonationExactAmount').textContent = `${data.exactAmount} ${data.symbol}`;
+        document.getElementById('cryptoDonationTxId').value = '';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        showToast(err.message || 'Could not create a donation quote.', 'warning');
+      }
+    }
+
+    async function claimCryptoDonation() {
+      const transactionId = document.getElementById('cryptoDonationTxId')?.value.trim();
+      if (!activeCryptoDonationQuote || !transactionId) return showToast('Create a quote and paste its transaction ID.', 'warning');
+      const button = document.getElementById('cryptoDonationClaimBtn');
+      button.disabled = true;
+      try {
+        const response = await fetch(`${API_BASE}/api/me/crypto-donations/claim`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ intentId: activeCryptoDonationQuote.intentId, transactionId })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 202) {
+          showToast(`Waiting for confirmations (${data.confirmations}/${data.requiredConfirmations}).`, 'warning');
+          return;
+        }
+        if (!response.ok) throw new Error(data.error || 'Could not verify this donation.');
+        showToast(`${getCatalogItem(data.rewardItemId)?.name || 'Crypto Ball'} minted to your inventory.`, 'success');
+        await refreshServerInventory({ force: true });
+        document.getElementById('cryptoDonationClaimPanel').hidden = true;
+        activeCryptoDonationQuote = null;
+      } catch (err) {
+        showToast(err.message || 'Could not verify this donation.', 'warning');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById('cryptoDonationClaimBtn')?.addEventListener('click', claimCryptoDonation);
 
     async function renderTipLeaderboard() {
       const root = document.getElementById('tipLeaderboard');
@@ -31191,7 +31324,7 @@
         ...MUSIC_CONNECTION_PROVIDERS,
         ...(canViewAdultContent() ? ADULT_OAUTH_CONNECTION_PROVIDERS : [])
       ];
-      return linkButtonGroupHtml([...new Set(providers)], 'connection-button-cloud');
+      return linkButtonGroupHtml(sortAuthProvidersByPopularity([...new Set(providers)].filter(authProviderEnabled)), 'connection-button-cloud');
     }
 
     function rememberTwoFactorChallenge(challenge) {
@@ -31771,7 +31904,7 @@
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
-            ${linkButtonGroupHtml(['steam', 'google', 'discord', 'twitch', 'x', 'roblox', 'kick', 'soundcloud', 'tumblr'].filter(authProviderEnabled))}
+            ${linkButtonGroupHtml(configuredAuthProviders({ includeConnectionOnly: true }))}
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -31800,63 +31933,11 @@
             <div class="steam-setting-header">
               <span>Sign in</span>
             </div>
-            <div class="auth-provider-row">
-              ${authProviderButton('steam', 'id="steamLoginModalBtn"', 'Steam')}
-              ${authProviderButton('discord', 'id="discordLoginModalBtn"', 'Discord')}
-              ${authProviderButton('google', 'id="googleLoginModalBtn"', 'Google')}
-              ${authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
-              ${authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
-              ${authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
-              ${authProviderEnabled('kick') ? authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick') : ''}
-              ${authProviderButton('soundcloud', 'id="soundcloudLoginModalBtn"', 'SoundCloud')}
-              ${authProviderButton('tumblr', 'id="tumblrLoginModalBtn"', 'Tumblr')}
-            </div>
-            <details class="auth-more-panel">
-              <summary>More sign-in options</summary>
-              <div class="auth-provider-row">
-                ${authProviderButton('yandex', 'id="yandexLoginModalBtn"', 'Yandex')}
-                ${authProviderButton('vk', 'id="vkLoginModalBtn"', 'VK')}
-                ${!authProviderEnabled('twitch') ? authProviderButton('twitch', 'id="twitchLoginModalBtn"', 'Twitch') : ''}
-                ${!authProviderEnabled('kick') ? authProviderButton('kick', 'id="kickLoginModalBtn"', 'Kick') : ''}
-                ${authProviderButton('reddit', 'id="redditLoginModalBtn"', 'Reddit')}
-                ${authProviderButton('xbox', 'id="xboxLoginModalBtn"', 'Xbox')}
-                ${authProviderButton('epic', 'id="epicLoginModalBtn"', 'Epic')}
-                ${!authProviderEnabled('roblox') ? authProviderButton('roblox', 'id="robloxLoginModalBtn"', 'Roblox') : ''}
-                ${authProviderButton('facebook', 'id="facebookLoginModalBtn"', 'Facebook')}
-                ${authProviderButton('gog', 'id="gogLoginModalBtn"', 'GOG')}
-                ${!authProviderEnabled('x') ? authProviderButton('x', 'id="xLoginModalBtn"', 'X') : ''}
-                ${authProviderButton('github', 'id="githubLoginModalBtn"', 'GitHub')}
-                ${authProviderButton('battlenet', 'id="battlenetLoginModalBtn"', 'Battle.net')}
-                ${authProviderButton('osu', 'id="osuLoginModalBtn"', 'osu!')}
-                ${authProviderButton('strava', 'id="stravaLoginModalBtn"', 'Strava')}
-                ${authProviderButton('bitbucket', 'id="bitbucketLoginModalBtn"', 'Bitbucket')}
-                ${authProviderButton('patreon', 'id="patreonLoginModalBtn"', 'Patreon')}
-                ${authProviderButton('tiktok', 'id="tiktokLoginModalBtn"', 'TikTok')}
-                ${authProviderButton('riot', 'data-auth-provider="riot"', 'Riot Games')}
-                ${authProviderButton('gitlab', 'data-auth-provider="gitlab"', 'GitLab')}
-                ${authProviderButton('digitalocean', 'data-auth-provider="digitalocean"', 'DigitalOcean')}
-                ${authProviderButton('heroku', 'data-auth-provider="heroku"', 'Heroku')}
-                ${authProviderButton('linkedin', 'data-auth-provider="linkedin"', 'LinkedIn')}
-                ${authProviderButton('entra', 'data-auth-provider="entra"', 'Microsoft Entra')}
-                ${authProviderButton('slack', 'data-auth-provider="slack"', 'Slack')}
-                ${authProviderButton('atlassian', 'data-auth-provider="atlassian"', 'Atlassian')}
-                ${authProviderButton('pinterest', 'data-auth-provider="pinterest"', 'Pinterest')}
-                ${authProviderButton('line', 'data-auth-provider="line"', 'LINE')}
-                ${authProviderButton('bungie', 'data-auth-provider="bungie"', 'Bungie.net')}
-                ${authProviderButton('eve', 'data-auth-provider="eve"', 'EVE Online')}
-                ${authProviderButton('huggingface', 'data-auth-provider="huggingface"', 'Hugging Face')}
-                ${authProviderButton('netlify', 'data-auth-provider="netlify"', 'Netlify')}
-                ${authProviderButton('school42', 'data-auth-provider="school42"', '42 School')}
-                ${authProviderButton('naver', 'data-auth-provider="naver"', 'Naver')}
-                ${authProviderButton('kakao', 'data-auth-provider="kakao"', 'Kakao')}
-                ${authProviderButton('salesforce', 'data-auth-provider="salesforce"', 'Salesforce')}
-                ${authProviderButton('box', 'data-auth-provider="box"', 'Box')}
-                ${authProviderButton('apple', 'data-auth-provider="apple"', 'Apple')}
-                ${authProviderButton('psn', 'data-auth-provider="psn"', 'PlayStation')}
-                ${authProviderButton('wechat', 'data-auth-provider="wechat"', 'WeChat')}
-                ${authProviderButton('wallet', 'id="walletLoginModalBtn"', 'WalletConnect')}
+            <div class="auth-more-panel">
+              <div class="auth-provider-row connection-button-cloud">
+                ${configuredAuthProviders().map(provider => authProviderButton(provider, `data-auth-provider="${provider}"`, providerName(provider))).join('')}
               </div>
-            </details>
+            </div>
             <div class="auth-divider"><span>Illicit account</span></div>
             <div class="local-auth-fields">
               <input id="localLoginInput" class="cbox-input" placeholder="Username or email" aria-label="Illicit username or email" autocomplete="username">
@@ -31875,32 +31956,6 @@
             </details>
           </div>
         `;
-        const loginBtn = document.getElementById('steamLoginModalBtn');
-        if (loginBtn) loginBtn.addEventListener('click', () => {
-          if (typeof playSound === 'function') playSound('click');
-          beginSteamAuth();
-        });
-        document.getElementById('discordLoginModalBtn')?.addEventListener('click', () => loginWithDiscord());
-        document.getElementById('googleLoginModalBtn')?.addEventListener('click', () => loginWithGoogle());
-        document.getElementById('yandexLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('yandex'));
-        document.getElementById('vkLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('vk'));
-        document.getElementById('twitchLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('twitch'));
-        document.getElementById('kickLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('kick'));
-        document.getElementById('redditLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('reddit'));
-        document.getElementById('xboxLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('xbox'));
-        document.getElementById('epicLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('epic'));
-        document.getElementById('robloxLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('roblox'));
-        document.getElementById('facebookLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('facebook'));
-        document.getElementById('gogLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('gog'));
-        document.getElementById('xLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('x'));
-        document.getElementById('githubLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('github'));
-        document.getElementById('battlenetLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('battlenet'));
-        document.getElementById('osuLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('osu'));
-        document.getElementById('stravaLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('strava'));
-        document.getElementById('bitbucketLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('bitbucket'));
-        document.getElementById('patreonLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('patreon'));
-        document.getElementById('tiktokLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('tiktok'));
-        document.getElementById('walletLoginModalBtn')?.addEventListener('click', () => beginAuthProvider('wallet'));
         container.querySelectorAll('[data-auth-provider]').forEach(button => {
           button.addEventListener('click', () => beginAuthProvider(button.getAttribute('data-auth-provider')));
         });
@@ -31971,6 +32026,38 @@
       return true;
     }
 
+    let walletConnectClientLoad = null;
+    function loadWalletConnectClient() {
+      if (window.OmertaWalletConnect?.authenticate) return Promise.resolve();
+      walletConnectClientLoad ||= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `${API_BASE}/walletconnect-client.js`;
+        script.async = true;
+        script.onload = () => window.OmertaWalletConnect?.authenticate ? resolve() : reject(new Error('WalletConnect could not start.'));
+        script.onerror = () => reject(new Error('WalletConnect could not be loaded.'));
+        document.head.appendChild(script);
+      }).catch(err => { walletConnectClientLoad = null; throw err; });
+      return walletConnectClientLoad;
+    }
+
+    async function beginWalletConnectAuth(linkTicket = '') {
+      const config = authConfig?.providers?.wallet || {};
+      await loadWalletConnectClient();
+      const result = await window.OmertaWalletConnect.authenticate({
+        projectId: config.projectId,
+        apiBase: API_BASE,
+        linkTicket
+      });
+      if (result.requiresTwoFactor && result.challenge) {
+        showTwoFactorLogin(result.challenge);
+        return;
+      }
+      if (result.token) localStorage.setItem('crabcoin_token', result.token);
+      sessionStorage.setItem('omerta_just_signed_in', '1');
+      await checkLoginStatus();
+      showToast(linkTicket ? 'Wallet linked.' : 'Wallet signed in.', 'success');
+    }
+
     async function beginAuthProvider(provider, options = {}) {
       if (provider === 'chaster' && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
         showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
@@ -31997,6 +32084,14 @@
           showToast(err.message || 'Could not start account linking.', 'warning');
           return;
         }
+      }
+      if (provider === 'wallet') {
+        try {
+          await beginWalletConnectAuth(linkTicket);
+        } catch (err) {
+          showToast(err.message || 'Could not connect wallet.', 'warning');
+        }
+        return;
       }
       const url = authProviderUrl(provider, { ...options, linkTicket });
       if (openEmbeddedAuthPopup(url) !== null) return;
@@ -43673,6 +43768,7 @@
       if (tabName === 'donations') {
         renderDonationPreviews();
         renderTipLeaderboard();
+        loadCryptoDonationConfig();
       }
       if (tabName === 'downloads') loadIntegrationDownloads();
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
@@ -46886,9 +46982,14 @@
       const rail = document.querySelector('.home-services[data-ready]');
       if (!rail) return;
       const signedIn = !!currentUser;
+      const sortProviders = typeof sortAuthProvidersByPopularity === 'function'
+        ? sortAuthProvidersByPopularity
+        : providers => [...new Set(providers)];
       const providers = signedIn
-        ? [...new Set(linkedAccountEntries().map(entry => entry.provider))]
-        : Object.keys(AUTH_PROVIDER_META).filter(id => authConfigValidated && !['local','website','gunslol'].includes(id) && authProviderEnabled(id) && !authConfig.providers[id]?.manualOnly && !isAdultAuthProvider(id));
+        ? sortProviders(linkedAccountEntries().map(entry => entry.provider))
+        : (typeof configuredAuthProviders === 'function'
+          ? configuredAuthProviders()
+          : sortProviders(Object.keys(AUTH_PROVIDER_META).filter(id => authConfigValidated && !['local','website','gunslol'].includes(id) && authProviderEnabled(id) && !authConfig.providers[id]?.manualOnly && !isAdultAuthProvider(id))));
       const signature = JSON.stringify([signedIn, providers]);
       if (signature === rail.dataset.signature) return;
       rail.dataset.signature = signature;

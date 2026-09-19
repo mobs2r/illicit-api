@@ -1,0 +1,67 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  atomicToDecimal,
+  normalizeChain,
+  normalizeTransactionId,
+  parseBitcoinTransfer,
+  parseEthereumTransfer,
+  parseSolanaTransfer,
+  quoteAtomicAmount,
+  usdMicrosForAtomic
+} = require('./crypto-donations');
+
+test('quotes exact atomic amounts with unique dust and preserves the $2 floor', () => {
+  const atomic = quoteAtomicAmount({ usdCents: 210, priceUsd: '3000.00', decimals: 18, uniqueAtomic: 17n });
+  assert.equal(atomic, 700000000000017n);
+  assert.equal(atomicToDecimal(atomic, 18), '0.000700000000000017');
+  assert.ok(usdMicrosForAtomic(atomic, '3000.00', 18) >= 2100000n);
+  assert.throws(() => quoteAtomicAmount({ usdCents: 199, priceUsd: '3000', decimals: 18 }), /start at \$2/);
+});
+
+test('normalizers reject unsupported chains and malformed transaction ids', () => {
+  assert.equal(normalizeChain('ETH'), 'eth');
+  assert.equal(normalizeChain('doge'), null);
+  assert.equal(normalizeTransactionId('eth', `0x${'a'.repeat(64)}`), `0x${'a'.repeat(64)}`);
+  assert.equal(normalizeTransactionId('btc', 'bad'), null);
+});
+
+test('Ethereum verification requires success, recipient, value, and confirmations', () => {
+  const transfer = parseEthereumTransfer(
+    { to: '0xabc', from: '0xdef', value: '0x64', blockNumber: '0xa' },
+    { status: '0x1', blockNumber: '0xa' },
+    { timestamp: '0x3e8' },
+    '0xAbC',
+    '0x15'
+  );
+  assert.equal(transfer.amountAtomic, 100n);
+  assert.equal(transfer.confirmations, 12);
+  assert.equal(transfer.finalized, true);
+});
+
+test('Bitcoin verification sums only outputs to the configured recipient', () => {
+  const transfer = parseBitcoinTransfer({
+    vout: [
+      { scriptpubkey_address: 'mine', value: 1000 },
+      { scriptpubkey_address: 'change', value: 9000 },
+      { scriptpubkey_address: 'mine', value: 25 }
+    ],
+    status: { confirmed: true, block_height: 98, block_time: 1000 }
+  }, 'mine', 100);
+  assert.equal(transfer.amountAtomic, 1025n);
+  assert.equal(transfer.confirmations, 3);
+  assert.equal(transfer.finalized, true);
+});
+
+test('Solana verification uses the finalized recipient balance delta', () => {
+  const transfer = parseSolanaTransfer({
+    blockTime: 1000,
+    transaction: { message: { accountKeys: ['sender', 'recipient'] } },
+    meta: { err: null, preBalances: [5000, 50], postBalances: [3900, 1050] }
+  }, 'recipient');
+  assert.equal(transfer.amountAtomic, 1000n);
+  assert.equal(transfer.sender, 'sender');
+  assert.equal(transfer.finalized, true);
+});

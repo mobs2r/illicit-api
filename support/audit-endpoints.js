@@ -137,6 +137,10 @@ const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
   'POST /api/auth/2fa/verify',
+  // Public wallet sign-in uses a one-use, short-lived SIWE challenge and
+  // independently verified signature before a server session can be issued.
+  'POST /api/auth/wallet/challenge',
+  'POST /api/auth/wallet/verify',
   'POST /api/auth/recovery/request',
   'POST /api/auth/recovery/reset',
   // Authenticated with Didit's timestamped HMAC signature, not a user token.

@@ -162,7 +162,11 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `BUNGIE_*`, `EVE_*`, `HUGGINGFACE_*`, `NETLIFY_*`, `SCHOOL42_*` | For game/developer sign-ins | Official OAuth application credentials and optional callback overrides |
 | `NAVER_*`, `KAKAO_*`, `SALESFORCE_*`, `BOX_*` | For regional/enterprise sign-ins | Official OAuth application credentials and optional callback overrides |
 | `LINEAR_*`, `NOTION_*`, `DROPBOX_*`, `ETSY_*` | For account linking | Official workspace/shop OAuth credentials. These are link-only and cannot create or sign into an Illicit account |
-| `WALLETCONNECT_PROJECT_ID` | Reserved | Identifies a future WalletConnect AppKit/SIWE client. The button stays disabled until the browser SDK and signed-message verification are implemented |
+| `WALLETCONNECT_PROJECT_ID` | Optional | Enables WalletConnect sign-in/linking through an allowlisted Reown project; the server issues and verifies one-use SIWE challenges |
+| `CRYPTO_DONATION_ETH_ADDRESS`, `CRYPTO_DONATION_BTC_ADDRESS`, `CRYPTO_DONATION_SOL_ADDRESS` | Recommended | Public donation recipients used by exact, expiring account quotes; each independently confirmed donation worth at least $2 can mint another matching tradable Crypto Ball |
+| `RESUPPLY_OPERATOR_CHECKOUT_ENABLED` | No | Gates the new prepaid $5 USD / 30-day Resupply operator checkout; keep `false` until a paid staging transaction and license check are reconciled, then activate its database product/offer as well |
+
+The Illicit Corporation commerce audit, boundary map, API contract, and staged activation checklist are in [`support/COMMERCE-ARCHITECTURE.md`](support/COMMERCE-ARCHITECTURE.md). Arcade coins remain separate from money and Resupply plan entitlements.
 | `TUMBLR_CONSUMER_KEY` / `TUMBLR_CONSUMER_SECRET` / `TUMBLR_CALLBACK_URL` | For Tumblr sign-in | OAuth 2 callback defaults to `<API_BASE_URL>/auth/tumblr/callback` |
 | `TRAKT_*`, `ANILIST_*`, `MYANIMELIST_*` | Catalog only | Reserved application settings; these provider-specific flows are not advertised as working sign-ins yet |
 | `RIOT_API_KEY` | For Riot API access | Server-owned Riot developer/production key; production RSO remains subject to Riot approval |

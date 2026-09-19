@@ -4,6 +4,8 @@ class IllicitApiClient {
   constructor(options = {}) {
     this.apiUrl = String(options.apiUrl || process.env.ILLICIT_API_URL || 'https://illicit.up.railway.app').replace(/\/+$/, '');
     this.apiKey = String(options.apiKey || process.env.ILLICIT_API_KEY || '');
+    this.serverCredential = String(options.serverCredential || process.env.RESUPPLY_SERVER_CREDENTIAL || '');
+    this.fetch = options.fetch || globalThis.fetch;
     if (!this.apiKey) throw new Error('Missing ILLICIT_API_KEY');
   }
 
@@ -16,7 +18,7 @@ class IllicitApiClient {
   }
 
   async request(path, options = {}) {
-    const response = await fetch(`${this.apiUrl}${path}`, {
+    const response = await this.fetch(`${this.apiUrl}${path}`, {
       ...options,
       headers: this.headers(options.headers || {})
     });
@@ -60,6 +62,24 @@ class IllicitApiClient {
       method: 'POST',
       body: JSON.stringify({ steam_id: accountId, item_id: itemId, quantity: Number(quantity), source })
     });
+  }
+
+  async capabilities() {
+    if (!this.serverCredential) throw new Error('Missing RESUPPLY_SERVER_CREDENTIAL');
+    const response = await this.fetch(`${this.apiUrl}/api/integrations/resupply/capabilities`, {
+      headers: { Authorization: `Bearer ${this.serverCredential}` }
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(body.error || `Resupply capability check HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  }
+
+  async hasProCapability() {
+    return (await this.capabilities()).capabilities?.pro === true;
   }
 }
 

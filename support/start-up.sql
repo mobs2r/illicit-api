@@ -2239,3 +2239,46 @@ REVOKE ALL ON public.kick_emote_entitlements FROM PUBLIC, anon, authenticated;
 COMMENT ON TABLE public.kick_emote_entitlements IS 'Server-verified Kick subscriptions for linked Omerta identities; chat badge observations expire after 15 minutes.';
 
 COMMIT;
+
+-- Server-only, replay-safe Crypto Ball donation receipts. Browser roles have
+-- no policies or grants; the API verifies the public-chain transaction first.
+BEGIN;
+CREATE TABLE IF NOT EXISTS public.crypto_donation_intents (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  chain text NOT NULL CHECK (chain IN ('btc', 'eth', 'sol')),
+  recipient_address text NOT NULL,
+  intended_usd numeric(20,2) NOT NULL CHECK (intended_usd >= 2),
+  quoted_price_usd numeric(30,8) NOT NULL CHECK (quoted_price_usd > 0),
+  expected_atomic numeric(78,0) NOT NULL CHECK (expected_atomic > 0),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'claimed', 'expired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS crypto_donation_intents_account_created_idx ON public.crypto_donation_intents (account_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS crypto_donation_intents_active_amount_idx ON public.crypto_donation_intents (chain, expected_atomic) WHERE status = 'pending';
+CREATE TABLE IF NOT EXISTS public.crypto_donations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  intent_id uuid NOT NULL UNIQUE REFERENCES public.crypto_donation_intents(id) ON DELETE RESTRICT,
+  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE RESTRICT,
+  chain text NOT NULL CHECK (chain IN ('btc', 'eth', 'sol')),
+  transaction_id text NOT NULL,
+  recipient_address text NOT NULL,
+  sender_address text,
+  amount_atomic numeric(78,0) NOT NULL CHECK (amount_atomic > 0),
+  amount_native numeric(40,18) NOT NULL CHECK (amount_native > 0),
+  price_usd numeric(30,8) NOT NULL CHECK (price_usd > 0),
+  usd_value numeric(20,6) NOT NULL CHECK (usd_value >= 2),
+  confirmations integer NOT NULL DEFAULT 0 CHECK (confirmations >= 0),
+  reward_item_id text NOT NULL,
+  verified_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (chain, transaction_id)
+);
+CREATE INDEX IF NOT EXISTS crypto_donations_account_verified_idx ON public.crypto_donations (account_id, verified_at DESC);
+ALTER TABLE public.crypto_donation_intents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.crypto_donations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.crypto_donation_intents, public.crypto_donations FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.crypto_donation_intents, public.crypto_donations TO service_role;
+COMMIT;
