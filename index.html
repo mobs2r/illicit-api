@@ -4252,6 +4252,16 @@
       width: 14px;
     }
 
+    .player-stat-chip.chaster-scoreboard-chip {
+      border-color: rgba(198, 90, 122, .52);
+      background: rgba(198, 90, 122, .1);
+    }
+
+    .player-stat-chip.chaster-scoreboard-chip strong {
+      color: #FFB5C9;
+      font-variant-numeric: tabular-nums;
+    }
+
     .player-balance {
       align-items: center;
       color: #44FF00;
@@ -5201,6 +5211,60 @@
       margin-top: 8px;
     }
 
+    .adult-connection-hub {
+      display: grid;
+      gap: 9px;
+      padding: 10px;
+      background: linear-gradient(145deg, rgba(198, 90, 122, .09), rgba(16, 16, 16, .96) 42%);
+      border: 1px solid rgba(198, 90, 122, .34);
+      border-radius: 10px;
+    }
+
+    .adult-connection-hub-head,
+    .adult-chaster-head,
+    .adult-chaster-mode-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .adult-connection-hub-head { align-items: flex-start; }
+    .adult-connection-hub-copy { min-width: 0; flex: 1; }
+    .adult-connection-hub-copy strong { display: block; color: #F4EFEA; font-size: 12px; }
+    .adult-connection-hub-copy span { display: block; margin-top: 2px; color: #AFA5A7; font-size: 10px; line-height: 1.4; }
+    .adult-session-seal,
+    .adult-chaster-state {
+      flex: none;
+      border: 1px solid rgba(198, 90, 122, .42);
+      border-radius: 999px;
+      color: #FFB5C9;
+      background: rgba(198, 90, 122, .09);
+      font-size: 9px;
+      font-weight: 750;
+      padding: 3px 7px;
+    }
+
+    .adult-chaster-card {
+      display: grid;
+      gap: 8px;
+      padding: 9px;
+      border: 1px solid rgba(198, 90, 122, .28);
+      border-radius: 9px;
+      background: rgba(0, 0, 0, .22);
+    }
+
+    .adult-chaster-head > .social-favicon { width: 20px; height: 20px; }
+    .adult-chaster-title { min-width: 0; flex: 1; color: #F4EFEA; font-size: 11px; font-weight: 750; }
+    .adult-chaster-state { max-width: 54%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .adult-chaster-mode-row { justify-content: space-between; padding-top: 7px; border-top: 1px solid rgba(198, 90, 122, .22); }
+    .adult-chaster-mode-copy { min-width: 0; }
+    .adult-chaster-mode-copy strong { display: block; color: #F4EFEA; font-size: 11px; }
+    .adult-chaster-mode-copy span { display: block; margin-top: 2px; color: #AFA5A7; font-size: 9px; line-height: 1.35; }
+    .connection-button-cloud .auth-login-btn { min-width: 0; }
+    #adultConnectionsSection .adult-connection-hub,
+    #adultConnectionsSection .adult-connection-grid { margin-left: 10px; margin-right: 10px; }
+    #adultConnectionsSection .adult-connection-grid { margin-bottom: 9px; }
+
     .adult-connection-row {
       display: grid;
       gap: 8px;
@@ -5251,6 +5315,8 @@
     }
 
     body.omerta-light-mode .adult-connection-row,
+    body.omerta-light-mode .adult-connection-hub,
+    body.omerta-light-mode .adult-chaster-card,
     .directory-widget[data-theme="light"] .locked-launch-panel {
       background: #F6FFF6;
       border-color: #A5D6A7;
@@ -5259,10 +5325,16 @@
     body.omerta-light-mode .adult-connection-title,
     body.omerta-light-mode .adult-connection-display,
     body.omerta-light-mode .adult-connection-row .item-meta,
+    body.omerta-light-mode .adult-connection-hub-copy strong,
+    body.omerta-light-mode .adult-chaster-title,
+    body.omerta-light-mode .adult-chaster-mode-copy strong,
     .directory-widget[data-theme="light"] .locked-launch-panel .item-meta,
     .directory-widget[data-theme="light"] .locked-launch-panel .setting-label {
       color: #245C28;
     }
+
+    body.omerta-light-mode .adult-connection-hub-copy span,
+    body.omerta-light-mode .adult-chaster-mode-copy span { color: #4D7657; }
 
     body.omerta-light-mode .adult-connection-row .setting-input,
     body.omerta-light-mode .settings-panel .setting-input,
@@ -23185,13 +23257,6 @@
              <span class="setting-label">18+ Mode</span>
              <button type="button" id="adultModeSettingBtn" class="link-cbox-btn">Off</button>
            </div>
-           <div class="setting-item chaster-mode-setting" data-chaster-mode-setting hidden>
-             <div>
-               <span class="setting-label">Chaster mode</span>
-               <div class="setting-description">Show your active lock timer beside your coins and in Arcade. This is read-only until both linked accounts approve bounded rules.</div>
-             </div>
-             <input type="checkbox" id="chasterModeSetting" class="setting-checkbox" disabled>
-           </div>
          </div>
 
         <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden></div>
@@ -23340,6 +23405,7 @@
     const ADULT_MODE_SESSION_KEY = 'omerta_adult_mode_enabled';
     const ADULT_SESSION_PROOF_KEY = 'omerta_adult_session_proof';
     const ADULT_SESSION_EXPIRY_KEY = 'omerta_adult_session_expires_at';
+    const CHASTER_MODE_SESSION_KEY = 'omerta_chaster_mode_enabled';
     let currentUser = null;
     let pendingTwoFactorChallenge = '';
     try { pendingTwoFactorChallenge = sessionStorage.getItem('omerta_two_factor_challenge') || ''; } catch (e) {}
@@ -23777,13 +23843,20 @@
     }
 
     function hasCurrentAdultServerProof() {
-      if (!getSessionToken()) return true;
+      if (!getSessionToken()) {
+        sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
+        sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
+        sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+        sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
+        return false;
+      }
       const proof = sessionStorage.getItem(ADULT_SESSION_PROOF_KEY);
       const expiresAt = Number(sessionStorage.getItem(ADULT_SESSION_EXPIRY_KEY));
       if (proof && Number.isFinite(expiresAt) && expiresAt > Date.now()) return true;
       sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
       sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
       sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+      sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
       return false;
     }
 
@@ -25079,19 +25152,48 @@
     }
 
     function setAdultModeSession(enabled) {
-      if (enabled) sessionStorage.setItem(ADULT_MODE_SESSION_KEY, '1');
-      else sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+      if (enabled) {
+        sessionStorage.setItem(ADULT_MODE_SESSION_KEY, '1');
+        if (sessionStorage.getItem(CHASTER_MODE_SESSION_KEY) === null) sessionStorage.setItem(CHASTER_MODE_SESSION_KEY, '1');
+      } else {
+        sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+        sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
+      }
+    }
+
+    function setChasterModeSession(enabled) {
+      if (!userSettings.adultMode || !hasCurrentAdultServerProof()) {
+        sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
+        return;
+      }
+      sessionStorage.setItem(CHASTER_MODE_SESSION_KEY, enabled ? '1' : '0');
+    }
+
+    function clearRestrictedSessionState() {
+      userSettings.adultMode = false;
+      userSettings.chasterMode = false;
+      sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+      sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
+      sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
+      sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
+      saveSettingsToLocal();
+      clearHomeChasterStatus();
     }
 
     function restoreSessionAdultMode() {
       const hasServerProof = hasCurrentAdultServerProof();
       userSettings.adultMode = sessionStorage.getItem(ADULT_MODE_SESSION_KEY) === '1'
         && hasServerProof;
+      userSettings.chasterMode = userSettings.adultMode
+        && sessionStorage.getItem(CHASTER_MODE_SESSION_KEY) !== '0';
+      if (userSettings.adultMode && sessionStorage.getItem(CHASTER_MODE_SESSION_KEY) === null) {
+        sessionStorage.setItem(CHASTER_MODE_SESSION_KEY, '1');
+      }
     }
 
     function settingsForPersistence() {
       const { vanityUrl, profileDiscord, ...settings } = userSettings;
-      return { ...settings, adultMode: false };
+      return { ...settings, adultMode: false, chasterMode: false };
     }
 
     function canViewAdultContent() {
@@ -25140,21 +25242,31 @@
 
     function renderHomeChasterStatus() {
       const element = document.getElementById('statusChasterTimer');
-      if (!element) return;
+      const scoreboardTimers = document.querySelectorAll('[data-chaster-scoreboard-lock]');
       if (!isChasterModeEnabled()) {
-        element.hidden = true;
-        element.textContent = '';
+        if (element) {
+          element.hidden = true;
+          element.textContent = '';
+        }
+        scoreboardTimers.forEach(timer => { timer.textContent = ''; });
         return;
       }
       const lock = activeHomeChasterLock();
-      element.hidden = false;
       if (!lock) {
-        element.innerHTML = '<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Chaster · no active lock</span>';
+        if (element) {
+          element.hidden = false;
+          element.innerHTML = '<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Chaster · no active lock</span>';
+        }
+        scoreboardTimers.forEach(timer => { timer.textContent = 'No active lock'; });
         return;
       }
       const remaining = chasterLockRemainingSeconds(lock);
       const label = remaining === null ? 'timer unavailable' : formatChasterModeDuration(remaining);
-      element.innerHTML = `<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Lock <b>${escapeHtml(label)}</b></span>`;
+      if (element) {
+        element.hidden = false;
+        element.innerHTML = `<span class="chaster-lock-icon" aria-hidden="true">🔒</span><span>Lock <b>${escapeHtml(label)}</b></span>`;
+      }
+      scoreboardTimers.forEach(timer => { timer.textContent = label; });
     }
 
     function clearHomeChasterStatus() {
@@ -25223,15 +25335,16 @@
         clearHomeChasterStatus();
         return;
       }
-      const available = chasterModeAvailable();
+      const adultVisible = canViewAdultContent();
+      const available = adultVisible && chasterModeAvailable();
       const row = document.querySelector('[data-chaster-mode-setting]');
       const input = document.getElementById('chasterModeSetting');
-      if (row) row.hidden = !available;
+      if (row) row.hidden = !adultVisible;
       if (input) {
         input.disabled = !available;
-        input.checked = available && !!userSettings.chasterMode;
+        input.checked = adultVisible && !!userSettings.chasterMode;
       }
-      if (!available && userSettings.chasterMode) {
+      if (!adultVisible && userSettings.chasterMode) {
         userSettings.chasterMode = false;
         saveSettingsToLocal();
       }
@@ -25588,6 +25701,7 @@
     function refreshAdultContentUI() {
       updateDirectoryDependencies();
       renderAdultConnections();
+      updateChasterModeUI();
       if (window.omertaCommunityChatReady) applyCommunityChatChannelUI?.();
       if (typeof window.refreshFurryCensorship === 'function') {
         window.refreshFurryCensorship();
@@ -25606,7 +25720,10 @@
       }
       refreshHomeGamePreviews();
       const isAdult = hasCurrentAdultServerProof();
-      if (!isAdult) userSettings.adultMode = false;
+      if (!isAdult) {
+        userSettings.adultMode = false;
+        userSettings.chasterMode = false;
+      }
       if (!userSettings.adultMode || !isAdult) setAdultModeSession(false);
       updateChasterModeUI();
 
@@ -25717,15 +25834,55 @@
       }
       container.hidden = false;
       container.setAttribute('aria-hidden', 'false');
+      const chasterLinked = hasLinkedChasterAccount();
+      const chasterConfigured = !!adultAuthConfig?.providers?.chaster?.enabled;
+      const lock = activeHomeChasterLock();
+      const remaining = chasterLockRemainingSeconds(lock);
+      const lockStatus = lock
+        ? `Active lock · ${remaining === null ? 'timer unavailable' : formatChasterModeDuration(remaining)}`
+        : chasterLinked ? 'Connected · no active lock detected' : 'Not connected';
       container.innerHTML = `
-        <div class="settings-section-title">18+ Profile Connections</div>
-        <div class="setting-description">Optional profile links are available for this verified session.</div>
-        <div id="adultOAuthStatus">${adultAuthConfig ? '' : 'Loading connections…'}</div>
-        ${adultAuthConfig ? authProviderButton('chaster', 'id="adultChasterConnectBtn"', 'Connect Chaster') : ''}
-        ${adultAuthConfig ? '<div class="setting-description">Chaster authorization connects your profile and permits lock access. Connecting alone does not change a lock; actions still require your approval.</div>' : ''}
+        <div class="settings-section-title">18+ Connections</div>
+        <div class="adult-connection-hub">
+          <div class="adult-connection-hub-head">
+            <span class="adult-session-seal">18+</span>
+            <div class="adult-connection-hub-copy">
+              <strong>Private adult connection space</strong>
+              <span>These controls only exist during this verified 18+ session and are cleared when you sign out.</span>
+            </div>
+            <span class="adult-session-seal">Verified session</span>
+          </div>
+          <div class="adult-chaster-card">
+            <div class="adult-chaster-head">
+              ${providerFaviconImg('chaster', 'Chaster')}
+              <span class="adult-chaster-title">Chaster</span>
+              <span class="adult-chaster-state">${escapeHtml(lockStatus)}</span>
+            </div>
+            <div id="adultOAuthStatus" class="setting-description">${adultAuthConfig ? (chasterConfigured ? 'OAuth connection ready.' : 'Chaster OAuth is not configured on this deployment.') : 'Loading private connection…'}</div>
+            ${adultAuthConfig ? authProviderButton('chaster', 'id="adultChasterConnectBtn"', chasterLinked ? 'Chaster Linked' : 'Connect Chaster', { disabled: chasterLinked, title: chasterLinked ? 'Already linked to this account' : '' }) : ''}
+            <div class="adult-chaster-mode-row chaster-mode-setting" data-chaster-mode-setting>
+              <div class="adult-chaster-mode-copy">
+                <strong>Chaster mode</strong>
+                <span>Shows your active lock beside coins, in Arcade, and on your scoreboard card. Lock-changing actions remain consent-gated.</span>
+              </div>
+              <input type="checkbox" id="chasterModeSetting" class="setting-checkbox" ${userSettings.chasterMode ? 'checked' : ''} ${chasterLinked ? '' : 'disabled'}>
+            </div>
+          </div>
+        </div>
         ${adultConnectionsHtml()}
       `;
-      container.querySelector('#adultChasterConnectBtn')?.addEventListener('click', () => beginAuthProvider('chaster', { link: true }));
+      if (!chasterLinked) container.querySelector('#adultChasterConnectBtn')?.addEventListener('click', () => beginAuthProvider('chaster', { link: true }));
+      container.querySelector('#chasterModeSetting')?.addEventListener('change', event => {
+        if (!chasterModeAvailable()) {
+          event.currentTarget.checked = !!userSettings.chasterMode;
+          return;
+        }
+        userSettings.chasterMode = !!event.currentTarget.checked;
+        setChasterModeSession(userSettings.chasterMode);
+        updateChasterModeUI();
+        loadLeaderboard?.();
+        playSound('click');
+      });
       if (!adultAuthConfig) void loadAdultAuthConfig();
       bindAdultConnectionControls(container);
       hardenAutocomplete(container);
@@ -25960,6 +26117,7 @@
       const token = getSessionToken();
       sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
       sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
+      sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
       if (!token) return;
       try {
         await fetch(`${API_BASE}/api/me/adult-session`, {
@@ -25986,7 +26144,9 @@
       userSettings.adultVerified = true;
       userSettings.adultBlocked = false;
       userSettings.adultMode = !!options.enableAdultMode;
+      userSettings.chasterMode = userSettings.adultMode;
       setAdultModeSession(userSettings.adultMode);
+      setChasterModeSession(userSettings.chasterMode);
       persistUserSettings();
       refreshAdultContentUI();
       if (allowed && communityChatSocket?.readyState === WebSocket.OPEN && getSessionToken()) {
@@ -26100,7 +26260,13 @@
       userSettings.soundEnabled = document.getElementById('soundToggleSetting')?.checked !== false;
       userSettings.soundVolume = Math.max(0, Math.min(100, Number(document.getElementById('volumeSliderSetting')?.value) || 0));
       userSettings.mascotGuideEnabled = document.getElementById('mascotGuideSetting')?.checked !== false;
-      userSettings.chasterMode = document.getElementById('chasterModeSetting')?.checked === true && chasterModeAvailable();
+      if (canViewAdultContent()) {
+        const chasterInput = document.getElementById('chasterModeSetting');
+        if (chasterInput) userSettings.chasterMode = chasterInput.checked === true;
+        setChasterModeSession(userSettings.chasterMode);
+      } else {
+        userSettings.chasterMode = false;
+      }
       userSettings.theme = document.getElementById('lightModeSetting')?.checked ? 'light' : 'dark';
       applyTheme(userSettings.theme);
       applyMascotGuideVisibility();
@@ -30920,18 +31086,9 @@
         if (selected === 'connected') return featured.has(provider.id) || connections.has(provider.id) || (provider.connectProvider && hasLinkedProvider(provider.connectProvider));
         return provider.category === selected;
       });
-      const groups = [
-        { id: 'credentials', title: 'Personal credentials', copy: 'Tokens and API keys supplied by you. Secrets are encrypted before storage.' },
-        { id: 'profiles', title: 'Usernames & profile data', copy: 'Public handles or manual profile fields; these are not sign-in methods.' },
-        { id: 'site', title: 'Site-managed widgets', copy: 'Uses public APIs or credentials configured once by the site operator on Railway.' }
-      ];
       container.innerHTML = visible.length
-        ? groups.map(group => {
-            const providers = visible.filter(provider => apiConnectionGroup(provider) === group.id);
-            if (!providers.length) return '';
-            return `<section class="api-connection-group" data-api-group="${group.id}"><div class="api-connection-group-head"><div class="api-connection-group-title">${escapeHtml(group.title)}</div><div class="api-connection-summary">${escapeHtml(group.copy)}</div></div>${providers.map(provider => apiConnectionCardHtml(provider, connections.get(provider.id))).join('')}</section>`;
-          }).join('')
-        : '<div class="api-connection-empty">No manual API or profile connections in this group yet.</div>';
+        ? visible.map(provider => apiConnectionCardHtml(provider, connections.get(provider.id))).join('')
+        : '<div class="api-connection-empty">No connections match this filter.</div>';
     }
 
     async function loadApiConnections({ quiet = false } = {}) {
@@ -31045,8 +31202,8 @@
       }
     });
 
-    function linkButtonGroupHtml(providers) {
-      return `<div class="auth-provider-row">${providers.map(provider => {
+    function linkButtonGroupHtml(providers, extraClass = '') {
+      return `<div class="auth-provider-row ${escapeHtml(extraClass)}">${providers.map(provider => {
         const linked = hasLinkedProvider(provider);
         return authProviderButton(
           provider,
@@ -31058,27 +31215,17 @@
     }
 
     function linkButtonsHtml() {
-      const tabs = [
-        { id: 'game', label: 'Game Connections', providers: GAME_CONNECTION_PROVIDERS },
-        { id: 'social', label: 'Social Connections', providers: SOCIAL_CONNECTION_PROVIDERS },
-        { id: 'activity', label: 'Activity & Creator', providers: ACTIVITY_CONNECTION_PROVIDERS },
-        { id: 'developer', label: 'Developer Connections', providers: DEVELOPER_CONNECTION_PROVIDERS },
-        { id: 'enterprise', label: 'Enterprise Connections', providers: ENTERPRISE_CONNECTION_PROVIDERS },
-        { id: 'finance', label: 'Finance Connections', providers: FINANCE_CONNECTION_PROVIDERS },
-        { id: 'music', label: 'Music Connections', providers: MUSIC_CONNECTION_PROVIDERS }
+      const providers = [
+        ...GAME_CONNECTION_PROVIDERS,
+        ...SOCIAL_CONNECTION_PROVIDERS,
+        ...ACTIVITY_CONNECTION_PROVIDERS,
+        ...DEVELOPER_CONNECTION_PROVIDERS,
+        ...ENTERPRISE_CONNECTION_PROVIDERS,
+        ...FINANCE_CONNECTION_PROVIDERS,
+        ...MUSIC_CONNECTION_PROVIDERS,
+        ...(canViewAdultContent() ? ADULT_OAUTH_CONNECTION_PROVIDERS : [])
       ];
-      if (canViewAdultContent()) {
-        tabs.push({ id: 'adult', label: '18+ Connections', providers: ADULT_OAUTH_CONNECTION_PROVIDERS, adult: true });
-      }
-      return `
-        <div class="connection-tabs" role="tablist">
-          ${tabs.map((tab, index) => `<button type="button" class="connection-tab ${index === 0 ? 'active' : ''}" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" data-connection-tab="${tab.id}">${escapeHtml(tab.label)}</button>`).join('')}
-        </div>
-        ${tabs.map((tab, index) => `<div class="connection-panel" data-connection-panel="${tab.id}" ${index === 0 ? '' : 'hidden'}>
-          <div class="settings-section-title" style="margin-top:4px;">${escapeHtml(tab.label)}</div>
-          ${linkButtonGroupHtml(tab.providers)}${tab.adult ? adultConnectionsHtml() : ''}
-        </div>`).join('')}
-      `;
+      return linkButtonGroupHtml([...new Set(providers)], 'connection-button-cloud');
     }
 
     function rememberTwoFactorChallenge(challenge) {
@@ -32039,14 +32186,16 @@
       if (!token) token = await recoverApiSessionToken();
       if (!token) {
         currentUser = null;
+        clearRestrictedSessionState();
         apiConnections = [];
         updateSteamUI();
         updateProfileUI();
-      renderApiConnections();
-      updateStatusBar();
-      refreshAuthLockedTabs();
-      refreshCommunityChatControls();
-      return;
+        renderApiConnections();
+        updateStatusBar();
+        updateAdultControls();
+        refreshAuthLockedTabs();
+        refreshCommunityChatControls();
+        return;
       }
 
       let signedInUser = null;
@@ -32100,14 +32249,13 @@
           };
         } else {
           localStorage.removeItem('crabcoin_token');
-          sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
-          sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
-          sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
           currentUser = null;
+          clearRestrictedSessionState();
         }
       } catch (err) {
         console.error('Failed to fetch user:', err);
         currentUser = null;
+        clearRestrictedSessionState();
       }
       if (signedInUser) {
         const previousUserId = currentUser?.steamId || currentUser?.id || currentUser?.username || '';
@@ -32172,14 +32320,12 @@
         } catch (e) {}
       }
       localStorage.removeItem('crabcoin_token');
-      sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
-      sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
-      sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
       currentUser = null;
-      clearHomeChasterStatus();
+      clearRestrictedSessionState();
       updateSteamUI();
       updateProfileUI();
       updateStatusBar();
+      updateAdultControls();
       refreshAuthLockedTabs();
       refreshCommunityChatControls();
       renderChasterIntegration();
@@ -32739,13 +32885,24 @@
       const typingInputDevice = player.typing_input_device === 'mobile' ? 'Mobile' : 'Desktop';
       const profitLabel = formatCompactStat(betsProfit);
       const chips = [];
+      const chasterModeOn = typeof isChasterModeEnabled === 'function' ? isChasterModeEnabled() : canViewAdultContent();
       if (!atlantis) chips.push(leaderboardStatChip(renderBallPreview(equippedBall, equippedBallState), 'Profit / Wagered', player.show_bets === false ? 'Private' : `${profitLabel} / ${formatCompactStat(betsWagered)}`));
       // This is a game-mode icon, not an inventory item; keep it independent of shop availability.
       const eightBallIcon = SPINNER_RARES.find(item => item.id === 'eightball') || getCatalogItem('eightball');
       chips.push(leaderboardStatChip(renderBallPreview(eightBallIcon), '8-Ball wins / losses', player.show_8ball === false ? 'Private' : `${formatCompactStat(pool8Wins)} / ${formatCompactStat(Math.max(0, pool8Games - pool8Wins))}`));
       chips.push(leaderboardStatChip(renderBallPreview(getCatalogItem('nineball')), '9-Ball wins / losses', player.show_9ball === false ? 'Private' : `${formatCompactStat(pool9Wins)} / ${formatCompactStat(Math.max(0, pool9Games - pool9Wins))}`));
       if (typingRuns > 0) chips.push(leaderboardStatChip(`<span class="leaderboard-icon">${typingInputDevice === 'Mobile' ? '&#128241;' : '&#9000;'}</span>`, `Typing Personal Best · ${typingInputDevice}`, `${formatCompactStat(typingBestWpm)} WPM`));
-      if (!atlantis && canViewAdultContent() && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster active / total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
+      if (!atlantis && chasterModeOn && chasterTotal > 0) chips.push(leaderboardStatChip(providerFaviconImg('chaster', 'Chaster'), 'Chaster active / total', `${formatCompactStat(chasterActive)} / ${formatCompactStat(chasterTotal)}`));
+      if (!atlantis && chasterModeOn && typeof currentUser !== 'undefined' && currentUser) {
+        const playerIds = [player.steam_id, player.steamId, player.account_id, player.id, player.uid].filter(value => value !== null && value !== undefined).map(String);
+        const currentIds = [currentUser.steamId, currentUser.id, currentUser.uid].filter(value => value !== null && value !== undefined).map(String);
+        if (playerIds.some(id => currentIds.includes(id))) {
+          const lock = typeof activeHomeChasterLock === 'function' ? activeHomeChasterLock() : null;
+          const remaining = lock && typeof chasterLockRemainingSeconds === 'function' ? chasterLockRemainingSeconds(lock) : null;
+          const lockLabel = lock ? (remaining === null ? 'Timer unavailable' : formatChasterModeDuration(remaining)) : 'No active lock';
+          chips.unshift(`<span class="player-stat-chip chaster-scoreboard-chip"><span class="directory-game-icon" aria-hidden="true">${providerFaviconImg('chaster', 'Chaster')}</span><span class="directory-stat-copy"><strong data-chaster-scoreboard-lock>${escapeHtml(lockLabel)}</strong><small>Chaster lock</small></span></span>`);
+        }
+      }
       return chips.length ? `<div class="player-stat-row" aria-label="Game records">${chips.join('')}</div>` : '';
     }
 
@@ -45551,7 +45708,6 @@
     const volumeValueSetting = document.getElementById('volumeValueSetting');
     const mascotGuideSetting = document.getElementById('mascotGuideSetting');
     const lightModeSetting = document.getElementById('lightModeSetting');
-    const chasterModeSetting = document.getElementById('chasterModeSetting');
     const adultModeSettingBtn = document.getElementById('adultModeSettingBtn');
     const ageModal = document.getElementById('ageModal');
     const ageProviderList = document.getElementById('ageProviderList');
@@ -45588,17 +45744,6 @@
       playSound('click');
     });
 
-    safeOn(chasterModeSetting, 'change', () => {
-      if (!chasterModeAvailable()) {
-        chasterModeSetting.checked = false;
-        userSettings.chasterMode = false;
-        updateChasterModeUI();
-        return;
-      }
-      userSettings.chasterMode = chasterModeSetting.checked;
-      updateChasterModeUI();
-      playSound('click');
-    });
     safeOn(document.getElementById('chasterArcadeSettingsBtn'), 'click', () => {
       settingsToggle?.click();
     });
@@ -45608,6 +45753,8 @@
       if (userSettings.adultMode && hasCurrentAdultServerProof()) {
         await clearAdultServerSession();
         userSettings.adultMode = false;
+        userSettings.chasterMode = false;
+        clearHomeChasterStatus();
         setAdultModeSession(false);
         if (communityChatSocket?.readyState === WebSocket.OPEN && getSessionToken()) {
           communityChatSocket.send(JSON.stringify({ type: 'auth', token: getSessionToken(), adultSession: '' }));
@@ -45721,13 +45868,12 @@
           return;
         }
         localStorage.removeItem('crabcoin_token');
-        sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
-        sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
-        sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
         currentUser = null;
+        clearRestrictedSessionState();
         updateSteamUI();
         updateProfileUI();
         updateStatusBar();
+        updateAdultControls();
         refreshAuthLockedTabs();
         playSound('click');
         closeSettingsModal();
@@ -45795,13 +45941,12 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not delete account');
         localStorage.removeItem('crabcoin_token');
-        sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
-        sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
-        sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
         currentUser = null;
+        clearRestrictedSessionState();
         updateSteamUI();
         updateProfileUI();
         updateStatusBar();
+        updateAdultControls();
         refreshAuthLockedTabs();
         renderChasterIntegration();
         closeSettingsModal();

@@ -248,6 +248,22 @@ test('adult OAuth stays unavailable without both mode and verified configuration
   const gated = helper('authProviderEnabled', {AUTH_PROVIDER_META:{chaster:{adult:true}},canViewAdultContent:()=>true,adultAuthConfig:null});
   assert.equal(gated('chaster'), false);
 });
+
+test('Chaster UI is session-only, buried in 18+ settings, and connections use one mixed grid', () => {
+  const utilityStart = html.indexOf('<div class="settings-section-title">🧰 Utility</div>');
+  const adultSection = html.indexOf('id="adultConnectionsSection"', utilityStart);
+  const utilityMarkup = html.slice(utilityStart, adultSection);
+  assert.doesNotMatch(utilityMarkup, /Chaster|chaster/);
+  assert.match(html, /function settingsForPersistence\(\)[\s\S]*?adultMode: false, chasterMode: false/);
+  assert.match(html, /function clearRestrictedSessionState\(\)[\s\S]*?userSettings\.adultMode = false;[\s\S]*?userSettings\.chasterMode = false;[\s\S]*?CHASTER_MODE_SESSION_KEY/);
+  assert.match(html, /function requestAdultAccess\([\s\S]*?userSettings\.chasterMode = userSettings\.adultMode/);
+  const linksStart = html.indexOf('    function linkButtonsHtml(');
+  const linksEnd = html.indexOf('    function rememberTwoFactorChallenge(', linksStart);
+  const linksSource = html.slice(linksStart, linksEnd);
+  assert.match(linksSource, /\.\.\.\(canViewAdultContent\(\) \? ADULT_OAUTH_CONNECTION_PROVIDERS : \[\]\)/);
+  assert.match(linksSource, /connection-button-cloud/);
+  assert.doesNotMatch(linksSource, /connection-tabs|data-connection-panel/);
+});
 test('international display names normalize accents and reject control characters without relaxing login IDs', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const source = server.slice(server.indexOf('function cleanPublicUsername('), server.indexOf('function cleanSteamPersonaName('));
