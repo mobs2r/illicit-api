@@ -672,6 +672,7 @@ const allowedOrigins = new Set([
   // can serve the same deployment while DNS is being moved or redirected.
   'https://omerta.chat',
   'https://www.omerta.chat',
+  'https://illicit.up.railway.app',
   'https://resupply.locker',
   'https://www.resupply.locker',
   'https://crab.quest',
@@ -12965,7 +12966,11 @@ app.post('/api/auth/wallet/challenge', async (req, res) => {
     while (walletAuthChallenges.size >= 5000) walletAuthChallenges.delete(walletAuthChallenges.keys().next().value);
     const challengeId = crypto.randomUUID();
     const nonce = crypto.randomBytes(16).toString('hex');
-    const publicUrl = new URL(FRONTEND_URL);
+    // Sign the actual browser app origin when it is one of our credentialed
+    // origins. Omerta's Neocities page embeds the Railway app, so using the
+    // wrapper URL here would show a different domain in the wallet prompt.
+    const requestOrigin = normalizeHttpOrigin(req.get('origin'));
+    const publicUrl = new URL(requestOrigin && isTrustedCredentialOrigin(requestOrigin) ? requestOrigin : API_ORIGIN);
     const { getAddress } = await import('viem');
     const issuedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + 5 * 60 * 1000).toISOString();

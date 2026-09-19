@@ -14,6 +14,7 @@ const child = spawn(process.execPath, ['server.js'], {
     PORT: String(port),
     API_BASE_URL: baseUrl,
     FRONTEND_URL: baseUrl,
+    WALLETCONNECT_PROJECT_ID: 'smoke-wallet-project',
     GOOGLE_CLIENT_ID: 'smoke-google-client',
     GOOGLE_CLIENT_SECRET: 'smoke-google-secret',
     GOOGLE_CALLBACK_URL: baseUrl,
@@ -145,6 +146,26 @@ async function run() {
   assert(allowed.status === 200, `Expected public auth config 200, received ${allowed.status}`);
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
   const authConfig = JSON.parse(allowedBody);
+  assert(authConfig.providers?.wallet?.enabled === true, 'Configured WalletConnect is not advertised as available');
+  const walletChallenge = await fetch(`${baseUrl}/api/auth/wallet/challenge`, {
+    method: 'POST',
+    headers: { Origin: 'https://allowed-smoke.example', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ address: '0x0000000000000000000000000000000000000001', chainId: 1 })
+  });
+  assert(walletChallenge.status === 200, `Expected SIWE challenge 200, received ${walletChallenge.status}`);
+  const siwe = await walletChallenge.json();
+  assert(siwe.message.startsWith('allowed-smoke.example wants you to sign in with your Ethereum account:'), 'SIWE did not bind the trusted browser origin');
+  assert(siwe.message.includes('URI: https://allowed-smoke.example'), 'SIWE URI did not bind the trusted browser origin');
+  const invalidProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challengeId: siwe.challengeId, message: 'tampered', signature: '0x' })
+  });
+  assert(invalidProof.status === 400, 'A tampered SIWE challenge was accepted');
+  const replayedProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challengeId: siwe.challengeId, message: siwe.message, signature: '0x' })
+  });
+  assert(replayedProof.status === 400, 'A rejected SIWE challenge was not consumed');
   assert(authConfig.recovery?.recoveryKeys === true, 'One-time recovery keys are not advertised');
   assert(authConfig.recovery?.emailEnabled === false, 'Email recovery enabled without a configured sender');
   assert(authConfig.recovery?.smsEnabled === false, 'SMS recovery enabled without a configured provider');
@@ -179,7 +200,7 @@ async function run() {
   }
   assert(authConfig.providers?.riot?.approvalRequired === true, 'Riot RSO approval requirement is not surfaced');
   assert(authConfig.providers?.coinbase?.approvalRequired === true, 'Coinbase client approval requirement is not surfaced');
-  for (const provider of ['psn', 'wechat', 'wallet']) {
+  for (const provider of ['psn', 'wechat']) {
     assert(authConfig.providers?.[provider]?.enabled === false, `${provider} must stay disabled until its partner or SDK flow is real`);
   }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
@@ -437,6 +458,9 @@ async function run() {
   for (const origin of ['www.youtube-nocookie.com', 'embed.music.apple.com', 'widget.deezer.com', 'www.mixcloud.com']) {
     assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted music player origin ${origin}`);
   }
+  for (const origin of ['verify.walletconnect.com', 'verify.walletconnect.org', 'secure.walletconnect.com', 'secure.walletconnect.org']) {
+    assert((embeddedApp.headers.get('content-security-policy') || '').includes(origin), `CSP omitted WalletConnect verification origin ${origin}`);
+  }
 
   const artRoute = await fetch(`${baseUrl}/?art`);
   const artHtml = await artRoute.text();
@@ -448,7 +472,7 @@ async function run() {
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
   assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
 
-  console.log('HTTP smoke tests ok: CORS, certified age-provider catalog, adult-session preflight, SFW config, hidden B1 collectors, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
+  console.log('HTTP smoke tests ok: CORS, one-use SIWE challenges, WalletConnect frame policy, certified age-provider catalog, adult-session preflight, SFW config, hidden B1 collectors, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
 }
 
 run()

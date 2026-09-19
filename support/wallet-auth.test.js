@@ -12,6 +12,7 @@ test('wallet sign-in challenges are one-use and require an Ethereum ownership pr
   assert.match(server, /walletAuthChallenges\.delete\(challengeId\);\s*if \(!challenge/);
   assert.match(server, /chainId !== 1/);
   assert.match(server, /new SiweMessage\(/);
+  assert.match(server, /requestOrigin && isTrustedCredentialOrigin\(requestOrigin\) \? requestOrigin : API_ORIGIN/);
   assert.match(server, /await verifyMessage\(\{ address: challenge\.address, message: challenge\.message, signature \}\)/);
   assert.match(server, /publicClient\.verifyMessage\(\{ address: challenge\.address, message: challenge\.message, signature \}\)/);
   assert.match(client, /method: 'personal_sign', params: \[challenge\.message, address\]/);
