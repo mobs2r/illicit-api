@@ -13118,15 +13118,30 @@ app.post('/api/me/crypto-donations/claim', requireUser, async (req, res) => {
     const lookup = await pool.query('SELECT * FROM crypto_donation_intents WHERE id = $1 AND account_id = $2 LIMIT 1', [intentId, req.steamId]);
     const intent = lookup.rows[0];
     if (!intent) return res.status(404).json({ error: 'Donation quote not found.' });
-    if (intent.status === 'claimed') return res.json({ success: true, alreadyClaimed: true, rewardItemId: CRYPTO_CHAINS[intent.chain].itemId });
+    if (intent.status === 'claimed') {
+      const claimed = await pool.query(
+        'SELECT transaction_id, reward_item_id FROM crypto_donations WHERE intent_id = $1 AND account_id = $2 LIMIT 1',
+        [intentId, req.steamId]
+      );
+      if (!claimed.rows.length) return res.status(409).json({ error: 'This donation receipt needs staff reconciliation.' });
+      const suppliedTransaction = req.body?.transactionId
+        ? normalizeTransactionId(intent.chain, req.body.transactionId)
+        : null;
+      if (req.body?.transactionId && suppliedTransaction !== claimed.rows[0].transaction_id) {
+        return res.status(409).json({ error: 'This quote was claimed with a different transaction.' });
+      }
+      return res.json({ success: true, alreadyClaimed: true, rewardItemId: claimed.rows[0].reward_item_id });
+    }
     if (new Date(intent.expires_at).getTime() + CRYPTO_CLAIM_DEADLINE_MS < Date.now()) {
       return res.status(410).json({ error: 'This donation receipt is too old to claim.' });
     }
     const transactionId = normalizeTransactionId(intent.chain, req.body?.transactionId);
     if (!transactionId) return res.status(400).json({ error: 'Enter a valid transaction ID.' });
-    const duplicate = await pool.query('SELECT account_id, reward_item_id FROM crypto_donations WHERE chain = $1 AND transaction_id = $2 LIMIT 1', [intent.chain, transactionId]);
+    const duplicate = await pool.query('SELECT intent_id, account_id, reward_item_id FROM crypto_donations WHERE chain = $1 AND transaction_id = $2 LIMIT 1', [intent.chain, transactionId]);
     if (duplicate.rows.length) {
-      if (duplicate.rows[0].account_id === req.steamId) return res.json({ success: true, alreadyClaimed: true, rewardItemId: duplicate.rows[0].reward_item_id });
+      if (duplicate.rows[0].account_id === req.steamId && String(duplicate.rows[0].intent_id) === intentId) {
+        return res.json({ success: true, alreadyClaimed: true, rewardItemId: duplicate.rows[0].reward_item_id });
+      }
       return res.status(409).json({ error: 'That transaction was already claimed.' });
     }
     const transfer = await cryptoDonationVerifier.transfer(intent.chain, transactionId, intent.recipient_address);

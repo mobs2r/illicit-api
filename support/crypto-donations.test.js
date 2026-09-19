@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   atomicToDecimal,
   createVerifier,
@@ -78,4 +80,12 @@ test('an issued quote remains verifiable after its configured recipient rotates'
   const transfer = await verifier.transfer('btc', 'f'.repeat(64), 'old-wallet');
   assert.equal(transfer.amountAtomic, 5000n);
   await assert.rejects(() => verifier.transfer('btc', 'f'.repeat(64)), /does not pay/);
+});
+
+test('a confirmed transaction is idempotent only for its original donation quote', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /SELECT intent_id, account_id, reward_item_id FROM crypto_donations WHERE chain = \$1 AND transaction_id = \$2/);
+  assert.match(server, /duplicate\.rows\[0\]\.account_id === req\.steamId && String\(duplicate\.rows\[0\]\.intent_id\) === intentId/);
+  assert.match(server, /WHERE intent_id = \$1 AND account_id = \$2 LIMIT 1/);
+  assert.match(server, /grantInventoryItem\(client, req\.steamId, rewardItemId, 1, `crypto_donation:\$\{intent\.chain\}:\$\{transactionId\}`, \{ binding: 'unbound', quality: 'genuine' \}\)/);
 });
