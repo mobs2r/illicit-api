@@ -52,6 +52,16 @@ test('world links remain separate and the public page contains no credentials or
   assert.doesNotMatch(html, /api[_-]?secret\s*[:=]|Bearer [A-Za-z0-9]/i);
 });
 
+test('light theme carries Omerta green and Atlantis gold across the shared marks', () => {
+  assert.equal((html.match(/class="brand-mark"/g) || []).length, 2);
+  assert.match(html, /:root\[data-theme="light"\] \.brand-mark::before \{ background:var\(--green\)/);
+  assert.match(html, /:root\[data-theme="light"\] \.brand-mark::after \{ background:var\(--gold\)/);
+  assert.match(html, /:root\[data-theme="light"\] \.product-icon\.omerta-logo \{ color:var\(--green\)/);
+  assert.match(html, /:root\[data-theme="light"\] \.product-icon\.atlantis-logo \{ color:var\(--gold\)/);
+  assert.match(html, /:root\[data-theme="light"\] \.omerta \.world-sigil \{ color:var\(--green\)/);
+  assert.match(html, /:root\[data-theme="light"\] \.atlantis \.world-sigil \{ color:var\(--gold\)/);
+});
+
 test('theme and build scripts parse and render remote build data safely', () => {
   const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   assert.equal(scripts.length, 2);
