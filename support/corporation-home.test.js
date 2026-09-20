@@ -45,6 +45,17 @@ test('corporation homepage uses the requested product and world branding', () =>
   }
 });
 
+test('hero names the requested areas in an accessible, reduced-motion-aware scroller', () => {
+  assert.match(html, /<div class="hero-intro"><p>Illicit builds the connective tissue behind<\/p>/);
+  assert.equal((html.match(/class="hero-topic-set"/g) || []).length, 2);
+  for (const area of ['gaming', 'fitness', 'identity', 'crypto', 'fiat', 'blogging', 'streaming', 'dating', 'development']) {
+    assert.equal((html.match(new RegExp(`<span>${area}<\\/span>`, 'g')) || []).length, 2);
+  }
+  assert.match(html, /<span class="sr-only">gaming, fitness, identity, crypto, fiat, blogging, streaming, dating, and development\.<\/span>/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.hero-topic-track \{ width:auto; animation:none;/);
+  assert.doesNotMatch(html, /Illicit Corporation builds the connective tissue behind/);
+});
+
 test('world links remain separate and the public page contains no credentials or adult services', () => {
   assert.match(html, /href="https:\/\/omerta\.chat\/"/);
   assert.match(html, /href="https:\/\/ill\.up\.railway\.app\/"/);
