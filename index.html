@@ -19084,8 +19084,6 @@
       border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
     }
     #languageSelect { flex: 0 0 82px; width: 82px; min-width: 82px; height: 26px; border: 1px solid var(--border, #743126); border-radius: 7px; background: var(--panel-bg, #191311); color: inherit; font: inherit; font-size: 10px; line-height: 24px; text-align: center; }
-    .shop-tab-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; color: currentColor; }
-    .shop-tab-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .hud-controls [hidden] { display: none !important; }
     .hud-controls { flex-wrap: wrap; }
     /* Home dashboard stays in normal document flow; directory filters own only their rows. */
@@ -19692,7 +19690,7 @@
       <button type="button" class="tab" id="tabProfiles" role="tab" aria-label="Profiles" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">
         <img class="b1-tab-icon" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="" onerror="this.style.display='none';">
       </button>
-      <button type="button" class="tab" id="tabMarket" role="tab" aria-label="Shop" aria-controls="dynamicContent" aria-selected="false" tabindex="-1"><span class="shop-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span></button>
+      <button type="button" class="tab" id="tabMarket" role="tab" aria-label="Shop" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🛒</button>
       <button type="button" class="tab" id="tabInventory" role="tab" aria-label="Inventory" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📦</button>
       <button type="button" class="tab" id="tabWiki" role="tab" aria-label="Item Wiki" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📚</button>
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
@@ -42973,7 +42971,7 @@
       const origin=new URL(API_BASE).origin;
       document.querySelectorAll('[data-arcade-lab][src]').forEach(frame=>{
         if(!arcadeSkinPack)arcadeSkinPack=Object.fromEntries(ALL_ITEMS.filter(item=>item.type==='ball').map(item=>[item.id,'data:image/svg+xml,'+encodeURIComponent(ballSvg(item,128))]));
-        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
+        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',product:window.ATLANTIS_PROFILE?.product==='atlantis'?'atlantis':'omerta',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
         message.name=currentUser?.username||'';message.avatar=currentUser?.avatar||'';message.skins=arcadeSkinPack;
         frame.allowFullscreen=true;
         const signature=JSON.stringify(message);if(arcadeLabSignatures.get(frame)===signature)return;
@@ -43423,7 +43421,7 @@
     }
 
     function switchTab(tabName, options = {}) {
-      if (IS_ATLANTIS && ['music','furry','downloads','donations'].includes(tabName)) tabName = 'navigation';
+      if (IS_ATLANTIS && ['music','furry','downloads','donations','info'].includes(tabName)) tabName = 'navigation';
       if (tabName !== 'games' && blockArcadeNavigation()) return;
       stopLibraryMedia();
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
@@ -43518,8 +43516,6 @@
         img.style.height = '18px';
         img.style.objectFit = 'contain';
         iconContainer.appendChild(img);
-      } else if (tabName === 'market') {
-        iconContainer.innerHTML = '<span class="shop-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h2l1.4 9.3a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 8H7"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></span>';
       } else {
         iconContainer.textContent = iconMap[tabName];
       }
@@ -46508,6 +46504,7 @@
     }
 
     function openHomeIntegrations() {
+      if (IS_ATLANTIS) return switchTab('navigation');
       switchTab('info');
       document.querySelector('[data-legal-topic="integrations"]')?.click();
     }
@@ -47037,7 +47034,7 @@
     }
 
     function commandMatchesQuery(item, query) {
-      if (IS_ATLANTIS && /pachinko|roulette|crash|scratcher|spin|wager|gambl|chaster|adult|18\+|art gallery|music|radio|download|donat|salvage|trade.up|workshop|bond|lottery/i.test(`${item.id} ${item.label} ${item.description}`)) return false;
+      if (IS_ATLANTIS && /pachinko|roulette|crash|scratcher|spin|wager|gambl|chaster|adult|18\+|art gallery|music|radio|download|donat|salvage|trade.up|workshop|bond|lottery|view-info|active-integrations|all-integrations|expand-navigation|collapse-navigation/i.test(`${item.id} ${item.label} ${item.description}`)) return false;
       if (!query) return true;
       const translatedLabel = window.OmertaI18n?.t(item.label) || item.label;
       const haystack = `${item.label} ${translatedLabel} ${item.description} ${item.keywords || ''} ${item.group || ''}`.toLowerCase();

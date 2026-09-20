@@ -44,6 +44,16 @@ test('Place validates custom colors against an owned usable shop felt',async()=>
 test('Place rolls back a debit if the pixel write fails',async()=>{
  const db=fixture({failInsert:true});await assert.rejects(placePixel(db,'p',input,new Map()),/database failure/);assert.equal(db.calls.at(-1)[0],'ROLLBACK');assert.ok(!db.calls.some(([sql])=>sql==='COMMIT'));
 });
+test('World Place erases main pixels with a durable receipt',async()=>{
+ const erase={...input,color:'transparent'};
+ const db=fixture({color:'#FFFFFF'});
+ assert.equal((await placePixel(db,'p',erase,new Map(),true,'main')).new_balance,2);
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('DELETE FROM place_world_pixels')&&args[0]===4));
+ assert.ok(db.calls.some(([sql,args])=>sql.includes('hashtextextended')&&args[0]==='place-world:main:4:5'));
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('INSERT INTO place_world_receipts')&&args[2]===4&&args[4]==='transparent'));
+ await assert.rejects(placePixel(fixture(),'p',erase,new Map(),true,'wrong'),{status:400});
+ const empty=fixture();await assert.rejects(placePixel(empty,'p',erase,new Map(),true,'main'),{status:409});assert.equal(empty.debits,0);
+});
 test('Chess rules cover checkmate, castling, en passant, promotion and stalemate',()=>{
  const game=new Chess();for(const move of ['f3','e5','g4','Qh4#'])game.move(move);assert.ok(game.isCheckmate());
  game.load('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');assert.ok(game.moves().includes('O-O'));game.move('O-O');assert.equal(game.get('f1').type,'r');
