@@ -41,7 +41,11 @@ test('corporation homepage uses the requested product and world branding', () =>
   assert.doesNotMatch(html, /Source &amp; docs/);
   const productGrid = html.match(/<div class="product-grid">([\s\S]*?)<\/div>\s*<\/section>/)?.[1] || '';
   assert.deepEqual([...productGrid.matchAll(/<h3>([^<]+)<\/h3>/g)].map(match => match[1]),
-    ['Illicit API', 'Illicit AC', 'Resupply Locker', 'Faked ID', 'Faked CC', 'CrabCoin']);
+    ['Illicit API', 'Illicit AC', 'Resupply Locker', 'Faked ID', 'Faked CC', 'Mushroom']);
+  assert.equal((productGrid.match(/class="product-build" data-build="platform"/g) || []).length, 6);
+  assert.match(productGrid, /Mushroom<\/h3><p>Analytics for Omerta, Atlantis, and Vandam\(e\)bash; opt-in for third-party forks and used to train Illicit API\./);
+  assert.match(builds.platform, /^[a-f0-9]{40}$/);
+  assert.doesNotMatch(productGrid, /product-tag|Game economy|CrabCoin/);
   assert.doesNotMatch(productGrid, /Omerta Chat|Atlantis Chat|Games Library|<h3>Arcade<\/h3>/);
   assert.doesNotMatch(html, /hero-meta|site-nav|section-head|Platform map|Connected worlds|Identity first|Separate worlds|Practical integrations/);
 });
@@ -50,11 +54,13 @@ test('hero cycles one inline word upward without pausing on hover', () => {
   assert.match(html, /<p class="hero-intro">Illicit builds the connective tissue behind <span class="hero-word-window" aria-hidden="true">/);
   const wordMarkup = html.slice(html.indexOf('<span class="hero-word-track">'), html.indexOf('<span class="sr-only">'));
   const words = [...wordMarkup.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
-  assert.deepEqual(words, ['gaming', 'fitness', 'identity', 'crypto', 'fiat', 'blogging', 'streaming', 'dating', 'development', 'gaming']);
+  assert.deepEqual(words, ['gaming.', 'fitness.', 'identity.', 'crypto.', 'fiat.', 'blogging.', 'streaming.', 'dating.', 'development.', 'collecting.', 'commerce.', 'analytics.', 'community.', 'gaming.']);
   assert.match(html, /@keyframes hero-word-rise/);
+  assert.match(html, /@keyframes hero-grid-drift/);
+  assert.match(html, /@keyframes hero-ambient-float/);
   assert.doesNotMatch(html, /hero-topic-window|hero-topic-track|hero-word-window:hover|animation-play-state:paused/);
-  assert.match(html, /<span class="sr-only">gaming, fitness, identity, crypto, fiat, blogging, streaming, dating, and development\.<\/span>/);
-  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.hero-word-track \{ animation:none;/);
+  assert.match(html, /<span class="sr-only">gaming, fitness, identity, crypto, fiat, blogging, streaming, dating, development, collecting, commerce, analytics, and community\.<\/span>/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.hero::before,\.hero::after,\.hero-word-track \{ animation:none;/);
   assert.doesNotMatch(html, /Illicit Corporation builds the connective tissue behind/);
 });
 
@@ -76,13 +82,19 @@ test('light theme carries Omerta green and Atlantis gold across the shared marks
 test('footer keeps navigation below the wordmark and provides address and contact links', () => {
   assert.match(html, /<div class="footer-identity"><a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a><nav class="footer-links"/);
   assert.match(html, /310 Wall Street<br>Saskatoon, SK S7K 1N7<br>Canada/);
+  assert.match(html, /<span class="footer-address-name">Illicit<\/span>/);
+  assert.doesNotMatch(html, /footer-social-title|<strong>Illicit<\/strong>/);
   assert.match(html, /href="mailto:mobs2r@waifu\.club"/);
+  assert.match(html, /<dialog class="contact-dialog" id="contact-dialog"/);
+  assert.match(html, /id="contact-form"/);
+  assert.match(html, /class="footer-steam" href="https:\/\/steamcommunity\.com\/id\/mobs2r\/"/);
+  assert.match(html, /href="https:\/\/bsky\.app\/profile\/illicit\.page" aria-label="Illicit on Bluesky"/);
   for (const service of ['GitHub', 'Steam', 'Twitch', 'Kick', 'X', 'YouTube']) {
     assert.match(html, new RegExp(`aria-label="mobs2r on ${service}"`));
   }
   assert.doesNotMatch(html, /This page is the platform entry point/);
   assert.match(html, /@keyframes brand-orbit/);
-  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after \{ animation:none;/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after,\.hero::before,\.hero::after,\.hero-word-track \{ animation:none;/);
 });
 
 test('theme and build scripts parse and render remote build data safely', () => {
@@ -91,6 +103,9 @@ test('theme and build scripts parse and render remote build data safely', () => 
   scripts.forEach((script, index) => new vm.Script(script, { filename: `index.html:inline:${index}` }));
   assert.match(scripts[0], /prefers-color-scheme: light/);
   assert.match(scripts[1], /label\.textContent =/);
+  assert.match(scripts[1], /\['platform', 'omerta', 'atlantis'\]/);
+  assert.match(scripts[1], /contactDialog\.showModal\(\)/);
+  assert.match(scripts[1], /mailto:mobs2r@waifu\.club\?subject=/);
   assert.match(scripts[1], /localStorage\.setItem\('illicit-corporation-theme'/);
   assert.doesNotMatch(scripts[1], /innerHTML\s*=/);
 });
