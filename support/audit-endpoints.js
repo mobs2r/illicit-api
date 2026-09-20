@@ -137,6 +137,10 @@ const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
   'POST /api/auth/2fa/verify',
+  // Public wallet sign-in uses a one-use, short-lived SIWE challenge and
+  // independently verified signature before a server session can be issued.
+  'POST /api/auth/wallet/challenge',
+  'POST /api/auth/wallet/verify',
   'POST /api/auth/recovery/request',
   'POST /api/auth/recovery/reset',
   // Authenticated with Didit's timestamped HMAC signature, not a user token.
@@ -1385,8 +1389,12 @@ for (const marker of [
   '$541.03 USD + $425.00 CAD / year',
   '$125.00 CAD / year',
   '$25.00 CAD / month · $300.00 CAD / year',
-  'Domains 25.50% · $137.95',
-  'Services 74.50% · $403.08',
+  'data-cost-group="domains"',
+  'data-cost-group="services"',
+  'data-cost-group="development"',
+  'id="projectCostPie"',
+  'id="projectCostCurrency"',
+  'FXUSDCAD/json?recent=1',
   'mmm.page Pro',
   '$25.00 / month · $300.00 / year',
   '$0.00 · included with mmm.page Pro',

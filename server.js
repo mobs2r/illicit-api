@@ -20,7 +20,26 @@ const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
 const QRCode = require('qrcode');
+const { SiweMessage } = require('siwe');
 const { version: APP_VERSION } = require('./package.json');
+const {
+  CHAINS: CRYPTO_CHAINS,
+  atomicToDecimal,
+  createVerifier: createCryptoDonationVerifier,
+  normalizeChain: normalizeCryptoChain,
+  normalizeTransactionId,
+  quoteAtomicAmount,
+  usdMicrosForAtomic
+} = require('./support/crypto-donations');
+const {
+  RESUPPLY_OFFER_ID,
+  RESUPPLY_ENTITLEMENT,
+  createServerCredential,
+  hashServerCredential,
+  summarizeServerCapabilities,
+  formatCheckoutQuote
+} = require('./support/commerce');
+const { createCryptoTransferProvider } = require('./support/commerce/crypto-transfer-provider');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
@@ -363,6 +382,36 @@ const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
 const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
 const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
 const WALLETCONNECT_PROJECT_ID = String(process.env.WALLETCONNECT_PROJECT_ID || '').trim();
+const CRYPTO_DONATION_ADDRESSES = Object.freeze({
+  eth: String(process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
+  btc: String(process.env.CRYPTO_DONATION_BTC_ADDRESS || 'bc1qx5kqn0euaqsplq5y6j9fx59xl729hz2shvyafj').trim(),
+  sol: String(process.env.CRYPTO_DONATION_SOL_ADDRESS || '4J4Xp9ysBS68r9RGjPSULP8ZwUyUYurzRa4FGKH4YoC4').trim()
+});
+const COMMERCE_PAYMENT_ADDRESSES = Object.freeze({
+  eth: String(process.env.COMMERCE_ETH_ADDRESS || '').trim(),
+  btc: String(process.env.COMMERCE_BTC_ADDRESS || '').trim(),
+  sol: String(process.env.COMMERCE_SOL_ADDRESS || '').trim()
+});
+function commerceAddressConfigured(chain) {
+  const address = COMMERCE_PAYMENT_ADDRESSES[chain] || '';
+  if (chain === 'eth') return /^0x[a-f0-9]{40}$/i.test(address);
+  if (chain === 'btc') return /^(?:bc1[a-z0-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(address);
+  if (chain === 'sol') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
+  return false;
+}
+const CRYPTO_DONATION_MIN_USD_CENTS = 200;
+const CRYPTO_DONATION_QUOTE_TTL_MS = 30 * 60 * 1000;
+const CRYPTO_QUOTE_SETTLEMENT_GRACE_MS = 12 * 60 * 1000;
+const CRYPTO_CLAIM_DEADLINE_MS = 7 * 24 * 60 * 60 * 1000;
+const RESUPPLY_OPERATOR_CHECKOUT_ENABLED = process.env.RESUPPLY_OPERATOR_CHECKOUT_ENABLED === 'true';
+const cryptoDonationVerifier = createCryptoDonationVerifier({
+  addresses: CRYPTO_DONATION_ADDRESSES,
+  ethereumRpc: process.env.CRYPTO_ETH_RPC_URL,
+  bitcoinApi: process.env.CRYPTO_BTC_API_URL,
+  solanaRpc: process.env.CRYPTO_SOL_RPC_URL,
+  priceApi: process.env.CRYPTO_PRICE_API_URL
+});
+const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES });
 const RIOT_CLIENT_ID = String(process.env.RIOT_CLIENT_ID || process.env.RIOT_RSO_CLIENT_ID || '').trim();
 const RIOT_CLIENT_SECRET = String(process.env.RIOT_CLIENT_SECRET || process.env.RIOT_RSO_CLIENT_SECRET || '').trim();
 const GITLAB_CLIENT_ID = String(process.env.GITLAB_CLIENT_ID || '').trim();
@@ -581,6 +630,7 @@ const ADULT_SESSION_COOKIE = 'omerta_adult_session';
 const ADULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_LINK_TICKET_TTL_MS = 2 * 60 * 1000;
 const authLinkTickets = new Map();
+const walletAuthChallenges = new Map();
 const RESERVED_ROUTE_SLUGS = new Set([
   'api', 'auth', 'support', 'index', 'index.html', 'index.php', 'manifest', 'manifest.webmanifest',
   'nav', 'navigation', 'arcade', 'games', 'stats', 'profiles', 'profile', 'id', 'u',
@@ -625,6 +675,7 @@ const allowedOrigins = new Set([
   // can serve the same deployment while DNS is being moved or redirected.
   'https://omerta.chat',
   'https://www.omerta.chat',
+  'https://illicit.up.railway.app',
   'https://resupply.locker',
   'https://www.resupply.locker',
   'https://crab.quest',
@@ -755,7 +806,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com",
+    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -1974,6 +2025,10 @@ async function prepareAuthSchema() {
   );
   await repairLegacySteamIdentities();
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chat-moderation-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919012139_crypto_donations.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919133842_crypto_donation_quote_uniqueness.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919134348_commerce_kernel.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -3991,9 +4046,11 @@ function authConfigSnapshot() {
         missing: bskyMissing.length ? bskyMissing : ['Bluesky OAuth is not enabled in this build yet.']
       },
       wallet: {
-        enabled: false,
+        enabled: Boolean(WALLETCONNECT_PROJECT_ID),
         provider: 'walletconnect',
-        missing: walletMissing.length ? walletMissing : ['WalletConnect AppKit/SIWE must be wired in the browser before wallet sign-in can be enabled.']
+        projectId: WALLETCONNECT_PROJECT_ID,
+        chainId: 1,
+        missing: walletMissing
       },
       psn: {
         enabled: false,
@@ -9576,6 +9633,7 @@ function redirectWithParams(base, params) {
 
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
+  if (error.code === 'IDENTITY_ALREADY_LINKED') return 'identity_already_linked';
   if (['x_api_forbidden', 'x_api_unauthorized', 'x_api_rate_limited', 'x_api_payment_required', 'x_api_unavailable'].includes(error.code)) return error.code;
   if (error.code === '23514' && error.constraint === 'auth_identities_provider_check') return 'auth_provider_schema_outdated';
   const message = String(error.message || '');
@@ -10329,6 +10387,8 @@ async function getAccountIdentities(accountId, client = pool, publicOnly = false
     email: publicOnly ? null : row.email || null,
     displayOnProfile: row.provider === 'google' ? false : row.display_on_profile !== false,
     profileConnections: row.provider === 'google' ? normalizeGoogleProfileConnections(row.metadata) : undefined,
+    walletChainId: !publicOnly && row.provider === 'wallet' ? Number(row.metadata?.chainId) || null : undefined,
+    walletVerifiedAt: !publicOnly && row.provider === 'wallet' ? row.metadata?.verifiedAt || null : undefined,
     linkedAt: row.linked_at || null,
     lastLoginAt: row.last_login_at || null,
     profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id, username: row.username })
@@ -10379,6 +10439,14 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     [provider, providerUserId]
   );
   if (existingIdentity.rows[0]?.existing_deleted_at) throw accountDeletedError();
+  if (provider === 'wallet' && options.linkAccountId
+    && existingIdentity.rows[0]?.account_id
+    && existingIdentity.rows[0].account_id !== options.linkAccountId) {
+    const error = new Error('This wallet is already linked to another Illicit ID.');
+    error.code = 'IDENTITY_ALREADY_LINKED';
+    error.statusCode = 409;
+    throw error;
+  }
   if (existingIdentity.rows[0]?.existing_player_id) {
     if (options.linkAccountId && existingIdentity.rows[0].account_id !== options.linkAccountId) {
       console.warn(`${provider} identity ${providerUserId} already belongs to ${existingIdentity.rows[0].account_id}; signing into that account instead of relinking to ${options.linkAccountId}.`);
@@ -10481,7 +10549,9 @@ async function saveIdentity(client, accountId, user) {
   let identityMetadata = user.identityMetadata && typeof user.identityMetadata === 'object' && !Array.isArray(user.identityMetadata)
     ? user.identityMetadata
     : {};
-  const displayOnProfile = provider !== 'google';
+  // A public wallet address exposes on-chain activity and account linkages.
+  // Keep it private until its owner explicitly opts into profile display.
+  const displayOnProfile = provider !== 'google' && provider !== 'wallet';
   if (provider === 'google') {
     const existing = await client.query(
       'SELECT metadata FROM auth_identities WHERE provider = $1 AND provider_user_id = $2 LIMIT 1',
@@ -10489,7 +10559,7 @@ async function saveIdentity(client, accountId, user) {
     );
     identityMetadata = mergeGoogleIdentityMetadata(existing.rows[0]?.metadata, identityMetadata);
   }
-  await client.query(
+  const saved = await client.query(
     `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, avatar, email, email_normalized, display_on_profile, metadata, linked_at, last_login_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, NOW(), NOW())
      ON CONFLICT (provider, provider_user_id) DO UPDATE
@@ -10499,10 +10569,18 @@ async function saveIdentity(client, accountId, user) {
          email = COALESCE(EXCLUDED.email, auth_identities.email),
          email_normalized = COALESCE(EXCLUDED.email_normalized, auth_identities.email_normalized),
          display_on_profile = CASE WHEN EXCLUDED.provider = 'google' THEN false ELSE auth_identities.display_on_profile END,
-         metadata = CASE WHEN EXCLUDED.provider = 'google' THEN EXCLUDED.metadata ELSE auth_identities.metadata END,
-         last_login_at = NOW()`,
+         metadata = CASE WHEN EXCLUDED.provider IN ('google', 'wallet') THEN EXCLUDED.metadata ELSE auth_identities.metadata END,
+         last_login_at = NOW()
+     WHERE EXCLUDED.provider <> 'wallet' OR auth_identities.account_id = EXCLUDED.account_id
+     RETURNING account_id`,
     [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized, displayOnProfile, JSON.stringify(identityMetadata)]
   );
+  if (provider === 'wallet' && saved.rowCount !== 1) {
+    const error = new Error('This wallet is already linked to another Illicit ID.');
+    error.code = 'IDENTITY_ALREADY_LINKED';
+    error.statusCode = 409;
+    throw error;
+  }
 }
 
 async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
@@ -12099,7 +12177,12 @@ function normalizeDirectOAuthProfile(provider, profile) {
     username,
     avatar,
     email: payload.email || null,
-    emailVerified
+    emailVerified,
+    identityMetadata: provider === 'wallet' ? {
+      chainId: Number(payload.wallet_chain_id) === 1 ? 1 : null,
+      verifiedAt: payload.wallet_verified_at || null,
+      proof: 'siwe'
+    } : undefined
   };
 }
 
@@ -12171,7 +12254,9 @@ async function saveAuthenticatedUser(user, options = {}) {
     try {
       await withSavepoint(client, 'sp_oauth_identity', () => saveIdentity(client, accountId, user));
     } catch (identityErr) {
-      if (options.linkAccountId) throw identityErr;
+      // A signed wallet login must never issue a session for an account that
+      // failed to persist its wallet ownership proof.
+      if (options.linkAccountId || user.provider === 'wallet') throw identityErr;
       console.warn(`${user.provider} identity save skipped for ${accountId}: ${identityErr.message}`, identityErr.code ? `(${identityErr.code})` : '');
     }
     if (options.tokenSet) {
@@ -12865,6 +12950,726 @@ app.post('/api/auth/link-ticket', requireUser, async (req, res) => {
     return res.status(403).json({ error: 'Fresh 18+ session verification is required for this connection' });
   }
   res.json({ ticket: issueAuthLinkTicket(req.steamId, provider, adultVerified), expiresInSeconds: AUTH_LINK_TICKET_TTL_MS / 1000 });
+});
+
+app.post('/api/auth/wallet/challenge', async (req, res) => {
+  setNoStore(res);
+  if (!WALLETCONNECT_PROJECT_ID) return res.status(503).json({ error: 'WalletConnect is not configured yet.' });
+  if (!rateLimit(`wallet-challenge:${requestClientIp(req)}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Wallet sign-in is cooling down.' });
+  const address = String(req.body?.address || '').trim().toLowerCase();
+  const chainId = Number(req.body?.chainId || 1);
+  if (!/^0x[a-f0-9]{40}$/.test(address) || chainId !== 1) return res.status(400).json({ error: 'Select an Ethereum mainnet wallet.' });
+  let linkAccountId = null;
+  if (req.body?.linkTicket) {
+    const linked = consumeAuthLinkTicket(req.body.linkTicket, 'wallet');
+    if (!linked) return res.status(400).json({ error: 'The account-linking ticket expired. Start again.' });
+    linkAccountId = linked.accountId;
+  }
+  try {
+    const now = Date.now();
+    for (const [key, entry] of walletAuthChallenges) if (!entry || entry.expiresAt <= now) walletAuthChallenges.delete(key);
+    while (walletAuthChallenges.size >= 5000) walletAuthChallenges.delete(walletAuthChallenges.keys().next().value);
+    const challengeId = crypto.randomUUID();
+    const nonce = crypto.randomBytes(16).toString('hex');
+    // Sign the actual browser app origin when it is one of our credentialed
+    // origins. Omerta's Neocities page embeds the Railway app, so using the
+    // wrapper URL here would show a different domain in the wallet prompt.
+    const requestOrigin = normalizeHttpOrigin(req.get('origin'));
+    const publicUrl = new URL(requestOrigin && isTrustedCredentialOrigin(requestOrigin) ? requestOrigin : API_ORIGIN);
+    const { getAddress } = await import('viem');
+    const issuedAt = new Date(now).toISOString();
+    const expiresAt = new Date(now + 5 * 60 * 1000).toISOString();
+    const message = new SiweMessage({
+      domain: publicUrl.host,
+      address: getAddress(address),
+      statement: 'Sign in to Illicit ID. This request does not send a transaction or spend funds.',
+      uri: publicUrl.origin,
+      version: '1',
+      chainId,
+      nonce,
+      issuedAt,
+      expirationTime: expiresAt
+    }).prepareMessage();
+    walletAuthChallenges.set(challengeId, { address, chainId, message, linkAccountId, expiresAt: now + 5 * 60 * 1000 });
+    res.json({ challengeId, message, expiresAt });
+  } catch (err) {
+    logEndpointError(req, err, 'Wallet challenge failed');
+    res.status(503).json({ error: 'Could not prepare a wallet challenge right now.' });
+  }
+});
+
+app.post('/api/auth/wallet/verify', async (req, res) => {
+  setNoStore(res);
+  const challengeId = String(req.body?.challengeId || '');
+  const challenge = walletAuthChallenges.get(challengeId);
+  walletAuthChallenges.delete(challengeId);
+  if (!challenge || challenge.expiresAt <= Date.now() || req.body?.message !== challenge.message) {
+    return res.status(400).json({ error: 'The wallet challenge is invalid or expired.' });
+  }
+  try {
+    const { createPublicClient, http, verifyMessage } = await import('viem');
+    const signature = String(req.body?.signature || '');
+    let valid = await verifyMessage({ address: challenge.address, message: challenge.message, signature }).catch(() => false);
+    if (!valid) {
+      // EIP-1271 smart-contract wallets require an on-chain verification call.
+      const { mainnet } = await import('viem/chains');
+      const publicClient = createPublicClient({ chain: mainnet, transport: http(process.env.WALLET_AUTH_RPC_URL || process.env.CRYPTO_ETH_RPC_URL || 'https://cloudflare-eth.com') });
+      valid = await publicClient.verifyMessage({ address: challenge.address, message: challenge.message, signature }).catch(() => false);
+    }
+    if (!valid) return res.status(401).json({ error: 'The wallet signature is invalid.' });
+    if (challenge.linkAccountId) {
+      const attached = await pool.query("SELECT account_id FROM auth_identities WHERE provider = 'wallet' AND provider_user_id = $1 LIMIT 1", [challenge.address]);
+      if (attached.rows[0] && attached.rows[0].account_id !== challenge.linkAccountId) return res.status(409).json({ error: 'This wallet is already linked to another Illicit ID.' });
+    }
+    const completion = await saveAuthenticatedUser(normalizeDirectOAuthProfile('wallet', {
+      id: challenge.address,
+      username: `${challenge.address.slice(0, 6)}…${challenge.address.slice(-4)}`,
+      wallet_chain_id: challenge.chainId,
+      wallet_verified_at: new Date().toISOString()
+    }), { linkAccountId: challenge.linkAccountId, req });
+    if (completion.requiresTwoFactor) return res.json({ success: true, requiresTwoFactor: true, challenge: completion.challenge });
+    setAuthSessionCookie(res, completion.token);
+    return res.json({ success: true, token: completion.token, accountId: completion.accountId });
+  } catch (err) {
+    logEndpointError(req, err, 'Wallet signature verification failed');
+    return res.status(Number(err.statusCode) || 500).json(authErrorResponse(err));
+  }
+});
+
+app.get('/api/public/crypto-donations/config', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({
+    minimumUsd: CRYPTO_DONATION_MIN_USD_CENTS / 100,
+    chains: Object.fromEntries(Object.entries(CRYPTO_CHAINS).map(([id, config]) => [id, {
+      id, symbol: config.symbol, address: CRYPTO_DONATION_ADDRESSES[id], confirmations: config.confirmations, rewardItemId: config.itemId
+    }]))
+  });
+});
+
+app.post('/api/me/crypto-donations/intents', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`crypto-donation-quote:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Donation quotes are cooling down.' });
+  const chain = normalizeCryptoChain(req.body?.chain);
+  const requested = Number(req.body?.amountUsd || 2);
+  const usdCents = Math.round(requested * 100);
+  if (!chain || !Number.isFinite(requested) || usdCents < CRYPTO_DONATION_MIN_USD_CENTS || usdCents > 100000) {
+    return res.status(400).json({ error: 'Choose BTC, ETH, or SOL and an amount from $2 to $1,000 USD.' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const priceUsd = await cryptoDonationVerifier.price(chain);
+    // Exact amounts are reserved across active quotes, not merely per user.
+    // A public transaction hash cannot be replayed against another account's
+    // quote with a coincidentally identical amount.
+    await pool.query("UPDATE crypto_donation_intents SET status = 'expired' WHERE chain = $1 AND status = 'pending' AND expires_at < NOW()", [chain]);
+    await pool.query("UPDATE crypto_quote_reservations SET status = 'expired' WHERE chain = $1 AND status = 'pending' AND expires_at < NOW()", [chain]);
+    const uniqueRange = chain === 'btc' ? 49n : 9999n;
+    const expiresAt = new Date(Date.now() + CRYPTO_DONATION_QUOTE_TTL_MS);
+    let result;
+    let expectedAtomic;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const uniqueAtomic = BigInt(`0x${crypto.randomBytes(4).toString('hex')}`) % uniqueRange + 1n;
+      expectedAtomic = quoteAtomicAmount({ usdCents: usdCents + 10, priceUsd, decimals: CRYPTO_CHAINS[chain].decimals, uniqueAtomic });
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        result = await client.query(
+          `INSERT INTO crypto_donation_intents
+           (account_id, chain, recipient_address, intended_usd, quoted_price_usd, expected_atomic, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, created_at`,
+          [req.steamId, chain, CRYPTO_DONATION_ADDRESSES[chain], (usdCents / 100).toFixed(2), priceUsd, expectedAtomic.toString(), expiresAt]
+        );
+        await client.query(
+          `INSERT INTO crypto_quote_reservations (chain, expected_atomic, purpose, reference_id, expires_at)
+           VALUES ($1,$2,'donation',$3,$4)`,
+          [chain, expectedAtomic.toString(), result.rows[0].id, new Date(expiresAt.getTime() + CRYPTO_QUOTE_SETTLEMENT_GRACE_MS)]
+        );
+        await client.query('COMMIT');
+        break;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        if (err.code !== '23505') throw err;
+        result = null;
+      } finally {
+        client.release();
+      }
+    }
+    if (!result) return res.status(503).json({ error: 'No unique donation quote is available right now. Try again shortly.' });
+    res.json({
+      intentId: result.rows[0].id,
+      chain,
+      symbol: CRYPTO_CHAINS[chain].symbol,
+      address: CRYPTO_DONATION_ADDRESSES[chain],
+      exactAmount: atomicToDecimal(expectedAtomic, CRYPTO_CHAINS[chain].decimals),
+      expiresAt: expiresAt.toISOString(),
+      rewardItemId: CRYPTO_CHAINS[chain].itemId
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Crypto donation quote failed');
+    const status = Number(err.status) || 500;
+    res.status(status).json({ code: status < 500 ? err.code || 'quote_failed' : 'quote_failed', error: status < 500 ? err.message : 'Could not create a donation quote right now.' });
+  }
+});
+
+app.post('/api/me/crypto-donations/claim', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`crypto-donation-claim:${req.steamId}`, 60 * 1000, 15)) return res.status(429).json({ error: 'Donation verification is cooling down.' });
+  const intentId = String(req.body?.intentId || '').trim();
+  try {
+    await ensureAuthSchemaReady();
+    const lookup = await pool.query('SELECT * FROM crypto_donation_intents WHERE id = $1 AND account_id = $2 LIMIT 1', [intentId, req.steamId]);
+    const intent = lookup.rows[0];
+    if (!intent) return res.status(404).json({ error: 'Donation quote not found.' });
+    if (intent.status === 'claimed') {
+      const claimed = await pool.query(
+        'SELECT transaction_id, reward_item_id FROM crypto_donations WHERE intent_id = $1 AND account_id = $2 LIMIT 1',
+        [intentId, req.steamId]
+      );
+      if (!claimed.rows.length) return res.status(409).json({ error: 'This donation receipt needs staff reconciliation.' });
+      const suppliedTransaction = req.body?.transactionId
+        ? normalizeTransactionId(intent.chain, req.body.transactionId)
+        : null;
+      if (req.body?.transactionId && suppliedTransaction !== claimed.rows[0].transaction_id) {
+        return res.status(409).json({ error: 'This quote was claimed with a different transaction.' });
+      }
+      return res.json({ success: true, alreadyClaimed: true, rewardItemId: claimed.rows[0].reward_item_id });
+    }
+    if (new Date(intent.expires_at).getTime() + CRYPTO_CLAIM_DEADLINE_MS < Date.now()) {
+      return res.status(410).json({ error: 'This donation receipt is too old to claim.' });
+    }
+    const transactionId = normalizeTransactionId(intent.chain, req.body?.transactionId);
+    if (!transactionId) return res.status(400).json({ error: 'Enter a valid transaction ID.' });
+    const duplicate = await pool.query('SELECT intent_id, account_id, reward_item_id FROM crypto_donations WHERE chain = $1 AND transaction_id = $2 LIMIT 1', [intent.chain, transactionId]);
+    if (duplicate.rows.length) {
+      if (duplicate.rows[0].account_id === req.steamId && String(duplicate.rows[0].intent_id) === intentId) {
+        return res.json({ success: true, alreadyClaimed: true, rewardItemId: duplicate.rows[0].reward_item_id });
+      }
+      return res.status(409).json({ error: 'That transaction was already claimed.' });
+    }
+    const transfer = await cryptoDonationVerifier.transfer(intent.chain, transactionId, intent.recipient_address);
+    if (!transfer.finalized) return res.status(202).json({ pending: true, confirmations: transfer.confirmations, requiredConfirmations: CRYPTO_CHAINS[intent.chain].confirmations });
+    if (transfer.amountAtomic !== BigInt(intent.expected_atomic)) return res.status(400).json({ error: 'The received amount does not match this account quote.' });
+    const createdAt = new Date(intent.created_at).getTime();
+    const expiresAt = new Date(intent.expires_at).getTime();
+    if (!transfer.blockTimeMs || transfer.blockTimeMs < createdAt - 120000 || transfer.blockTimeMs > expiresAt + 600000) {
+      return res.status(400).json({ error: 'The transaction was not made during this quote window.' });
+    }
+    const priceUsd = await cryptoDonationVerifier.price(intent.chain);
+    const usdMicros = usdMicrosForAtomic(transfer.amountAtomic, priceUsd, CRYPTO_CHAINS[intent.chain].decimals);
+    if (usdMicros < 2000000n) return res.status(400).json({ error: 'The confirmed donation is worth less than $2 USD.' });
+    const rewardItemId = CRYPTO_CHAINS[intent.chain].itemId;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const locked = await client.query("SELECT status FROM crypto_donation_intents WHERE id = $1 AND account_id = $2 FOR UPDATE", [intentId, req.steamId]);
+      if (!['pending', 'expired'].includes(locked.rows[0]?.status)) throw Object.assign(new Error('This donation quote was already consumed.'), { status: 409 });
+      await client.query(
+        `INSERT INTO crypto_settlement_claims (chain, transaction_id, account_id, purpose, reference_id)
+         VALUES ($1,$2,$3,'donation',$4)`,
+        [intent.chain, transactionId, req.steamId, intentId]
+      );
+      const usdValue = `${usdMicros / 1000000n}.${(usdMicros % 1000000n).toString().padStart(6, '0')}`;
+      await client.query(
+        `INSERT INTO crypto_donations
+         (intent_id, account_id, chain, transaction_id, recipient_address, sender_address, amount_atomic, amount_native, price_usd, usd_value, confirmations, reward_item_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [intentId, req.steamId, intent.chain, transactionId, intent.recipient_address, transfer.sender, transfer.amountAtomic.toString(), atomicToDecimal(transfer.amountAtomic, CRYPTO_CHAINS[intent.chain].decimals), priceUsd, usdValue, transfer.confirmations, rewardItemId]
+      );
+      await grantInventoryItem(client, req.steamId, rewardItemId, 1, `crypto_donation:${intent.chain}:${transactionId}`, { binding: 'unbound', quality: 'genuine' });
+      await client.query("UPDATE crypto_donation_intents SET status = 'claimed', consumed_at = NOW() WHERE id = $1", [intentId]);
+      await client.query("UPDATE crypto_quote_reservations SET status = 'consumed' WHERE purpose = 'donation' AND reference_id = $1 AND status = 'pending'", [intentId]);
+      await client.query('COMMIT');
+      res.json({ success: true, rewardItemId });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logEndpointError(req, err, 'Crypto donation claim failed');
+    const status = Number(err.status) || Number(err.statusCode) || (err.code === '23505' ? 409 : 500);
+    res.status(status).json({ code: status < 500 ? err.code || 'claim_failed' : 'claim_failed', error: status < 500 && err.code !== '23505' ? err.message : 'Could not verify this donation.' });
+  }
+});
+
+// Illicit Corporation commerce is separate from Arcade coins and inventories.
+// The first offer is a prepaid Resupply server entitlement, never an automatic renewal.
+app.get('/api/commerce/products', async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT p.id AS product_id, p.display_name, p.description, o.id AS offer_id,
+              o.price_cents, o.currency, o.access_days, o.entitlement_key
+         FROM commerce_products p JOIN commerce_offers o ON o.product_id = p.id
+        WHERE p.active = true AND o.active = true AND p.id = $1`,
+      ['resupply.operator.pro']
+    );
+    const availableChains = Object.keys(CRYPTO_CHAINS).filter(commerceAddressConfigured);
+    const checkoutEnabled = RESUPPLY_OPERATOR_CHECKOUT_ENABLED && availableChains.length > 0 && result.rowCount > 0;
+    res.json({ products: checkoutEnabled ? result.rows : [], checkoutEnabled,
+      availableChains: checkoutEnabled ? availableChains : [] });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce catalog failed');
+    res.status(503).json({ error: 'Commerce catalog is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/me/commerce/servers', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT s.id, s.display_name, s.created_at, s.revoked_at,
+              CASE WHEN s.revoked_at IS NULL THEN MAX(e.valid_until) END AS pro_until
+         FROM commerce_operator_servers s LEFT JOIN commerce_entitlements e
+           ON e.scope_id = s.id AND e.account_id = s.owner_account_id
+          AND e.entitlement_key = $2 AND e.revoked_at IS NULL
+          AND e.valid_from <= NOW() AND e.valid_until > NOW()
+        WHERE s.owner_account_id = $1 GROUP BY s.id ORDER BY s.created_at DESC`,
+      [req.steamId, RESUPPLY_ENTITLEMENT]
+    );
+    res.json({ servers: result.rows });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce servers failed');
+    res.status(503).json({ error: 'Operator servers are temporarily unavailable.' });
+  }
+});
+
+app.post('/api/me/commerce/servers', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`commerce-server:${req.steamId}`, 60 * 60 * 1000, 5)) return res.status(429).json({ error: 'Server registration is cooling down.' });
+  const displayName = String(req.body?.displayName || '').trim();
+  if (!displayName || displayName.length > 120) return res.status(400).json({ error: 'Enter a server name up to 120 characters.' });
+  try {
+    await ensureAuthSchemaReady();
+    const credential = createServerCredential();
+    const result = await pool.query(
+      `INSERT INTO commerce_operator_servers (owner_account_id, display_name, token_hash)
+       VALUES ($1,$2,$3) RETURNING id, display_name, created_at`,
+      [req.steamId, displayName, credential.tokenHash]
+    );
+    res.status(201).json({ server: result.rows[0], credential: credential.token, note: 'Save this credential now. It will not be shown again.' });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce server registration failed');
+    res.status(503).json({ error: 'Could not register the operator server.' });
+  }
+});
+
+app.post('/api/me/commerce/servers/:id/rotate', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!/^[a-f0-9-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: 'Invalid server ID.' });
+  try {
+    await ensureAuthSchemaReady();
+    const credential = createServerCredential();
+    const result = await pool.query(
+      `UPDATE commerce_operator_servers SET token_hash = $3
+        WHERE id = $1 AND owner_account_id = $2 AND revoked_at IS NULL RETURNING id`,
+      [req.params.id, req.steamId, credential.tokenHash]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Server not found.' });
+    res.json({ serverId: result.rows[0].id, credential: credential.token, note: 'The old credential is invalid. Save this one now.' });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce credential rotation failed');
+    res.status(503).json({ error: 'Could not rotate the server credential.' });
+  }
+});
+
+app.get('/api/integrations/resupply/capabilities', async (req, res) => {
+  setNoStore(res);
+  const tokenHash = hashServerCredential(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  if (!tokenHash) return res.status(401).json({ error: 'A scoped Resupply server credential is required.' });
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT s.id, s.display_name, e.entitlement_key, MAX(e.valid_until) AS valid_until
+         FROM commerce_operator_servers s
+         LEFT JOIN commerce_entitlements e ON e.scope_id = s.id
+           AND e.account_id = s.owner_account_id AND e.entitlement_key LIKE 'resupply.%'
+           AND e.revoked_at IS NULL
+           AND e.valid_from <= NOW() AND e.valid_until > NOW()
+        WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+        GROUP BY s.id, e.entitlement_key`,
+      [tokenHash]
+    );
+    if (!result.rowCount) return res.status(401).json({ error: 'Invalid or revoked server credential.' });
+    res.json(summarizeServerCapabilities(result.rows));
+  } catch (err) {
+    logEndpointError(req, err, 'Resupply capability check failed');
+    res.status(503).json({ error: 'Capability check is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/me/commerce/orders', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT o.id, o.offer_id, o.scope_id, o.price_cents, o.currency, o.status,
+              o.created_at, o.settled_at, i.chain, i.recipient_address,
+              i.expected_atomic::text, i.expires_at, i.status AS payment_status,
+              e.valid_from, e.valid_until
+         FROM commerce_orders o
+         JOIN commerce_payment_intents i ON i.order_id = o.id
+         LEFT JOIN commerce_entitlements e ON e.source_order_id = o.id
+        WHERE o.account_id = $1 ORDER BY o.created_at DESC LIMIT 100`,
+      [req.steamId]
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce orders failed');
+    res.status(503).json({ error: 'Order history is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/me/commerce/entitlements', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT id, scope_type, scope_id, entitlement_key, source_order_id,
+              valid_from, valid_until, revoked_at
+         FROM commerce_entitlements WHERE account_id = $1
+        ORDER BY created_at DESC LIMIT 100`,
+      [req.steamId]
+    );
+    res.json({ entitlements: result.rows });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce entitlements failed');
+    res.status(503).json({ error: 'Entitlements are temporarily unavailable.' });
+  }
+});
+
+app.get('/api/admin/commerce/overview', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  if (req.staffOperator?.isAdmin !== true) return res.status(403).json({ error: 'An Illicit administrator is required.' });
+  try {
+    await ensureAuthSchemaReady();
+    const [orders, pending, ledger, outbox] = await Promise.all([
+      pool.query("SELECT status, COUNT(*)::int AS count FROM commerce_orders GROUP BY status"),
+      pool.query("SELECT COUNT(*)::int AS count FROM commerce_payment_intents WHERE status = 'pending' AND expires_at > NOW()"),
+      pool.query("SELECT COALESCE(SUM(amount_cents),0)::text AS settled_cents FROM commerce_ledger_entries WHERE debit_account = 'crypto_receivable' AND credit_account = 'deferred_revenue'"),
+      pool.query("SELECT COUNT(*)::int AS count FROM commerce_event_outbox WHERE published_at IS NULL")
+    ]);
+    res.json({ orders: orders.rows, activeQuotes: pending.rows[0]?.count || 0,
+      settledCents: ledger.rows[0]?.settled_cents || '0', queuedEvents: outbox.rows[0]?.count || 0 });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce admin overview failed');
+    res.status(503).json({ error: 'Commerce oversight is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/admin/commerce/orders', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  if (req.staffOperator?.isAdmin !== true) return res.status(403).json({ error: 'An Illicit administrator is required.' });
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT o.id, o.account_id, o.offer_id, o.scope_id, o.price_cents, o.currency,
+              o.status, o.created_at, o.settled_at, p.chain, p.transaction_id,
+              e.valid_until, e.revoked_at, r.reason AS revocation_reason,
+              r.actor_account_id AS revoked_by, (l.id IS NOT NULL) AS has_ledger_entry
+         FROM commerce_orders o
+         LEFT JOIN commerce_payments p ON p.order_id = o.id
+         LEFT JOIN commerce_entitlements e ON e.source_order_id = o.id
+         LEFT JOIN commerce_entitlement_revocations r ON r.entitlement_id = e.id
+         LEFT JOIN commerce_ledger_entries l ON l.order_id = o.id
+        ORDER BY o.created_at DESC LIMIT 100`
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce admin orders failed');
+    res.status(503).json({ error: 'Commerce orders are temporarily unavailable.' });
+  }
+});
+
+app.get('/api/admin/commerce/reconciliation', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  if (req.staffOperator?.isAdmin !== true) return res.status(403).json({ error: 'An Illicit administrator is required.' });
+  try {
+    await ensureAuthSchemaReady();
+    const result = await pool.query(
+      `SELECT o.id AS order_id, o.status, o.created_at,
+              (p.id IS NOT NULL) AS has_payment,
+              (l.id IS NOT NULL) AS has_ledger,
+              (e.id IS NOT NULL) AS has_entitlement,
+              (c.transaction_id IS NOT NULL) AS has_global_claim,
+              (l.amount_cents = o.price_cents AND l.payment_id = p.id) AS ledger_matches,
+              (p.amount_atomic = i.expected_atomic AND p.usd_value_cents = o.price_cents) AS payment_matches,
+              (e.account_id = o.account_id AND e.scope_id = o.scope_id) AS entitlement_matches,
+              (c.account_id = o.account_id AND c.chain = p.chain AND c.transaction_id = p.transaction_id) AS claim_matches,
+              ((e.revoked_at IS NULL AND r.id IS NULL) OR (e.revoked_at IS NOT NULL AND r.id IS NOT NULL)) AS revocation_matches
+         FROM commerce_orders o
+         LEFT JOIN commerce_payments p ON p.order_id = o.id
+         LEFT JOIN commerce_ledger_entries l ON l.order_id = o.id AND l.debit_account = 'crypto_receivable'
+         LEFT JOIN commerce_entitlements e ON e.source_order_id = o.id
+         LEFT JOIN commerce_entitlement_revocations r ON r.entitlement_id = e.id
+         LEFT JOIN commerce_payment_intents i ON i.order_id = o.id
+         LEFT JOIN crypto_settlement_claims c ON c.purpose = 'commerce' AND c.reference_id = i.id
+        WHERE (o.status = 'settled' AND (p.id IS NULL OR l.id IS NULL OR e.id IS NULL OR c.transaction_id IS NULL
+               OR l.amount_cents IS DISTINCT FROM o.price_cents OR l.payment_id IS DISTINCT FROM p.id
+               OR p.amount_atomic IS DISTINCT FROM i.expected_atomic OR p.usd_value_cents IS DISTINCT FROM o.price_cents
+               OR e.account_id IS DISTINCT FROM o.account_id OR e.scope_id IS DISTINCT FROM o.scope_id
+               OR c.account_id IS DISTINCT FROM o.account_id OR c.chain IS DISTINCT FROM p.chain
+               OR c.transaction_id IS DISTINCT FROM p.transaction_id
+               OR (e.revoked_at IS NULL) <> (r.id IS NULL)))
+           OR (o.status <> 'settled' AND (p.id IS NOT NULL OR l.id IS NOT NULL OR e.id IS NOT NULL))
+        ORDER BY o.created_at DESC LIMIT 100`
+    );
+    res.json({ healthy: result.rowCount === 0, anomalies: result.rows });
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce reconciliation failed');
+    res.status(503).json({ error: 'Could not reconcile commerce records.' });
+  }
+});
+
+app.post('/api/admin/commerce/entitlements/:id/revoke', requireUser, requireStaffOperator, async (req, res) => {
+  setNoStore(res);
+  if (req.staffOperator?.isAdmin !== true) return res.status(403).json({ error: 'An Illicit administrator is required.' });
+  if (!/^[a-f0-9-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: 'Invalid entitlement ID.' });
+  const reason = String(req.body?.reason || '').trim();
+  if (reason.length < 12 || reason.length > 500) return res.status(400).json({ error: 'Record a reason between 12 and 500 characters.' });
+  try {
+    await ensureAuthSchemaReady();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query(
+        'SELECT id, source_order_id, scope_id, entitlement_key, revoked_at FROM commerce_entitlements WHERE id = $1 FOR UPDATE',
+        [req.params.id]
+      );
+      const entitlement = found.rows[0];
+      if (!entitlement) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Entitlement not found.' });
+      }
+      if (entitlement.revoked_at) {
+        await client.query('ROLLBACK');
+        return res.json({ revoked: true, alreadyRevoked: true, entitlementId: entitlement.id });
+      }
+      await client.query(
+        'INSERT INTO commerce_entitlement_revocations (entitlement_id, actor_account_id, reason) VALUES ($1,$2,$3)',
+        [entitlement.id, req.steamId, reason]
+      );
+      await client.query('UPDATE commerce_entitlements SET revoked_at = NOW() WHERE id = $1', [entitlement.id]);
+      await client.query(
+        `INSERT INTO commerce_event_outbox (event_type, aggregate_id, payload)
+         VALUES ('entitlement.revoked.v1',$1,$2::jsonb)`,
+        [entitlement.source_order_id, JSON.stringify({ orderId: entitlement.source_order_id, serverId: entitlement.scope_id,
+          entitlementKey: entitlement.entitlement_key, entitlementId: entitlement.id })]
+      );
+      await client.query('COMMIT');
+      res.json({ revoked: true, entitlementId: entitlement.id, refundRecorded: false });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce entitlement revocation failed');
+    res.status(503).json({ error: 'Could not revoke this entitlement.' });
+  }
+});
+
+app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!RESUPPLY_OPERATOR_CHECKOUT_ENABLED) return res.status(503).json({ error: 'Resupply operator checkout is not live yet.' });
+  if (!rateLimit(`commerce-checkout:${req.steamId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Checkout is cooling down.' });
+  const offerId = String(req.body?.offerId || '').trim();
+  const serverId = String(req.body?.serverId || '').trim().toLowerCase();
+  const idempotencyKey = String(req.body?.idempotencyKey || '').trim();
+  const chain = normalizeCryptoChain(req.body?.chain);
+  if (offerId !== RESUPPLY_OFFER_ID || !/^[a-f0-9-]{36}$/i.test(serverId) || !/^[A-Za-z0-9_-]{8,120}$/.test(idempotencyKey) || !chain) {
+    return res.status(400).json({ error: 'Choose the Resupply offer, your server, BTC/ETH/SOL, and a unique checkout key.' });
+  }
+  if (!commerceAddressConfigured(chain)) return res.status(503).json({ error: 'This payment chain is not configured for paid checkout.' });
+  try {
+    await ensureAuthSchemaReady();
+    const findPreviousCheckout = () => pool.query(
+      `SELECT o.*, i.chain, i.recipient_address, i.expected_atomic::text, i.expires_at,
+              i.status AS intent_status
+         FROM commerce_orders o JOIN commerce_payment_intents i ON i.order_id = o.id
+        WHERE o.account_id = $1 AND o.idempotency_key = $2`,
+      [req.steamId, idempotencyKey]
+    );
+    const replayPreviousCheckout = row => {
+      if (row.scope_id !== serverId || row.offer_id !== offerId || row.chain !== chain) {
+        return res.status(409).json({ error: 'This checkout key was already used for a different purchase.' });
+      }
+      if (row.status !== 'pending' || row.intent_status !== 'pending' || new Date(row.expires_at).getTime() <= Date.now()) {
+        return res.status(409).json({ error: 'That checkout quote is no longer payable. Refresh your orders, then start a new checkout.' });
+      }
+      return res.json(formatCheckoutQuote(row, true));
+    };
+    const prior = await findPreviousCheckout();
+    if (prior.rowCount) {
+      return replayPreviousCheckout(prior.rows[0]);
+    }
+    const offer = await pool.query(
+      `SELECT o.id, o.price_cents, o.currency, o.access_days, o.entitlement_key
+         FROM commerce_offers o JOIN commerce_products p ON p.id = o.product_id
+        WHERE o.id = $1 AND o.active = true AND p.active = true`,
+      [offerId]
+    );
+    if (!offer.rowCount) return res.status(503).json({ error: 'This offer is not available yet.' });
+    const server = await pool.query(
+      `SELECT id FROM commerce_operator_servers WHERE id = $1 AND owner_account_id = $2 AND revoked_at IS NULL`,
+      [serverId, req.steamId]
+    );
+    if (!server.rowCount) return res.status(404).json({ error: 'Operator server not found.' });
+    const priceUsd = await cryptoCommerceProvider.price(chain);
+    const expiresAt = new Date(Date.now() + CRYPTO_DONATION_QUOTE_TTL_MS);
+    await pool.query("UPDATE crypto_quote_reservations SET status = 'expired' WHERE chain = $1 AND status = 'pending' AND expires_at < NOW()", [chain]);
+    let created;
+    for (let attempt = 0; attempt < 12 && !created; attempt += 1) {
+      const uniqueRange = chain === 'btc' ? 49n : 9999n;
+      const uniqueAtomic = BigInt(`0x${crypto.randomBytes(4).toString('hex')}`) % uniqueRange + 1n;
+      const paymentQuote = cryptoCommerceProvider.quote({ chain, priceCents: offer.rows[0].price_cents, priceUsd, uniqueAtomic });
+      const expectedAtomic = paymentQuote.expectedAtomic;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const order = await client.query(
+          `INSERT INTO commerce_orders
+           (account_id, offer_id, scope_type, scope_id, price_cents, currency, entitlement_key, access_days, idempotency_key)
+           VALUES ($1,$2,'resupply_server',$3,$4,$5,$6,$7,$8)
+           RETURNING *`,
+          [req.steamId, offerId, serverId, offer.rows[0].price_cents, offer.rows[0].currency, offer.rows[0].entitlement_key, offer.rows[0].access_days, idempotencyKey]
+        );
+        const intent = await client.query(
+          `INSERT INTO commerce_payment_intents
+           (order_id, provider, chain, recipient_address, expected_atomic, quoted_price_usd, expires_at)
+           VALUES ($1,'crypto_transfer',$2,$3,$4,$5,$6) RETURNING *`,
+          [order.rows[0].id, chain, paymentQuote.recipientAddress, expectedAtomic.toString(), priceUsd, expiresAt]
+        );
+        await client.query(
+          `INSERT INTO crypto_quote_reservations (chain, expected_atomic, purpose, reference_id, expires_at)
+           VALUES ($1,$2,'commerce',$3,$4)`,
+          [chain, expectedAtomic.toString(), intent.rows[0].id, new Date(expiresAt.getTime() + CRYPTO_QUOTE_SETTLEMENT_GRACE_MS)]
+        );
+        await client.query(
+          `INSERT INTO commerce_event_outbox (event_type, aggregate_id, payload)
+           VALUES ('commerce.checkout.created.v1',$1,$2::jsonb)`,
+          [order.rows[0].id, JSON.stringify({ orderId: order.rows[0].id, offerId, serverId })]
+        );
+        await client.query('COMMIT');
+        created = formatCheckoutQuote({ ...order.rows[0], chain, recipient_address: paymentQuote.recipientAddress,
+          expected_atomic: expectedAtomic.toString(), expires_at: expiresAt });
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        if (err.code === '23505' && err.constraint === 'commerce_orders_account_id_idempotency_key_key') {
+          const existing = await findPreviousCheckout();
+          if (existing.rowCount) return replayPreviousCheckout(existing.rows[0]);
+        }
+        if (err.code !== '23505') throw err;
+      } finally {
+        client.release();
+      }
+    }
+    if (!created) return res.status(503).json({ error: 'A unique payment quote is not available. Try again shortly.' });
+    res.status(201).json(created);
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce checkout failed');
+    res.status(503).json({ error: 'Could not start checkout.' });
+  }
+});
+
+app.post('/api/me/commerce/orders/:id/verify', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`commerce-verify:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Payment verification is cooling down.' });
+  if (!/^[a-f0-9-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: 'Invalid order ID.' });
+  try {
+    await ensureAuthSchemaReady();
+    const found = await pool.query(
+      `SELECT o.*, i.id AS intent_id, i.chain, i.recipient_address, i.expected_atomic::text,
+              i.created_at AS intent_created_at, i.expires_at
+         FROM commerce_orders o JOIN commerce_payment_intents i ON i.order_id = o.id
+        WHERE o.id = $1 AND o.account_id = $2`,
+      [req.params.id, req.steamId]
+    );
+    const order = found.rows[0];
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.status === 'settled') return res.json({ settled: true, alreadySettled: true });
+    if (order.status !== 'pending') return res.status(409).json({ error: 'This order cannot be settled.' });
+    if (new Date(order.expires_at).getTime() + CRYPTO_CLAIM_DEADLINE_MS < Date.now()) {
+      return res.status(410).json({ error: 'This checkout receipt is too old to verify.' });
+    }
+    const { transactionId, transfer, assessment } = await cryptoCommerceProvider.verify({
+      intent: { chain: order.chain, expected_atomic: order.expected_atomic,
+        recipient_address: order.recipient_address, created_at: order.intent_created_at, expires_at: order.expires_at },
+      transactionId: req.body?.transactionId
+    });
+    if (assessment) return res.status(assessment.status).json(assessment);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const locked = await client.query('SELECT * FROM commerce_orders WHERE id = $1 AND account_id = $2 FOR UPDATE', [order.id, req.steamId]);
+      if (locked.rows[0]?.status === 'settled') {
+        await client.query('ROLLBACK');
+        return res.json({ settled: true, alreadySettled: true });
+      }
+      if (locked.rows[0]?.status !== 'pending') throw Object.assign(new Error('This order cannot be settled.'), { status: 409 });
+      const server = await client.query(
+        'SELECT id FROM commerce_operator_servers WHERE id = $1 AND owner_account_id = $2 AND revoked_at IS NULL FOR UPDATE',
+        [order.scope_id, req.steamId]
+      );
+      if (!server.rowCount) throw Object.assign(new Error('Operator server is no longer active.'), { status: 409 });
+      await client.query(
+        `INSERT INTO crypto_settlement_claims (chain, transaction_id, account_id, purpose, reference_id)
+         VALUES ($1,$2,$3,'commerce',$4)`,
+        [order.chain, transactionId, req.steamId, order.intent_id]
+      );
+      const payment = await client.query(
+        `INSERT INTO commerce_payments (order_id, intent_id, chain, transaction_id, amount_atomic, usd_value_cents, confirmations)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [order.id, order.intent_id, order.chain, transactionId, transfer.amountAtomic.toString(), order.price_cents, transfer.confirmations]
+      );
+      await client.query(
+        `INSERT INTO commerce_ledger_entries
+         (order_id, payment_id, debit_account, credit_account, amount_cents, currency, causation_key, actor_account_id)
+         VALUES ($1,$2,'crypto_receivable','deferred_revenue',$3,'USD',$4,$5)`,
+        [order.id, payment.rows[0].id, order.price_cents, `payment:${payment.rows[0].id}`, req.steamId]
+      );
+      const previous = await client.query(
+        `SELECT MAX(valid_until) AS valid_until FROM commerce_entitlements
+          WHERE scope_id = $1 AND entitlement_key = $2 AND revoked_at IS NULL`,
+        [order.scope_id, order.entitlement_key]
+      );
+      const now = Date.now();
+      const previousUntil = new Date(previous.rows[0]?.valid_until || 0).getTime();
+      const validFrom = new Date(Math.max(now, previousUntil));
+      const validUntil = new Date(validFrom.getTime() + Number(order.access_days) * 86400000);
+      await client.query(
+        `INSERT INTO commerce_entitlements
+         (account_id, scope_type, scope_id, entitlement_key, source_order_id, valid_from, valid_until)
+         VALUES ($1,'resupply_server',$2,$3,$4,$5,$6)`,
+        [req.steamId, order.scope_id, order.entitlement_key, order.id, validFrom, validUntil]
+      );
+      await client.query("UPDATE commerce_orders SET status = 'settled', settled_at = NOW() WHERE id = $1", [order.id]);
+      await client.query("UPDATE commerce_payment_intents SET status = 'settled', settled_at = NOW() WHERE id = $1", [order.intent_id]);
+      await client.query("UPDATE crypto_quote_reservations SET status = 'consumed' WHERE purpose = 'commerce' AND reference_id = $1", [order.intent_id]);
+      await client.query(
+        `INSERT INTO commerce_event_outbox (event_type, aggregate_id, payload)
+         VALUES ('commerce.order.settled.v1',$1,$2::jsonb),('entitlement.granted.v1',$1,$3::jsonb)`,
+        [order.id, JSON.stringify({ orderId: order.id, serverId: order.scope_id }),
+          JSON.stringify({ orderId: order.id, serverId: order.scope_id, entitlementKey: order.entitlement_key, validUntil: validUntil.toISOString() })]
+      );
+      await client.query('COMMIT');
+      res.json({ settled: true, orderId: order.id, entitlementKey: order.entitlement_key, validFrom, validUntil });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logEndpointError(req, err, 'Commerce settlement failed');
+    const status = Number(err.status) || (err.code === '23505' ? 409 : 503);
+    res.status(status).json({ error: status < 500 ? 'This transaction or order was already used.' : 'Could not verify this payment.' });
+  }
 });
 
 app.get('/api/auth/session-token', async (req, res) => {
@@ -26164,6 +26969,11 @@ app.get('/assets/library/webfishing.jpg', (req, res) => {
   return res.sendFile(path.join(__dirname, 'assets', 'library', 'webfishing.jpg'));
 });
 
+app.get('/assets/social/omerta-zap-dark.png', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  return res.type('image/png').sendFile(path.join(__dirname, 'assets', 'social', 'omerta-zap-dark.png'));
+});
+
 app.get('/library-assets/hls.min.js', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
   return res.type('application/javascript').sendFile(require.resolve('hls.js/dist/hls.min.js'));
@@ -26172,6 +26982,26 @@ app.get('/library-assets/hls.min.js', (req, res) => {
 app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
+});
+
+app.get('/walletconnect-client.js', (req, res) => {
+  const bundlePath = path.join(__dirname, 'assets', 'walletconnect-client.js');
+  if (!fs.existsSync(bundlePath)) return res.status(503).type('application/javascript').send('throw new Error("WalletConnect client is not built");');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.type('application/javascript').sendFile(bundlePath);
+});
+
+app.get('/billing', (req, res) => {
+  setNoStore(res);
+  return res.redirect(308, '/?billing');
+});
+
+app.get('/billing/:asset', (req, res) => {
+  const assets = { 'app.js': 'application/javascript', 'style.css': 'text/css' };
+  const type = assets[req.params.asset];
+  if (!type) return res.sendStatus(404);
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.type(type).sendFile(path.join(__dirname, 'support', 'faked-cc', req.params.asset));
 });
 
 app.get('/manifest.webmanifest', (req, res) => {
