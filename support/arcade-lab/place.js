@@ -10,7 +10,7 @@ export async function mount() {
   document.body.classList.add("world-place");
   root.innerHTML = `<div id="worldMap" aria-label="World pixel map"></div>
     <div class="map-toolbar" role="toolbar" aria-label="Place tools"><div class="map-brand"><span aria-hidden="true">▦</span><strong>PLACE<small>WORLD CANVAS</small></strong></div>
-    <div class="map-canvas-switch" id="mapCanvasSwitch" hidden><button id="mainCanvas" class="active" aria-pressed="true">All ages</button><button id="adultCanvas" aria-pressed="false">18+ canvas</button></div>
+    <div class="map-canvas-switch" id="mapCanvasSwitch" hidden><button id="mainCanvas" class="active" aria-pressed="true">All ages</button><button id="adultCanvas" aria-pressed="false" hidden></button></div>
     <label class="map-color" title="Brush color"><input id="pixelColor" type="color" value="#BE0039" aria-label="Brush color"></label><input id="pixelHex" value="#BE0039" maxlength="7" aria-label="Hex color">
     <button id="drawLock" aria-pressed="false" title="Brush mode for touch and mouse">Brush</button><button id="eraseTool" aria-pressed="false" title="Erase mode; right-click also erases">Erase</button><button id="inspectTool" aria-pressed="false" title="Inspect pixel">Inspect</button>
     <button id="placeConfirm" disabled>Paint · 0 coins</button><button id="clearPaint">Clear</button>
@@ -18,10 +18,10 @@ export async function mount() {
     <button id="placeRules" aria-haspopup="dialog">Rules &amp; controls</button><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div>
     <div class="map-location"><span id="placeSelection">Zoom in to paint.</span><small id="placeStatus" role="status">Loading world…</small></div><aside id="pixelInspector" hidden aria-label="Pixel details"></aside>
     <dialog id="placeRulesDialog" class="place-rules" aria-labelledby="placeRulesTitle"><div class="place-rules-head"><div><small>THE SHARED CANVAS</small><h2 id="placeRulesTitle">Place rules &amp; controls</h2></div><button id="closePlaceRules" aria-label="Close rules">×</button></div>
-    <div class="place-rules-body"><section><h3>How to play</h3><p>Click to paint one pixel for one coin. Hold Space and drag to draw up to 64 pixels, then confirm the batch. Right-click to erase a pixel; middle-click samples its color. On touch, use Brush, Erase, and Inspect. Zoom in until the grid appears.</p></section>
+    <div class="place-rules-body"><section><h3>How to play</h3><p>Click to paint. Each changed pixel, including an erase, costs one coin. Hold Space and drag to draw up to 64 pixels; release to place the batch. Right-click to erase; middle-click samples a color. On touch, use Brush, Erase, and Inspect. Zoom in until the grid appears.</p></section>
     <section><h3>Keep the canvas open</h3><p>Make art, collaborate, and creatively paint over existing work. Do not target people, organize harassment, post hateful symbols or slurs, dox anyone, spam, use bots or extra accounts, or destroy art simply to disrupt others.</p></section>
-    <section><h3>All-ages canvas</h3><p>Keep sexual content and graphic violence off the main map. Do not place illegal or exploitative content on either map.</p></section>
-    <section id="adultCanvasRules"><h3>18+ canvas</h3><p>Verified adults may use the separate canvas for sexual or violent art. The no-hate, no-harassment, no-doxxing, and no-exploitation rules still apply. A fresh 18+ session is required to view or paint it.</p></section>
+    <section><h3>One all-ages canvas</h3><p>Keep sexual content and graphic violence off this map. Do not place illegal or exploitative content. This is the only Atlantis map.</p></section>
+    <section id="adultCanvasRules" hidden></section>
     <small class="place-rules-note">Creative overwrites are welcome; targeted vandalism is not. Policy draws on the community-first approach of <a href="https://wplace.live/terms/community-guidelines" target="_blank" rel="noopener noreferrer">Wplace</a> and <a href="https://openplace.live/" target="_blank" rel="noopener noreferrer">Openplace</a>.</small></div></dialog>`;
   const $ = (id) => document.getElementById(id),
     map = L.map("worldMap", {
@@ -78,6 +78,8 @@ export async function mount() {
   }
   function controls() {
     const count = pending.length || draft.size;
+    $("placeConfirm").hidden = !count && !busy;
+    $("clearPaint").hidden = !draft.size || busy;
     $("placeConfirm").disabled =
       !configured ||
       !context.token ||

@@ -61,6 +61,23 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
   ])
     assert.equal(policy.httpAllowed(route), true, route);
 });
+test("Atlantis Place exposes only the all-ages canvas", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8");
+  const guard = server.match(/function placeMainCanvas\(req,res,next\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(guard, "Place canvas guard must exist");
+  const check = vm.runInNewContext(`(${guard})`);
+  for (const method of ["GET", "POST"]) {
+    let status = 0, passed = false;
+    const req = {method, query:{canvas:"adult"}, body:{canvas:"adult"}};
+    check(req, {status(code){status=code;return this;},json(){return this;}}, () => {passed=true;});
+    assert.equal(status, 403);
+    assert.equal(passed, false);
+  }
+  assert.match(server, /canvases:\['main'\]/);
+  assert.doesNotMatch(server, /place_world_adult_pixels/);
+  const migration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20260920151018_atlantis_place_erase.sql"), "utf8");
+  assert.doesNotMatch(migration, /CREATE TABLE/);
+});
 test("HTTP guard rejects encoded and mixed-case forbidden paths before handlers", () => {
   for (const route of [
     "/API/GAME/CRASH/BET/",

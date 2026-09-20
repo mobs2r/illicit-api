@@ -29,6 +29,24 @@ body.light {
   --accent: #237c2b;
   --selected: #b8dba9;
 }
+body.atlantis {
+  --bg: #101820;
+  --panel: #1c2835;
+  --line: #3b536b;
+  --ink: #eff6ff;
+  --muted: #a9bfd5;
+  --accent: #8fc3f7;
+  --selected: #28527c;
+}
+body.atlantis.light {
+  --bg: #f4f8fd;
+  --panel: #e8f0fa;
+  --line: #abc2d9;
+  --ink: #16334e;
+  --muted: #4f6b84;
+  --accent: #245e99;
+  --selected: #bfdcf6;
+}
 button,
 select,
 input {

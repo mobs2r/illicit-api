@@ -44,14 +44,13 @@ test('Place validates custom colors against an owned usable shop felt',async()=>
 test('Place rolls back a debit if the pixel write fails',async()=>{
  const db=fixture({failInsert:true});await assert.rejects(placePixel(db,'p',input,new Map()),/database failure/);assert.equal(db.calls.at(-1)[0],'ROLLBACK');assert.ok(!db.calls.some(([sql])=>sql==='COMMIT'));
 });
-test('World Place isolates adult pixels, erases to transparency, and binds receipts to canvas',async()=>{
+test('World Place erases main pixels with a durable receipt',async()=>{
  const erase={...input,color:'transparent'};
  const db=fixture({color:'#FFFFFF'});
- assert.equal((await placePixel(db,'p',erase,new Map(),true,'adult')).new_balance,2);
- assert.ok(db.calls.some(([sql,args])=>sql.startsWith('DELETE FROM place_world_pixels')&&args[0]==='adult'));
- assert.ok(db.calls.some(([sql,args])=>sql.includes('hashtextextended')&&args[0]==='place-world:adult:4:5'));
- assert.ok(db.calls.some(([sql,args])=>sql.startsWith('INSERT INTO place_world_receipts')&&args[2]==='adult'&&args[5]==='transparent'));
- await assert.rejects(placePixel(fixture({prior:{...erase,color:'transparent',canvas:'main'}}),'p',erase,new Map(),true,'adult'),{status:409});
+ assert.equal((await placePixel(db,'p',erase,new Map(),true,'main')).new_balance,2);
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('DELETE FROM place_world_pixels')&&args[0]===4));
+ assert.ok(db.calls.some(([sql,args])=>sql.includes('hashtextextended')&&args[0]==='place-world:main:4:5'));
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('INSERT INTO place_world_receipts')&&args[2]===4&&args[4]==='transparent'));
  await assert.rejects(placePixel(fixture(),'p',erase,new Map(),true,'wrong'),{status:400});
  const empty=fixture();await assert.rejects(placePixel(empty,'p',erase,new Map(),true,'main'),{status:409});assert.equal(empty.debits,0);
 });
