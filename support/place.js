@@ -46,8 +46,8 @@ async function placePixel(client, account, input, catalog, world = false, canvas
     throw fail(400, "Choose a valid canvas.");
   const value = validate(input, world ? 3072000 : SIZE);
   if (value.color === "TRANSPARENT") value.color = "transparent";
-  const pixels = world ? "place_world_pixels" : "place_pixels",
-    receipts = world ? "place_world_receipts" : "place_receipts";
+  const pixels = world ? (canvas === "adult" ? "place_world_adult_pixels" : "place_world_pixels") : "place_pixels",
+    receipts = world ? (canvas === "adult" ? "place_world_adult_receipts" : "place_world_receipts") : "place_receipts";
   await client.query("BEGIN");
   try {
     await client.query("SET LOCAL statement_timeout = '5s'");
@@ -60,7 +60,7 @@ async function placePixel(client, account, input, catalog, world = false, canvas
     if (!player) throw fail(401, "Sign in again.");
     const prior = (
       await client.query(
-        `SELECT x,y,color${world ? ",canvas" : ""} FROM ${receipts} WHERE steam_id=$1 AND receipt=$2`,
+        `SELECT x,y,color FROM ${receipts} WHERE steam_id=$1 AND receipt=$2`,
         [account, value.receipt],
       )
     ).rows[0];
@@ -68,8 +68,7 @@ async function placePixel(client, account, input, catalog, world = false, canvas
       if (
         prior.x !== value.x ||
         prior.y !== value.y ||
-        prior.color !== value.color ||
-        (world && prior.canvas !== canvas)
+        prior.color !== value.color
       )
         throw fail(409, "This receipt belongs to a different placement.");
       await client.query("COMMIT");
@@ -103,10 +102,9 @@ async function placePixel(client, account, input, catalog, world = false, canvas
         value.y * SIZE + value.x,
       ]);
     const pixel = (
-      await client.query(`SELECT color FROM ${pixels} WHERE ${world ? "canvas=$3 AND " : ""}x=$1 AND y=$2`, [
+      await client.query(`SELECT color FROM ${pixels} WHERE x=$1 AND y=$2`, [
         value.x,
         value.y,
-        ...(world ? [canvas] : []),
       ])
     ).rows[0];
     if ((pixel?.color || (world ? "transparent" : "#FFFFFF")) === value.color)
@@ -118,11 +116,11 @@ async function placePixel(client, account, input, catalog, world = false, canvas
       )
     ).rows[0].balance;
     if (world && value.color === "transparent")
-      await client.query("DELETE FROM place_world_pixels WHERE canvas=$1 AND x=$2 AND y=$3", [canvas, value.x, value.y]);
+      await client.query(`DELETE FROM ${pixels} WHERE x=$1 AND y=$2`, [value.x, value.y]);
     else if (world)
       await client.query(
-        "INSERT INTO place_world_pixels(canvas,x,y,color,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(canvas,x,y) DO UPDATE SET color=EXCLUDED.color,updated_at=now()",
-        [canvas, value.x, value.y, value.color],
+        `INSERT INTO ${pixels}(x,y,color,updated_at) VALUES($1,$2,$3,now()) ON CONFLICT(x,y) DO UPDATE SET color=EXCLUDED.color,updated_at=now()`,
+        [value.x, value.y, value.color],
       );
     else
       await client.query(
@@ -131,11 +129,10 @@ async function placePixel(client, account, input, catalog, world = false, canvas
       );
     if (world)
       await client.query(
-        "INSERT INTO place_world_receipts(steam_id,receipt,canvas,x,y,color,previous_color) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        `INSERT INTO ${receipts}(steam_id,receipt,x,y,color,previous_color) VALUES($1,$2,$3,$4,$5,$6)`,
         [
           account,
           value.receipt,
-          canvas,
           value.x,
           value.y,
           value.color,
