@@ -19236,12 +19236,10 @@
     /* Home dashboard stays in normal document flow; directory filters own only their rows. */
     .omerta-home { --home-bg:#171412;--home-inset:#100e0d;--home-line:#3c322d;--home-text:#f4efea;--home-muted:#bdaeaa;--home-accent:#f08372; color:var(--home-text);margin:0 0 24px; }
     .hud-controls .hud-action-cluster { display:inline-flex;align-items:center;gap:5px;padding:0;margin:0;border:0;background:none; }
-    .audio-volume-menu { position:fixed;z-index:100001;box-sizing:border-box;width:240px;max-width:calc(100vw - 16px);padding:14px;border:1px solid #7f392e;border-radius:9px;background:#191311;color:#f4efea;box-shadow:0 8px 28px #0008; }
+    .audio-volume-menu { position:fixed;z-index:100001;box-sizing:border-box;display:grid;place-items:center;width:44px;height:176px;padding:10px 6px;border:1px solid #7f392e;border-radius:10px;background:#191311;color:#f4efea;box-shadow:0 8px 28px #0008; }
     .audio-volume-menu[hidden] { display:none!important; }
-    .audio-volume-menu label { display:flex;justify-content:space-between;font-size:12px;gap:12px; }
-    .audio-volume-menu input { box-sizing:border-box;width:100%;margin:14px 0;accent-color:#ed806c; }
-    .audio-volume-menu button { padding:5px 12px;border:1px solid #7f392e;border-radius:6px;background:transparent;color:inherit; }
-    .audio-volume-menu button:last-child { float:right; }
+    .audio-volume-menu input[type="range"] { box-sizing:border-box;appearance:auto;direction:rtl;writing-mode:vertical-lr;width:20px;height:150px;margin:0;accent-color:#ed806c;cursor:pointer; }
+    .audio-volume-menu input[type="range"]:focus-visible { outline:2px solid #f1a18f;outline-offset:4px;border-radius:4px; }
     body.omerta-light-mode .audio-volume-menu { background:#fffaf7;color:#2e211e; }
     .omerta-home-head { display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 15px;padding:6px 3px; }
     .omerta-welcome { display:flex;position:relative;overflow:hidden;min-height:205px;border:1px solid var(--home-line);border-radius:9px;background:linear-gradient(110deg,var(--home-bg),var(--home-inset));margin-bottom:14px; }
@@ -19327,7 +19325,6 @@
     body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
     body.omerta-light-mode .omerta-home .omerta-home-keys i.is-active { border-color:#448e42; }
     body.omerta-light-mode #languageSelect,body.omerta-light-mode .audio-volume-menu { background:#f8fff8;color:#18351d;border-color:#8bb78c; }
-    body.omerta-light-mode .audio-volume-menu button { border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu input { accent-color:#2e7d32; }
     @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art .zap-logo { animation:none; } }
     @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
@@ -19860,7 +19857,7 @@
         <button type="button" class="settings-toggle" id="settingsToggle" title="Settings">⚙️</button>
         <select id="languageSelect" aria-label="Interface Language" title="Interface Language"></select>
         <button type="button" class="audio-toggle" id="audioToggle" onclick="toggleAudioMenu()" title="Sound Effects Volume" aria-label="Sound Effects Volume" aria-expanded="false" aria-controls="audioVolumeMenu">🔊</button>
-        <div id="audioVolumeMenu" class="audio-volume-menu" role="dialog" aria-label="Sound Effects" hidden><label for="quickVolume">Effects Volume <output id="quickVolumeValue">15%</output></label><input id="quickVolume" type="range" min="0" max="100" value="15"><button type="button" id="quickMute" onclick="toggleAudio()">Mute</button><button type="button" onclick="toggleAudioMenu(false)" aria-label="Close Sound Effects">×</button></div>
+        <div id="audioVolumeMenu" class="audio-volume-menu" role="group" aria-label="Sound Effects Volume" hidden><input id="quickVolume" type="range" min="0" max="100" value="15" aria-label="Sound Effects Volume" aria-orientation="vertical"></div>
         <button type="button" class="adult-toggle" id="adultToggle" title="18+ mode">18+</button>
         <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
@@ -37675,10 +37672,9 @@
       const percent = Math.round(Math.max(0, Math.min(1, currentVolume)) * 100);
       if (masterGain) masterGain.gain.value = audioEnabled ? percent / 100 : 0;
       for (const id of ['quickVolume','volumeSliderSetting']) { const el = document.getElementById(id); if (el) el.value = String(percent); }
-      for (const id of ['quickVolumeValue','volumeValueSetting']) { const el = document.getElementById(id); if (el) el.textContent = `${percent}%`; }
+      const volumeValue = document.getElementById('volumeValueSetting'); if (volumeValue) volumeValue.textContent = `${percent}%`;
       const toggle = document.getElementById('audioToggle');
       if (toggle) { toggle.textContent = audioEnabled && percent > 0 ? '🔊' : '🔇'; toggle.classList.toggle('muted', !audioEnabled || percent === 0); }
-      const mute = document.getElementById('quickMute'); if (mute) { mute.textContent = audioEnabled ? 'Mute' : 'Unmute'; mute.setAttribute('aria-pressed',String(!audioEnabled)); }
       const check = document.getElementById('soundToggleSetting'); if (check) check.checked = audioEnabled;
       if (typeof syncLibraryMediaVolume === 'function') syncLibraryMediaVolume();
     }
@@ -37688,12 +37684,19 @@
       const open = typeof force === 'boolean' ? force : menu.hidden;
       menu.hidden = !open; button.setAttribute('aria-expanded',String(open)); syncAudioControls();
       if (open) {
-        const box = button.getBoundingClientRect(); menu.style.top = `${Math.max(8,Math.min(box.bottom+8,window.innerHeight-140))}px`; menu.style.left = `${Math.max(8,Math.min(box.right-240,window.innerWidth-248))}px`;
+        const box = button.getBoundingClientRect();
+        const navBottom = document.getElementById('tabBar')?.getBoundingClientRect().bottom || box.bottom;
+        const menuHeight = menu.getBoundingClientRect().height || 176;
+        const menuWidth = menu.getBoundingClientRect().width || 44;
+        menu.style.top = `${Math.max(8,Math.min(Math.max(navBottom,box.bottom)+6,window.innerHeight-menuHeight-8))}px`;
+        menu.style.left = `${Math.max(8,Math.min(box.left+box.width/2-menuWidth/2,window.innerWidth-menuWidth-8))}px`;
         document.getElementById('quickVolume')?.focus();
       } else if (menu.contains(document.activeElement)) button.focus();
     };
     document.getElementById('quickVolume')?.addEventListener('input', event => {
       currentVolume = Math.max(0,Math.min(100,Number(event.target.value)||0))/100;
+      if (currentVolume > 0 && !audioEnabled) audioEnabled = true;
+      userSettings.soundEnabled = audioEnabled;
       userSettings.soundVolume = Math.round(currentVolume*100); syncAudioControls();
     });
     document.getElementById('quickVolume')?.addEventListener('change', () => persistUserSettings());

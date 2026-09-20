@@ -200,6 +200,10 @@ test('sound controls apply volume once and mute the master output', () => {
   assert.equal(gain.gain.value,0);
   assert.doesNotMatch(html,/const level = .*currentVolume/);
   assert.match(html,/onclick="toggleAudioMenu\(\)"/);
+  assert.match(html, /id="audioVolumeMenu" class="audio-volume-menu" role="group"[^>]*><input id="quickVolume" type="range"[^>]*aria-orientation="vertical"><\/div>/);
+  assert.match(html, /\.audio-volume-menu input\[type="range"\] \{[^}]*writing-mode:vertical-lr;[^}]*height:150px/);
+  assert.match(html, /const navBottom = document\.getElementById\('tabBar'\)\?\.getBoundingClientRect\(\)\.bottom/);
+  assert.doesNotMatch(html, /id="quickMute"|id="quickVolumeValue"|Effects Volume <output/);
 });
 
 test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {

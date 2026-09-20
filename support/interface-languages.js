@@ -61,6 +61,7 @@
     ['Open as app', 'Ouvrir comme application', 'Abrir como aplicación', 'Als App öffnen', 'Открыть как приложение', '以应用形式打开', 'アプリとして開く'],
     ['Toggle light and dark theme', 'Changer le thème clair ou sombre', 'Cambiar tema claro u oscuro', 'Helles oder dunkles Design wechseln', 'Переключить светлую и тёмную тему', '切换浅色或深色主题', 'ライト・ダークテーマを切り替え'],
     ['Toggle sound effects', 'Activer ou désactiver les effets sonores', 'Activar o desactivar sonidos', 'Soundeffekte umschalten', 'Переключить звуковые эффекты', '切换音效', '効果音を切り替え'],
+    ['Sound Effects Volume', 'Volume des effets sonores', 'Volumen de efectos de sonido', 'Lautstärke der Soundeffekte', 'Громкость звуковых эффектов', '音效音量', '効果音の音量'],
     ['Friends and trade notifications', 'Notifications d’amis et d’échanges', 'Notificaciones de amigos e intercambios', 'Freundes- und Handelsbenachrichtigungen', 'Уведомления о друзьях и обменах', '好友和交易通知', 'フレンドとトレードの通知'],
     ['COMMUNITY CHAT', 'CLAVARDAGE', 'CHAT DE LA COMUNIDAD', 'COMMUNITY-CHAT', 'ЧАТ СООБЩЕСТВА', '社区聊天', 'コミュニティチャット'],
     ['Chat message', 'Message de clavardage', 'Mensaje de chat', 'Chatnachricht', 'Сообщение чата', '聊天消息', 'チャットメッセージ'],
@@ -112,6 +113,7 @@
     'Open as app': ['Відкрити як застосунок', '앱으로 열기'],
     'Toggle light and dark theme': ['Перемкнути світлу й темну тему', '라이트/다크 테마 전환'],
     'Toggle sound effects': ['Увімкнути або вимкнути звуки', '효과음 켜기/끄기'],
+    'Sound Effects Volume': ['Гучність звукових ефектів', '효과음 음량'],
     'Friends and trade notifications': ['Сповіщення про друзів та обміни', '친구 및 거래 알림'],
     'COMMUNITY CHAT': ['ЧАТ СПІЛЬНОТИ', '커뮤니티 채팅'], 'Chat message': ['Повідомлення чату', '채팅 메시지'],
     'Pop out chat': ['Відкрити чат в окремому вікні', '채팅 창 분리'], 'Dock chat': ['Прикріпити чат', '채팅 창 고정'],
@@ -313,7 +315,7 @@
   // These are interface-owned elements only. Profiles, artwork, item names,
   // messages, identifiers and editor values deliberately stay outside this list.
   const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
-  const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
+  const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #audioVolumeMenu, #quickVolume, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
   const initialTextTargets = [];
   const initialAttributeTargets = [];
   function captureInitialInterface() {

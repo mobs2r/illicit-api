@@ -66,6 +66,7 @@ test('Alyx topics and controls have complete translations in every offered langu
   window.OmertaI18n.setLanguage('ja');
   assert.equal(window.OmertaI18n.guideUi('chooseTopic'), 'トピックを選択');
   assert.match(window.OmertaI18n.guideTopic('coins').text, /コイン/);
+  assert.equal(window.OmertaI18n.t('Sound Effects Volume'), '効果音の音量');
   window.OmertaI18n.setLanguage('en');
   assert.equal(window.OmertaI18n.guideUi('subtitle'), 'Answers about Omerta');
 });
