@@ -73,6 +73,8 @@ const server = http.createServer((req, res) => {
         settings: {
           profileNameColor: "#65b5ff",
           profileNameFont: "Times New Roman",
+          adultMode: true,
+          chasterMode: true,
         },
       }),
     );
@@ -161,6 +163,8 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator("#communityChatPanel").isVisible(), true);
     await page.locator("#chatToggleBtn").click();
     await page.locator("#tabGames").click();
+    assert.equal(await page.locator("#chasterArcadeContext,#chasterModeSetting").count(), 0);
+    assert.equal(await page.getByText("Chaster mode", { exact: true }).count(), 0);
     assert.equal(
       await page.locator('[data-mini-tab="pachinkoPanel"]').isVisible(),
       false,
@@ -225,7 +229,8 @@ const server = http.createServer((req, res) => {
       await page.screenshot({
         path: path.join(process.env.QA_SCREENSHOTS, "atlantis-settings.png"),
       });
-    assert.equal(await page.locator("#adultModeSettingBtn").isVisible(), false);
+    assert.equal(await page.locator("#adultModeSettingBtn").count(), 0);
+    assert.equal(await page.getByText("18+ Mode", { exact: true }).count(), 0);
     assert.equal(
       await page
         .locator("#soundcloudLoginModalBtn,#tumblrLoginModalBtn")
@@ -234,11 +239,19 @@ const server = http.createServer((req, res) => {
     );
     await page.locator("#closeSettings").click();
     signedIn = true;
-    await page.evaluate(() =>
-      localStorage.setItem("crabcoin_token", "local-fixture-not-real"),
-    );
+    await page.evaluate(() => {
+      localStorage.setItem("crabcoin_token", "local-fixture-not-real");
+      sessionStorage.setItem("omerta_adult_mode_enabled", "1");
+      sessionStorage.setItem("omerta_adult_session_proof", "stale-fixture-proof");
+      sessionStorage.setItem("omerta_adult_session_expires_at", String(Date.now() + 3600000));
+    });
     await page.reload();
     await page.waitForTimeout(1500);
+    assert.deepEqual(await page.evaluate(() => [
+      sessionStorage.getItem("omerta_adult_mode_enabled"),
+      sessionStorage.getItem("omerta_adult_session_proof"),
+      sessionStorage.getItem("omerta_adult_session_expires_at"),
+    ]), [null, null, null]);
     assert.equal(
       await page.locator(".navigation-profile-link").getAttribute("href"),
       "/?id=42",
