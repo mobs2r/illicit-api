@@ -50,12 +50,14 @@ test('corporation homepage uses the requested product and world branding', () =>
   assert.doesNotMatch(html, /hero-meta|site-nav|section-head|Platform map|Connected worlds|Identity first|Separate worlds|Practical integrations/);
 });
 
-test('hero cycles one inline word upward without pausing on hover', () => {
+test('hero swaps one inline word cleanly without moving text', () => {
   assert.match(html, /<p class="hero-intro">Illicit builds the connective tissue behind <span class="hero-word-window" aria-hidden="true">/);
-  const wordMarkup = html.slice(html.indexOf('<span class="hero-word-track">'), html.indexOf('<span class="sr-only">'));
-  const words = [...wordMarkup.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
-  assert.deepEqual(words, ['gaming.', 'fitness.', 'identity.', 'crypto.', 'fiat.', 'blogging.', 'streaming.', 'dating.', 'development.', 'collecting.', 'commerce.', 'analytics.', 'community.', 'gaming.']);
-  assert.match(html, /@keyframes hero-word-rise/);
+  assert.match(html, /<span class="hero-word" id="hero-word">gaming\.<\/span>/);
+  assert.match(html, /const heroWords = \['gaming\.', 'fitness\.', 'identity\.', 'crypto\.', 'fiat\.', 'blogging\.', 'streaming\.', 'dating\.', 'development\.', 'collecting\.', 'commerce\.', 'analytics\.', 'community\.'\]/);
+  assert.match(html, /heroWord\.textContent = heroWords\[wordIndex\]/);
+  assert.match(html, /wordMotion\?\.matches\) return/);
+  assert.match(html, /\.hero-word-window \{ display:inline-block; width:12ch; vertical-align:baseline; white-space:nowrap; \}/);
+  assert.doesNotMatch(html, /hero-word-track|hero-word-rise|translateY\(-20\.15em\)/);
   assert.match(html, /<section class="hero" id="home"><canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"><\/canvas>/);
   assert.match(html, /const initHeroMotion = \(\) =>/);
   assert.match(html, /new IntersectionObserver\(/);
@@ -63,7 +65,7 @@ test('hero cycles one inline word upward without pausing on hover', () => {
   assert.doesNotMatch(html, /hero-grid-drift|hero-ambient-float|54px 54px/);
   assert.doesNotMatch(html, /hero-topic-window|hero-topic-track|hero-word-window:hover|animation-play-state:paused/);
   assert.match(html, /<span class="sr-only">gaming, fitness, identity, crypto, fiat, blogging, streaming, dating, development, collecting, commerce, analytics, and community\.<\/span>/);
-  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after,\.hero-word-track \{ animation:none;/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after \{ animation:none;/);
   assert.doesNotMatch(html, /Illicit Corporation builds the connective tissue behind/);
 });
 
@@ -89,7 +91,7 @@ test('footer keeps only the corporation wordmark and navigation', () => {
   assert.match(html, /<nav class="footer-links" aria-label="Footer navigation">/);
   assert.doesNotMatch(html, /This page is the platform entry point/);
   assert.match(html, /@keyframes brand-orbit/);
-  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after,\.hero-word-track \{ animation:none;/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after \{ animation:none;/);
 });
 
 test('theme and build scripts parse and render remote build data safely', () => {
