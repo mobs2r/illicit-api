@@ -79,19 +79,15 @@ test('light theme carries Omerta green and Atlantis gold across the shared marks
   assert.match(html, /:root\[data-theme="light"\] \.atlantis \.world-sigil \{ color:var\(--gold\)/);
 });
 
-test('footer keeps navigation below the wordmark and provides address and contact links', () => {
-  assert.match(html, /<div class="footer-identity"><a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a><nav class="footer-links"/);
-  assert.match(html, /310 Wall Street<br>Saskatoon, SK S7K 1N7<br>Canada/);
-  assert.match(html, /<span class="footer-address-name">Illicit<\/span>/);
-  assert.doesNotMatch(html, /footer-social-title|<strong>Illicit<\/strong>/);
-  assert.match(html, /href="mailto:mobs2r@waifu\.club"/);
-  assert.match(html, /<dialog class="contact-dialog" id="contact-dialog"/);
-  assert.match(html, /id="contact-form"/);
-  assert.match(html, /class="footer-steam" href="https:\/\/steamcommunity\.com\/id\/mobs2r\/"/);
-  assert.match(html, /href="https:\/\/bsky\.app\/profile\/illicit\.page" aria-label="Illicit on Bluesky"/);
-  for (const service of ['GitHub', 'Steam', 'Twitch', 'Kick', 'X', 'YouTube']) {
-    assert.match(html, new RegExp(`aria-label="mobs2r on ${service}"`));
-  }
+test('footer pairs the corporation wordmark with a red LLC mark, only at the bottom', () => {
+  assert.match(html, /<div class="footer-brands">\s*<a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a>/);
+  assert.match(html, /<span class="footer-brand-divider" aria-hidden="true">\|<\/span>/);
+  assert.match(html, /<span class="footer-llc-mark" role="img" aria-label="Illicit LLC">I<span class="llc-red">LL<\/span>I<span class="llc-red">C<\/span>IT<\/span>/);
+  assert.match(html, /\.footer-llc-mark \.llc-red \{ color:#ef666b; \}/);
+  assert.match(html, /:root\[data-theme="light"\] \.footer-llc-mark \.llc-red \{ color:#aa2433; \}/);
+  assert.equal((html.match(/class="footer-llc-mark"/g) || []).length, 1);
+  assert.doesNotMatch(html, /footer-contact|footer-email|footer-social|contact-dialog|contact-form|310 Wall Street|mobs2r@waifu\.club/);
+  assert.match(html, /<nav class="footer-links" aria-label="Footer navigation">/);
   assert.doesNotMatch(html, /This page is the platform entry point/);
   assert.match(html, /@keyframes brand-orbit/);
   assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after,\.hero::before,\.hero::after,\.hero-word-track \{ animation:none;/);
@@ -104,8 +100,7 @@ test('theme and build scripts parse and render remote build data safely', () => 
   assert.match(scripts[0], /prefers-color-scheme: light/);
   assert.match(scripts[1], /label\.textContent =/);
   assert.match(scripts[1], /\['platform', 'omerta', 'atlantis'\]/);
-  assert.match(scripts[1], /contactDialog\.showModal\(\)/);
-  assert.match(scripts[1], /mailto:mobs2r@waifu\.club\?subject=/);
+  assert.doesNotMatch(scripts[1], /contactDialog|mailto:/);
   assert.match(scripts[1], /localStorage\.setItem\('illicit-corporation-theme'/);
   assert.doesNotMatch(scripts[1], /innerHTML\s*=/);
 });
