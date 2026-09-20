@@ -45,14 +45,15 @@ test('corporation homepage uses the requested product and world branding', () =>
   }
 });
 
-test('hero names the requested areas in an accessible, reduced-motion-aware scroller', () => {
-  assert.match(html, /<div class="hero-intro"><p>Illicit builds the connective tissue behind<\/p>/);
-  assert.equal((html.match(/class="hero-topic-set"/g) || []).length, 2);
-  for (const area of ['gaming', 'fitness', 'identity', 'crypto', 'fiat', 'blogging', 'streaming', 'dating', 'development']) {
-    assert.equal((html.match(new RegExp(`<span>${area}<\\/span>`, 'g')) || []).length, 2);
-  }
+test('hero cycles one inline word upward without pausing on hover', () => {
+  assert.match(html, /<p class="hero-intro">Illicit builds the connective tissue behind <span class="hero-word-window" aria-hidden="true">/);
+  const wordMarkup = html.slice(html.indexOf('<span class="hero-word-track">'), html.indexOf('<span class="sr-only">'));
+  const words = [...wordMarkup.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
+  assert.deepEqual(words, ['gaming', 'fitness', 'identity', 'crypto', 'fiat', 'blogging', 'streaming', 'dating', 'development', 'gaming']);
+  assert.match(html, /@keyframes hero-word-rise/);
+  assert.doesNotMatch(html, /hero-topic-window|hero-topic-track|hero-word-window:hover|animation-play-state:paused/);
   assert.match(html, /<span class="sr-only">gaming, fitness, identity, crypto, fiat, blogging, streaming, dating, and development\.<\/span>/);
-  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.hero-topic-track \{ width:auto; animation:none;/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.hero-word-track \{ animation:none;/);
   assert.doesNotMatch(html, /Illicit Corporation builds the connective tissue behind/);
 });
 
