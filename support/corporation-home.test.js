@@ -42,8 +42,13 @@ test('corporation homepage uses the requested product and world branding', () =>
   const productGrid = html.match(/<div class="product-grid">([\s\S]*?)<\/div>\s*<\/section>/)?.[1] || '';
   assert.deepEqual([...productGrid.matchAll(/<h3>([^<]+)<\/h3>/g)].map(match => match[1]),
     ['Illicit API', 'Illicit AC', 'Resupply Locker', 'Faked ID', 'Faked CC', 'Mushroom']);
-  assert.equal((productGrid.match(/class="product-build" data-build="platform"/g) || []).length, 6);
-  assert.match(productGrid, /Mushroom<\/h3><p>Analytics for Omerta, Atlantis, and Vandam\(e\)bash; opt-in for third-party forks and used to train Illicit API\./);
+  assert.doesNotMatch(productGrid, /product-build|data-build="platform"|Build #/);
+  assert.match(productGrid, /Illicit API<\/h3><p>A shared server API for accounts and integrations, with actions that can be traced and reviewed\./);
+  assert.match(productGrid, /Illicit AC<\/h3><p>Anti-cheat signals for connected games\. It does not determine payment eligibility\./);
+  assert.match(productGrid, /Resupply Locker<\/h3><p>Installable packages and server adapters that connect games to the Illicit platform\./);
+  assert.match(productGrid, /Faked ID<\/h3><p>Links identities across participating products without merging their separate accounts\./);
+  assert.match(productGrid, /Faked CC<\/h3><p>In development: connects real-money payments to product access, separate from in-game coins\./);
+  assert.match(productGrid, /Mushroom<\/h3><p>Processes analytics from Omerta, Atlantis, and Vandam\(e\)bash to train Illicit API\. Third-party forks can opt in\./);
   assert.match(builds.platform, /^[a-f0-9]{40}$/);
   assert.doesNotMatch(productGrid, /product-tag|Game economy|CrabCoin/);
   assert.doesNotMatch(productGrid, /Omerta Chat|Atlantis Chat|Games Library|<h3>Arcade<\/h3>/);
@@ -100,7 +105,8 @@ test('theme and build scripts parse and render remote build data safely', () => 
   scripts.forEach((script, index) => new vm.Script(script, { filename: `index.html:inline:${index}` }));
   assert.match(scripts[0], /prefers-color-scheme: light/);
   assert.match(scripts[1], /label\.textContent =/);
-  assert.match(scripts[1], /\['platform', 'omerta', 'atlantis'\]/);
+  assert.match(scripts[1], /\['omerta', 'atlantis'\]/);
+  assert.doesNotMatch(scripts[1], /Corporate catalog build/);
   assert.doesNotMatch(scripts[1], /contactDialog|mailto:/);
   assert.match(scripts[1], /localStorage\.setItem\('illicit-corporation-theme'/);
   assert.match(scripts[1], /requestAnimationFrame\(tick\)/);
