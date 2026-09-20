@@ -200,7 +200,7 @@ function middleware(req, res, next) {
     return res
       .status(404)
       .json({ error: "This feature is not part of Atlantis Chat." });
-  if (req.query.adult || req.query.channel === "nsfw")
+  if (req.query.adult || req.query.includeAdult || String(req.query.channel || "").toLowerCase() === "nsfw")
     return res.status(403).json({ error: "Atlantis is a PG network." });
   const original = res.json.bind(res);
   res.json = (payload) => {
@@ -220,6 +220,9 @@ function middleware(req, res, next) {
 function bodyPolicy(req, res, next) {
   if (!enabled) return next();
   const body = req.body || {};
+  if (req.path === "/api/settings" && body.settings && typeof body.settings === "object"
+      && Object.keys(body.settings).some((key) => restrictedKey.test(key)))
+    return res.status(403).json({ error: "Atlantis settings are SFW only." });
   if (
     body.channel === "nsfw" ||
     body.adult === true ||

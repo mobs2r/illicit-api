@@ -19450,6 +19450,7 @@
     .navigation-status-reset { padding-top:6px;border-top:1px solid var(--home-line); }
     .navigation-status-reset b { color:var(--home-accent);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em; }
     .chaster-mode-context { display:flex;align-items:center;gap:9px;margin:0 0 8px;padding:8px 10px;border:1px solid color-mix(in srgb,#6DA8E5 38%,var(--home-line));border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,#6DA8E5 10%,var(--home-bg)),var(--home-bg));color:var(--home-muted);font-size:11px;line-height:1.35; }
+    .chaster-mode-context[hidden] { display:none !important; }
     .chaster-mode-context > span:nth-child(2) { display:grid;gap:2px;min-width:0; }
     .chaster-mode-context strong { color:var(--home-text);font-weight:650; }
     .chaster-mode-context-icon { display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid color-mix(in srgb,#6DA8E5 42%,var(--home-line));border-radius:7px;background:color-mix(in srgb,#6DA8E5 13%,var(--home-inset)); }
@@ -25079,11 +25080,23 @@
     }
 
     function setAdultModeSession(enabled) {
+      if (IS_ATLANTIS) {
+        sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
+        sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
+        sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
+        return;
+      }
       if (enabled) sessionStorage.setItem(ADULT_MODE_SESSION_KEY, '1');
       else sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
     }
 
     function restoreSessionAdultMode() {
+      if (IS_ATLANTIS) {
+        userSettings.adultMode = false;
+        userSettings.chasterMode = false;
+        setAdultModeSession(false);
+        return;
+      }
       const hasServerProof = hasCurrentAdultServerProof();
       userSettings.adultMode = sessionStorage.getItem(ADULT_MODE_SESSION_KEY) === '1'
         && hasServerProof;
@@ -25091,6 +25104,10 @@
 
     function settingsForPersistence() {
       const { vanityUrl, profileDiscord, ...settings } = userSettings;
+      if (IS_ATLANTIS) {
+        const { adultBirthdate, adultVerified, adultMode, chasterMode, adultBlocked, ...sfwSettings } = settings;
+        return sfwSettings;
+      }
       return { ...settings, adultMode: false };
     }
 

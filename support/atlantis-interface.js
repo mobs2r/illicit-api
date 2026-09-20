@@ -65,10 +65,12 @@ function stripRestrictedMarkup(source) {
   // shipped in the Atlantis DOM at all. Route and response policy below is a
   // second boundary for clients that do not execute the browser helpers.
   html = html
+    .replace(/<div\b[^>]*\bid="chasterArcadeContext"[^>]*>[\s\S]*?<\/div>/gi, "")
+    .replace(/<div class="setting-item">\s*<span class="setting-label">18\+ Mode<\/span>\s*<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>\s*<\/div>/gi, "")
     .replace(/<button\b[^>]*\bid="adultToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<div class="setting-item">\s*<span class="setting-label">Alyx Guide<\/span>[\s\S]*?<\/div>/gi, "")
-    .replace(/<div class="setting-item chaster-mode-setting"[\s\S]*?<span class="setting-label">Chaster mode<\/span>[\s\S]*?<\/div>\s*<\/div>/gi, "")
+    .replace(/<div class="setting-item chaster-mode-setting"[^>]*>[\s\S]*?<input\b[^>]*\bid="chasterModeSetting"[^>]*>\s*<\/div>/gi, "")
     .replace(/<div[^>]*id="adultConnectionsSection"[^>]*>[\s\S]*?<\/div>/gi, "")
     .replace(/<button\b[^>]*\bid="assistantToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<aside\b[^>]*\bid="omertaAssistant"[^>]*>[\s\S]*?<\/aside>/gi, "")
