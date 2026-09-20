@@ -1,6 +1,6 @@
 # Illicit Corporation
 
-This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps nine non-adult product and service surfaces, and links to the two independent chat worlds. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-corporation-site) publishes only these front-end assets at `https://mobs2r.github.io/illicit-corporation-site/`; the mmm.page widget remains a separate publishing step.
+This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps six non-adult platform services, and links to the two independent chat worlds. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-corporation-site) publishes only these front-end assets at `https://mobs2r.github.io/illicit-corporation-site/`; the mmm.page widget remains a separate publishing step.
 
 ## Branches and deployments
 

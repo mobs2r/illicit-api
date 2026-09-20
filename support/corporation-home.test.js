@@ -39,10 +39,11 @@ test('corporation homepage uses the requested product and world branding', () =>
   assert.match(html, /<button class="theme-toggle" id="theme-toggle"/);
   assert.match(html, />Docs <span aria-hidden="true">↗<\/span>/);
   assert.doesNotMatch(html, /Source &amp; docs/);
-  assert.equal((html.match(/class="product"/g) || []).length, 9);
-  for (const name of ['Faked ID', 'Illicit API', 'Faked CC', 'Resupply Locker', 'Illicit AC', 'Omerta Chat', 'Atlantis Chat', 'Arcade', 'Games Library']) {
-    assert.match(html, new RegExp(`<h3>${name}<\\/h3>`));
-  }
+  const productGrid = html.match(/<div class="product-grid">([\s\S]*?)<\/div>\s*<\/section>/)?.[1] || '';
+  assert.deepEqual([...productGrid.matchAll(/<h3>([^<]+)<\/h3>/g)].map(match => match[1]),
+    ['Illicit API', 'Illicit AC', 'Resupply Locker', 'Faked ID', 'Faked CC', 'CrabCoin']);
+  assert.doesNotMatch(productGrid, /Omerta Chat|Atlantis Chat|Games Library|<h3>Arcade<\/h3>/);
+  assert.doesNotMatch(html, /hero-meta|site-nav|section-head|Platform map|Connected worlds|Identity first|Separate worlds|Practical integrations/);
 });
 
 test('hero cycles one inline word upward without pausing on hover', () => {
@@ -68,14 +69,17 @@ test('light theme carries Omerta green and Atlantis gold across the shared marks
   assert.equal((html.match(/class="brand-mark"/g) || []).length, 1);
   assert.match(html, /:root\[data-theme="light"\] \.brand-mark::before \{ background:var\(--green\)/);
   assert.match(html, /:root\[data-theme="light"\] \.brand-mark::after \{ background:var\(--gold\)/);
-  assert.match(html, /:root\[data-theme="light"\] \.product-icon\.omerta-logo \{ color:var\(--green\)/);
-  assert.match(html, /:root\[data-theme="light"\] \.product-icon\.atlantis-logo \{ color:var\(--gold\)/);
   assert.match(html, /:root\[data-theme="light"\] \.omerta \.world-sigil \{ color:var\(--green\)/);
   assert.match(html, /:root\[data-theme="light"\] \.atlantis \.world-sigil \{ color:var\(--gold\)/);
 });
 
-test('footer keeps only the wordmark with navigation immediately below it', () => {
-  assert.match(html, /<footer class="shell footer"><a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a><nav class="footer-links"/);
+test('footer keeps navigation below the wordmark and provides address and contact links', () => {
+  assert.match(html, /<div class="footer-identity"><a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a><nav class="footer-links"/);
+  assert.match(html, /310 Wall Street<br>Saskatoon, SK S7K 1N7<br>Canada/);
+  assert.match(html, /href="mailto:mobs2r@waifu\.club"/);
+  for (const service of ['GitHub', 'Steam', 'Twitch', 'Kick', 'X', 'YouTube']) {
+    assert.match(html, new RegExp(`aria-label="mobs2r on ${service}"`));
+  }
   assert.doesNotMatch(html, /This page is the platform entry point/);
   assert.match(html, /@keyframes brand-orbit/);
   assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after \{ animation:none;/);
