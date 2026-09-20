@@ -7,6 +7,12 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
+test('shop navigation uses the original cart glyph in the tab and active title', () => {
+  assert.match(html, /id="tabMarket"[^>]*>🛒<\/button>/);
+  assert.match(html, /market: '🛒'/);
+  assert.doesNotMatch(html, /shop-tab-icon/);
+});
+
 test('Railway accepts the Omerta custom domain without widening Atlantis or tenant trust', () => {
   assert.match(server, /'https:\/\/omerta\.chat'/);
   assert.match(server, /'https:\/\/www\.omerta\.chat'/);
