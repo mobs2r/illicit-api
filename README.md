@@ -1,12 +1,12 @@
 # Illicit Corporation
 
-This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps the platform, links to the two independent chat worlds, and offers a small public API link builder. It is designed to fit a future `illicit.page` mmm.page widget, but publishing that widget is a separate step.
+This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps the platform, links to the two independent chat worlds, and offers a small public API link builder. GitHub Pages publishes a strict static-file allowlist at `https://mobs2r.github.io/crabcoin-api/`; the mmm.page widget remains a separate publishing step.
 
 ## Branches and deployments
 
 | Branch | Purpose | Deployment |
 | --- | --- | --- |
-| `main` | Illicit Corporation information site, developer entry point, and the future shared-platform template | Not yet attached to a public corporate service or mmm.page widget |
+| `main` | Illicit Corporation information site, developer entry point, and the future shared-platform template | GitHub Pages static site; not yet embedded into mmm.page |
 | `omerta` | Omerta Chat application and its current API runtime | Omerta Chat Railway service; source-branch switch must be deployed before `main` changes are merged |
 | `atlantis` | Separate PG Atlantis Chat application | Atlantis Chat Railway service |
 
@@ -26,6 +26,8 @@ Useful links:
 
 The API link builder opens only public endpoints. Its Omerta and Atlantis base URLs are intentionally separate; selecting another world never transfers an identity, wallet, or balance.
 
-## Publishing later on mmm.page
+## GitHub Pages and mmm.page
 
-The corporate page is not the mmm.page embed yet. When its hosting origin is ready, use a small responsive iframe relay with exact-origin route messages, then add the published origin to the server's frame-ancestor allowlist. Keep the Omerta and Atlantis embed snippets in their own branches; their OAuth and session origins are not interchangeable with the corporation site.
+Enable Pages once in repository Settings → Pages with **GitHub Actions** as the source, if GitHub has not already enabled it. The workflow uploads only `index.html`, `manifest.webmanifest`, and `.nojekyll` from `main`; it must never publish server code, migrations, or secrets. The Pages URL is `https://mobs2r.github.io/crabcoin-api/`.
+
+When ready, paste [`support/mmm-corporation-embed.html`](support/mmm-corporation-embed.html) into an mmm.page HTML/embed block and verify the rendered height on desktop and mobile. The static corporate page contains no login or payment flow. Keep the Omerta and Atlantis embeds in their own branches; their OAuth and session origins are not interchangeable with the corporation site.
