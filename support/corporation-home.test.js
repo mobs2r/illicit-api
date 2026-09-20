@@ -12,6 +12,7 @@ const builds = JSON.parse(fs.readFileSync(path.join(root, 'builds.json'), 'utf8'
 test('main presents the corporation, not an Omerta login page', () => {
   assert.match(html, /<title>Illicit Corporation/);
   assert.match(html, /One foundation\.<em>Many worlds\.<\/em>/);
+  assert.doesNotMatch(html, /Independent digital infrastructure|class="eyebrow"/);
   assert.match(html, /id="platform"/);
   assert.match(html, /id="worlds"/);
   assert.doesNotMatch(html, /id="developers"|id="principles"|Developer desk|How we build|world-select|copy-curl/);
