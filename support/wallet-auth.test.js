@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const client = fs.readFileSync(path.join(__dirname, 'walletconnect-client.js'), 'utf8');
 const packageJson = require('../package.json');
 
@@ -43,4 +44,26 @@ test('the Reown verification frames are allowed by the app content policy', () =
   assert.match(client, /icons: \[`\$\{appOrigin\}\/assets\/social\/omerta-zap-dark\.png`\]/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'social', 'omerta-zap-dark.png')));
   assert.equal(packageJson.scripts.prestart, 'node support/build-walletconnect.js');
+});
+
+test('SIWE messages verify against the selected wallet and reject another wallet', async () => {
+  const { SiweMessage } = require('siwe');
+  const { privateKeyToAccount } = await import('viem/accounts');
+  const { verifyMessage } = await import('viem');
+  const signer = privateKeyToAccount(`0x${'11'.repeat(32)}`);
+  const other = privateKeyToAccount(`0x${'22'.repeat(32)}`);
+  const message = new SiweMessage({
+    domain: 'illicit.up.railway.app',
+    address: signer.address,
+    statement: 'Sign in to Illicit ID. This request does not send a transaction or spend funds.',
+    uri: 'https://illicit.up.railway.app',
+    version: '1',
+    chainId: 1,
+    nonce: 'a'.repeat(32),
+    issuedAt: new Date().toISOString()
+  }).prepareMessage();
+  const signature = await signer.signMessage({ message });
+  assert.equal(await verifyMessage({ address: signer.address, message, signature }), true);
+  assert.equal(await verifyMessage({ address: other.address, message, signature }), false);
+  assert.match(page, /Promise\.resolve\(window\.OmertaWalletConnect\?\.disconnect\?\.\(\)\)\.catch/);
 });

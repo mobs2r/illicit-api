@@ -32473,6 +32473,9 @@
           });
         } catch (e) {}
       }
+      // A site sign-out must also release the connected wallet session, so a
+      // later visitor cannot inherit the previous visitor's selected account.
+      Promise.resolve(window.OmertaWalletConnect?.disconnect?.()).catch(() => {});
       localStorage.removeItem('crabcoin_token');
       currentUser = null;
       clearRestrictedSessionState();
