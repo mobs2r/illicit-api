@@ -1,12 +1,12 @@
 # Illicit Corporation
 
-This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps the platform, links to the two independent chat worlds, and offers a small public API link builder. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-corporation-site) publishes only these front-end assets at `https://mobs2r.github.io/illicit-corporation-site/`; the mmm.page widget remains a separate publishing step.
+This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps nine non-adult product and service surfaces, and links to the two independent chat worlds. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-corporation-site) publishes only these front-end assets at `https://mobs2r.github.io/illicit-corporation-site/`; the mmm.page widget remains a separate publishing step.
 
 ## Branches and deployments
 
 | Branch | Purpose | Deployment |
 | --- | --- | --- |
-| `main` | Illicit Corporation information site, developer entry point, and the future shared-platform template | Public static mirror on GitHub Pages; not yet embedded into mmm.page |
+| `main` | Illicit Corporation information site and the future shared-platform template | Public static mirror on GitHub Pages; not yet embedded into mmm.page |
 | `omerta` | Omerta Chat application and its current API runtime | Omerta Chat Railway service; source-branch switch must be deployed before `main` changes are merged |
 | `atlantis` | Separate PG Atlantis Chat application | Atlantis Chat Railway service |
 
@@ -16,7 +16,7 @@ The history on `main` still contains the previous Omerta implementation, includi
 
 ## Local preview
 
-The corporate front page is a standalone HTML document: open `index.html` directly to inspect the layout and public-link builder. A full local API run uses `npm install` and `npm start`; it requires the environment described in `.env.example`. Never put production API secrets into a browser or iframe.
+The corporate front page is a standalone HTML document: open `index.html` directly to inspect the layout. A full local API run uses `npm install` and `npm start`; it requires the environment described in `.env.example`. Never put production API secrets into a browser or iframe.
 
 Useful links:
 
@@ -24,7 +24,7 @@ Useful links:
 - [Atlantis Chat](https://ill.up.railway.app/)
 - [Integration packages endpoint](https://illicit.up.railway.app/api/integrations/downloads)
 
-The API link builder opens only public endpoints. Its Omerta and Atlantis base URLs are intentionally separate; selecting another world never transfers an identity, wallet, or balance.
+Omerta and Atlantis remain separate worlds; following their links never transfers an identity, wallet, or balance.
 
 ## GitHub Pages and mmm.page
 
