@@ -4,6 +4,7 @@ const {validate,placePixel}=require('./place');
 const {Chess}=require('chess.js');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 const receipt='12345678-1234-4234-8234-123456789012';
 const input={x:4,y:5,color:'#BE0039',receipt};
 function fixture({balance=3,prior=null,color=null,owned=true,failInsert=false}={}){
@@ -44,6 +45,17 @@ test('Place validates custom colors against an owned usable shop felt',async()=>
 test('Place rolls back a debit if the pixel write fails',async()=>{
  const db=fixture({failInsert:true});await assert.rejects(placePixel(db,'p',input,new Map()),/database failure/);assert.equal(db.calls.at(-1)[0],'ROLLBACK');assert.ok(!db.calls.some(([sql])=>sql==='COMMIT'));
 });
+test('World Place isolates adult pixels, erases to transparency, and binds receipts to canvas',async()=>{
+ const erase={...input,color:'transparent'};
+ const db=fixture({color:'#FFFFFF'});
+ assert.equal((await placePixel(db,'p',erase,new Map(),true,'adult')).new_balance,2);
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('DELETE FROM place_world_adult_pixels')&&args[0]===4));
+ assert.ok(db.calls.some(([sql,args])=>sql.includes('hashtextextended')&&args[0]==='place-world:adult:4:5'));
+ assert.ok(db.calls.some(([sql,args])=>sql.startsWith('INSERT INTO place_world_adult_receipts')&&args[2]===4&&args[4]==='transparent'));
+ await assert.rejects(placePixel(fixture({prior:{...erase,x:7,color:'transparent'}}),'p',erase,new Map(),true,'adult'),{status:409});
+ await assert.rejects(placePixel(fixture(),'p',erase,new Map(),true,'wrong'),{status:400});
+ const empty=fixture();await assert.rejects(placePixel(empty,'p',erase,new Map(),true,'main'),{status:409});assert.equal(empty.debits,0);
+});
 test('Chess rules cover checkmate, castling, en passant, promotion and stalemate',()=>{
  const game=new Chess();for(const move of ['f3','e5','g4','Qh4#'])game.move(move);assert.ok(game.isCheckmate());
  game.load('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');assert.ok(game.moves().includes('O-O'));game.move('O-O');assert.equal(game.get('f1').type,'r');
@@ -58,4 +70,41 @@ test('New game frames are same-origin allowed and paid Place routes remain authe
  assert.match(server,/app\.get\('\/api\/place\/palette', requireUser/);
  assert.match(server,/frame-src 'self'/);assert.match(html,/frame-src 'self'/);
  for(const game of ['chess','feed','place'])assert.match(html,new RegExp('data-arcade-lab="'+game+'"'));
+});
+test('Adult Place routes require fresh adult proof and never share main canvas reads',()=>{
+ const server=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
+ const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260920145250_place_canvas_maps.sql'),'utf8');
+ assert.match(server,/if\(canvas==='adult'\)\{[\s\S]*requireAdultAccess\(req,res,next\)/);
+ assert.match(server,/app\.get\('\/api\/place\/world',placeWorldCanvas/);
+ assert.match(server,/app\.get\('\/api\/place\/world\/pixel',placeWorldCanvas/);
+ assert.match(server,/app\.post\('\/api\/place\/world\/batch',requireUser,placeWorldCanvas/);
+ assert.match(server,/app\.post\('\/api\/place\/world\/pixel',requireUser,placeWorldCanvas/);
+ assert.match(server,/place_world_adult_pixels/);
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.place_world_adult_pixels/);
+ assert.match(migration,/PRIMARY KEY \(x,y\)/);
+ assert.match(migration,/REVOKE ALL ON public\.place_world_adult_pixels, public\.place_world_adult_receipts/);
+});
+test('World canvas guard sends adult reads and writes through age proof',()=>{
+ const server=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
+ const source=server.match(/function placeWorldCanvas\(req,res,next\)\{[\s\S]*?\n\}/)?.[0];
+ assert.ok(source);
+ const calls=[];
+ const guard=vm.runInNewContext(`(${source})`,{
+   setNoStore:()=>calls.push('no-store'),
+   requireUser:(req,res,next)=>{calls.push('user');req.steamId='verified';next();},
+   requireAdultAccess:(req,res,next)=>{calls.push('adult');next();}
+ });
+ const res={status(){return this;},json(){return this;}};
+ guard({method:'GET',query:{canvas:'main'}},res,()=>calls.push('next'));
+ assert.deepEqual(calls,['next']);calls.length=0;
+ guard({method:'GET',query:{canvas:'adult'}},res,()=>calls.push('next'));
+ assert.deepEqual(calls,['no-store','user','adult','next']);calls.length=0;
+ guard({method:'POST',body:{canvas:'adult'},steamId:'verified'},res,()=>calls.push('next'));
+ assert.deepEqual(calls,['no-store','adult','next']);
+});
+test('Adult canvas artwork is cleared when access or iframe context ends',()=>{
+ const ui=fs.readFileSync(path.join(__dirname,'arcade-lab/place.js'),'utf8');
+ assert.match(ui,/canvas === "adult" && \(e\.status === 401 \|\| e\.status === 403\)/);
+ assert.match(ui,/if \(oldToken !== context\.token\) \{[\s\S]*?if \(canvas === "adult"\) \{/);
+ assert.match(ui,/if \(!context\.active\) \{[\s\S]*?if \(canvas === "adult"\) \{ pixels = \[\]; layer\.redraw\(\); \}/);
 });

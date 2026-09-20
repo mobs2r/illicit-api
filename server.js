@@ -22471,25 +22471,38 @@ app.post('/api/chess/rooms/:id',requireUser,async(req,res)=>{
   setNoStore(res);if(!rateLimit(`chess-action:${req.steamId}`,60000,60))return res.status(429).json({error:'Please wait.'});
   try{res.json(await chessRooms.action(req.params.id,req.steamId,req.body||{}));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Move not confirmed. Refresh the room before retrying.'});}
 });
+function placeWorldCanvas(req,res,next){
+  const canvas=String((req.method==='GET'?req.query.canvas:req.body?.canvas)||'main');
+  if(!['main','adult'].includes(canvas))return res.status(400).json({error:'Choose a valid Place canvas.'});
+  req.placeCanvas=canvas;
+  if(canvas==='adult'){
+    setNoStore(res);
+    if(req.steamId)return requireAdultAccess(req,res,next);
+    return requireUser(req,res,()=>requireAdultAccess(req,res,next));
+  }
+  next();
+}
 app.get('/api/place/world/config',(req,res)=>{
-  res.json({size:3072000,regionSize:1500,regions:2048,price:1,tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+  res.json({size:3072000,regionSize:1500,regions:2048,price:1,canvases:['main','adult'],tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
 });
-app.get('/api/place/world',async(req,res)=>{
+app.get('/api/place/world',placeWorldCanvas,async(req,res)=>{
   if(!rateLimit(`place-world-read:${req.ip}`,60000,60))return res.status(429).json({error:'Please wait before refreshing.'});
   const values=['x0','y0','x1','y1'].map(k=>Number(req.query[k])),[x0,y0,x1,y1]=values;
   if(values.some(v=>!Number.isInteger(v)||v<0||v>=3072000)||x1<x0||y1<y0||x1-x0>8192||y1-y0>8192)return res.status(400).json({error:'Zoom in to read a bounded map region.'});
-  try{const result=await pool.query('SELECT x,y,color FROM place_world_pixels WHERE region_x BETWEEN $1 AND $2 AND region_y BETWEEN $3 AND $4 AND x BETWEEN $5 AND $6 AND y BETWEEN $7 AND $8 ORDER BY x,y LIMIT 20001',[Math.floor(x0/1500),Math.floor(x1/1500),Math.floor(y0/1500),Math.floor(y1/1500),x0,x1,y0,y1]);res.setHeader('Cache-Control','public, max-age=2');res.json({pixels:result.rows.slice(0,20000),truncated:result.rows.length>20000});}catch(e){res.status(503).json({error:'Painted pixels are unavailable. No coins were spent.'});}
+  try{const table=req.placeCanvas==='adult'?'place_world_adult_pixels':'place_world_pixels';const result=await pool.query(`SELECT x,y,color FROM ${table} WHERE region_x BETWEEN $1 AND $2 AND region_y BETWEEN $3 AND $4 AND x BETWEEN $5 AND $6 AND y BETWEEN $7 AND $8 ORDER BY x,y LIMIT 20001`,[Math.floor(x0/1500),Math.floor(x1/1500),Math.floor(y0/1500),Math.floor(y1/1500),x0,x1,y0,y1]);if(req.placeCanvas==='main')res.setHeader('Cache-Control','public, max-age=2');res.json({pixels:result.rows.slice(0,20000),truncated:result.rows.length>20000});}catch(e){res.status(503).json({error:'Painted pixels are unavailable. No coins were spent.'});}
 });
-app.get('/api/place/world/pixel',async(req,res)=>{
+app.get('/api/place/world/pixel',placeWorldCanvas,async(req,res)=>{
   setNoStore(res);
   if(!rateLimit(`place-inspect:${req.ip}`,60000,30))return res.status(429).json({error:'Please wait.'});
   const x=Number(req.query.x),y=Number(req.query.y);
   if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=3072000||y>=3072000)return res.status(400).json({error:'Invalid pixel.'});
   try {
-    const pixel=(await pool.query('SELECT color,updated_at FROM place_world_pixels WHERE x=$1 AND y=$2',[x,y])).rows[0];
+    const pixelTable=req.placeCanvas==='adult'?'place_world_adult_pixels':'place_world_pixels';
+    const receiptTable=req.placeCanvas==='adult'?'place_world_adult_receipts':'place_world_receipts';
+    const pixel=(await pool.query(`SELECT color,updated_at FROM ${pixelTable} WHERE x=$1 AND y=$2`,[x,y])).rows[0];
     if(!pixel)return res.json({pixel:null});
     const placed=(await pool.query({text:`SELECT r.steam_id,p.uid,p.username,p.avatar,p.deleted_at,s.settings
-      FROM place_world_receipts r LEFT JOIN players p ON p.steam_id=r.steam_id
+      FROM ${receiptTable} r LEFT JOIN players p ON p.steam_id=r.steam_id
       LEFT JOIN user_settings s ON s.steam_id=r.steam_id
       WHERE r.x=$1 AND r.y=$2 AND r.color=$3 ORDER BY r.created_at DESC LIMIT 1`,values:[x,y,pixel.color],query_timeout:4000})).rows[0];
     const settings=placed?.settings||{};
@@ -22498,7 +22511,7 @@ app.get('/api/place/world/pixel',async(req,res)=>{
       FROM auth_identities WHERE account_id=$1 AND provider<>'local' AND display_on_profile=true`,[placed.steam_id])).rows;
     let stats=null;
     if(settings.publicActivity!==false){
-      const colors=(await pool.query('SELECT color,COUNT(*)::int AS count FROM place_world_receipts WHERE steam_id=$1 GROUP BY color ORDER BY count DESC,color',[placed.steam_id])).rows;
+      const colors=(await pool.query(`SELECT color,COUNT(*)::int AS count FROM ${receiptTable} WHERE steam_id=$1 AND color<>'transparent' GROUP BY color ORDER BY count DESC,color`,[placed.steam_id])).rows;
       stats={placements:colors.reduce((n,r)=>n+r.count,0),favoriteColor:colors[0]?.color||null};
     }
     res.json({pixel,artist:{uid:placed.uid,name:placed.username,avatar:placed.avatar,
@@ -22506,16 +22519,16 @@ app.get('/api/place/world/pixel',async(req,res)=>{
       connections:identities.filter(r=>!ADULT_AUTH_PROVIDER_NAMES.has(r.provider)).flatMap(publicIdentityPayloads),stats}});
   }catch(e){res.status(503).json({error:'Pixel details are temporarily unavailable.'});}
 });
-app.post('/api/place/world/batch',requireUser,async(req,res)=>{
+app.post('/api/place/world/batch',requireUser,placeWorldCanvas,async(req,res)=>{
   setNoStore(res);if(!rateLimit(`place-batch:${req.steamId}`,60000,8))return res.status(429).json({error:'Please wait before painting another batch.'});
   let client;
-  try{client=await pool.connect();const result=await require('./support/place-batch').placeBatch(client,req.steamId,req.body,ARCADE_CATALOG_BY_ID);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}
+  try{client=await pool.connect();const result=await require('./support/place-batch').placeBatch(client,req.steamId,req.body,ARCADE_CATALOG_BY_ID,req.placeCanvas);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}
   catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipts safely.'});}
   finally{client?.release();}
 });
-app.post('/api/place/world/pixel',requireUser,async(req,res)=>{
+app.post('/api/place/world/pixel',requireUser,placeWorldCanvas,async(req,res)=>{
   setNoStore(res);if(!rateLimit(`place-write:${req.steamId}`,60000,30))return res.status(429).json({error:'Please wait before placing another pixel.'});let client;
-  try{client=await pool.connect();const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID,true);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipt safely.'});}finally{client?.release();}
+  try{client=await pool.connect();const result=await placeBoard.placePixel(client,req.steamId,req.body||{},ARCADE_CATALOG_BY_ID,true,req.placeCanvas);invalidatePublicEconomyCache();clearPublicProfileCache(req.steamId);res.json(result);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Placement not confirmed. Retry the same receipt safely.'});}finally{client?.release();}
 });
 app.get('/api/place', async (req,res) => {
   if (!rateLimit(`place-read:${req.ip}`,60000,60)) return res.status(429).json({error:'Please wait before refreshing the board.'});
