@@ -148,7 +148,7 @@ function assertText(body, options = {}) {
   ) {
     throw Object.assign(
       new Error(
-        "Keep Atlantis chat family-friendly. Links and external GIFs are unavailable here.",
+        "Keep Atlantis chat respectful. Links and external GIFs are unavailable here.",
       ),
       { status: 400, statusCode: 400 },
     );
@@ -201,7 +201,7 @@ function middleware(req, res, next) {
       .status(404)
       .json({ error: "This feature is not part of Atlantis Chat." });
   if (req.query.adult || req.query.channel === "nsfw")
-    return res.status(403).json({ error: "Atlantis is a PG network." });
+    return res.status(403).json({ error: "This option is unavailable." });
   const original = res.json.bind(res);
   res.json = (payload) => {
     if (route === "/api/auth/config" && payload?.providers)

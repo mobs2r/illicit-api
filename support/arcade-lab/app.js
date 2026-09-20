@@ -77,6 +77,7 @@ window.addEventListener("message", (event) => {
   context.active = !!data.active;
   context.light = !!data.light;
   context.product = data.product === "atlantis" ? "atlantis" : "omerta";
+  document.title = context.product === "atlantis" ? "Atlantis Arcade" : "Omerta Arcade";
   document.body.classList.toggle("light", context.light);
   document.body.classList.toggle("atlantis", context.product === "atlantis");
   window.dispatchEvent(new Event("arcadecontext"));

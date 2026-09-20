@@ -233,7 +233,14 @@ test("shared interface preserves core shell and game code with its own theme and
   assert.match(html, /🔱/);
   assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
   assert.doesNotMatch(html, /id="(?:adultToggle|adultModeSettingBtn|assistantToggle|omertaAssistant)"/);
+  assert.doesNotMatch(html, /id="ageModal"|<span class="setting-label">18\+ Mode<\/span>/);
   assert.doesNotMatch(html, /<span class="setting-label">Chaster mode<\/span>/);
+  assert.doesNotMatch(html, /id="tabInfo"|class="info-disclaimer-content legal-hub"|What is Omerta Chat\?/);
+  assert.match(html, /id="infoView" style="display: none;"><\/div>/);
+  assert.match(html, /id="tabMarket"[^>]*>🛒<\/button>/);
+  assert.doesNotMatch(html, /PG Arcade|Atlantis brings the Omerta interface|Atlantis is a PG network/);
+  const visibleMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+  assert.doesNotMatch(visibleMarkup, /\bOmerta\b|\bPG\b|family-friendly|all-ages|id="tabInfo"|data-chat-channel="nsfw"/);
   for (const match of html.matchAll(
     /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g,
   ))

@@ -66,12 +66,16 @@ function stripRestrictedMarkup(source) {
   // second boundary for clients that do not execute the browser helpers.
   html = html
     .replace(/<button\b[^>]*\bid="adultToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
-    .replace(/<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<div class="setting-item">\s*<span class="setting-label">18\+ Mode<\/span>\s*<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>\s*<\/div>/gi, "")
+    .replace(/<div id="ageModal" class="age-modal"[^>]*>[\s\S]*?(?=<div class="command-palette-overlay")/i, "")
+    .replace(/<button\b[^>]*data-chat-channel="nsfw"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<div class="setting-item">\s*<span class="setting-label">Alyx Guide<\/span>[\s\S]*?<\/div>/gi, "")
     .replace(/<div class="setting-item chaster-mode-setting"[\s\S]*?<span class="setting-label">Chaster mode<\/span>[\s\S]*?<\/div>\s*<\/div>/gi, "")
     .replace(/<div[^>]*id="adultConnectionsSection"[^>]*>[\s\S]*?<\/div>/gi, "")
     .replace(/<button\b[^>]*\bid="assistantToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<aside\b[^>]*\bid="omertaAssistant"[^>]*>[\s\S]*?<\/aside>/gi, "")
+    .replace(/<button\b[^>]*\bid="tabInfo"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<div id="infoView" style="display: none;">[\s\S]*?(?=<div id="profileView")/i, '<div id="infoView" style="display: none;"></div>\n        ')
     .replace(/Alyx, the Traitor Fox|Alyx Gallery|Alyx Guide|Message Alyx(?:…)?/g, "Community Guide");
   return html;
 }
@@ -89,10 +93,10 @@ function render(source) {
       /<style>([\s\S]*?)<\/style>/g,
       (_, css) => `<style>${tintCss(css)}</style>`,
     )
-    .replace(/Omerta Chat/g, "Atlantis Chat")
+    .replace(/\bOmerta\b/g, "Atlantis")
     .replace(/<div class="typing-training-links">[\s\S]*?<\/div>/g, "")
     .replace(/OMERTA/g, "ATLANTIS")
-    .replace(/CrabCoin Arcade/g, "PG Arcade")
+    .replace(/CrabCoin Arcade/g, "Atlantis Arcade")
     .replace(/CrabCoin/g, "Coins")
     .replace(/ILLICIT ACCOUNT/g, "ATLANTIS ACCOUNT")
     .replace(/Illicit account/g, "Atlantis account")
@@ -149,17 +153,17 @@ const topics = [
   {
     id: "webfishing",
     title: "WEBFISHING",
-    text: "Browse the WEBFISHING library entry. The external game bridge is not enabled on Atlantis yet; downloading an Omerta mod does not connect it to this separate economy.",
+    text: "Browse the WEBFISHING library entry. The external game bridge is not available yet.",
   },
   {
     id: "b1",
     title: "B1 and SAR",
-    text: "Link Steam to verify your B1 inventory and Super Animal Royale level. Refresh them in your profile. These provide bonuses to eligible skill-game earnings, not ownership of Omerta coins.",
+    text: "Link Steam to verify your B1 inventory and Super Animal Royale level. Refresh them in your profile to receive bonuses on eligible game earnings.",
   },
   {
     id: "chat",
     title: "Community chat",
-    text: "Open the chat bar at the bottom to join. Sign in to send messages and use standard reactions. Keep conversations family-friendly. External GIFs, links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
+    text: "Open the chat bar at the bottom to join. Sign in to send messages and use standard reactions. Be respectful. External GIFs, links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
   },
 ];
 module.exports = { render, tintCss, stripRestrictedMarkup, icon, topics };
