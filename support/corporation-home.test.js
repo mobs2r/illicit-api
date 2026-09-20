@@ -83,6 +83,8 @@ test('footer pairs the corporation wordmark with a red LLC mark, only at the bot
   assert.match(html, /<div class="footer-brands">\s*<a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a>/);
   assert.match(html, /<span class="footer-brand-divider" aria-hidden="true">\|<\/span>/);
   assert.match(html, /<span class="footer-llc-mark" role="img" aria-label="Illicit LLC">I<span class="llc-red">LL<\/span>I<span class="llc-red">C<\/span>IT<\/span>/);
+  assert.match(html, /\.footer-llc-mark \{ color:var\(--text\); font-size:20px;/);
+  assert.match(html, /\.footer-llc-mark \{ font-size:18px; letter-spacing:\.06em; \}/);
   assert.match(html, /\.footer-llc-mark \.llc-red \{ color:#ef666b; \}/);
   assert.match(html, /:root\[data-theme="light"\] \.footer-llc-mark \.llc-red \{ color:#aa2433; \}/);
   assert.equal((html.match(/class="footer-llc-mark"/g) || []).length, 1);
