@@ -475,6 +475,11 @@ test('Alyx is a click-only conversation panel that never occupies the chat bar l
   assert.match(html, /id="assistantPanel" role="dialog"[^>]*aria-hidden="true"/);
   assert.match(html, /id="assistantTranscript" role="log" aria-live="polite"/);
   assert.match(html, /id="assistantSearch" class="assistant-input" type="text" maxlength="240"/);
+  assert.match(html, /id="assistantTopics" class="assistant-suggestions"/);
+  assert.match(html, /<select class="assistant-topic-select" id="assistantTopicSelect"/);
+  assert.doesNotMatch(html, /class="assistant-topic" data-assistant-topic=/);
+  assert.match(html, /safeOn\(window, 'omerta-language-change', \(\) => \{/);
+  assert.doesNotMatch(html, /Site guide ·|Hi — I’m Alyx|I Need a Little More Detail/);
   assert.doesNotMatch(html, /assistant-teaser|assistant-bubble-btn|\.omerta-assistant:hover|\.omerta-assistant:focus-within/);
   assert.match(html, /\.directory-widget \.chat-dock-head \{[^}]*isolation: isolate;[^}]*position: relative;[^}]*\}/);
   assert.match(html, /\.directory-widget \.chat-dock-head > \.chat-header,\s*\.directory-widget #communityChatPanel \{ position: relative; z-index: 3; \}/);
