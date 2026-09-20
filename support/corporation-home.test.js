@@ -53,13 +53,20 @@ test('world links remain separate and the public page contains no credentials or
 });
 
 test('light theme carries Omerta green and Atlantis gold across the shared marks', () => {
-  assert.equal((html.match(/class="brand-mark"/g) || []).length, 2);
+  assert.equal((html.match(/class="brand-mark"/g) || []).length, 1);
   assert.match(html, /:root\[data-theme="light"\] \.brand-mark::before \{ background:var\(--green\)/);
   assert.match(html, /:root\[data-theme="light"\] \.brand-mark::after \{ background:var\(--gold\)/);
   assert.match(html, /:root\[data-theme="light"\] \.product-icon\.omerta-logo \{ color:var\(--green\)/);
   assert.match(html, /:root\[data-theme="light"\] \.product-icon\.atlantis-logo \{ color:var\(--gold\)/);
   assert.match(html, /:root\[data-theme="light"\] \.omerta \.world-sigil \{ color:var\(--green\)/);
   assert.match(html, /:root\[data-theme="light"\] \.atlantis \.world-sigil \{ color:var\(--gold\)/);
+});
+
+test('footer keeps only the wordmark with navigation immediately below it', () => {
+  assert.match(html, /<footer class="shell footer"><a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a><nav class="footer-links"/);
+  assert.doesNotMatch(html, /This page is the platform entry point/);
+  assert.match(html, /@keyframes brand-orbit/);
+  assert.match(html, /prefers-reduced-motion:reduce[^\n]*\.brand-mark::before,\.brand-mark::after \{ animation:none;/);
 });
 
 test('theme and build scripts parse and render remote build data safely', () => {
