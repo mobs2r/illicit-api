@@ -1,8 +1,8 @@
 /* First-party interface translations. Never translate account data or input values. */
 (function () {
   'use strict';
-  const languages = { en: 'English', 'fr-CA': 'Français (Canada)', es: 'Español', de: 'Deutsch', ru: 'Русский', 'zh-Hans': '简体中文', ja: '日本語' };
-  const columns = ['en', 'fr-CA', 'es', 'de', 'ru', 'zh-Hans', 'ja'];
+  const languages = { en: 'English', 'fr-CA': 'Français (Canada)', es: 'Español', de: 'Deutsch', ru: 'Русский', uk: 'Українська', ko: '한국어', 'zh-Hans': '简体中文', ja: '日本語' };
+  const columns = ['en', 'fr-CA', 'es', 'de', 'ru', 'zh-Hans', 'ja', 'uk', 'ko'];
   const rows = [
     ['Navigation', 'Navigation', 'Navegación', 'Navigation', 'Навигация', '导航', 'ナビゲーション'],
     ['Games', 'Jeux', 'Juegos', 'Spiele', 'Игры', '游戏', 'ゲーム'],
@@ -83,17 +83,86 @@
     ['Language', 'Langue', 'Idioma', 'Sprache', 'Язык', '语言', '言語'],
     ['Interface language', 'Langue de l’interface', 'Idioma de la interfaz', 'Sprache der Oberfläche', 'Язык интерфейса', '界面语言', '表示言語']
   ];
-  const catalog = new Map(rows.map(row => [row[0], row]));
+  const newLocales = {
+    'Navigation': ['Навігація', '탐색'], 'Games': ['Ігри', '게임'], 'Music': ['Музика', '음악'],
+    'Music + radio': ['Музика й радіо', '음악 및 라디오'], 'Profiles': ['Профілі', '프로필'],
+    'Shop': ['Крамниця', '상점'], 'Inventory': ['Інвентар', '인벤토리'], 'Item Wiki': ['Вікі предметів', '아이템 위키'],
+    'Market': ['Ринок', '시장'], 'Player Market': ['Ринок гравців', '플레이어 시장'], 'Art': ['Мистецтво', '아트'],
+    'Integration Downloads': ['Завантаження інтеграцій', '연동 도구 다운로드'], 'Donations': ['Пожертви', '후원'],
+    'Legal + Info': ['Правова інформація', '법률 및 정보'], 'Quick Find': ['Швидкий пошук', '빠른 찾기'],
+    'Open Quick Find': ['Відкрити швидкий пошук', '빠른 찾기 열기'], 'Close Quick Find': ['Закрити швидкий пошук', '빠른 찾기 닫기'],
+    'Go to a section or run an action': ['Перейдіть до розділу або виконайте дію', '섹션으로 이동하거나 작업 실행'],
+    'Find a site or integration': ['Знайти сайт або інтеграцію', '사이트 또는 연동 서비스 찾기'],
+    'All': ['Усі', '전체'], 'Active': ['Активні', '활성'], 'Disabled': ['Вимкнено', '비활성'],
+    'Former': ['Колишні', '이전'], 'Clear': ['Очистити', '지우기'], 'Recent': ['Нещодавні', '최근'],
+    'Go to': ['Перейти', '이동'], 'Actions': ['Дії', '작업'], 'Arcade tools': ['Інструменти аркади', '아케이드 도구'],
+    'Navigation tools': ['Інструменти навігації', '탐색 도구'], 'Inventory tools': ['Інструменти інвентарю', '인벤토리 도구'],
+    'No matching section or action.': ['Розділів або дій не знайдено.', '일치하는 섹션이나 작업이 없습니다.'],
+    'Open': ['Відкрити', '열기'], 'Close': ['Закрити', '닫기'], 'Move': ['Перемістити', '이동'],
+    'Settings': ['Налаштування', '설정'], 'Open settings': ['Відкрити налаштування', '설정 열기'],
+    'Save': ['Зберегти', '저장'], 'Save Settings': ['Зберегти налаштування', '설정 저장'],
+    'Cancel': ['Скасувати', '취소'], 'Sign In': ['Увійти', '로그인'], 'Sign Out': ['Вийти', '로그아웃'],
+    'Create Account': ['Створити обліковий запис', '계정 만들기'], 'Buy': ['Купити', '구매'],
+    'Buy Another': ['Купити ще', '하나 더 구매'], 'Sell': ['Продати', '판매'], 'Trade': ['Обміняти', '거래'],
+    'Send': ['Надіслати', '보내기'], 'Send Coins': ['Надіслати монети', '코인 보내기'],
+    'Daily Spin': ['Щоденне обертання', '일일 돌리기'], 'Follow': ['Підписатися', '팔로우'],
+    'Add Friend': ['Додати друга', '친구 추가'], 'Refresh Shop': ['Оновити крамницю', '상점 새로고침'],
+    'Refresh Inventory': ['Оновити інвентар', '인벤토리 새로고침'], 'Fullscreen': ['Повний екран', '전체 화면'],
+    'Open as app': ['Відкрити як застосунок', '앱으로 열기'],
+    'Toggle light and dark theme': ['Перемкнути світлу й темну тему', '라이트/다크 테마 전환'],
+    'Toggle sound effects': ['Увімкнути або вимкнути звуки', '효과음 켜기/끄기'],
+    'Friends and trade notifications': ['Сповіщення про друзів та обміни', '친구 및 거래 알림'],
+    'COMMUNITY CHAT': ['ЧАТ СПІЛЬНОТИ', '커뮤니티 채팅'], 'Chat message': ['Повідомлення чату', '채팅 메시지'],
+    'Pop out chat': ['Відкрити чат в окремому вікні', '채팅 창 분리'], 'Dock chat': ['Прикріпити чат', '채팅 창 고정'],
+    'Open Alyx Guide': ['Відкрити довідник Alyx', 'Alyx 가이드 열기'], 'Close guide': ['Закрити довідник', '가이드 닫기'],
+    'Alyx Guide': ['Довідник Alyx', 'Alyx 가이드'], 'Message Alyx': ['Написати Alyx', 'Alyx에게 메시지'],
+    'Message Alyx…': ['Написати Alyx…', 'Alyx에게 메시지…'], 'Bio': ['Про себе', '소개'],
+    'Write your profile bio...': ['Напишіть про себе…', '프로필 소개를 작성하세요…'],
+    'Up to 2,000 characters.': ['До 2 000 символів.', '최대 2,000자.'],
+    'Avatar Source': ['Джерело аватара', '아바타 출처'], 'Avatar Shape': ['Форма аватара', '아바타 모양'],
+    'Circle': ['Коло', '원형'], 'Square': ['Квадрат', '사각형'], 'Claimed': ['Підтверджено', '연결됨'],
+    'Unclaimed': ['Не підтверджено', '연결되지 않음'], 'Language': ['Мова', '언어'],
+    'Interface language': ['Мова інтерфейсу', '인터페이스 언어']
+  };
+  const costRows = [
+    ['Project costs', 'Coûts du projet', 'Costos del proyecto', 'Projektkosten', 'Расходы проекта', '项目成本', 'プロジェクト費用', 'Витрати проєкту', '프로젝트 비용'],
+    ['Where support goes', 'Où va votre soutien', 'A dónde va tu apoyo', 'Wohin die Unterstützung fließt', 'На что идёт поддержка', '支持资金去向', '支援の使途', 'Куди йде підтримка', '후원금 사용처'],
+    ['Details in', 'Détails en', 'Detalles en', 'Details in', 'Подробности в', '以此币种查看', '表示通貨', 'Деталі у', '상세 통화'],
+    ['Domains', 'Domaines', 'Dominios', 'Domains', 'Домены', '域名', 'ドメイン', 'Домени', '도메인'],
+    ['Services', 'Services', 'Servicios', 'Dienste', 'Сервисы', '服务', 'サービス', 'Сервіси', '서비스'],
+    ['Annual costs', 'Coûts annuels', 'Costos anuales', 'Jährliche Kosten', 'Годовые расходы', '年度成本', '年間費用', 'Річні витрати', '연간 비용'],
+    ['Annual total', 'Total annuel', 'Total anual', 'Jahressumme', 'Итого за год', '年度总计', '年間合計', 'Річний підсумок', '연간 합계'],
+    ['per month', 'par mois', 'por mes', 'pro Monat', 'в месяц', '每月', '月額', 'на місяць', '월'],
+    ['per year', 'par an', 'por año', 'pro Jahr', 'в год', '每年', '年額', 'на рік', '연'],
+    ['month', 'mois', 'mes', 'Monat', 'месяц', '月', '月', 'місяць', '월'],
+    ['year', 'an', 'año', 'Jahr', 'год', '年', '年', 'рік', '년'],
+    ['Indicative rates', 'Taux indicatifs', 'Tipos indicativos', 'Ungefähre Kurse', 'Ориентировочные курсы', '参考汇率', '参考為替レート', 'Орієнтовні курси', '참고 환율'],
+    ['Conversions unavailable. Original-currency costs remain visible.', 'Conversions indisponibles. Les coûts d’origine restent visibles.', 'Conversiones no disponibles. Se muestran los costos originales.', 'Umrechnung nicht verfügbar. Originalbeträge bleiben sichtbar.', 'Конвертация недоступна. Исходные суммы показаны.', '无法换算，仍显示原币种费用。', '換算不可。元の通貨で表示します。', 'Конвертація недоступна. Початкові суми залишаються видимими.', '환산할 수 없어 원래 통화의 비용을 표시합니다.'],
+    ['Multiple-currency estimates will appear when rates return.', 'Les estimations réapparaîtront avec les taux.', 'Las estimaciones aparecerán cuando vuelvan los tipos.', 'Schätzungen erscheinen wieder, sobald Kurse verfügbar sind.', 'Оценки появятся после восстановления курсов.', '汇率恢复后将显示多币种估算。', 'レートが戻ると複数通貨の概算を表示します。', 'Оцінки з’являться після відновлення курсів.', '환율이 복구되면 여러 통화의 예상 비용이 표시됩니다.'],
+    ['Owner-reported costs, not vendor quotes. Currency conversions are estimates; taxes and usage charges are not included.', 'Coûts déclarés par le propriétaire, non des devis. Les conversions sont estimatives; taxes et frais d’utilisation exclus.', 'Costos declarados por el propietario, no presupuestos. Las conversiones son estimaciones; no incluyen impuestos ni cargos por uso.', 'Vom Betreiber gemeldete Kosten, keine Anbieterangebote. Umrechnungen sind Schätzungen; Steuern und nutzungsabhängige Kosten fehlen.', 'Расходы указаны владельцем, не поставщиками. Конвертация приблизительная; налоги и плата за использование не включены.', '费用由站长申报，非供应商报价。换算仅供参考，不含税费及用量费用。', '運営者が申告した費用で、事業者の見積もりではありません。換算は概算で、税金や従量料金を含みません。', 'Витрати вказані власником, не постачальниками. Конвертація приблизна; податки та плата за використання не враховані.', '운영자가 신고한 비용이며 업체 견적이 아닙니다. 환산은 추정치로, 세금과 사용량 요금은 제외됩니다.']
+  ];
+  const catalog = new Map([...rows.map(row => [row[0], [...row, ...(newLocales[row[0]] || ['', ''])]]), ...costRows.map(row => [row[0], row])]);
   const normalize = value => Object.hasOwn(languages, value) ? value : /^fr\b/i.test(value) ? 'fr-CA' : /^zh\b/i.test(value) ? 'zh-Hans' : Object.hasOwn(languages, String(value).split('-')[0]) ? String(value).split('-')[0] : 'en';
   let locale = 'en';
   try { locale = normalize(localStorage.getItem('omerta_language') || navigator.language || 'en'); } catch (_) {}
-  const aliases = { 'Home': 'Navigation', 'Games and arcade': 'Games', 'Music and radio': 'Music + radio', 'Item wiki': 'Item Wiki', 'Player market': 'Player Market', 'Art gallery': 'Art', 'Integration downloads': 'Integration Downloads', 'Legal and information': 'Legal + Info', 'Open settings': 'Open Settings', 'Interface Language': 'Interface language' };
+  const aliases = { 'Home': 'Navigation', 'Games and arcade': 'Games', 'Music and radio': 'Music + radio', 'Item wiki': 'Item Wiki', 'Player market': 'Player Market', 'Art gallery': 'Art', 'Integration downloads': 'Integration Downloads', 'Legal and information': 'Legal + Info', 'Interface Language': 'Interface language' };
   const translate = text => locale === 'en' ? text : catalog.get(aliases[text] || text)?.[columns.indexOf(locale)] || text;
   const originals = new WeakMap();
   // These are interface-owned elements only. Profiles, artwork, item names,
   // messages, identifiers and editor values deliberately stay outside this list.
-  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2)';
+  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
   const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
+  const initialTextTargets = [];
+  const initialAttributeTargets = [];
+  function captureInitialInterface() {
+    // Capture author-owned markup once. Newly inserted profiles, chat and
+    // account data are never swept into the translation set.
+    document.querySelectorAll('body *').forEach(element => {
+      if (element.closest('script, style, noscript, template, [contenteditable], #communityChatMessages, #chatMessages, .profile-bio')) return;
+      if ([...element.childNodes].some(node => node.nodeType === 3 && catalog.has(aliases[node.nodeValue.trim()] || node.nodeValue.trim()))) initialTextTargets.push(element);
+      if (['title', 'aria-label', 'placeholder'].some(name => catalog.has(aliases[element.getAttribute(name)] || element.getAttribute(name)))) initialAttributeTargets.push(element);
+    });
+  }
   function replace(node, property, current, write) {
     const state = originals.get(node) || {};
     const prior = state[property];
@@ -108,12 +177,14 @@
   function render() {
     observer?.disconnect();
     document.documentElement.lang = locale;
-    document.querySelectorAll(selector).forEach(element => {
+    new Set([...initialTextTargets, ...document.querySelectorAll(selector)]).forEach(element => {
+      if (!element.isConnected) return;
       for (const node of element.childNodes) {
         if (node.nodeType === 3 && node.nodeValue.trim()) replace(node, 'text', node.nodeValue, text => { node.nodeValue = text; });
       }
     });
-    document.querySelectorAll(attributeSelector).forEach(element => {
+    new Set([...initialAttributeTargets, ...document.querySelectorAll(attributeSelector)]).forEach(element => {
+      if (!element.isConnected) return;
       for (const attribute of ['title', 'aria-label', 'placeholder']) {
         const text = element.getAttribute(attribute);
         if (text) replace(element, attribute, text, value => element.setAttribute(attribute, value));
@@ -131,6 +202,7 @@
   }
   window.OmertaI18n = Object.freeze({ t: translate, setLanguage, getLocale: () => locale, languages });
   function init() {
+    captureInitialInterface();
     const select = document.getElementById('languageSelect');
     if (select) {
       Object.entries(languages).forEach(([value, label]) => {

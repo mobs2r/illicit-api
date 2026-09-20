@@ -44,6 +44,7 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
+const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
 const gameLibrary = createLibrary();
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
@@ -180,6 +181,7 @@ const {
   GOOGLE_REDIRECT_URI,
   GOOGLE_CALLBACK_URL: GOOGLE_CALLBACK_URL_ENV,
   DISCORD_CLIENT_ID: DISCORD_CLIENT_ID_ENV,
+  DISCORD_BOT_TOKEN,
   DISCORD_CLIENT_SECRET: DISCORD_CLIENT_SECRET_ENV,
   DISCORD_OAUTH_CLIENT_ID,
   DISCORD_OAUTH_CLIENT_SECRET,
@@ -5409,7 +5411,7 @@ const STEAM_CONNECTION_CHAT_EMOTE_NAMES = [
   'steamthis'
 ];
 const STEAM_CONNECTION_CHAT_EMOTE_NAME_SET = new Set(STEAM_CONNECTION_CHAT_EMOTE_NAMES);
-const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick']);
+const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick', 'discord']);
 const CHAT_PROVIDER_EMOTE_CACHE_MS = 5 * 60 * 1000;
 const twitchUserEmoteCache = new Map();
 const steamEmoteGameCache = new Map();
@@ -6835,6 +6837,8 @@ function chatProviderImageUrl(value, provider = 'steam') {
       ? hostname === 'static-cdn.jtvnw.net' || hostname.endsWith('.jtvnw.net')
       : provider === 'kick'
         ? hostname === 'kick.com' || hostname.endsWith('.kick.com') || hostname.endsWith('.kickcdn.com')
+        : provider === 'discord'
+          ? hostname === 'cdn.discordapp.com' && /^\/emojis\/\d{15,25}\.webp$/.test(url.pathname)
         : false;
     return allowed ? url.toString().slice(0, 500) : '';
   } catch (err) {
@@ -7055,7 +7059,7 @@ function publicProviderChatEmotePayload(row = {}) {
   };
 }
 
-function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, steamAvailableCount = 0, syncError = '', twitch = {}, kick = {} } = {}) {
+function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, steamAvailableCount = 0, syncError = '', twitch = {}, kick = {}, discord = {} } = {}) {
   return {
     contractVersion: 2,
     providers: [
@@ -7083,6 +7087,14 @@ function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, st
         ownedCount: Math.max(0, Number(kick.ownedCount) || 0),
         availableCount: Math.max(0, Number(kick.availableCount) || 0),
         error: kick.error || null
+      },
+      {
+        id: 'discord',
+        state: discord.state || 'needs_link',
+        entitlement: 'connected_application_emoji',
+        ownedCount: Math.max(0, Number(discord.ownedCount) || 0),
+        availableCount: Math.max(0, Number(discord.availableCount) || 0),
+        error: discord.error || null
       }
     ]
   };
@@ -10055,7 +10067,7 @@ async function attachChatReactions(messages = [], viewerId = null, client = pool
     const reaction = {
       name,
       code: row.emote_code || (name === 'b1' ? ':B1:' : `:${name}:`),
-      iconUrl: chatProviderImageUrl(row.icon_url, name.startsWith('twitch_') ? 'twitch' : name.startsWith('kick_') ? 'kick' : 'steam') || steamEmoteFallbackUrl(name),
+      iconUrl: chatProviderImageUrl(row.icon_url, name.startsWith('twitch_') ? 'twitch' : name.startsWith('kick_') ? 'kick' : name.startsWith('discord_') ? 'discord' : 'steam') || steamEmoteFallbackUrl(name),
       count: Number(row.count) || 0,
       reactedByMe: row.reacted_by_me === true
     };
@@ -10173,7 +10185,7 @@ async function resolveChatEmotesForBody(accountId, body, client = pool) {
 
   const canAutoSync = rateLimit(`chat:emote-autosync:${accountId}`, 5 * 60 * 1000, 1);
   if (!canAutoSync) return usedEmotes;
-  if (available.steamLinked && missingNames.some(name => !name.startsWith('twitch_') && !name.startsWith('kick_'))) {
+  if (available.steamLinked && missingNames.some(name => !name.startsWith('twitch_') && !name.startsWith('kick_') && !name.startsWith('discord_'))) {
     await refreshAllEmotes(accountId, available.steamInventoryId);
   }
   available = await loadAvailableChatEmotes(accountId, client, {
@@ -10311,14 +10323,14 @@ async function resolveChatReactionEmote(accountId, value, client = pool) {
   let available = await loadAvailableChatEmotes(accountId, client);
   let owned = available.emotes.find(emote => normalizeEmoteName(emote.name) === name);
   if (!owned && rateLimit(`chat:reaction-emote-sync:${accountId}`, 5 * 60 * 1000, 1)) {
-    if (available.steamLinked && !name.startsWith('twitch_') && !name.startsWith('kick_')) {
+    if (available.steamLinked && !name.startsWith('twitch_') && !name.startsWith('kick_') && !name.startsWith('discord_')) {
       await refreshAllEmotes(accountId, available.steamInventoryId);
     }
     available = await loadAvailableChatEmotes(accountId, client, { forceTwitch: name.startsWith('twitch_') });
     owned = available.emotes.find(emote => normalizeEmoteName(emote.name) === name);
   }
   if (!owned) {
-    const err = new Error('That emote is not available from your connected Steam, Twitch, or Kick entitlements');
+    const err = new Error('That emote is not available from your connected Steam, Twitch, Kick, or Discord sources');
     err.statusCode = 403;
     throw err;
   }
@@ -10679,7 +10691,7 @@ async function loadChatProviderIdentities(accountId, client = pool) {
      WHERE ai.account_id = $1
        AND ai.provider = ANY($2::text[])
      ORDER BY ai.last_login_at DESC NULLS LAST, ai.linked_at DESC NULLS LAST`,
-    [accountId, ['steam', 'twitch', 'kick']]
+    [accountId, ['steam', 'twitch', 'kick', 'discord']]
   );
   const identities = new Map();
   for (const row of result.rows) {
@@ -10819,14 +10831,27 @@ async function loadAvailableChatEmotes(accountId, client = pool, options = {}) {
   const kick = kickIdentity
     ? await kickEmotes.load(kickIdentity, client)
     : { state: 'needs_link', ownedCount: 0, availableCount: 0, error: null, emotes: [] };
+  const discordIdentity = identities.get('discord');
+  let discordEmotes = [];
+  let discord = { state: discordIdentity ? 'needs_setup' : 'needs_link', ownedCount: 0, availableCount: 0, error: null };
+  if (discordIdentity && DISCORD_BOT_TOKEN && DISCORD_CLIENT_ID) {
+    try {
+      discordEmotes = await loadDiscordApplicationEmotes({ applicationId: DISCORD_CLIENT_ID, botToken: DISCORD_BOT_TOKEN });
+      discord = { state: 'ready', ownedCount: discordEmotes.length, availableCount: discordEmotes.length, error: null };
+    } catch (err) {
+      discord = { state: 'degraded', ownedCount: 0, availableCount: 0, error: 'Discord application emojis are unavailable.' };
+      console.warn('Discord application emoji load failed:', err.message);
+    }
+  }
   return {
-    emotes: mergeChatEmotes(steamEmotes, twitchEmotes, kick.emotes),
+    emotes: mergeChatEmotes(steamEmotes, twitchEmotes, kick.emotes, discordEmotes),
     steamInventoryId: steamLinked ? steamInventoryId : null,
     steamLinked,
     steamOwnedCount: steamOwned.length,
     steamAvailableCount: steamEmotes.length,
     twitch,
-    kick
+    kick,
+    discord
   };
 }
 
@@ -18327,7 +18352,7 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
     const steamSyncError = available.steamLinked && syncStatus === 'error'
       ? 'Steam inventory refresh failed. Make the Steam inventory public, then sign out and back in with Steam.'
       : '';
-    const ownedCount = available.steamOwnedCount + available.twitch.ownedCount + available.kick.ownedCount;
+    const ownedCount = available.steamOwnedCount + available.twitch.ownedCount + available.kick.ownedCount + available.discord.ownedCount;
     res.json({
       emotes: available.emotes,
       steamId: available.steamInventoryId,
@@ -18344,7 +18369,8 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
         steamAvailableCount: available.steamAvailableCount,
         syncError: steamSyncError,
         twitch: available.twitch,
-        kick: available.kick
+        kick: available.kick,
+        discord: available.discord
       })
     });
   } catch (err) {

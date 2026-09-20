@@ -141,6 +141,7 @@ Any game with a server-side Lua runtime, JS runtime, plugin system, or HTTP-capa
 | `DISCORD_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_ID` / `OAUTH_DISCORD_CLIENT_ID` | For Discord | Discord OAuth2 application client ID |
 | `DISCORD_CLIENT_SECRET` / `DISCORD_OAUTH_CLIENT_SECRET` / `OAUTH_DISCORD_CLIENT_SECRET` | For Discord | Discord OAuth2 client secret |
 | `DISCORD_CALLBACK_URL` / `DISCORD_CALLBACK` / `DISCORD_REDIRECT_URI` | Optional | e.g. `https://your-app.up.railway.app/auth/discord/callback`; defaults from `API_BASE_URL` / Railway domain |
+| `DISCORD_BOT_TOKEN` | For Discord application emoji | Bot token for the same Discord application. Linked Discord users can use that application's own emojis; this does not import emojis from their guilds. Never expose this token to the browser |
 | `YANDEX_CLIENT_ID` / `YANDEX_CLIENT_SECRET` | For Yandex | Yandex ID OAuth application credentials |
 | `YANDEX_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/yandex/callback` |
 | `VK_CLIENT_ID` | For VK | Numeric VK ID application ID. The OAuth 2.1 PKCE flow does not use a client secret |
