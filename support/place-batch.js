@@ -2,7 +2,9 @@
 const { validate, placePixel } = require("./place");
 // Each pixel keeps its existing, durable receipt. A batch is intentionally
 // resumable, not atomic: confirmed pixels stay painted when a later one fails.
-async function placeBatch(client, account, input, catalog) {
+async function placeBatch(client, account, input, catalog, canvas = "main") {
+  if (!["main", "adult"].includes(canvas))
+    throw Object.assign(new Error("Choose a valid canvas."), { status: 400 });
   if (
     !Array.isArray(input?.pixels) ||
     !input.pixels.length ||
@@ -24,7 +26,7 @@ async function placeBatch(client, account, input, catalog) {
   let new_balance;
   for (const value of values) {
     try {
-      const result = await placePixel(client, account, value, catalog, true);
+      const result = await placePixel(client, account, value, catalog, true, canvas);
       new_balance = result.new_balance;
       results.push({
         receipt: value.receipt,
