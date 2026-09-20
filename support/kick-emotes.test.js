@@ -150,7 +150,7 @@ test('a subscription expiring during catalog retrieval does not survive in the r
 test('Omerta mounts raw-body verification before JSON and uses the same entitlements for send and reactions', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.indexOf("app.post('/webhooks/kick'") < server.indexOf('app.use(express.json('));
-  assert.match(server, /mergeChatEmotes\(steamEmotes, twitchEmotes, kick.emotes\)/);
+  assert.match(server, /mergeChatEmotes\(steamEmotes, twitchEmotes, kick.emotes, discordEmotes\)/);
   assert.doesNotMatch(server, /Kick does not expose viewer subscription emotes/);
   assert.match(server, /await loadAvailableChatEmotes\(accountId, client/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'atlantis/server.js'), 'utf8'), /kick-emotes|webhooks\/kick/);

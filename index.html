@@ -17775,21 +17775,25 @@
     .project-cost-dashboard .project-cost-legend { display: grid; gap: 7px; font-size: 11px; }
     .project-cost-dashboard .project-cost-key { display: flex; justify-content: space-between; gap: 12px; }
     .project-cost-dashboard .project-cost-key span:last-child { margin-left: auto; text-align: right; }
-    .project-cost-key.development::before { background: #77B9D2; }
-    .project-cost-context { align-self: stretch; border-left: 1px solid #58332C; display: grid; gap: 14px; padding: 12px 0 12px 20px; }
-    .project-cost-context span { color: #B9988A; display: block; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; }
-    .project-cost-context strong { color: #F4EFEA; display: block; font-size: 14px; margin-top: 4px; }
-    .project-cost-context p { color: #9E8E85; font-size: 10px; line-height: 1.45; margin: 0; }
+    .project-cost-key.music::before { background: #77B9D2; }
+    .project-cost-conversions { align-self: stretch; border-left: 1px solid #58332C; display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 20px; }
+    .project-cost-conversion { background: #211916; border: 1px solid #483029; border-radius: 8px; display: grid; gap: 3px; min-width: 0; padding: 8px 9px; }
+    .project-cost-conversion[data-selected="true"] { border-color: #F08372; background: #38231F; box-shadow: 0 0 0 1px #F0837240 inset; }
+    .project-cost-conversion span { color: #B9988A; font-size: 9px; font-weight: 800; letter-spacing: .09em; }
+    .project-cost-conversion strong { color: #F4EFEA; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .project-cost-conversion small { color: #B99B90; font-size: 9px; }
     body.omerta-light-mode .project-cost-pie-hole,
     .directory-widget[data-theme="light"] .project-cost-pie-hole { background: #F7FFF7; }
     body.omerta-light-mode .project-cost-pie-hole strong,
     .directory-widget[data-theme="light"] .project-cost-pie-hole strong { color: #173A1B; }
-    body.omerta-light-mode .project-cost-context,
-    .directory-widget[data-theme="light"] .project-cost-context { border-color: #A5D6A7; }
-    body.omerta-light-mode .project-cost-context strong,
-    .directory-widget[data-theme="light"] .project-cost-context strong { color: #173A1B; }
-    @media (max-width: 850px) { .project-cost-visual { grid-template-columns: minmax(125px, 185px) minmax(0, 1fr); } .project-cost-context { border-left: 0; border-top: 1px solid #58332C; gap: 8px; grid-column: 1 / -1; padding: 12px 0 0; } }
-    @media (max-width: 520px) { .project-cost-visual { gap: 12px; grid-template-columns: 125px minmax(0, 1fr); } .project-cost-dashboard .project-cost-legend { font-size: 9px; } .project-cost-context strong { font-size: 11px; } }
+    body.omerta-light-mode .project-cost-conversions,
+    .directory-widget[data-theme="light"] .project-cost-conversions { border-color: #A5D6A7; }
+    body.omerta-light-mode .project-cost-conversion,
+    .directory-widget[data-theme="light"] .project-cost-conversion { background: #FFF; border-color: #C6D8C7; }
+    body.omerta-light-mode .project-cost-conversion strong,
+    .directory-widget[data-theme="light"] .project-cost-conversion strong { color: #173A1B; }
+    @media (max-width: 850px) { .project-cost-visual { grid-template-columns: minmax(125px, 185px) minmax(0, 1fr); } .project-cost-conversions { border-left: 0; border-top: 1px solid #58332C; grid-column: 1 / -1; padding: 12px 0 0; } }
+    @media (max-width: 520px) { .project-cost-visual { gap: 12px; grid-template-columns: 125px minmax(0, 1fr); } .project-cost-dashboard .project-cost-legend { font-size: 9px; } .project-cost-conversion strong { font-size: 11px; } }
 
     #donationsView > .section {
       display: flex;
@@ -22290,16 +22294,15 @@
             <div class="settings-section-title donation-cost-title" style="padding:10px 10px 0;">Project costs</div>
             <div class="domain-cost-panel donation-cost-panel" aria-label="Monthly and annual project cost breakdown">
               <div class="project-cost-summary project-cost-dashboard">
-                <div class="project-cost-toolbar"><span>Recorded annual upkeep</span><label for="projectCostCurrency">View in <select id="projectCostCurrency" aria-label="Display project costs in currency" disabled><option value="CAD">CAD</option><option value="USD">USD</option></select></label></div>
+                <div class="project-cost-toolbar"><span data-i18n>Where support goes</span><label for="projectCostCurrency"><span data-i18n>Details in</span> <select id="projectCostCurrency" aria-label="Display project costs in currency" disabled><option value="CAD">CAD</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="UAH">UAH</option><option value="RUB">RUB</option><option value="KRW">KRW</option></select></label></div>
                 <div class="project-cost-visual">
-                  <div id="projectCostPie" class="project-cost-pie" role="img" aria-label="Cost breakdown loads when the exchange rate is available"><div class="project-cost-pie-hole"><strong id="projectCostTotal">$541.03 USD<br>+ $425.00 CAD</strong><span>per year</span></div></div>
-                  <div class="project-cost-detail"><span id="projectCostMonthly">$45.09 USD + $35.42 CAD per month</span><div id="projectCostLegend" class="project-cost-legend" aria-label="Cost categories"></div><small id="projectCostRate">Loading Bank of Canada exchange rate…</small></div>
-                  <div class="project-cost-context"><div><span>Recorded in USD</span><strong>$541.03 / year</strong></div><div><span>Recorded in CAD</span><strong>$425.00 / year</strong></div><p>Converted totals are a viewing aid. The underlying expenses remain in their original currencies.</p></div>
+                  <div id="projectCostPie" class="project-cost-pie" role="img" aria-label="Cost breakdown loads when exchange rates are available"><div class="project-cost-pie-hole"><strong id="projectCostTotal">Live rates</strong><span data-i18n>per year</span></div></div>
+                  <div class="project-cost-detail"><span id="projectCostMonthly">Loading current conversions…</span><div id="projectCostLegend" class="project-cost-legend" aria-label="Cost categories"></div><small id="projectCostRate">Loading exchange rates…</small></div>
+                  <div id="projectCostConversions" class="project-cost-conversions" aria-label="Annual cost in multiple currencies"></div>
                 </div>
               </div>
               <div class="domain-cost-group"><strong>Domains</strong><span data-cost-group="domains">$137.95 USD / year</span></div>
               <div class="domain-cost-row"><code>resupply.locker</code><span data-cost-usd="49.99" data-cost-period="year">$49.99 / year</span></div>
-              <div class="domain-cost-row is-free"><code>illicit.page</code><span>$0.00 · included with mmm.page Pro</span></div>
               <div class="domain-cost-row"><code>vandambash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
               <div class="domain-cost-row"><code>vandamebash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
               <div class="domain-cost-row"><code>faked.cc</code><span data-cost-usd="29.99" data-cost-period="year">$29.99 / year</span></div>
@@ -22308,27 +22311,10 @@
               <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">Mmm Pro</a><span data-cost-usd="300.00" data-cost-period="monthly">$25.00 / month · $300.00 / year</span></div>
               <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span data-cost-usd="60.00" data-cost-period="monthly">$5.00 / month · $60.00 / year</span></div>
               <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span data-cost-usd="43.08" data-cost-period="monthly">$3.59 / month · $43.08 / year</span></div>
-              <div class="domain-cost-row is-free"><span>Supabase Free + GitHub Free</span><span>$0.00 / year</span></div>
-              <div class="domain-cost-group"><strong>Development &amp; Music</strong><span data-cost-group="development">$425.00 CAD / year</span></div>
+              <div class="domain-cost-group"><strong>Music</strong><span data-cost-group="music">$125.00 CAD / year</span></div>
               <div class="domain-cost-row"><a href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener">SoundCloud Artist Pro</a><span data-cost-cad="125.00" data-cost-period="year">$125.00 CAD / year · paid for one year</span></div>
-              <div class="domain-cost-row"><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT / Codex</a><span data-cost-cad="300.00" data-cost-period="monthly">$25.00 CAD / month · $300.00 CAD / year</span></div>
-              <div class="domain-cost-row domain-cost-total"><strong>Recorded annual upkeep</strong><span id="projectCostRowTotal">$541.03 USD + $425.00 CAD / year</span></div>
-              <p class="item-meta">These are owner-reported expense snapshots, not live vendor quotes. Converted totals use the latest available Bank of Canada daily USD/CAD rate for display only; taxes, usage charges and future upgrades are excluded. If the rate cannot load, native-currency amounts remain separate.</p>
-              <details class="planned-api-costs">
-                <summary>Future API Costs &amp; Upgrade Watchlist</summary>
-                <p class="item-meta">Planning only—not purchased commitments or included in upkeep. A listed integration or configured variable does not prove billing, access approval, or a completed integration. Check vendor terms before enabling usage.</p>
-                <div class="domain-cost-row"><a href="https://docs.x.com/x-api/getting-started/pricing" target="_blank" rel="noopener">X API</a><span>Usage-based · annual budget not set</span></div>
-                <div class="domain-cost-row"><a href="https://www.twilio.com/en-us/sms/pricing/ca" target="_blank" rel="noopener">Twilio SMS / Recovery</a><span>Messages + number rental + carrier fees · budget not set</span></div>
-                <div class="domain-cost-row"><a href="https://resend.com/pricing" target="_blank" rel="noopener">Resend Email</a><span>Paid tier / overage planning · budget not set</span></div>
-                <div class="domain-cost-row"><a href="https://openweathermap.org/price" target="_blank" rel="noopener">OpenWeather</a><span>Product and volume selection pending</span></div>
-                <div class="domain-cost-row"><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener">OpenAI API</a><span>Usage budget separate from ChatGPT subscription</span></div>
-                <div class="domain-cost-row"><span>Anthropic / DeepSeek / xAI</span><span>Model and usage budgets pending · not counted as subscriptions</span></div>
-                <div class="domain-cost-row"><span>Spotify / YouTube / Other Media APIs</span><span>Access, quotas and feature requirements need review; no assumed subscription cost</span></div>
-                <div class="domain-cost-row"><span>Railway / Supabase Expansion</span><span>Capacity upgrades excluded until needed and budgeted</span></div>
-                <label class="item-meta" for="plannedApiMonthly">Your What-If API Budget (USD / Month)</label>
-                <input type="number" id="plannedApiMonthly" class="setting-input" min="0" max="100000" step="1" placeholder="Not budgeted">
-                <output id="plannedApiAnnual" class="item-meta" aria-live="polite">No hypothetical budget entered.</output>
-              </details>
+              <div class="domain-cost-row domain-cost-total"><strong data-i18n>Annual total</strong><span id="projectCostRowTotal">$541.03 USD + $125.00 CAD / year</span></div>
+              <p class="item-meta" data-i18n>Owner-reported costs, not vendor quotes. Currency conversions are estimates; taxes and usage charges are not included.</p>
             </div>
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
             <div class="item-meta" style="padding:0 10px;">Sign in and create a fresh quote before sending. Only the exact quoted amount and a confirmed transaction can mint a ball; the quote includes a small price-movement buffer. Every separate qualifying donation can mint another tradable ball.</div>
@@ -22829,7 +22815,7 @@
               <article class="legal-topic" data-legal-panel="omerta">
                 <h2>What is Omerta Chat?</h2>
                 <p>Omerta Chat is the front-end display where users can earn coins, earn items, chat, trade, and play Arcade games together.</p>
-                <p>It uses Illicit API to sync personal data for account linking, Steam emotes, Twitch emotes, Kick emotes, profiles, trades, chat channels, moderation, and Arcade economy features where those integrations are configured.</p>
+                <p>It uses Illicit API to sync personal data for account linking, Steam emotes, Twitch emotes, Kick emotes, configured Discord application emotes, profiles, trades, chat channels, moderation, and Arcade economy features where those integrations are configured.</p>
                 <p>Omerta Chat is designed as a stream-chat replacement and account-linking swiss-army knife. Suites like Resupply Locker can read the same Illicit API data and mirror the essential parts across several apps, games, and servers.</p>
                 <p>Messages may be filtered, removed, rate-limited, edited, deleted, or moderated to keep the service usable and compliant with site rules.</p>
               </article>
@@ -35701,49 +35687,65 @@
       const selector = document.getElementById('projectCostCurrency');
       const pie = document.getElementById('projectCostPie');
       const legend = document.getElementById('projectCostLegend');
-      if (!selector || !pie || !legend) return;
-      const source = 'https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1';
-      const annual = { domains: 137.95, services: 403.08, development: 425 };
-      const labels = { domains: 'Domains', services: 'Services', development: 'Development & music' };
-      const colors = { domains: '#E65C3A', services: '#F2C94C', development: '#77B9D2' };
-      const format = (value, currency) => `${new Intl.NumberFormat('en-CA', { style: 'currency', currency }).format(value)} ${currency}`;
+      const conversions = document.getElementById('projectCostConversions');
+      if (!selector || !pie || !legend || !conversions || selector.dataset.initialized) return;
+      selector.dataset.initialized = 'true';
+      const source = 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=CAD,EUR,GBP,UAH,RUB,KRW';
+      const annual = { domains: { amount: 137.95, currency: 'USD' }, services: { amount: 403.08, currency: 'USD' }, music: { amount: 125, currency: 'CAD' } };
+      const labels = { domains: 'Domains', services: 'Services', music: 'Music' };
+      const colors = { domains: '#E65C3A', services: '#F2C94C', music: '#77B9D2' };
+      const currencies = ['CAD', 'USD', 'EUR', 'GBP', 'UAH', 'RUB', 'KRW'];
+      const translate = value => window.OmertaI18n?.t(value) || value;
+      const format = (value, currency) => `${new Intl.NumberFormat(window.OmertaI18n?.getLocale() || 'en-CA', { style: 'currency', currency }).format(value)} ${currency}`;
       const rateNote = document.getElementById('projectCostRate');
-      const render = rate => {
+      const render = rates => {
         const currency = selector.value;
-        const values = {
-          domains: currency === 'CAD' ? annual.domains * rate : annual.domains,
-          services: currency === 'CAD' ? annual.services * rate : annual.services,
-          development: currency === 'CAD' ? annual.development : annual.development / rate
-        };
-        const total = values.domains + values.services + values.development;
+        const convert = (amount, from, to) => amount / rates[from] * rates[to];
+        const values = Object.fromEntries(Object.entries(annual).map(([key, entry]) => [key, convert(entry.amount, entry.currency, currency)]));
+        const total = Object.values(values).reduce((sum, value) => sum + value, 0);
         const domainEnd = values.domains / total * 100;
         const serviceEnd = (values.domains + values.services) / total * 100;
-        pie.style.background = `conic-gradient(${colors.domains} 0 ${domainEnd}%, ${colors.services} ${domainEnd}% ${serviceEnd}%, ${colors.development} ${serviceEnd}% 100%)`;
-        pie.setAttribute('aria-label', `Annual costs: ${labels.domains} ${domainEnd.toFixed(1)} percent, ${labels.services} ${(serviceEnd - domainEnd).toFixed(1)} percent, ${labels.development} ${(100 - serviceEnd).toFixed(1)} percent`);
+        pie.style.background = `conic-gradient(${colors.domains} 0 ${domainEnd}%, ${colors.services} ${domainEnd}% ${serviceEnd}%, ${colors.music} ${serviceEnd}% 100%)`;
+        pie.setAttribute('aria-label', `${translate('Annual costs')}: ${translate(labels.domains)} ${domainEnd.toFixed(1)}%, ${translate(labels.services)} ${(serviceEnd - domainEnd).toFixed(1)}%, ${translate(labels.music)} ${(100 - serviceEnd).toFixed(1)}%`);
         document.getElementById('projectCostTotal').textContent = format(total, currency);
-        document.getElementById('projectCostMonthly').textContent = `${format(total / 12, currency)} per month`;
-        document.getElementById('projectCostRowTotal').textContent = `${format(total, currency)} / year`;
+        document.getElementById('projectCostMonthly').textContent = `${format(total / 12, currency)} ${translate('per month')}`;
+        document.getElementById('projectCostRowTotal').textContent = `${format(total, currency)} / ${translate('year')}`;
         legend.replaceChildren();
         Object.entries(values).forEach(([key, amount]) => {
           const row = document.createElement('div');
           row.className = `project-cost-key ${key}`;
           const title = document.createElement('span');
-          title.textContent = `${labels[key]} · ${(amount / total * 100).toFixed(1)}%`;
+          title.textContent = `${translate(labels[key])} · ${(amount / total * 100).toFixed(1)}%`;
           const price = document.createElement('span');
           price.textContent = format(amount, currency);
           row.append(title, price);
           legend.append(row);
-          document.querySelector(`[data-cost-group="${key}"]`).textContent = `${format(amount, currency)} / year`;
+          document.querySelector(`[data-cost-group="${key}"]`).textContent = `${format(amount, currency)} / ${translate('year')}`;
         });
         document.querySelectorAll('#donationsView [data-cost-usd], #donationsView [data-cost-cad]').forEach(item => {
           const usd = item.dataset.costUsd;
           const native = Number(usd ?? item.dataset.costCad);
-          const converted = usd ? (currency === 'CAD' ? native * rate : native) : (currency === 'CAD' ? native : native / rate);
-          const yearly = `${format(converted, currency)} / year`;
+          const converted = convert(native, usd ? 'USD' : 'CAD', currency);
+          const yearly = `${format(converted, currency)} / ${translate('year')}`;
           item.textContent = item.dataset.costPeriod === 'monthly'
-            ? `${format(converted / 12, currency)} / month · ${yearly}`
+            ? `${format(converted / 12, currency)} / ${translate('month')} · ${yearly}`
             : yearly;
         });
+        conversions.replaceChildren();
+        for (const quote of currencies) {
+          const card = document.createElement('div');
+          card.className = 'project-cost-conversion';
+          card.dataset.selected = String(quote === currency);
+          const label = document.createElement('span');
+          label.textContent = quote;
+          const yearly = document.createElement('strong');
+          const quotedTotal = convert(total, currency, quote);
+          yearly.textContent = format(quotedTotal, quote);
+          const monthly = document.createElement('small');
+          monthly.textContent = `${format(quotedTotal / 12, quote)} ${translate('per month')}`;
+          card.append(label, yearly, monthly);
+          conversions.append(card);
+        }
       };
       try {
         const controller = new AbortController();
@@ -35753,34 +35755,35 @@
         finally { clearTimeout(timer); }
         if (!response.ok) throw new Error('Rate unavailable');
         const data = await response.json();
-        const latest = data.observations?.at(-1);
-        const rate = Number(latest?.FXUSDCAD?.v);
-        if (!Number.isFinite(rate) || rate <= 0) throw new Error('Rate unavailable');
+        const rates = { USD: 1 };
+        if (!Array.isArray(data)) throw new Error('Rate unavailable');
+        for (const entry of data) {
+          if (currencies.includes(entry.quote) && entry.base === 'USD' && Number.isFinite(Number(entry.rate)) && Number(entry.rate) > 0) rates[entry.quote] = Number(entry.rate);
+        }
+        if (currencies.some(currency => !rates[currency])) throw new Error('Incomplete exchange rates');
         selector.disabled = false;
-        selector.addEventListener('change', () => render(rate));
-        render(rate);
-        rateNote.replaceChildren(document.createTextNode(`USD/CAD ${rate.toFixed(4)} · ${latest.d} · `));
+        selector.addEventListener('change', () => render(rates));
+        window.addEventListener('omerta-language-change', () => render(rates));
+        render(rates);
+        rateNote.replaceChildren(document.createTextNode(`${translate('Indicative rates')} · ${data[0]?.date || 'latest'} · `));
         const link = document.createElement('a');
-        link.href = 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/';
+        link.href = 'https://frankfurter.dev/';
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.textContent = 'Bank of Canada';
+        link.textContent = 'Frankfurter';
         rateNote.append(link);
       } catch {
-        rateNote.textContent = 'Exchange rate unavailable. Showing the recorded USD and CAD costs separately; combined totals are paused.';
-        legend.textContent = 'Domains $137.95 USD · Services $403.08 USD · Development & music $425.00 CAD';
+        document.getElementById('projectCostTotal').textContent = '$541.03 USD + $125.00 CAD';
+        document.getElementById('projectCostMonthly').textContent = '$45.09 USD + $10.42 CAD / month';
+        document.getElementById('projectCostRowTotal').textContent = '$541.03 USD + $125.00 CAD / year';
+        rateNote.textContent = translate('Conversions unavailable. Original-currency costs remain visible.');
+        conversions.textContent = translate('Multiple-currency estimates will appear when rates return.');
+        legend.textContent = `${translate('Domains')} $137.95 USD · ${translate('Services')} $403.08 USD · ${translate('Music')} $125.00 CAD`;
       }
     }
 
     function initializeMusicPlayer() {
       document.getElementById('musicLoadBtn')?.addEventListener('click', loadMusicUrl);
-      document.getElementById('plannedApiMonthly')?.addEventListener('input', event => {
-        const input = event.currentTarget;
-        const monthly = Number(input.value);
-        document.getElementById('plannedApiAnnual').textContent = input.value && input.validity.valid && Number.isFinite(monthly)
-          ? `Hypothetical additional budget: $${(monthly * 12).toFixed(2)} USD / year. Not included in recorded upkeep.`
-          : 'No valid hypothetical budget entered.';
-      });
       document.getElementById('soundcloudConnectBtn')?.addEventListener('click', () => currentUser ? beginAuthProvider('soundcloud', { link: true }) : openAccountSettings());
       document.getElementById('soundcloudTracksBtn')?.addEventListener('click', async event => {
         const button = event.currentTarget;
@@ -35856,7 +35859,7 @@
     const chatGifSearchInput = document.getElementById('communityChatGifSearch');
     const chatGifSearchBtn = document.getElementById('communityChatGifSearchBtn');
     const chatGifResultsEl = document.getElementById('communityChatGifResults');
-    const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick' };
+    const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick', discord: 'Discord' };
     const CHAT_EMOTE_RENDER_BATCH = 240;
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
@@ -36583,6 +36586,7 @@
       const label = CHAT_EMOTE_PROVIDER_LABELS[providerId] || 'Provider';
       if (provider.state === 'needs_link') return `Connect ${label} to unlock this emote library.`;
       if (provider.state === 'needs_reconnect') return provider.error || `Reconnect ${label} to approve emote access.`;
+      if (provider.state === 'needs_setup') return 'Discord application emotes are not configured yet.';
       if (provider.state === 'api_unavailable') return provider.error || `${label} subscription emotes are not exposed by its public API yet.`;
       if (provider.state === 'degraded') return provider.error || `${label} emotes are temporarily unavailable.`;
       if (providerId === 'steam') return 'Steam is connected, but no emotes are available. Sign out and back in with Steam to refresh the backpack.';
@@ -36724,7 +36728,7 @@
         communityChatEmoteLookup.clear();
         if (chatEmotePickerIcon) chatEmotePickerIcon.textContent = '☺';
         updateCommunityChatContext();
-        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in, then connect Steam, Twitch, or Kick to use provider emotes.</span>' : '';
+        chatEmotesEl.innerHTML = communityChatEmotePickerOpen ? '<span class="chat-empty">Sign in, then connect an emote provider to use its available emotes.</span>' : '';
         return;
       }
       if (!communityChatEmotePickerOpen) {
@@ -36736,7 +36740,7 @@
       rememberCommunityChatEmotes(pickerEmotes);
       chatEmotesEl.setAttribute('aria-busy', String(communityChatEmotesLoading));
       const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
-      const providerTabs = ['steam', 'kick', 'twitch'].map(providerId => {
+      const providerTabs = ['steam', 'kick', 'twitch', 'discord'].map(providerId => {
         const provider = providerMap.get(providerId) || { id: providerId, state: 'needs_link' };
         const providerCount = pickerEmotes.filter(emote => emote.provider === providerId).length;
         const providerTitle = providerCount
@@ -43943,6 +43947,7 @@
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
       if (tabName === 'donations') {
+        initializeDonationCosts();
         renderDonationPreviews();
         renderTipLeaderboard();
         loadCryptoDonationConfig();

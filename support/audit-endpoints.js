@@ -1386,24 +1386,29 @@ for (const marker of [
   if (!notificationToggleBlock.includes(marker)) fail(`Notification overlay state synchronization is missing: ${marker}`);
 }
 for (const marker of [
-  '$541.03 USD + $425.00 CAD / year',
+  '$541.03 USD + $125.00 CAD / year',
   '$125.00 CAD / year',
-  '$25.00 CAD / month · $300.00 CAD / year',
   'data-cost-group="domains"',
   'data-cost-group="services"',
-  'data-cost-group="development"',
+  'data-cost-group="music"',
   'id="projectCostPie"',
   'id="projectCostCurrency"',
-  'FXUSDCAD/json?recent=1',
-  'mmm.page Pro',
+  'id="projectCostConversions"',
+  'api.frankfurter.dev/v2/rates',
+  '<option value="UAH">',
+  '<option value="RUB">',
+  '<option value="KRW">',
+  'Mmm Pro',
   '$25.00 / month · $300.00 / year',
-  '$0.00 · included with mmm.page Pro',
   'Railway Hobby',
   'Kinguin Pass'
 ]) {
   if (!index.includes(marker)) fail(`Annual project cost breakdown is missing: ${marker}`);
 }
 if (index.includes('prkr.fun')) fail('Retired prkr.fun domain returned to the project cost breakdown');
+for (const marker of ['ChatGPT / Codex</a>', 'Supabase Free + GitHub Free', 'Future API Costs &amp; Upgrade Watchlist']) {
+  if (index.includes(marker)) fail(`Removed cost item returned: ${marker}`);
+}
 for (const [name, sql] of [['bootstrap SQL', startupSql], ...(continuedDevSql ? [['continued-development SQL', continuedDevSql]] : [])]) {
   for (const marker of [
     "p.proname IN ('set_updated_at', 'rls_auto_enable')",
@@ -1709,10 +1714,10 @@ for (const marker of [
   "const entitlement = String(item.emote_type || 'global').toLowerCase()",
   'seenCursors.has(cursor)',
   "await kickEmotes.load(kickIdentity, client)",
-  "['steam', 'kick', 'twitch'].map",
+  "['steam', 'kick', 'twitch', 'discord'].map",
   'data-chat-emote-provider-filter='
 ]) {
-  const source = marker === "['steam', 'kick', 'twitch'].map" || marker === 'data-chat-emote-provider-filter=' ? index : server;
+  const source = marker === "['steam', 'kick', 'twitch', 'discord'].map" || marker === 'data-chat-emote-provider-filter=' ? index : server;
   if (!source.includes(marker)) fail(`Provider-owned chat emote contract is missing: ${marker}`);
 }
 for (const marker of [

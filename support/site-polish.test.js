@@ -276,12 +276,28 @@ test('international display names normalize accents and reject control character
 
 test('interface language selection supports regional defaults and safe fallbacks', () => {
   const source = fs.readFileSync(path.join(__dirname, 'interface-languages.js'), 'utf8');
-  const window = {};
-  vm.runInNewContext(source, { window, navigator: { language: 'fr-FR' }, localStorage: { getItem: () => null }, document: { readyState: 'loading', addEventListener() {} } });
+  const window = { dispatchEvent() {} };
+  const document = { readyState: 'loading', documentElement: {}, body: {}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null };
+  vm.runInNewContext(source, { window, navigator: { language: 'fr-FR' }, localStorage: { getItem: () => null, setItem() {} }, document, CustomEvent: class {} });
   assert.equal(window.OmertaI18n.getLocale(), 'fr-CA');
   assert.equal(window.OmertaI18n.t('Inventory'), 'Inventaire');
   assert.equal(window.OmertaI18n.t('Untranslated Community Name'), 'Untranslated Community Name');
-  assert.equal(Object.keys(window.OmertaI18n.languages).length, 7);
+  assert.equal(Object.keys(window.OmertaI18n.languages).length, 9);
+  window.OmertaI18n.setLanguage('uk-UA');
+  assert.equal(window.OmertaI18n.getLocale(), 'uk');
+  assert.equal(window.OmertaI18n.t('Inventory'), 'Інвентар');
+  window.OmertaI18n.setLanguage('ko-KR');
+  assert.equal(window.OmertaI18n.getLocale(), 'ko');
+  assert.equal(window.OmertaI18n.t('Donations'), '후원');
+});
+test('donations list only recorded paid costs and offer seven display currencies', () => {
+  const donations = html.slice(html.indexOf('<div id="donationsView"'), html.indexOf('Crypto ball unlocks'));
+  for (const removed of ['Recorded in USD', 'Recorded in CAD', 'Converted totals are a viewing aid', 'Supabase Free + GitHub Free', 'illicit.page</code>', 'ChatGPT / Codex', 'Future API Costs &amp; Upgrade Watchlist']) {
+    assert.doesNotMatch(donations, new RegExp(removed));
+  }
+  for (const currency of ['CAD', 'USD', 'EUR', 'GBP', 'UAH', 'RUB', 'KRW']) assert.match(donations, new RegExp(`<option value="${currency}">`));
+  assert.match(html, /api\.frankfurter\.dev\/v2\/rates/);
+  assert.match(html, /if \(tabName === 'donations'\) \{\s*initializeDonationCosts\(\);/);
 });
 function helper(name, context = {}) {
   const start = Math.max(html.indexOf('    function ' + name + '('), html.indexOf('    async function ' + name + '('));
