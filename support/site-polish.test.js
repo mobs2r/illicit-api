@@ -200,6 +200,10 @@ test('sound controls apply volume once and mute the master output', () => {
   assert.equal(gain.gain.value,0);
   assert.doesNotMatch(html,/const level = .*currentVolume/);
   assert.match(html,/onclick="toggleAudioMenu\(\)"/);
+  assert.match(html, /id="audioVolumeMenu" class="audio-volume-menu" role="group"[^>]*><input id="quickVolume" type="range"[^>]*aria-orientation="vertical"><\/div>/);
+  assert.match(html, /\.audio-volume-menu input\[type="range"\] \{[^}]*writing-mode:vertical-lr;[^}]*height:150px/);
+  assert.match(html, /const navBottom = document\.getElementById\('tabBar'\)\?\.getBoundingClientRect\(\)\.bottom/);
+  assert.doesNotMatch(html, /id="quickMute"|id="quickVolumeValue"|Effects Volume <output/);
 });
 
 test('Omerta home shortcuts use existing gated navigation and preserve modified clicks', () => {
@@ -475,6 +479,11 @@ test('Alyx is a click-only conversation panel that never occupies the chat bar l
   assert.match(html, /id="assistantPanel" role="dialog"[^>]*aria-hidden="true"/);
   assert.match(html, /id="assistantTranscript" role="log" aria-live="polite"/);
   assert.match(html, /id="assistantSearch" class="assistant-input" type="text" maxlength="240"/);
+  assert.match(html, /id="assistantTopics" class="assistant-suggestions"/);
+  assert.match(html, /<select class="assistant-topic-select" id="assistantTopicSelect"/);
+  assert.doesNotMatch(html, /class="assistant-topic" data-assistant-topic=/);
+  assert.match(html, /safeOn\(window, 'omerta-language-change', \(\) => \{/);
+  assert.doesNotMatch(html, /Site guide ·|Hi — I’m Alyx|I Need a Little More Detail/);
   assert.doesNotMatch(html, /assistant-teaser|assistant-bubble-btn|\.omerta-assistant:hover|\.omerta-assistant:focus-within/);
   assert.match(html, /\.directory-widget \.chat-dock-head \{[^}]*isolation: isolate;[^}]*position: relative;[^}]*\}/);
   assert.match(html, /\.directory-widget \.chat-dock-head > \.chat-header,\s*\.directory-widget #communityChatPanel \{ position: relative; z-index: 3; \}/);

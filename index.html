@@ -1074,14 +1074,14 @@
     }
 
     .assistant-suggestions {
+      align-items: center;
       background: #14110F;
       border-top: 1px solid #302725;
-      display: flex;
-      gap: 6px;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: auto minmax(0, 1fr);
       min-width: 0;
-      overflow-x: auto;
       padding: 8px 10px;
-      scrollbar-width: thin;
     }
 
     .omerta-assistant.tight .assistant-suggestions {
@@ -1097,23 +1097,29 @@
       width: 30px;
     }
 
-    .assistant-topic {
+    .assistant-topic-label {
+      color: #BAA29B;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .assistant-topic-select {
       appearance: none;
       background: #201817;
       border: 1px solid #57312C;
-      border-radius: 999px;
-      color: #E6B0A7;
+      border-radius: 8px;
+      color: #F4EFEA;
       cursor: pointer;
-      flex: 0 0 auto;
       font-family: inherit;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 6px 9px;
-      white-space: nowrap;
+      font-size: 12px;
+      min-height: 34px;
+      min-width: 0;
+      padding: 6px 10px;
+      width: 100%;
     }
 
-    .assistant-topic:hover,
-    .assistant-topic:focus-visible {
+    .assistant-topic-select:hover,
+    .assistant-topic-select:focus-visible {
       background: #562019;
       border-color: #A6493D;
       color: #FFF;
@@ -1221,6 +1227,18 @@
     body.omerta-light-mode :is(.assistant-suggestions, .assistant-composer) {
       background: #F4EFEA;
       border-color: #D8C9C4;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-topic-label,
+    body.omerta-light-mode .assistant-topic-label {
+      color: #5D4640;
+    }
+
+    .directory-widget[data-theme="light"] .assistant-topic-select,
+    body.omerta-light-mode .assistant-topic-select {
+      background: #FFF;
+      border-color: #C9AAA3;
+      color: #241B18;
     }
 
     .directory-widget[data-theme="light"] .assistant-input,
@@ -19218,12 +19236,10 @@
     /* Home dashboard stays in normal document flow; directory filters own only their rows. */
     .omerta-home { --home-bg:#171412;--home-inset:#100e0d;--home-line:#3c322d;--home-text:#f4efea;--home-muted:#bdaeaa;--home-accent:#f08372; color:var(--home-text);margin:0 0 24px; }
     .hud-controls .hud-action-cluster { display:inline-flex;align-items:center;gap:5px;padding:0;margin:0;border:0;background:none; }
-    .audio-volume-menu { position:fixed;z-index:100001;box-sizing:border-box;width:240px;max-width:calc(100vw - 16px);padding:14px;border:1px solid #7f392e;border-radius:9px;background:#191311;color:#f4efea;box-shadow:0 8px 28px #0008; }
+    .audio-volume-menu { position:fixed;z-index:100001;box-sizing:border-box;display:grid;place-items:center;width:44px;height:176px;padding:10px 6px;border:1px solid #7f392e;border-radius:10px;background:#191311;color:#f4efea;box-shadow:0 8px 28px #0008; }
     .audio-volume-menu[hidden] { display:none!important; }
-    .audio-volume-menu label { display:flex;justify-content:space-between;font-size:12px;gap:12px; }
-    .audio-volume-menu input { box-sizing:border-box;width:100%;margin:14px 0;accent-color:#ed806c; }
-    .audio-volume-menu button { padding:5px 12px;border:1px solid #7f392e;border-radius:6px;background:transparent;color:inherit; }
-    .audio-volume-menu button:last-child { float:right; }
+    .audio-volume-menu input[type="range"] { box-sizing:border-box;appearance:auto;direction:rtl;writing-mode:vertical-lr;width:20px;height:150px;margin:0;accent-color:#ed806c;cursor:pointer; }
+    .audio-volume-menu input[type="range"]:focus-visible { outline:2px solid #f1a18f;outline-offset:4px;border-radius:4px; }
     body.omerta-light-mode .audio-volume-menu { background:#fffaf7;color:#2e211e; }
     .omerta-home-head { display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 15px;padding:6px 3px; }
     .omerta-welcome { display:flex;position:relative;overflow:hidden;min-height:205px;border:1px solid var(--home-line);border-radius:9px;background:linear-gradient(110deg,var(--home-bg),var(--home-inset));margin-bottom:14px; }
@@ -19309,7 +19325,6 @@
     body.omerta-light-mode .omerta-home .omerta-home-visual { background:radial-gradient(ellipse at 50% 80%,#78b96b24,transparent 80%),var(--home-inset); }
     body.omerta-light-mode .omerta-home .omerta-home-keys i.is-active { border-color:#448e42; }
     body.omerta-light-mode #languageSelect,body.omerta-light-mode .audio-volume-menu { background:#f8fff8;color:#18351d;border-color:#8bb78c; }
-    body.omerta-light-mode .audio-volume-menu button { border-color:#8bb78c; }
     body.omerta-light-mode .audio-volume-menu input { accent-color:#2e7d32; }
     @media(prefers-reduced-motion:reduce) { .omerta-home .omerta-welcome-art .zap-logo { animation:none; } }
     @media(max-width:760px) { .omerta-home-grid { grid-template-columns:1fr; }.omerta-home-side { display:grid;grid-template-columns:1fr 1fr; }.omerta-home-links { grid-template-columns:1fr; } }
@@ -19842,7 +19857,7 @@
         <button type="button" class="settings-toggle" id="settingsToggle" title="Settings">⚙️</button>
         <select id="languageSelect" aria-label="Interface Language" title="Interface Language"></select>
         <button type="button" class="audio-toggle" id="audioToggle" onclick="toggleAudioMenu()" title="Sound Effects Volume" aria-label="Sound Effects Volume" aria-expanded="false" aria-controls="audioVolumeMenu">🔊</button>
-        <div id="audioVolumeMenu" class="audio-volume-menu" role="dialog" aria-label="Sound Effects" hidden><label for="quickVolume">Effects Volume <output id="quickVolumeValue">15%</output></label><input id="quickVolume" type="range" min="0" max="100" value="15"><button type="button" id="quickMute" onclick="toggleAudio()">Mute</button><button type="button" onclick="toggleAudioMenu(false)" aria-label="Close Sound Effects">×</button></div>
+        <div id="audioVolumeMenu" class="audio-volume-menu" role="group" aria-label="Sound Effects Volume" hidden><input id="quickVolume" type="range" min="0" max="100" value="15" aria-label="Sound Effects Volume" aria-orientation="vertical"></div>
         <button type="button" class="adult-toggle" id="adultToggle" title="18+ mode">18+</button>
         <div class="menu-status" title="Early access build" aria-label="Early access build"><span aria-hidden="true">&#9889;</span><span>Early Access</span></div>
       </div>
@@ -22913,13 +22928,13 @@
                   </span>
                   <div class="assistant-head-copy">
                     <div class="assistant-title" id="assistantTitle">Alyx Guide</div>
-                    <div class="assistant-mood" id="assistantMood">Site guide · Ready</div>
+                    <div class="assistant-mood" id="assistantMood">Answers about Omerta</div>
                   </div>
                 </div>
                 <button type="button" class="assistant-close" id="assistantClose" aria-label="Close guide">&times;</button>
               </div>
               <div class="assistant-transcript" id="assistantTranscript" role="log" aria-live="polite" aria-relevant="additions text"></div>
-              <div id="assistantTopics" class="assistant-suggestions" role="group" aria-label="Suggested questions"></div>
+              <div id="assistantTopics" class="assistant-suggestions" role="group" aria-label="Guide topics"></div>
               <div class="assistant-composer">
                 <input id="assistantSearch" class="assistant-input" type="text" maxlength="240" placeholder="Message Alyx…" aria-label="Message Alyx" autocomplete="off" spellcheck="false">
                 <button type="button" class="assistant-send" id="assistantAsk">Send</button>
@@ -24265,21 +24280,35 @@
       const els = assistantElements();
       if (els.avatar) els.avatar.src = expression.image;
       if (els.panelAvatar) els.panelAvatar.src = expression.image;
-      if (els.mood) els.mood.textContent = `Site guide · ${expression.label}`;
+      if (els.mood) els.mood.textContent = assistantGuideUi('subtitle');
     }
 
     function assistantSpeak(mood = assistantMood) {
       setAssistantMood(mood);
     }
 
+    function assistantGuideUi(key) {
+      return window.OmertaI18n?.guideUi(key) || {
+        subtitle: 'Answers about Omerta', topics: 'Topics', chooseTopic: 'Choose a topic',
+        welcomeTitle: 'How can I help?', welcomeText: 'Pick a topic or ask me how something works. I can point you to the right place.',
+        unknownTitle: 'Try another question', unknownText: 'I can help with coins, items, the market, chat, profiles, privacy, and connected games.',
+        you: 'You'
+      }[key] || key;
+    }
+
+    function assistantLocalizedTopic(topic) {
+      return window.OmertaI18n?.guideTopic(topic.id) || topic;
+    }
+
     function assistantTopicScore(topic, query) {
-      const normalized = String(query || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const normalized = String(query || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       if (!normalized) return 0;
-      const label = String(topic.label || '').toLowerCase();
-      const title = String(topic.title || '').toLowerCase();
+      const localized = assistantLocalizedTopic(topic);
+      const label = `${topic.label || ''} ${localized.label || ''}`.toLocaleLowerCase();
+      const title = `${topic.title || ''} ${localized.title || ''}`.toLocaleLowerCase();
       const id = String(topic.id || '').toLowerCase();
       const keywords = String(topic.keywords || '').toLowerCase();
-      const text = String(topic.text || '').toLowerCase();
+      const text = `${topic.text || ''} ${localized.text || ''}`.toLocaleLowerCase();
       const tokens = normalized.split(/\s+/).filter(token => token.length > 1 && !ASSISTANT_STOP_WORDS.has(token));
       let score = 0;
       if (normalized === id || normalized === label) score += 24;
@@ -24305,25 +24334,32 @@
     function renderAssistantTopics() {
       const els = assistantElements();
       if (!els.topics) return;
-      els.topics.innerHTML = ASSISTANT_TOPICS.map(topic => `
-        <button type="button" class="assistant-topic" data-assistant-topic="${escapeHtml(topic.id)}">${escapeHtml(topic.label)}</button>
-      `).join('');
+      els.topics.setAttribute('aria-label', assistantGuideUi('topics'));
+      els.topics.innerHTML = `<label class="assistant-topic-label" for="assistantTopicSelect">${escapeHtml(assistantGuideUi('topics'))}</label>
+        <select class="assistant-topic-select" id="assistantTopicSelect" aria-label="${escapeHtml(assistantGuideUi('chooseTopic'))}">
+          <option value="" selected disabled>${escapeHtml(assistantGuideUi('chooseTopic'))}</option>
+          ${ASSISTANT_TOPICS.map(topic => `<option value="${escapeHtml(topic.id)}">${escapeHtml(assistantLocalizedTopic(topic).label)}</option>`).join('')}
+        </select>`;
     }
 
     function assistantActionHtml(actions = []) {
       if (!actions.length) return '';
       return `<div class="assistant-actions">${actions.map(action => `
-        <button type="button" class="assistant-action" data-assistant-action="${escapeHtml(action.type)}" data-assistant-tab="${escapeHtml(action.tab || '')}" data-assistant-game="${escapeHtml(action.game || '')}">${escapeHtml(action.label)}</button>
+        <button type="button" class="assistant-action" data-assistant-action="${escapeHtml(action.type)}" data-assistant-tab="${escapeHtml(action.tab || '')}" data-assistant-game="${escapeHtml(action.game || '')}">${escapeHtml(assistantGuideUi(action.label))}</button>
       `).join('')}</div>`;
     }
 
     function assistantMessageHtml(message) {
       const role = message.role === 'user' ? 'user' : 'alyx';
-      const speaker = role === 'user' ? 'You' : 'Alyx';
-      const title = role === 'alyx' && message.title
-        ? `<strong class="assistant-message-title">${escapeHtml(message.title)}</strong>`
+      const speaker = role === 'user' ? assistantGuideUi('you') : 'Alyx';
+      const topic = message.topicId ? ASSISTANT_TOPICS.find(item => item.id === message.topicId) : null;
+      const localized = topic ? assistantLocalizedTopic(topic) : null;
+      const titleText = localized?.title || (message.kind ? assistantGuideUi(`${message.kind}Title`) : message.title);
+      const bodyText = role === 'user' && topic ? localized.label : localized?.text || (message.kind ? assistantGuideUi(`${message.kind}Text`) : message.text);
+      const title = role === 'alyx' && titleText
+        ? `<strong class="assistant-message-title">${escapeHtml(titleText)}</strong>`
         : '';
-      return `<div class="assistant-message ${role}" data-assistant-message="${Number(message.id) || 0}"><div class="assistant-message-bubble"><span class="assistant-message-speaker">${speaker}</span>${title}<p>${escapeHtml(message.text || '')}</p>${role === 'alyx' ? assistantActionHtml(message.actions) : ''}</div></div>`;
+      return `<div class="assistant-message ${role}" data-assistant-message="${Number(message.id) || 0}"><div class="assistant-message-bubble"><span class="assistant-message-speaker">${escapeHtml(speaker)}</span>${title}<p>${escapeHtml(bodyText || '')}</p>${role === 'alyx' ? assistantActionHtml(message.actions) : ''}</div></div>`;
     }
 
     function ensureAssistantConversation() {
@@ -24332,8 +24368,7 @@
         id: ++assistantMessageSequence,
         role: 'alyx',
         mood: 'happy',
-        title: 'Welcome',
-        text: 'Hi — I’m Alyx. Ask how something works, or choose a suggested topic below. I can explain the site and take you to the right section.'
+        kind: 'welcome'
       });
     }
 
@@ -24352,20 +24387,18 @@
       if (!prompt) return;
       const topic = explicitTopic || findAssistantTopic(prompt);
       if (topic) assistantTopicId = topic.id;
-      assistantConversation.push({ id: ++assistantMessageSequence, role: 'user', text: prompt });
+      assistantConversation.push({ id: ++assistantMessageSequence, role: 'user', text: prompt, topicId: explicitTopic?.id || null });
       assistantConversation.push(topic ? {
         id: ++assistantMessageSequence,
         role: 'alyx',
         mood: topic.mood || 'still',
-        title: topic.title,
-        text: topic.text,
+        topicId: topic.id,
         actions: topic.actions || []
       } : {
         id: ++assistantMessageSequence,
         role: 'alyx',
         mood: 'sad',
-        title: 'I Need a Little More Detail',
-        text: 'I do not have a precise guide entry for that yet. Try asking about coins, inventory, profiles, the market, chat, art, music, privacy, or WEBFISHING.'
+        kind: 'unknown'
       });
       if (assistantConversation.length > ASSISTANT_CONVERSATION_LIMIT) {
         assistantConversation = assistantConversation.slice(-ASSISTANT_CONVERSATION_LIMIT);
@@ -24396,7 +24429,6 @@
         renderAssistantTopics();
         renderAssistantConversation();
         updateAssistantDockState();
-        requestAnimationFrame(() => els.input?.focus({ preventScroll: true }));
       }
     }
 
@@ -24417,19 +24449,6 @@
         if (gameId && typeof window.showGameDetail === 'function') window.showGameDetail(gameId);
       }
       toggleAssistant(false);
-    }
-
-    async function loadAssistantGuide() {
-      try {
-        const response = await fetch(`${API_BASE}/api/guide`);
-        if (!response.ok) return;
-        const data = await response.json();
-        for (const entry of data.topics || []) {
-          const topic = ASSISTANT_TOPICS.find(topic => topic.id === entry.id);
-          if (topic && typeof entry.text === 'string') Object.assign(topic, { title: entry.title, text: entry.text });
-        }
-        renderAssistantTopics();
-      } catch (_) { /* Reviewed inline copy remains available offline. */ }
     }
 
     function askAssistantGuide() {
@@ -24473,11 +24492,15 @@
         }
       });
       safeOn(document.getElementById('assistantAsk'), 'click', askAssistantGuide);
-      loadAssistantGuide();
-      safeOn(els.topics, 'click', event => {
-        const btn = event.target.closest('[data-assistant-topic]');
-        if (!btn) return;
-        selectAssistantTopic(btn.getAttribute('data-assistant-topic'));
+      safeOn(els.topics, 'change', event => {
+        const select = event.target.closest('#assistantTopicSelect');
+        if (!select?.value) return;
+        selectAssistantTopic(select.value);
+        select.value = '';
+      });
+      safeOn(window, 'omerta-language-change', () => {
+        renderAssistantTopics();
+        renderAssistantConversation({ scroll: false });
       });
       safeOn(els.transcript, 'click', event => {
         const btn = event.target.closest('[data-assistant-action]');
@@ -37649,10 +37672,9 @@
       const percent = Math.round(Math.max(0, Math.min(1, currentVolume)) * 100);
       if (masterGain) masterGain.gain.value = audioEnabled ? percent / 100 : 0;
       for (const id of ['quickVolume','volumeSliderSetting']) { const el = document.getElementById(id); if (el) el.value = String(percent); }
-      for (const id of ['quickVolumeValue','volumeValueSetting']) { const el = document.getElementById(id); if (el) el.textContent = `${percent}%`; }
+      const volumeValue = document.getElementById('volumeValueSetting'); if (volumeValue) volumeValue.textContent = `${percent}%`;
       const toggle = document.getElementById('audioToggle');
       if (toggle) { toggle.textContent = audioEnabled && percent > 0 ? '🔊' : '🔇'; toggle.classList.toggle('muted', !audioEnabled || percent === 0); }
-      const mute = document.getElementById('quickMute'); if (mute) { mute.textContent = audioEnabled ? 'Mute' : 'Unmute'; mute.setAttribute('aria-pressed',String(!audioEnabled)); }
       const check = document.getElementById('soundToggleSetting'); if (check) check.checked = audioEnabled;
       if (typeof syncLibraryMediaVolume === 'function') syncLibraryMediaVolume();
     }
@@ -37662,12 +37684,19 @@
       const open = typeof force === 'boolean' ? force : menu.hidden;
       menu.hidden = !open; button.setAttribute('aria-expanded',String(open)); syncAudioControls();
       if (open) {
-        const box = button.getBoundingClientRect(); menu.style.top = `${Math.max(8,Math.min(box.bottom+8,window.innerHeight-140))}px`; menu.style.left = `${Math.max(8,Math.min(box.right-240,window.innerWidth-248))}px`;
+        const box = button.getBoundingClientRect();
+        const navBottom = document.getElementById('tabBar')?.getBoundingClientRect().bottom || box.bottom;
+        const menuHeight = menu.getBoundingClientRect().height || 176;
+        const menuWidth = menu.getBoundingClientRect().width || 44;
+        menu.style.top = `${Math.max(8,Math.min(Math.max(navBottom,box.bottom)+6,window.innerHeight-menuHeight-8))}px`;
+        menu.style.left = `${Math.max(8,Math.min(box.left+box.width/2-menuWidth/2,window.innerWidth-menuWidth-8))}px`;
         document.getElementById('quickVolume')?.focus();
       } else if (menu.contains(document.activeElement)) button.focus();
     };
     document.getElementById('quickVolume')?.addEventListener('input', event => {
       currentVolume = Math.max(0,Math.min(100,Number(event.target.value)||0))/100;
+      if (currentVolume > 0 && !audioEnabled) audioEnabled = true;
+      userSettings.soundEnabled = audioEnabled;
       userSettings.soundVolume = Math.round(currentVolume*100); syncAudioControls();
     });
     document.getElementById('quickVolume')?.addEventListener('change', () => persistUserSettings());
