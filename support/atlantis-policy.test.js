@@ -142,6 +142,30 @@ test("Atlantis response policy strips restricted fields and historical adult cha
   }, "/api/chat/history");
   assert.deepEqual(payload, { username: "sailor", settings: { theme: "dark" }, messages: [{ channel: "general", body: "hello" }] });
 });
+test("Atlantis refuses adult settings even when nested in the normal settings API", () => {
+  for (const settings of [
+    { adultMode: true },
+    { adultBirthdate: "1990-01-01", adultMode: true },
+    { chasterMode: true },
+  ]) {
+    let passed = false, status = 0;
+    const res = { status(code) { status = code; return this; }, json() { return this; } };
+    policy.bodyPolicy({ path: "/api/settings", body: { settings } }, res, () => { passed = true; });
+    assert.equal(passed, false);
+    assert.equal(status, 403);
+  }
+  let passed = false;
+  policy.bodyPolicy({ path: "/api/settings", body: { settings: { theme: "light" } } }, {}, () => { passed = true; });
+  assert.equal(passed, true);
+  const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const start = source.indexOf("    function settingsForPersistence() {");
+  const end = source.indexOf("    function canViewAdultContent() {", start);
+  const settingsForPersistence = vm.runInNewContext(source.slice(start, end) + ";settingsForPersistence", {
+    IS_ATLANTIS: true,
+    userSettings: { theme: "light", adultBirthdate: "1990-01-01", adultVerified: true, adultMode: true, chasterMode: true, adultBlocked: false },
+  });
+  assert.deepEqual(Object.keys(settingsForPersistence()).sort(), ["theme"]);
+});
 test("dedicated environment cannot silently share Omerta database or OAuth credentials", () => {
   const env = {
     PRODUCT_PROFILE: "atlantis",
@@ -234,6 +258,14 @@ test("shared interface preserves core shell and game code with its own theme and
   assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
   assert.doesNotMatch(html, /id="(?:adultToggle|adultModeSettingBtn|assistantToggle|omertaAssistant)"/);
   assert.doesNotMatch(html, /id="ageModal"|<span class="setting-label">18\+ Mode<\/span>/);
+  for (const marker of [
+    'id="chasterArcadeContext"',
+    'id="chasterArcadeContextText"',
+    'id="chasterArcadeSettingsBtn"',
+    'id="chasterModeSetting"',
+    '<span class="setting-label">18+ Mode</span>',
+    '<strong>Chaster mode</strong>',
+  ]) assert.equal(html.includes(marker), false, marker);
   assert.doesNotMatch(html, /<span class="setting-label">Chaster mode<\/span>/);
   assert.doesNotMatch(html, /id="tabInfo"|class="info-disclaimer-content legal-hub"|What is Omerta Chat\?/);
   assert.match(html, /id="infoView" style="display: none;"><\/div>/);
