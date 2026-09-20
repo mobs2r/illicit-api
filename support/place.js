@@ -31,7 +31,7 @@ function validate(input = {}, size = SIZE) {
     y >= size
   )
     throw fail(400, "Choose a pixel inside the board.");
-  if (!/^#[0-9A-F]{6}$/.test(color))
+  if (!/^#[0-9A-F]{6}$/.test(color) && !(size !== SIZE && color === "TRANSPARENT"))
     throw fail(400, "Choose a valid palette color.");
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -41,8 +41,11 @@ function validate(input = {}, size = SIZE) {
     throw fail(400, "A placement receipt is required.");
   return { x, y, color, receipt, itemId: String(input.item_id || "") };
 }
-async function placePixel(client, account, input, catalog, world = false) {
+async function placePixel(client, account, input, catalog, world = false, canvas = "main") {
+  if (world && !["main", "adult"].includes(canvas))
+    throw fail(400, "Choose a valid canvas.");
   const value = validate(input, world ? 3072000 : SIZE);
+  if (value.color === "TRANSPARENT") value.color = "transparent";
   const pixels = world ? "place_world_pixels" : "place_pixels",
     receipts = world ? "place_world_receipts" : "place_receipts";
   await client.query("BEGIN");
@@ -57,7 +60,7 @@ async function placePixel(client, account, input, catalog, world = false) {
     if (!player) throw fail(401, "Sign in again.");
     const prior = (
       await client.query(
-        `SELECT x,y,color FROM ${receipts} WHERE steam_id=$1 AND receipt=$2`,
+        `SELECT x,y,color${world ? ",canvas" : ""} FROM ${receipts} WHERE steam_id=$1 AND receipt=$2`,
         [account, value.receipt],
       )
     ).rows[0];
@@ -65,7 +68,8 @@ async function placePixel(client, account, input, catalog, world = false) {
       if (
         prior.x !== value.x ||
         prior.y !== value.y ||
-        prior.color !== value.color
+        prior.color !== value.color ||
+        (world && prior.canvas !== canvas)
       )
         throw fail(409, "This receipt belongs to a different placement.");
       await client.query("COMMIT");
@@ -92,19 +96,20 @@ async function placePixel(client, account, input, catalog, world = false) {
     if (world)
       await client.query(
         "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-        ["place-world:" + value.x + ":" + value.y],
+        ["place-world:" + canvas + ":" + value.x + ":" + value.y],
       );
     else
       await client.query("SELECT pg_advisory_xact_lock(707001,$1)", [
         value.y * SIZE + value.x,
       ]);
     const pixel = (
-      await client.query(`SELECT color FROM ${pixels} WHERE x=$1 AND y=$2`, [
+      await client.query(`SELECT color FROM ${pixels} WHERE ${world ? "canvas=$3 AND " : ""}x=$1 AND y=$2`, [
         value.x,
         value.y,
+        ...(world ? [canvas] : []),
       ])
     ).rows[0];
-    if ((pixel?.color || (world ? null : "#FFFFFF")) === value.color)
+    if ((pixel?.color || (world ? "transparent" : "#FFFFFF")) === value.color)
       throw fail(409, "That pixel already has this color. No coins spent.");
     const balance = (
       await client.query(
@@ -112,16 +117,25 @@ async function placePixel(client, account, input, catalog, world = false) {
         [account],
       )
     ).rows[0].balance;
-    await client.query(
-      `INSERT INTO ${pixels}(x,y,color,updated_at) VALUES($1,$2,$3,now()) ON CONFLICT(x,y) DO UPDATE SET color=EXCLUDED.color,updated_at=now()`,
-      [value.x, value.y, value.color],
-    );
+    if (world && value.color === "transparent")
+      await client.query("DELETE FROM place_world_pixels WHERE canvas=$1 AND x=$2 AND y=$3", [canvas, value.x, value.y]);
+    else if (world)
+      await client.query(
+        "INSERT INTO place_world_pixels(canvas,x,y,color,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(canvas,x,y) DO UPDATE SET color=EXCLUDED.color,updated_at=now()",
+        [canvas, value.x, value.y, value.color],
+      );
+    else
+      await client.query(
+        "INSERT INTO place_pixels(x,y,color,updated_at) VALUES($1,$2,$3,now()) ON CONFLICT(x,y) DO UPDATE SET color=EXCLUDED.color,updated_at=now()",
+        [value.x, value.y, value.color],
+      );
     if (world)
       await client.query(
-        "INSERT INTO place_world_receipts(steam_id,receipt,x,y,color,previous_color) VALUES($1,$2,$3,$4,$5,$6)",
+        "INSERT INTO place_world_receipts(steam_id,receipt,canvas,x,y,color,previous_color) VALUES($1,$2,$3,$4,$5,$6,$7)",
         [
           account,
           value.receipt,
+          canvas,
           value.x,
           value.y,
           value.color,
@@ -135,7 +149,7 @@ async function placePixel(client, account, input, catalog, world = false) {
       );
     await client.query(
       "INSERT INTO transactions(steam_id,amount,reason,reference_id,balance_after) VALUES($1,-1,'place_pixel',$2,$3)",
-      [account, (world ? "place-world:" : "place:") + value.receipt, balance],
+      [account, (world ? `place-world:${canvas}:` : "place:") + value.receipt, balance],
     );
     await client.query("COMMIT");
     return { replayed: false, new_balance: Number(balance), price: 1 };

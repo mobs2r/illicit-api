@@ -185,7 +185,7 @@ test("World Place accepts any RGB color, preserves receipts and uses a separate 
     calls.some(
       ([s, p]) =>
         s.includes("hashtextextended") &&
-        p[0] === "place-world:3071999:3071999",
+        p[0] === "place-world:main:3071999:3071999",
     ),
   );
 });

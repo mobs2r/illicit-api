@@ -62,16 +62,16 @@ function ledger() {
         return { rows: receipts.has(a[1]) ? [receipts.get(a[1])] : [] };
       if (sql.startsWith("SELECT color"))
         return {
-          rows: pixels.has(a[0] + ":" + a[1])
-            ? [{ color: pixels.get(a[0] + ":" + a[1]) }]
+          rows: pixels.has(a[2] + ":" + a[0] + ":" + a[1])
+            ? [{ color: pixels.get(a[2] + ":" + a[0] + ":" + a[1]) }]
             : [],
         };
       if (sql.startsWith("UPDATE players"))
         return { rows: [{ balance: --balance }] };
       if (sql.startsWith("INSERT INTO place_world_pixels"))
-        pixels.set(a[0] + ":" + a[1], a[2]);
+        pixels.set(a[0] + ":" + a[1] + ":" + a[2], a[3]);
       if (sql.startsWith("INSERT INTO place_world_receipts"))
-        receipts.set(a[1], { x: a[2], y: a[3], color: a[4] });
+        receipts.set(a[1], { canvas: a[2], x: a[3], y: a[4], color: a[5] });
       return { rows: [] };
     },
   };
