@@ -45054,8 +45054,11 @@
       const keyholders = profiles
         .filter(item => item.keyholder?.username)
         .map(item => item.keyholder.username);
+      const missingChasterScopes = Array.isArray(chaster.reauthorizeReasons) ? chaster.reauthorizeReasons : [];
       const scopeWarning = chaster.reauthorizeRequired
-        ? '<div class="chasterstrike-warning">Reconnect Chaster once to add the keyholder scope for controlled wearers.</div>'
+        ? `<div class="chasterstrike-warning">Reconnect Chaster once to add ${escapeHtml(missingChasterScopes.includes('offline_access')
+          ? 'durable background access for post-match actions'
+          : 'the keyholder scope for controlled wearers')}.</div>`
         : '';
       const steamAction = steam.identity
         ? ''
