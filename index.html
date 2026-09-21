@@ -44737,7 +44737,7 @@
     function lockedLaunchGameCopy(gameId) {
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
-      if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, previews the exact consequence, and changes Chaster only after explicit approval.';
+      if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, and applies the exact consequence automatically for extension locks unless manual verification is enabled.';
       return 'Read-only Chaster tracking with an audited game bridge.';
     }
 
@@ -45423,8 +45423,19 @@
         const queued = document.getElementById('chasterStrikeQueuedCode');
         if (queued) queued.textContent = '';
         renderChasterStrikeResult();
-        if (status) status.textContent = data.reused ? 'This demo was already analyzed; the saved result is shown.' : 'Analysis saved. Review every action before applying it.';
-        showToast(data.reused ? 'Loaded the existing demo analysis.' : 'CS2 demo analyzed.', 'success');
+        const automatic = data.automaticApplication;
+        if (status) {
+          status.textContent = automatic?.status === 'applied'
+            ? 'Analysis saved and the consequence was applied automatically.'
+            : automatic?.manualApproval
+              ? 'Analysis saved for manual verification.'
+              : automatic?.error
+                ? `Analysis saved. Automatic application needs attention: ${automatic.error}`
+                : data.reused
+                  ? 'This demo was already analyzed; the saved result is shown.'
+                  : 'Analysis saved. Review the result below.';
+        }
+        showToast(automatic?.status === 'applied' ? 'CS2 consequence applied automatically.' : data.reused ? 'Loaded the existing demo analysis.' : 'CS2 demo analyzed.', automatic?.error ? 'warning' : 'success');
         loadChasterStrikeHistory();
         loadChasterStrikeDashboard();
       } catch (err) {

@@ -2,7 +2,7 @@
 
 ## Strike Tape and Money Fence
 
-Chaster-Strike remains inside the existing adult-gated app. Analyze, sync, and dashboard are read/analysis paths, never Chaster mutation paths. The pending inbox only previews saved judgements; Apply Consequence remains explicit and one-shot. Contracts, mode warnings, and daily relief reservations are documented in `support/chasterstrike/README.md`. Run the additive contract/bond schema block in `support/start-up.sql` before deploying these routes.
+Chaster-Strike remains inside the existing adult-gated app. Sync and dashboard are read paths. Analyze creates a saved judgement; an active extension session applies it automatically by default, while the manual-verification option keeps it pending for explicit Apply. Every remote mutation remains separately claimed and one-shot. Contracts, mode warnings, and daily relief reservations are documented in `support/chasterstrike/README.md`. Run the additive contract/bond schema block in `support/start-up.sql` before deploying these routes.
 
 IllicitCoins are a closed grind economy. Bond coupons are treasury-funded, not newly minted yield; early-break haircuts fund that same reserve. Bonds never change lock time. Stripe, PayPal, and Coinbase connections remain link-only identity features, not checkout. No money or crypto buys coins, luck, lock time/relief, WEBFISHING cap increases, or boosters. Didit remains the free age-assurance door.
 
@@ -98,7 +98,7 @@ The Chaster partner extension uses these production endpoints:
 - Configuration page: `https://illicit.up.railway.app/chaster-strike/extension/config`
 - Webhook: `https://illicit.up.railway.app/webhooks/chasterstrike`
 
-The iframe tokens are exchanged by the backend and are removed from the browser URL immediately after parsing. The main page receives only Chaster's wearer-safe lock projection, while session configuration is stored through Chaster's configuration API. Full lock records, the developer token, webhook credentials, and iframe tokens are never persisted in browser storage.
+The iframe tokens are exchanged by the backend and are removed from the browser URL immediately after parsing. The main page receives only Chaster's wearer-safe lock projection, while session configuration is stored through Chaster's configuration API. Automatic application is enabled by default; a wearer or keyholder can enable manual verification in the configuration page. Full lock records, the developer token, webhook credentials, and iframe tokens are never persisted in browser storage.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -115,7 +115,7 @@ The iframe tokens are exchanged by the backend and are removed from the browser 
 
 ### Consequence safety
 
-Synchronization and analysis never mutate a lock. A remote mutation requires the separate, explicit Apply Consequence action. Adding time is generally available to a wearer; relief and freeze changes require the connected account to control that wearer as keyholder. Failed, partial, or uncertain remote actions are terminal and are not automatically retried, which prevents duplicate lock changes.
+Synchronization never mutates a lock. Analysis creates a saved judgement and, for an active extension session using the default automatic policy, immediately passes that judgement through the same one-shot Apply safeguards. Manual-verification and non-extension flows require the explicit Apply Consequence action. Adding time is generally available to a wearer; relief and freeze changes require the corresponding extension action to be enabled or the connected account to hold the necessary grant. Failed, partial, or uncertain remote actions are terminal and are not automatically retried, which prevents duplicate lock changes.
 
 Use a private test lock and harmless values for end-to-end validation. A healthy deployment and passing static checks do not prove that the authenticated analyze/apply flow has been exercised safely.
 

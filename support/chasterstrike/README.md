@@ -25,11 +25,13 @@ application and set `CHASTER_EXTENSION_CLIENT_ID` if that application's client
 ID differs from `CHASTER_CLIENT_ID`.
 
 The configuration page supports Chaster's parent-window save handshake and
-stores the selected consequence preset, official-match policy, and clutch
-freeze policy in the Chaster session configuration. Active extension sessions
-take precedence over the account's local preset. Applying a judgement uses the
-partner session action endpoint when an active session is known, with the
-existing Public API OAuth flow retained as a fallback.
+stores the selected consequence preset, official-match policy, clutch-freeze
+policy, and manual-verification preference in the Chaster session
+configuration. Active extension sessions take precedence over the account's
+local preset. Parsed extension-session judgements apply automatically by
+default. Enabling manual verification keeps them pending for review. Applying
+a judgement uses the partner session action endpoint when an active session is
+known, with the existing Public API OAuth flow retained as a fallback.
 
 The webhook requires dedicated Basic Auth through
 `CHASTER_STRIKE_WEBHOOK_USERNAME` and `CHASTER_STRIKE_WEBHOOK_PASSWORD`.
@@ -51,7 +53,7 @@ The authenticated API routes live in `server.js`:
 - `GET /api/chasterstrike/history`
 - `POST /api/chasterstrike/:analysisId/apply`
 
-Analysis is deliberately separate from applying a consequence. The database row must still be `pending` before the server atomically claims it. An applied, partial, failed, or uncertain action is not retried automatically.
+Every consequence remains a separately claimed one-shot operation. Extension sessions apply a new parsed judgement automatically unless their configuration requires manual verification; non-extension and manual-verification flows retain the Apply button. The database row must still be `pending` before the server atomically claims it. An applied, partial, failed, or uncertain action is not retried automatically.
 
 `chasterstrike_steam_connections` and `chasterstrike_share_codes` keep the Steam game-auth code and sharing codes encrypted with the same AES-GCM envelope used for OAuth tokens. `chasterstrike_lock_profiles` stores only lock ID/title/status plus Chaster user ID, username, and HTTPS avatar for wearer/keyholder snapshots. The account's own Steam and Chaster profiles remain in `auth_identities`.
 
@@ -65,8 +67,8 @@ Apply the additive Strike block in `support/start-up.sql` before deploying this 
 
 Kills, fractional assists, and modest headshot credits offset deaths. Round lines add first-death taxes, multi-kill credits, and clutch-win credits. Freeze requires preset/contract opt-in plus either the severe-loss cliff or a lost 1v3+ decisive round. A recorded match-end event identifies a decisive round; missing roster snapshots never infer a clutch. The native parser remains in its worker. Tick output must use row arrays (`orderBySteamid: false`), not grouped objects.
 
-Unknown, casual, deathmatch, and unrecognized numeric modes are low-confidence. By default they cannot earn relief. Header mode labels are not proof of demo authenticity. Low-confidence Apply requires explicit acknowledgement; do not use uploaded demos as trusted competitive attestation.
+Unknown, casual, deathmatch, and unrecognized numeric modes are low-confidence. By default they cannot earn relief. Header mode labels are not proof of demo authenticity. Manual low-confidence Apply requires explicit acknowledgement; the extension's automatic policy supplies that acknowledgement but still honors the official-only relief restriction. Do not use uploaded demos as trusted competitive attestation.
 
-The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Sync only discovers tokens; Analyze remains explicit. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
+The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Sync only discovers tokens; Analyze remains explicit. A completed analysis auto-applies for an active extension session unless manual verification is enabled. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
 
 Saved JSON contracts default to balanced. Keyholder snapshots prevent loosening any reward/tax/limit; selecting a preset cannot bypass that check. A pending judgement that predates a tighter protected contract cannot apply. Daily relief is reserved atomically per account at Apply (midnight UTC reset), before contacting Chaster. Failed, partial, or uncertain attempts keep their reservation. Concurrent requests cannot spend the same daily allowance. Processing results are also non-retryable; remote calls never run inside a database transaction.

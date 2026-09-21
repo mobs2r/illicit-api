@@ -5,6 +5,7 @@ const loading = document.getElementById('loading');
 const preset = document.getElementById('preset');
 const officialOnly = document.getElementById('officialOnly');
 const clutchFreeze = document.getElementById('clutchFreeze');
+const manualApproval = document.getElementById('manualApproval');
 const saveState = document.getElementById('saveState');
 let configurationToken = '';
 
@@ -35,7 +36,12 @@ function tellParent(event, payload = {}) {
 }
 
 function currentConfiguration() {
-  return { preset: preset.value, officialOnly: officialOnly.checked, clutchFreeze: clutchFreeze.checked };
+  return {
+    preset: preset.value,
+    officialOnly: officialOnly.checked,
+    clutchFreeze: clutchFreeze.checked,
+    manualApproval: manualApproval.checked
+  };
 }
 
 async function save() {
@@ -83,6 +89,7 @@ async function start() {
     preset.value = data.config?.preset || 'balanced';
     officialOnly.checked = data.config?.officialOnly !== false;
     clutchFreeze.checked = data.config?.clutchFreeze === true;
+    manualApproval.checked = data.config?.manualApproval === true;
     loading.hidden = true;
     form.hidden = false;
     tellParent('capabilities', { features: { save: true } });
