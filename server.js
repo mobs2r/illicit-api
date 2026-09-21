@@ -26986,7 +26986,7 @@ app.get('/arcade-lab/:game', (req,res) => {
 });
 app.get('/arcade-assets/:file', (req,res) => {
   if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
-  const allowed=['app.js','style.css','feed.js','chess.js','place.js','pieces.js'];
+  const allowed=['app.js','style.css','feed.js','chess.js','place.js','place-i18n.js','pieces.js'];
   if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.resolve(path.dirname(require.resolve('chess.js')),'../esm/chess.js'));
   if(!allowed.includes(req.params.file))return res.sendStatus(404);
   res.setHeader('Cache-Control','public, max-age=60');
