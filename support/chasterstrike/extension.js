@@ -6,7 +6,8 @@ const { isPunishmentPreset } = require('./rules');
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
   officialOnly: true,
-  clutchFreeze: true
+  clutchFreeze: true,
+  manualApproval: false
 });
 
 const WEBHOOK_EVENTS = new Set([
@@ -40,7 +41,8 @@ function normalizeExtensionConfiguration(value) {
     officialOnly: source.officialOnly !== false,
     clutchFreeze: source.clutchFreeze !== undefined
       ? source.clutchFreeze === true
-      : preset !== 'merciful'
+      : preset !== 'merciful',
+    manualApproval: source.manualApproval === true
   };
 }
 

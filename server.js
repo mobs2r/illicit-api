@@ -15693,6 +15693,9 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     const lockId = cleanChasterStrikeLockId(upload.fields.lockId) || null;
     if (!playerQuery) throw chasterStrikeHttpError(400, 'Enter the player Steam ID or exact in-game name.');
     if (!isPunishmentPreset(requestedPreset)) throw chasterStrikeHttpError(400, 'Choose a valid punishment preset.');
+    const extensionSession = lockId
+      ? await findActiveChasterStrikeExtensionSession(req.steamId, lockId)
+      : null;
 
     let fileName = null;
     if (sourceType === 'share_code') {
@@ -15703,7 +15706,8 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
         shareCodeRecordId = queued.code.id;
         if (queued.analysis) {
           const plan = savedChasterStrikePlan(queued.analysis);
-          return res.json({ analysis: queued.analysis, plan, reused: true });
+          const automaticApplication = await maybeAutoApplyChasterStrikeAnalysis(req.steamId, queued.analysis, plan, extensionSession);
+          return res.json({ analysis: automaticApplication?.analysis || queued.analysis, plan, reused: true, automaticApplication });
         }
         shareCode = queued.shareCode;
       } else {
@@ -15716,7 +15720,8 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
             const queued = await loadChasterStrikeShareCode(req.steamId, stored.id);
             if (queued.analysis) {
               const plan = savedChasterStrikePlan(queued.analysis);
-              return res.json({ analysis: queued.analysis, plan, reused: true });
+              const automaticApplication = await maybeAutoApplyChasterStrikeAnalysis(req.steamId, queued.analysis, plan, extensionSession);
+              return res.json({ analysis: automaticApplication?.analysis || queued.analysis, plan, reused: true, automaticApplication });
             }
           }
         }
@@ -15740,13 +15745,11 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
       const analysis = normalizeChasterStrikeLog(existing.rows[0]);
       const plan = savedChasterStrikePlan(analysis);
       if (shareCodeRecordId) await markChasterStrikeShareCodeAttempt(req.steamId, shareCodeRecordId, 'analyzed', analysis.id);
-      return res.json({ analysis, plan, reused: true });
+      const automaticApplication = await maybeAutoApplyChasterStrikeAnalysis(req.steamId, analysis, plan, extensionSession);
+      return res.json({ analysis: automaticApplication?.analysis || analysis, plan, reused: true, automaticApplication });
     }
 
     const savedContract = await loadChasterStrikeContract(req.steamId);
-    const extensionSession = lockId
-      ? await findActiveChasterStrikeExtensionSession(req.steamId, lockId)
-      : null;
     const extensionContract = extensionSession
       ? normalizeContract(extensionSession.config || {})
       : null;
@@ -15772,7 +15775,18 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     );
     const analysis = normalizeChasterStrikeLog(inserted.rows[0]);
     if (shareCodeRecordId) await markChasterStrikeShareCodeAttempt(req.steamId, shareCodeRecordId, 'analyzed', analysis.id);
-    res.status(201).json({ analysis, plan, reused: false });
+    const automaticApplication = await maybeAutoApplyChasterStrikeAnalysis(
+      req.steamId,
+      analysis,
+      plan,
+      extensionSession
+    );
+    res.status(201).json({
+      analysis: automaticApplication?.analysis || analysis,
+      plan,
+      reused: false,
+      automaticApplication
+    });
   } catch (error) {
     const status = Number(error.statusCode) || (error.code === '23505' ? 409 : 500);
     if (shareCodeRecordId) {
@@ -15805,134 +15819,173 @@ app.get('/api/chasterstrike/history', requireUser, requireAdultAccess, async (re
   }
 });
 
+async function applyChasterStrikeResult(accountId, analysisId, options = {}) {
+  const cleanAnalysisId = String(analysisId || '').trim();
+  const requestedLockId = cleanChasterStrikeLockId(options.lockId);
+  if (!/^[0-9a-f-]{36}$/i.test(cleanAnalysisId)) throw chasterStrikeHttpError(400, 'Invalid analysis ID.');
+
+  const loaded = await pool.query(
+    'SELECT * FROM chasterstrike_demo_logs WHERE id = $1 AND account_id = $2 LIMIT 1',
+    [cleanAnalysisId, accountId]
+  );
+  const log = loaded.rows[0];
+  if (!log) throw chasterStrikeHttpError(404, 'Analysis not found.');
+  if (log.action_status !== 'pending') {
+    const error = chasterStrikeHttpError(409, 'This result is no longer pending. Failed or uncertain actions are never retried automatically, preventing duplicate lock changes.');
+    error.analysis = normalizeChasterStrikeLog(log);
+    throw error;
+  }
+  const actions = Array.isArray(log.planned_actions) ? log.planned_actions : [];
+  const savedPlan = savedChasterStrikePlan(normalizeChasterStrikeLog(log));
+  if (savedPlan.confidence !== 'high' && options.acknowledgeLowConfidence !== true) {
+    throw chasterStrikeHttpError(400, `${savedPlan.modeWarning} Acknowledge low confidence before applying.`);
+  }
+  if (!actions.length) {
+    const skipped = await pool.query(
+      `UPDATE chasterstrike_demo_logs SET action_status = 'skipped'
+       WHERE id = $1 AND account_id = $2 AND action_status = 'pending' RETURNING *`,
+      [cleanAnalysisId, accountId]
+    );
+    return { status: 'skipped', applied: [], analysis: normalizeChasterStrikeLog(skipped.rows[0] || log) };
+  }
+
+  const lockId = requestedLockId || cleanChasterStrikeLockId(log.chaster_lock_id);
+  if (!lockId) throw chasterStrikeHttpError(400, 'Choose a Chaster lock before applying the result.');
+  const extensionSession = Object.prototype.hasOwnProperty.call(options, 'extensionSession')
+    ? options.extensionSession
+    : (typeof findActiveChasterStrikeExtensionSession === 'function'
+        ? await findActiveChasterStrikeExtensionSession(accountId, lockId)
+        : null);
+  let lock = null;
+  if (extensionSession) {
+    // Chaster validates the actions enabled for this partner extension. The
+    // active session is already bound to this account through its linked
+    // Chaster identity, so no user access token is needed for the action.
+    lock = { id: lockId, active: true, canAddTime: true, canRemoveTime: true, canFreeze: true, canUnfreeze: true };
+  } else {
+    let locks;
+    try {
+      locks = await fetchChasterLocks(accountId);
+    } catch (error) {
+      const relink = /expired|refresh failed|not linked/i.test(error.message);
+      const wrapped = chasterStrikeHttpError(relink ? 401 : 502, error.message || 'Could not load Chaster locks.');
+      wrapped.relink = relink;
+      throw wrapped;
+    }
+    lock = locks.find(item => item.id === lockId && item.active);
+  }
+  if (!lock) throw chasterStrikeHttpError(404, 'The selected Chaster lock is no longer active or accessible.');
+  for (const action of actions) {
+    if (action.name === 'add_time' && !lock.canAddTime) throw chasterStrikeHttpError(403, 'This Chaster account cannot add time to the selected lock.');
+    if (action.name === 'remove_time' && !lock.canRemoveTime) throw chasterStrikeHttpError(403, 'This Chaster account does not have permission to remove time from the selected lock.');
+    if (action.name === 'freeze' && !lock.canFreeze) throw chasterStrikeHttpError(403, 'This Chaster account does not have permission to freeze the selected lock.');
+    if (action.name === 'unfreeze' && !lock.canUnfreeze) throw chasterStrikeHttpError(403, 'This Chaster account does not have permission to unfreeze the selected lock.');
+  }
+
+  // Claim before contacting Chaster. Any uncertain network result becomes a
+  // terminal history state instead of risking a duplicate remote mutation.
+  const claimClient = await pool.connect();
+  let claimed;
+  try {
+    await claimClient.query('BEGIN');
+    await claimClient.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`strike:${accountId}`]);
+    const currentContract = extensionSession
+      ? normalizeContract(extensionSession.config || {})
+      : await loadChasterStrikeContract(accountId, claimClient);
+    const snapshots = await claimClient.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [accountId]);
+    if ((extensionSession || snapshots.rowCount) && (!savedPlan.contract || !contractIsTighter(savedPlan.contract, currentContract))) {
+      throw chasterStrikeHttpError(409, 'This judgement predates a tighter protected contract and cannot be applied.');
+    }
+    const relief = actions.reduce((sum, action) => sum + (action.name === 'remove_time' ? Number(action.seconds) : 0), 0);
+    if (relief > 0) {
+      const reserved = await claimClient.query(`SELECT COALESCE(SUM((action->>'seconds')::numeric), 0) AS seconds
+        FROM chasterstrike_demo_logs CROSS JOIN LATERAL jsonb_array_elements(planned_actions) AS action
+        WHERE account_id = $1 AND relief_reserved_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+        AND action->>'name' = 'remove_time'`, [accountId]);
+      if (relief + Number(reserved.rows[0].seconds) > currentContract.dailyReliefCapSeconds) throw chasterStrikeHttpError(409, 'Daily relief cap reached. No action was attempted; this judgement remains pending.');
+      if (savedPlan.confidence !== 'high' && currentContract.officialOnly) throw chasterStrikeHttpError(403, 'The current contract refuses relief for unverified modes.');
+    }
+    claimed = await claimClient.query(
+      `UPDATE chasterstrike_demo_logs
+       SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
+       WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
+       RETURNING *`,
+      [lockId, cleanAnalysisId, accountId]
+    );
+    await claimClient.query('COMMIT');
+  } catch (error) {
+    await claimClient.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { claimClient.release(); }
+  if (!claimed.rows[0]) throw chasterStrikeHttpError(409, 'Another request already claimed this result.');
+
+  const applied = [];
+  let failure = null;
+  for (const action of actions) {
+    try {
+      await applyChasterStrikeAction(accountId, lockId, action, extensionSession?.session_id || null);
+      applied.push(action);
+    } catch (error) {
+      failure = error.message || 'Chaster rejected an action.';
+      break;
+    }
+  }
+  const status = failure ? (applied.length ? 'partial' : 'failed') : 'applied';
+  const updated = await pool.query(
+    `UPDATE chasterstrike_demo_logs
+     SET action_status = $1, applied_actions = $2, action_error = $3,
+         applied_at = CASE WHEN $4::boolean THEN NOW() ELSE applied_at END
+     WHERE id = $5 AND account_id = $6
+     RETURNING *`,
+    [status, JSON.stringify(applied), failure, applied.length > 0, cleanAnalysisId, accountId]
+  );
+  return {
+    status,
+    applied,
+    analysis: normalizeChasterStrikeLog(updated.rows[0]),
+    ...(failure ? { error: failure } : {})
+  };
+}
+
+async function maybeAutoApplyChasterStrikeAnalysis(accountId, analysis, plan, extensionSession) {
+  if (!extensionSession || analysis?.actionStatus !== 'pending' || !Array.isArray(plan?.actions) || !plan.actions.length) return null;
+  const extensionConfig = normalizeExtensionConfiguration(extensionSession.config || {});
+  if (extensionConfig.manualApproval) return { status: 'pending', manualApproval: true, analysis };
+  try {
+    const result = await applyChasterStrikeResult(accountId, analysis.id, {
+      lockId: analysis.chasterLockId || extensionSession.lock_id,
+      acknowledgeLowConfidence: true,
+      extensionSession
+    });
+    return { ...result, automatic: true };
+  } catch (error) {
+    return {
+      status: 'pending',
+      automatic: true,
+      analysis,
+      error: error.message || 'Automatic application could not be completed.'
+    };
+  }
+}
+
 app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`chasterstrike-apply:${req.steamId}`, 60000, 8)) {
     return res.status(429).json({ error: 'Chaster actions are being applied too quickly.' });
   }
-  const analysisId = String(req.params.analysisId || '').trim();
-  const requestedLockId = cleanChasterStrikeLockId(req.body.lockId);
-  if (!/^[0-9a-f-]{36}$/i.test(analysisId)) return res.status(400).json({ error: 'Invalid analysis ID.' });
-
   try {
-    const loaded = await pool.query(
-      'SELECT * FROM chasterstrike_demo_logs WHERE id = $1 AND account_id = $2 LIMIT 1',
-      [analysisId, req.steamId]
-    );
-    const log = loaded.rows[0];
-    if (!log) return res.status(404).json({ error: 'Analysis not found.' });
-    if (log.action_status !== 'pending') {
-      return res.status(409).json({
-        error: 'This result is no longer pending. Failed or uncertain actions are never retried automatically, preventing duplicate lock changes.',
-        analysis: normalizeChasterStrikeLog(log)
-      });
-    }
-    const actions = Array.isArray(log.planned_actions) ? log.planned_actions : [];
-    const savedPlan = savedChasterStrikePlan(normalizeChasterStrikeLog(log));
-    if (savedPlan.confidence !== 'high' && req.body.acknowledgeLowConfidence !== true) {
-      return res.status(400).json({ error: `${savedPlan.modeWarning} Acknowledge low confidence before applying.` });
-    }
-    if (!actions.length) {
-      const skipped = await pool.query(
-        `UPDATE chasterstrike_demo_logs SET action_status = 'skipped'
-         WHERE id = $1 AND account_id = $2 AND action_status = 'pending' RETURNING *`,
-        [analysisId, req.steamId]
-      );
-      return res.json({ status: 'skipped', applied: [], analysis: normalizeChasterStrikeLog(skipped.rows[0] || log) });
-    }
-
-    const lockId = requestedLockId || cleanChasterStrikeLockId(log.chaster_lock_id);
-    if (!lockId) return res.status(400).json({ error: 'Choose a Chaster lock before applying the result.' });
-    const extensionSession = typeof findActiveChasterStrikeExtensionSession === 'function'
-      ? await findActiveChasterStrikeExtensionSession(req.steamId, lockId)
-      : null;
-    let lock = null;
-    if (extensionSession) {
-      // Chaster validates the actions enabled for this partner extension. The
-      // active session is already bound to this account through its linked
-      // Chaster identity, so no user access token is needed for the action.
-      lock = { id: lockId, active: true, canAddTime: true, canRemoveTime: true, canFreeze: true, canUnfreeze: true };
-    } else {
-      let locks;
-      try {
-        locks = await fetchChasterLocks(req.steamId);
-      } catch (error) {
-        const relink = /expired|refresh failed|not linked/i.test(error.message);
-        return res.status(relink ? 401 : 502).json({ error: error.message || 'Could not load Chaster locks.', relink });
-      }
-      lock = locks.find(item => item.id === lockId && item.active);
-    }
-    if (!lock) return res.status(404).json({ error: 'The selected Chaster lock is no longer active or accessible.' });
-    for (const action of actions) {
-      if (action.name === 'add_time' && !lock.canAddTime) return res.status(403).json({ error: 'This Chaster account cannot add time to the selected lock.' });
-      if (action.name === 'remove_time' && !lock.canRemoveTime) return res.status(403).json({ error: 'This Chaster account does not have permission to remove time from the selected lock.' });
-      if (action.name === 'freeze' && !lock.canFreeze) return res.status(403).json({ error: 'This Chaster account does not have permission to freeze the selected lock.' });
-      if (action.name === 'unfreeze' && !lock.canUnfreeze) return res.status(403).json({ error: 'This Chaster account does not have permission to unfreeze the selected lock.' });
-    }
-
-    // Claim before contacting Chaster. Any uncertain network result becomes a
-    // terminal history state instead of risking a duplicate remote mutation.
-    const claimClient = await pool.connect();
-    let claimed;
-    try {
-      await claimClient.query('BEGIN');
-      await claimClient.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`strike:${req.steamId}`]);
-      const currentContract = extensionSession
-        ? normalizeContract(extensionSession.config || {})
-        : await loadChasterStrikeContract(req.steamId, claimClient);
-      const snapshots = await claimClient.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
-      if ((extensionSession || snapshots.rowCount) && (!savedPlan.contract || !contractIsTighter(savedPlan.contract, currentContract))) {
-        throw chasterStrikeHttpError(409, 'This judgement predates a tighter protected contract and cannot be applied.');
-      }
-      const relief = actions.reduce((sum, action) => sum + (action.name === 'remove_time' ? Number(action.seconds) : 0), 0);
-      if (relief > 0) {
-        const reserved = await claimClient.query(`SELECT COALESCE(SUM((action->>'seconds')::numeric), 0) AS seconds
-          FROM chasterstrike_demo_logs CROSS JOIN LATERAL jsonb_array_elements(planned_actions) AS action
-          WHERE account_id = $1 AND relief_reserved_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
-          AND action->>'name' = 'remove_time'`, [req.steamId]);
-        if (relief + Number(reserved.rows[0].seconds) > currentContract.dailyReliefCapSeconds) throw chasterStrikeHttpError(409, 'Daily relief cap reached. No action was attempted; this judgement remains pending.');
-        if (savedPlan.confidence !== 'high' && currentContract.officialOnly) throw chasterStrikeHttpError(403, 'The current contract refuses relief for unverified modes.');
-      }
-      claimed = await claimClient.query(
-        `UPDATE chasterstrike_demo_logs
-         SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
-         WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
-         RETURNING *`,
-        [lockId, analysisId, req.steamId]
-      );
-      await claimClient.query('COMMIT');
-    } catch (error) {
-      await claimClient.query('ROLLBACK').catch(() => {});
-      throw error;
-    } finally { claimClient.release(); }
-    if (!claimed.rows[0]) return res.status(409).json({ error: 'Another request already claimed this result.' });
-
-    const applied = [];
-    let failure = null;
-    for (const action of actions) {
-      try {
-        await applyChasterStrikeAction(req.steamId, lockId, action, extensionSession?.session_id || null);
-        applied.push(action);
-      } catch (error) {
-        failure = error.message || 'Chaster rejected an action.';
-        break;
-      }
-    }
-    const status = failure ? (applied.length ? 'partial' : 'failed') : 'applied';
-    const updated = await pool.query(
-      `UPDATE chasterstrike_demo_logs
-       SET action_status = $1, applied_actions = $2, action_error = $3,
-           applied_at = CASE WHEN $4::boolean THEN NOW() ELSE applied_at END
-       WHERE id = $5 AND account_id = $6
-       RETURNING *`,
-      [status, JSON.stringify(applied), failure, applied.length > 0, analysisId, req.steamId]
-    );
-    const payload = { status, applied, analysis: normalizeChasterStrikeLog(updated.rows[0]) };
-    if (failure) return res.status(502).json({ ...payload, error: failure });
-    res.json(payload);
+    const payload = await applyChasterStrikeResult(req.steamId, req.params.analysisId, {
+      lockId: req.body.lockId,
+      acknowledgeLowConfidence: req.body.acknowledgeLowConfidence === true
+    });
+    return res.status(payload.error ? 502 : 200).json(payload);
   } catch (error) {
     console.error('Chaster-Strike apply failed:', error.message);
-    res.status(Number(error.statusCode) || 500).json({ error: error.statusCode ? error.message : 'Could not apply the Chaster-Strike result.' });
+    return res.status(Number(error.statusCode) || 500).json({
+      error: error.statusCode ? error.message : 'Could not apply the Chaster-Strike result.',
+      ...(error.analysis ? { analysis: error.analysis } : {}),
+      ...(error.relink ? { relink: true } : {})
+    });
   }
 });
 

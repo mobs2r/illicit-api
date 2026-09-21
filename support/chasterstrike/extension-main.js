@@ -32,6 +32,7 @@ function render(data) {
       <div class="metric"><small>Rules</small><strong>${escapeHtml(config.preset || 'balanced')}</strong></div>
       <div class="metric"><small>Competitive only</small><strong>${config.officialOnly === false ? 'No' : 'Yes'}</strong></div>
       <div class="metric"><small>Clutch freeze</small><strong>${config.clutchFreeze === true ? 'Enabled' : 'Disabled'}</strong></div>
+      <div class="metric"><small>Application</small><strong>${config.manualApproval === true ? 'Manual review' : 'Automatic'}</strong></div>
     </div>
     <div>
       <h2>Recent judgements</h2>

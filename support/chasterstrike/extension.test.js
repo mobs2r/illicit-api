@@ -12,15 +12,15 @@ const {
   webhookEvent
 } = require('./extension');
 
-test('extension configuration is bounded to the three published controls', () => {
-  assert.deepEqual(normalizeExtensionConfiguration({ preset: 'strict', officialOnly: false, clutchFreeze: true, injected: 'no' }), {
-    preset: 'strict', officialOnly: false, clutchFreeze: true
+test('extension configuration is bounded and applies automatically by default', () => {
+  assert.deepEqual(normalizeExtensionConfiguration({ preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, injected: 'no' }), {
+    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'unknown' }), {
-    preset: 'balanced', officialOnly: true, clutchFreeze: true
+    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'merciful' }), {
-    preset: 'merciful', officialOnly: true, clutchFreeze: false
+    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false
   });
 });
 
@@ -47,7 +47,7 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
       extension: { slug: 'chaster-strike' },
       session: {
         sessionId: 'session-1', slug: 'chaster-strike',
-        config: { preset: 'strict', officialOnly: true, clutchFreeze: true, ignored: 'secret' },
+        config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false, ignored: 'secret' },
         data: { lastMatch: 'safe' },
         lock: { _id: 'lock-1', combination: 'must-not-be-retained', user: { _id: 'user-1' } }
       }
@@ -56,7 +56,7 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
   assert.deepEqual(parsed, {
     event: 'extension_session.created', requestId: 'request-1', sentAt: '2026-09-21T10:00:00.000Z',
     extensionSlug: 'chaster-strike', sessionId: 'session-1', lockId: 'lock-1', chasterUserId: 'user-1',
-    config: { preset: 'strict', officialOnly: true, clutchFreeze: true }, data: { lastMatch: 'safe' }
+    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false }, data: { lastMatch: 'safe' }
   });
   assert.throws(() => webhookEvent({ payload: { event: 'unknown', data: {} } }), /Unsupported/);
 });
@@ -90,6 +90,7 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }
+  assert.ok(config.includes('manualApproval'));
   assert.match(server, /'https:\/\/chaster\.app'/);
   assert.match(server, /'https:\/\/\*\.chaster\.app'/);
   assert.match(server, /app\.post\('\/webhooks\/chasterstrike', requireChasterStrikeWebhookAuth/);

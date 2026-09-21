@@ -2,6 +2,7 @@
 
 const assert = require('assert/strict');
 const { buildPunishmentPlan, normalizeContract, contractIsTighter } = require('./rules');
+const { normalizeExtensionConfiguration } = require('./extension');
 const { buildRoundTape } = require('./parse-demo-worker.cjs');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -109,11 +110,16 @@ test('synthetic worker rows count combat, objectives and decisive clutch without
 
 function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', canRemoveTime = true } = {}) {
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8');
-  const start = source.indexOf("app.post('/api/chasterstrike/:analysisId/apply',");
-  const end = source.indexOf('\n});', start) + 4;
+  const start = source.indexOf('async function applyChasterStrikeResult(');
+  const routeStart = source.indexOf("app.post('/api/chasterstrike/:analysisId/apply',", start);
+  const end = source.indexOf('\n});', routeStart) + 4;
   const logs = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'].map(id => ({
     id, account_id: 'me', action_status: 'pending', chaster_lock_id: 'private-test-lock',
-    planned_actions: [{ name: 'remove_time', seconds }], stats: { judgement: { confidence, modeWarning: confidence === 'high' ? '' : 'Unknown mode' } }
+    planned_actions: [{ name: 'remove_time', seconds }], stats: { judgement: {
+      confidence,
+      modeWarning: confidence === 'high' ? '' : 'Unknown mode',
+      contract: normalizeContract({ dailyReliefCapSeconds: 60 })
+    } }
   }));
   let route, remoteCalls = 0, lockTail = Promise.resolve();
   const query = async (sql, args = []) => {
@@ -140,6 +146,8 @@ function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', c
     cleanChasterStrikeLockId: value => value || '',
     normalizeChasterStrikeLog: log => log,
     savedChasterStrikePlan: log => log.stats.judgement,
+    normalizeContract,
+    normalizeExtensionConfiguration,
     loadChasterStrikeContract: async () => normalizeContract({ dailyReliefCapSeconds: 60 }),
     contractIsTighter,
     chasterStrikeHttpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }),
@@ -164,6 +172,14 @@ function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', c
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(data) { this.body = data; return this; } };
     await route({ steamId: 'me', params: { analysisId: logs[index].id }, body }, res);
     return res;
+  }, auto: async (manualApproval = false) => {
+    const log = logs[0];
+    return context.maybeAutoApplyChasterStrikeAnalysis(
+      'me',
+      { id: log.id, actionStatus: log.action_status, chasterLockId: log.chaster_lock_id },
+      { actions: log.planned_actions },
+      { session_id: 'extension-session', lock_id: log.chaster_lock_id, config: { preset: 'balanced', manualApproval } }
+    );
   } };
 }
 
@@ -196,4 +212,19 @@ test('mode acknowledgement and grants are checked before claiming or contacting 
   assert.equal((await denied.request()).statusCode, 403);
   assert.equal(denied.remoteCalls(), 0);
   assert.equal(denied.logs[0].action_status, 'pending');
+});
+
+test('extension analyses apply automatically by default and manual verification can pause them', async () => {
+  const automatic = applyHarness();
+  const applied = await automatic.auto();
+  assert.equal(applied.automatic, true);
+  assert.equal(applied.status, 'applied', JSON.stringify(applied));
+  assert.equal(automatic.remoteCalls(), 1);
+
+  const manual = applyHarness();
+  const pending = await manual.auto(true);
+  assert.equal(pending.manualApproval, true);
+  assert.equal(pending.status, 'pending');
+  assert.equal(manual.remoteCalls(), 0);
+  assert.equal(manual.logs[0].action_status, 'pending');
 });
