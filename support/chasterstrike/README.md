@@ -9,6 +9,8 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 
 The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
 
+Chaster OAuth always requests `offline_access` alongside `locks` and `keyholder`. Chaster's normal access token is short lived; offline access is required so a match can be analyzed and explicitly applied after the original browser authorization window. Older grants without it are shown as needing one reauthorization instead of failing later at Apply.
+
 Lock actions follow Chaster's resolved `permissions.grants` contract. Only adding time keeps the legacy wearer/keyholder fallback. Removing time and freezing require explicit grants. This planner never emits unfreeze.
 
 The authenticated API routes live in `server.js`:

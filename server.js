@@ -521,7 +521,11 @@ const CHASTER_CALLBACK_URL = resolveOAuthCallbackUrl('chaster', CHASTER_CALLBACK
 const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').replace(/\/+$/, '');
 // UserInfo is an OIDC endpoint; identity scopes remain required even when
 // Railway overrides the optional Public API scopes.
-const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', ...String(CHASTER_OAUTH_SCOPE || 'locks keyholder').split(/\s+/).filter(Boolean)])].join(' ');
+// Chaster access tokens are intentionally short lived. Request offline_access
+// unconditionally so a saved Chaster-Strike judgement can still be applied
+// after a CS2 session without forcing a fresh OAuth round trip. An operator's
+// CHASTER_OAUTH_SCOPE may add scopes, but must not remove the core grants.
+const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', 'offline_access', 'locks', 'keyholder', ...String(CHASTER_OAUTH_SCOPE || '').split(/\s+/).filter(Boolean)])].join(' ');
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   512 * 1024 * 1024,
@@ -4814,6 +4818,7 @@ const DIRECT_OAUTH_PROVIDERS = {
     // by a connected keyholder. Remote mutations still require an explicit
     // per-analysis approval.
     scope: CHASTER_EFFECTIVE_SCOPE,
+    authParams: { prompt: 'consent' },
     pkce: true
   },
   reddit: {
@@ -10967,7 +10972,8 @@ async function getChasterOAuthMetadata(accountId) {
     scopes,
     expiresAt: row?.expires_at || null,
     updatedAt: row?.updated_at || null,
-    keyholderEnabled: scopes.includes('keyholder')
+    keyholderEnabled: scopes.includes('keyholder'),
+    offlineAccessEnabled: scopes.includes('offline_access')
   };
 }
 
@@ -15209,7 +15215,15 @@ async function chasterStrikeDashboardPayload(accountId) {
       apiConnected: chasterOauth.connected,
       scopes: chasterOauth.scopes,
       keyholderEnabled: chasterOauth.keyholderEnabled,
-      reauthorizeRequired: chasterOauth.connected && !chasterOauth.keyholderEnabled
+      offlineAccessEnabled: chasterOauth.offlineAccessEnabled,
+      reauthorizeRequired: chasterOauth.connected
+        && (!chasterOauth.keyholderEnabled || !chasterOauth.offlineAccessEnabled),
+      reauthorizeReasons: chasterOauth.connected
+        ? [
+            ...(!chasterOauth.keyholderEnabled ? ['keyholder'] : []),
+            ...(!chasterOauth.offlineAccessEnabled ? ['offline_access'] : [])
+          ]
+        : []
     },
     resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim()),
     shareCodes: codeResult.rows.map(normalizeChasterStrikeShareCodeRow),
@@ -26735,7 +26749,10 @@ function applicationHealthSnapshot() {
       auth_providers: Object.entries(authConfig.providers).filter(([, config]) => config.enabled).map(([provider]) => provider),
       integrations: {
         webfishing_ticket_auth_configured: Boolean(STEAM_TICKET_API_KEY),
-        webfishing_app_id: WEBFISHING_STEAM_APP_ID_VALUE
+        webfishing_app_id: WEBFISHING_STEAM_APP_ID_VALUE,
+        chaster_oauth_configured: Boolean(CHASTER_CLIENT_ID && CHASTER_CLIENT_SECRET),
+        chaster_offline_access_requested: CHASTER_EFFECTIVE_SCOPE.split(/\s+/).includes('offline_access'),
+        cs2_demo_resolver_configured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim())
       }
     }
   };

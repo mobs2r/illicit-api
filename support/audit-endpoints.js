@@ -415,8 +415,16 @@ for (const marker of [
     fail(`Chaster-Strike schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
-if (!server.includes('scope: CHASTER_EFFECTIVE_SCOPE') || !server.includes("['openid', 'profile', ...String(CHASTER_OAUTH_SCOPE || 'locks keyholder')")) {
-  fail('Chaster OAuth must request the wearer and keyholder scopes used by Chaster-Strike');
+if (!server.includes('scope: CHASTER_EFFECTIVE_SCOPE') || !server.includes("['openid', 'profile', 'offline_access', 'locks', 'keyholder', ...String(CHASTER_OAUTH_SCOPE || '')")) {
+  fail('Chaster OAuth must request durable wearer and keyholder access used by Chaster-Strike');
+}
+if (!server.includes("offlineAccessEnabled: scopes.includes('offline_access')")
+  || !server.includes("...(!chasterOauth.offlineAccessEnabled ? ['offline_access'] : [])")) {
+  fail('Legacy Chaster grants without offline access must be marked for reauthorization');
+}
+const chasterOauthConfig = contentBlock(server, 'const DIRECT_OAUTH_PROVIDERS = {', '  reddit: {', 'Chaster direct OAuth config');
+if (!chasterOauthConfig.includes("authParams: { prompt: 'consent' }")) {
+  fail('Chaster offline access must obtain explicit OAuth consent');
 }
 const chasterLockNormalizer = sourceBlock('function chasterPermissionAllows', 'async function chasterApiJson');
 for (const permission of ['lock.time.add', 'lock.time.remove', 'lock.freeze', 'lock.unfreeze']) {

@@ -431,6 +431,9 @@ async function run() {
   assert(healthBody.database_checks?.auth_session_round_trip?.state === 'pending', 'Readiness payload did not preserve the pending auth-session check');
   assert(healthBody.database_checks?.webfishing_item_catalog?.state === 'pending', 'Readiness payload omitted the pending WEBFISHING catalog check');
   assert(!Object.hasOwn(healthBody.database_checks, 'webfishing_item_withdrawal'), 'Readiness still advertises the retired destructive withdrawal');
+  assert(healthBody.integrations?.chaster_offline_access_requested === true, 'Readiness must report durable Chaster OAuth scope');
+  assert(typeof healthBody.integrations?.chaster_oauth_configured === 'boolean', 'Readiness omitted Chaster OAuth configuration state');
+  assert(typeof healthBody.integrations?.cs2_demo_resolver_configured === 'boolean', 'Readiness omitted CS2 resolver configuration state');
 
   const billingRedirect = await fetch(`${baseUrl}/billing`, { redirect: 'manual' });
   assert(billingRedirect.status === 308 && billingRedirect.headers.get('location') === '/?billing', 'Legacy operator billing path did not redirect into Omerta');
