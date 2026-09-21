@@ -42971,7 +42971,7 @@
       const origin=new URL(API_BASE).origin;
       document.querySelectorAll('[data-arcade-lab][src]').forEach(frame=>{
         if(!arcadeSkinPack)arcadeSkinPack=Object.fromEntries(ALL_ITEMS.filter(item=>item.type==='ball').map(item=>[item.id,'data:image/svg+xml,'+encodeURIComponent(ballSvg(item,128))]));
-        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',product:window.ATLANTIS_PROFILE?.product==='atlantis'?'atlantis':'omerta',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
+        const message={type:'omerta-arcade-context',token:getSessionToken()||'',account:currentUser?.steamId||currentUser?.id||'',active:frame.getClientRects().length>0,light:document.querySelector('.directory-widget')?.getAttribute('data-theme')==='light',product:window.ATLANTIS_PROFILE?.product==='atlantis'?'atlantis':'omerta',locale:window.OmertaI18n?.getLocale()||'en',ball:'data:image/svg+xml,'+encodeURIComponent(ballSvg(getCatalogItem(getEquippedBallId()),128)),trail:getEquippedTrailName()==='none'?[]:trailPalette(getEquippedTrailName())};
         message.name=currentUser?.username||'';message.avatar=currentUser?.avatar||'';message.skins=arcadeSkinPack;
         frame.allowFullscreen=true;
         const signature=JSON.stringify(message);if(arcadeLabSignatures.get(frame)===signature)return;
@@ -42979,6 +42979,7 @@
       });
     }
 
+    safeOn(window, 'omerta-language-change', syncArcadeLabs);
     function setupArcadeControls() {
       const strip=document.querySelector('[aria-label="Arcade games"]');
       for(const [game,label,icon] of [['chess','Chess','♟'],['feed','Feed','◉'],['place','Place','▦']]) {

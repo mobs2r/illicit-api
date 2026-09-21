@@ -1,4 +1,5 @@
 import { root, context, api, notice, balance } from "./app.js";
+import { placeText, placeMeta } from "./place-i18n.js";
 export async function mount() {
   const css = document.createElement("link");
   css.rel = "stylesheet";
@@ -10,15 +11,15 @@ export async function mount() {
   document.body.classList.add("world-place");
   root.innerHTML = `<div id="worldMap" aria-label="World pixel map"></div>
     <div class="map-toolbar" role="toolbar" aria-label="Place tools"><div class="map-brand"><span aria-hidden="true">▦</span><strong>PLACE<small>WORLD CANVAS</small></strong></div>
-    <div class="map-canvas-switch" id="mapCanvasSwitch" hidden><button id="mainCanvas" class="active" aria-pressed="true">All ages</button><button id="adultCanvas" aria-pressed="false" hidden></button></div>
+    <div class="map-canvas-switch" id="mapCanvasSwitch" hidden><button id="mainCanvas" class="active" aria-pressed="true">Main</button><button id="adultCanvas" aria-pressed="false" hidden></button></div>
     <label class="map-color" title="Brush color"><input id="pixelColor" type="color" value="#BE0039" aria-label="Brush color"></label><input id="pixelHex" value="#BE0039" maxlength="7" aria-label="Hex color">
     <button id="drawLock" aria-pressed="false" title="Brush mode for touch and mouse">Brush</button><button id="eraseTool" aria-pressed="false" title="Erase mode; right-click also erases">Erase</button><button id="inspectTool" aria-pressed="false" title="Inspect pixel">Inspect</button>
-    <button id="placeConfirm" disabled>Paint · 0 coins</button><button id="clearPaint">Clear</button>
+    <button id="placeConfirm" disabled>Paint <span aria-hidden="true">🪙</span> 0</button><button id="clearPaint">Clear</button>
     <details class="map-layers"><summary>Layers</summary><div><label>Pixels <input id="pixelOpacity" type="range" min="0" max="1" step="0.05" value="1"></label><label>Reference image <input id="overlayFile" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Reference opacity <input id="overlayOpacity" type="range" min="0" max="1" step="0.05" value="0.5"></label><button id="removeOverlay">Remove reference</button><small>Local only. Aligned to the current map view.</small></div></details>
-    <button id="placeRules" aria-haspopup="dialog">Rules &amp; controls</button><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div>
-    <div class="map-location"><span id="placeSelection">Zoom in to paint.</span><small id="placeStatus" role="status">Loading world…</small></div><aside id="pixelInspector" hidden aria-label="Pixel details"></aside>
-    <dialog id="placeRulesDialog" class="place-rules" aria-labelledby="placeRulesTitle"><div class="place-rules-head"><div><small>THE SHARED CANVAS</small><h2 id="placeRulesTitle">Place rules &amp; controls</h2></div><button id="closePlaceRules" aria-label="Close rules">×</button></div>
-    <div class="place-rules-body"><section><h3>How to play</h3><p>Click to paint. Each changed pixel, including an erase, costs one coin. Hold Space and drag to draw up to 64 pixels; release to place the batch. Right-click to erase; middle-click samples a color. On touch, use Brush, Erase, and Inspect. Zoom in until the grid appears.</p></section>
+    <button id="placeRules" aria-haspopup="dialog">Rules &amp; Controls</button><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div>
+    <div class="map-location"><span class="map-credits"><a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></span><span id="placeSelection" class="map-live-status"></span><small id="placeStatus" class="map-live-status" role="status">Loading world…</small></div><aside id="pixelInspector" hidden aria-label="Pixel details"></aside>
+    <dialog id="placeRulesDialog" class="place-rules" aria-labelledby="placeRulesTitle"><div class="place-rules-head"><div><small>THE SHARED CANVAS</small><h2 id="placeRulesTitle">Place Rules &amp; Controls</h2></div><button id="closePlaceRules" aria-label="Close rules">×</button></div>
+    <div class="place-rules-body"><section><h3>How to play</h3><p>Click to paint. Each changed pixel, including an erase, costs one coin. Hold Space and drag to draw; release to place the drawing. Right-click to erase; middle-click samples a color. On touch, use Brush, Erase, and Inspect. Zoom in until the grid appears.</p></section>
     <section><h3>Keep the canvas open</h3><p>Make art, collaborate, and creatively paint over existing work. Do not target people, organize harassment, post hateful symbols or slurs, dox anyone, spam, use bots or extra accounts, or destroy art simply to disrupt others.</p></section>
     <section><h3>Content boundaries</h3><p>Keep explicit sexual content and graphic violence off this map. Do not place illegal or exploitative content.</p></section>
     <section id="adultCanvasRules" hidden></section>
@@ -33,10 +34,47 @@ export async function mount() {
         [85.05112878, 180],
       ],
       maxBoundsViscosity: 1,
+      attributionControl: false,
     }).setView([50.45, -104.62], 4);
-  map.attributionControl.setPrefix(
-    '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
-  );
+  function translatePlace() {
+    const t = key => placeText(context.locale, key);
+    const [worldLabel, sharedLabel, noteStart, noteJoin, noteEnd, fullScreen, closeRules, brushColor, hexColor] = placeMeta(context.locale);
+    root.querySelector(".map-brand small").textContent = worldLabel;
+    root.querySelector(".place-rules-head small").textContent = sharedLabel;
+    [...root.querySelector(".place-rules-note").childNodes]
+      .filter(node => node.nodeType === 3)
+      .forEach((node, index) => { node.nodeValue = [noteStart, noteJoin, noteEnd][index]; });
+    $("mapFullscreen").setAttribute("aria-label", fullScreen);
+    $("closePlaceRules").setAttribute("aria-label", closeRules);
+    root.querySelector(".map-color").title = brushColor;
+    $("pixelColor").setAttribute("aria-label", brushColor);
+    $("pixelHex").setAttribute("aria-label", hexColor);
+    for (const [id, key] of [["drawLock", "brush"], ["eraseTool", "erase"], ["inspectTool", "inspect"]])
+      $(id).title = t(key);
+    for (const [id, key] of Object.entries({
+      mainCanvas: "main", adultCanvas: "adult", drawLock: "brush",
+      eraseTool: "erase", inspectTool: "inspect", clearPaint: "clear",
+      removeOverlay: "removeReference", placeRules: "rules",
+      placeRulesTitle: "rulesTitle"
+    })) $(id).textContent = t(key);
+    const layers = root.querySelector(".map-layers");
+    layers.querySelector("summary").textContent = t("layers");
+    for (const [label, key] of [...layers.querySelectorAll("label")].map((label, index) =>
+      [label, ["pixels", "reference", "referenceOpacity"][index]])) {
+      const node = [...label.childNodes].find(child => child.nodeType === 3);
+      if (node) node.nodeValue = t(key) + " ";
+    }
+    layers.querySelector("small").textContent = t("localOnly");
+    const sections = root.querySelectorAll(".place-rules-body section");
+    const sectionKeys = [["how", "howBody"], ["keep", "keepBody"], ["boundaries", "safeBoundaryBody"], ["adultRules", "adultBody"]];
+    sections.forEach((section, index) => {
+      const [heading, body] = sectionKeys[index];
+      if (heading && section.querySelector("h3")) section.querySelector("h3").textContent = t(heading);
+      if (body && section.querySelector("p")) section.querySelector("p").textContent = t(body);
+    });
+    document.documentElement.lang = context.locale;
+  }
+  translatePlace();
   let configured = false,
     pixels = [],
     draft = new Map(),
@@ -86,9 +124,8 @@ export async function mount() {
       busy ||
       !count ||
       ($("pixelHex").hasAttribute("aria-invalid") && tool !== "erase");
-    $("placeConfirm").textContent = busy
-      ? "Painting…"
-      : `${pending.length ? "Retry" : "Paint"} · ${count} coin${count === 1 ? "" : "s"}`;
+    $("placeConfirm").innerHTML = `${placeText(context.locale, busy ? "painting" : pending.length ? "retry" : "paint")} <span aria-hidden="true">🪙</span> ${count}`;
+    $("placeConfirm").setAttribute("aria-label", `${busy ? "Painting" : pending.length ? "Retry painting" : "Paint"} ${count} pixel${count === 1 ? "" : "s"} for ${count} coin${count === 1 ? "" : "s"}`);
     $("clearPaint").disabled = busy || !!pending.length;
     $("pixelColor").disabled = $("pixelHex").disabled =
       busy || !!pending.length;
@@ -100,10 +137,10 @@ export async function mount() {
     $("mainCanvas").classList.toggle("active", canvas === "main");
     $("adultCanvas").classList.toggle("active", canvas === "adult");
     $("placeSelection").textContent = count
-      ? `${count}/64 pixels · ${pending.length ? "Unconfirmed receipts saved" : "Preview only; coins spent on Paint"}`
+      ? `${count} pixels · ${pending.length ? "Unconfirmed receipts saved" : "Preview only; coins spent on Paint"}`
       : map.getZoom() < 15
         ? "Zoom in to paint."
-        : `${canvas === "adult" ? "18+ canvas · " : ""}Click to paint · Hold Space to draw`;
+        : `${canvas === "adult" ? "18+ · " : ""}Click to paint · Hold Space to draw`;
     if (locked || space) map.dragging.disable();
     else map.dragging.enable();
     map.getContainer().classList.toggle("is-drawing", locked || space);
@@ -234,7 +271,6 @@ export async function mount() {
   function stage(p, paintColor = tool === "erase" ? "transparent" : color) {
     if (busy || pending.length || map.getZoom() < 15) return false;
     const id = p.x + ":" + p.y;
-    if (draft.size >= 64 && !draft.has(id)) return false;
     if (
       pixels.some(
         (v) => Number(v.x) === p.x && Number(v.y) === p.y && v.color === paintColor,
@@ -466,7 +502,7 @@ export async function mount() {
     pixels = [];
     inspecting++;
     $("pixelInspector").hidden = true;
-    $("placeStatus").textContent = `Loading ${canvas === "adult" ? "18+" : "all-ages"} canvas…`;
+    $("placeStatus").textContent = `Loading ${canvas === "adult" ? "18+" : "Main"} canvas…`;
     sync();
     read();
   }
@@ -492,31 +528,36 @@ export async function mount() {
     busy = true;
     controls();
     try {
-      const result = await api("/api/place/world/batch", { canvas, pixels: pending });
-      if (turn !== generation) return;
-      for (const item of result.results) {
-        if (item.ok) {
-          const p = pending.find((p) => p.receipt === item.receipt);
-          if (p) {
-            pixels = pixels.filter(
-              (v) => Number(v.x) !== p.x || Number(v.y) !== p.y,
-            );
-            if (p.color !== "transparent") pixels.push(p);
-          }
-          pending = pending.filter((p) => p.receipt !== item.receipt);
-        } else {
-          notice(item.error);
-          if ([400, 403, 409].includes(item.status)) {
-            const p = pending.find((p) => p.receipt === item.receipt);
+      // One drawing session can be any size; each database transaction stays bounded.
+      while (pending.length) {
+        const batch = pending.slice(0, 64);
+        const result = await api("/api/place/world/batch", { canvas, pixels: batch });
+        if (turn !== generation) return;
+        let failed = false;
+        for (const item of result.results || []) {
+          const p = pending.find((v) => v.receipt === item.receipt);
+          if (item.ok) {
             if (p) {
+              pixels = pixels.filter(
+                (v) => Number(v.x) !== p.x || Number(v.y) !== p.y,
+              );
+              if (p.color !== "transparent") pixels.push(p);
+              pending = pending.filter((v) => v !== p);
+            }
+          } else {
+            failed = true;
+            notice(item.error);
+            if (p && [400, 403, 409].includes(item.status)) {
               draft.set(p.x + ":" + p.y, p);
               pending = pending.filter((v) => v !== p);
             }
           }
         }
+        persist(storage);
+        balance(result.new_balance);
+        controls();
+        if (failed || !result.results?.length || result.results.length < batch.length) break;
       }
-      persist(storage);
-      balance(result.new_balance);
       if (!pending.length && !draft.size) notice("Paint confirmed.");
       await read();
     } catch (e) {
@@ -580,17 +621,18 @@ export async function mount() {
         .filter(
           (p) =>
             p &&
-            Number.isInteger(p.x) &&
-            Number.isInteger(p.y) &&
+            Number.isInteger(p.x) && p.x >= 0 && p.x < SIZE &&
+            Number.isInteger(p.y) && p.y >= 0 && p.y < SIZE &&
             (/^#[0-9a-f]{6}$/i.test(p.color) || p.color === "transparent") &&
             /^[0-9a-f-]{36}$/i.test(p.receipt),
-        )
-        .slice(0, 64);
+        );
     } catch {}
     redraw();
   }
   let oldToken = context.token;
   window.addEventListener("arcadecontext", () => {
+    translatePlace();
+    controls();
     if (oldToken !== context.token) {
       oldToken = context.token;
       sync();
