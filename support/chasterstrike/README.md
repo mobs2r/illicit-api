@@ -9,6 +9,33 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 
 The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
 
+## Chaster partner extension
+
+The production Chaster developer form uses these public HTTPS pages:
+
+- Main page: `https://illicit.up.railway.app/chaster-strike/extension`
+- Configuration page: `https://illicit.up.railway.app/chaster-strike/extension/config`
+- Webhook: `https://illicit.up.railway.app/webhooks/chasterstrike`
+
+Chaster passes `mainToken` and `partnerConfigurationToken` in an encoded JSON
+URL hash. The iframe removes the hash after reading it and sends the token to
+the same-origin backend. Only the backend calls Chaster's Extensions API. Set
+`CHASTER_EXTENSION_API_TOKEN` to a developer token generated for the same
+application and set `CHASTER_EXTENSION_CLIENT_ID` if that application's client
+ID differs from `CHASTER_CLIENT_ID`.
+
+The configuration page supports Chaster's parent-window save handshake and
+stores the selected consequence preset, official-match policy, and clutch
+freeze policy in the Chaster session configuration. Active extension sessions
+take precedence over the account's local preset. Applying a judgement uses the
+partner session action endpoint when an active session is known, with the
+existing Public API OAuth flow retained as a fallback.
+
+The webhook requires dedicated Basic Auth through
+`CHASTER_STRIKE_WEBHOOK_USERNAME` and `CHASTER_STRIKE_WEBHOOK_PASSWORD`.
+Created/updated/deleted session events are persisted idempotently by Chaster
+`requestId`; full webhook payloads and iframe tokens are never stored.
+
 Chaster OAuth always requests `offline_access` alongside `locks` and `keyholder`. Chaster's normal access token is short lived; offline access is required so a match can be analyzed and explicitly applied after the original browser authorization window. Older grants without it are shown as needing one reauthorization instead of failing later at Apply.
 
 Lock actions follow Chaster's resolved `permissions.grants` contract. Only adding time keeps the legacy wearer/keyholder fallback. Removing time and freezing require explicit grants. This planner never emits unfreeze.

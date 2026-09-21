@@ -132,7 +132,7 @@ for (const [key, routeLines] of routeKeys) {
   if (routeLines.length > 1) fail(`Duplicate route ${key} at lines ${routeLines.join(', ')}`);
 }
 
-const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey)\b/;
+const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|ChasterExtension(?:MainSession|Configuration))\b/;
 const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
@@ -173,7 +173,9 @@ for (const route of routes) {
   const adultRoute = route.path.startsWith('/api/chasterstrike')
     || route.path === '/api/chaster/locks'
     || (route.path.startsWith('/api/locked-launch/') && !route.path.startsWith('/api/locked-launch/bridge/'));
-  if (adultRoute && !/\brequireAdultAccess\b/.test(route.handlers)) {
+  const extensionTokenRoute = route.path.startsWith('/api/chasterstrike/extension/')
+    && /\brequireChasterExtension(?:MainSession|Configuration)\b/.test(route.handlers);
+  if (adultRoute && !/\brequireAdultAccess\b/.test(route.handlers) && !extensionTokenRoute) {
     fail(`Adult route lacks age-gate middleware: ${key} (line ${route.line})`);
   }
   if (/^\/api\/me\/(?:e621|lovense|pishock)-link$/.test(route.path)

@@ -92,6 +92,14 @@ Credentials and sharing codes are AES-GCM encrypted at rest; only masked hints r
 
 The native parser runs in an isolated child process. Uploads stream to temporary disk, analysis results are stored in `chasterstrike_demo_logs`, and each result can claim its remote action only once. Valve's match-history API enumerates sharing codes but does not return demo bytes, so sharing-code analysis needs `CS2_DEMO_RESOLVER_URL`; direct `.dem` uploads do not.
 
+The Chaster partner extension uses these production endpoints:
+
+- Main page: `https://illicit.up.railway.app/chaster-strike/extension`
+- Configuration page: `https://illicit.up.railway.app/chaster-strike/extension/config`
+- Webhook: `https://illicit.up.railway.app/webhooks/chasterstrike`
+
+The iframe tokens are exchanged by the backend and are removed from the browser URL immediately after parsing. The main page receives only Chaster's wearer-safe lock projection, while session configuration is stored through Chaster's configuration API. Full lock records, the developer token, webhook credentials, and iframe tokens are never persisted in browser storage.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/chasterstrike/dashboard` | Return linked identities, masked queue state, scopes, and minimal lock-profile snapshots |
@@ -101,6 +109,9 @@ The native parser runs in an isolated child process. Uploads stream to temporary
 | POST | `/api/chasterstrike/analyze` | Parse an upload, resolve a sharing code, or consume an encrypted queued code |
 | GET | `/api/chasterstrike/history` | Return the user's latest analysis and action states |
 | POST | `/api/chasterstrike/:analysisId/apply` | Explicitly claim and apply one pending result to a selected active lock |
+| POST | `/api/chasterstrike/extension/session` | Exchange a Chaster main token for a privacy-safe extension view |
+| POST / PUT | `/api/chasterstrike/extension/configuration` | Load or save Chaster's partner-session configuration |
+| POST | `/webhooks/chasterstrike` | Receive Basic-authenticated, idempotent Chaster extension events |
 
 ### Consequence safety
 
@@ -122,6 +133,11 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 | `CHASTER_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/chaster/callback` |
 | `CHASTER_OAUTH_SCOPE` | No | Defaults to `profile locks keyholder` |
 | `CHASTER_API_URL` | No | Defaults to `https://api.chaster.app` |
+| `CHASTER_EXTENSION_API_TOKEN` | For the partner extension | Server-only developer token for the Chaster Extensions API |
+| `CHASTER_EXTENSION_CLIENT_ID` | Optional | Extension application client ID; defaults to `CHASTER_CLIENT_ID` |
+| `CHASTER_STRIKE_EXTENSION_SLUG` | No | Partner extension slug; defaults to `chaster-strike` |
+| `CHASTER_STRIKE_WEBHOOK_USERNAME` | For extension webhooks | Dedicated Basic Auth username supplied to Chaster |
+| `CHASTER_STRIKE_WEBHOOK_PASSWORD` | For extension webhooks | Dedicated Basic Auth password supplied to Chaster |
 | `MAX_CS2_DEMO_BYTES` | No | Upload/download limit; defaults to 160 MiB |
 | `CS2_DEMO_RESOLVER_URL` | For sharing codes | HTTPS service receiving `POST { "shareCode": "CSGO-..." }` and returning `{ "demoUrl": "https://...match.dem" }` |
 | `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured resolver |
@@ -137,4 +153,6 @@ Never commit real OAuth secrets, Steam authentication codes, sharing codes, toke
 - `chasterstrike_share_codes` stores the encrypted, deduplicated queue and masked hints.
 - `chasterstrike_lock_profiles` stores minimal wearer/keyholder snapshots.
 - `chasterstrike_demo_logs` stores parsed player results, transparent consequence plans, and one-time action state.
+- `chasterstrike_extension_sessions` stores the active extension-session identifier, bounded configuration, and minimal lock/account mapping needed for actions.
+- `chasterstrike_extension_webhook_events` stores Chaster request IDs for idempotency without retaining complete webhook payloads.
 - Restricted e621, Lovense, and PiShock profile fields live on the player record and have separate visibility flags.

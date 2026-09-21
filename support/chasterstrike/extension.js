@@ -1,0 +1,143 @@
+'use strict';
+
+const crypto = require('crypto');
+const { isPunishmentPreset } = require('./rules');
+
+const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
+  preset: 'balanced',
+  officialOnly: true,
+  clutchFreeze: true
+});
+
+const WEBHOOK_EVENTS = new Set([
+  'extension_session.created',
+  'extension_session.updated',
+  'extension_session.deleted',
+  'action_log.created'
+]);
+
+function plainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function cleanExtensionToken(value) {
+  const token = String(value || '').trim();
+  if (token.length < 8 || token.length > 4096 || /[\u0000-\u001f\u007f]/.test(token)) return null;
+  return token;
+}
+
+function cleanIdentifier(value, maxLength = 180) {
+  const id = String(value || '').trim();
+  if (!id || id.length > maxLength || /[\u0000-\u001f\u007f]/.test(id)) return null;
+  return id;
+}
+
+function normalizeExtensionConfiguration(value) {
+  const source = plainObject(value);
+  const preset = isPunishmentPreset(source.preset) ? source.preset : DEFAULT_EXTENSION_CONFIGURATION.preset;
+  return {
+    preset,
+    officialOnly: source.officialOnly !== false,
+    clutchFreeze: source.clutchFreeze !== undefined
+      ? source.clutchFreeze === true
+      : preset !== 'merciful'
+  };
+}
+
+function timingSafeTextEqual(left, right) {
+  const supplied = Buffer.from(String(left || ''), 'utf8');
+  const expected = Buffer.from(String(right || ''), 'utf8');
+  return supplied.length === expected.length
+    && expected.length > 0
+    && crypto.timingSafeEqual(supplied, expected);
+}
+
+function webhookAuthorizationMatches(header, username, password) {
+  if (!username || !password || !String(header || '').startsWith('Basic ')) return false;
+  let decoded = '';
+  try {
+    decoded = Buffer.from(String(header).slice(6), 'base64').toString('utf8');
+  } catch (_) {
+    return false;
+  }
+  const separator = decoded.indexOf(':');
+  if (separator < 0) return false;
+  return timingSafeTextEqual(decoded.slice(0, separator), username)
+    && timingSafeTextEqual(decoded.slice(separator + 1), password);
+}
+
+function webhookEvent(value) {
+  const body = plainObject(value);
+  const payload = plainObject(body.payload).event ? plainObject(body.payload) : body;
+  const event = String(payload.event || '').trim();
+  if (!WEBHOOK_EVENTS.has(event)) throw new Error('Unsupported Chaster webhook event');
+  const data = plainObject(payload.data);
+  const session = plainObject(data.session);
+  const lock = plainObject(session.lock);
+  const actionLog = plainObject(data.actionLog);
+  const extension = plainObject(data.extension);
+  const sessionId = cleanIdentifier(session.sessionId || session._id || data.sessionId);
+  if (!sessionId) throw new Error('Chaster webhook is missing its extension session ID');
+  return {
+    event,
+    requestId: cleanIdentifier(payload.requestId, 240),
+    sentAt: String(payload.sentAt || '').trim() || null,
+    extensionSlug: cleanIdentifier(extension.slug || session.slug) || null,
+    sessionId,
+    lockId: cleanIdentifier(lock._id || actionLog.lock) || null,
+    chasterUserId: cleanIdentifier(plainObject(lock.user)._id) || null,
+    config: normalizeExtensionConfiguration(session.config),
+    data: plainObject(session.data)
+  };
+}
+
+function publicLock(lockValue) {
+  const lock = plainObject(lockValue);
+  const user = plainObject(lock.user);
+  const keyholder = plainObject(lock.keyholder);
+  return {
+    id: cleanIdentifier(lock._id) || null,
+    title: String(lock.title || 'Chaster lock').slice(0, 160),
+    status: String(lock.status || '').slice(0, 40) || null,
+    role: String(lock.role || '').slice(0, 40) || null,
+    isFrozen: lock.isFrozen === true,
+    endDate: lock.isAllowedToViewTime === false ? null : (lock.endDate || null),
+    wearer: user.username ? { username: String(user.username).slice(0, 80) } : null,
+    keyholder: keyholder.username ? { username: String(keyholder.username).slice(0, 80) } : null
+  };
+}
+
+function publicMainSession(value, analyses = []) {
+  const source = plainObject(value);
+  const session = plainObject(source.session);
+  const lockForUser = publicLock(source.lockForUser);
+  return {
+    role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
+    session: {
+      id: cleanIdentifier(session.sessionId || session._id) || null,
+      displayName: String(session.displayName || 'Chaster-Strike').slice(0, 120),
+      mode: String(session.mode || 'unlimited').slice(0, 40),
+      config: normalizeExtensionConfiguration(session.config)
+    },
+    lock: lockForUser,
+    analyses: (Array.isArray(analyses) ? analyses : []).slice(0, 5).map(item => ({
+      id: String(item.id || ''),
+      playerName: String(item.player_name || item.playerName || '').slice(0, 120),
+      mapName: String(item.map_name || item.mapName || '').slice(0, 120) || null,
+      preset: String(item.preset || '').slice(0, 40),
+      actionStatus: String(item.action_status || item.actionStatus || '').slice(0, 40),
+      analyzedAt: item.analyzed_at || item.analyzedAt || null,
+      stats: plainObject(item.stats)
+    }))
+  };
+}
+
+module.exports = {
+  DEFAULT_EXTENSION_CONFIGURATION,
+  WEBHOOK_EVENTS,
+  cleanExtensionToken,
+  normalizeExtensionConfiguration,
+  publicMainSession,
+  webhookAuthorizationMatches,
+  webhookEvent
+};
