@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Configure Chaster-Strike</title>
+  <link rel="stylesheet" href="/chaster-strike/extension/assets/extension.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="mast">
+      <span class="mark" aria-hidden="true">⌁</span>
+      <div><span class="kicker">Lock rules</span><h1>Configure Chaster-Strike</h1></div>
+    </header>
+    <section class="panel">
+      <form class="form" id="configForm" hidden>
+        <label><small>Consequence preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select></label>
+        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Verified competitive matches only</strong><small>Casual or unknown modes cannot earn time relief.</small></span></label>
+        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze on a severe throw</strong><small>A decisive failed clutch or severe loss may freeze the lock.</small></span></label>
+        <p class="save-state" id="saveState" aria-live="polite"></p>
+      </form>
+      <div class="loading" id="loading"><p>Loading configuration…</p></div>
+    </section>
+  </main>
+  <script src="/chaster-strike/extension/assets/config.js" defer></script>
+</body>
+</html>

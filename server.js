@@ -55,6 +55,13 @@ const {
 } = require('./support/auth/totp');
 const { buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter } = require('./support/chasterstrike/rules');
 const {
+  cleanExtensionToken,
+  normalizeExtensionConfiguration,
+  publicMainSession,
+  webhookAuthorizationMatches,
+  webhookEvent
+} = require('./support/chasterstrike/extension');
+const {
   maskCs2ShareCode,
   normalizeCs2ShareCode: normalizeCs2ShareCodeValue,
   normalizeSteamGameAuthCode,
@@ -201,6 +208,11 @@ const {
   CHASTER_CALLBACK_URL: CHASTER_CALLBACK_URL_ENV,
   CHASTER_OAUTH_SCOPE,
   CHASTER_API_URL = 'https://api.chaster.app',
+  CHASTER_EXTENSION_API_TOKEN,
+  CHASTER_EXTENSION_CLIENT_ID,
+  CHASTER_STRIKE_EXTENSION_SLUG = 'chaster-strike',
+  CHASTER_STRIKE_WEBHOOK_USERNAME,
+  CHASTER_STRIKE_WEBHOOK_PASSWORD,
   CS2_DEMO_RESOLVER_URL,
   CS2_DEMO_RESOLVER_TOKEN,
   MAX_CS2_DEMO_BYTES,
@@ -519,6 +531,9 @@ const GOOGLE_CALLBACK_URL = resolveOAuthCallbackUrl('google', GOOGLE_CALLBACK_UR
 const DISCORD_CALLBACK_URL = resolveOAuthCallbackUrl('discord', DISCORD_CALLBACK_URL_ENV, DISCORD_CALLBACK, DISCORD_REDIRECT_URI);
 const CHASTER_CALLBACK_URL = resolveOAuthCallbackUrl('chaster', CHASTER_CALLBACK_URL_ENV, CHASTER_CALLBACK, CHASTER_REDIRECT_URI);
 const CHASTER_API_ORIGIN = String(CHASTER_API_URL || 'https://api.chaster.app').replace(/\/+$/, '');
+const CHASTER_EXTENSION_CLIENT_ID_VALUE = String(CHASTER_EXTENSION_CLIENT_ID || CHASTER_CLIENT_ID || '').trim();
+const CHASTER_EXTENSION_API_TOKEN_VALUE = String(CHASTER_EXTENSION_API_TOKEN || '').trim();
+const CHASTER_STRIKE_EXTENSION_SLUG_VALUE = String(CHASTER_STRIKE_EXTENSION_SLUG || 'chaster-strike').trim().toLowerCase();
 // UserInfo is an OIDC endpoint; identity scopes remain required even when
 // Railway overrides the optional Public API scopes.
 // Chaster access tokens are intentionally short lived. Request offline_access
@@ -711,6 +726,9 @@ const embedFrameAncestors = Array.from(new Set([
   // any additional public Tumblr blog remains an exact environment value.
   'https://www.tumblr.com',
   'https://mobs2r.tumblr.com',
+  // Chaster embeds extension pages, but remains outside credentialed CORS.
+  'https://chaster.app',
+  'https://*.chaster.app',
   ...configuredEmbedOrigins
 ]));
 
@@ -759,6 +777,12 @@ if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET) {
 }
 if (!CHASTER_CLIENT_ID || !CHASTER_CLIENT_SECRET) {
   console.warn('Chaster OAuth is not configured; set CHASTER_CLIENT_ID and CHASTER_CLIENT_SECRET to enable it.');
+}
+if (!CHASTER_EXTENSION_CLIENT_ID_VALUE || !CHASTER_EXTENSION_API_TOKEN_VALUE) {
+  console.warn('Chaster-Strike extension token exchange is disabled; set CHASTER_EXTENSION_API_TOKEN and its application client ID.');
+}
+if (!CHASTER_STRIKE_WEBHOOK_USERNAME || !CHASTER_STRIKE_WEBHOOK_PASSWORD) {
+  console.warn('Chaster-Strike extension webhooks are disabled until dedicated Basic Auth credentials are set.');
 }
 if (!SESSION_SECRET) {
   console.warn('SESSION_SECRET is not set; using a stable derived session secret.');
@@ -2035,6 +2059,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919133842_crypto_donation_quote_uniqueness.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919134348_commerce_kernel.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -10957,6 +10982,152 @@ async function chasterApiJson(accessToken, endpoint, options = {}) {
   return payload;
 }
 
+function chasterExtensionError(statusCode, message) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+async function chasterExtensionApiJson(endpoint, options = {}) {
+  if (!CHASTER_EXTENSION_CLIENT_ID_VALUE || !CHASTER_EXTENSION_API_TOKEN_VALUE) {
+    throw chasterExtensionError(503, 'Chaster-Strike extension credentials are not configured yet.');
+  }
+  const response = await fetch(`${CHASTER_API_ORIGIN}/api/extensions${endpoint}`, {
+    method: options.method || 'GET',
+    headers: {
+      Authorization: `Bearer ${CHASTER_EXTENSION_API_TOKEN_VALUE}`,
+      'X-Chaster-Client-Id': CHASTER_EXTENSION_CLIENT_ID_VALUE,
+      Accept: 'application/json',
+      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' })
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const detail = String(payload.message || payload.error || `HTTP ${response.status}`).slice(0, 180);
+    const statusCode = response.status === 401 || response.status === 403
+      ? 502
+      : response.status === 404 ? 401 : 502;
+    throw chasterExtensionError(statusCode, `Chaster rejected the extension token: ${detail}`);
+  }
+  if (response.status === 204) return null;
+  return response.json().catch(() => {
+    throw chasterExtensionError(502, 'Chaster returned an invalid extension response.');
+  });
+}
+
+async function chasterAccountIdForUser(client, chasterUserId) {
+  if (!chasterUserId) return null;
+  const result = await client.query(
+    `SELECT account_id FROM auth_identities
+     WHERE provider = 'chaster' AND provider_user_id = $1
+     ORDER BY last_login_at DESC NULLS LAST LIMIT 1`,
+    [chasterUserId]
+  );
+  return result.rows[0]?.account_id || null;
+}
+
+async function saveChasterExtensionSession(client, source, event = 'extension_session.opened') {
+  const session = source?.session && typeof source.session === 'object' ? source.session : {};
+  const lock = session.lock && typeof session.lock === 'object' ? session.lock : {};
+  const sessionId = String(session.sessionId || session._id || '').trim();
+  const lockId = String(lock._id || '').trim() || null;
+  const chasterUserId = String(lock.user?._id || source?.userId || '').trim() || null;
+  if (!sessionId) return;
+  const accountId = await chasterAccountIdForUser(client, chasterUserId);
+  await client.query(
+    `INSERT INTO chasterstrike_extension_sessions (
+       session_id, extension_slug, lock_id, chaster_user_id, account_id,
+       status, config, data, last_event, updated_at, deleted_at
+     ) VALUES ($1, $2, $3, $4, $5, 'active', $6::jsonb, $7::jsonb, $8, NOW(), NULL)
+     ON CONFLICT (session_id) DO UPDATE SET
+       extension_slug = EXCLUDED.extension_slug,
+       lock_id = COALESCE(EXCLUDED.lock_id, chasterstrike_extension_sessions.lock_id),
+       chaster_user_id = COALESCE(EXCLUDED.chaster_user_id, chasterstrike_extension_sessions.chaster_user_id),
+       account_id = COALESCE(EXCLUDED.account_id, chasterstrike_extension_sessions.account_id),
+       status = 'active', config = EXCLUDED.config, data = EXCLUDED.data,
+       last_event = EXCLUDED.last_event, updated_at = NOW(), deleted_at = NULL`,
+    [
+      sessionId,
+      String(session.slug || CHASTER_STRIKE_EXTENSION_SLUG_VALUE).slice(0, 180),
+      lockId,
+      chasterUserId,
+      accountId,
+      JSON.stringify(normalizeExtensionConfiguration(session.config)),
+      JSON.stringify(session.data && typeof session.data === 'object' ? session.data : {}),
+      event
+    ]
+  );
+}
+
+async function findActiveChasterStrikeExtensionSession(accountId, lockId, client = pool) {
+  if (!accountId || !lockId || !CHASTER_EXTENSION_API_TOKEN_VALUE) return null;
+  const result = await client.query(
+    `SELECT session.*, COALESCE(session.account_id, identity.account_id) AS resolved_account_id
+     FROM chasterstrike_extension_sessions session
+     LEFT JOIN auth_identities identity
+       ON identity.provider = 'chaster'
+      AND identity.provider_user_id = session.chaster_user_id
+     WHERE session.lock_id = $2
+       AND session.status = 'active'
+       AND session.deleted_at IS NULL
+       AND COALESCE(session.account_id, identity.account_id) = $1
+     ORDER BY session.updated_at DESC
+     LIMIT 1`,
+    [accountId, lockId]
+  );
+  return result.rows[0] || null;
+}
+
+async function requireChasterExtensionMainSession(req, res, next) {
+  const mainToken = cleanExtensionToken(req.body?.mainToken);
+  if (!mainToken) return res.status(400).json({ error: 'A valid Chaster main-page token is required.' });
+  if (!rateLimit(`chaster-extension-main:${req.ip}`, 60000, 40)) {
+    return res.status(429).json({ error: 'Too many Chaster extension requests.' });
+  }
+  try {
+    req.chasterExtensionSession = await chasterExtensionApiJson(`/auth/sessions/${encodeURIComponent(mainToken)}`);
+    return next();
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster extension session exchange failed');
+    return res.status(error.statusCode || 502).json({ error: error.message || 'Could not authenticate the Chaster extension session.' });
+  }
+}
+
+async function requireChasterExtensionConfiguration(req, res, next) {
+  const configurationToken = cleanExtensionToken(req.body?.configurationToken);
+  if (!configurationToken) return res.status(400).json({ error: 'A valid Chaster configuration token is required.' });
+  if (!rateLimit(`chaster-extension-config:${req.ip}`, 60000, 50)) {
+    return res.status(429).json({ error: 'Too many Chaster configuration requests.' });
+  }
+  try {
+    req.chasterExtensionConfigurationToken = configurationToken;
+    req.chasterExtensionConfiguration = await chasterExtensionApiJson(`/configurations/${encodeURIComponent(configurationToken)}`);
+    if (req.chasterExtensionConfiguration?.extensionSlug
+        && req.chasterExtensionConfiguration.extensionSlug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+      return res.status(403).json({ error: 'This configuration token belongs to another extension.' });
+    }
+    return next();
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster extension configuration exchange failed');
+    return res.status(error.statusCode || 502).json({ error: error.message || 'Could not authenticate the Chaster configuration.' });
+  }
+}
+
+function requireChasterStrikeWebhookAuth(req, res, next) {
+  if (!CHASTER_STRIKE_WEBHOOK_USERNAME || !CHASTER_STRIKE_WEBHOOK_PASSWORD) {
+    return res.status(503).json({ error: 'Chaster-Strike webhooks are not configured.' });
+  }
+  if (!webhookAuthorizationMatches(
+    req.headers.authorization,
+    CHASTER_STRIKE_WEBHOOK_USERNAME,
+    CHASTER_STRIKE_WEBHOOK_PASSWORD
+  )) {
+    res.setHeader('WWW-Authenticate', 'Basic realm="Chaster-Strike webhook"');
+    return res.status(401).json({ error: 'Invalid webhook credentials.' });
+  }
+  return next();
+}
+
 async function getChasterOAuthMetadata(accountId) {
   const result = await pool.query(
     `SELECT scopes, expires_at, updated_at
@@ -11609,7 +11780,22 @@ function normalizeChasterStrikeLog(row) {
   };
 }
 
-async function applyChasterStrikeAction(accountId, lockId, action) {
+async function applyChasterStrikeAction(accountId, lockId, action, extensionSessionId = null) {
+  if (extensionSessionId) {
+    let extensionAction;
+    if ((action.name === 'add_time' || action.name === 'remove_time') && Number(action.seconds) > 0) {
+      extensionAction = { name: action.name, params: Math.abs(Math.round(Number(action.seconds))) };
+    } else if (action.name === 'freeze' || action.name === 'unfreeze') {
+      extensionAction = { name: action.name };
+    } else {
+      throw chasterStrikeHttpError(400, 'Unsupported Chaster extension action.');
+    }
+    await chasterExtensionApiJson(`/sessions/${encodeURIComponent(extensionSessionId)}/action`, {
+      method: 'POST',
+      body: { action: extensionAction }
+    });
+    return;
+  }
   const accessToken = await getProviderAccessToken(accountId, 'chaster');
   let endpoint;
   let body;
@@ -15122,6 +15308,133 @@ app.patch('/api/me/adult-connection-display', requireUser, requireAdultAccess, a
   }
 });
 
+app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
+  setNoStore(res);
+  const source = req.chasterExtensionSession || {};
+  if (source.session?.slug && source.session.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+    return res.status(403).json({ error: 'This main-page token belongs to another extension.' });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    await saveChasterExtensionSession(pool, source);
+    const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
+    const recent = lockId
+      ? await pool.query(
+        `SELECT id, player_name, map_name, preset, stats, action_status, analyzed_at
+         FROM chasterstrike_demo_logs
+         WHERE chaster_lock_id = $1
+         ORDER BY analyzed_at DESC LIMIT 5`,
+        [lockId]
+      )
+      : { rows: [] };
+    return res.json(publicMainSession(source, recent.rows));
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster extension main page failed');
+    return res.status(500).json({ error: 'Could not load the Chaster-Strike extension.' });
+  }
+});
+
+app.post('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, (req, res) => {
+  setNoStore(res);
+  return res.json({
+    config: normalizeExtensionConfiguration(req.chasterExtensionConfiguration?.config),
+    role: req.chasterExtensionConfiguration?.role || null,
+    sessionId: req.chasterExtensionConfiguration?.sessionId || null
+  });
+});
+
+app.put('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, async (req, res) => {
+  setNoStore(res);
+  const config = normalizeExtensionConfiguration(req.body?.config);
+  try {
+    const updated = await chasterExtensionApiJson(
+      `/configurations/${encodeURIComponent(req.chasterExtensionConfigurationToken)}`,
+      { method: 'PUT', body: { config } }
+    );
+    return res.json({ config: normalizeExtensionConfiguration(updated?.config || config) });
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster extension configuration save failed');
+    return res.status(error.statusCode || 502).json({ error: error.message || 'Could not save the Chaster-Strike configuration.' });
+  }
+});
+
+app.post('/webhooks/chasterstrike', requireChasterStrikeWebhookAuth, async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected.' });
+  let event;
+  try {
+    event = webhookEvent(req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  if (event.extensionSlug && event.extensionSlug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+    return res.status(422).json({ error: 'Webhook belongs to another extension.' });
+  }
+  const requestId = event.requestId || crypto.createHash('sha256')
+    .update(`${event.event}|${event.sessionId}|${event.sentAt || ''}`)
+    .digest('hex');
+  const client = await pool.connect();
+  try {
+    await ensureAuthSchemaReady();
+    await client.query('BEGIN');
+    const inserted = await client.query(
+      `INSERT INTO chasterstrike_extension_webhook_events (request_id, event_type, session_id, sent_at)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (request_id) DO NOTHING RETURNING request_id`,
+      [requestId, event.event, event.sessionId, event.sentAt || null]
+    );
+    if (!inserted.rowCount) {
+      await client.query('COMMIT');
+      return res.status(204).end();
+    }
+    if (event.event === 'extension_session.deleted') {
+      await client.query(
+        `UPDATE chasterstrike_extension_sessions
+         SET status = 'deleted', last_event = $1, updated_at = NOW(), deleted_at = NOW()
+         WHERE session_id = $2`,
+        [event.event, event.sessionId]
+      );
+    } else if (event.event === 'action_log.created') {
+      await client.query(
+        `UPDATE chasterstrike_extension_sessions
+         SET last_event = $1, updated_at = NOW() WHERE session_id = $2`,
+        [event.event, event.sessionId]
+      );
+    } else {
+      const accountId = await chasterAccountIdForUser(client, event.chasterUserId);
+      await client.query(
+        `INSERT INTO chasterstrike_extension_sessions (
+           session_id, extension_slug, lock_id, chaster_user_id, account_id,
+           status, config, data, last_event, updated_at, deleted_at
+         ) VALUES ($1, $2, $3, $4, $5, 'active', $6::jsonb, $7::jsonb, $8, NOW(), NULL)
+         ON CONFLICT (session_id) DO UPDATE SET
+           extension_slug = EXCLUDED.extension_slug,
+           lock_id = COALESCE(EXCLUDED.lock_id, chasterstrike_extension_sessions.lock_id),
+           chaster_user_id = COALESCE(EXCLUDED.chaster_user_id, chasterstrike_extension_sessions.chaster_user_id),
+           account_id = COALESCE(EXCLUDED.account_id, chasterstrike_extension_sessions.account_id),
+           status = 'active', config = EXCLUDED.config, data = EXCLUDED.data,
+           last_event = EXCLUDED.last_event, updated_at = NOW(), deleted_at = NULL`,
+        [
+          event.sessionId,
+          event.extensionSlug || CHASTER_STRIKE_EXTENSION_SLUG_VALUE,
+          event.lockId,
+          event.chasterUserId,
+          accountId,
+          JSON.stringify(event.config),
+          JSON.stringify(event.data),
+          event.event
+        ]
+      );
+    }
+    await client.query('COMMIT');
+    return res.status(204).end();
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, error, 'Chaster-Strike webhook failed');
+    return res.status(503).json({ error: 'Webhook could not be persisted.' });
+  } finally {
+    client.release();
+  }
+});
+
 async function loadChasterStrikeContract(accountId, db = pool) {
   const result = await db.query('SELECT contract FROM chasterstrike_contracts WHERE account_id = $1', [accountId]);
   return normalizeContract(result.rows[0]?.contract || {});
@@ -15376,10 +15689,10 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     upload = await receiveChasterStrikeForm(req);
     const sourceType = upload.fields.sourceType === 'share_code' ? 'share_code' : 'upload';
     const playerQuery = String(upload.fields.playerQuery || '').trim().slice(0, 120);
-    const preset = String(upload.fields.preset || 'balanced').trim();
+    const requestedPreset = String(upload.fields.preset || 'balanced').trim();
     const lockId = cleanChasterStrikeLockId(upload.fields.lockId) || null;
     if (!playerQuery) throw chasterStrikeHttpError(400, 'Enter the player Steam ID or exact in-game name.');
-    if (!isPunishmentPreset(preset)) throw chasterStrikeHttpError(400, 'Choose a valid punishment preset.');
+    if (!isPunishmentPreset(requestedPreset)) throw chasterStrikeHttpError(400, 'Choose a valid punishment preset.');
 
     let fileName = null;
     if (sourceType === 'share_code') {
@@ -15431,9 +15744,17 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     }
 
     const savedContract = await loadChasterStrikeContract(req.steamId);
-    const contract = preset === savedContract.preset ? savedContract : normalizeContract({ preset });
+    const extensionSession = lockId
+      ? await findActiveChasterStrikeExtensionSession(req.steamId, lockId)
+      : null;
+    const extensionContract = extensionSession
+      ? normalizeContract(extensionSession.config || {})
+      : null;
+    const preset = extensionContract?.preset || requestedPreset;
+    const contract = extensionContract
+      || (preset === savedContract.preset ? savedContract : normalizeContract({ preset }));
     const snapshots = await pool.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
-    if (snapshots.rowCount && !contractIsTighter(contract, savedContract)) throw chasterStrikeHttpError(403, 'The selected preset would loosen your keyholder-protected contract.');
+    if (!extensionSession && snapshots.rowCount && !contractIsTighter(contract, savedContract)) throw chasterStrikeHttpError(403, 'The selected preset would loosen your keyholder-protected contract.');
     const plan = buildPunishmentPlan(stats, preset, contract);
     stats.judgement = plan;
     const inserted = await pool.query(
@@ -15522,14 +15843,25 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
 
     const lockId = requestedLockId || cleanChasterStrikeLockId(log.chaster_lock_id);
     if (!lockId) return res.status(400).json({ error: 'Choose a Chaster lock before applying the result.' });
-    let locks;
-    try {
-      locks = await fetchChasterLocks(req.steamId);
-    } catch (error) {
-      const relink = /expired|refresh failed|not linked/i.test(error.message);
-      return res.status(relink ? 401 : 502).json({ error: error.message || 'Could not load Chaster locks.', relink });
+    const extensionSession = typeof findActiveChasterStrikeExtensionSession === 'function'
+      ? await findActiveChasterStrikeExtensionSession(req.steamId, lockId)
+      : null;
+    let lock = null;
+    if (extensionSession) {
+      // Chaster validates the actions enabled for this partner extension. The
+      // active session is already bound to this account through its linked
+      // Chaster identity, so no user access token is needed for the action.
+      lock = { id: lockId, active: true, canAddTime: true, canRemoveTime: true, canFreeze: true, canUnfreeze: true };
+    } else {
+      let locks;
+      try {
+        locks = await fetchChasterLocks(req.steamId);
+      } catch (error) {
+        const relink = /expired|refresh failed|not linked/i.test(error.message);
+        return res.status(relink ? 401 : 502).json({ error: error.message || 'Could not load Chaster locks.', relink });
+      }
+      lock = locks.find(item => item.id === lockId && item.active);
     }
-    const lock = locks.find(item => item.id === lockId && item.active);
     if (!lock) return res.status(404).json({ error: 'The selected Chaster lock is no longer active or accessible.' });
     for (const action of actions) {
       if (action.name === 'add_time' && !lock.canAddTime) return res.status(403).json({ error: 'This Chaster account cannot add time to the selected lock.' });
@@ -15545,9 +15877,11 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
     try {
       await claimClient.query('BEGIN');
       await claimClient.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`strike:${req.steamId}`]);
-      const currentContract = await loadChasterStrikeContract(req.steamId, claimClient);
+      const currentContract = extensionSession
+        ? normalizeContract(extensionSession.config || {})
+        : await loadChasterStrikeContract(req.steamId, claimClient);
       const snapshots = await claimClient.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
-      if (snapshots.rowCount && (!savedPlan.contract || !contractIsTighter(savedPlan.contract, currentContract))) {
+      if ((extensionSession || snapshots.rowCount) && (!savedPlan.contract || !contractIsTighter(savedPlan.contract, currentContract))) {
         throw chasterStrikeHttpError(409, 'This judgement predates a tighter protected contract and cannot be applied.');
       }
       const relief = actions.reduce((sum, action) => sum + (action.name === 'remove_time' ? Number(action.seconds) : 0), 0);
@@ -15577,7 +15911,7 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
     let failure = null;
     for (const action of actions) {
       try {
-        await applyChasterStrikeAction(req.steamId, lockId, action);
+        await applyChasterStrikeAction(req.steamId, lockId, action, extensionSession?.session_id || null);
         applied.push(action);
       } catch (error) {
         failure = error.message || 'Chaster rejected an action.';
@@ -26752,6 +27086,8 @@ function applicationHealthSnapshot() {
         webfishing_app_id: WEBFISHING_STEAM_APP_ID_VALUE,
         chaster_oauth_configured: Boolean(CHASTER_CLIENT_ID && CHASTER_CLIENT_SECRET),
         chaster_offline_access_requested: CHASTER_EFFECTIVE_SCOPE.split(/\s+/).includes('offline_access'),
+        chaster_extension_configured: Boolean(CHASTER_EXTENSION_CLIENT_ID_VALUE && CHASTER_EXTENSION_API_TOKEN_VALUE),
+        chaster_extension_webhook_configured: Boolean(CHASTER_STRIKE_WEBHOOK_USERNAME && CHASTER_STRIKE_WEBHOOK_PASSWORD),
         cs2_demo_resolver_configured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim())
       }
     }
@@ -27059,6 +27395,21 @@ app.get('/billing/:asset', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   return res.type(type).sendFile(path.join(__dirname, 'support', 'faked-cc', req.params.asset));
 });
+
+const chasterStrikeExtensionFiles = Object.freeze({
+  '/chaster-strike/extension': ['extension-main.html', 'text/html; charset=utf-8'],
+  '/chaster-strike/extension/config': ['extension-config.html', 'text/html; charset=utf-8'],
+  '/chaster-strike/extension/assets/extension.css': ['extension.css', 'text/css; charset=utf-8'],
+  '/chaster-strike/extension/assets/main.js': ['extension-main.js', 'application/javascript; charset=utf-8'],
+  '/chaster-strike/extension/assets/config.js': ['extension-config.js', 'application/javascript; charset=utf-8']
+});
+
+for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles)) {
+  app.get(route, (req, res) => {
+    res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-store' : 'public, max-age=300');
+    return res.type(type).sendFile(path.join(__dirname, 'support', 'chasterstrike', file));
+  });
+}
 
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
