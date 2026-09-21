@@ -10,8 +10,10 @@ const source = fs.readFileSync(path.join(__dirname, 'interface-languages.js'), '
 
 test('language changes update static interface text and attributes, but not chat content', () => {
   const headingText = { nodeType: 3, nodeValue: 'Donations' };
+  const menuText = { nodeType: 3, nodeValue: '⚠️ Danger Zone' };
   const chatText = { nodeType: 3, nodeValue: 'Music' };
   const heading = { childNodes: [headingText], isConnected: true, closest: () => null, getAttribute: () => null };
+  const menu = { childNodes: [menuText], isConnected: true, closest: () => null, getAttribute: () => null };
   const chat = { childNodes: [chatText], isConnected: true, closest: () => true, getAttribute: () => null };
   const buttonAttributes = { title: 'Settings' };
   const button = {
@@ -21,7 +23,7 @@ test('language changes update static interface text and attributes, but not chat
   };
   const document = {
     readyState: 'complete', documentElement: {}, body: {},
-    querySelectorAll: query => query === 'body *' ? [heading, chat, button] : [],
+    querySelectorAll: query => query === 'body *' ? [heading, menu, chat, button] : [],
     getElementById: () => null
   };
   const window = { dispatchEvent() {} };
@@ -33,10 +35,12 @@ test('language changes update static interface text and attributes, but not chat
   window.OmertaI18n.setLanguage('uk-UA');
   assert.equal(document.documentElement.lang, 'uk');
   assert.equal(headingText.nodeValue, 'Пожертви');
+  assert.equal(menuText.nodeValue, '⚠️ Небезпечна зона');
   assert.equal(buttonAttributes.title, 'Налаштування');
   assert.equal(chatText.nodeValue, 'Music');
   window.OmertaI18n.setLanguage('en');
   assert.equal(headingText.nodeValue, 'Donations');
+  assert.equal(menuText.nodeValue, '⚠️ Danger Zone');
   assert.equal(buttonAttributes.title, 'Settings');
 });
 
@@ -64,7 +68,7 @@ test('Alyx topics and controls have complete translations in every offered langu
     }
   }
   window.OmertaI18n.setLanguage('ja');
-  assert.equal(window.OmertaI18n.guideUi('chooseTopic'), 'トピックを選択');
+  assert.equal(window.OmertaI18n.guideUi('chooseTopic'), 'トピックを選択...');
   assert.match(window.OmertaI18n.guideTopic('coins').text, /コイン/);
   assert.equal(window.OmertaI18n.t('Sound Effects Volume'), '効果音の音量');
   window.OmertaI18n.setLanguage('en');

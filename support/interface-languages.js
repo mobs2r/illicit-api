@@ -157,6 +157,7 @@
     'zh-Hans': ['Omerta 帮助', '主题', '选择主题', '有什么可以帮您？', '选择主题或询问某项功能，我会带您前往对应页面。', '试试其他问题', '我可以介绍金币、物品、市场、聊天、个人资料、隐私和已连接的游戏。', '你', '打开设置', '打开街机', '打开商店', '打开库存', '打开维基', '打开市场', '打开 WEBFISHING', '打开聊天', '打开法律信息', '打开个人资料', '打开艺术', '打开音乐', '打开导航'],
     ja: ['Omertaの使い方', 'トピック', 'トピックを選択', '何をお手伝いしましょうか？', 'トピックを選ぶか、使い方を質問してください。該当する画面をご案内します。', '別の質問を試してください', 'コイン、アイテム、マーケット、チャット、プロフィール、プライバシー、連携ゲームについて案内できます。', 'あなた', '設定を開く', 'アーケードを開く', 'ショップを開く', 'インベントリを開く', 'Wikiを開く', 'マーケットを開く', 'WEBFISHINGを開く', 'チャットを開く', '法的情報を開く', 'プロフィールを開く', 'アートを開く', '音楽を開く', 'ナビゲーションを開く']
   };
+  for (const words of Object.values(guideUiLocales)) words[2] += '...';
   // Each reviewed guide entry contains its menu label, reply heading and reply body.
   // User messages are never passed through these dictionaries.
   const guideTopicLocales = {
@@ -297,7 +298,38 @@
       help: ['ヘルプ', '問題が起きたとき', '操作に失敗したら正確なエラーを控え、再試行は一度だけにしてください。OAuthの秘密情報やセッショントークンは共有しないでください。購入をやり直す前にサイトの状態を確認してください。']
     }
   };
-  const catalog = new Map([...rows.map(row => [row[0], [...row, ...(newLocales[row[0]] || ['', ''])]]), ...costRows.map(row => [row[0], row])]);
+  const menuRows = [
+    ['API keys & data widgets', 'Clés API et widgets', 'Claves API y widgets', 'API-Schlüssel und Widgets', 'API-ключи и виджеты', 'API 密钥与小组件', 'APIキーとウィジェット', 'Ключі API та віджети', 'API 키 및 위젯'],
+    ['👤 Profile identity', '👤 Identité du profil', '👤 Identidad del perfil', '👤 Profilidentität', '👤 Данные профиля', '👤 个人资料身份', '👤 プロフィール情報', '👤 Дані профілю', '👤 프로필 정보'],
+    ['🔒 Privacy', '🔒 Confidentialité', '🔒 Privacidad', '🔒 Datenschutz', '🔒 Приватность', '🔒 隐私', '🔒 プライバシー', '🔒 Приватність', '🔒 개인정보'],
+    ['🧰 Utility', '🧰 Utilitaires', '🧰 Utilidades', '🧰 Hilfsfunktionen', '🧰 Утилиты', '🧰 实用工具', '🧰 ユーティリティ', '🧰 Утиліти', '🧰 유틸리티'],
+    ['⚠️ Danger Zone', '⚠️ Zone sensible', '⚠️ Zona de riesgo', '⚠️ Gefahrenzone', '⚠️ Опасная зона', '⚠️ 危险区域', '⚠️ 危険な操作', '⚠️ Небезпечна зона', '⚠️ 위험 구역'],
+    ['Profile icons', 'Icônes du profil', 'Iconos del perfil', 'Profilsymbole', 'Значки профиля', '个人资料图标', 'プロフィールアイコン', 'Іконки профілю', '프로필 아이콘'],
+    ['Profile Showcase', 'Vitrine du profil', 'Vitrina del perfil', 'Profil-Schaukasten', 'Витрина профиля', '个人资料展示', 'プロフィール展示', 'Вітрина профілю', '프로필 전시'],
+    ['Birthday Confetti', 'Confettis d’anniversaire', 'Confeti de cumpleaños', 'Geburtstagskonfetti', 'Конфетти на день рождения', '生日彩纸', '誕生日の紙吹雪', 'Конфеті на день народження', '생일 축하 색종이'],
+    ['Hide From Leaderboards', 'Masquer des classements', 'Ocultar de las clasificaciones', 'Aus Ranglisten ausblenden', 'Скрыть из таблиц лидеров', '从排行榜隐藏', 'ランキングから非表示', 'Приховати з таблиць лідерів', '순위표에서 숨기기'],
+    ['Profile', 'Profil', 'Perfil', 'Profil', 'Профиль', '个人资料', 'プロフィール', 'Профіль', '프로필'],
+    ['Inventory & loadout', 'Inventaire et équipement', 'Inventario y equipo', 'Inventar und Ausrüstung', 'Инвентарь и снаряжение', '库存与装备', 'インベントリと装備', 'Інвентар і спорядження', '인벤토리 및 장비'],
+    ['Game Stats', 'Statistiques de jeu', 'Estadísticas de juego', 'Spielstatistik', 'Игровая статистика', '游戏统计', 'ゲーム統計', 'Ігрова статистика', '게임 통계'],
+    ['8-Ball Stats', 'Statistiques du 8-ball', 'Estadísticas de bola 8', '8-Ball-Statistik', 'Статистика 8-ball', '八球统计', 'エイトボールの統計', 'Статистика 8-ball', '8볼 통계'],
+    ['9-Ball Stats', 'Statistiques du 9-ball', 'Estadísticas de bola 9', '9-Ball-Statistik', 'Статистика 9-ball', '九球统计', 'ナインボールの統計', 'Статистика 9-ball', '9볼 통계'],
+    ['Bets', 'Mises', 'Apuestas', 'Wetten', 'Ставки', '投注', '賭け', 'Ставки', '베팅'],
+    ['Tips', 'Pourboires', 'Propinas', 'Trinkgelder', 'Чаевые', '打赏', 'チップ', 'Чайові', '팁'],
+    ['Light Mode', 'Mode clair', 'Modo claro', 'Heller Modus', 'Светлая тема', '浅色模式', 'ライトモード', 'Світла тема', '라이트 모드'],
+    ['Sound Effects', 'Effets sonores', 'Efectos de sonido', 'Soundeffekte', 'Звуковые эффекты', '音效', '効果音', 'Звукові ефекти', '효과음'],
+    ['Volume', 'Volume', 'Volumen', 'Lautstärke', 'Громкость', '音量', '音量', 'Гучність', '음량'],
+    ['18+ Mode', 'Mode 18+', 'Modo 18+', '18+-Modus', 'Режим 18+', '18+ 模式', '18+モード', 'Режим 18+', '18+ 모드'],
+    ['Off', 'Désactivé', 'Desactivado', 'Aus', 'Выкл.', '关闭', 'オフ', 'Вимкнено', '꺼짐'],
+    ['Connected', 'Connectés', 'Conectados', 'Verbunden', 'Подключено', '已连接', '接続済み', 'Підключені', '연결됨'],
+    ['Typing', 'Saisie', 'Mecanografía', 'Tippen', 'Печать', '打字', 'タイピング', 'Набір тексту', '타이핑'],
+    ['Activity', 'Activité', 'Actividad', 'Aktivität', 'Активность', '活动', 'アクティビティ', 'Активність', '활동'],
+    ['Developer', 'Développement', 'Desarrollo', 'Entwicklung', 'Разработка', '开发', '開発', 'Розробка', '개발'],
+    ['Social', 'Réseaux sociaux', 'Social', 'Soziales', 'Соцсети', '社交', 'ソーシャル', 'Соцмережі', '소셜'],
+    ['Creator', 'Création', 'Creadores', 'Kreative', 'Авторы', '创作者', 'クリエイター', 'Автори', '크리에이터'],
+    ['Self-hosted', 'Auto-hébergé', 'Alojamiento propio', 'Selbst gehostet', 'Самостоятельный хостинг', '自行托管', 'セルフホスト', 'Власний хостинг', '자체 호스팅'],
+    ['Refresh', 'Actualiser', 'Actualizar', 'Aktualisieren', 'Обновить', '刷新', '更新', 'Оновити', '새로고침']
+  ];
+  const catalog = new Map([...rows.map(row => [row[0], [...row, ...(newLocales[row[0]] || ['', ''])]]), ...costRows.map(row => [row[0], row]), ...menuRows.map(row => [row[0], row])]);
   const normalize = value => Object.hasOwn(languages, value) ? value : /^fr\b/i.test(value) ? 'fr-CA' : /^zh\b/i.test(value) ? 'zh-Hans' : Object.hasOwn(languages, String(value).split('-')[0]) ? String(value).split('-')[0] : 'en';
   let locale = 'en';
   try { locale = normalize(localStorage.getItem('omerta_language') || navigator.language || 'en'); } catch (_) {}
@@ -314,7 +346,7 @@
   const originals = new WeakMap();
   // These are interface-owned elements only. Profiles, artwork, item names,
   // messages, identifiers and editor values deliberately stay outside this list.
-  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
+  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, .settings-section-title, .settings-subgroup-title, .danger-action-title, #apiConnectionCategory option, #refreshApiConnections, #profileShowcaseInput option, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
   const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #audioVolumeMenu, #quickVolume, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
   const initialTextTargets = [];
   const initialAttributeTargets = [];

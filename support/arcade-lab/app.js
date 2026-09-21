@@ -8,6 +8,7 @@ export const context = {
   trail: [],
   active: true,
   light: false,
+  locale: "en",
 };
 export const root = document.getElementById("game");
 export function notice(message) {
@@ -75,6 +76,7 @@ window.addEventListener("message", (event) => {
     : [];
   context.active = !!data.active;
   context.light = !!data.light;
+  context.locale = ["en", "fr-CA", "es", "de", "ru", "zh-Hans", "ja", "uk", "ko"].includes(data.locale) ? data.locale : "en";
   document.body.classList.toggle("light", context.light);
   window.dispatchEvent(new Event("arcadecontext"));
 });
