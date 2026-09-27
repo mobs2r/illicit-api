@@ -99,6 +99,27 @@ function buildRoundTape(events, ticks, steamId, rosterIds = []) {
   return rounds;
 }
 
+function matchEvidence(events, ticks, steamId) {
+  const end = asRows(events).find(e => eventName(e) === 'cs_win_panel_match');
+  const kicks = new Set([39, 41, 150, 151, 155, 156, 157, 158, 159]);
+  const kick = asRows(events).find(e => eventName(e) === 'player_disconnect'
+    && stringValue(e, 'user_steamid', 'userid_steamid', 'xuid') === steamId
+    && e.is_warmup_period === false && kicks.has(Number(e.reason))
+    && (!end || numberValue(e, 'tick') < numberValue(end, 'tick')));
+  const starts = new Set(asRows(events).filter(e => eventName(e) === 'round_start' && e.is_warmup_period === false).map(e => numberValue(e, 'tick')));
+  const mine = new Map(asRows(ticks).filter(t => starts.has(numberValue(t, 'tick')) && stringValue(t, 'steamid', 'steam_id') === steamId && [2, 3].includes(numberValue(t, 'team_num'))).map(t => [numberValue(t, 'tick'), numberValue(t, 'team_num')]));
+  const together = new Map();
+  for (const row of asRows(ticks)) {
+    const id = stringValue(row, 'steamid', 'steam_id'), tick = numberValue(row, 'tick');
+    if (id !== steamId && /^7656119\d{10}$/.test(id) && mine.has(tick) && mine.get(tick) === numberValue(row, 'team_num')) {
+      if (!together.has(id)) together.set(id, new Set());
+      together.get(id).add(tick);
+    }
+  }
+  return { kick: { verified: Boolean(kick), reason: kick ? Number(kick.reason) : null },
+    teammates: [...together].filter(([, rounds]) => rounds.size >= Math.max(3, Math.ceil(mine.size / 2))).map(([id]) => id) };
+}
+
 function main() {
   const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
   const demoPath = process.argv[2];
@@ -106,7 +127,7 @@ function main() {
   if (!demoPath || !playerQuery) throw new Error('The parser did not receive a demo and player.');
   const header = parseHeader(demoPath) || {};
   const players = asRows(parsePlayerInfo(demoPath));
-  const events = asRows(parseEvents(demoPath, ['player_death', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match']));
+  const events = asRows(parseEvents(demoPath, ['player_death', 'player_disconnect', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match'], undefined, ['is_warmup_period']));
   const player = findPlayer(players, playerQuery);
   const steamId = stringValue(player, 'steamid', 'steam_id');
   const playerName = stringValue(player, 'name') || 'Unknown player';
@@ -134,6 +155,7 @@ function main() {
   const kdRatio = playerDeaths === 0 ? kills.length : kills.length / playerDeaths;
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';
   process.stdout.write(JSON.stringify({
+    ...matchEvidence(events, ticks, steamId),
     mapName: stringValue(header, 'map_name', 'mapName') || 'Unknown map',
     gameMode: stringValue(header, 'game_mode', 'gameMode') || 'unknown',
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
@@ -145,7 +167,7 @@ function main() {
   }));
 }
 
-module.exports = { buildRoundTape };
+module.exports = { buildRoundTape, matchEvidence };
 if (require.main === module) {
   try {
     main();

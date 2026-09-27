@@ -11,21 +11,26 @@
   <main class="shell" aria-label="Configure Chaster-Strike">
     <section class="panel">
       <form class="form" id="configForm" hidden>
-        <div class="section-copy"><span class="eyebrow">01 · CONSEQUENCES</span><h2>Choose the match contract</h2><p>The preset changes how verified performance translates into lock time. It never changes the evidence used.</p></div>
-        <label class="field"><small>Consequence preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select><span class="field-help" id="presetHelp"></span></label>
+        <div class="section-copy"><h2>Settings</h2><p>Choose how verified matches affect this lock.</p></div>
+        <label class="field"><small>Preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select><span class="field-help" id="presetHelp"></span></label>
         <div class="divider"></div>
-        <div class="section-copy"><span class="eyebrow">02 · SAFETY</span><h2>Control what may apply</h2></div>
-        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Verified competitive matches only</strong><small>Unknown and casual modes can be reviewed, but cannot grant time relief.</small></span></label>
-        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze on a severe throw</strong><small>A high-confidence, decisive failure may freeze the lock under this contract.</small></span></label>
-        <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Require manual verification</strong><small>Keep every judgement pending until it is reviewed. Leave off for automatic application.</small></span></label>
-        <label class="field"><small>Daily relief cap</small><select id="dailyReliefCapSeconds"><option value="1800">30 minutes</option><option value="900">15 minutes</option><option value="0">No relief</option></select><span class="field-help">Limit the total time removed from the lock in one UTC day.</span></label>
-        <div class="notice"><span aria-hidden="true">✓</span><p>Match evidence is resolved server-side. Steam and Chaster credentials are never placed in this frame.</p></div>
+        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Competitive</strong><small>Unknown and casual modes cannot grant relief.</small></span></label>
+        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze</strong><small>Freeze on a qualifying severe loss.</small></span></label>
+        <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Review</strong><small>Hold results for manual review. Leave off for automatic application.</small></span></label>
+        <label class="field"><small>Relief</small><select id="dailyReliefCapSeconds"><option value="1800">30m / day</option><option value="900">15m / day</option><option value="0">Off</option></select><span class="field-help">Maximum relief per UTC day.</span></label>
+        <div class="settings-grid">
+          <label class="field"><span>Kills</span><input id="killCredit" type="number" min="0" max="600" step="1"><small>Relief per kill, in seconds.</small></label>
+          <label class="field"><span>Deaths</span><input id="deathTax" type="number" min="0" max="1200" step="1"><small>Penalty per death, in seconds.</small></label>
+          <label class="field"><span>Kicks</span><input id="kickPenaltySeconds" type="number" min="0" max="7200" step="1"><small>Confirmed kick penalty, in seconds. 0 disables.</small></label>
+          <label class="field"><span>Keyholder Co-Op</span><input id="coopBonusSeconds" type="number" min="0" max="900" step="1"><small>Relief for verified play on the same team. 0 disables.</small></label>
+        </div>
+        <label class="toggle"><input id="leaderboardEnabled" type="checkbox"><span><strong>Leaderboard</strong><small>Share results within the keyholder's group.</small></span></label>
         <p class="save-state" id="saveState" aria-live="polite"></p>
       </form>
       <div class="loading" id="loading"><p>Loading configuration…</p></div>
     </section>
     <footer class="site-footer">
-      <div class="footer-brands"><a class="illicit-brand" href="https://illicit.page/" target="_blank" rel="noopener">ILLICIT<small>CORPORATION</small></a><span class="brand-cross" aria-hidden="true">×</span><a class="chaster-brand" href="https://chaster.app/" target="_blank" rel="noopener"><svg width="22" height="26" viewBox="0 0 24 28" aria-hidden="true"><path d="M6 11V7a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="2" y="10" width="20" height="17" rx="2" fill="currentColor"/></svg>Chaster</a></div>
+      <div class="footer-brands"><a class="illicit-brand" href="https://illicit.page/" target="_blank" rel="noopener">ILLICIT<small>CORPORATION</small></a><span class="brand-cross" aria-hidden="true">×</span><a class="chaster-brand" href="https://chaster.app/" target="_blank" rel="noopener"><svg width="21" height="24" viewBox="0 0 448 512" aria-hidden="true"><!-- Font Awesome Free 5.15.4, CC BY 4.0: https://fontawesome.com/license/free --><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg>Chaster</a></div>
       <nav aria-label="Footer"><a href="https://illicit.page/" target="_blank" rel="noopener">Company</a><a href="https://omerta.chat/" target="_blank" rel="noopener">Omerta Chat ↗</a><a href="https://chaster.app/" target="_blank" rel="noopener">Chaster ↗</a></nav>
       <p>Built by Illicit Corporation. Your lock remains under Chaster's control.</p>
     </footer>

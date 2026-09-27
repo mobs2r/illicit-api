@@ -1,173 +1,102 @@
 'use strict';
-
 const app = document.getElementById('app');
-let sessionToken = '';
-let lastSnapshot = null;
-let selectedView = '';
-let refreshing = false;
-let setupDirty = false;
-let savingSetup = false;
-
-function actionText(actions) {
-  return (actions || []).map(action => action.name === 'freeze' ? 'Freeze' : `${action.name === 'remove_time' ? '−' : '+'}${Math.round(action.seconds / 60 * 10) / 10} min`).join(' · ') || 'No time change';
+let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, saving=false;
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
+const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
+function hashToken(name) { try {return String(JSON.parse(decodeURIComponent(location.hash.slice(1)))?.[name] || '');} catch {return '';} }
+async function api(action,body={}) {
+  const response=await fetch(`/api/chasterstrike/extension/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,...body})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw Object.assign(new Error(data.error || 'Please try again.'),{status:response.status});
+  return data;
 }
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[character]));
+const option=(value,label,selected)=>`<option value="${value}" ${Number(selected)===value?'selected':''}>${label}</option>`;
+function controls(config) {
+  const number=(key,label,max,help)=>`<label class="field"><span>${label}</span><div class="input-unit"><input name="${key}" type="number" min="0" max="${max}" step="1" required value="${Number(config[key])||0}"><span>sec</span></div><small>${help}</small></label>`;
+  const toggle=(key,label,help)=>`<label class="toggle"><input name="${key}" type="checkbox" ${config[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
+  return `<input name="assistFraction" type="hidden" value="${Number(config.assistFraction)||0}"><div class="settings-grid">
+    <label class="field"><span>Preset</span><select name="preset">${['merciful','balanced','strict'].map(p=>`<option ${config.preset===p?'selected':''}>${p}</option>`).join('')}</select><small>Match and round scoring.</small></label>
+    <label class="field"><span>Relief</span><select name="dailyReliefCapSeconds">${option(0,'Off',config.dailyReliefCapSeconds)}${option(900,'15m / day',config.dailyReliefCapSeconds)}${option(1800,'30m / day',config.dailyReliefCapSeconds)}</select><small>Maximum relief per UTC day.</small></label>
+    ${number('killCredit','Kills',600,'Relief per kill.')}${number('deathTax','Deaths',1200,'Penalty per death.')}
+    ${number('kickPenaltySeconds','Kicks',7200,'Confirmed kick only; 0 disables.')}${number('coopBonusSeconds','Keyholder Co-Op',900,'Same team for at least half the recorded rounds; 0 disables.')}
+  </div><div class="settings-toggles">${toggle('officialOnly','Competitive','Relief requires a recognized competitive mode.')}${toggle('clutchFreeze','Freeze','Freeze on a qualifying severe loss.')}${toggle('manualApproval','Review','Hold results for manual review.')}${toggle('leaderboardEnabled','Leaderboard','Share results with this keyholder’s group.')}</div>`;
 }
-
-function hashToken(name) {
-  try {
-    const value = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-    return String(value?.[name] || '');
-  } catch (_) {
-    return '';
-  }
+function matchRow(item) {
+  const s=item.stats||{}, applied=item.appliedActions?.length>0, total=actionsTotal(applied?item.appliedActions:item.plannedActions);
+  const date=new Date(item.analyzedAt); const time=Number.isNaN(date.getTime())?'':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const metric=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong></div>`;
+  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="result-mark ${esc(s.result)}">${s.result==='win'?'W':s.result==='loss'?'L':s.result==='tie'?'D':'·'}</span><span class="match-name"><strong>${esc(item.mapName||'CS2')}</strong><small>${esc(time)}</small></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':''}">${duration(total)}<small>${esc(item.actionStatus||'pending')}</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+    <div class="match-body"><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
+    ${s.kicked?'<p class="event-note">Confirmed kick</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op verified</p>':''}
+    <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map(r=>`<span class="${r.won===true?'won':r.won===false?'lost':''}" title="Round ${r.n}: ${r.kills}K / ${r.deaths}D / ${r.assists}A">${r.n}</span>`).join('')}</div>
+    <div class="breakdown">${(s.breakdown||[]).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div>
+    <p class="field-help">${applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
-
 function render(data) {
-  const lock = data.lock || {};
-  const config = data.session?.config || {};
-  const readiness = data.readiness || {};
-  const steam = readiness.steam || {};
-  const analyses = Array.isArray(data.analyses) ? data.analyses : [];
-  const needsAuth = data.auth?.required !== false && data.auth?.signedIn !== true;
-  const connected = readiness.matchHistoryConnected === true;
-  const ready = Boolean(lock.id) && connected && readiness.resolverOnline && readiness.automationEnabled;
-  const statusLabel = needsAuth ? 'Sign in required' : !connected ? 'Connect Steam' : ready ? 'Ready for matches' : 'Automation pending';
-  const steamCodes = 'https://steamcommunity.com/my/gcpd/730?tab=authcodes';
-  const openSections = new Set(Array.from(app.querySelectorAll('details[open][id]'), el => el.id));
-  const external = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
-  const steamSignIn = `/auth/steam?returnTo=${encodeURIComponent(location.origin + location.pathname)}`;
-  app.innerHTML = `
-    <div class="hero-row">
-      <div class="lock-heading"><h2>${escapeHtml(lock.title || 'Chaster-Strike')}</h2><span class="badge ${ready ? 'ready' : 'attention'}"><span class="status-dot"></span>${statusLabel}</span></div>
-      ${data.selfLock ? '<label class="session-role">Self-Lock <select class="role-picker" id="roleView" aria-label="Self-lock perspective" title="View only; does not change permissions"><option value="wearer">Wearer</option><option value="keyholder">Holder</option></select></label>' : `<span class="session-role">${data.role === 'keyholder' ? 'Holder' : data.role === 'wearer' ? 'Wearer' : 'Viewer'}</span>`}
-    </div>
-    <p class="session-summary">${escapeHtml(config.preset || 'balanced')} · ${config.manualApproval ? 'Manual review' : 'Automatic'} · ${Number(readiness.queuedMatches) || 0} queued${steam.idSuffix ? ' · Steam ····' + escapeHtml(steam.idSuffix) : ''}</p>
-    ${data.role === 'wearer' && needsAuth ? `<div class="auth-gate">
-      <strong>Sign in to connect match history</strong>
-      <p>Use Steam directly, or sign in through Omerta Chat. Your Chaster lock stays separate from the Omerta account.</p>
-      <div class="actions"><a class="button" href="${steamSignIn}" target="_blank" rel="noopener noreferrer">Sign in with Steam ↗</a><a class="button secondary" href="https://omerta.chat/" target="_blank" rel="noopener noreferrer">Open Omerta Chat ↗</a></div>
-      <p class="field-help">After signing in, return here and press Refresh.</p>
-    </div>` : data.role === 'wearer' ? `<details class="connection-section" id="connectionSection" ${!connected || readiness.connectionError || openSections.has('connectionSection') ? 'open' : ''}>
-      <summary>${connected ? 'Steam connected · Edit codes' : 'Connect your matches'}</summary>
-      <form class="match-setup" id="matchSetup">
-        <div class="setup-fields ${readiness.steamId ? 'known-steam' : ''}">
-          ${readiness.steamId ? `<input id="steamId" name="steamId" type="hidden" value="${escapeHtml(readiness.steamId)}" readonly>` : `<div class="code-field"><div class="field-heading"><label for="steamId">SteamID64</label>${external('https://store.steampowered.com/account/', 'Find ID')}</div><input id="steamId" name="steamId" type="text" inputmode="numeric" pattern="7656119[0-9]{10}" minlength="17" maxlength="17" placeholder="Your 17-digit Steam ID" required></div>`}
-          <div class="code-field"><div class="field-heading"><label for="gameAuthCode">Authentication code</label>${external(steamCodes, 'Get / generate')}</div><input id="gameAuthCode" name="gameAuthCode" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste authentication code" required></div>
-          <div class="code-field"><div class="field-heading"><label for="latestShareCode">Match share code</label>${external(steamCodes, 'Get latest')}</div><input id="latestShareCode" name="latestShareCode" type="text" autocomplete="off" spellcheck="false" maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" required></div>
-        </div>
-        <div class="actions"><button class="button" id="saveMatchSetup" type="submit">${connected ? 'Save codes' : 'Connect'}</button><span class="field-help">No Omerta account needed.</span></div>
-      </form>
-    </details><p class="setup-result${readiness.connectionError ? ' error' : ''}" id="setupResult" role="status">${escapeHtml(readiness.connectionError || '')}</p>` : '<p class="holder-note">Steam setup is managed by the wearer.</p>'}
-    <div class="secondary-sections">
-      <details class="compact-details" id="activitySection" ${openSections.has('activitySection') ? 'open' : ''}><summary>Activity${analyses.length ? ' · ' + analyses.length : ''}</summary>
-        <div class="history">${analyses.length ? analyses.map(item => `<article><div><strong>${escapeHtml(item.mapName || 'CS2 match')}</strong><span class="activity-change">${escapeHtml(actionText(item.appliedActions?.length ? item.appliedActions : item.plannedActions))}${item.appliedActions?.length ? ' applied' : ' planned'}</span></div><span class="activity-status">${escapeHtml(item.actionStatus || 'pending')}</span></article>`).join('') : '<p>No processed matches yet.</p>'}</div>
-      </details>
-      <details class="compact-details" id="helpSection" ${openSections.has('helpSection') ? 'open' : ''}><summary>Help & status</summary><div class="help-content">
-        <p>On Steam’s code page, generate an authentication code if needed, then copy it and your most recent match token here. No match token? Finish a Premier or Competitive match and check again.</p>
-        <p>Use codes from the same Steam account. Never enter your Steam password. Codes are stored encrypted.</p>
-        <p>Only matches started after this extension was added can count. Manual review currently uses the Omerta console.</p>
-        <p>${readiness.resolverOnline ? 'Resolver online.' : 'Automatic matching is pending server setup.'} ${readiness.automationEnabled ? 'Worker enabled.' : 'Automatic worker is pending server setup.'}</p>
-        ${external('https://omerta.chat/?chaster-strike', 'Open Match Console')}
-      </div></details>
-      <button class="text-button" id="refreshSession" type="button">Refresh</button>
-    </div>
+  const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
+  const linked=data.auth?.signedIn===true, connected=readiness.matchHistoryConnected===true;
+  const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
+  const open=new Set([...app.querySelectorAll('details[open][id]')].map(e=>e.id));
+  const wins=rows.filter(r=>r.stats?.result==='win').length;
+  const relief=rows.reduce((n,r)=>n+(r.appliedActions||[]).filter(a=>a.name==='remove_time').reduce((m,a)=>m+Number(a.seconds||0),0),0);
+  app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${esc(data.selfLock || /^self.lock$/i.test(data.lock?.title||'')?'Self-Lock':data.lock?.title||'Chaster-Strike')}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span><span class="session-role">${data.selfLock?'Self-Lock':data.role==='keyholder'?'Keyholder':'Wearer'}</span><button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
+    <div class="overview"><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div><small>Relief</small><strong class="relief">${duration(-relief)}</strong></div></div>
+    ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
+    <details class="connection-section" id="connectionSection" ${open.has('connectionSection')||linked&&!connected?'open':''}><summary>Settings<span class="summary-note">${identity.steamId?'Steam linked':'Steam required'}</span></summary><div class="settings-content">
+      ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
+      ${data.role==='keyholder'?`<p class="field-help">${identity.holderLinked?'Your Steam account is linked for Co-Op.':'Connect your Steam account above to enable Co-Op rewards.'}</p>`:''}
+      <form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button>${!data.selfLock&&data.role==='wearer'?'<span class="field-help">Only your keyholder can lower penalties or increase rewards.</span>':''}</div></form>
+    </div></details>
+    <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
+    <section class="feed"><div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}</section>
+    ${config.leaderboardEnabled&&data.lock?.keyholder?'<details class="connection-section" id="leaderboardSection"><summary>Leaderboard</summary><div id="leaderboardContent" class="leaderboard-content"></div></details>':''}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
-  const picker = document.getElementById('roleView');
-  if (picker) {
-    picker.value = selectedView || 'wearer';
-    picker.onchange = () => { selectedView = picker.value; };
-  }
-  document.getElementById('refreshSession').onclick = refresh;
-  const setupForm = document.getElementById('matchSetup');
-  if (setupForm) {
-    setupForm.oninput = () => { setupDirty = true; };
-    setupForm.onsubmit = saveMatchSetup;
-  }
+  for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
+  document.getElementById('refreshSession').onclick=()=>refresh();
+  const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
+  document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
+  document.getElementById('settingsForm').addEventListener('submit',saveSettings);
+  for(const form of app.querySelectorAll('form')) form.addEventListener('input',()=>setupDirty=true);
+  document.querySelector('[name="preset"]').addEventListener('change',event=>{
+    const defaults={merciful:[120,120,.35],balanced:[150,180,.3],strict:[150,300,.25]}[event.target.value];
+    document.querySelector('[name="killCredit"]').value=defaults[0];document.querySelector('[name="deathTax"]').value=defaults[1];
+    document.querySelector('[name="assistFraction"]').value=defaults[2];
+  });
+  document.getElementById('leaderboardSection')?.addEventListener('toggle',async event=>{
+    if(!event.target.open)return;
+    const target=document.getElementById('leaderboardContent');target.textContent='Loading…';
+    try {const result=await api('leaderboard');target.innerHTML=result.leaderboard.length?`<table><thead><tr><th>#</th><th>Player</th><th>Wins</th><th>Matches</th><th>K/D</th></tr></thead><tbody>${result.leaderboard.map(r=>`<tr><td>${r.rank}</td><td>${esc(r.name)}${r.you?' · You':''}</td><td>${r.wins}</td><td>${r.matches}</td><td>${(r.kills/Math.max(1,r.deaths)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'No shared matches yet.';}catch(e){target.textContent=e.message;}
+  });
 }
-
-async function saveMatchSetup(event) {
-  event.preventDefault();
-  if (savingSetup || refreshing) return;
-  savingSetup = true;
-  const form = event.currentTarget;
-  const button = document.getElementById('saveMatchSetup');
-  const status = document.getElementById('setupResult');
-  button.disabled = true;
-  status.classList.remove('error');
-  status.textContent = 'Checking your codes with Steam…';
-  try {
-    const fields = new FormData(form);
-    const response = await fetch('/api/chasterstrike/extension/steam-connection', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mainToken: sessionToken, steamId: fields.get('steamId'), gameAuthCode: fields.get('gameAuthCode'), latestShareCode: fields.get('latestShareCode') })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || 'Could not connect match history. Please try again.');
-    form.elements.gameAuthCode.value = '';
-    form.elements.latestShareCode.value = '';
-    setupDirty = false;
-    savingSetup = false;
-    await refresh();
-    const updatedStatus = document.getElementById('setupResult');
-    if (updatedStatus) updatedStatus.textContent = 'Steam connected. Codes saved.';
-    const connectionSection = document.getElementById('connectionSection');
-    if (connectionSection) connectionSection.open = false;
-  } catch (error) {
-    status.classList.add('error');
-    status.textContent = error.message;
-  } finally {
-    savingSetup = false;
-    if (button.isConnected) button.disabled = false;
-  }
+async function loginSteam() {
+  const popup=window.open('about:blank','strike-steam','width=760,height=800');
+  try {const data=await api('login');if(popup)popup.location=data.url;else throw new Error('Allow the Steam sign-in window, then retry.');}
+  catch(e){popup?.close();document.getElementById('setupResult').textContent=e.message;}
 }
-
+async function saveForm(event, action, values) {
+  event.preventDefault();if(saving)return;saving=true;
+  const button=event.currentTarget.querySelector('button');button.disabled=true;
+  const status=document.getElementById('setupResult');status.textContent='Saving…';
+  try {await api(action,values);setupDirty=false;saving=false;await refresh();document.getElementById('setupResult').textContent='Saved.';}
+  catch(e){status.textContent=e.message;status.classList.add('error');}
+  finally{saving=false;if(button.isConnected)button.disabled=false;}
+}
+function saveMatches(event) {return saveForm(event,'steam-connection',Object.fromEntries(new FormData(event.currentTarget)));}
+function saveSettings(event) {
+  const fields=new FormData(event.currentTarget), config={...lastSnapshot.session.config};
+  for(const [key,value] of fields) config[key]=key==='preset'?value:Number(value);
+  for(const key of ['officialOnly','clutchFreeze','manualApproval','leaderboardEnabled'])config[key]=fields.has(key);
+  return saveForm(event,'settings',{config});
+}
 async function refresh() {
-  if (refreshing || savingSetup || !sessionToken) return;
-  refreshing = true;
-  const button = document.getElementById('refreshSession');
-  if (button) button.disabled = true;
-  try {
-    const response = await fetch('/api/chasterstrike/extension/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mainToken: sessionToken })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(data.error || 'This extension session could not be loaded.'), { status: response.status });
-    lastSnapshot = data;
-    if (!setupDirty) render(data);
-  } catch (error) {
-    const needsNewToken = error.status === 401 || error.status === 403;
-    if (lastSnapshot) {
-      const status = document.getElementById('refreshState');
-      if (status) status.textContent = needsNewToken
-        ? 'This session needs authorization. Reopen Chaster-Strike from your lock.'
-        : 'Could not refresh. Showing the last snapshot. Please try Refresh again.';
-      return;
-    }
-    app.innerHTML = `<div class="loading"><div><h2>Session unavailable</h2><p class="error">${escapeHtml(error.message)}</p><p>${needsNewToken ? 'Close this panel and open Chaster-Strike from the lock again for a fresh token.' : 'The status page could not load. This does not mean your lock has ended. Please try again.'}</p>${needsNewToken ? '' : '<button class="button secondary" id="refreshSession" type="button">Try again</button>'}</div></div>`;
-    const retryButton = document.getElementById('refreshSession');
-    if (retryButton) retryButton.onclick = refresh;
-  } finally {
-    refreshing = false;
-    if (button?.isConnected) button.disabled = false;
-  }
+  if(refreshing||saving||!sessionToken)return;refreshing=true;
+  try {const data=await api('session');lastSnapshot=data;if(!setupDirty)render(data);}
+  catch(e) {if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Retrying…';}
+    else {app.innerHTML=`<div class="loading"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
+  finally{refreshing=false;}
 }
-
-function start() {
-  sessionToken = hashToken('mainToken');
-  history.replaceState(null, '', location.pathname);
-  if (!sessionToken) {
-    app.innerHTML = '<div class="loading"><div><h2>Open this page inside Chaster</h2><p>Open Chaster-Strike from your active lock to securely load its status.</p></div></div>';
-    return;
-  }
-  refresh();
-  setInterval(() => { if (!document.hidden && !setupDirty && !savingSetup) refresh(); }, 45000);
-}
-
-start();
+sessionToken=hashToken('mainToken');
+history.replaceState(null, '', location.pathname);
+if(sessionToken){refresh();setInterval(()=>{if(!document.hidden&&!setupDirty&&!saving)refresh();},15000);addEventListener('focus',()=>{if(!setupDirty)refresh();});}
+else app.innerHTML='<div class="loading"><h2>Chaster-Strike</h2><p>Open this extension from your Chaster lock.</p></div>';

@@ -45668,15 +45668,14 @@
            <div class="item-meta">${connection.lastSyncAt ? `Last sync ${escapeHtml(new Date(connection.lastSyncAt).toLocaleString())}` : 'Saved; verification has not completed yet.'}${data.automationEnabled ? ' · Background sync is active for extension locks.' : ''}</div>`
         : `<div class="chasterstrike-secret-grid">
              <div>
-               <div class="setting-label">Game Authentication Code</div>
+               <div class="setting-label">Authentication <a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></div>
                <input class="setting-input" id="chasterStrikeGameAuthCode" type="password" placeholder="AAAA-AAAAA-AAAA" autocomplete="off" data-no-autofill="true">
              </div>
              <div>
-               <div class="setting-label">Most Recently Completed Match Token</div>
+               <div class="setting-label">Sharecode <a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></div>
                <input class="setting-input" id="chasterStrikeLatestCode" type="password" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true">
              </div>
-             <button type="button" class="omerta-btn" id="chasterStrikeConnectSteam" onclick="saveChasterStrikeSteamConnection()" ${steam.identity && steam.historyApiConfigured ? '' : 'disabled'}>Save & Verify</button>
-             <a class="item-meta" href="https://steamcommunity.com/my/gcpd/730/?tab=authcodes" target="_blank" rel="noopener noreferrer">Open CS2 Personal Game Data on Steam</a>
+             <button type="button" class="omerta-btn" id="chasterStrikeConnectSteam" onclick="saveChasterStrikeSteamConnection()" ${steam.identity && steam.historyApiConfigured ? '' : 'disabled'}>Save</button>
              <div class="item-meta">Both values are encrypted at rest and can be revoked from Steam. Chaster-Strike never sends them to the browser again.</div>
            </div>`;
       const codes = Array.isArray(data.shareCodes) ? data.shareCodes : [];
@@ -45741,11 +45740,14 @@
           ${pendingHtml || '<div class="item-meta">No pending judgements.</div>'}
         </div>
         <details class="chasterstrike-card" style="grid-column:1 / -1;">
-          <summary>Saved Contract</summary>
+          <summary>Settings</summary>
           <div class="item-meta">With a keyholder snapshot, changes may only tighten the saved contract. Relief resets at midnight UTC; failed or uncertain attempts still consume the reserved allowance.</div>
-          <label class="setting-label" for="chasterStrikeContract">Contract JSON</label>
-          <textarea class="setting-input" id="chasterStrikeContract" rows="10" spellcheck="false">${escapeHtml(JSON.stringify(contract, null, 2))}</textarea>
-          <button type="button" class="omerta-btn" onclick="saveChasterStrikeContract()">Save Contract</button>
+          <div class="chasterstrike-secret-grid" id="chasterStrikeContractFields">
+            ${[['killCredit','Kills',600],['deathTax','Deaths',1200],['kickPenaltySeconds','Kicks',7200]].map(([key,label,max])=>`<label class="setting-label">${label} (seconds)<input class="setting-input" data-strike-contract="${key}" type="number" min="0" max="${max}" step="1" value="${Number(contract[key])||0}"></label>`).join('')}
+            <label class="setting-label">Relief<select class="setting-input" data-strike-contract="dailyReliefCapSeconds">${[0,900,1800].map(n=>`<option value="${n}" ${Number(contract.dailyReliefCapSeconds)===n?'selected':''}>${n/60}m / day</option>`).join('')}</select></label>
+          </div>
+          <div class="item-meta">Kick penalties require a confirmed kick in a resolved match. Keyholder Co-Op and group leaderboards are configured in the Chaster extension.</div>
+          <button type="button" class="omerta-btn" onclick="saveChasterStrikeContract()">Save</button>
         </details>`;
       const player = document.getElementById('chasterStrikePlayer');
       if (player && !player.value && steam.identity?.providerUserId) player.value = steam.identity.providerUserId;
@@ -45957,7 +45959,8 @@
       const restrictedCurrent = restrictedGameContext();
       if (!restrictedCurrent) return;
       try {
-        const contract = JSON.parse(document.getElementById('chasterStrikeContract').value);
+        const contract = { ...chasterStrikeDashboard.contract };
+        for (const input of document.querySelectorAll('[data-strike-contract]')) contract[input.dataset.strikeContract] = Number(input.value);
         const res = await fetch(`${API_BASE}/api/chasterstrike/contract`, { method: 'PUT', credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }, body: JSON.stringify({ contract }) });
         const data = await res.json();

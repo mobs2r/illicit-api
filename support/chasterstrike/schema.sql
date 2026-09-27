@@ -1,3 +1,20 @@
+CREATE TABLE IF NOT EXISTS public.chasterstrike_steam_identities (
+  chaster_user_id text PRIMARY KEY,
+  steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
+  verified_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_steam_identities ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_steam_identities FROM PUBLIC, anon, authenticated;
+CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_preferences (
+  session_id text PRIMARY KEY,
+  holder_id text,
+  config jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(config) = 'object'),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_extension_preferences ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_extension_preferences FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_preferences_holder ON public.chasterstrike_extension_preferences(holder_id);
+
 CREATE TABLE IF NOT EXISTS public.chasterstrike_contracts (
   account_id text PRIMARY KEY,
   contract jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(contract) = 'object'),

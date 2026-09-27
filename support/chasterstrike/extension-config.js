@@ -10,6 +10,7 @@ const dailyReliefCapSeconds = document.getElementById('dailyReliefCapSeconds');
 const saveState = document.getElementById('saveState');
 const presetHelp = document.getElementById('presetHelp');
 let configurationToken = '';
+let loadedConfiguration = {};
 
 const PRESET_HELP = {
   merciful: 'Smaller penalties and more room for verified positive play.',
@@ -49,6 +50,9 @@ function tellParent(event, payload = {}) {
 
 function currentConfiguration() {
   return {
+    ...loadedConfiguration,
+    ...Object.fromEntries(['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds'].map(key=>[key,Number(document.getElementById(key).value)||0])),
+    leaderboardEnabled: document.getElementById('leaderboardEnabled').checked,
     preset: preset.value,
     officialOnly: officialOnly.checked,
     clutchFreeze: clutchFreeze.checked,
@@ -84,7 +88,13 @@ addEventListener('message', event => {
   } catch (_) {}
 });
 
-preset.addEventListener('change', renderPresetHelp);
+preset.addEventListener('change', () => {
+  renderPresetHelp();
+  const defaults = { merciful: [120,120,.35], balanced: [150,180,.3], strict: [150,300,.25] }[preset.value];
+  document.getElementById('killCredit').value = defaults[0];
+  document.getElementById('deathTax').value = defaults[1];
+  loadedConfiguration.assistFraction = defaults[2];
+});
 
 async function start() {
   configurationToken = hashToken('partnerConfigurationToken');
@@ -101,6 +111,9 @@ async function start() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Configuration could not be loaded.');
+    loadedConfiguration = data.config || {};
+    for (const key of ['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds']) document.getElementById(key).value=Number(loadedConfiguration[key])||0;
+    document.getElementById('leaderboardEnabled').checked=loadedConfiguration.leaderboardEnabled!==false;
     preset.value = data.config?.preset || 'balanced';
     officialOnly.checked = data.config?.officialOnly !== false;
     clutchFreeze.checked = data.config?.clutchFreeze === true;

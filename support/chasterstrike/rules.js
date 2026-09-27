@@ -28,7 +28,9 @@ function normalizeContract(value = {}) {
     assistFraction: bounded('assistFraction', template.assistFraction, 0, 1),
     clutchFreeze: value.clutchFreeze ?? template.clutchFreeze,
     officialOnly: value.officialOnly ?? true,
-    dailyReliefCapSeconds: bounded('dailyReliefCapSeconds', 1800, 0, 1800)
+    dailyReliefCapSeconds: bounded('dailyReliefCapSeconds', 1800, 0, 1800),
+    kickPenaltySeconds: bounded('kickPenaltySeconds', 0, 0, 7200),
+    coopBonusSeconds: bounded('coopBonusSeconds', 0, 0, 900)
   };
 }
 
@@ -38,7 +40,8 @@ function contractIsTighter(next, previous) {
   return order.indexOf(a.preset) >= order.indexOf(b.preset)
     && a.killCredit <= b.killCredit && a.deathTax >= b.deathTax
     && a.assistFraction <= b.assistFraction && (!b.clutchFreeze || a.clutchFreeze)
-    && (!b.officialOnly || a.officialOnly) && a.dailyReliefCapSeconds <= b.dailyReliefCapSeconds;
+    && (!b.officialOnly || a.officialOnly) && a.dailyReliefCapSeconds <= b.dailyReliefCapSeconds
+    && a.kickPenaltySeconds >= b.kickPenaltySeconds && a.coopBonusSeconds <= b.coopBonusSeconds;
 }
 
 function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
@@ -59,6 +62,8 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   if (stats.result === 'win') line('MATCH · Win reward', rules.win);
   if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', rules.greatKd);
   if (count(stats.mvps)) line(`MATCH · ${count(stats.mvps)} MVPs`, count(stats.mvps) * rules.mvp);
+  if (stats.kick?.verified === true) line('MATCH · Confirmed kick', contract.kickPenaltySeconds);
+  if (stats.coop?.verified === true && !stats.kick?.verified) line('MATCH · Keyholder Co-Op', -contract.coopBonusSeconds);
   const rounds = Array.isArray(stats.rounds) ? stats.rounds : [];
   for (const round of rounds) {
     if (!round || typeof round !== 'object') continue;

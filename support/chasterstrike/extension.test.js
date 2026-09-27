@@ -15,13 +15,16 @@ const {
 
 test('extension configuration is bounded and applies automatically by default', () => {
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, injected: 'no' }), {
-    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, dailyReliefCapSeconds: 1800
+    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, dailyReliefCapSeconds: 1800,
+    killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'unknown' }), {
-    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800
+    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800,
+    killCredit:150,deathTax:180,assistFraction:.3,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'merciful' }), {
-    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false, dailyReliefCapSeconds: 1800
+    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false, dailyReliefCapSeconds: 1800,
+    killCredit:120,deathTax:120,assistFraction:.35,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.equal(normalizeExtensionConfiguration({ dailyReliefCapSeconds: 900 }).dailyReliefCapSeconds, 900);
   assert.equal(normalizeExtensionConfiguration({ dailyReliefCapSeconds: 123 }).dailyReliefCapSeconds, 1800);
@@ -59,7 +62,7 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
   assert.deepEqual(parsed, {
     event: 'extension_session.created', requestId: 'request-1', sentAt: '2026-09-21T10:00:00.000Z',
     extensionSlug: 'chaster-strike', sessionId: 'session-1', lockId: 'lock-1', chasterUserId: 'user-1',
-    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800 }, data: { lastMatch: 'safe' }
+    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800, killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true }, data: { lastMatch: 'safe' }
   });
   assert.throws(() => webhookEvent({ payload: { event: 'unknown', data: {} } }), /Unsupported/);
 });
@@ -99,13 +102,13 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   const main = fs.readFileSync(path.join(root, 'extension-main.js'), 'utf8');
   const config = fs.readFileSync(path.join(root, 'extension-config.js'), 'utf8');
   const server = fs.readFileSync(path.join(root, '..', '..', 'server.js'), 'utf8');
-  for (const marker of ['mainToken', "history.replaceState(null, '', location.pathname)", '/api/chasterstrike/extension/session']) {
+  for (const marker of ['mainToken', "history.replaceState(null, '', location.pathname)", "api('session')"]) {
     assert.match(main, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.ok(main.includes("'Automation pending'"));
+  assert.ok(main.includes("'Pending'"));
   assert.ok(!main.includes('Waiting for server'));
-  assert.ok(main.includes('Sign in with Steam'));
-  assert.ok(main.includes('Open Omerta Chat'));
+  assert.ok(main.includes('Connect Steam'));
+  assert.ok(main.includes('steam://run/730'));
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }

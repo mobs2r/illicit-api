@@ -11102,14 +11102,14 @@ async function chasterAccountIdForUser(client, chasterUserId, lockId = null) {
   return result.rows.length === 1 ? result.rows[0].account_id : null;
 }
 
-async function saveChasterExtensionSession(client, source, event = 'extension_session.opened', accountIdOverride = null) {
+async function saveChasterExtensionSession(client, source, event = 'extension_session.opened') {
   const session = source?.session && typeof source.session === 'object' ? source.session : {};
   const lock = session.lock && typeof session.lock === 'object' ? session.lock : {};
   const sessionId = String(session.sessionId || session._id || '').trim();
   const lockId = String(lock._id || '').trim() || null;
   const chasterUserId = String(lock.user?._id || (source?.role === 'wearer' ? source?.userId : '') || '').trim() || null;
   if (!sessionId) return null;
-  const accountId = accountIdOverride || await chasterStrikeOwnerForUser(client, chasterUserId, lockId, true);
+  const accountId = await chasterStrikeOwnerForUser(client, chasterUserId, lockId, true);
   await client.query(
     `INSERT INTO chasterstrike_extension_sessions (
        session_id, extension_slug, lock_id, chaster_user_id, account_id,
@@ -11198,7 +11198,7 @@ async function findActiveChasterStrikeExtensionSession(accountId, lockId, client
      LIMIT 1`,
     [accountId, lockId]
   );
-  return result.rows[0] || null;
+  return result.rows[0] ? strikeWorkspace.hydrate(result.rows[0]) : null;
 }
 
 async function requireChasterExtensionMainSession(req, res, next) {
@@ -11212,8 +11212,7 @@ async function requireChasterExtensionMainSession(req, res, next) {
     if (req.chasterExtensionSession?.session?.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
       return res.status(403).json({ error: 'This token belongs to another extension.' });
     }
-    const authToken = getBearerToken(req);
-    req.omertaAccountId = authToken ? await getUserFromToken(authToken, req) : null;
+    require('./support/chasterstrike/workspace').participants(req.chasterExtensionSession);
     return next();
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension session exchange failed');
@@ -12100,6 +12099,7 @@ async function getSteamPublicProfile(steamId) {
 }
 
 async function completeSteamOpenId(req, res) {
+  if (req.query.strikeState) return strikeWorkspace.callback(req, res);
   const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
   if (!dbConnected) {
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
@@ -15467,6 +15467,14 @@ async function chasterStrikeResolverOnline() {
   return chasterStrikeResolverHealthCache.online;
 }
 
+const strikeWorkspace = require('./support/chasterstrike/workspace').createWorkspace({
+  pool, accountForChaster: chasterAccountIdForUser, linkedSteamId: getLinkedSteamId,
+  chasterApi: chasterExtensionApiJson, ensureSchema: ensureAuthSchemaReady, rateLimit,
+  callback: STEAM_CALLBACK_URL, realm: STEAM_REALM, verifyOpenId: verifySteamOpenId,
+  owner: chasterStrikeOwnerForUser, saveSession: saveChasterExtensionSession
+});
+strikeWorkspace.register(app, requireChasterExtensionMainSession);
+
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
   const source = req.chasterExtensionSession || {};
@@ -15475,14 +15483,17 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
   }
   try {
     await ensureAuthSchemaReady();
+    const identity = await strikeWorkspace.decorate(source);
     const accountId = await saveChasterExtensionSession(pool, source);
+    await pool.query(`INSERT INTO chasterstrike_extension_preferences(session_id, holder_id) VALUES ($1,$2)
+      ON CONFLICT(session_id) DO UPDATE SET holder_id=EXCLUDED.holder_id`, [identity.who.id, identity.who.holder || null]);
     const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
     const recent = lockId
       ? await pool.query(
         `SELECT id, player_name, map_name, preset, stats, action_status, analyzed_at, planned_actions, applied_actions, applied_at
          FROM chasterstrike_demo_logs
          WHERE chaster_lock_id = $1
-         ORDER BY analyzed_at DESC LIMIT 5`,
+         ORDER BY analyzed_at DESC LIMIT 30`,
         [lockId]
       )
       : { rows: [] };
@@ -15519,8 +15530,9 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       readiness,
       auth: {
         required: true,
-        signedIn: Boolean(req.omertaAccountId || (accountId && !String(accountId).startsWith('chaster:')))
-      }
+        signedIn: Boolean(identity.actorSteam)
+      },
+      identity: { steamId: identity.actorSteam, wearerLinked: Boolean(identity.wearerSteam), holderLinked: Boolean(identity.holderSteam) }
     }));
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension main page failed');
@@ -15533,23 +15545,19 @@ app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensio
   try {
     await ensureAuthSchemaReady();
     const source = req.chasterExtensionSession || {};
-    const chasterUserId = String(source?.session?.lock?.user?._id || source?.userId || '').trim();
-    const lockId = String(source?.session?.lock?._id || '').trim();
-    const existingOwner = req.omertaAccountId
-      || await chasterStrikeOwnerForUser(pool, chasterUserId, lockId, false);
-    const extensionOwner = existingOwner && !String(existingOwner).startsWith('chaster:') ? existingOwner : null;
-    if (!extensionOwner) {
+    const identity = await strikeWorkspace.decorate(source);
+    if (!identity.wearerSteam || identity.who.role !== 'wearer') {
       return res.status(401).json({
         code: 'omerta_sign_in_required',
-        error: 'Sign in with Steam or Omerta Chat before connecting match history.'
+        error: 'The wearer must sign in with Steam before connecting match history.'
       });
     }
-    await saveChasterExtensionSession(pool, source, 'extension_session.opened', extensionOwner);
+    const extensionOwner = await saveChasterExtensionSession(pool, source);
     const result = await connectExtensionSteam({
       slug: CHASTER_STRIKE_EXTENSION_SLUG_VALUE,
       rateLimit: wearerId => rateLimit(`chaster-extension-connect:${wearerId}`, 10 * 60 * 1000, 8),
       resolveOwner: async () => extensionOwner,
-      linkedSteamId: chasterStrikeSteamId,
+      linkedSteamId: async () => identity.wearerSteam,
       normalizeAuthCode: normalizeSteamGameAuthCodeForRequest,
       normalizeShareCode: normalizeCs2ShareCode,
       validateSteam: fetchNextSteamMatchSharingCode,
@@ -15580,6 +15588,10 @@ app.put('/api/chasterstrike/extension/configuration', requireChasterExtensionCon
       `/configurations/${encodeURIComponent(req.chasterExtensionConfigurationToken)}`,
       { method: 'PUT', body: { config } }
     );
+    if (req.chasterExtensionConfiguration?.sessionId) {
+      await pool.query('UPDATE chasterstrike_extension_preferences SET config=$2::jsonb, updated_at=NOW() WHERE session_id=$1',
+        [req.chasterExtensionConfiguration.sessionId, JSON.stringify(normalizeExtensionConfiguration(updated?.config || config))]);
+    }
     return res.json({ config: normalizeExtensionConfiguration(updated?.config || config) });
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension configuration save failed');
@@ -15994,6 +16006,8 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     }
 
     const stats = await analyzeCs2DemoFile(upload.demoPath, playerQuery);
+    if (sourceType !== 'share_code') stats.kick = { verified: false };
+    if (sourceType === 'share_code' && extensionSession) await strikeWorkspace.coop(stats, extensionSession);
     const demoSha256 = await sha256File(upload.demoPath);
     const existing = await pool.query(
       `SELECT * FROM chasterstrike_demo_logs
@@ -16260,6 +16274,7 @@ async function claimQueuedChasterStrikeShareCode(accountId, sessionCreatedAt) {
 }
 
 async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
+  session = await strikeWorkspace.hydrate(session);
   const temporaryDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'chaster-strike-auto-'));
   const demoPath = path.join(temporaryDirectory, 'match.dem');
   try {
@@ -16278,6 +16293,7 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
     stats.matchId = resolver.matchId;
     stats.matchTime = resolver.matchTime;
     stats.automation = { provider: 'valve_gc', extensionSessionId: session.session_id };
+    await strikeWorkspace.coop(stats, session);
     const demoSha256 = await sha256File(demoPath);
     const existing = await pool.query(
       `SELECT * FROM chasterstrike_demo_logs

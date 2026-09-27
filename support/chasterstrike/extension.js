@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { isPunishmentPreset } = require('./rules');
+const { isPunishmentPreset, normalizeContract } = require('./rules');
 
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
@@ -42,13 +42,20 @@ function normalizeExtensionConfiguration(value) {
     ? requestedCap
     : DEFAULT_EXTENSION_CONFIGURATION.dailyReliefCapSeconds;
   return {
+    ...normalizeContract({ preset,
+      killCredit: Math.max(0, Math.min(600, Number(source.killCredit ?? ({ merciful: 120, balanced: 150, strict: 150 }[preset])) || 0)),
+      deathTax: Math.max(0, Math.min(1200, Number(source.deathTax ?? ({ merciful: 120, balanced: 180, strict: 300 }[preset])) || 0)),
+      assistFraction: Math.max(0, Math.min(1, Number(source.assistFraction ?? ({ merciful: .35, balanced: .3, strict: .25 }[preset])) || 0)),
+      kickPenaltySeconds: Math.max(0, Math.min(7200, Number(source.kickPenaltySeconds) || 0)),
+      coopBonusSeconds: Math.max(0, Math.min(900, Number(source.coopBonusSeconds) || 0)) }),
     preset,
     officialOnly: source.officialOnly !== false,
     clutchFreeze: source.clutchFreeze !== undefined
       ? source.clutchFreeze === true
       : preset !== 'merciful',
     manualApproval: source.manualApproval === true,
-    dailyReliefCapSeconds
+    dailyReliefCapSeconds,
+    leaderboardEnabled: source.leaderboardEnabled !== false
   };
 }
 
@@ -104,7 +111,7 @@ function publicLock(lockValue) {
   const user = plainObject(lock.user);
   const keyholder = plainObject(lock.keyholder);
   return {
-    id: cleanIdentifier(lock._id) || null,
+      id: cleanIdentifier(lock._id) || null,
     title: String(lock.title || 'Chaster lock').slice(0, 160),
     status: String(lock.status || '').slice(0, 40) || null,
     role: String(lock.role || '').slice(0, 40) || null,
@@ -131,6 +138,11 @@ function publicMainSession(value, analyses = [], context = {}) {
       required: context.auth?.required !== false,
       signedIn: context.auth?.signedIn === true
     },
+    identity: {
+      steamId: /^7656119\d{10}$/.test(String(context.identity?.steamId || '')) ? context.identity.steamId : null,
+      wearerLinked: context.identity?.wearerLinked === true,
+      holderLinked: context.identity?.holderLinked === true
+    },
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
     session: {
@@ -156,7 +168,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       queuedMatches: Math.max(0, Math.min(999, Number.parseInt(readiness.queuedMatches, 10) || 0)),
       pendingJudgements: Math.max(0, Math.min(999, Number.parseInt(readiness.pendingJudgements, 10) || 0))
     },
-    analyses: (Array.isArray(analyses) ? analyses : []).slice(0, 5).map(item => ({
+    analyses: (Array.isArray(analyses) ? analyses : []).slice(0, 30).map(item => ({
       id: String(item.id || ''),
       playerName: String(item.player_name || item.playerName || '').slice(0, 120),
       mapName: String(item.map_name || item.mapName || '').slice(0, 120) || null,
@@ -166,9 +178,23 @@ function publicMainSession(value, analyses = [], context = {}) {
       appliedAt: item.applied_at || item.appliedAt || null,
       plannedActions: actions(item.planned_actions || item.plannedActions),
       appliedActions: actions(item.applied_actions || item.appliedActions),
-      stats: plainObject(item.stats)
+      stats: publicMatchStats(item.stats)
     }))
   };
+}
+
+function publicMatchStats(value) {
+  const s = plainObject(value);
+  const result = {};
+  for (const key of ['kills','deaths','assists','headshots','headshotPercent','kdRatio','mvps','roundsWon','roundsLost','clutchesWon']) {
+    result[key] = Math.max(0, Math.min(100000, Number(s[key]) || 0));
+  }
+  result.result = ['win','loss','tie'].includes(s.result) ? s.result : 'unknown';
+  result.kicked = s.kick?.verified === true;
+  result.coop = s.coop?.verified === true;
+  result.breakdown = (Array.isArray(s.judgement?.breakdown) ? s.judgement.breakdown : []).slice(0,100).map(row => ({ label: String(row.label || '').slice(0,180), seconds: Math.max(-31536000,Math.min(31536000,Number(row.seconds)||0)) }));
+  result.rounds = (Array.isArray(s.rounds) ? s.rounds : []).slice(0,100).map(r=>({ n:Number(r.n)||0, won:r.won === true ? true : r.won === false ? false : null, kills:Number(r.kills)||0, deaths:Number(r.deaths)||0, assists:Number(r.assists)||0 }));
+  return result;
 }
 
 module.exports = {
