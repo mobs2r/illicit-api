@@ -154,3 +154,12 @@ test('startup provisions backend-only contracts and relief accounting before ser
   assert.match(schema, /ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz/);
   assert.match(schema, /CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations/);
 });
+
+test('embedded pages omit duplicate headers and retain footer branding', () => {
+  for (const file of ['extension-main.html', 'extension-config.html']) {
+    const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    assert.doesNotMatch(html, /<header|class="mark"|class="wordmark"/);
+    assert.match(html, /<main class="shell" aria-label="/);
+    assert.match(html, /class="footer-brands"/);
+  }
+});

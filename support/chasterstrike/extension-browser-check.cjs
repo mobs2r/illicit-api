@@ -24,6 +24,8 @@ const assert = require('node:assert/strict');
     });
     await page.goto('https://strike.test/#' + encodeURIComponent(JSON.stringify({ mainToken: 'fixture-main-token' })));
     await page.getByText('Ready for verified matches').waitFor();
+    assert.equal(await page.locator('header, .mast, .mark').count(), 0);
+    assert.deepEqual(await page.locator('body').evaluate(body => ({ color: getComputedStyle(body).backgroundColor, image: getComputedStyle(body).backgroundImage })), { color: 'rgb(47, 44, 59)', image: 'none' });
     assert.equal(new URL(page.url()).hash, '');
     assert.match(await page.locator('.session-role').textContent(), /Self-Lock/);
     assert.match(await page.locator('.history').textContent(), /\+3 min applied/);

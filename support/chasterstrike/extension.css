@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: dark;
+  --page: #2f2c3b;
   --ink: #fff5fa;
   --muted: #d2bfcf;
   --panel: rgba(30, 22, 35, .97);
@@ -15,40 +16,16 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { min-height: 100%; }
+html, body { min-height: 100%; background: var(--page); }
 
 body {
   margin: 0;
-  background:
-    linear-gradient(132deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 34px),
-    radial-gradient(ellipse at 88% 4%, rgba(132, 68, 119, .26), transparent 51%),
-    radial-gradient(ellipse at 4% 100%, rgba(100, 79, 142, .22), transparent 48%),
-    #151019;
-  background-size: 34px 34px, auto, auto, auto;
   color: var(--ink);
   font-family: Questrial, system-ui, sans-serif;
 }
 
 .shell { margin: 0 auto; padding: clamp(18px, 4vw, 40px); width: min(900px, 100%); }
-.mast { align-items: center; display: flex; gap: 14px; margin-bottom: 20px; }
-.mark {
-  align-items: center;
-  background: linear-gradient(155deg, rgba(255, 113, 95, .15), rgba(255, 113, 95, .025));
-  border: 1px solid var(--red);
-  border-radius: 14px;
-  box-shadow: inset 0 0 24px rgba(255, 113, 95, .06), 0 9px 30px rgba(0, 0, 0, .22);
-  display: flex;
-  height: 50px;
-  justify-content: center;
-  overflow: hidden;
-  position: relative;
-  width: 50px;
-}
-.mark svg { width: 22px; height: 38px; fill: var(--red); }
-.bolt { color: var(--red); font-family: Georgia, serif; font-size: 30px; font-weight: 700; line-height: 1; transform: skew(-5deg); }
-.wordmark { min-width: 0; }
-.kicker, .eyebrow { color: var(--red); font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
-h1 { font-size: clamp(26px, 5vw, 40px); letter-spacing: -.035em; line-height: 1; margin: 3px 0 0; }
+.eyebrow { color: var(--red); font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
 h2 { font-size: 18px; letter-spacing: -.015em; margin: 5px 0 6px; }
 p { color: var(--muted); line-height: 1.5; margin: 0; }
 .panel {
@@ -127,7 +104,6 @@ select option, select optgroup { color: var(--ink); background: #211825; }
   .shell { padding: 14px; }
   .grid { grid-template-columns: 1fr; }
   .panel { border-radius: 17px; }
-  .mast { margin: 4px 4px 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
