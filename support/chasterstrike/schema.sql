@@ -8,3 +8,51 @@ REVOKE ALL ON public.chasterstrike_contracts FROM PUBLIC, anon, authenticated;
 ALTER TABLE public.chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz;
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations
   ON public.chasterstrike_demo_logs(account_id, relief_reserved_at) WHERE relief_reserved_at IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_principals (
+  id text PRIMARY KEY,
+  omerta_account_id text UNIQUE REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  chaster_user_id text UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((omerta_account_id IS NOT NULL AND id = omerta_account_id AND chaster_user_id IS NULL)
+    OR (omerta_account_id IS NULL AND chaster_user_id IS NOT NULL AND id = 'chaster:' || chaster_user_id))
+);
+ALTER TABLE public.chasterstrike_principals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_principals FROM PUBLIC, anon, authenticated;
+
+INSERT INTO public.chasterstrike_principals (id, omerta_account_id)
+SELECT DISTINCT player.steam_id, player.steam_id FROM public.players player
+WHERE player.steam_id IN (
+  SELECT account_id FROM public.chasterstrike_demo_logs
+  UNION SELECT account_id FROM public.chasterstrike_share_codes
+  UNION SELECT account_id FROM public.chasterstrike_steam_connections
+  UNION SELECT account_id FROM public.chasterstrike_extension_sessions
+) ON CONFLICT (id) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.chasterstrike_register_legacy_principal()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  INSERT INTO public.chasterstrike_principals (id, omerta_account_id)
+    SELECT steam_id, steam_id FROM public.players WHERE steam_id = NEW.account_id
+    ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.chasterstrike_register_legacy_principal() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE table_name text; fk_name text; delete_action text;
+BEGIN
+  FOREACH table_name IN ARRAY ARRAY['chasterstrike_demo_logs', 'chasterstrike_share_codes', 'chasterstrike_steam_connections', 'chasterstrike_extension_sessions'] LOOP
+    fk_name := table_name || '_account_id_fkey';
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = fk_name AND conrelid = ('public.' || table_name)::regclass AND confrelid = 'public.players'::regclass) THEN
+      EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I', table_name, fk_name);
+      delete_action := CASE WHEN table_name = 'chasterstrike_extension_sessions' THEN 'SET NULL' ELSE 'CASCADE' END;
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (account_id) REFERENCES public.chasterstrike_principals(id) ON DELETE %s', table_name, fk_name, delete_action);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'chasterstrike_register_principal' AND tgrelid = ('public.' || table_name)::regclass) THEN
+      EXECUTE format('CREATE TRIGGER chasterstrike_register_principal BEFORE INSERT OR UPDATE OF account_id ON public.%I FOR EACH ROW EXECUTE FUNCTION public.chasterstrike_register_legacy_principal()', table_name);
+    END IF;
+  END LOOP;
+END;
+$$;

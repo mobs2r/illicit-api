@@ -5,8 +5,7 @@
   --page: #2f2c3b;
   --ink: #fff5fa;
   --muted: #d2bfcf;
-  --panel: rgba(30, 22, 35, .97);
-  --panel-strong: rgba(43, 29, 44, .97);
+  --panel: #1f1d2b;
   --line: rgba(232, 166, 198, .3);
   --line-soft: rgba(255, 255, 255, .08);
   --red: #f0adce;
@@ -24,13 +23,12 @@ body {
   font-family: Questrial, system-ui, sans-serif;
 }
 
-.shell { margin: 0 auto; padding: clamp(18px, 4vw, 40px); width: min(900px, 100%); }
+.shell { margin: 0 auto; padding: clamp(14px, 2vw, 28px); width: 100%; }
 .eyebrow { color: var(--red); font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
 h2 { font-size: 18px; letter-spacing: -.015em; margin: 5px 0 6px; }
 p { color: var(--muted); line-height: 1.5; margin: 0; }
 .panel {
-  backdrop-filter: blur(20px);
-  background: linear-gradient(155deg, var(--panel-strong), var(--panel));
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 22px;
   box-shadow: 0 28px 80px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .025);
@@ -99,6 +97,17 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .site-footer p { font-size: 12px; }
 .history article { flex-wrap: wrap; }
 .activity-change { display: block; color: var(--ink) !important; margin-top: 5px; }
+.match-setup { display: grid; gap: 16px; border-top: 1px solid var(--line-soft); padding-top: 20px; min-width: 0; }
+.setup-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.setup-fields label { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.setup-fields input { width: 100%; min-width: 0; background: #171521; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 12px; font: inherit; }
+.setup-fields input[readonly] { color: var(--muted); }
+.setup-fields input:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.match-setup a { color: var(--red); }
+.button:disabled { opacity: .55; cursor: wait; }
+.setup-result { min-height: 1.5em; font-size: 14px; }
+@media (min-width: 1000px) { .grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 850px) { .setup-fields { grid-template-columns: 1fr; } }
 
 @media (max-width: 560px) {
   .shell { padding: 14px; }

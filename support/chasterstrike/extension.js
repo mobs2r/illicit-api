@@ -137,7 +137,10 @@ function publicMainSession(value, analyses = [], context = {}) {
         idSuffix: /^\d{1,17}$/.test(String(steam.idSuffix || '')) ? String(steam.idSuffix).slice(-4) : null
       },
       matchHistoryConnected: readiness.matchHistoryConnected === true,
+      steamId: source.role === 'wearer' && /^7656119\d{10}$/.test(String(readiness.steamId || '')) ? readiness.steamId : null,
+      connectionError: source.role === 'wearer' ? String(readiness.connectionError || '').slice(0, 240) : '',
       resolverConfigured: readiness.resolverConfigured === true,
+      resolverOnline: readiness.resolverOnline === true,
       automationEnabled: readiness.automationEnabled === true,
       lastRunAt: readiness.lastRunAt || null,
       queuedMatches: Math.max(0, Math.min(999, Number.parseInt(readiness.queuedMatches, 10) || 0)),

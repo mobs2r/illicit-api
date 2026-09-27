@@ -7,7 +7,7 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 - `rules.test.js` provides dependency-free checks and runs as part of `npm run check`.
 - `share-codes.js` validates and masks Steam values, fingerprints secrets with a keyed HMAC for deduplication, and parses Steam retry delays.
 
-The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
+The optional Omerta console lives in the Counter-Strike 2 game detail inside `index.html` and requires the existing Omerta login and adult-access check. The Chaster partner extension is independent: its authenticated wearer can connect Steam match history directly without creating an Omerta account.
 
 ## Chaster partner extension
 
@@ -23,6 +23,20 @@ the same-origin backend. Only the backend calls Chaster's Extensions API. Set
 `CHASTER_EXTENSION_API_TOKEN` to a developer token generated for the same
 application and set `CHASTER_EXTENSION_CLIENT_ID` if that application's client
 ID differs from `CHASTER_CLIENT_ID`.
+
+`POST /api/chasterstrike/extension/steam-connection` accepts a wearer main token,
+SteamID64, Game Authentication Code, and recent match share code. The server
+checks the exact wearer and extension, verifies the supplied codes with Valve,
+then saves the encrypted credentials and initial queue in one transaction.
+The client cannot select an account owner, and holders cannot submit or read
+these credentials. This authorizes match access only, not an Omerta Steam login.
+Existing linked Omerta users retain their account owner. Otherwise a backend-only
+`chasterstrike_principals` identity owns the connection, queue, and results without
+a `players` row. Later Omerta linking does not silently move standalone history.
+Automatic processing uses the same timestamp, player, deduplication, and one-shot
+action checks for both owner types. Manual review in the Omerta console still
+requires a linked Omerta account. The resolver health indicator checks its Steam
+GC connection rather than equating configured environment variables with readiness.
 
 The configuration page supports Chaster's parent-window save handshake and
 stores the selected consequence preset, official-match policy, clutch-freeze

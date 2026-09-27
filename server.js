@@ -6,6 +6,7 @@ const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
 const SteamStrategy = require('passport-steam').Strategy;
+const { connectExtensionSteam } = require('./support/chasterstrike/standalone');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const DiscordStrategy = require('passport-discord').Strategy;
 const crypto = require('crypto');
@@ -11104,7 +11105,7 @@ async function saveChasterExtensionSession(client, source, event = 'extension_se
   const lockId = String(lock._id || '').trim() || null;
   const chasterUserId = String(lock.user?._id || (source?.role === 'wearer' ? source?.userId : '') || '').trim() || null;
   if (!sessionId) return null;
-  const accountId = await chasterAccountIdForUser(client, chasterUserId, lockId);
+  const accountId = await chasterStrikeOwnerForUser(client, chasterUserId, lockId, true);
   await client.query(
     `INSERT INTO chasterstrike_extension_sessions (
        session_id, extension_slug, lock_id, chaster_user_id, account_id,
@@ -11129,6 +11130,52 @@ async function saveChasterExtensionSession(client, source, event = 'extension_se
     ]
   );
   return accountId;
+}
+
+async function chasterStrikeOwnerForUser(client, chasterUserId, lockId, create = false) {
+  if (!chasterUserId) return null;
+  const existing = await client.query('SELECT id FROM chasterstrike_principals WHERE chaster_user_id = $1', [chasterUserId]);
+  if (existing.rows[0]) return existing.rows[0].id;
+  const linked = await chasterAccountIdForUser(client, chasterUserId, lockId);
+  if (linked || !create) return linked;
+  const inserted = await client.query(
+    `INSERT INTO chasterstrike_principals (id, chaster_user_id) VALUES ($1, $2)
+     ON CONFLICT (chaster_user_id) DO UPDATE SET chaster_user_id = EXCLUDED.chaster_user_id RETURNING id`,
+    [`chaster:${chasterUserId}`, chasterUserId]
+  );
+  return inserted.rows[0].id;
+}
+
+async function chasterStrikeSteamId(accountId) {
+  const connection = await pool.query('SELECT steam_id FROM chasterstrike_steam_connections WHERE account_id = $1', [accountId]);
+  return connection.rows[0]?.steam_id || (accountId.startsWith('chaster:') ? null : await getLinkedSteamId(accountId));
+}
+
+async function saveExtensionSteamConnection({ ownerId, steamId, gameAuthCode, shareCode, nextCode }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`chasterstrike-sync:${ownerId}`]);
+    const previous = await client.query('SELECT steam_id FROM chasterstrike_steam_connections WHERE account_id = $1 FOR UPDATE', [ownerId]);
+    if (previous.rows[0] && previous.rows[0].steam_id !== steamId) throw chasterStrikeHttpError(409, 'The Steam account cannot be changed through this active extension.');
+    const currentCode = nextCode || shareCode;
+    await client.query(
+      `INSERT INTO chasterstrike_steam_connections (account_id, steam_id, game_auth_code_cipher,
+        current_share_code_cipher, current_share_code_hash, current_share_code_hint, connection_status, last_sync_at, next_sync_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'ready', NOW(), NOW() + INTERVAL '60 seconds')
+       ON CONFLICT (account_id) DO UPDATE SET game_auth_code_cipher = EXCLUDED.game_auth_code_cipher,
+         current_share_code_cipher = EXCLUDED.current_share_code_cipher, current_share_code_hash = EXCLUDED.current_share_code_hash,
+         current_share_code_hint = EXCLUDED.current_share_code_hint, connection_status = 'ready', last_error = NULL,
+         last_sync_at = NOW(), next_sync_at = EXCLUDED.next_sync_at, updated_at = NOW()`,
+      [ownerId, steamId, encryptOAuthToken(gameAuthCode), encryptOAuthToken(currentCode), chasterStrikeSecretFingerprint(currentCode), maskCs2ShareCode(currentCode)]
+    );
+    await upsertChasterStrikeShareCode(ownerId, steamId, shareCode, 'manual', client);
+    if (nextCode) await upsertChasterStrikeShareCode(ownerId, steamId, nextCode, 'steam_history', client);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
 }
 
 async function findActiveChasterStrikeExtensionSession(accountId, lockId, client = pool) {
@@ -11158,6 +11205,9 @@ async function requireChasterExtensionMainSession(req, res, next) {
   }
   try {
     req.chasterExtensionSession = await chasterExtensionApiJson(`/auth/sessions/${encodeURIComponent(mainToken)}`);
+    if (req.chasterExtensionSession?.session?.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+      return res.status(403).json({ error: 'This token belongs to another extension.' });
+    }
     return next();
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension session exchange failed');
@@ -11481,10 +11531,10 @@ async function fetchNextSteamMatchSharingCode(steamId, gameAuthCode, knownCode) 
     throw chasterStrikeHttpError(502, 'Steam match history did not respond. No credentials were exposed to the browser.');
   }
   const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw steamMatchHistoryError(response.status, payload, response.headers.get('retry-after'));
   if (response.status === 202 || String(payload?.result?.nextcode || '').toLowerCase() === 'n/a') {
     return { nextCode: null, caughtUp: true };
   }
-  if (!response.ok) throw steamMatchHistoryError(response.status, payload, response.headers.get('retry-after'));
   let nextCode;
   try {
     nextCode = normalizeCs2ShareCodeValue(payload?.result?.nextcode);
@@ -15402,6 +15452,19 @@ app.patch('/api/me/adult-connection-display', requireUser, requireAdultAccess, a
   }
 });
 
+let chasterStrikeResolverHealthCache = { expiresAt: 0, online: false };
+async function chasterStrikeResolverOnline() {
+  if (!CS2_DEMO_RESOLVER_URL) return false;
+  if (chasterStrikeResolverHealthCache.expiresAt > Date.now()) return chasterStrikeResolverHealthCache.online;
+  chasterStrikeResolverHealthCache.expiresAt = Date.now() + 30000;
+  try {
+    const response = await fetch(new URL('/health', CS2_DEMO_RESOLVER_URL), { signal: AbortSignal.timeout(3000) });
+    const health = await response.json();
+    chasterStrikeResolverHealthCache.online = response.ok && health.steamGcReady === true;
+  } catch { chasterStrikeResolverHealthCache.online = false; }
+  return chasterStrikeResolverHealthCache.online;
+}
+
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
   const source = req.chasterExtensionSession || {};
@@ -15423,6 +15486,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       : { rows: [] };
     let readiness = {
       resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim() && String(CS2_DEMO_RESOLVER_TOKEN || '').trim()),
+      resolverOnline: await chasterStrikeResolverOnline(),
       automationEnabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
       lastRunAt: chasterStrikeAutomationStatus.lastRunAt || null
     };
@@ -15437,16 +15501,43 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
           idSuffix: steamId.slice(-4)
         },
         matchHistoryConnected: ['ready', 'rate_limited'].includes(dashboard.steam?.connection?.status),
+        steamId: source.role === 'wearer' ? await chasterStrikeSteamId(accountId) : null,
+        connectionError: dashboard.steam?.connection?.lastError || null,
         resolverConfigured: dashboard.resolverConfigured === true,
         automationEnabled: dashboard.automationEnabled === true,
         queuedMatches: dashboard.shareCodes?.filter(item => ['queued', 'failed'].includes(item.status)).length || 0,
         pendingJudgements: dashboard.pendingPlans?.length || 0
       };
     }
+    if (accountId?.startsWith('chaster:')) {
+      const steamId = await chasterStrikeSteamId(accountId);
+      readiness.steam = { linked: Boolean(steamId), idSuffix: steamId?.slice(-4) };
+    }
     return res.json(publicMainSession(source, recent.rows, { readiness }));
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension main page failed');
     return res.status(500).json({ error: 'Could not load the Chaster-Strike extension.' });
+  }
+});
+
+app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensionMainSession, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const result = await connectExtensionSteam({
+      slug: CHASTER_STRIKE_EXTENSION_SLUG_VALUE,
+      rateLimit: wearerId => rateLimit(`chaster-extension-connect:${wearerId}`, 10 * 60 * 1000, 8),
+      resolveOwner: source => saveChasterExtensionSession(pool, source),
+      linkedSteamId: chasterStrikeSteamId,
+      normalizeAuthCode: normalizeSteamGameAuthCodeForRequest,
+      normalizeShareCode: normalizeCs2ShareCode,
+      validateSteam: fetchNextSteamMatchSharingCode,
+      saveConnection: saveExtensionSteamConnection
+    }, req.chasterExtensionSession, req.body || {});
+    return res.json(result);
+  } catch (error) {
+    const status = error.statusCode || 500;
+    return res.status(status).json({ error: status < 500 || error.statusCode ? error.message : 'Could not save Steam match history. Please try again.' });
   }
 });
 
@@ -15515,7 +15606,7 @@ app.post('/webhooks/chasterstrike', requireChasterStrikeWebhookAuth, async (req,
         [event.event, event.sessionId]
       );
     } else {
-      const accountId = await chasterAccountIdForUser(client, event.chasterUserId, event.lockId);
+      const accountId = await chasterStrikeOwnerForUser(client, event.chasterUserId, event.lockId);
       await client.query(
         `INSERT INTO chasterstrike_extension_sessions (
            session_id, extension_slug, lock_id, chaster_user_id, account_id,
