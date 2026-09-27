@@ -8,6 +8,7 @@ export const context = {
   trail: [],
   active: true,
   light: false,
+  locale: "en",
   product: "omerta",
 };
 export const root = document.getElementById("game");
@@ -76,6 +77,7 @@ window.addEventListener("message", (event) => {
     : [];
   context.active = !!data.active;
   context.light = !!data.light;
+  context.locale = ["en", "fr-CA", "es", "de", "ru", "zh-Hans", "ja", "uk", "ko"].includes(data.locale) ? data.locale : "en";
   context.product = data.product === "atlantis" ? "atlantis" : "omerta";
   document.title = context.product === "atlantis" ? "Atlantis Arcade" : "Omerta Arcade";
   document.body.classList.toggle("light", context.light);
