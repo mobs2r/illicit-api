@@ -12395,7 +12395,7 @@ function providerDisplayName(provider) {
     digitalocean: 'DigitalOcean',
     heroku: 'Heroku',
     linkedin: 'LinkedIn',
-    entra: 'Microsoft Entra ID',
+    entra: 'Microsoft',
     slack: 'Slack',
     atlassian: 'Atlassian',
     stripe: 'Stripe',

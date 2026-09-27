@@ -22942,6 +22942,8 @@
           </div>
         </div>
 
+        <div id="settingsView" style="display: none;"></div>
+
         <div id="profileView" style="display: none;">
           <div id="profileContent"></div>
         </div>
@@ -23211,8 +23213,10 @@
   </div>
 
   <style id="accountWorkspaceStyles">
-    #settingsModal { background: transparent; backdrop-filter: none; padding: 0; align-items: stretch; justify-content: center; inset: 76px 12px 12px; width: auto; height: auto; pointer-events: none; }
-    #settingsModal .settings-panel { pointer-events: auto; display: grid; grid-template: auto 1fr auto / 180px minmax(0,1fr); width: min(1100px,100%); max-width: none; max-height: none; height: 100%; border-radius: 16px; box-shadow: 0 20px 80px #0008; }
+    #settingsView { height: 100%; min-height: 0; }
+    #settingsModal { position: static; background: transparent; backdrop-filter: none; padding: 0; inset: auto; width: 100%; height: 100%; z-index: auto; }
+    #settingsModal .settings-panel { display: grid; grid-template: auto minmax(0,1fr) auto / 180px minmax(0,1fr); width: 100%; max-width: none; max-height: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; background: var(--ui-bg, #0F0F0F); color: var(--ui-text, #F4EFEA); }
+    #settingsModal .settings-header { background: transparent; }
     #settingsModal .settings-header, #settingsModal .settings-footer { grid-column: 1 / -1; }
     #settingsModal .settings-body { min-width: 0; min-height: 0; overflow: auto; padding: 24px; }
     .settings-navigation { display: flex; flex-direction: column; gap: 6px; padding: 18px 12px; border-right: 1px solid #76645b40; overflow: auto; }
@@ -23220,6 +23224,7 @@
     .settings-navigation button[aria-current="page"] { background: #d4745725; border-color: #d4745770; }
     #settingsModal [data-workspace-hidden="true"] { display: none !important; }
     #settingsModal [hidden] { display: none !important; }
+    #settingsModal .signed-out-hidden { display: none !important; }
     #settingsModal .settings-section { margin-bottom: 16px; }
     #settingsModal .settings-section-title { padding: 16px; }
     #settingsModal .settings-section-content { padding: 0 16px 16px; }
@@ -23243,7 +23248,6 @@
     .external-asset a { display: inline-block; margin-top: 10px; }
     .external-asset small { display: block; overflow-wrap: anywhere; opacity: .75; }
     @media(max-width:700px) {
-      #settingsModal { inset: 58px 4px 4px; }
       #settingsModal .settings-panel { grid-template: auto auto minmax(0,1fr) auto / minmax(0,1fr); }
       .settings-navigation { flex-direction: row; padding: 8px; border: 0; border-bottom: 1px solid #76645b40; }
       .settings-navigation button { white-space: nowrap; padding: 9px; }
@@ -23254,20 +23258,20 @@
     <div class="settings-panel" role="region" aria-labelledby="settingsModalTitle">
       <div class="settings-header">
         <h3 id="settingsModalTitle">Your account</h3>
-        <button type="button" class="settings-close" id="closeSettings" aria-label="Close settings">×</button>
+        <button type="button" class="settings-close" id="closeSettings" aria-label="Back to navigation">←</button>
       </div>
       <nav class="settings-navigation" aria-label="Account settings">
-        <button type="button" data-settings-page="profile" aria-current="page">Profile</button>
+        <button type="button" data-settings-page="profile" hidden>Profile</button>
         <button type="button" data-settings-page="connections">Connections</button>
-        <button type="button" data-settings-page="privacy">Privacy</button>
+        <button type="button" data-settings-page="privacy" hidden>Privacy</button>
         <button type="button" data-settings-page="preferences">Preferences</button>
-        <button type="button" data-settings-page="security">Security</button>
-        <button type="button" data-settings-page="upcoming">Coming soon</button>
+        <button type="button" data-settings-page="security" hidden>Security</button>
+        <button type="button" data-settings-page="upcoming" hidden>Coming soon</button>
       </nav>
       <div class="settings-body">
         <div id="steamAccountSection"></div>
 
-        <div class="settings-section" data-account-required id="apiConnectionsSection">
+        <div class="settings-section" data-account-required id="apiConnectionsSection" hidden>
           <div class="settings-section-title">API keys &amp; data widgets</div>
           <div class="setting-description">Manual usernames, personal tokens, and site-managed widgets live here. These do not sign you into Illicit; one-click OAuth accounts are managed in Account &amp; OAuth above. Saved private credentials are encrypted.</div>
           <div class="api-connections-toolbar">
@@ -23291,7 +23295,7 @@
           </div>
         </div>
 
-        <div class="settings-section" data-account-required id="profileIdentitySettings">
+        <div class="settings-section" data-account-required id="profileIdentitySettings" hidden>
           <div class="settings-section-title">👤 Profile identity</div>
           <div class="setting-description">Your appearance, bio and identity. Changes here apply everywhere.</div>
           <div class="profile-appearance" id="settingsAppearanceFields">
@@ -23388,7 +23392,7 @@
           </div>
         </div>
 
-        <div class="settings-section" data-account-required id="profilePrivacySettings">
+        <div class="settings-section" data-account-required id="profilePrivacySettings" hidden>
           <div class="settings-section-title">🔒 Privacy</div>
           <div class="setting-description" style="margin-bottom:8px;">Only these controls change which profile data is public. Appearance never hides your records.</div>
           <div class="setting-row">
@@ -23510,8 +23514,8 @@
 
         <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden></div>
 
-        <div class="settings-section" id="upcomingSettings"><div class="settings-section-title">Coming soon</div><p class="setting-description">These connections are not available yet. They do not grant access, import assets, or verify ownership.</p><div id="settingsUpcomingProviders" class="settings-roadmap"></div></div>
-        <div class="settings-section danger-zone" id="securitySettings" data-account-required>
+        <div class="settings-section" id="upcomingSettings" data-account-required hidden><div class="settings-section-title">Coming soon</div><div id="settingsUpcomingProviders" class="settings-roadmap"></div></div>
+        <div class="settings-section danger-zone" id="securitySettings" data-account-required hidden>
           <div class="settings-section-title">Security &amp; recovery</div>
           <div id="accountSecurityFields"></div>
           <div class="item-meta">Active sessions, recovery keys, and account cleanup. New sign-ins expire after 24 hours.</div>
@@ -23954,7 +23958,7 @@
       digitalocean: { name: 'DigitalOcean', domain: 'digitalocean.com', className: 'digitalocean' },
       heroku: { name: 'Heroku', domain: 'heroku.com', className: 'heroku' },
       linkedin: { name: 'LinkedIn', domain: 'linkedin.com', className: 'linkedin' },
-      entra: { name: 'Microsoft Entra ID', domain: 'microsoft.com', className: 'entra' },
+      entra: { name: 'Microsoft', domain: 'microsoft.com', className: 'entra' },
       slack: { name: 'Slack', domain: 'slack.com', className: 'slack' },
       atlassian: { name: 'Atlassian', domain: 'atlassian.com', className: 'atlassian' },
       stripe: { name: 'Stripe', domain: 'stripe.com', className: 'stripe' },
@@ -24156,7 +24160,7 @@
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
     }
 
-    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'billing', 'info']);
+    const PUBLIC_TAB_NAMES = new Set(['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'downloads', 'donations', 'billing', 'info', 'settings']);
 
     function requiresAccount(tabName) {
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
@@ -24164,13 +24168,13 @@
 
     function selectSettingsPage(page = 'profile') {
       const modal = document.getElementById('settingsModal');
-      if (!currentUser && page === 'profile') page = 'connections';
+      if (!currentUser && !['connections', 'preferences'].includes(page)) page = 'connections';
       modal.dataset.page = page;
       const groups = { steamAccountSection: 'connections', apiConnectionsSection: 'connections', adultConnectionsSection: 'connections', profileIdentitySettings: 'profile', profilePrivacySettings: 'privacy', preferencesSettings: 'preferences', securitySettings: 'security', upcomingSettings: 'upcoming' };
       for (const [id, group] of Object.entries(groups)) {
         const section = document.getElementById(id);
         if (!section) continue;
-        section.dataset.workspaceHidden = String(group !== page);
+        section.dataset.workspaceHidden = String(group !== page || (!currentUser && section.hasAttribute('data-account-required')));
         if (group === page) {
           section.classList.remove('collapsed');
           section.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true');
@@ -24178,9 +24182,11 @@
         }
       }
       modal.querySelectorAll('[data-settings-page]').forEach(button => {
+        button.hidden = !currentUser && !['connections', 'preferences'].includes(button.dataset.settingsPage);
         if (button.dataset.settingsPage === page) button.setAttribute('aria-current', 'page');
         else button.removeAttribute('aria-current');
       });
+      modal.querySelector('.settings-footer').hidden = !currentUser && page !== 'preferences';
       modal.querySelector('.settings-body').scrollTop = 0;
     }
 
@@ -24229,12 +24235,16 @@
     document.getElementById('settingsAppearanceLoadout').onclick = () => { closeSettingsModal(); switchTab('inventory'); selectBackpackPage('native'); };
 
     function renderUpcomingConnections() {
-      const providers = Object.keys(AUTH_PROVIDER_META).filter(id => !['local','website','gunslol'].includes(id) && !authProviderEnabled(id) && (!isAdultAuthProvider(id) || canViewAdultContent()));
-      document.getElementById('settingsUpcomingProviders').innerHTML = providers.map(id => `<article><strong>${providerFaviconImg(id, providerName(id))}${escapeHtml(providerName(id))}</strong><small>Not available yet</small></article>`).join('')
-        + ['WAX wallet verification', 'Telegram NFT stickers', 'SuperTripLand statistics', 'VGO legacy collectibles', 'On-chain trading'].map(name => `<article><strong>${escapeHtml(name)}</strong><small>Planned · not connected</small></article>`).join('');
+      const container = document.getElementById('settingsUpcomingProviders');
+      container.replaceChildren();
+      if (!currentUser) return;
+      const providers = Object.keys(AUTH_PROVIDER_META).filter(id => !['local','website','gunslol','google','youtube','googleplay'].includes(id) && !authProviderEnabled(id) && (!isAdultAuthProvider(id) || canViewAdultContent()));
+      container.innerHTML = providers.map(id => `<article><strong>${providerFaviconImg(id, providerName(id))}${escapeHtml(providerName(id))}</strong></article>`).join('')
+        + ['WAX wallet verification', 'Telegram NFT stickers', 'SuperTripLand statistics', 'VGO legacy collectibles', 'On-chain trading'].map(name => `<article><strong>${escapeHtml(name)}</strong></article>`).join('');
     }
 
     function openAccountSettings(page) {
+      if (switchTab('settings') === false) return;
       loadUserSettings();
       updateSteamUI();
       enhanceSettingsSections();
@@ -24249,8 +24259,10 @@
       document.getElementById('settingsNftWallet').replaceChildren(new Option('Connected wallets', ''));
       renderUpcomingConnections();
       selectSettingsPage(typeof page === 'string' ? page : document.getElementById('settingsModal').dataset.page || 'profile');
-      loadSettingsCollectibles();
-      renderSettingsSessions();
+      if (currentUser) {
+        loadSettingsCollectibles();
+        renderSettingsSessions();
+      }
       const modal = document.getElementById('settingsModal');
       modal?.classList.add('active');
       modal?.setAttribute('aria-hidden', 'false');
@@ -24742,6 +24754,7 @@
     function enhanceSettingsSections() {
       document.querySelectorAll('#settingsModal .settings-section').forEach((section, index) => {
         section.classList.toggle('signed-out-hidden', !currentUser && section.hasAttribute('data-account-required'));
+        if (section.hasAttribute('data-account-required') && !section.hasAttribute('data-adult-dependency')) section.hidden = !currentUser;
         if (section.dataset.collapsibleBound) return;
         section.classList.add('collapsed');
         section.dataset.collapsibleBound = '1';
@@ -32303,6 +32316,7 @@
     function updateSteamUI() {
       const container = document.getElementById('steamAccountSection');
       if (!container) return;
+      renderUpcomingConnections();
 
       if (currentUser) {
         const avatar = getAvatarUrl();
@@ -33099,6 +33113,7 @@
         const children = ['youtube', 'googleplay'].map(service => {
           const profile = entry.profileConnections?.[service] || {};
           const available = profile.available === true;
+          if (!available) return '';
           const display = available && profile.displayOnProfile !== false;
           const detail = available
             ? `${profile.username || providerName(service)}${service === 'googleplay' && profile.level !== null && profile.level !== undefined && Number.isFinite(Number(profile.level)) ? ` · Level ${Number(profile.level).toLocaleString()}` : ''}`
@@ -44016,7 +44031,8 @@
       donations: 'donate',
       billing: 'billing',
       downloads: 'downloads',
-      info: 'legal'
+      info: 'legal',
+      settings: 'settings'
     };
 
     function queryRoutePath(key, value = null) {
@@ -44185,7 +44201,7 @@
     }
 
     function switchTab(tabName, options = {}) {
-      if (tabName !== 'games' && blockArcadeNavigation()) return;
+      if (tabName !== 'games' && blockArcadeNavigation()) return false;
       if (tabName !== 'billing') window.OmertaBilling?.close();
       stopLibraryMedia();
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
@@ -44195,7 +44211,7 @@
       if (!currentUser && requiresAccount(tabName)) {
         showToast('Sign in to access that section.', 'warning');
         openAccountSettings();
-        tabName = 'navigation';
+        return false;
       }
       closePublicProfile({ updateRoute: false });
       if (tabName !== 'furry') window.closeArtGalleryViewer?.();
@@ -44227,7 +44243,10 @@
       document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
       document.getElementById('profileView').style.display = 'none';
+      document.getElementById('settingsView').style.display = 'none';
       document.getElementById('gameDetailContent').style.display = 'none';
+
+      if (tabName !== 'settings') closeSettingsModal({ navigate: false });
 
       document.getElementById(`${tabName}View`).style.display = 'block';
       if (tabName === 'games') {
@@ -44255,7 +44274,8 @@
         billing: '⚡',
         downloads: '⇩',
         info: '📋',
-        profile: '👤'
+        profile: '👤',
+        settings: '⚙'
       };
       let displayName = {
         navigation: 'Navigation',
@@ -44271,7 +44291,8 @@
         billing: 'Operator Billing',
         downloads: 'Integration Downloads',
         info: 'Legal',
-        profile: 'Profile'
+        profile: 'Profile',
+        settings: 'Settings'
       }[tabName];
 
       const iconContainer = document.getElementById('currentViewIcon');
@@ -44318,6 +44339,7 @@
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
       resetWidgetScroll();
       restoreScroll();
+      return true;
     }
 
     safeOn('tabNavigation', 'click', () => switchTab('navigation'));
@@ -46515,6 +46537,7 @@
     };
 
     const settingsModal = document.getElementById('settingsModal');
+    document.getElementById('settingsView').append(settingsModal);
     const themeToggle = document.getElementById('themeToggle');
     const notificationsToggle = document.getElementById('notificationsToggle');
     const notificationsMenu = document.getElementById('notificationsMenu');
@@ -46613,7 +46636,7 @@
       openAccountSettings();
     });
 
-    function closeSettingsModal() {
+    function closeSettingsModal({ navigate = true } = {}) {
       settingsModal.classList.remove('active');
       settingsModal.setAttribute('aria-hidden', 'true');
       const recoveryKeys = document.getElementById('dangerRecoveryKeys');
@@ -46623,12 +46646,10 @@
       }
       if (reviewRecoveryKeysBtn) reviewRecoveryKeysBtn.textContent = 'Review Recovery Keys';
       if (settingsModal.contains(document.activeElement)) settingsToggle?.focus({ preventScroll: true });
+      if (navigate && document.getElementById('settingsView').style.display !== 'none') switchTab('navigation');
     }
 
     safeOn(closeSettings, 'click', closeSettingsModal);
-    safeOn(settingsModal, 'click', (e) => {
-      if (e.target === settingsModal) closeSettingsModal();
-    });
     safeOn(document, 'keydown', (e) => {
       if (e.key === 'Escape' && settingsModal.classList.contains('active')) closeSettingsModal();
     });
@@ -46846,6 +46867,7 @@
       faq: 'info',
       legal: 'info',
       support: 'info',
+      settings: 'settings',
       'chaster-strike': 'games',
       info: 'info'
     };
@@ -47005,7 +47027,8 @@
         activateArcadePanel(requestedArcadePanel, { updateRoute: false });
         return;
       }
-      if (requestedTab) switchTab(requestedTab, { updateRoute: false });
+      if (requestedTab === 'settings') openAccountSettings();
+      else if (requestedTab) switchTab(requestedTab, { updateRoute: false });
     }
 
     function navigationLinkSortUrl(link) {
@@ -48261,6 +48284,7 @@
       const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'billing', 'downloads', 'info'];
       safeStartupStep('initial tab', () => {
         if (requestedB1Collectors) return openB1CollectorsLeaderboard({ updateRoute: false });
+        if (requestedTab === 'settings') return openAccountSettings();
         return switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false });
       });
       safeStartupStep('route history', () => {

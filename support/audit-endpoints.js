@@ -1328,9 +1328,9 @@ for (const marker of [
 for (const marker of [
   'id="settingsModal" aria-hidden="true"',
   'role="region" aria-labelledby="settingsModalTitle"',
-  'id="closeSettings" aria-label="Close settings"'
+  'id="closeSettings" aria-label="Back to navigation"'
 ]) {
-  if (!index.includes(marker)) fail(`Settings dialog accessibility is missing: ${marker}`);
+  if (!index.includes(marker)) fail(`Settings section accessibility is missing: ${marker}`);
 }
 const assistantDockCss = contentBlock(
   index,
