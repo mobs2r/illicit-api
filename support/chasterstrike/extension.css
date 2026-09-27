@@ -1,8 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');
 
 :root {
-  color-scheme: dark;
-  --page: #2f2c3b;
+  color-scheme: normal;
+  --page: transparent;
   --ink: #fff5fa;
   --muted: #d2bfcf;
   --panel: #1f1d2b;
@@ -14,6 +14,7 @@
 }
 
 * { box-sizing: border-box; }
+input, select { color-scheme: dark; }
 [hidden] { display: none !important; }
 html, body { min-height: 100%; background: var(--page); }
 
@@ -31,7 +32,7 @@ p { color: var(--muted); line-height: 1.5; margin: 0; }
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 22px;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .025);
+  box-shadow: none;
   padding: clamp(18px, 4vw, 30px);
 }
 .status, .form { display: grid; gap: 20px; }
@@ -106,6 +107,42 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .match-setup a { color: var(--red); }
 .button:disabled { opacity: .55; cursor: wait; }
 .setup-result { min-height: 1.5em; font-size: 14px; }
+.main-extension .shell { padding: 16px; }
+.main-extension .panel { padding: 20px; border-radius: 16px; }
+.main-extension .status { gap: 12px; }
+.lock-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.lock-heading h2 { margin: 0; overflow-wrap: anywhere; }
+.session-summary { font-size: 13px; text-transform: capitalize; }
+.main-extension .session-role { padding: 4px 8px; }
+.main-extension .role-picker { padding-block: 5px; }
+.connection-section { border-block: 1px solid var(--line-soft); padding: 12px 0; }
+.connection-section summary, .compact-details summary { cursor: pointer; font-size: 14px; }
+.main-extension .match-setup { border: 0; padding-top: 12px; gap: 12px; }
+.main-extension .setup-fields { gap: 12px; }
+.setup-fields.known-steam { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.code-field { display: grid; gap: 7px; min-width: 0; }
+.field-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; align-items: baseline; font-size: 14px; }
+.field-heading a { font-size: 12px; }
+.main-extension .setup-fields input { padding: 10px; font-size: 14px; }
+.main-extension .actions { align-items: center; }
+.main-extension .button { padding: 9px 18px; }
+.setup-result:empty, .refresh-state:empty { display: none; }
+.secondary-sections { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; }
+.compact-details[open] { flex-basis: 100%; }
+.help-content { display: grid; gap: 10px; padding-top: 12px; font-size: 13px; }
+.help-content a { color: var(--red); }
+.text-button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 0; margin-left: auto; }
+.main-extension .site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 14px; padding: 14px 0 0; }
+.main-extension .site-footer nav { margin: 0; }
+.main-extension .footer-brands { width: 252px; }
+.main-extension .holder-note { font-size: 14px; }
+@media (max-width: 850px) { .setup-fields.known-steam { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .main-extension .shell { padding: 10px; }
+  .main-extension .panel { padding: 14px; }
+  .main-extension .hero-row { gap: 8px; }
+  .main-extension .site-footer { gap: 12px; }
+}
 @media (min-width: 1000px) { .grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 850px) { .setup-fields { grid-template-columns: 1fr; } }
 
