@@ -45,6 +45,9 @@ const {
   normalizeEvmAddress,
   selectedNftAvatar
 } = require('./support/crypto-profile');
+const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage } = require('./support/external-inventory');
+const { mergeCryptoProfiles } = require('./support/crypto-profile');
+const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
@@ -505,6 +508,7 @@ const DROPBOX_CLIENT_SECRET = String(process.env.DROPBOX_CLIENT_SECRET || '').tr
 const ETSY_CLIENT_ID = String(process.env.ETSY_CLIENT_ID || process.env.ETSY_KEYSTRING || '').trim();
 const ETSY_CLIENT_SECRET = String(process.env.ETSY_CLIENT_SECRET || process.env.ETSY_SHARED_SECRET || '').trim();
 const API_ORIGIN = (API_BASE_URL || PUBLIC_API_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/+$/, '');
+const telegramStickers = require('./support/telegram-stickers').createTelegramStickers({ botToken: process.env.TELEGRAM_BOT_TOKEN, packs: String(process.env.TELEGRAM_STICKER_SETS || '').split(',').map(value => value.trim()), apiOrigin: API_ORIGIN });
 const DIDIT_AGE_API_KEY = String(process.env.DIDIT_AGE_API_KEY || process.env.DIDIT_API_KEY || '').trim();
 const DIDIT_AGE_WORKFLOW_ID = String(process.env.DIDIT_AGE_WORKFLOW_ID || '').trim();
 const DIDIT_AGE_WEBHOOK_SECRET = String(process.env.DIDIT_AGE_WEBHOOK_SECRET || process.env.DIDIT_WEBHOOK_SECRET || '').trim();
@@ -5478,7 +5482,7 @@ const STEAM_CONNECTION_CHAT_EMOTE_NAMES = [
   'steamthis'
 ];
 const STEAM_CONNECTION_CHAT_EMOTE_NAME_SET = new Set(STEAM_CONNECTION_CHAT_EMOTE_NAMES);
-const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick', 'discord']);
+const CHAT_EMOTE_PROVIDERS = new Set(['steam', 'twitch', 'kick', 'discord', 'telegram']);
 const CHAT_PROVIDER_EMOTE_CACHE_MS = 5 * 60 * 1000;
 const twitchUserEmoteCache = new Map();
 const steamEmoteGameCache = new Map();
@@ -6916,6 +6920,7 @@ function chatProviderImageUrl(value, provider = 'steam') {
   if (provider === 'steam') return steamEconomyImageUrl(value);
   try {
     const url = new URL(String(value || '').trim());
+    if (provider === 'telegram') return url.origin === new URL(API_ORIGIN).origin && /^\/api\/emotes\/telegram\/[a-f0-9]{32}$/.test(url.pathname) && !url.search && !url.username && !url.password ? url.toString() : '';
     if (url.protocol !== 'https:') return '';
     const hostname = url.hostname.toLowerCase();
     const allowed = provider === 'twitch'
@@ -7144,7 +7149,7 @@ function publicProviderChatEmotePayload(row = {}) {
   };
 }
 
-function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, steamAvailableCount = 0, syncError = '', twitch = {}, kick = {}, discord = {} } = {}) {
+function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, steamAvailableCount = 0, syncError = '', twitch = {}, kick = {}, discord = {}, telegram = {} } = {}) {
   return {
     contractVersion: 2,
     providers: [
@@ -7180,6 +7185,10 @@ function chatEmoteProviderSummary({ steamLinked = false, steamOwnedCount = 0, st
         ownedCount: Math.max(0, Number(discord.ownedCount) || 0),
         availableCount: Math.max(0, Number(discord.availableCount) || 0),
         error: discord.error || null
+      },
+      {
+        id: 'telegram', state: telegram.state || 'needs_setup', entitlement: 'site_approved_public_pack',
+        ownedCount: 0, availableCount: telegram.availableCount || 0, error: telegram.error || null
       }
     ]
   };
@@ -7807,11 +7816,10 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
       await persistB1CountForSteamInventory(accountId, steamInventoryId, b1Count, client);
       await client.query(
         `UPDATE b1_inventory_cache
-         SET emotes = $2::jsonb, synced_at = NOW(), sync_status = 'success', updated_at = NOW()
+         SET emotes = '{}'::jsonb, synced_at = NOW(), sync_status = 'success', updated_at = NOW()
          WHERE steam_inventory_id = $1`,
-        [steamInventoryId, JSON.stringify(Object.fromEntries(countMap))]
+        [steamInventoryId]
       );
-      await client.query('DELETE FROM player_emotes WHERE steam_id = $1', [accountId]);
       const emoteRows = Array.from(detailedEmotes.entries()).map(([emoteName, emote]) => ({
         emote_name: emoteName,
         item_count: Math.max(0, parseInt(emote.count, 10) || 0),
@@ -7827,10 +7835,16 @@ async function refreshAllEmotes(accountId, steamInventoryId = accountId) {
              item_count integer,
              icon_url text,
              market_hash_name text
-           )`,
+           )
+           ON CONFLICT (steam_id, emote_name) DO UPDATE
+           SET count = EXCLUDED.count, icon_url = EXCLUDED.icon_url,
+               market_hash_name = EXCLUDED.market_hash_name, updated_at = NOW()
+           WHERE (player_emotes.count, player_emotes.icon_url, player_emotes.market_hash_name)
+             IS DISTINCT FROM (EXCLUDED.count, EXCLUDED.icon_url, EXCLUDED.market_hash_name)`,
           [accountId, JSON.stringify(emoteRows)]
         );
       }
+      await client.query('DELETE FROM player_emotes WHERE steam_id = $1 AND NOT (emote_name = ANY($2::text[]))', [accountId, emoteRows.map(row => row.emote_name)]);
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(rollbackErr => {
@@ -10486,6 +10500,7 @@ async function getAccountIdentities(accountId, client = pool, publicOnly = false
     profileConnections: row.provider === 'google' ? normalizeGoogleProfileConnections(row.metadata) : undefined,
     walletChainId: !publicOnly && row.provider === 'wallet' ? Number(row.metadata?.chainId) || null : undefined,
     walletVerifiedAt: !publicOnly && row.provider === 'wallet' ? row.metadata?.verifiedAt || null : undefined,
+    walletApp: row.provider === 'wallet' ? walletApp(row.metadata?.walletApp) : undefined,
     linkedAt: row.linked_at || null,
     lastLoginAt: row.last_login_at || null,
     profileUrl: publicIdentityUrl({ provider: row.provider, provider_user_id: row.provider_user_id, username: row.username })
@@ -10928,15 +10943,20 @@ async function loadAvailableChatEmotes(accountId, client = pool, options = {}) {
       console.warn('Discord application emoji load failed:', err.message);
     }
   }
+  let telegramEmotes = [];
+  let telegram = { state: telegramStickers.configured ? 'ready' : 'needs_setup', availableCount: 0 };
+  try { telegramEmotes = await telegramStickers.load(); telegram.availableCount = telegramEmotes.length; }
+  catch { telegram = { state: 'degraded', availableCount: 0, error: 'Telegram sticker packs are temporarily unavailable.' }; }
   return {
-    emotes: mergeChatEmotes(steamEmotes, twitchEmotes, kick.emotes, discordEmotes),
+    emotes: mergeChatEmotes(steamEmotes, twitchEmotes, kick.emotes, discordEmotes, telegramEmotes),
     steamInventoryId: steamLinked ? steamInventoryId : null,
     steamLinked,
     steamOwnedCount: steamOwned.length,
     steamAvailableCount: steamEmotes.length,
     twitch,
     kick,
-    discord
+    discord,
+    telegram
   };
 }
 
@@ -12474,6 +12494,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     identityMetadata: provider === 'wallet' ? {
       chainId: Number(payload.wallet_chain_id) === 1 ? 1 : null,
       verifiedAt: payload.wallet_verified_at || null,
+      walletApp: walletApp(payload.wallet_app),
       proof: 'siwe'
     } : undefined
   };
@@ -13283,7 +13304,7 @@ app.post('/api/auth/wallet/challenge', async (req, res) => {
       issuedAt,
       expirationTime: expiresAt
     }).prepareMessage();
-    walletAuthChallenges.set(challengeId, { address, chainId, message, linkAccountId, expiresAt: now + 5 * 60 * 1000 });
+    walletAuthChallenges.set(challengeId, { address, chainId, message, linkAccountId, walletApp: walletApp(req.body?.walletApp), expiresAt: now + 5 * 60 * 1000 });
     res.json({ challengeId, message, expiresAt });
   } catch (err) {
     logEndpointError(req, err, 'Wallet challenge failed');
@@ -13318,6 +13339,7 @@ app.post('/api/auth/wallet/verify', async (req, res) => {
       id: challenge.address,
       username: `${challenge.address.slice(0, 6)}…${challenge.address.slice(-4)}`,
       wallet_chain_id: challenge.chainId,
+      wallet_app: challenge.walletApp,
       wallet_verified_at: new Date().toISOString()
     }), { linkAccountId: challenge.linkAccountId, req });
     if (completion.requiresTwoFactor) return res.json({ success: true, requiresTwoFactor: true, challenge: completion.challenge });
@@ -18582,27 +18604,41 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       FROM auth_identities
       WHERE account_id = $1 AND provider = 'wallet'
       ORDER BY last_login_at DESC
-      LIMIT 1
     `, [steamId]);
-    const walletIdentity = walletIdentityRows[0] || null;
+    const visibleWallets = walletIdentityRows.filter(row => isSelfRequest || row.display_on_profile === true);
+    const walletIdentity = visibleWallets[0] || null;
     const walletAddress = normalizeEvmAddress(walletIdentity?.provider_user_id);
     const walletIsPublic = walletIdentity?.display_on_profile === true;
     const publicCryptoBalances = profileSettings.publicCryptoBalances === true && walletIsPublic;
     const publicCryptoNfts = profileSettings.publicCryptoNfts === true && walletIsPublic;
-    const needsCryptoProfile = Boolean(walletAddress && (
+    const needsCryptoProfile = Boolean(walletIdentityRows.length && (
       isSelfRequest
       || publicCryptoBalances
       || publicCryptoNfts
-      || profileSettings.cryptoAvatar
     ));
     let cryptoProfile = null;
     if (needsCryptoProfile) {
-      cryptoProfile = await loadCachedCryptoProfile(walletAddress).catch(error => {
-        console.warn(`Crypto profile skipped for ${steamId}: ${error.message}`);
-        return null;
-      });
+      const loads = [];
+      const candidates = visibleWallets;
+      for (let offset = 0; offset < candidates.length; offset += 3) {
+        const batch = await Promise.all(candidates.slice(offset, offset + 3).map(async row => ({ row, profile: await loadCachedCryptoProfile(row.provider_user_id).catch(() => null) })));
+        loads.push(...batch);
+      }
+      cryptoProfile = mergeCryptoProfiles(loads.filter(item => isSelfRequest || item.row.display_on_profile === true).map(item => item.profile));
     }
-    const cryptoAvatar = selectedNftAvatar(cryptoProfile?.nfts, profileSettings.cryptoAvatar);
+    let cryptoAvatar = null;
+    if (profileSettings.cryptoAvatar) {
+      for (const row of walletIdentityRows) {
+        const key = `owned-nft:${row.provider_user_id}:${profileSettings.cryptoAvatar}`;
+        let result = getCachedValue(key);
+        if (!result) {
+          const nft = await cryptoProfileClient.loadOwnedNft(row.provider_user_id, profileSettings.cryptoAvatar).catch(() => null);
+          result = setCachedValue(key, { nft }, 30 * 1000);
+        }
+        cryptoAvatar = selectedNftAvatar(result.nft ? [result.nft] : [], profileSettings.cryptoAvatar);
+        if (cryptoAvatar) break;
+      }
+    }
     if (!privacy.publicInventory && !isSelfRequest) {
       inventoryRows = [];
       loadoutRows = [];
@@ -19140,7 +19176,8 @@ app.get('/api/chat/emotes', requireUser, async (req, res) => {
         syncError: steamSyncError,
         twitch: available.twitch,
         kick: available.kick,
-        discord: available.discord
+        discord: available.discord,
+        telegram: available.telegram
       })
     });
   } catch (err) {
@@ -21205,6 +21242,79 @@ app.post('/api/inventory/workshop/craft', requireUser, async (req, res) => {
     res.status(err.message === 'Workshop update already in progress' ? 409 : 400).json({ error: err.message || 'Crafting failed' });
   } finally {
     client.release();
+  }
+});
+
+app.get('/api/emotes/telegram/:id', async (req, res) => {
+  if (!/^[a-f0-9]{32}$/.test(req.params.id) || !telegramStickers.configured) return res.sendStatus(404);
+  if (!rateLimit(`telegram-image:${requestClientIp(req)}`, 60 * 1000, 180)) return res.sendStatus(429);
+  try {
+    const image = await telegramStickers.image(req.params.id);
+    if (!image) return res.sendStatus(404);
+    res.set({ 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' }).type(image.contentType).send(image.body);
+  } catch { res.sendStatus(502); }
+});
+
+app.get('/api/me/backpack/nfts', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Account storage is unavailable.' });
+  try {
+    const result = await pool.query("SELECT provider_user_id, metadata FROM auth_identities WHERE account_id = $1 AND provider = 'wallet' ORDER BY linked_at", [req.steamId]);
+    const wallets = result.rows.filter(row => normalizeEvmAddress(row.provider_user_id)).map(row => ({ address: row.provider_user_id, app: walletApp(row.metadata?.walletApp), name: WALLET_APPS[walletApp(row.metadata?.walletApp)].name }));
+    const address = req.query.address ? normalizeEvmAddress(req.query.address) : wallets[0]?.address;
+    if (!wallets.length) return res.json({ wallets, items: [], nextCursor: null, partial: false, configured: cryptoProfileClient.configured });
+    if (!address || !wallets.some(wallet => wallet.address === address)) return res.status(403).json({ error: 'Link and verify this wallet first.' });
+    const cursor = String(req.query.cursor || '');
+    if (cursor.length > 8192) return res.status(400).json({ error: 'Invalid inventory cursor.' });
+    const key = `nft-page:${address}:${crypto.createHash('sha256').update(cursor).digest('hex')}`;
+    let page = getCachedValue(key);
+    if (!page) {
+      if (!rateLimit(`nft-page:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait before loading more collections.' });
+      page = await cryptoProfileClient.loadNfts(address, cursor);
+      if (!page.partial) setCachedValue(key, page, 60 * 1000);
+    }
+    res.json({ ...page, address, wallets });
+  } catch (error) {
+    logEndpointError(req, error, 'NFT backpack failed');
+    res.status(502).json({ error: 'NFT inventory is temporarily unavailable. Your assets have not changed.' });
+  }
+});
+
+app.get('/api/me/backpack/wax', requireUser, async (req, res) => {
+  setNoStore(res);
+  const account = waxAccount(req.query.account);
+  const cursor = String(req.query.cursor || '1');
+  if (!account || !/^[1-9]\d{0,3}$/.test(cursor)) return res.status(400).json({ error: 'Enter a valid WAX account name.' });
+  const key = `wax-backpack:${account}:${cursor}`;
+  const cached = getCachedValue(key);
+  if (cached) return res.json(cached);
+  if (!rateLimit(`wax-backpack:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Please wait before loading more WAX items.' });
+  try { res.json(setCachedValue(key, await loadWaxInventory(account, cursor), 60 * 1000)); }
+  catch { res.status(502).json({ error: 'WAX inventory is temporarily unavailable.' }); }
+});
+
+app.get('/api/me/backpack/steam', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Account storage is unavailable.' });
+  let params;
+  try { params = steamInventoryParams(req.query); } catch (error) { return res.status(400).json({ error: error.message }); }
+  try {
+    const identities = await pool.query("SELECT provider_user_id FROM auth_identities WHERE account_id = $1 AND provider = 'steam' ORDER BY linked_at", [req.steamId]);
+    const accounts = [...new Set(identities.rows.map(row => row.provider_user_id).concat(isValidSteamId(req.steamId) ? [req.steamId] : []))].filter(isValidSteamId);
+    const steamId = String(req.query.account || accounts[0] || '');
+    if (!accounts.includes(steamId)) return res.status(403).json({ error: 'Link this Steam account in Connections first.' });
+    const key = `steam-backpack:${steamId}:${params.appId}:${params.contextId}:${params.cursor || ''}`;
+    let page = getCachedValue(key);
+    if (!page) {
+      if (!rateLimit(`steam-backpack:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Steam inventory is cooling down. Try again shortly.' });
+      const payload = await fetchUserInventory(steamId, params.cursor, params.appId, params.contextId);
+      page = steamInventoryPage(payload, { steamId, ...params });
+      setCachedValue(key, page, 2 * 60 * 1000);
+    }
+    res.json({ ...page, accounts, steamId, appId: params.appId, contextId: params.contextId, tradeOffersUrl: `https://steamcommunity.com/profiles/${steamId}/tradeoffers/` });
+  } catch (error) {
+    logEndpointError(req, error, 'Steam backpack failed');
+    res.status(502).json({ error: 'Steam could not load this inventory. It may be private, unavailable, or rate-limited. Check the app and context IDs.' });
   }
 });
 
@@ -27579,7 +27689,9 @@ app.get('/ready', (req, res) => {
 function sendWidgetHtml(res) {
   if (fs.existsSync(mainHtmlPath)) {
     res.setHeader('Cache-Control', 'no-cache');
-    return res.sendFile(mainHtmlPath);
+    const builtHtmlPath = path.join(__dirname, 'dist', 'widget.html');
+    const freshBuild = fs.existsSync(builtHtmlPath) && fs.statSync(builtHtmlPath).mtimeMs >= fs.statSync(mainHtmlPath).mtimeMs;
+    return res.sendFile(freshBuild ? builtHtmlPath : mainHtmlPath);
   }
   return sendFrontendMissingPage(res);
 }

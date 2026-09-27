@@ -470,7 +470,7 @@ async function run() {
   const embeddedHtml = await embeddedApp.text();
   assert(embeddedApp.status === 200, `Expected mmm.page application 200, received ${embeddedApp.status}`);
   assert(embeddedApp.headers.get('content-encoding') === 'gzip', 'Large application document was not gzip compressed');
-  assert(embeddedHtml.includes("launchParams.get('embed') === 'mmm'"), 'Served application omitted mmm.page embed mode');
+  assert(/launchParams\.get\(["']embed["']\)\s*===\s*["']mmm["']/.test(embeddedHtml), 'Served application omitted mmm.page embed mode');
   assert(/frame-ancestors[^;]*https:\/\/\*\.mmm\.page/i.test(embeddedApp.headers.get('content-security-policy') || ''), 'CSP does not allow published mmm.page frames');
   assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://www.tumblr.com'), 'CSP omitted the Tumblr theme-editor preview origin');
   assert((embeddedApp.headers.get('content-security-policy') || '').includes('https://mobs2r.tumblr.com'), 'CSP omitted the published first-party Tumblr relay');
@@ -487,12 +487,12 @@ async function run() {
   const artRoute = await fetch(`${baseUrl}/?art`);
   const artHtml = await artRoute.text();
   assert(artRoute.status === 200, `Expected naked art query route 200, received ${artRoute.status}`);
-  assert(artHtml.includes("art: 'furry'"), 'Served application omitted the art route alias');
+  assert(/\bart:\s*["']furry["']/.test(artHtml), 'Served application omitted the art route alias');
 
   const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);
   const chasterStrikeHtml = await chasterStrikeApp.text();
   assert(chasterStrikeApp.status === 200, `Expected Chaster-Strike application route 200, received ${chasterStrikeApp.status}`);
-  assert(chasterStrikeHtml.includes("if (routeWordFromLocation() === 'chaster-strike') return 'cs2'"), 'Chaster-Strike route does not open the CS2 app');
+  assert(/if\s*\(routeWordFromLocation\(\)\s*===\s*["']chaster-strike["']\)\s*return\s*["']cs2["']/.test(chasterStrikeHtml), 'Chaster-Strike route does not open the CS2 app');
 
   console.log('HTTP smoke tests ok: CORS, one-use SIWE challenges, WalletConnect frame policy, certified age-provider catalog, adult-session preflight, SFW config, hidden B1 collectors, integration/download catalogs, generated packages, protected readiness, app routes, web-embed compression/frame policy, JSON errors, 404s, and readiness.');
 }

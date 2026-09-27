@@ -4,6 +4,8 @@ let provider;
 
 async function authenticate({ projectId, apiBase = '', linkTicket = '' }) {
   if (!projectId) throw new Error('WalletConnect is not configured yet.');
+  if (linkTicket && provider?.session) await provider.disconnect();
+  if (linkTicket) provider = undefined;
   const appOrigin = new URL(apiBase || window.location.origin).origin;
   provider ||= await EthereumProvider.init({
     projectId,
@@ -24,9 +26,11 @@ async function authenticate({ projectId, apiBase = '', linkTicket = '' }) {
   const address = String(accounts?.[0] || '').toLowerCase();
   const chainId = Number(provider.chainId || 1);
   if (!address) throw new Error('No wallet account was selected.');
+  const peerName = String(provider.session?.peer?.metadata?.name || '').toLowerCase();
+  const walletApp = Object.entries({ metamask: 'metamask', phantom: 'phantom', rainbow: 'rainbow', rabby: 'rabby', trust: 'trust', coinbase: 'coinbase', ledger: 'ledger' }).find(([, name]) => peerName.includes(name))?.[0] || 'walletconnect';
   const challengeResponse = await fetch(`${apiBase}/api/auth/wallet/challenge`, {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ address, chainId, linkTicket })
+    body: JSON.stringify({ address, chainId, linkTicket, walletApp })
   });
   const challenge = await challengeResponse.json().catch(() => ({}));
   if (!challengeResponse.ok) throw new Error(challenge.error || 'Could not create a wallet sign-in challenge.');

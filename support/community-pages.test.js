@@ -260,11 +260,14 @@ test('public connection tiles show handles while retaining accessible provider n
 });
 
 test('appearance is cosmetic only and the single inventory control preserves restrictive legacy privacy', () => {
-  const start=html.indexOf('    function profileAppearanceHtml('),end=html.indexOf('    function closePublicProfile(',start);
+  const start=html.indexOf('    function bindProfilePage('),end=html.indexOf('    function closePublicProfile(',start);
   const block=html.slice(start,end);
   assert.doesNotMatch(block,/name="layout"|profileLayout|profile_layout/);
   assert.match(block,/select\('overview'\)/);
-  assert.match(block,/data-profile-edit-section="profilePrivacySettings"/);
+  assert.match(block,/button\.dataset\.profileTab === 'appearance' \? openOwnProfileAppearance\(\)/);
+  assert.match(html,/openProfileSettingsSection\('profileIdentitySettings', 'settingsTagline'\)/);
+  assert.match(html,/data-settings-page="privacy"/);
+  assert.doesNotMatch(html,/function profileAppearanceHtml\(/);
   assert.doesNotMatch(html,/id="showBackpack"/);
   assert.equal((html.match(/id="publicInventory"/g)||[]).length,1);
   const helper=html.slice(html.indexOf('    function inventoryVisibilitySetting('),html.indexOf('    function loadUserSettings('));

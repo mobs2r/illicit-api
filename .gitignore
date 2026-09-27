@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+/dist/
 /assets/walletconnect-client.js
 
 # Environment variables — never commit secrets

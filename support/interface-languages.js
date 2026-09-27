@@ -4,6 +4,23 @@
   const languages = { en: 'English', 'fr-CA': 'Français (Canada)', es: 'Español', de: 'Deutsch', ru: 'Русский', uk: 'Українська', ko: '한국어', 'zh-Hans': '简体中文', ja: '日本語' };
   const columns = ['en', 'fr-CA', 'es', 'de', 'ru', 'zh-Hans', 'ja', 'uk', 'ko'];
   const rows = [
+    ['Your account', 'Votre compte', 'Tu cuenta', 'Dein Konto', 'Ваш аккаунт', '你的账户', 'あなたのアカウント', 'Ваш обліковий запис', '내 계정'],
+    ['Connections', 'Connexions', 'Conexiones', 'Verknüpfungen', 'Подключения', '关联账户', '連携', 'Підключення', '연결'],
+    ['Preferences', 'Préférences', 'Preferencias', 'Einstellungen', 'Настройки', '偏好设置', '環境設定', 'Налаштування', '환경 설정'],
+    ['Security', 'Sécurité', 'Seguridad', 'Sicherheit', 'Безопасность', '安全', 'セキュリティ', 'Безпека', '보안'],
+    ['Coming soon', 'À venir', 'Próximamente', 'Demnächst', 'Скоро', '即将推出', '近日公開', 'Незабаром', '출시 예정'],
+    ['Add connection', 'Ajouter une connexion', 'Añadir conexión', 'Verknüpfung hinzufügen', 'Добавить подключение', '添加关联', '連携を追加', 'Додати підключення', '연결 추가'],
+    ['Add wallet', 'Ajouter un portefeuille', 'Añadir billetera', 'Wallet hinzufügen', 'Добавить кошелёк', '添加钱包', 'ウォレットを追加', 'Додати гаманець', '지갑 추가'],
+    ['Connected wallets', 'Portefeuilles connectés', 'Billeteras conectadas', 'Verbundene Wallets', 'Подключённые кошельки', '已连接钱包', '接続済みウォレット', 'Підключені гаманці', '연결된 지갑'],
+    ['Wallet', 'Portefeuille', 'Billetera', 'Wallet', 'Кошелёк', '钱包', 'ウォレット', 'Гаманець', '지갑'],
+    ['Illicit items', 'Objets Illicit', 'Objetos Illicit', 'Illicit-Gegenstände', 'Предметы Illicit', 'Illicit 物品', 'Illicitアイテム', 'Предмети Illicit', 'Illicit 아이템'],
+    ['Steam items', 'Objets Steam', 'Objetos Steam', 'Steam-Gegenstände', 'Предметы Steam', 'Steam 物品', 'Steamアイテム', 'Предмети Steam', 'Steam 아이템'],
+    ['Wallet collectibles', 'Collections du portefeuille', 'Coleccionables de la billetera', 'Wallet-Sammlerstücke', 'Коллекции кошелька', '钱包藏品', 'ウォレットのコレクション', 'Колекції гаманця', '지갑 수집품'],
+    ['Load inventory', 'Charger l’inventaire', 'Cargar inventario', 'Inventar laden', 'Загрузить инвентарь', '加载库存', 'インベントリを読み込む', 'Завантажити інвентар', '인벤토리 불러오기'],
+    ['Load more NFTs', 'Charger plus de NFT', 'Cargar más NFT', 'Weitere NFTs laden', 'Загрузить ещё NFT', '加载更多 NFT', 'NFTをさらに読み込む', 'Завантажити ще NFT', 'NFT 더 불러오기'],
+    ['NFT profile picture', 'Photo de profil NFT', 'Foto de perfil NFT', 'NFT-Profilbild', 'Аватар NFT', 'NFT 头像', 'NFTプロフィール画像', 'Аватар NFT', 'NFT 프로필 사진'],
+    ['Not available yet', 'Pas encore disponible', 'Aún no disponible', 'Noch nicht verfügbar', 'Пока недоступно', '尚未开放', 'まだ利用できません', 'Поки недоступно', '아직 사용할 수 없음'],
+    ['View collection', 'Voir la collection', 'Ver colección', 'Sammlung ansehen', 'Посмотреть коллекцию', '查看藏品', 'コレクションを見る', 'Переглянути колекцію', '컬렉션 보기'],
     ['Navigation', 'Navigation', 'Navegación', 'Navigation', 'Навигация', '导航', 'ナビゲーション'],
     ['Games', 'Jeux', 'Juegos', 'Spiele', 'Игры', '游戏', 'ゲーム'],
     ['Music', 'Musique', 'Música', 'Musik', 'Музыка', '音乐', '音楽'],

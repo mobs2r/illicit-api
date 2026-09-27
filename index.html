@@ -22128,6 +22128,20 @@
         <div id="inventoryView" style="display: none;">
           <div class="tool-section">
             <div class="tool-body inventory-tool-body">
+              <nav class="backpack-pages" aria-label="Backpack pages">
+                <button type="button" class="omerta-btn" data-backpack-page="native" aria-pressed="true">Illicit items</button>
+                <button type="button" class="omerta-btn" data-backpack-page="steam" aria-pressed="false">Steam items</button>
+                <button type="button" class="omerta-btn" data-backpack-page="nfts" aria-pressed="false">NFTs</button>
+                <button type="button" class="omerta-btn" data-backpack-page="wax" aria-pressed="false">WAX NFTs</button>
+              </nav>
+              <section class="external-backpack" id="externalBackpack" hidden>
+                <h3 id="externalBackpackTitle">Connected inventory</h3>
+                <p class="item-meta">Assets stay in their original wallet or Steam account. They cannot be traded, salvaged, or spent through the Illicit item system.</p>
+                <div class="external-inventory-toolbar" id="externalInventoryToolbar"></div>
+                <div id="externalInventoryStatus" role="status" aria-live="polite"></div>
+                <div id="externalInventoryGrid" class="external-asset-grid"></div>
+                <button type="button" id="externalInventoryMore" class="omerta-btn" hidden>Load more</button>
+              </section>
               <section class="inventory-onboarding inventory-summary-only" aria-label="Inventory summary">
                 <div class="inventory-summary-grid" id="inventorySummary" aria-live="polite"></div>
               </section>
@@ -23196,12 +23210,60 @@
     </div>
   </div>
 
+  <style id="accountWorkspaceStyles">
+    #settingsModal { background: transparent; backdrop-filter: none; padding: 0; align-items: stretch; justify-content: center; inset: 76px 12px 12px; width: auto; height: auto; pointer-events: none; }
+    #settingsModal .settings-panel { pointer-events: auto; display: grid; grid-template: auto 1fr auto / 180px minmax(0,1fr); width: min(1100px,100%); max-width: none; max-height: none; height: 100%; border-radius: 16px; box-shadow: 0 20px 80px #0008; }
+    #settingsModal .settings-header, #settingsModal .settings-footer { grid-column: 1 / -1; }
+    #settingsModal .settings-body { min-width: 0; min-height: 0; overflow: auto; padding: 24px; }
+    .settings-navigation { display: flex; flex-direction: column; gap: 6px; padding: 18px 12px; border-right: 1px solid #76645b40; overflow: auto; }
+    .settings-navigation button { text-align: left; padding: 12px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .settings-navigation button[aria-current="page"] { background: #d4745725; border-color: #d4745770; }
+    #settingsModal [data-workspace-hidden="true"] { display: none !important; }
+    #settingsModal [hidden] { display: none !important; }
+    #settingsModal .settings-section { margin-bottom: 16px; }
+    #settingsModal .settings-section-title { padding: 16px; }
+    #settingsModal .settings-section-content { padding: 0 16px 16px; }
+    #settingsAppearanceFields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 16px 0; }
+    #settingsAppearanceFields label { display: grid; gap: 8px; font-size: 12px; color: inherit; min-width: 0; }
+    #settingsAppearanceFields label:nth-child(3), #settingsAppearanceFields small { grid-column: 1 / -1; }
+    #settingsAppearanceFields input, #settingsAppearanceFields select { width: 100%; min-width: 0; padding: 12px; border: 1px solid #76645b70; border-radius: 8px; color: inherit; background: #8881; font: inherit; box-sizing: border-box; }
+    #settingsAppearanceFields small { font-size: 11px; opacity: .75; }
+    .settings-roadmap { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 10px; }
+    .settings-roadmap article { border: 1px solid #76645b50; padding: 14px; border-radius: 10px; }
+    .settings-roadmap article strong { display: flex; align-items: center; gap: 8px; }
+    .wallet-account-address { overflow-wrap: anywhere; font: 11px monospace; }
+    .backpack-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    #inventoryView [hidden] { display: none !important; }
+    .backpack-pages [aria-pressed="true"] { outline: 2px solid var(--accent,#db826b); }
+    .external-inventory-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    .external-inventory-toolbar input { min-width: 80px; width: 130px; }
+    .external-asset-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); gap: 12px; margin-top: 16px; }
+    .external-asset { border: 1px solid #76645b50; border-radius: 12px; padding: 12px; min-width: 0; }
+    .external-asset img { width: 100%; height: 140px; object-fit: contain; border-radius: 8px; background: #8881; }
+    .external-asset a { display: inline-block; margin-top: 10px; }
+    .external-asset small { display: block; overflow-wrap: anywhere; opacity: .75; }
+    @media(max-width:700px) {
+      #settingsModal { inset: 58px 4px 4px; }
+      #settingsModal .settings-panel { grid-template: auto auto minmax(0,1fr) auto / minmax(0,1fr); }
+      .settings-navigation { flex-direction: row; padding: 8px; border: 0; border-bottom: 1px solid #76645b40; }
+      .settings-navigation button { white-space: nowrap; padding: 9px; }
+      #settingsModal .settings-body { padding: 10px; }
+    }
+  </style>
   <div class="settings-modal" id="settingsModal" aria-hidden="true">
-    <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="settings-panel" role="region" aria-labelledby="settingsModalTitle">
       <div class="settings-header">
-        <h3 id="settingsModalTitle">⚙️ Settings</h3>
+        <h3 id="settingsModalTitle">Your account</h3>
         <button type="button" class="settings-close" id="closeSettings" aria-label="Close settings">×</button>
       </div>
+      <nav class="settings-navigation" aria-label="Account settings">
+        <button type="button" data-settings-page="profile" aria-current="page">Profile</button>
+        <button type="button" data-settings-page="connections">Connections</button>
+        <button type="button" data-settings-page="privacy">Privacy</button>
+        <button type="button" data-settings-page="preferences">Preferences</button>
+        <button type="button" data-settings-page="security">Security</button>
+        <button type="button" data-settings-page="upcoming">Coming soon</button>
+      </nav>
       <div class="settings-body">
         <div id="steamAccountSection"></div>
 
@@ -23231,7 +23293,16 @@
 
         <div class="settings-section" data-account-required id="profileIdentitySettings">
           <div class="settings-section-title">👤 Profile identity</div>
-          <div class="settings-shortcut-row"><span class="setting-description">Your avatar, bio and public links.</span><button type="button" class="link-cbox-btn" id="openProfileAppearanceSettings">Profile appearance ↗</button></div>
+          <div class="setting-description">Your appearance, bio and identity. Changes here apply everywhere.</div>
+          <div class="profile-appearance" id="settingsAppearanceFields">
+            <label>Tagline<input id="settingsTagline" maxlength="100" placeholder="A little about you"></label>
+            <label>Cover style<select id="settingsCover"><option value="aurora">Aurora</option><option value="grid">Grid</option><option value="dusk">Dusk</option><option value="plain">Plain</option></select></label>
+            <label>Wallet<select id="settingsNftWallet"><option value="">Connected wallets</option></select></label>
+            <label>NFT profile picture<select id="settingsNftAvatar"><option value="">Use connected-account avatar</option></select></label>
+            <button type="button" class="omerta-btn" id="settingsNftMore" hidden>Load more NFTs</button>
+            <small id="settingsNftStatus" role="status">Link a wallet in Connections to use an owned NFT.</small>
+            <button type="button" class="omerta-btn" id="settingsAppearanceLoadout">Equipped font &amp; color</button>
+          </div>
           <div class="setting-row">
             <div>
               <div class="setting-label">Avatar Source</div>
@@ -23412,7 +23483,7 @@
           </div>
         </div>
 
-        <div class="settings-section">
+        <div class="settings-section" id="preferencesSettings">
           <div class="settings-section-title">🧰 Utility</div>
           <div class="setting-item">
             <span class="setting-label">Light Mode</span>
@@ -23439,8 +23510,10 @@
 
         <div class="settings-section" id="adultConnectionsSection" data-account-required data-adult-dependency hidden></div>
 
-        <div class="settings-section danger-zone" data-account-required>
-          <div class="settings-section-title">⚠️ Danger Zone</div>
+        <div class="settings-section" id="upcomingSettings"><div class="settings-section-title">Coming soon</div><p class="setting-description">These connections are not available yet. They do not grant access, import assets, or verify ownership.</p><div id="settingsUpcomingProviders" class="settings-roadmap"></div></div>
+        <div class="settings-section danger-zone" id="securitySettings" data-account-required>
+          <div class="settings-section-title">Security &amp; recovery</div>
+          <div id="accountSecurityFields"></div>
           <div class="item-meta">Active sessions, recovery keys, and account cleanup. New sign-ins expire after 24 hours.</div>
           <div id="sessionList" class="session-list" aria-live="polite"><div class="item-meta">Sessions load after sign-in.</div></div>
           <div class="danger-action-list">
@@ -23911,6 +23984,7 @@
       mixcloud: { name: 'Mixcloud', domain: 'mixcloud.com', className: '' },
       bsky: { name: 'Bluesky', domain: 'bsky.app', className: 'bsky' },
       wallet: { name: 'WalletConnect', domain: 'walletconnect.network', className: 'wallet' },
+      telegram: { name: 'Telegram', domain: 'telegram.org', className: 'telegram' },
       e621: { name: 'e621', domain: 'e621.net', className: '', adult: true },
       lovense: { name: 'Lovense', domain: 'lovense.com', className: '', adult: true },
       pishock: { name: 'PiShock', domain: 'pishock.com', className: '', adult: true }
@@ -24088,10 +24162,95 @@
       return !PUBLIC_TAB_NAMES.has(String(tabName || ''));
     }
 
-    function openAccountSettings() {
+    function selectSettingsPage(page = 'profile') {
+      const modal = document.getElementById('settingsModal');
+      if (!currentUser && page === 'profile') page = 'connections';
+      modal.dataset.page = page;
+      const groups = { steamAccountSection: 'connections', apiConnectionsSection: 'connections', adultConnectionsSection: 'connections', profileIdentitySettings: 'profile', profilePrivacySettings: 'privacy', preferencesSettings: 'preferences', securitySettings: 'security', upcomingSettings: 'upcoming' };
+      for (const [id, group] of Object.entries(groups)) {
+        const section = document.getElementById(id);
+        if (!section) continue;
+        section.dataset.workspaceHidden = String(group !== page);
+        if (group === page) {
+          section.classList.remove('collapsed');
+          section.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true');
+          section.querySelectorAll('.settings-section').forEach(child => { child.classList.remove('collapsed'); child.querySelector('.settings-section-title')?.setAttribute('aria-expanded', 'true'); });
+        }
+      }
+      modal.querySelectorAll('[data-settings-page]').forEach(button => {
+        if (button.dataset.settingsPage === page) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      modal.querySelector('.settings-body').scrollTop = 0;
+    }
+
+    document.querySelectorAll('[data-settings-page]').forEach(button => button.addEventListener('click', () => selectSettingsPage(button.dataset.settingsPage)));
+
+    async function loadSettingsCollectibles(cursor = '') {
+      const select = document.getElementById('settingsNftAvatar');
+      const status = document.getElementById('settingsNftStatus');
+      const owner = document.getElementById('settingsNftWallet');
+      const more = document.getElementById('settingsNftMore');
+      const request = String(Number(select.dataset.request || 0) + 1);
+      select.dataset.request = request;
+      const token = getSessionToken();
+      if (!cursor) {
+        const previous = select.value;
+        select.innerHTML = '<option value="">Use connected-account avatar</option>';
+        if (previous) select.add(new Option('Selected NFT (checking ownership)', previous));
+        select.value = previous;
+      }
+      more.hidden = true;
+      if (!token) return;
+      status.textContent = 'Checking your verified wallets…';
+      try {
+        const query = new URLSearchParams();
+        if (owner.value) query.set('address', owner.value);
+        if (cursor) query.set('cursor', cursor);
+        const response = await fetch(`${API_BASE}/api/me/backpack/nfts?${query}`, { headers: getSessionAuthHeaders(), credentials: 'include' });
+        const data = await response.json();
+        if (token !== getSessionToken() || select.dataset.request !== request) return;
+        if (!response.ok) throw new Error(data.error || 'NFT lookup unavailable.');
+        const selected = select.value;
+        owner.replaceChildren();
+        data.wallets.forEach(wallet => owner.add(new Option(`${wallet.name} · ${wallet.address}`, wallet.address)));
+        owner.value = data.address || '';
+        if (!cursor) select.innerHTML = '<option value="">Use connected-account avatar</option>';
+        data.items.filter(item => item.imageUrl).forEach(item => { if (![...select.options].some(option => option.value === item.key)) select.add(new Option(`${item.name} · ${item.networkLabel}`, item.key)); });
+        if (selected && ![...select.options].some(option => option.value === selected)) select.add(new Option('Previously selected NFT (not found in this page)', selected));
+        select.value = selected;
+        more.hidden = !data.nextCursor;
+        more.onclick = () => loadSettingsCollectibles(data.nextCursor);
+        status.textContent = data.partial ? 'Some collections could not be checked. Previously selected artwork is not proof of current ownership.' : 'Choose from NFTs held by your verified wallets. No transaction or approval is requested.';
+      } catch (error) { if (token === getSessionToken() && select.dataset.request === request) status.textContent = error.message; }
+    }
+
+    document.getElementById('settingsNftWallet').onchange = () => loadSettingsCollectibles();
+    document.getElementById('settingsAppearanceLoadout').onclick = () => { closeSettingsModal(); switchTab('inventory'); selectBackpackPage('native'); };
+
+    function renderUpcomingConnections() {
+      const providers = Object.keys(AUTH_PROVIDER_META).filter(id => !['local','website','gunslol'].includes(id) && !authProviderEnabled(id) && (!isAdultAuthProvider(id) || canViewAdultContent()));
+      document.getElementById('settingsUpcomingProviders').innerHTML = providers.map(id => `<article><strong>${providerFaviconImg(id, providerName(id))}${escapeHtml(providerName(id))}</strong><small>Not available yet</small></article>`).join('')
+        + ['WAX wallet verification', 'Telegram NFT stickers', 'SuperTripLand statistics', 'VGO legacy collectibles', 'On-chain trading'].map(name => `<article><strong>${escapeHtml(name)}</strong><small>Planned · not connected</small></article>`).join('');
+    }
+
+    function openAccountSettings(page) {
       loadUserSettings();
       updateSteamUI();
       enhanceSettingsSections();
+      document.getElementById('settingsTagline').value = userSettings.profileTagline || '';
+      document.getElementById('settingsCover').value = userSettings.profileCover || 'aurora';
+      document.getElementById('settingsNftAvatar').replaceChildren(new Option('Use connected-account avatar', ''));
+      if (userSettings.cryptoAvatar) {
+        const avatar = document.getElementById('settingsNftAvatar');
+        avatar.add(new Option('Selected NFT (checking ownership)', userSettings.cryptoAvatar));
+        avatar.value = userSettings.cryptoAvatar;
+      }
+      document.getElementById('settingsNftWallet').replaceChildren(new Option('Connected wallets', ''));
+      renderUpcomingConnections();
+      selectSettingsPage(typeof page === 'string' ? page : document.getElementById('settingsModal').dataset.page || 'profile');
+      loadSettingsCollectibles();
+      renderSettingsSessions();
       const modal = document.getElementById('settingsModal');
       modal?.classList.add('active');
       modal?.setAttribute('aria-hidden', 'false');
@@ -24100,6 +24259,7 @@
 
     function openProfileSettingsSection(sectionId = 'profileIdentitySettings', focusId = '') {
       openAccountSettings();
+      selectSettingsPage(sectionId === 'profilePrivacySettings' ? 'privacy' : 'profile');
       const section = document.getElementById(sectionId);
       document.querySelectorAll('#settingsModal .settings-section').forEach(other => {
         if (other === section) return;
@@ -24115,14 +24275,8 @@
     }
 
     async function openOwnProfileAppearance() {
-      if (!currentUser) return openAccountSettings();
-      document.getElementById('closeSettings')?.click();
-      await openPublicProfile({ ...currentUser, steam_id: currentUser.steamId || currentUser.id });
-      const tab = document.querySelector('#publicProfilePanel [data-profile-tab="appearance"]');
-      tab?.click(); tab?.focus({ preventScroll: true });
+      openProfileSettingsSection('profileIdentitySettings', 'settingsTagline');
     }
-
-    document.getElementById('openProfileAppearanceSettings')?.addEventListener('click', openOwnProfileAppearance);
 
     const ASSISTANT_IMAGES = {
       still: {
@@ -24609,6 +24763,7 @@
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
         });
       });
+      if (document.getElementById('settingsModal')?.classList.contains('active')) selectSettingsPage(document.getElementById('settingsModal').dataset.page || 'profile');
     }
 
     window.addEventListener('beforeinstallprompt', (event) => {
@@ -25387,6 +25542,7 @@
     }
 
     function clearRestrictedSessionState() {
+      clearExternalAccountViews();
       userSettings.adultMode = false;
       userSettings.chasterMode = false;
       sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
@@ -26439,6 +26595,9 @@
     }
 
     async function saveUserSettings() {
+      userSettings.profileTagline = document.getElementById('settingsTagline')?.value.trim() || '';
+      userSettings.profileCover = document.getElementById('settingsCover')?.value || 'aurora';
+      userSettings.cryptoAvatar = document.getElementById('settingsNftAvatar')?.value || '';
       userSettings.avatarSource = document.getElementById('avatarSource')?.value || 'steam';
       userSettings.avatarShape = document.getElementById('avatarShape')?.value === 'square' ? 'square' : 'circle';
       userSettings.gravatarEmail = document.getElementById('gravatarEmail')?.value || '';
@@ -29809,6 +29968,97 @@
       }
     }
 
+    const externalBackpackState = { page: 'native', cursor: null, sequence: 0, busy: false };
+
+    function clearExternalAccountViews() {
+      selectBackpackPage('native');
+      ['externalInventoryGrid', 'externalInventoryToolbar', 'externalInventoryStatus', 'settingsNftWallet', 'settingsNftStatus'].forEach(id => document.getElementById(id)?.replaceChildren());
+      const avatar = document.getElementById('settingsNftAvatar');
+      avatar.dataset.request = String(Number(avatar.dataset.request || 0) + 1);
+      avatar.replaceChildren(new Option('Use connected-account avatar', ''));
+      document.getElementById('settingsNftMore').hidden = true;
+    }
+
+    function selectBackpackPage(page) {
+      const body = document.querySelector('#inventoryView .inventory-tool-body');
+      externalBackpackState.page = page;
+      externalBackpackState.sequence++;
+      externalBackpackState.busy = false;
+      [...body.children].forEach(child => { child.hidden = child.classList.contains('backpack-pages') ? false : child.id === 'externalBackpack' ? page === 'native' : page !== 'native'; });
+      body.querySelectorAll('[data-backpack-page]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.backpackPage === page)));
+      if (page === 'native') return;
+      document.getElementById('externalBackpackTitle').textContent = page === 'wax' ? 'WAX collections · Watch only' : page === 'nfts' ? 'Wallet collectibles' : 'Steam backpack';
+      const toolbar = document.getElementById('externalInventoryToolbar');
+      toolbar.innerHTML = page === 'wax'
+        ? '<label>WAX account <input id="externalBackpackOwner" class="setting-input" maxlength="12" placeholder="account.wam" autocomplete="off"></label><button type="button" class="omerta-btn" id="reloadExternalBackpack">View collection</button><p class="item-meta">Public collection viewer only. Entering a name does not link a wallet or unlock cosmetics.</p>'
+        : page === 'steam'
+        ? '<label>Game <select id="steamBackpackGame" class="setting-select"><option value="730:2">Counter-Strike 2</option><option value="440:2">Team Fortress 2</option><option value="570:2">Dota 2</option><option value="753:6">Steam Community</option><option value="custom">Other game</option></select></label><label>App ID <input id="steamBackpackApp" class="setting-input" inputmode="numeric" value="730"></label><label>Context ID <input id="steamBackpackContext" class="setting-input" inputmode="numeric" value="2"></label><label>Account <select id="externalBackpackOwner" class="setting-select"></select></label><button type="button" class="omerta-btn" id="reloadExternalBackpack">Load inventory</button>'
+        : '<label>Wallet <select id="externalBackpackOwner" class="setting-select"></select></label><button type="button" class="omerta-btn" id="reloadExternalBackpack">Refresh</button><button type="button" class="omerta-btn" id="backpackAddWallet">Add wallet</button>';
+      document.getElementById('reloadExternalBackpack').onclick = () => loadExternalBackpack();
+      document.getElementById('backpackAddWallet')?.addEventListener('click', () => openAccountSettings('connections'));
+      document.getElementById('externalBackpackOwner').onchange = () => loadExternalBackpack();
+      document.getElementById('steamBackpackGame')?.addEventListener('change', event => {
+        if (event.target.value === 'custom') return;
+        const [app, context] = event.target.value.split(':');
+        document.getElementById('steamBackpackApp').value = app;
+        document.getElementById('steamBackpackContext').value = context;
+        loadExternalBackpack();
+      });
+      loadExternalBackpack();
+    }
+
+    async function loadExternalBackpack(more = false) {
+      const state = externalBackpackState;
+      if (state.busy || state.page === 'native') return;
+      const page = state.page;
+      const sequence = ++state.sequence;
+      const token = getSessionToken();
+      const grid = document.getElementById('externalInventoryGrid');
+      const status = document.getElementById('externalInventoryStatus');
+      const next = document.getElementById('externalInventoryMore');
+      if (!more) { grid.replaceChildren(); state.cursor = null; }
+      next.hidden = true;
+      if (!token) { status.textContent = 'Sign in and link an account in Connections to see your items.'; return; }
+      state.busy = true;
+      status.textContent = 'Loading inventory…';
+      const owner = document.getElementById('externalBackpackOwner');
+      if (page === 'wax' && !owner.value.trim()) { state.busy = false; status.textContent = 'Enter a WAX account to view its public NFTs. Wallet verification is coming soon.'; return; }
+      const params = new URLSearchParams();
+      if (owner.value) params.set(page === 'nfts' ? 'address' : 'account', owner.value);
+      if (more && state.cursor) params.set('cursor', state.cursor);
+      if (page === 'steam') { params.set('appId', document.getElementById('steamBackpackApp').value); params.set('contextId', document.getElementById('steamBackpackContext').value); }
+      try {
+        const response = await fetch(`${API_BASE}/api/me/backpack/${page}?${params}`, { headers: getSessionAuthHeaders(), credentials: 'include' });
+        const data = await response.json();
+        if (sequence !== state.sequence || token !== getSessionToken()) return;
+        if (!response.ok) throw new Error(data.error || 'Inventory unavailable.');
+        const selectedOwner = data.address || data.steamId || '';
+        if (page !== 'wax') {
+          owner.replaceChildren();
+          (page === 'nfts' ? data.wallets : data.accounts.map(address => ({ address, name: 'Steam' }))).forEach(account => owner.add(new Option(`${account.name} · ${account.address}`, account.address)));
+          owner.value = selectedOwner;
+        }
+        const html = data.items.map(item => `<article class="external-asset">${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<h4>${escapeHtml(item.name)}</h4><small>${escapeHtml(item.networkLabel || item.type || '')}</small>${item.cosmetic === 'nexus-companion' ? '<p>Nexus Companion · NFT cosmetic</p>' : ''}<small>${page !== 'steam' ? 'NFT only · Not tradable on-site' : item.tradable ? 'Tradable through Steam' : 'Not tradable on Steam'}</small><a href="${escapeHtml(item.marketplaceUrl || item.inventoryUrl)}" target="_blank" rel="noopener noreferrer">${page === 'wax' ? 'View on AtomicHub ↗' : page === 'nfts' ? 'View on OpenSea ↗' : 'View on Steam ↗'}</a>${page === 'nfts' && item.imageUrl ? `<button type="button" class="omerta-btn" data-nft-avatar="${escapeHtml(item.key)}">Use as profile picture</button>` : ''}${item.marketUrl ? `<br><a href="${escapeHtml(item.marketUrl)}" target="_blank" rel="noopener noreferrer">Steam Market ↗</a>` : ''}</article>`).join('');
+        grid.insertAdjacentHTML('beforeend', html);
+        grid.querySelectorAll('[data-nft-avatar]').forEach(button => button.onclick = async () => {
+          button.disabled = true;
+          const before = userSettings.cryptoAvatar;
+          userSettings.cryptoAvatar = button.dataset.nftAvatar;
+          const saved = await persistUserSettings();
+          if (saved === false) userSettings.cryptoAvatar = before;
+          showToast(saved === false ? 'Could not save the profile picture.' : 'NFT profile picture selected. Ownership is checked when your profile loads.', saved === false ? 'warning' : 'success');
+          button.disabled = false;
+        });
+        state.cursor = data.nextCursor;
+        next.hidden = !state.cursor;
+        status.textContent = data.configured === false ? 'NFT indexing is not configured on this server yet.' : data.partial ? 'Some networks could not be checked. This is a partial inventory.' : !grid.children.length ? 'No items found. Connect a wallet or check the selected inventory.' : `${grid.children.length} items loaded${state.cursor ? ' · More available below' : ''}.`;
+      } catch (error) { if (sequence === state.sequence) status.textContent = error.message; }
+      finally { if (sequence === state.sequence) state.busy = false; }
+    }
+
+    document.querySelectorAll('[data-backpack-page]').forEach(button => button.addEventListener('click', () => selectBackpackPage(button.dataset.backpackPage)));
+    document.getElementById('externalInventoryMore').onclick = () => loadExternalBackpack(true);
+
     function renderInventory() {
       refreshHomeGamePreviews();
       const grid = document.getElementById('inventoryGrid');
@@ -31482,11 +31732,11 @@
 
     function linkButtonGroupHtml(providers, extraClass = '') {
       return `<div class="auth-provider-row ${escapeHtml(extraClass)}">${providers.map(provider => {
-        const linked = hasLinkedProvider(provider);
+        const linked = provider !== 'wallet' && hasLinkedProvider(provider);
         return authProviderButton(
           provider,
           `data-link-provider="${provider}"`,
-          linked ? `${providerName(provider)} Linked` : `Link ${providerName(provider)}`,
+          provider === 'wallet' ? 'Add wallet' : linked ? `${providerName(provider)} Linked` : `Link ${providerName(provider)}`,
           { disabled: linked, title: linked ? 'Already linked' : '' }
         );
       }).join('')}</div>`;
@@ -32079,11 +32329,12 @@
                 ${identityPills}
               </div>
               <div class="account-summary-actions">
-                <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Connect OAuth</button>
+                <button type="button" class="link-cbox-btn" id="openAddAccountTopBtn">Add connection</button>
                 <button class="logout-btn-modal" id="logoutFromModal">Sign Out</button>
               </div>
             </div>
             ${linkButtonGroupHtml(configuredAuthProviders({ includeConnectionOnly: true }))}
+            <div data-account-security>
             <div class="setting-description" style="margin:10px 0 6px;">Login &amp; recovery</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
               <input id="accountLoginUsername" class="cbox-input" value="${escapeHtml(currentUser.loginUsername || '')}" placeholder="Login username" autocomplete="username">
@@ -32092,9 +32343,11 @@
               <input id="accountNewPassword" class="cbox-input" type="password" placeholder="${currentUser.hasPassword ? 'New password (optional)' : 'Set a password (optional)'}" autocomplete="new-password">
               <button type="button" class="link-cbox-btn" id="saveAccountCredentialsBtn" style="grid-column:1/-1;">Save Login & Recovery</button>
             </div>
+            </div>
             <div id="accountLinkedAccountsSection"></div>
           </div>
         `;
+        document.getElementById('accountSecurityFields').replaceChildren(container.querySelector('[data-account-security]'));
         const logoutBtn = document.getElementById('logoutFromModal');
         if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
         document.getElementById('openAddAccountTopBtn')?.addEventListener('click', openAddAccountModal);
@@ -32106,6 +32359,7 @@
         renderLinkedAccountsPrivacy();
         enhanceSettingsSections();
       } else {
+        document.getElementById('accountSecurityFields').replaceChildren();
         container.innerHTML = `
           ${twoFactorLoginPanelHtml()}
           <div class="steam-setting-item ${pendingTwoFactorChallenge ? 'two-factor-pending-hide' : ''}">
@@ -32502,6 +32756,7 @@
         const previousUserId = currentUser?.steamId || currentUser?.id || currentUser?.username || '';
         const nextUserId = signedInUser?.steamId || signedInUser?.id || signedInUser?.username || '';
         if (previousUserId && nextUserId && String(previousUserId) !== String(nextUserId)) {
+          clearExternalAccountViews();
           pachinkoSessionBalance = NaN;
           pachinkoBalanceGuardUntil = 0;
           pachinkoBalanceSeq = 0;
@@ -32803,6 +33058,7 @@
           username: identityDisplayName(identity),
           display: identity.provider === 'google' ? true : identity.displayOnProfile !== false,
           profileConnections: identity.provider === 'google' ? identity.profileConnections || {} : null,
+          walletApp: identity.provider === 'wallet' ? identity.walletApp || 'walletconnect' : null,
           adultProfile: false
         }));
       if (canViewAdultContent()) {
@@ -32828,10 +33084,14 @@
       if (!entries.length) return '<div class="item-meta">No linked accounts.</div>';
       return `<div class="linked-account-list">${entries.map(entry => {
         const isGoogle = entry.provider === 'google';
+        const walletBrands = { metamask: ['MetaMask','metamask.io'], phantom: ['Phantom','phantom.com'], rainbow: ['Rainbow','rainbow.me'], rabby: ['Rabby','rabby.io'], trust: ['Trust Wallet','trustwallet.com'], coinbase: ['Coinbase Wallet','coinbase.com'], ledger: ['Ledger','ledger.com'], walletconnect: ['WalletConnect','walletconnect.com'] };
+        const wallet = entry.provider === 'wallet' ? walletBrands[entry.walletApp] || walletBrands.walletconnect : null;
+        const icon = wallet ? `<img class="provider-favicon" src="https://www.google.com/s2/favicons?domain=${wallet[1]}&amp;sz=32" alt="" width="20" height="20">` : providerFaviconImg(entry.provider, providerName(entry.provider));
+        const title = wallet ? wallet[0] : isGoogle ? 'Google sign-in' : providerName(entry.provider);
         const parent = `
           <div class="linked-account-row ${entry.display ? '' : 'is-hidden'}" draggable="true" data-account-key="${escapeHtml(entry.key)}" data-account-provider="${escapeHtml(entry.provider)}" data-account-id="${escapeHtml(entry.providerUserId)}" data-account-adult="${entry.adultProfile ? 'true' : 'false'}">
             <span class="linked-account-grip" aria-hidden="true">:::</span>
-            <div><div class="linked-account-title">${providerFaviconImg(entry.provider, providerName(entry.provider))}${escapeHtml(isGoogle ? 'Google sign-in' : entry.display ? providerName(entry.provider) : `${providerName(entry.provider)} Hidden`)}</div><div class="linked-account-meta">${escapeHtml(isGoogle ? `${entry.username} · private sign-in` : entry.username)}</div></div>
+            <div><div class="linked-account-title">${icon}${escapeHtml(title)}${!entry.display && !isGoogle ? ' · Private' : ''}</div><div class="linked-account-meta ${wallet ? 'wallet-account-address' : ''}">${escapeHtml(wallet ? entry.providerUserId : isGoogle ? `${entry.username} · private sign-in` : entry.username)}</div></div>
             ${isGoogle ? '<span></span>' : `<button type="button" class="linked-account-icon-btn" data-account-visibility title="${entry.display ? 'Hide from profiles' : 'Show on profiles'}" aria-label="${entry.display ? 'Hide' : 'Show'} ${escapeHtml(providerName(entry.provider))}">&#128065;</button>`}
             <button type="button" class="linked-account-icon-btn linked-account-remove" data-account-unlink title="Unlink account" aria-label="Unlink ${escapeHtml(providerName(entry.provider))}">&times;</button>
           </div>`;
@@ -32860,7 +33120,7 @@
         containers.forEach(container => { container.innerHTML = ''; });
         return;
       }
-      const html = `<div class="setting-description" style="margin:10px 0 4px;">One-click OAuth accounts shown on profiles</div>${linkedAccountsHtml()}<button type="button" class="link-cbox-btn" data-open-add-account>Connect another OAuth account</button>`;
+      const html = `<div class="setting-description" style="margin:10px 0 4px;">Linked accounts &amp; wallets. Use the eye button to choose what appears publicly. Wallet app names are display hints; ownership is verified by signature.</div>${linkedAccountsHtml()}<button type="button" class="link-cbox-btn" data-open-add-account>Add connection</button>`;
       containers.forEach(container => { container.innerHTML = html; });
       containers.forEach(container => {
       container.querySelectorAll('[data-account-visibility]').forEach(button => button.addEventListener('click', async () => {
@@ -34212,7 +34472,7 @@
         });
         syncProfileFriendButton(panel, target);
       }
-      actions.querySelector('[data-edit-own-profile]')?.addEventListener('click', () => panel.querySelector('[data-profile-tab="appearance"]')?.click());
+      actions.querySelector('[data-edit-own-profile]')?.addEventListener('click', openOwnProfileAppearance);
       panel.querySelector('[data-share-profile]')?.addEventListener('click', async event => {
         const button = event.currentTarget;
         const url = canonicalProfileUrl(player);
@@ -34253,45 +34513,16 @@
       return `<div class="profile-records">${groups.length ? groups.map(([name, values]) => `<section class="profile-record"><h3>${escapeHtml(name)}</h3><dl>${values.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></section>`).join('') : '<div class="community-empty">No public game records yet. Completed, tracked games appear here.</div>'}</div>`;
     }
 
-    function profileAppearanceHtml(player, crypto = {}) {
-      const cover = player.profile_cover || 'aurora';
-      const options = (values, selected) => values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value.charAt(0).toUpperCase() + value.slice(1)}</option>`).join('');
-      const nfts = Array.isArray(crypto.nfts) ? crypto.nfts.filter(item => item.imageUrl) : [];
-      const selectedCryptoAvatar = player.crypto_avatar_key || '';
-      const nftOptions = nfts.map(item => `<option value="${escapeHtml(item.key)}" ${item.key === selectedCryptoAvatar ? 'selected' : ''}>${escapeHtml(`${item.name || 'NFT'} · ${item.networkLabel || item.network || ''}`)}</option>`).join('');
-      return `<form id="profileAppearanceForm" class="profile-appearance">
-        <h3>Make it yours</h3><p>Your font, color and cover stay with your profile everywhere. All records remain available; only Privacy settings change what others can see.</p>
-        <label>Tagline<input name="tagline" maxlength="100" value="${escapeHtml(player.profile_tagline || '')}" placeholder="A little about you"></label>
-        <label>Cover style<select name="cover">${options(['aurora', 'grid', 'dusk', 'plain'], cover)}</select></label>
-        <label>Profile picture<select name="cryptoAvatar"><option value="">Use connected-account avatar</option>${nftOptions}</select><small>${nfts.length ? 'Only NFTs currently owned by your verified wallet are available.' : 'Link and verify a wallet to choose an owned NFT.'}</small></label>
-        <button class="omerta-btn" type="submit">Save appearance</button><span id="profileAppearanceStatus" role="status"></span>
-        <div class="profile-appearance-shortcuts"><button class="omerta-btn" type="button" data-profile-edit-section="profileIdentitySettings" data-profile-edit-focus="avatarSource">Avatar &amp; bio</button><button class="omerta-btn" type="button" data-profile-loadout>Equipped font &amp; color</button><button class="omerta-btn" type="button" data-profile-edit-section="profilePrivacySettings">Privacy settings</button></div>
-      </form>`;
-    }
-
     function bindProfilePage(panel, player, isSelf) {
       const select = section => {
         panel.querySelectorAll('[data-profile-section]').forEach(el => el.hidden = el.dataset.profileSection !== section);
         panel.querySelectorAll('[data-profile-tab]').forEach(button => { button.classList.toggle('active', button.dataset.profileTab === section); button.setAttribute('aria-pressed', String(button.dataset.profileTab === section)); });
       };
-      panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => select(button.dataset.profileTab));
+      panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => button.dataset.profileTab === 'appearance' ? openOwnProfileAppearance() : select(button.dataset.profileTab));
       panel.querySelectorAll('[data-profile-edit-section]').forEach(button => button.addEventListener('click', () => openProfileSettingsSection(button.dataset.profileEditSection, button.dataset.profileEditFocus)));
       panel.querySelector('[data-profile-loadout]')?.addEventListener('click', () => switchTab('inventory'));
       panel.querySelector('[data-profile-account-settings]')?.addEventListener('click', openAccountSettings);
       select('overview');
-      const form = panel.querySelector('#profileAppearanceForm');
-      if (isSelf && form) form.onsubmit = async event => {
-        event.preventDefault(); const status = panel.querySelector('#profileAppearanceStatus');
-        const values = new FormData(form); const before = { ...userSettings };
-        userSettings.profileCover = values.get('cover'); userSettings.profileTagline = String(values.get('tagline') || '').trim(); userSettings.cryptoAvatar = String(values.get('cryptoAvatar') || '');
-        const button = form.querySelector('[type=submit]'); button.disabled = true; status.textContent = 'Saving…';
-        const saved = await saveSettingsToProfile(); button.disabled = false;
-        if (!saved) { for (const key of ['profileCover','profileTagline','cryptoAvatar']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
-        saveSettingsToLocal(); panel.querySelector('.public-profile-page').dataset.cover = userSettings.profileCover;
-        panel.querySelector('.profile-tagline').textContent = userSettings.profileTagline;
-        renderHomeProfile();
-        status.textContent = 'Saved.';
-      };
       panel.focus({ preventScroll: true });
     }
 
@@ -34389,7 +34620,7 @@
         <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Arcade earnings bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0}${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
-        ${isSelf ? `<section data-profile-section="appearance" hidden>${profileAppearanceHtml(profilePlayer, profileData.crypto || {})}</section>` : ''}
+        ${isSelf ? '<section data-profile-section="appearance" hidden></section>' : ''}
       </article>`;
       bindProfilePage(panel, profilePlayer, isSelf);
       hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
@@ -35984,7 +36215,7 @@
     const chatGifSearchInput = document.getElementById('communityChatGifSearch');
     const chatGifSearchBtn = document.getElementById('communityChatGifSearchBtn');
     const chatGifResultsEl = document.getElementById('communityChatGifResults');
-    const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick', discord: 'Discord' };
+    const CHAT_EMOTE_PROVIDER_LABELS = { steam: 'Steam', twitch: 'Twitch', kick: 'Kick', discord: 'Discord', telegram: 'Telegram' };
     const CHAT_EMOTE_RENDER_BATCH = 240;
     let communityChatSocket = null;
     let communityChatReconnectTimer = null;
@@ -36107,7 +36338,7 @@
           ...emote,
           name,
           code: emote.code || (name === 'b1' ? ':B1:' : `:${name}:`),
-          provider: ['steam', 'twitch', 'kick'].includes(String(emote.provider || '').toLowerCase()) ? String(emote.provider).toLowerCase() : 'steam',
+          provider: ['steam', 'twitch', 'kick', 'discord', 'telegram'].includes(String(emote.provider || '').toLowerCase()) ? String(emote.provider).toLowerCase() : 'steam',
           default: false
         };
         const existing = merged.get(name);
@@ -36711,7 +36942,7 @@
       const label = CHAT_EMOTE_PROVIDER_LABELS[providerId] || 'Provider';
       if (provider.state === 'needs_link') return `Connect ${label} to unlock this emote library.`;
       if (provider.state === 'needs_reconnect') return provider.error || `Reconnect ${label} to approve emote access.`;
-      if (provider.state === 'needs_setup') return 'Discord application emotes are not configured yet.';
+      if (provider.state === 'needs_setup') return `${label} emotes are not configured yet.`;
       if (provider.state === 'api_unavailable') return provider.error || `${label} subscription emotes are not exposed by its public API yet.`;
       if (provider.state === 'degraded') return provider.error || `${label} emotes are temporarily unavailable.`;
       if (providerId === 'steam') return 'Steam is connected, but no emotes are available. Sign out and back in with Steam to refresh the backpack.';
@@ -36865,7 +37096,7 @@
       rememberCommunityChatEmotes(pickerEmotes);
       chatEmotesEl.setAttribute('aria-busy', String(communityChatEmotesLoading));
       const providerMap = new Map(communityChatEmoteProviders.map(provider => [provider.id, provider]));
-      const providerTabs = ['steam', 'kick', 'twitch', 'discord'].map(providerId => {
+      const providerTabs = ['steam', 'kick', 'twitch', 'discord', ...(providerMap.get('telegram')?.state === 'ready' ? ['telegram'] : [])].map(providerId => {
         const provider = providerMap.get(providerId) || { id: providerId, state: 'needs_link' };
         const providerCount = pickerEmotes.filter(emote => emote.provider === providerId).length;
         const providerTitle = providerCount
@@ -46378,14 +46609,8 @@
 
     safeOn(settingsToggle, 'click', () => {
       playSound('click');
-      loadUserSettings();
       if (getSessionToken()) checkLoginStatus();
-      updateSteamUI();
-      enhanceSettingsSections();
-      renderSettingsSessions();
-      settingsModal.classList.add('active');
-      settingsModal.setAttribute('aria-hidden', 'false');
-      closeSettings?.focus({ preventScroll: true });
+      openAccountSettings();
     });
 
     function closeSettingsModal() {

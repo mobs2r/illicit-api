@@ -43,7 +43,7 @@ test('the Reown verification frames are allowed by the app content policy', () =
   ]) assert.match(server, new RegExp(origin.replaceAll('.', '\\.')));
   assert.match(client, /icons: \[`\$\{appOrigin\}\/assets\/social\/omerta-zap-dark\.png`\]/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'social', 'omerta-zap-dark.png')));
-  assert.equal(packageJson.scripts.prestart, 'node support/build-walletconnect.js');
+  assert.ok(packageJson.scripts.prestart.includes('node support/build-walletconnect.js'));
 });
 
 test('SIWE messages verify against the selected wallet and reject another wallet', async () => {

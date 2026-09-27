@@ -5,7 +5,10 @@ const DEFAULT_NETWORKS = Object.freeze([
   'base-mainnet',
   'matic-mainnet',
   'arb-mainnet',
-  'opt-mainnet'
+  'opt-mainnet',
+  'shape-mainnet',
+  'apechain-mainnet',
+  'abstract-mainnet'
 ]);
 
 const NETWORK_LABELS = Object.freeze({
@@ -13,8 +16,14 @@ const NETWORK_LABELS = Object.freeze({
   'base-mainnet': 'Base',
   'matic-mainnet': 'Polygon',
   'arb-mainnet': 'Arbitrum',
-  'opt-mainnet': 'Optimism'
+  'opt-mainnet': 'Optimism',
+  'shape-mainnet': 'Shape',
+  'apechain-mainnet': 'ApeChain',
+  'abstract-mainnet': 'Abstract'
 });
+
+const OPENSEA_CHAINS = Object.freeze({ 'eth-mainnet': 'ethereum', 'base-mainnet': 'base', 'matic-mainnet': 'matic', 'arb-mainnet': 'arbitrum', 'opt-mainnet': 'optimism', 'shape-mainnet': 'shape', 'apechain-mainnet': 'ape_chain', 'abstract-mainnet': 'abstract' });
+const NEXUS_COMPANION_KEY = 'eth-mainnet:0x495f947276749ce646f68ac8c248420045cb7b5e:5282012821643790892607587694071597866601650992635957773471669036244661174302';
 
 const TRUSTED_MEDIA_HOSTS = new Set([
   'nft-cdn.alchemy.com',
@@ -129,9 +138,13 @@ function sanitizeNftRows(payload) {
   return rows.flatMap(row => {
     const network = normalizeNetwork(row?.network || 'eth-mainnet');
     const contractAddress = normalizeEvmAddress(row?.contract?.address || row?.contractAddress);
-    const tokenId = String(row?.tokenId || row?.token_id || '').trim().slice(0, 160);
-    const spam = row?.contract?.isSpam === true
-      || row?.isSpam === true
+    let tokenId;
+    const rawTokenId = String(row?.tokenId ?? row?.token_id ?? '').trim();
+    if (!/^(?:\d+|0x[\da-f]+)$/i.test(rawTokenId)) return [];
+    try { tokenId = BigInt(rawTokenId).toString(); } catch { return []; }
+    if (!/^\d{1,78}$/.test(tokenId) || BigInt(tokenId) >= 2n ** 256n) return [];
+    const spam = String(row?.contract?.isSpam) === 'true'
+      || String(row?.isSpam) === 'true'
       || (Array.isArray(row?.contract?.spamClassifications) && row.contract.spamClassifications.length > 0)
       || (Array.isArray(row?.spamInfo?.classifications) && row.spamInfo.classifications.length > 0);
     if (!network || !contractAddress || !tokenId || spam) return [];
@@ -144,17 +157,22 @@ function sanitizeNftRows(payload) {
       networkLabel: NETWORK_LABELS[network] || network,
       contractAddress,
       tokenId,
+      onSiteTradable: false,
+      marketplaceUrl: `https://opensea.io/item/${OPENSEA_CHAINS[network]}/${contractAddress}/${tokenId}`,
+      cosmetic: key === NEXUS_COMPANION_KEY ? 'nexus-companion' : null,
       tokenType: String(row?.tokenType || row?.contract?.tokenType || '').slice(0, 20),
       collection: String(row?.contract?.name || row?.contract?.openSeaMetadata?.collectionName || 'NFT').replace(/[<>]/g, '').slice(0, 100),
       name: String(row?.name || `Token #${tokenId}`).replace(/[<>]/g, '').slice(0, 120),
       imageUrl: firstMediaUrl(row)
     }];
-  }).slice(0, 48);
+  }).slice(0, 100);
 }
 
 function selectedNftAvatar(nfts, key) {
   const selected = (Array.isArray(nfts) ? nfts : []).find(item => item.key === String(key || ''));
-  return selected?.imageUrl ? { ...selected } : null;
+  if (!selected?.imageUrl) return null;
+  const { ownerAddress, ownerAddresses, ...publicArtwork } = selected;
+  return publicArtwork;
 }
 
 function tripCoinFromTokens(tokens, options = {}) {
@@ -168,6 +186,20 @@ function tripCoinFromTokens(tokens, options = {}) {
     balance: token?.balance || null,
     usdValue: token?.usdValue ?? null
   };
+}
+
+function mergeCryptoProfiles(profiles) {
+  const available = profiles.filter(Boolean);
+  if (!available.length) return null;
+  const nfts = new Map();
+  for (const profile of available) for (const nft of profile.nfts || []) nfts.set(nft.key, nft);
+  const tokens = available.flatMap(profile => (profile.tokens || []).map(token => ({ ...token, ownerAddress: profile.address })));
+  const tripBalances = available.map(profile => profile.tripCoin?.balance).filter(value => /^\d+(\.\d+)?$/.test(String(value)));
+  const tripTotal = tripBalances.reduce((sum, value) => {
+    const [whole, fraction = ''] = String(value).split('.');
+    return sum + BigInt(whole) * 100000000n + BigInt(fraction.padEnd(8, '0').slice(0, 8));
+  }, 0n);
+  return { ...available[0], partial: available.length !== profiles.length || available.some(profile => profile.partial), tokens, nfts: [...nfts.values()], tripCoin: { ...available[0].tripCoin, balance: tripBalances.length ? formatAtomic(tripTotal, 8) : null } };
 }
 
 function createCryptoProfileClient(options = {}) {
@@ -202,6 +234,38 @@ function createCryptoProfileClient(options = {}) {
     return [{ network: 'eth-mainnet', networkLabel: 'Ethereum', tokenAddress: null, name: 'Ethereum', symbol: 'ETH', balance: formatAtomic(atomic, 18), usdValue: null, native: true, isTripCoin: false }];
   }
 
+  async function loadNfts(addressValue, pageKey = '') {
+    const address = normalizeEvmAddress(addressValue);
+    if (!address) throw new Error('A verified EVM wallet is required.');
+    if (!apiKey) return { items: [], nextCursor: null, partial: true, configured: false };
+    if (typeof pageKey !== 'string' || pageKey.length > 8192) throw new Error('Invalid inventory cursor.');
+    const payload = await postJson(`https://api.g.alchemy.com/data/v1/${encodeURIComponent(apiKey)}/assets/nfts/by-address`, {
+      addresses: [{ address, networks, excludeFilters: ['SPAM'], spamConfidenceLevel: 'MEDIUM' }],
+      withMetadata: true, pageSize: 100, ...(pageKey ? { pageKey } : {}), orderBy: 'transferTime', sortOrder: 'desc'
+    });
+    return { items: sanitizeNftRows(payload), nextCursor: payload.data?.pageKey || null, partial: Boolean(payload.error), configured: true };
+  }
+
+  async function loadOwnedNft(addressValue, key) {
+    const address = normalizeEvmAddress(addressValue);
+    const [network, contract, token, ...extra] = String(key || '').split(':');
+    if (!apiKey || !address || extra.length || !normalizeNetwork(network) || !normalizeEvmAddress(contract)
+      || !/^\d{1,78}$/.test(token || '') || BigInt(token) >= 2n ** 256n) return null;
+    const host = `https://${network}.g.alchemy.com`;
+    const query = new URLSearchParams({ contractAddress: contract, tokenId: token, tokenUriTimeoutInMs: '1000' });
+    const response = await fetchImpl(`${host}/nft/v3/${encodeURIComponent(apiKey)}/getNFTMetadata?${query}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+    if (!response.ok) throw new Error('NFT metadata lookup is unavailable.');
+    const metadata = await response.json();
+    const nft = sanitizeNftRows({ ownedNfts: [{ ...metadata, network }] }).find(item => item.key === key);
+    if (!nft || !['ERC721', 'ERC1155'].includes(nft.tokenType)) return null;
+    const tokenWord = BigInt(token).toString(16).padStart(64, '0');
+    const callData = nft.tokenType === 'ERC721' ? `0x6352211e${tokenWord}` : `0x00fdd58e${address.slice(2).padStart(64, '0')}${tokenWord}`;
+    const proof = await postJson(`${host}/v2/${encodeURIComponent(apiKey)}`, { jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: contract, data: callData }, 'latest'] });
+    if (proof.error || !/^0x[\da-f]{64}$/i.test(proof.result || '')) return null;
+    const owns = nft.tokenType === 'ERC721' ? proof.result.toLowerCase() === `0x${address.slice(2).padStart(64, '0')}` : BigInt(proof.result) > 0n;
+    return owns ? nft : null;
+  }
+
   async function load(addressValue) {
     const address = normalizeEvmAddress(addressValue);
     if (!address) throw new Error('A verified EVM wallet is required.');
@@ -219,17 +283,11 @@ function createCryptoProfileClient(options = {}) {
           includeErc20Tokens: true,
           includeBlockMetadata: false
         }),
-        postJson(`${base}/nfts/by-address`, {
-          addresses: [{ address, networks, excludeFilters: ['SPAM'], spamConfidenceLevel: 'MEDIUM' }],
-          withMetadata: true,
-          pageSize: 48,
-          orderBy: 'transferTime',
-          sortOrder: 'desc'
-        })
+        loadNfts(address)
       ]);
-      if (tokenResult.status === 'fulfilled') tokens = sanitizeTokenRows(tokenResult.value, { tripCoin });
+      if (tokenResult.status === 'fulfilled') { tokens = sanitizeTokenRows(tokenResult.value, { tripCoin }); partial ||= Boolean(tokenResult.value.error); }
       else partial = true;
-      if (nftResult.status === 'fulfilled') nfts = sanitizeNftRows(nftResult.value);
+      if (nftResult.status === 'fulfilled') { nfts = nftResult.value.items; partial ||= nftResult.value.partial || Boolean(nftResult.value.nextCursor); }
       else partial = true;
     } else {
       tokens = await fallbackEthereumBalance(address).catch(() => []);
@@ -246,11 +304,14 @@ function createCryptoProfileClient(options = {}) {
     };
   }
 
-  return { configured: Boolean(apiKey || rpcUrl), load };
+  return { configured: Boolean(apiKey || rpcUrl), load, loadNfts, loadOwnedNft };
 }
 
 module.exports = {
   DEFAULT_NETWORKS,
+  NETWORK_LABELS,
+  NEXUS_COMPANION_KEY,
+  mergeCryptoProfiles,
   createCryptoProfileClient,
   formatAtomic,
   normalizeEvmAddress,

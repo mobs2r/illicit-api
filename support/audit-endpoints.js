@@ -1327,7 +1327,7 @@ for (const marker of [
 }
 for (const marker of [
   'id="settingsModal" aria-hidden="true"',
-  'role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle"',
+  'role="region" aria-labelledby="settingsModalTitle"',
   'id="closeSettings" aria-label="Close settings"'
 ]) {
   if (!index.includes(marker)) fail(`Settings dialog accessibility is missing: ${marker}`);
@@ -1724,10 +1724,10 @@ for (const marker of [
   "const entitlement = String(item.emote_type || 'global').toLowerCase()",
   'seenCursors.has(cursor)',
   "await kickEmotes.load(kickIdentity, client)",
-  "['steam', 'kick', 'twitch', 'discord'].map",
+  "['steam', 'kick', 'twitch', 'discord', ...(providerMap.get('telegram')?.state === 'ready' ? ['telegram'] : [])].map",
   'data-chat-emote-provider-filter='
 ]) {
-  const source = marker === "['steam', 'kick', 'twitch', 'discord'].map" || marker === 'data-chat-emote-provider-filter=' ? index : server;
+  const source = marker.includes('providerMap.get') || marker === 'data-chat-emote-provider-filter=' ? index : server;
   if (!source.includes(marker)) fail(`Provider-owned chat emote contract is missing: ${marker}`);
 }
 for (const marker of [
