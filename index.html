@@ -2624,6 +2624,8 @@
     .crypto-asset-name { display: flex; gap: 9px; align-items: center; min-width: 0; }
     .crypto-asset-name > span { min-width: 0; overflow-wrap: anywhere; }
     .crypto-token-icon { flex: 0 0 32px; width: 32px; height: 32px; object-fit: contain; border-radius: 50%; background: #ffffff0a; display: grid; place-items: center; font-size: 12px; }
+    .crypto-token-icon { position: relative; overflow: hidden; }
+    .crypto-token-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--panel-bg, #201815); }
     .crypto-up { color: #85d7a4; } .crypto-down { color: #ff998d; }
     .crypto-asset-details { display: grid; gap: 10px; padding: 14px; background: #0000001a; overflow-wrap: anywhere; }
     .crypto-asset-details > img { width: 100%; max-width: 180px; aspect-ratio: 1; object-fit: contain; border-radius: 8px; }
@@ -19314,8 +19316,6 @@
     .public-profile-head > div { min-width: 0; flex: 1; }
     .art-contribution-row { display: flex; align-items: center; gap: 12px; padding: 13px; border-bottom: 1px solid #3F2520; }
     .art-contribution-row > div { flex: 1; min-width: 0; }
-    #leaderboardSortBar { display: flex; flex-wrap: wrap; justify-content: center; }
-    #leaderboardSortBar > button { flex: 1 1 auto; min-height: 34px; }
     .hud-controls :is(.hud-tool-btn,.notifications-toggle,.theme-toggle,.settings-toggle,.audio-toggle), .win-controls .win-btn {
       box-sizing: border-box; width: 26px; height: 26px; min-width: 26px; padding: 0;
       border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
@@ -22037,18 +22037,9 @@
                     <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
                     <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
                     <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
-                    <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">&#127380;</span><span id="globalUidInside">0</span></div>
+                    <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">✦</span><span id="globalUidInside">0</span></div>
                   </div>
                 </details>
-                <div class="leaderboard-headings" id="leaderboardSortBar" aria-label="Rank players by">
-                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="uid" title="Sort by UID">UID</button>
-                  <button type="button" class="leaderboard-heading-btn leaderboard-heading-player" data-leaderboard-sort="stats" title="Sort by stats">Stats</button>
-                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="items" title="Sort by owned items">Items</button>
-                  <button type="button" class="leaderboard-heading-btn active" data-leaderboard-sort="season" title="Sort by Season 0">Season 0</button>
-                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="coins" title="Sort by coins">Coins</button>
-                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="b1" title="Sort by B1">B1</button>
-                  <button type="button" class="leaderboard-heading-btn" data-leaderboard-sort="art" title="Featured artists">Art Contributions</button>
-                </div>
                 <div class="directory-summary"><span id="directoryResults" role="status">Loading players…</span><span>Public profiles · Shared connections</span></div>
                 <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
                   <div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>
@@ -26063,7 +26054,7 @@
     }
 
     function persistUserSettings(options = {}) {
-      updateAdultControls();
+      if (options.refreshAdult !== false) updateAdultControls();
       saveSettingsToLocal();
       renderHomeProfile();
       return options.remote === false ? Promise.resolve(null) : saveSettingsToProfile();
@@ -30142,7 +30133,7 @@
           userSettings.hiddenExternalItems = hide ? [...new Set([...before, button.dataset.hideExternal])] : before.filter(key => key !== button.dataset.hideExternal);
           userSettings.shownExternalItems = hide ? shownBefore.filter(key => key !== button.dataset.hideExternal) : [...new Set([...shownBefore, button.dataset.hideExternal])];
           if (hide && userSettings.cryptoAvatar === button.dataset.hideExternal) userSettings.cryptoAvatar = '';
-          const saved = await persistUserSettings();
+          const saved = await persistUserSettings({ refreshAdult: false });
           state.saving = false;
           if (token !== getSessionToken()) return;
           if (saved === false) { userSettings.hiddenExternalItems = before; userSettings.shownExternalItems = shownBefore; userSettings.cryptoAvatar = avatarBefore; saveSettingsToLocal(); showToast('Could not save item visibility.', 'warning'); }
@@ -33198,7 +33189,7 @@
       if (!entries.length) return '<div class="item-meta">No linked accounts.</div>';
       return `<div class="linked-account-list">${entries.map(entry => {
         const isGoogle = entry.provider === 'google';
-        const walletBrands = { metamask: ['MetaMask','metamask.io'], phantom: ['Phantom','phantom.com'], rainbow: ['Rainbow','rainbow.me'], rabby: ['Rabby','rabby.io'], trust: ['Trust Wallet','trustwallet.com'], coinbase: ['Coinbase Wallet','coinbase.com'], ledger: ['Ledger','ledger.com'], walletconnect: ['WalletConnect','walletconnect.com'] };
+        const walletBrands = { robinhood: ['Robinhood Wallet','robinhood.com'], metamask: ['MetaMask','metamask.io'], phantom: ['Phantom','phantom.com'], rainbow: ['Rainbow','rainbow.me'], rabby: ['Rabby','rabby.io'], trust: ['Trust Wallet','trustwallet.com'], coinbase: ['Coinbase Wallet','coinbase.com'], ledger: ['Ledger','ledger.com'], walletconnect: ['WalletConnect','walletconnect.com'] };
         const wallet = entry.provider === 'wallet' ? walletBrands[entry.walletApp] || walletBrands.walletconnect : null;
         const icon = wallet ? `<img class="provider-favicon" src="https://www.google.com/s2/favicons?domain=${wallet[1]}&amp;sz=32" alt="" width="20" height="20">` : providerFaviconImg(entry.provider, providerName(entry.provider));
         const title = wallet ? wallet[0] : isGoogle ? 'Google sign-in' : providerName(entry.provider);
@@ -33649,7 +33640,7 @@
     function leaderboardMetricIcon(mode, player = {}) {
       if (mode === 'b1') return '<span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1" loading="lazy"></span>';
       if (mode === 'sar') return sarLevelIconHtml(player.sar_level ?? player.sarLevel);
-      return `<span class="leaderboard-icon" aria-hidden="true">${({ uid:'&#127380;', items:'&#128230;', season:'&#127937;', coins:'&#129689;', stats:'&#127918;', bonus:'&#9889;' })[mode] || '&#127918;'}</span>`;
+      return `<span class="leaderboard-icon" aria-hidden="true">${({ uid:'✦', items:'&#128230;', season:'&#127937;', coins:'&#129689;', stats:'&#127918;', bonus:'&#9889;' })[mode] || '&#127918;'}</span>`;
     }
 
     function directoryHighlightsHtml(player, mode) {
@@ -33790,7 +33781,7 @@
         maximumFractionDigits: 2
       });
       const cards = [
-        ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
+        ['UID', player.uid ? `✦ UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
         ...(stats.tripcoin_balance !== null && stats.tripcoin_balance !== undefined
           ? [['TripCoin', `${formatProfileCoins(stats.tripcoin_balance)} TRIP`]]
@@ -33865,6 +33856,17 @@
     }
 
     let ownCryptoProfileSnapshot = null;
+    document.addEventListener('error', event => {
+      const image = event.target;
+      if (!image.matches?.('img[data-portfolio-image]')) return;
+      if (image.closest('.crypto-token-icon')) image.remove();
+      else {
+        const fallback = document.createElement('span');
+        fallback.className = 'crypto-nft-placeholder';
+        fallback.textContent = 'Artwork unavailable';
+        image.replaceWith(fallback);
+      }
+    }, true);
     document.addEventListener('click', event => {
       const button = event.target.closest?.('[data-crypto-visibility]');
       if (button) changeProfileAssetVisibility(button);
@@ -33886,7 +33888,7 @@
       userSettings.hiddenExternalItems = hide ? [...new Set([...before.hiddenExternalItems, key])] : before.hiddenExternalItems.filter(value => value !== key);
       userSettings.shownExternalItems = hide ? before.shownExternalItems.filter(value => value !== key) : [...new Set([...before.shownExternalItems, key])];
       if (hide && userSettings.cryptoAvatar === key) userSettings.cryptoAvatar = '';
-      const saved = await persistUserSettings();
+      const saved = await persistUserSettings({ refreshAdult: false });
       externalBackpackState.saving = false;
       if (session !== getSessionToken()) return;
       if (saved === false) {
@@ -33912,7 +33914,11 @@
       const usd = value => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: value > 0 && value < .01 ? 8 : 2 }).format(value) : 'N/A';
       const action = asset => isSelf && asset.key ? '<button type="button" class="omerta-btn" data-crypto-visibility="' + escapeHtml(asset.key) + '" data-hide="' + !hidden(asset) + '">' + (hidden(asset) ? 'Unhide item' : 'Hide item') + '</button>' : '';
       const caution = asset => asset.defaultHidden ? '<small class="item-meta">' + escapeHtml((asset.spamReasons || []).includes('unpriced') ? 'No reliable price available. Hidden by default.' : (asset.spamReasons || []).some(reason => reason !== 'unverified') ? 'Potential spam. Do not follow claim links or share wallet secrets.' : 'Unverified collection. Review before showing.') + '</small>' : '';
-      const image = (asset, className = '') => asset.imageUrl && !hidden(asset) ? '<img class="' + className + '" src="' + escapeHtml(asset.imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="' + (className || 'crypto-nft-placeholder') + '">' + (className ? escapeHtml((asset.symbol || 'NFT').slice(0, 3)) : hidden(asset) ? 'Hidden artwork' : 'No artwork') + '</span>';
+      const image = (asset, className = '') => {
+        const fallback = className ? escapeHtml((asset.symbol || 'NFT').slice(0, 3)) : hidden(asset) ? 'Hidden artwork' : 'No artwork';
+        if (className) return '<span class="' + className + '">' + fallback + (asset.imageUrl && !hidden(asset) ? '<img data-portfolio-image src="' + escapeHtml(asset.imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '</span>';
+        return asset.imageUrl && !hidden(asset) ? '<img data-portfolio-image src="' + escapeHtml(asset.imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="crypto-nft-placeholder">' + fallback + '</span>';
+      };
       const details = asset => '<div class="crypto-asset-details">' + (hidden(asset) ? '' : image(asset)) + '<strong>' + escapeHtml(asset.name || asset.symbol || 'NFT') + '</strong><small>' + escapeHtml(asset.networkLabel || asset.network || '') + '</small><code>' + escapeHtml(asset.contractAddress || asset.tokenAddress || asset.key || 'Native asset') + '</code>' + caution(asset) + cryptoAssetLinksHtml(asset) + action(asset) + '</div>';
       const tokenRow = token => {
         const change = token.change24h, hasChange = typeof change === 'number' && Number.isFinite(change);
@@ -34733,7 +34739,7 @@
           <div class="public-profile-head">
             <div>
               <div style="color:#F4EFEA;font-size:16px;font-weight:700;">Deleted Account</div>
-              <div class="deleted-account-badge"><span class="leaderboard-icon">&#127380;</span> ${uid ? `UID ${uid}` : 'UID retained'}</div>
+              <div class="deleted-account-badge"><span class="leaderboard-icon">✦</span> ${uid ? `UID ${uid}` : 'UID retained'}</div>
             </div>
             <button type="button" class="public-profile-close" data-close-public-profile title="Close profile">x</button>
           </div>
@@ -34742,7 +34748,7 @@
             ${escapeHtml(notice)}
           </div>
           <div class="public-profile-grid">
-            <div class="public-profile-stat"><strong>UID</strong><br>${uid ? `UID ${uid}` : 'Retained'}</div>
+            <div class="public-profile-stat"><strong>UID</strong><br>${uid ? `✦ UID ${uid}` : 'Retained'}</div>
             <div class="public-profile-stat"><strong>Wallet</strong><br>Burned on deletion</div>
             <div class="public-profile-stat"><strong>Backpack</strong><br>Burned on deletion</div>
             <div class="public-profile-stat"><strong>Transferred Items</strong><br>Remain with current owners</div>
@@ -34775,7 +34781,7 @@
       const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle';
       panel.innerHTML = `<article class="public-profile-page" data-cover="${escapeHtml(profilePlayer.profile_cover || 'aurora')}" style="--profile-accent:${normalizeProfileNameColor(profilePlayer.profile_name_color) || 'var(--home-accent)'}">
-        <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>UID ${Number(profilePlayer.uid) || '—'}</span><button type="button" class="omerta-btn" data-share-profile>${communityActionIcon('share')}Share profile</button>${isSelf ? '<button type="button" class="omerta-btn" data-profile-account-settings>Account settings</button>' : ''}</header>
+        <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>✦ UID ${Number(profilePlayer.uid) || '—'}</span><button type="button" class="omerta-btn" data-share-profile>${communityActionIcon('share')}Share profile</button>${isSelf ? '<button type="button" class="omerta-btn" data-profile-account-settings>Account settings</button>' : ''}</header>
         <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
@@ -34857,7 +34863,6 @@
           searchInput.removeEventListener('input', handlePlayerSearch);
           searchInput.addEventListener('input', handlePlayerSearch);
         }
-        setupLeaderboardSortControls();
       } catch (e) {
         console.warn('Failed to load players:', e);
         container.innerHTML = `
@@ -34903,20 +34908,6 @@
       return mode || 'season0';
     }
 
-    function setupLeaderboardSortControls() {
-      const bar = document.getElementById('leaderboardSortBar');
-      if (!bar || bar.dataset.ready === 'true') return;
-      bar.dataset.ready = 'true';
-      bar.querySelectorAll('[data-leaderboard-sort]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const mode = btn.getAttribute('data-leaderboard-sort') || 'season';
-          leaderboardSortMode = mode;
-          replaceQueryRoute('stats', leaderboardStatsRouteValue(mode));
-          renderPlayerList(allPlayersData);
-        });
-      });
-    }
-
     async function claimArtRewards(button) {
       if (!requireSignedIn('artist rewards')) return;
       const status = document.getElementById('artRewardStatus');
@@ -34952,13 +34943,8 @@
     }
 
     function renderPlayerList(players){
-      globalThis.communityQol?.syncDirectory();
       const container = document.getElementById('allPlayersList'); if (!container) return;
       if (leaderboardSortMode === 'art') {
-        document.querySelectorAll('[data-leaderboard-sort]').forEach(btn => {
-          const active = btn.dataset.leaderboardSort === 'art';
-          btn.classList.toggle('active', active); btn.setAttribute('aria-pressed', String(active));
-        });
         const summary = document.getElementById('directoryResults');
         if (summary) summary.textContent = 'Featured artists';
         renderArtContributions();
@@ -34967,10 +34953,6 @@
       const ranked = sortedLeaderboardPlayers(players || allPlayersData);
       const term = (document.getElementById('playerSearch')?.value || '').trim().toLowerCase();
       const sorted = ranked.filter(player => [player.username, player.profile_username, player.vanity_url, player.uid].some(value => String(value || '').toLowerCase().includes(term)));
-      document.querySelectorAll('[data-leaderboard-sort]').forEach(btn => {
-        const active = btn.getAttribute('data-leaderboard-sort') === leaderboardSortMode;
-        btn.classList.toggle('active', active); btn.setAttribute('aria-pressed', String(active));
-      });
       const summary = document.getElementById('directoryResults');
       if (summary) summary.textContent = term ? `${sorted.length} of ${ranked.length} players · ranks preserved` : `${ranked.length} players`;
       if (!sorted.length) { container.innerHTML = '<div class="community-empty">No players match your search. Try a name or UID.</div>'; return; }
@@ -35150,7 +35132,6 @@
         b1CollectorsPollTimer = null;
       }
       if (b1CollectorsMode) b1CollectorsPollAttempts = 0;
-      window.communityQol?.syncDirectory();
     }
 
     function openB1CollectorsLeaderboard(options = {}) {
@@ -35237,7 +35218,7 @@
       sendRecipientSelection = { uid, username };
       sendRecipientInput.value = username;
       sendCoinsBtn.disabled = false;
-      setSendRecipientStatus(`${username} · UID ${uid}`, true);
+      setSendRecipientStatus(`${username} · ✦ UID ${uid}`, true);
       hideSendRecipientSuggestions();
       if (focus) sendRecipientInput.focus();
       return true;
@@ -35269,7 +35250,7 @@
         const uid = player.uid;
         const username = player.username;
         const avatar = player.avatar || 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
-        return `<button type="button" id="sendRecipientOption${index}" class="send-recipient-option" role="option" data-send-recipient-index="${index}"><img class="send-recipient-avatar" src="${escapeHtml(avatar)}" alt=""><span class="send-recipient-name">${escapeHtml(username)}</span><span class="send-recipient-uid">UID ${uid}</span></button>`;
+        return `<button type="button" id="sendRecipientOption${index}" class="send-recipient-option" role="option" data-send-recipient-index="${index}"><img class="send-recipient-avatar" src="${escapeHtml(avatar)}" alt=""><span class="send-recipient-name">${escapeHtml(username)}</span><span class="send-recipient-uid">✦ UID ${uid}</span></button>`;
       }).join('');
       sendRecipientSuggestions.hidden = false;
       sendRecipientInput.setAttribute('aria-expanded', 'true');
@@ -47553,7 +47534,7 @@
       }
       const metadata = document.createElement('div'); metadata.className = 'navigation-profile-meta';
       const context = [];
-      if (currentUser.uid) context.push(['UID', String(currentUser.uid)]);
+      if (currentUser.uid) context.push(['UID', '✦ ' + String(currentUser.uid)]);
       if (b1Count > 0) context.push(['B1', b1Count.toLocaleString()]);
       if (arcadeBonus > 0) context.push(['Arcade bonus', '+' + arcadeBonus.toLocaleString(undefined, { maximumFractionDigits: 2 }) + '%']);
       for (const [label, value] of context) {
@@ -47630,7 +47611,7 @@
         term.textContent=label;amount.textContent=value;row.append(term,amount);bonuses.append(row);
       }
       const note=document.createElement('small');note.textContent='Bonuses apply to eligible game earnings; challenge rewards are fixed.';bonuses.append(note);root.append(bonuses);
-      if(currentUser.uid){const uid=document.createElement('small');uid.className='profile-tile-uid';uid.textContent=`UID ${currentUser.uid}`;root.append(uid);}
+      if(currentUser.uid){const uid=document.createElement('small');uid.className='profile-tile-uid';uid.textContent=`✦ UID ${currentUser.uid}`;root.append(uid);}
     }
 
     function openHomeIntegrations() {
@@ -48415,8 +48396,6 @@
         navigate: switchTab, openChat: () => { loadCommunityChatHistory(); loadCommunityChatEmotes(); refreshCommunityChatControls(); connectCommunityChat(); }, request: chatToolsRequest,
         account: currentChatAccountId, messages: () => communityChatMessages,
         refreshChat: () => { rerenderCommunityChatMessages(); return loadCommunityChatHistory(); }, toast: showToast,
-        isB1: () => b1CollectorsMode, sort: () => leaderboardSortMode,
-        rank: mode => { leaderboardSortMode = mode; replaceQueryRoute('stats', leaderboardStatsRouteValue(mode)); renderPlayerList(allPlayersData); }
       });
 
       safeStartupStep('auth callback', handleSteamCallback);

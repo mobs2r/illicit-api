@@ -8,6 +8,61 @@ const address = '0x1111111111111111111111111111111111111111';
 const now = Date.parse('2026-09-27T12:00:00Z');
 const token = { network: 'base-mainnet', tokenAddress: address, symbol: 'ETH', priceUsd: 110, usdValue: 110, priceUpdatedAt: new Date(now).toISOString() };
 
+test('Portfolio and NFT API metadata casing both preserve verification, artwork and links', () => {
+  for (const field of ['openSeaMetadata', 'openseaMetadata']) {
+    const [row] = sanitizeNftRows({ ownedNfts: [{ tokenId: '1', contract: { address, [field]: {
+      safelistRequestStatus: 'verified', collectionName: 'Quiet Art', imageUrl: 'https://i.seadn.io/art.png', externalUrl: 'https://artist.example', twitterUsername: 'artist'
+    } } }] });
+    assert.equal(row.defaultHidden, false);
+    assert.equal(row.collection, 'Quiet Art');
+    assert.equal(row.imageUrl, 'https://i.seadn.io/art.png');
+    assert.equal(row.websiteUrl, 'https://artist.example/');
+    assert.equal(row.xUrl, 'https://x.com/artist');
+    assert.ok(nftSpamReasons({ contract: { [field]: { collectionName: 'USDT Voucher' } } }).length);
+  }
+});
+
+test('native metadata fallback uses chain identity, never an ERC20 symbol', () => {
+  const rows = sanitizeTokenRows({ data: { tokens: [
+    { network: 'robinhood-mainnet', tokenBalance: '1000000000000000000' },
+    { network: 'monad-mainnet', tokenBalance: '2000000000000000000' },
+    { network: 'base-mainnet', tokenAddress: address, tokenBalance: '1', tokenMetadata: { symbol: 'ETH' } },
+    { network: 'base-mainnet', tokenAddress: address, tokenBalance: '1', tokenMetadata: { logo: 'https://static.alchemyapi.com/icon.png' } }
+  ] } });
+  assert.equal(rows[0].balance, '1');
+  assert.equal(rows[0].symbol, 'ETH');
+  assert.match(rows[0].imageUrl, /1027\.png$/);
+  assert.equal(rows[1].balance, '2');
+  assert.equal(rows[1].symbol, 'MON');
+  assert.equal(rows[2].imageUrl, null);
+  assert.equal(rows[3].imageUrl, 'https://static.alchemyapi.com/icon.png');
+});
+
+test('new-chain failures do not discard other portfolios; Monad has an RPC balance fallback', async () => {
+  const { createCryptoProfileClient, DEFAULT_NETWORKS } = require('./crypto-profile');
+  const requests = [];
+  const client = createCryptoProfileClient({ alchemyApiKey: 'fixture', fetchImpl: async (url, options) => {
+    const body = JSON.parse(options.body); requests.push(body);
+    if (body.method === 'eth_getBalance') return { ok: true, json: async () => ({ result: '0x1bc16d674ec80000' }) };
+    if (url.includes('/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [] } }) };
+    const networks = body.addresses[0].networks;
+    if (networks.includes('monad-mainnet') || networks.includes('robinhood-mainnet')) {
+      assert.equal(networks.length, 1);
+      return { ok: false, status: 400 };
+    }
+    return { ok: true, json: async () => ({ data: { tokens: networks.includes('eth-mainnet') ? [{ network: 'eth-mainnet', tokenBalance: '1000000000000000000' }] : [] } }) };
+  } });
+  const profile = await client.load(address);
+  assert.equal(profile.partial, true);
+  assert.equal(profile.tokens.find(row => row.network === 'eth-mainnet').balance, '1');
+  assert.equal(profile.tokens.find(row => row.network === 'monad-mainnet').balance, '2');
+  assert.equal(DEFAULT_NETWORKS.includes('monad-mainnet'), false);
+  await assert.rejects(client.loadNfts(address, '', 'monad-mainnet'));
+  assert.equal(await client.loadOwnedNft(address, `monad-mainnet:${address}:1`), null);
+  assert.equal(require('./external-inventory').walletApp('robinhood'), 'robinhood');
+  assert.ok(requests.some(body => body.method === 'eth_getBalance'));
+});
+
 test('screenshot spam examples are quarantined, not permanently deleted', () => {
   for (const name of ['NeonGames.fun', 'www.ratemis.topc', 'Seed phrase [copy]', 'USDT VOUCHER', 'e v m e n t r y . c o m', 'www.\u200bratemis.topc']) assert.ok(nftSpamReasons({ name }).length, name);
   const rows = sanitizeNftRows({ ownedNfts: [

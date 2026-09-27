@@ -14,4 +14,12 @@ USD estimates come from Alchemy Portfolio. Historical prices use the existing se
 
 Avalanche, Polygon, USDC and ApeCoin balls are ordinary arcade cosmetics purchased with in-game coins. They do not represent tokens, provide ownership benefits or enable additional donation networks.
 
-Checks: `node --test support/asset-portfolio.test.js support/account-workspace.test.js support/crypto-profile.test.js`, frontend build, and `support/account-workspace-browser-check.cjs` against the built frontend.
+Asset preference saves skip the unrelated adult-controls refresh, which used to clear the open profile. The real-profile browser regression checks Unhide followed by reload, not just an isolated portfolio component. Both `openseaMetadata` (Portfolio API) and `openSeaMetadata` (NFT API) are recognized. Broken token images fall back to their symbol; native ETH artwork falls back by chain/native identity, never an ERC20's claimed symbol.
+
+Robinhood Wallet is recognized through WalletConnect and displayed with its own brand. Account linking still requests an Ethereum signature, including Ethereum-only EIP-1271 verification. Robinhood brokerage accounts are not linked or imported. Never expand signing chains without updating contract-wallet signature verification too.
+
+Robinhood Chain mainnet is included in NFT and token lookups, with Blockscout explorer links. Monad mainnet is included in token lookups, with a direct MON balance RPC fallback if the Portfolio API does not return it. New token networks are requested separately so unsupported-network errors cannot discard established-chain balances. Account-level provider permissions still determine live coverage. Monad NFT discovery and avatars are not enabled because current Alchemy API documentation does not list NFT support there. Missing prices remain N/A; a partial response is never claimed to be a complete portfolio.
+
+Provider references: https://www.alchemy.com/docs/robinhood-chain/robinhood-chain-api-overview and https://www.alchemy.com/docs/monad/monad-api-overview. Wallet compatibility: https://robinhood.com/us/en/support/articles/connect-to-dapps/.
+
+Checks: `node --test support/asset-portfolio.test.js support/account-workspace.test.js support/crypto-profile.test.js`, frontend build, `support/account-workspace-browser-check.cjs` and `support/portfolio-profile-browser-check.cjs` against the built frontend.

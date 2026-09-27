@@ -135,11 +135,12 @@ test('NFT pages retain cursors, supported networks and HTTP-200 partial failure 
   await assert.rejects(client.loadNfts('invalid'));
 });
 
-test('all 16 NFT networks paginate within provider limits and balance batches contain at most five', async () => {
+test('all NFT networks paginate within provider limits and balance batches contain at most five', async () => {
   const nftBatches = [];
   const tokenBatches = [];
   const client = createCryptoProfileClient({ alchemyApiKey: 'test', fetchImpl: async (url, options) => {
     const body = JSON.parse(options.body);
+    if (body.method === 'eth_getBalance') return { ok: true, json: async () => ({ result: '0x0' }) };
     const networks = body.addresses[0].networks;
     if (url.includes('/nfts/')) {
       assert.ok(networks.length <= 15);
@@ -154,16 +155,16 @@ test('all 16 NFT networks paginate within provider limits and balance batches co
   assert.equal(first.nextCursor, 'batch:1:');
   const last = await client.loadNfts(address, first.nextCursor);
   assert.equal(last.nextCursor, null);
-  assert.equal(first.items.length + last.items.length, 16);
+  assert.equal(first.items.length + last.items.length, DEFAULT_NETWORKS.length);
   assert.equal((await client.loadNfts(address, '', 'linea-mainnet')).items[0].network, 'linea-mainnet');
   await assert.rejects(client.loadNfts(address, 'batch:2:'));
   await assert.rejects(client.loadNfts(address, 'batch:-1:'));
   await assert.rejects(client.loadNfts(address, '', 'unregistered-mainnet'));
   const profile = await client.load(address);
-  assert.equal(profile.nfts.length, 16);
+  assert.equal(profile.nfts.length, DEFAULT_NETWORKS.length);
   assert.equal(profile.partial, false);
-  assert.deepEqual(tokenBatches.flat(), DEFAULT_NETWORKS);
-  assert.equal(new Set(nftBatches.flat()).size, 16);
+  assert.deepEqual(tokenBatches.flat(), require('./crypto-profile').TOKEN_NETWORKS);
+  assert.equal(new Set(nftBatches.flat()).size, DEFAULT_NETWORKS.length);
 });
 
 test('item visibility is bounded, private to each account and cannot poison shared inventory caches', () => {

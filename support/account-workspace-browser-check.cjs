@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
     });
     await page.route('https://**/*', route => {
       const pathname = new URL(route.request().url()).pathname;
+      if (new URL(route.request().url()).hostname === 'nft-cdn.alchemy.com') return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#7caeea"/></svg>' });
       if (new URL(route.request().url()).hostname === 'account-workspace.test' && pathname === '/') {
         const body = require('node:fs').readFileSync(process.env.FRONTEND_HTML || path.resolve(__dirname, '../index.html'), 'utf8').replace('function publicCryptoProfileHtml', 'window.__qaCryptoProfile = publicCryptoProfileHtml; function publicCryptoProfileHtml');
         return route.fulfill({ body, contentType: 'text/html' });
@@ -90,7 +91,7 @@ const assert = require('node:assert/strict');
     await page.getByText('Test NFT', { exact: true }).waitFor();
     assert.equal(await page.locator('#inventoryGrid').isVisible(), false);
     assert.equal(await page.locator('[data-backpack-page="wax"]').count(), 0);
-    assert.equal(await page.locator('#nftBackpackNetwork option').count(), 19);
+    assert.equal(await page.locator('#nftBackpackNetwork option').count(), require('./crypto-profile').DEFAULT_NETWORKS.length + 3);
     const saveResponse = () => page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'POST');
     await Promise.all([saveResponse(), page.locator('[data-hide-external]').click()]);
     await page.locator('#externalInventoryGrid .external-asset').waitFor({ state: 'hidden' });
@@ -124,8 +125,8 @@ const assert = require('node:assert/strict');
       root.id = 'portfolioQa';
       root.style.cssText = 'position:fixed;inset:12px;z-index:999999;background:#151211;color:#eee;overflow:auto;padding:12px;box-sizing:border-box';
       const profile = { configured: true, balances: [
-        { key: 'token:eth-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Ethereum', priceUsd: 2800.50, usdValue: 4200.75, balance: '1.5', change24h: 2.47 },
-        { key: 'token:base-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Base', priceUsd: 2800.50, usdValue: 560.10, balance: '.2', change24h: -1.08 },
+        { key: 'token:eth-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Ethereum', priceUsd: 2800.50, usdValue: 4200.75, balance: '1.5', change24h: 2.47, imageUrl: 'https://nft-cdn.alchemy.com/token.png' },
+        { key: 'token:base-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Base', priceUsd: 2800.50, usdValue: 560.10, balance: '.2', change24h: -1.08, imageUrl: 'https://broken.invalid/token.png' },
         { key: 'token:opt-mainnet:0x4444444444444444444444444444444444444444', name: 'WAR', symbol: 'WAR', networkLabel: 'Optimism', balance: '1', defaultHidden: true, hidden: true, spamReasons: ['unpriced'] }
       ], nfts: [
         { key: nftKey, name: 'Nexus Companion', networkLabel: 'Ethereum', collection: 'Reviewed collectible', hidden: false, marketplaceUrl: 'https://opensea.io/item/ethereum/0x2222222222222222222222222222222222222222/1' },
@@ -137,6 +138,9 @@ const assert = require('node:assert/strict');
     }, { nftKey, spamKey });
     assert.equal(await page.locator('#portfolioQa img[src*="spam"]').count(), 0, 'hidden spam artwork must not be requested');
     assert.equal(await page.getByText('Hidden assets (2)', { exact: true }).count(), 1);
+    await page.waitForFunction(() => document.querySelector('#portfolioQa .crypto-token-icon img')?.naturalWidth > 0);
+    await page.locator('#portfolioQa .crypto-token-icon img[src*="broken.invalid"]').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#portfolioQa .crypto-token-icon').nth(1).textContent(), 'ETH');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const overflow = await page.locator('#portfolioQa').evaluate(root => root.scrollWidth - root.clientWidth);

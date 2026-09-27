@@ -27,7 +27,7 @@ async function authenticate({ projectId, apiBase = '', linkTicket = '' }) {
   const chainId = Number(provider.chainId || 1);
   if (!address) throw new Error('No wallet account was selected.');
   const peerName = String(provider.session?.peer?.metadata?.name || '').toLowerCase();
-  const walletApp = Object.entries({ metamask: 'metamask', phantom: 'phantom', rainbow: 'rainbow', rabby: 'rabby', trust: 'trust', coinbase: 'coinbase', ledger: 'ledger' }).find(([, name]) => peerName.includes(name))?.[0] || 'walletconnect';
+  const walletApp = Object.entries({ robinhood: 'robinhood', metamask: 'metamask', phantom: 'phantom', rainbow: 'rainbow', rabby: 'rabby', trust: 'trust', coinbase: 'coinbase', ledger: 'ledger' }).find(([, name]) => peerName.includes(name))?.[0] || 'walletconnect';
   const challengeResponse = await fetch(`${apiBase}/api/auth/wallet/challenge`, {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ address, chainId, linkTicket, walletApp })

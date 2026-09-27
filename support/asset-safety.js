@@ -14,11 +14,15 @@ function assetLabel(value, fallback = 'NFT') {
   return String(value || fallback).replace(/[<>\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 160) || fallback;
 }
 
+function collectionMetadata(row = {}) {
+  return row.contract?.openseaMetadata || row.contract?.openSeaMetadata || {};
+}
+
 function nftSpamReasons(row = {}) {
   const reasons = [];
   if (String(row.isSpam) === 'true' || String(row.contract?.isSpam) === 'true'
     || row.contract?.spamClassifications?.length || row.spamInfo?.classifications?.length) reasons.push('provider');
-  const title = [row.name, row.symbol, row.tokenMetadata?.name, row.tokenMetadata?.symbol, row.contract?.name, row.contract?.openSeaMetadata?.collectionName, row.collection?.collection_name, row.content?.metadata?.name, row.data?.name].filter(Boolean).join(' ');
+  const title = [row.name, row.symbol, row.tokenMetadata?.name, row.tokenMetadata?.symbol, row.contract?.name, collectionMetadata(row).collectionName, row.collection?.collection_name, row.content?.metadata?.name, row.data?.name].filter(Boolean).join(' ');
   const description = String(row.description || row.raw?.metadata?.description || row.metadata?.description || row.content?.metadata?.description || row.data?.description || '');
   const text = `${title} ${description}`.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 12000);
   const link = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,24}(?:\b|\/)/i;
@@ -35,7 +39,7 @@ function reviewedCollection(row, network, contract, key = '') {
   if (key === 'eth-mainnet:0x495f947276749ce646f68ac8c248420045cb7b5e:5282012821643790892607587694071597866601650992635957773471669036244661174302') return true;
   const reviewed = String(process.env.NFT_REVIEWED_COLLECTIONS || '').split(',').map(value => value.trim());
   if (reviewed.includes(`${network}:${contract}`)) return true;
-  return String(row.contract?.openSeaMetadata?.safelistRequestStatus || '').toLowerCase() === 'verified';
+  return String(collectionMetadata(row).safelistRequestStatus || '').toLowerCase() === 'verified';
 }
 
 function safeAssetLink(value) {
@@ -53,4 +57,4 @@ function withItemVisibility(page, settings = {}) {
   return { ...page, items: (page.items || []).map(item => ({ ...item, hidden: hidden.has(item.key) || (item.defaultHidden === true && !shown.has(item.key)) })) };
 }
 
-module.exports = { assetKey, assetLabel, hiddenAssetKeys, nftSpamReasons, reviewedCollection, safeAssetLink, withItemVisibility };
+module.exports = { assetKey, assetLabel, collectionMetadata, hiddenAssetKeys, nftSpamReasons, reviewedCollection, safeAssetLink, withItemVisibility };

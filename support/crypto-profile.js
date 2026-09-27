@@ -1,5 +1,5 @@
 'use strict';
-const { assetLabel, nftSpamReasons, reviewedCollection, safeAssetLink } = require('./asset-safety');
+const { assetLabel, collectionMetadata, nftSpamReasons, reviewedCollection, safeAssetLink } = require('./asset-safety');
 
 const DEFAULT_NETWORKS = Object.freeze([
   'eth-mainnet',
@@ -11,8 +11,9 @@ const DEFAULT_NETWORKS = Object.freeze([
   'apechain-mainnet',
   'abstract-mainnet',
   'avax-mainnet', 'zksync-mainnet', 'blast-mainnet', 'soneium-mainnet',
-  'scroll-mainnet', 'lens-mainnet', 'rootstock-mainnet', 'linea-mainnet'
+  'scroll-mainnet', 'lens-mainnet', 'rootstock-mainnet', 'linea-mainnet', 'robinhood-mainnet'
 ]);
+const TOKEN_NETWORKS = Object.freeze([...DEFAULT_NETWORKS, 'monad-mainnet']);
 
 const NETWORK_LABELS = Object.freeze({
   'eth-mainnet': 'Ethereum',
@@ -25,17 +26,18 @@ const NETWORK_LABELS = Object.freeze({
   'abstract-mainnet': 'Abstract',
   'avax-mainnet': 'Avalanche', 'zksync-mainnet': 'ZKsync Era', 'blast-mainnet': 'Blast',
   'soneium-mainnet': 'Soneium', 'scroll-mainnet': 'Scroll', 'lens-mainnet': 'Lens',
-  'rootstock-mainnet': 'Rootstock', 'linea-mainnet': 'Linea'
+  'rootstock-mainnet': 'Rootstock', 'linea-mainnet': 'Linea',
+  'robinhood-mainnet': 'Robinhood Chain', 'monad-mainnet': 'Monad'
 });
 
 const OPENSEA_CHAINS = Object.freeze({ 'eth-mainnet': 'ethereum', 'base-mainnet': 'base', 'matic-mainnet': 'matic', 'arb-mainnet': 'arbitrum', 'opt-mainnet': 'optimism', 'shape-mainnet': 'shape', 'apechain-mainnet': 'ape_chain', 'abstract-mainnet': 'abstract' });
-const EXPLORERS = Object.freeze({ 'avax-mainnet': 'https://snowtrace.io', 'zksync-mainnet': 'https://explorer.zksync.io', 'blast-mainnet': 'https://blastscan.io', 'soneium-mainnet': 'https://soneium.blockscout.com', 'scroll-mainnet': 'https://scrollscan.com', 'lens-mainnet': 'https://explorer.lens.xyz', 'rootstock-mainnet': 'https://explorer.rootstock.io', 'linea-mainnet': 'https://lineascan.build' });
+const EXPLORERS = Object.freeze({ 'avax-mainnet': 'https://snowtrace.io', 'zksync-mainnet': 'https://explorer.zksync.io', 'blast-mainnet': 'https://blastscan.io', 'soneium-mainnet': 'https://soneium.blockscout.com', 'scroll-mainnet': 'https://scrollscan.com', 'lens-mainnet': 'https://explorer.lens.xyz', 'rootstock-mainnet': 'https://explorer.rootstock.io', 'linea-mainnet': 'https://lineascan.build', 'robinhood-mainnet': 'https://robinhoodchain.blockscout.com', 'monad-mainnet': 'https://monadscan.com' });
 const NEXUS_COMPANION_KEY = 'eth-mainnet:0x495f947276749ce646f68ac8c248420045cb7b5e:5282012821643790892607587694071597866601650992635957773471669036244661174302';
 
 const TRUSTED_MEDIA_HOSTS = new Set([
   'nft-cdn.alchemy.com',
   'res.cloudinary.com',
-  'static.alchemyapi.io',
+  'static.alchemyapi.io', 'static.alchemyapi.com', 'assets-cdn.trustwallet.com', 'raw.githubusercontent.com', 'cdn.jsdelivr.net',
   'i.seadn.io', 'coin-images.coingecko.com', 'assets.coingecko.com', 's2.coinmarketcap.com'
 ]);
 
@@ -46,7 +48,7 @@ function normalizeEvmAddress(value) {
 
 function normalizeNetwork(value) {
   const network = String(value || '').trim().toLowerCase();
-  return DEFAULT_NETWORKS.includes(network) ? network : null;
+  return TOKEN_NETWORKS.includes(network) ? network : null;
 }
 
 function formatAtomic(value, decimals = 18) {
@@ -72,9 +74,7 @@ function trustedMediaUrl(value) {
   if (!raw) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !TRUSTED_MEDIA_HOSTS.has(url.hostname.toLowerCase())) return null;
-    url.username = '';
-    url.password = '';
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !TRUSTED_MEDIA_HOSTS.has(url.hostname.toLowerCase())) return null;
     return url.toString().slice(0, 1200);
   } catch {
     return null;
@@ -89,7 +89,7 @@ function firstMediaUrl(nft = {}) {
     nft.image?.originalUrl,
     nft.media?.[0]?.thumbnail,
     nft.media?.[0]?.gateway,
-    nft.contract?.openSeaMetadata?.imageUrl,
+    collectionMetadata(nft).imageUrl,
     nft.raw?.metadata?.image,
     nft.metadata?.image
   ];
@@ -114,10 +114,10 @@ function sanitizeTokenRows(payload, options = {}) {
     const decimals = Math.max(0, Math.min(36,
       Number.isInteger(metadataDecimals) && metadataDecimals >= 0
         ? metadataDecimals
-        : isTripCoin ? Number(options.tripCoin?.decimals) || 18 : 0
+        : !tokenAddress ? 18 : isTripCoin ? Number(options.tripCoin?.decimals) || 18 : 0
     ));
     const balance = formatAtomic(atomic, decimals);
-    const symbol = String(row?.tokenMetadata?.symbol || (tokenAddress ? 'TOKEN' : ({ 'matic-mainnet': 'POL', 'avax-mainnet': 'AVAX', 'apechain-mainnet': 'APE', 'rootstock-mainnet': 'RBTC', 'lens-mainnet': 'GHO' }[network] || 'ETH'))).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 16) || 'TOKEN';
+    const symbol = String(row?.tokenMetadata?.symbol || (tokenAddress ? 'TOKEN' : ({ 'matic-mainnet': 'POL', 'avax-mainnet': 'AVAX', 'apechain-mainnet': 'APE', 'rootstock-mainnet': 'RBTC', 'lens-mainnet': 'GHO', 'monad-mainnet': 'MON' }[network] || 'ETH'))).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 16) || 'TOKEN';
     const priceRow = (Array.isArray(row?.tokenPrices) ? row.tokenPrices : []).find(item => String(item?.currency).toLowerCase() === 'usd');
     const price = Number(priceRow?.value);
     const spamReasons = nftSpamReasons(row);
@@ -140,9 +140,9 @@ function sanitizeTokenRows(payload, options = {}) {
       usdValue,
       priceUsd: Number.isFinite(price) && price > 0 ? price : null,
       priceUpdatedAt: priceRow?.lastUpdatedAt || null,
-      imageUrl: trustedMediaUrl(row?.tokenMetadata?.logo),
+      imageUrl: trustedMediaUrl(row?.tokenMetadata?.logo) || (!tokenAddress && symbol === 'ETH' ? 'https://static.alchemyapi.io/images/assets/1027.png' : null),
       change24h: null,
-      explorerUrl: tokenAddress ? `https://blockscan.com/address/${tokenAddress}` : null,
+      explorerUrl: tokenAddress ? `${EXPLORERS[network] || 'https://blockscan.com'}/address/${tokenAddress}` : null,
       native: !tokenAddress,
       isTripCoin
     }];
@@ -187,12 +187,12 @@ function sanitizeNftRows(payload) {
       marketplaceLabel: OPENSEA_CHAINS[network] ? 'View on OpenSea' : 'View on explorer',
       cosmetic: key === NEXUS_COMPANION_KEY ? 'nexus-companion' : null,
       tokenType: String(row?.tokenType || row?.contract?.tokenType || '').slice(0, 20),
-      collection: assetLabel(row?.contract?.name || row?.contract?.openSeaMetadata?.collectionName),
+      collection: assetLabel(row?.contract?.name || collectionMetadata(row).collectionName),
       name: assetLabel(row?.name, `Token #${tokenId}`),
       imageUrl: firstMediaUrl(row),
       collectionVerified,
-      websiteUrl: collectionVerified && !spamReasons.length ? safeAssetLink(row.contract?.openSeaMetadata?.externalUrl) : null,
-      xUrl: collectionVerified && !spamReasons.length && /^[A-Za-z0-9_]{1,15}$/.test(row.contract?.openSeaMetadata?.twitterUsername || '') ? `https://x.com/${row.contract.openSeaMetadata.twitterUsername}` : null
+      websiteUrl: collectionVerified && !spamReasons.length ? safeAssetLink(collectionMetadata(row).externalUrl) : null,
+      xUrl: collectionVerified && !spamReasons.length && /^[A-Za-z0-9_]{1,15}$/.test(collectionMetadata(row).twitterUsername || '') ? `https://x.com/${collectionMetadata(row).twitterUsername}` : null
     }];
   }).slice(0, 100);
 }
@@ -236,7 +236,8 @@ function createCryptoProfileClient(options = {}) {
   const apiKey = String(options.alchemyApiKey || '').trim();
   const rpcUrl = String(options.ethereumRpcUrl || '').trim();
   const market = require('./token-market').createTokenMarket({apiKey,fetchImpl,now:options.now || Date.now});
-  const networks = (Array.isArray(options.networks) ? options.networks : DEFAULT_NETWORKS).map(normalizeNetwork).filter(Boolean);
+  const tokenNetworks = [...new Set((Array.isArray(options.networks) ? options.networks : TOKEN_NETWORKS).map(normalizeNetwork).filter(Boolean))];
+  const networks = tokenNetworks.filter(network => DEFAULT_NETWORKS.includes(network));
   const tripCoin = {
     contractAddress: normalizeEvmAddress(options.tripCoin?.contractAddress),
     network: normalizeNetwork(options.tripCoin?.network) || 'eth-mainnet',
@@ -290,7 +291,7 @@ function createCryptoProfileClient(options = {}) {
   async function loadOwnedNft(addressValue, key) {
     const address = normalizeEvmAddress(addressValue);
     const [network, contract, token, ...extra] = String(key || '').split(':');
-    if (!apiKey || !address || extra.length || !normalizeNetwork(network) || !normalizeEvmAddress(contract)
+    if (!apiKey || !address || extra.length || !networks.includes(network) || !normalizeEvmAddress(contract)
       || !/^\d{1,78}$/.test(token || '') || BigInt(token) >= 2n ** 256n) return null;
     const host = `https://${network}.g.alchemy.com`;
     const query = new URLSearchParams({ contractAddress: contract, tokenId: token, tokenUriTimeoutInMs: '1000' });
@@ -316,8 +317,12 @@ function createCryptoProfileClient(options = {}) {
     if (apiKey) {
       const base = `https://api.g.alchemy.com/data/v1/${encodeURIComponent(apiKey)}/assets`;
       const tokenLoads = [];
-      for (let offset = 0; offset < networks.length; offset += 5) tokenLoads.push(postJson(`${base}/tokens/by-address`, {
-          addresses: [{ address, networks: networks.slice(offset, offset + 5) }],
+      const established = tokenNetworks.filter(network => !['robinhood-mainnet', 'monad-mainnet'].includes(network));
+      const tokenBatches = [];
+      for (let offset = 0; offset < established.length; offset += 5) tokenBatches.push(established.slice(offset, offset + 5));
+      for (const network of tokenNetworks.filter(network => !established.includes(network))) tokenBatches.push([network]);
+      for (const batch of tokenBatches) tokenLoads.push(postJson(`${base}/tokens/by-address`, {
+          addresses: [{ address, networks: batch }],
           withMetadata: true,
           withPrices: true,
           includeNativeTokens: true,
@@ -344,6 +349,13 @@ function createCryptoProfileClient(options = {}) {
       tokens = await fallbackEthereumBalance(address).catch(() => []);
       partial = true;
     }
+    if (apiKey && tokenNetworks.includes('monad-mainnet') && !tokens.some(token => token.network === 'monad-mainnet' && token.native)) {
+      try {
+        const balance = await postJson(`https://monad-mainnet.g.alchemy.com/v2/${encodeURIComponent(apiKey)}`, { jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [address, 'latest'] });
+        if (balance.error || !/^0x[\da-f]+$/i.test(balance.result || '')) throw new Error('Monad balance unavailable');
+        tokens.push(...sanitizeTokenRows({ data: { tokens: [{ network: 'monad-mainnet', tokenBalance: balance.result }] } }));
+      } catch { partial = true; }
+    }
     tokens = await market.enrich(tokens);
     return {
       address,
@@ -361,6 +373,7 @@ function createCryptoProfileClient(options = {}) {
 
 module.exports = {
   DEFAULT_NETWORKS,
+  TOKEN_NETWORKS,
   NETWORK_LABELS,
   NEXUS_COMPANION_KEY,
   mergeCryptoProfiles,

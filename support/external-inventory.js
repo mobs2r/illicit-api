@@ -1,6 +1,7 @@
 'use strict';
 
 const WALLET_APPS = Object.freeze({
+  robinhood: { name: 'Robinhood Wallet', domain: 'robinhood.com' },
   metamask: { name: 'MetaMask', domain: 'metamask.io' },
   phantom: { name: 'Phantom', domain: 'phantom.com' },
   rainbow: { name: 'Rainbow', domain: 'rainbow.me' },
