@@ -6,9 +6,15 @@ Settings and Edit Profile share an in-window Settings section, replacing the cur
 
 The existing `auth_identities` primary key `(provider, provider_user_id)` already supports several wallets per account. No duplicate profile table or wallet address array is added. Public visibility remains per identity, with separate balance/NFT opt-ins. EVM signing currently requires Ethereum mainnet; Phantom means its Ethereum account, not its Solana account. Ethereum contract-wallet verification does not establish ownership of unrelated smart wallets on other chains.
 
-Backpack pages separate Illicit inventory, Steam inventories, EVM NFTs and watch-only WAX NFTs. External assets never become rows in `user_inventory` and cannot enter the local salvage, gifting or trade-up paths. Metadata and pagination responses are short-lived caches, not a second permanent database copy of chain or Steam inventories.
+Backpack pages separate Illicit inventory, Steam inventories and NFTs. The single NFTs page includes EVM networks plus WAX and Solana watch-only viewers. The network selector distinguishes those capabilities. External assets never become rows in `user_inventory` and cannot enter the local salvage, gifting or trade-up paths. Metadata and pagination responses are short-lived caches, not a second permanent database copy of chain or Steam inventories.
 
-NFT indexing uses Alchemy's Portfolio API for Ethereum, Base, Polygon, Arbitrum, Optimism, Shape, ApeChain and Abstract. `ALCHEMY_DATA_API_KEY` must be configured and enabled for those networks. HTTP 200 responses with partial network failures remain visibly partial. Inventory pagination is preserved. Profile pictures get a separate exact ERC721 `ownerOf` or ERC1155 `balanceOf` check, so items beyond the first inventory page can still be used. Failures remove the NFT avatar rather than granting stale ownership. The ownership cache lasts 30 seconds; public profile response caching can add up to 45 seconds.
+NFT indexing uses Alchemy's Portfolio API for 16 EVM networks: Ethereum, Base, Polygon, Arbitrum, Optimism, Shape, ApeChain, Abstract, Avalanche, ZKsync Era, Blast, Soneium, Scroll, Lens, Rootstock and Linea. `ALCHEMY_DATA_API_KEY` must be configured and enabled for those networks. Requests respect the provider limits of 15 NFT networks or five token-balance networks per address/request. Inventory cursors retain both the network batch and the provider page; individual networks can also be selected. Profile summaries read one page per network batch and mark additional pages as partial. HTTP 200 responses with partial network failures remain visibly partial.
+
+One Avatar selector now contains both connected-account avatars and owned NFTs; the NFT wallet selector is only a source filter. Profile pictures get a separate exact ERC721 `ownerOf` or ERC1155 `balanceOf` check, so items beyond the first inventory page can still be used. Failures remove the NFT avatar rather than granting stale ownership. The ownership cache lasts 30 seconds; public profile response caching can add up to 45 seconds.
+
+Hide/Unhide controls apply to external NFT and Steam items. Hidden items are accessible from the Hidden view, excluded from public NFT showcases and avatar choices, and clear an equipped NFT avatar. Preferences store at most 500 validated asset keys in the existing private `user_settings.settings` JSONB; no new inventory table or migration is needed. Per-account visibility is applied after reading shared provider caches, never written into them. Hiding affects this app only, not public blockchain/Steam records. JSONB missing-preference and per-account behavior was checked with a read-only SQL fixture on Omerta; production rows were not changed.
+
+Provider spam flags and conservative metadata rules filter obvious claim/reward links, URL-bearing NFT titles, seed-phrase requests and executable markup. Display labels drop control/bidi characters, metadata descriptions are not rendered as HTML, and outbound marketplace/explorer URLs are constructed from validated asset IDs. This is heuristic screening, not a guarantee of safe artwork or a comprehensive moderation system. Legitimate metadata can be filtered; images can still contain misleading text. Manual hiding remains available for items that pass screening.
 
 The supplied Nexus Companion link identifies exactly:
 
@@ -18,7 +24,15 @@ This is an Ethereum URL, not an Abstract URL. The allowlist recognizes only that
 
 Steam viewing accepts any numeric app/context pair and preserves asset IDs as strings. Default shortcuts cover CS2, TF2, Dota 2 and Community inventories. It requires a linked Steam account; private inventories and provider rate limits remain limitations. This does not promise compatibility with every private/custom game inventory. Steam items link to their native inventory and market listings. No Steam API key is requested merely to display a public inventory.
 
-WAX uses AtomicAssets to show public collections. Entering an account name is explicitly watch-only, not identity linking, and cannot unlock cosmetics or import tradable items. WAX signature verification and transfers are not implemented.
+WAX uses AtomicAssets to show public collections. Solana uses Alchemy DAS `getAssetsByOwner` when enabled for the server key, with NFT-only and owner filtering. Entering either account/address is explicitly watch-only, not identity linking, and cannot unlock avatars/cosmetics or import tradable items. WAX/Solana signature verification and transfers are not implemented. These viewers share the NFT page, not separate backpack tabs.
+
+Magic Money and ChainLens were reviewed as references, but balance visibility is not equivalent to NFT indexing, ownership proof or transaction support. Their additional Bitcoin, Dogecoin, Cardano, Polkadot, Tron, privacy-chain and other EVM coverage is not implied by this release. Each requires a supported provider/adapter and chain-appropriate ownership verification before enabling those capabilities.
+
+## Legacy CS:GO coordinator boundary
+
+The user plans a modified Theeto-related `csgo_gc` fork hosted on Kinguin or Dathost, but has no running coordinator yet. The exact fork/commit and importer contract are not confirmed. `GT-610/csgo-gc` is a possible reference, not a confirmed deployment target. No live synchronization is implemented or claimed.
+
+A future adapter must map the authenticated Illicit account to its verified Steam ID and use fresh ownership snapshots. Retain source owner/app/context/asset IDs and preserve paint, wear, seed, stickers and other supported attributes only when verified by an authorized inspect/parser source. The public Steam inventory summary alone is not a complete GC item definition. Require a server-authenticated, idempotent importer and explicit legacy-schema compatibility; recheck ownership and revoke access after transfers. GC cosmetics must remain distinct from genuine Steam inventory issuance. A Steam Web API key cannot mint items into Valve's official inventory. Confirm that the chosen host permits the coordinator process and integration endpoint before enabling synchronization.
 
 ## Emote storage findings and changes
 
@@ -46,13 +60,18 @@ Future identifiers should distinguish chain/account/contract/token (CAIP-style n
 
 ## Verification
 
-`node --test support/account-workspace.test.js` covers authenticated handlers, foreign-wallet rejection, exact NFT proof, Nexus identity, WAX watch-only boundaries, Telegram credential privacy/caching, Steam IDs, partial results, multiwallet sums and frontend compaction.
+`node --test support/account-workspace.test.js` covers authenticated handlers, foreign-wallet rejection, exact NFT proof, Nexus identity, WAX/Solana watch-only boundaries, Telegram credential privacy/caching, Steam IDs, partial results, multiwallet sums, 16-network pagination, provider batch limits, private hiding, spam screening and frontend compaction.
 
-`support/account-workspace-browser-check.cjs` exercises the real page with mocked providers, desktop/mobile bounds, shared inputs, the repeatable wallet button, coming-soon grouping and backpack page separation. Live wallet signatures, provider credentials and real game/NFT inventories still need a signed-in acceptance test. The Atlantis branch and database are not changed by this release.
+`support/account-workspace-browser-check.cjs` exercises the real page with mocked providers, desktop/mobile bounds, one Avatar selector, shared inputs, the repeatable wallet button, coming-soon grouping, merged NFT sources, hidden-item recovery and save-failure rollback. Live wallet signatures, provider credentials and real game/NFT inventories still need a signed-in acceptance test. The Atlantis branch and database are not changed by this release.
 
 ## References
 
 - [Alchemy NFT portfolio API](https://www.alchemy.com/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-nfts-by-address)
+- [Alchemy token portfolio API](https://www.alchemy.com/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-tokens-by-address)
+- [Alchemy Solana DAS](https://www.alchemy.com/docs/reference/alchemy-das-apis-for-solana/solana-das-api-endpoints/get-assets-by-owner)
+- [Magic Money reference](https://github.com/M2AF/Magic-Money-Wallet)
+- [ChainLens network catalog](https://chainlensnft.info/chain-catalog.js)
+- [Possible legacy coordinator reference](https://github.com/GT-610/csgo-gc)
 - [Alchemy NFT metadata](https://www.alchemy.com/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/get-nft-metadata-v-3)
 - [WAX AtomicAssets](https://docs.wax.io/apis/atomic-api.htm)
 - [Telegram Bot API](https://core.telegram.org/bots/api)

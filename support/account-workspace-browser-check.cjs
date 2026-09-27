@@ -12,6 +12,9 @@ const assert = require('node:assert/strict');
     const address = '0x1111111111111111111111111111111111111111';
     let signedIn = true;
     let nftRequests = 0;
+    const nftKey = 'eth-mainnet:0x2222222222222222222222222222222222222222:1';
+    let savedSettings = { cryptoAvatar: nftKey, avatarSource: 'steam', hiddenExternalItems: [] };
+    let failSave = false;
     await page.addInitScript(() => {
       localStorage.setItem('crabcoin_token', 'local-fixture');
       localStorage.setItem('omerta_settings', JSON.stringify({ cryptoAvatar: 'eth-mainnet:0x2222222222222222222222222222222222222222:1' }));
@@ -22,7 +25,15 @@ const assert = require('node:assert/strict');
       if (pathname === '/api/logout') { signedIn = false; return route.fulfill({ json: { success: true } }); }
       if (pathname === '/api/me') return route.fulfill(signedIn ? { json: { steamId: '76561198000000000', username: 'Test account', balance: 1, identities: [{ provider: 'wallet', providerUserId: address, walletApp: 'metamask', displayOnProfile: false }] } } : { status: 401, json: { error: 'Sign in' } });
       if (pathname === '/api/auth/config') return route.fulfill({ json: { providers: { steam: { enabled: true }, google: { enabled: true }, wallet: { enabled: true }, kakao: { enabled: false } } } });
-      if (pathname === '/api/me/backpack/nfts') { nftRequests++; return route.fulfill({ json: { items: [{ key: 'eth-mainnet:0x2222222222222222222222222222222222222222:1', name: 'Test NFT', networkLabel: 'Ethereum', marketplaceUrl: 'https://opensea.io', onSiteTradable: false }], wallets: [{ address, name: 'MetaMask' }], address, configured: true, partial: false, nextCursor: null } }); }
+      if (pathname === '/api/settings') {
+        if (route.request().method() === 'POST') {
+          if (failSave) return route.fulfill({ status: 503, json: { error: 'Fixture save failure' } });
+          savedSettings = route.request().postDataJSON().settings;
+        }
+        return route.fulfill({ json: { success: true, settings: savedSettings } });
+      }
+      if (pathname === '/api/me/backpack/nfts') { nftRequests++; return route.fulfill({ json: { items: [{ key: nftKey, name: 'Test NFT', networkLabel: 'Ethereum', imageUrl: 'https://nft-cdn.alchemy.com/fixture.png', marketplaceUrl: 'https://opensea.io', onSiteTradable: false, hidden: savedSettings.hiddenExternalItems?.includes(nftKey) }], networks: require('./crypto-profile').DEFAULT_NETWORKS.map(id => ({ id, name: require('./crypto-profile').NETWORK_LABELS[id] })), wallets: [{ address, name: 'MetaMask' }], address, configured: true, partial: false, nextCursor: null } }); }
+      if (pathname === '/api/me/backpack/wax' || pathname === '/api/me/backpack/solana') return route.fulfill({ json: { items: [{ key: 'wax:atomicassets:1', name: 'Public NFT', networkLabel: 'Watch only', imageUrl: 'https://nft-cdn.alchemy.com/fixture.png', marketplaceUrl: 'https://wax.atomichub.io', onSiteTradable: false }], configured: true, watchOnly: true, partial: false, nextCursor: null } });
       if (pathname === '/api/me/backpack/steam') return route.fulfill({ json: { items: [], accounts: ['76561198000000000'], steamId: '76561198000000000', nextCursor: null } });
       return route.abort();
     });
@@ -46,9 +57,12 @@ const assert = require('node:assert/strict');
     assert.doesNotMatch(await page.locator('#settingsUpcomingProviders').textContent(), /Not added yet|Not available yet|Planned · not connected|Google|YouTube|Entra/);
     await page.locator('[data-settings-page="profile"]').click();
     assert.equal(await page.locator('#settingsNftMore').isVisible(), false);
-    await page.locator('#settingsNftAvatar').selectOption('');
+    assert.equal(await page.locator('#settingsNftAvatar').count(), 0);
+    assert.equal(await page.locator('#avatarSource').inputValue(), `nft:${nftKey}`);
+    await page.locator('#avatarSource').selectOption('steam');
     await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/me/backpack/nfts'), page.locator('#settingsNftWallet').selectOption(address)]);
-    assert.equal(await page.locator('#settingsNftAvatar').inputValue(), '');
+    assert.equal(await page.locator('#avatarSource').inputValue(), 'steam');
+    assert.equal(await page.locator('#avatarNftOptions option').count(), 1);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const bounds = await page.locator('#settingsModal .settings-panel').boundingBox();
@@ -56,6 +70,9 @@ const assert = require('node:assert/strict');
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 901);
       const overflow = await page.locator('#settingsModal .settings-body').evaluate(element => element.scrollWidth - element.clientWidth);
       assert.ok(overflow <= 1, `Settings overflow: ${overflow}`);
+      const avatarBounds = await page.locator('#avatarSource').boundingBox();
+      const walletBounds = await page.locator('#settingsNftWallet').boundingBox();
+      assert.ok(avatarBounds.y + avatarBounds.height <= walletBounds.y, 'Avatar and wallet selector must not overlap');
       await page.locator('#saveSettings').scrollIntoViewIfNeeded();
       assert.equal(await page.locator('#saveSettings').isVisible(), true);
       if (process.env.QA_OUTPUT_DIR) await page.screenshot({ path: path.join(process.env.QA_OUTPUT_DIR, `settings-${width}.png`) });
@@ -69,6 +86,33 @@ const assert = require('node:assert/strict');
     await page.locator('[data-backpack-page="nfts"]').click();
     await page.getByText('Test NFT', { exact: true }).waitFor();
     assert.equal(await page.locator('#inventoryGrid').isVisible(), false);
+    assert.equal(await page.locator('[data-backpack-page="wax"]').count(), 0);
+    assert.equal(await page.locator('#nftBackpackNetwork option').count(), 19);
+    const saveResponse = () => page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'POST');
+    await Promise.all([saveResponse(), page.locator('[data-hide-external]').click()]);
+    await page.locator('#externalInventoryGrid .external-asset').waitFor({ state: 'hidden' });
+    assert.deepEqual(savedSettings.hiddenExternalItems, [nftKey]);
+    assert.equal(savedSettings.cryptoAvatar, '');
+    await page.locator('#externalVisibility').selectOption('hidden');
+    assert.equal(await page.getByText('Test NFT', { exact: true }).isVisible(), true);
+    assert.equal(await page.locator('[data-nft-avatar]').isVisible(), false);
+    await Promise.all([saveResponse(), page.locator('[data-hide-external]').click()]);
+    await page.locator('#externalInventoryGrid .external-asset').waitFor({ state: 'hidden' });
+    await page.locator('#externalVisibility').selectOption('visible');
+    failSave = true;
+    await Promise.all([saveResponse(), page.locator('[data-hide-external]').click()]);
+    await page.locator('[data-hide-external]:not([disabled])').waitFor();
+    assert.equal(await page.getByText('Test NFT', { exact: true }).isVisible(), true);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('omerta_settings')).hiddenExternalItems), []);
+    failSave = false;
+    for (const network of ['wax', 'solana']) {
+      await page.locator('#nftBackpackNetwork').selectOption(network);
+      await page.locator('#externalBackpackOwner').fill(network === 'wax' ? 'test.wam' : '11111111111111111111111111111111');
+      await page.locator('#reloadExternalBackpack').click();
+      await page.getByText('Public NFT', { exact: true }).waitFor();
+      assert.equal(await page.locator('[data-nft-avatar]').count(), 0);
+      assert.match(await page.locator('#externalInventoryStatus').textContent(), /ownership is not linked/);
+    }
     await page.locator('[data-backpack-page="native"]').click();
     assert.equal(await page.locator('#externalBackpack').isVisible(), false);
     await page.locator('[data-backpack-page="nfts"]').click();

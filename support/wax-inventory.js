@@ -1,4 +1,5 @@
 'use strict';
+const { assetLabel, nftSpamReasons } = require('./asset-safety');
 
 function waxAccount(value) {
   const account = String(value || '').trim().toLowerCase();
@@ -7,13 +8,13 @@ function waxAccount(value) {
 
 function waxAsset(item, account) {
   const id = String(item?.asset_id || '');
-  if (!/^\d{1,20}$/.test(id) || item.owner !== account || item.burned_at_block) return null;
+  if (!/^\d{1,20}$/.test(id) || item.owner !== account || item.burned_at_block || nftSpamReasons(item).length) return null;
   const media = String(item.data?.img || '');
   const imageUrl = /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z2-7]{20,120})(?:\/[\w.-]+)*$/.test(media) ? `https://ipfs.io/ipfs/${media}` : null;
   return {
     key: `wax:atomicassets:${id}`, assetId: id, network: 'wax-mainnet', networkLabel: 'WAX',
     collection: String(item.collection?.collection_name || '').slice(0, 100),
-    name: String(item.data?.name || `WAX asset #${id}`).slice(0, 160), imageUrl,
+    name: assetLabel(item.data?.name, `WAX asset #${id}`), imageUrl,
     marketplaceUrl: `https://wax.atomichub.io/explorer/asset/wax-mainnet/${id}`,
     marketplaceLabel: 'View on AtomicHub', onSiteTradable: false, verifiedWalletOwner: false,
     cosmetic: null

@@ -48,6 +48,9 @@ const {
 const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage } = require('./support/external-inventory');
 const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
+const { solanaAddress, loadSolanaInventory } = require('./support/solana-inventory');
+const { hiddenAssetKeys, withItemVisibility } = require('./support/asset-safety');
+const { DEFAULT_NETWORKS: NFT_NETWORKS, NETWORK_LABELS: NFT_NETWORK_LABELS } = require('./support/crypto-profile');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
@@ -6329,6 +6332,8 @@ function sanitizeUserSettings(value) {
       ? selected.toLowerCase()
       : '';
   }
+  if (Object.prototype.hasOwnProperty.call(raw, 'hiddenExternalItems')) settings.hiddenExternalItems = hiddenAssetKeys(raw.hiddenExternalItems);
+  if (settings.hiddenExternalItems?.includes(settings.cryptoAvatar)) settings.cryptoAvatar = '';
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
     settings.theme = raw.theme === 'light' ? 'light' : 'dark';
   }
@@ -18627,7 +18632,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       cryptoProfile = mergeCryptoProfiles(loads.filter(item => isSelfRequest || item.row.display_on_profile === true).map(item => item.profile));
     }
     let cryptoAvatar = null;
-    if (profileSettings.cryptoAvatar) {
+    const hiddenAssets = new Set(hiddenAssetKeys(profileSettings.hiddenExternalItems));
+    if (profileSettings.cryptoAvatar && !hiddenAssets.has(profileSettings.cryptoAvatar)) {
       for (const row of walletIdentityRows) {
         const key = `owned-nft:${row.provider_user_id}:${profileSettings.cryptoAvatar}`;
         let result = getCachedValue(key);
@@ -18800,7 +18806,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         provider: cryptoProfile.provider,
         partial: cryptoProfile.partial === true,
         balances: isSelfRequest || publicCryptoBalances ? cryptoProfile.tokens : [],
-        nfts: isSelfRequest || publicCryptoNfts ? cryptoProfile.nfts : [],
+        nfts: isSelfRequest || publicCryptoNfts ? cryptoProfile.nfts.filter(item => !hiddenAssets.has(item.key)) : [],
         tripCoin: isSelfRequest || publicCryptoBalances ? cryptoProfile.tripCoin : null,
         selectedAvatar: cryptoAvatar,
         publicBalances: publicCryptoBalances,
@@ -21259,21 +21265,25 @@ app.get('/api/me/backpack/nfts', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Account storage is unavailable.' });
   try {
+    const networks = NFT_NETWORKS.map(id => ({ id, name: NFT_NETWORK_LABELS[id] }));
+    const network = String(req.query.network || '');
+    if (network && !NFT_NETWORKS.includes(network)) return res.status(400).json({ error: 'Unsupported NFT network.' });
     const result = await pool.query("SELECT provider_user_id, metadata FROM auth_identities WHERE account_id = $1 AND provider = 'wallet' ORDER BY linked_at", [req.steamId]);
     const wallets = result.rows.filter(row => normalizeEvmAddress(row.provider_user_id)).map(row => ({ address: row.provider_user_id, app: walletApp(row.metadata?.walletApp), name: WALLET_APPS[walletApp(row.metadata?.walletApp)].name }));
     const address = req.query.address ? normalizeEvmAddress(req.query.address) : wallets[0]?.address;
-    if (!wallets.length) return res.json({ wallets, items: [], nextCursor: null, partial: false, configured: cryptoProfileClient.configured });
+    if (!wallets.length) return res.json({ wallets, networks, items: [], nextCursor: null, partial: false, configured: cryptoProfileClient.configured });
     if (!address || !wallets.some(wallet => wallet.address === address)) return res.status(403).json({ error: 'Link and verify this wallet first.' });
     const cursor = String(req.query.cursor || '');
     if (cursor.length > 8192) return res.status(400).json({ error: 'Invalid inventory cursor.' });
-    const key = `nft-page:${address}:${crypto.createHash('sha256').update(cursor).digest('hex')}`;
+    const key = `nft-page:${address}:${network}:${crypto.createHash('sha256').update(cursor).digest('hex')}`;
     let page = getCachedValue(key);
     if (!page) {
       if (!rateLimit(`nft-page:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait before loading more collections.' });
-      page = await cryptoProfileClient.loadNfts(address, cursor);
+      page = await cryptoProfileClient.loadNfts(address, cursor, network);
       if (!page.partial) setCachedValue(key, page, 60 * 1000);
     }
-    res.json({ ...page, address, wallets });
+    const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
+    res.json({ ...withItemVisibility(page, preferences.rows[0]?.settings), address, wallets, networks });
   } catch (error) {
     logEndpointError(req, error, 'NFT backpack failed');
     res.status(502).json({ error: 'NFT inventory is temporarily unavailable. Your assets have not changed.' });
@@ -21287,10 +21297,28 @@ app.get('/api/me/backpack/wax', requireUser, async (req, res) => {
   if (!account || !/^[1-9]\d{0,3}$/.test(cursor)) return res.status(400).json({ error: 'Enter a valid WAX account name.' });
   const key = `wax-backpack:${account}:${cursor}`;
   const cached = getCachedValue(key);
-  if (cached) return res.json(cached);
-  if (!rateLimit(`wax-backpack:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Please wait before loading more WAX items.' });
-  try { res.json(setCachedValue(key, await loadWaxInventory(account, cursor), 60 * 1000)); }
+  if (!cached && !rateLimit(`wax-backpack:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Please wait before loading more WAX items.' });
+  try {
+    const page = cached || setCachedValue(key, await loadWaxInventory(account, cursor), 60 * 1000);
+    const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
+    res.json(withItemVisibility(page, preferences.rows[0]?.settings));
+  }
   catch { res.status(502).json({ error: 'WAX inventory is temporarily unavailable.' }); }
+});
+
+app.get('/api/me/backpack/solana', requireUser, async (req, res) => {
+  setNoStore(res);
+  const account = solanaAddress(req.query.account);
+  const cursor = String(req.query.cursor || '1');
+  if (!account || !/^[1-9]\d{0,3}$/.test(cursor)) return res.status(400).json({ error: 'Enter a valid Solana address.' });
+  const key = `solana-backpack:${account}:${cursor}`;
+  const cached = getCachedValue(key);
+  if (!cached && !rateLimit(`solana-backpack:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Please wait before loading more NFTs.' });
+  try {
+    const page = cached || setCachedValue(key, await loadSolanaInventory(account, cursor, process.env.ALCHEMY_DATA_API_KEY), 60 * 1000);
+    const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
+    res.json(withItemVisibility(page, preferences.rows[0]?.settings));
+  } catch { res.status(502).json({ error: 'Solana NFTs are unavailable. Check that Solana DAS is enabled for the server key.' }); }
 });
 
 app.get('/api/me/backpack/steam', requireUser, async (req, res) => {
@@ -21311,7 +21339,8 @@ app.get('/api/me/backpack/steam', requireUser, async (req, res) => {
       page = steamInventoryPage(payload, { steamId, ...params });
       setCachedValue(key, page, 2 * 60 * 1000);
     }
-    res.json({ ...page, accounts, steamId, appId: params.appId, contextId: params.contextId, tradeOffersUrl: `https://steamcommunity.com/profiles/${steamId}/tradeoffers/` });
+    const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
+    res.json({ ...withItemVisibility(page, preferences.rows[0]?.settings), accounts, steamId, appId: params.appId, contextId: params.contextId, tradeOffersUrl: `https://steamcommunity.com/profiles/${steamId}/tradeoffers/` });
   } catch (error) {
     logEndpointError(req, error, 'Steam backpack failed');
     res.status(502).json({ error: 'Steam could not load this inventory. It may be private, unavailable, or rate-limited. Check the app and context IDs.' });

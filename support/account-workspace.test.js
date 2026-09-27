@@ -6,7 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { walletApp, steamInventoryParams, steamInventoryPage } = require('./external-inventory');
 const { compactHtml } = require('./build-frontend');
-const { createCryptoProfileClient, sanitizeNftRows, mergeCryptoProfiles, selectedNftAvatar, NEXUS_COMPANION_KEY } = require('./crypto-profile');
+const { createCryptoProfileClient, sanitizeNftRows, mergeCryptoProfiles, selectedNftAvatar, NEXUS_COMPANION_KEY, DEFAULT_NETWORKS, NETWORK_LABELS } = require('./crypto-profile');
+const { assetKey, hiddenAssetKeys, assetLabel, nftSpamReasons, withItemVisibility } = require('./asset-safety');
+const { solanaAddress, loadSolanaInventory } = require('./solana-inventory');
 const source = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const address = '0x1111111111111111111111111111111111111111';
@@ -25,10 +27,12 @@ test('backpack handlers use the real auth middleware identity and reject another
     app: { get: (route, ...handlers) => routes.set(route, handlers.at(-1)) }, requireUser() {},
     setNoStore() {}, dbConnected: true, crypto, WALLET_APPS, walletApp, normalizeEvmAddress,
     steamInventoryParams, steamInventoryPage, waxAccount, rateLimit: () => true, getCachedValue: () => null, setCachedValue: (key, value) => value,
+    NFT_NETWORKS: DEFAULT_NETWORKS, NFT_NETWORK_LABELS: NETWORK_LABELS, withItemVisibility, solanaAddress,
     logEndpointError: (req, error) => { throw error; }, isValidSteamId: value => /^\d{17}$/.test(value),
     cryptoProfileClient: { configured: true, loadNfts: async () => { nftRequests++; return { items: [], partial: false }; } },
     pool: { query: async (sql, params) => {
       assert.equal(params[0], accountId);
+      if (sql.includes('user_settings')) return { rows: [{ settings: { hiddenExternalItems: [] } }] };
       return { rows: [{ provider_user_id: sql.includes("'wallet'") ? address : '76561198000000000', metadata: {} }] };
     } },
     fetchUserInventory: async () => ({ assets: [], descriptions: [] })
@@ -127,8 +131,91 @@ test('NFT pages retain cursors, supported networks and HTTP-200 partial failure 
   assert.equal(sent.pageKey, 'previous');
   for (const network of ['shape-mainnet', 'apechain-mainnet', 'abstract-mainnet', 'base-mainnet']) assert.ok(sent.addresses[0].networks.includes(network));
   assert.equal(result.partial, true);
-  assert.equal(result.nextCursor, 'next');
+  assert.equal(result.nextCursor, 'batch:0:next');
   await assert.rejects(client.loadNfts('invalid'));
+});
+
+test('all 16 NFT networks paginate within provider limits and balance batches contain at most five', async () => {
+  const nftBatches = [];
+  const tokenBatches = [];
+  const client = createCryptoProfileClient({ alchemyApiKey: 'test', fetchImpl: async (url, options) => {
+    const body = JSON.parse(options.body);
+    const networks = body.addresses[0].networks;
+    if (url.includes('/nfts/')) {
+      assert.ok(networks.length <= 15);
+      nftBatches.push(networks);
+      return { ok: true, json: async () => ({ data: { ownedNfts: networks.map(network => ({ network, contractAddress: address, tokenId: '1' })) } }) };
+    }
+    assert.ok(networks.length <= 5);
+    tokenBatches.push(networks);
+    return { ok: true, json: async () => ({ data: { tokens: [] } }) };
+  } });
+  const first = await client.loadNfts(address);
+  assert.equal(first.nextCursor, 'batch:1:');
+  const last = await client.loadNfts(address, first.nextCursor);
+  assert.equal(last.nextCursor, null);
+  assert.equal(first.items.length + last.items.length, 16);
+  assert.equal((await client.loadNfts(address, '', 'linea-mainnet')).items[0].network, 'linea-mainnet');
+  await assert.rejects(client.loadNfts(address, 'batch:2:'));
+  await assert.rejects(client.loadNfts(address, 'batch:-1:'));
+  await assert.rejects(client.loadNfts(address, '', 'unregistered-mainnet'));
+  const profile = await client.load(address);
+  assert.equal(profile.nfts.length, 16);
+  assert.equal(profile.partial, false);
+  assert.deepEqual(tokenBatches.flat(), DEFAULT_NETWORKS);
+  assert.equal(new Set(nftBatches.flat()).size, 16);
+});
+
+test('item visibility is bounded, private to each account and cannot poison shared inventory caches', () => {
+  const key = `base-mainnet:${address}:1`;
+  const snapshot = Object.freeze({ items: [Object.freeze({ key, name: 'Art' })] });
+  assert.deepEqual(hiddenAssetKeys([key, key, '<script>', 'not-an-asset']), [key]);
+  assert.equal(hiddenAssetKeys(Array.from({ length: 600 }, (_, i) => `base-mainnet:${address}:${i}`)).length, 500);
+  assert.equal(assetKey('steam:76561198000000000:730:2:99'), 'steam:76561198000000000:730:2:99');
+  assert.equal(assetKey(`${'a'.repeat(200)}:${address}:1`), null);
+  assert.equal(withItemVisibility(snapshot, { hiddenExternalItems: [key] }).items[0].hidden, true);
+  assert.equal(withItemVisibility(snapshot, {}).items[0].hidden, false);
+  assert.equal(snapshot.items[0].hidden, undefined);
+  assert.match(source, /if \(profileSettings.cryptoAvatar && !hiddenAssets.has\(profileSettings.cryptoAvatar\)\)/);
+  assert.match(source, /filter\(item => !hiddenAssets.has\(item.key\)\)/);
+  const vm = require('node:vm');
+  const sanitize = vm.runInNewContext(source.slice(source.indexOf('function sanitizeUserSettings('), source.indexOf('async function resolveProfileAvatarFromSettings(')) + '\nsanitizeUserSettings', { hiddenAssetKeys });
+  const settings = sanitize({ hiddenExternalItems: [key, key, 'bad'], cryptoAvatar: key });
+  assert.equal(settings.cryptoAvatar, '');
+  assert.equal(JSON.stringify(settings.hiddenExternalItems), JSON.stringify([key]));
+});
+
+test('NFT spam screening rejects phishing metadata without rejecting normal artist credits', () => {
+  assert.deepEqual(nftSpamReasons({ name: 'Night Sky', description: 'Art by Jane. https://artist.example/gallery' }), []);
+  for (const row of [
+    { name: 'https://fake.example' },
+    { name: 'Airdrop', description: 'Cl\u200baim your reward at https://fake.example' },
+    { name: 'Token', raw: { metadata: { description: 'Provide your recovery phrase' } } },
+    { name: 'Token', description: '<img src=x onerror=alert(1)>' },
+    { name: 'Token', contract: { isSpam: true } }
+  ]) assert.ok(nftSpamReasons(row).length);
+  assert.equal(assetLabel('A\u202e<>\u0000rt'), 'Art');
+  assert.equal(sanitizeNftRows({ ownedNfts: [{ network: 'base-mainnet', contractAddress: address, tokenId: '1', description: 'Claim at https://fake.example' }] }).length, 0);
+});
+
+test('Solana public NFT viewer filters fungibles, foreign owners and spam without granting ownership', async () => {
+  const owner = '11111111111111111111111111111111';
+  const nft = { id: owner, interface: 'V1_NFT', ownership: { owner }, content: { metadata: { name: 'Example' }, links: { image: 'https://tracker.invalid/pixel' } } };
+  const result = await loadSolanaInventory(owner, '1', 'secret', async (url, options) => {
+    assert.equal(new URL(url).hostname, 'solana-mainnet.g.alchemy.com');
+    const request = JSON.parse(options.body);
+    assert.equal(request.method, 'getAssetsByOwner');
+    assert.equal(request.params.ownerAddress, owner);
+    return { ok: true, json: async () => ({ result: { items: [nft, { ...nft, interface: 'FungibleToken' }, { ...nft, ownership: { owner: 'other' } }, { ...nft, content: { metadata: { name: 'Claim at https://fake.example' } } }] } }) };
+  });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.watchOnly, true);
+  assert.equal(result.items[0].imageUrl, null);
+  assert.equal(result.items[0].verifiedWalletOwner, false);
+  assert.equal(result.items[0].onSiteTradable, false);
+  assert.equal(solanaAddress('../path'), null);
+  await assert.rejects(loadSolanaInventory(owner, '-1'));
+  assert.equal((await loadSolanaInventory(owner)).configured, false);
 });
 
 test('Nexus entitlement matches the supplied Ethereum asset, never its name or whole shared contract', () => {
