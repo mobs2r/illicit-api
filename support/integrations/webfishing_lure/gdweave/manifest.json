@@ -5,8 +5,8 @@
   "Metadata": {
     "Name": "ResupplyLocker WEBFISHING",
     "Author": "ResupplyLocker",
-    "Version": "1.0.0",
-    "Description": "Steam-authenticated ResupplyLocker profile, authoritative wallet and inventory events, and same-instance WEBFISHING lobbies. Native save slots remain untouched.",
+    "Version": "1.1.0",
+    "Description": "Steam-authenticated ResupplyLocker profile, authoritative wallet and inventory events, Chaster status, and same-instance WEBFISHING lobbies. Native save slots remain untouched.",
     "Homepage": "https://illicit.page"
   }
 }

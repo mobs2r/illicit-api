@@ -289,6 +289,8 @@ Linked Steam accounts also receive a cached Super Animal Royale level lookup. Th
 
 Public profiles and the leaderboard expose fresh music/game metadata only when Profile Activity is public. Steam game state is refreshed through `GetPlayerSummaries`; recent WEBFISHING activity and the active browser Arcade game provide fallbacks. Audio bytes are never stored in Postgres.
 
+Linked EVM wallets can optionally expose a read-only, multi-chain profile portfolio. Balance and NFT visibility are separate privacy controls, and a verified owned NFT may be selected as the profile picture without publishing the wallet address. The server uses Alchemy's Portfolio API when `ALCHEMY_DATA_API_KEY` is set, filters spam and untrusted NFT media, and never accepts private keys or signing authority. TripCoin appears in Stats only when its exact network and contract are configured; the server never infers an asset by ticker alone.
+
 Yandex ID is used only for account identity. Yandex Music playback uses the public album/track iframe format; the app does not claim an undocumented consumer playback API. YouTube uses the privacy-enhanced iframe player, while Apple Music, Deezer, and Mixcloud use their public web widgets. Provider iframe origins must remain synchronized in both the HTML meta CSP and the server CSP header.
 
 ---

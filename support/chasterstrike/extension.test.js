@@ -72,11 +72,23 @@ test('main page payload uses lockForUser and does not expose the complete lock',
       _id: 'lock-1', title: 'Ranked nights', status: 'locked', role: 'wearer', isFrozen: false,
       isAllowedToViewTime: false, endDate: '2099-01-01T00:00:00.000Z', user: { username: 'wearer' }
     }
-  }, [{ id: 'a', player_name: 'Player', stats: { kills: 10 }, analyzed_at: '2026-09-21T00:00:00Z' }]);
+  }, [{ id: 'a', player_name: 'Player', stats: { kills: 10 }, analyzed_at: '2026-09-21T00:00:00Z' }], {
+    readiness: {
+      steam: { linked: true, username: 'Player', idSuffix: '1234', secret: 'no' },
+      matchHistoryConnected: true,
+      resolverConfigured: true,
+      automationEnabled: true,
+      queuedMatches: 3,
+      pendingJudgements: 1
+    }
+  });
   assert.equal(payload.lock.endDate, null);
   assert.equal(payload.lock.title, 'Ranked nights');
   assert.equal(payload.session.config.preset, 'balanced');
+  assert.deepEqual(payload.readiness.steam, { linked: true, username: 'Player', idSuffix: '1234' });
+  assert.equal(payload.readiness.queuedMatches, 3);
   assert.equal(JSON.stringify(payload).includes('hidden-combination'), false);
+  assert.equal(JSON.stringify(payload).includes('secret'), false);
 });
 
 test('extension pages implement Chaster hash tokens and configuration save handshake', () => {

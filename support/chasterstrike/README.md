@@ -47,6 +47,7 @@ The authenticated API routes live in `server.js`:
 - `GET /api/chasterstrike/dashboard`
 - `PUT /api/chasterstrike/contract`
 - `POST /api/chasterstrike/steam-connection`
+- `POST /api/chasterstrike/share-code`
 - `POST /api/chasterstrike/sync`
 - `DELETE /api/chasterstrike/steam-connection`
 - `POST /api/chasterstrike/analyze`
@@ -59,7 +60,11 @@ Every consequence remains a separately claimed one-shot operation. Extension ses
 
 `STEAM_API_KEY` lets the server call Valve's `GetNextMatchSharingCode` endpoint with the linked Steam ID, the user-supplied Game Authentication Code, and the latest known match token. HTTP 403/412 responses put the connection into `needs_attention`; HTTP 429/503 responses set a retry time and stop the chain. A sync discovers at most 20 codes per request.
 
-Direct `.dem` upload needs no resolver. Valve's match-history endpoint returns sharing codes, not demo bytes, so a raw or queued sharing code still needs an external Steam Game Coordinator-aware resolver configured with `CS2_DEMO_RESOLVER_URL`; the resolver must return a public HTTPS URL to a decompressed `.dem` file.
+Users may also paste any completed CS2 match sharing code into the private queue. The browser receives only its masked hint after submission. The full code is encrypted server-side and is never returned by the dashboard.
+
+Direct `.dem` upload needs no resolver. Valve's match-history endpoint returns sharing codes, not demo bytes, so a raw or queued sharing code needs the isolated Steam Game Coordinator service in `services/cs2-demo-resolver`. Configure its `/resolve` URL and shared bearer token through `CS2_DEMO_RESOLVER_URL` and `CS2_DEMO_RESOLVER_TOKEN`.
+
+With resolver and Chaster extension credentials present, the background worker runs every 90 seconds by default. It serializes Steam history sync per account with a Postgres advisory lock, claims each queued code atomically, resolves and parses the demo for the wearer's exact linked SteamID64, and refuses automatic application if Valve's match timestamp predates the extension session. Demo hashes and player IDs make analysis idempotent; action rows still use the existing one-shot claim. Resolver outages are retried after a cooldown, while expired, malformed, wrong-player, and pre-session demos become terminal inbox entries instead of being applied.
 
 ## Round Tape and Contracts
 
@@ -69,6 +74,8 @@ Kills, fractional assists, and modest headshot credits offset deaths. Round line
 
 Unknown, casual, deathmatch, and unrecognized numeric modes are low-confidence. By default they cannot earn relief. Header mode labels are not proof of demo authenticity. Manual low-confidence Apply requires explicit acknowledgement; the extension's automatic policy supplies that acknowledgement but still honors the official-only relief restriction. Do not use uploaded demos as trusted competitive attestation.
 
-The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Sync only discovers tokens; Analyze remains explicit. A completed analysis auto-applies for an active extension session unless manual verification is enabled. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
+The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Manual uploads and non-extension share codes still require Analyze. For active extension sessions, Steam sync, resolver download, analysis, and application are automatic unless manual verification is enabled. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
+
+TF2 is intentionally separate. Valve has no CS2-style TF2 share-code replay endpoint. `support/tf2/demos-tf.js` provides safe public SourceTV discovery for community matches, while `support/tf2/illicit-auto-record.cfg` enables TF2's built-in demo recording for official matches. See `support/tf2/README.md` for the parser and paired local-companion boundary; TF2 is not advertised as fully automatic until that upload and parser path is complete.
 
 Saved JSON contracts default to balanced. Keyholder snapshots prevent loosening any reward/tax/limit; selecting a preset cannot bypass that check. A pending judgement that predates a tighter protected contract cannot apply. Daily relief is reserved atomically per account at Apply (midnight UTC reset), before contacting Chaster. Failed, partial, or uncertain attempts keep their reservation. Concurrent requests cannot spend the same daily allowance. Processing results are also non-retryable; remote calls never run inside a database transaction.

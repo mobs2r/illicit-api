@@ -109,10 +109,12 @@ function publicLock(lockValue) {
   };
 }
 
-function publicMainSession(value, analyses = []) {
+function publicMainSession(value, analyses = [], context = {}) {
   const source = plainObject(value);
   const session = plainObject(source.session);
   const lockForUser = publicLock(source.lockForUser);
+  const readiness = plainObject(context.readiness);
+  const steam = plainObject(readiness.steam);
   return {
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     session: {
@@ -122,6 +124,18 @@ function publicMainSession(value, analyses = []) {
       config: normalizeExtensionConfiguration(session.config)
     },
     lock: lockForUser,
+    readiness: {
+      steam: {
+        linked: steam.linked === true,
+        username: String(steam.username || '').slice(0, 80) || null,
+        idSuffix: /^\d{1,17}$/.test(String(steam.idSuffix || '')) ? String(steam.idSuffix).slice(-4) : null
+      },
+      matchHistoryConnected: readiness.matchHistoryConnected === true,
+      resolverConfigured: readiness.resolverConfigured === true,
+      automationEnabled: readiness.automationEnabled === true,
+      queuedMatches: Math.max(0, Math.min(999, Number.parseInt(readiness.queuedMatches, 10) || 0)),
+      pendingJudgements: Math.max(0, Math.min(999, Number.parseInt(readiness.pendingJudgements, 10) || 0))
+    },
     analyses: (Array.isArray(analyses) ? analyses : []).slice(0, 5).map(item => ({
       id: String(item.id || ''),
       playerName: String(item.player_name || item.playerName || '').slice(0, 120),

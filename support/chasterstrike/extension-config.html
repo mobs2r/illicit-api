@@ -10,15 +10,19 @@
 <body>
   <main class="shell">
     <header class="mast">
-      <span class="mark" aria-hidden="true">⌁</span>
-      <div><span class="kicker">Lock rules</span><h1>Configure Chaster-Strike</h1></div>
+      <span class="mark" aria-hidden="true"><span class="bolt">ϟ</span></span>
+      <div class="wordmark"><span class="kicker">Illicit API · Lock Rules</span><h1>Chaster-Strike</h1></div>
     </header>
     <section class="panel">
       <form class="form" id="configForm" hidden>
-        <label><small>Consequence preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select></label>
-        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Verified competitive matches only</strong><small>Casual or unknown modes cannot earn time relief.</small></span></label>
-        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze on a severe throw</strong><small>A decisive failed clutch or severe loss may freeze the lock.</small></span></label>
-        <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Require manual verification</strong><small>Pause each parsed result for review instead of applying it automatically.</small></span></label>
+        <div class="section-copy"><span class="eyebrow">01 · CONSEQUENCES</span><h2>Choose the match contract</h2><p>The preset changes how verified performance translates into lock time. It never changes the evidence used.</p></div>
+        <label class="field"><small>Consequence preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select><span class="field-help" id="presetHelp"></span></label>
+        <div class="divider"></div>
+        <div class="section-copy"><span class="eyebrow">02 · SAFETY</span><h2>Control what may apply</h2></div>
+        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Verified competitive matches only</strong><small>Unknown and casual modes can be reviewed, but cannot grant time relief.</small></span></label>
+        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze on a severe throw</strong><small>A high-confidence, decisive failure may freeze the lock under this contract.</small></span></label>
+        <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Require manual verification</strong><small>Keep every judgement pending until it is reviewed. Leave off for automatic application.</small></span></label>
+        <div class="notice"><span aria-hidden="true">✓</span><p>Match evidence is resolved server-side. Steam and Chaster credentials are never placed in this frame.</p></div>
         <p class="save-state" id="saveState" aria-live="polite"></p>
       </form>
       <div class="loading" id="loading"><p>Loading configuration…</p></div>

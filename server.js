@@ -40,6 +40,11 @@ const {
   formatCheckoutQuote
 } = require('./support/commerce');
 const { createCryptoTransferProvider } = require('./support/commerce/crypto-transfer-provider');
+const {
+  createCryptoProfileClient,
+  normalizeEvmAddress,
+  selectedNftAvatar
+} = require('./support/crypto-profile');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
@@ -68,6 +73,12 @@ const {
   parseRetryAfterMs,
   secretFingerprint
 } = require('./support/chasterstrike/share-codes');
+const {
+  environmentFlag,
+  matchBelongsToSession,
+  positiveInteger,
+  retryableAutomationError
+} = require('./support/chasterstrike/automation');
 const execFileAsync = promisify(execFile);
 let rateLimitMiddlewareFactory = null;
 let body = null;
@@ -215,6 +226,9 @@ const {
   CHASTER_STRIKE_WEBHOOK_PASSWORD,
   CS2_DEMO_RESOLVER_URL,
   CS2_DEMO_RESOLVER_TOKEN,
+  CHASTER_STRIKE_AUTOMATION_ENABLED,
+  CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS,
+  CHASTER_STRIKE_AUTOMATION_BATCH_SIZE,
   MAX_CS2_DEMO_BYTES,
   REDDIT_CLIENT_ID: REDDIT_CLIENT_ID_ENV,
   REDDIT_CLIENT_SECRET: REDDIT_CLIENT_SECRET_ENV,
@@ -426,6 +440,16 @@ const cryptoDonationVerifier = createCryptoDonationVerifier({
   priceApi: process.env.CRYPTO_PRICE_API_URL
 });
 const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES });
+const cryptoProfileClient = createCryptoProfileClient({
+  alchemyApiKey: process.env.ALCHEMY_DATA_API_KEY,
+  ethereumRpcUrl: process.env.CRYPTO_ETH_RPC_URL,
+  tripCoin: {
+    contractAddress: process.env.TRIPCOIN_CONTRACT_ADDRESS,
+    network: process.env.TRIPCOIN_NETWORK,
+    symbol: process.env.TRIPCOIN_SYMBOL || 'TRIP',
+    decimals: process.env.TRIPCOIN_DECIMALS
+  }
+});
 const RIOT_CLIENT_ID = String(process.env.RIOT_CLIENT_ID || process.env.RIOT_RSO_CLIENT_ID || '').trim();
 const RIOT_CLIENT_SECRET = String(process.env.RIOT_CLIENT_SECRET || process.env.RIOT_RSO_CLIENT_SECRET || '').trim();
 const GITLAB_CLIENT_ID = String(process.env.GITLAB_CLIENT_ID || '').trim();
@@ -545,6 +569,18 @@ const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   512 * 1024 * 1024,
   Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 160 * 1024 * 1024)
+);
+const CHASTER_STRIKE_AUTOMATION_INTERVAL_MS = positiveInteger(CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS, 90, 3600) * 1000;
+const CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE = positiveInteger(CHASTER_STRIKE_AUTOMATION_BATCH_SIZE, 4, 20);
+const CHASTER_STRIKE_AUTOMATION_CONFIGURED = Boolean(
+  String(CS2_DEMO_RESOLVER_URL || '').trim()
+  && String(CS2_DEMO_RESOLVER_TOKEN || '').trim()
+  && CHASTER_EXTENSION_CLIENT_ID_VALUE
+  && CHASTER_EXTENSION_API_TOKEN_VALUE
+);
+const CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE = environmentFlag(
+  CHASTER_STRIKE_AUTOMATION_ENABLED,
+  CHASTER_STRIKE_AUTOMATION_CONFIGURED
 );
 let activeCs2DemoParsers = 0;
 const REDDIT_CALLBACK_URL = resolveOAuthCallbackUrl('reddit', REDDIT_CALLBACK_URL_ENV, REDDIT_CALLBACK, REDDIT_REDIRECT_URI);
@@ -5402,7 +5438,8 @@ const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
   tf2: { id: 'tf2', name: 'Team Fortress 2', steamAppId: '440', source: 'peen_fortress', supportsHud: true },
-  cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true }
+  cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true },
+  webfishing_lure: { id: 'webfishing_lure', name: 'WEBFISHING', steamAppId: '3146520', source: 'resupplylocker_webfishing', usesAccountBridge: true }
 };
 const publicCache = new Map();
 const CHAT_MAX_BODY_LENGTH = 300;
@@ -6236,6 +6273,8 @@ function sanitizeUserSettings(value) {
     'showBets',
     'showTips',
     'showBackpack',
+    'publicCryptoBalances',
+    'publicCryptoNfts',
     'displayBirthday',
     'soundEnabled',
     'chasterMode'
@@ -6279,6 +6318,12 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'avatarShape')) {
     settings.avatarShape = raw.avatarShape === 'square' ? 'square' : 'circle';
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'cryptoAvatar')) {
+    const selected = String(raw.cryptoAvatar || '').trim();
+    settings.cryptoAvatar = /^[a-z0-9-]+:0x[0-9a-f]{40}:[A-Za-z0-9._-]{1,160}$/i.test(selected)
+      ? selected.toLowerCase()
+      : '';
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
     settings.theme = raw.theme === 'light' ? 'light' : 'dark';
@@ -6768,6 +6813,16 @@ function getCachedValue(key) {
 function setCachedValue(key, value, ttlMs) {
   publicCache.set(key, { value, expiresAt: Date.now() + ttlMs });
   return value;
+}
+
+async function loadCachedCryptoProfile(address) {
+  const normalized = normalizeEvmAddress(address);
+  if (!normalized || !cryptoProfileClient.configured) return null;
+  const cacheKey = `crypto-profile:${normalized}`;
+  const cached = getCachedValue(cacheKey);
+  if (cached) return cached;
+  const profile = await cryptoProfileClient.load(normalized);
+  return setCachedValue(cacheKey, profile, 2 * 60 * 1000);
 }
 
 function invalidatePublicEconomyCache() {
@@ -11032,7 +11087,7 @@ async function saveChasterExtensionSession(client, source, event = 'extension_se
   const sessionId = String(session.sessionId || session._id || '').trim();
   const lockId = String(lock._id || '').trim() || null;
   const chasterUserId = String(lock.user?._id || source?.userId || '').trim() || null;
-  if (!sessionId) return;
+  if (!sessionId) return null;
   const accountId = await chasterAccountIdForUser(client, chasterUserId);
   await client.query(
     `INSERT INTO chasterstrike_extension_sessions (
@@ -11057,6 +11112,7 @@ async function saveChasterExtensionSession(client, source, event = 'extension_se
       event
     ]
   );
+  return accountId;
 }
 
 async function findActiveChasterStrikeExtensionSession(accountId, lockId, client = pool) {
@@ -11422,10 +11478,10 @@ async function fetchNextSteamMatchSharingCode(steamId, gameAuthCode, knownCode) 
   return { nextCode, caughtUp: false };
 }
 
-async function updateChasterStrikeConnectionFailure(accountId, error) {
+async function updateChasterStrikeConnectionFailure(accountId, error, db = pool) {
   const status = error.connectionStatus || 'needs_attention';
   const retryAt = error.retryAfterMs ? new Date(Date.now() + error.retryAfterMs) : null;
-  await pool.query(
+  await db.query(
     `UPDATE chasterstrike_steam_connections
      SET connection_status = $1, next_sync_at = $2, last_error = $3, updated_at = NOW()
      WHERE account_id = $4`,
@@ -11434,27 +11490,35 @@ async function updateChasterStrikeConnectionFailure(accountId, error) {
 }
 
 async function syncChasterStrikeSteamHistory(accountId, options = {}) {
-  const loaded = await pool.query(
-    `SELECT * FROM chasterstrike_steam_connections
-     WHERE account_id = $1
-     LIMIT 1`,
-    [accountId]
-  );
-  const connection = loaded.rows[0];
-  if (!connection) throw chasterStrikeHttpError(404, 'Connect Steam match history before syncing.');
-  if (!options.ignoreCooldown && connection.next_sync_at && new Date(connection.next_sync_at).getTime() > Date.now()) {
-    const error = chasterStrikeHttpError(429, 'Steam match-history sync is cooling down. Try again shortly.');
-    error.connectionStatus = connection.connection_status;
-    error.retryAfterMs = Math.max(1000, new Date(connection.next_sync_at).getTime() - Date.now());
-    throw error;
-  }
-
-  const gameAuthCode = decryptOAuthToken(connection.game_auth_code_cipher);
-  let knownCode = normalizeCs2ShareCode(decryptOAuthToken(connection.current_share_code_cipher));
-  const limit = Math.max(1, Math.min(20, Number(options.limit) || 20));
-  const discovered = [];
+  const client = await pool.connect();
+  let advisoryLockHeld = false;
   try {
-    await upsertChasterStrikeShareCode(accountId, connection.steam_id, knownCode, 'manual');
+    const claimed = await client.query(
+      'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS claimed',
+      [`chasterstrike-sync:${accountId}`]
+    );
+    advisoryLockHeld = claimed.rows[0]?.claimed === true;
+    if (!advisoryLockHeld) throw chasterStrikeHttpError(409, 'A Steam match-history sync is already running for this account.');
+    const loaded = await client.query(
+      `SELECT * FROM chasterstrike_steam_connections
+       WHERE account_id = $1
+       LIMIT 1`,
+      [accountId]
+    );
+    const connection = loaded.rows[0];
+    if (!connection) throw chasterStrikeHttpError(404, 'Connect Steam match history before syncing.');
+    if (!options.ignoreCooldown && connection.next_sync_at && new Date(connection.next_sync_at).getTime() > Date.now()) {
+      const error = chasterStrikeHttpError(429, 'Steam match-history sync is cooling down. Try again shortly.');
+      error.connectionStatus = connection.connection_status;
+      error.retryAfterMs = Math.max(1000, new Date(connection.next_sync_at).getTime() - Date.now());
+      throw error;
+    }
+
+    const gameAuthCode = decryptOAuthToken(connection.game_auth_code_cipher);
+    let knownCode = normalizeCs2ShareCode(decryptOAuthToken(connection.current_share_code_cipher));
+    const limit = Math.max(1, Math.min(20, Number(options.limit) || 20));
+    const discovered = [];
+    await upsertChasterStrikeShareCode(accountId, connection.steam_id, knownCode, 'manual', client);
     for (let index = 0; index < limit; index += 1) {
       const next = await fetchNextSteamMatchSharingCode(connection.steam_id, gameAuthCode, knownCode);
       if (!next.nextCode) break;
@@ -11462,11 +11526,11 @@ async function syncChasterStrikeSteamHistory(accountId, options = {}) {
         throw chasterStrikeHttpError(502, 'Steam returned the same match token twice; sync stopped without looping.');
       }
       knownCode = next.nextCode;
-      const stored = await upsertChasterStrikeShareCode(accountId, connection.steam_id, knownCode, 'steam_history');
+      const stored = await upsertChasterStrikeShareCode(accountId, connection.steam_id, knownCode, 'steam_history', client);
       discovered.push(normalizeChasterStrikeShareCodeRow(stored));
       if (index + 1 < limit) await new Promise(resolve => setTimeout(resolve, 250));
     }
-    await pool.query(
+    await client.query(
       `UPDATE chasterstrike_steam_connections
        SET current_share_code_cipher = $1,
            current_share_code_hash = $2,
@@ -11486,8 +11550,16 @@ async function syncChasterStrikeSteamHistory(accountId, options = {}) {
     );
     return { discovered, hasMore: discovered.length === limit };
   } catch (error) {
-    await updateChasterStrikeConnectionFailure(accountId, error).catch(() => {});
+    const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message);
+    if (![404, 409].includes(Number(error.statusCode)) && !localCooldown) {
+      await updateChasterStrikeConnectionFailure(accountId, error, client).catch(() => {});
+    }
     throw error;
+  } finally {
+    if (advisoryLockHeld) {
+      await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`chasterstrike-sync:${accountId}`]).catch(() => {});
+    }
+    client.release();
   }
 }
 
@@ -11692,7 +11764,7 @@ async function downloadCs2DemoForShareCode(shareCode, demoPath) {
       ...(CS2_DEMO_RESOLVER_TOKEN ? { Authorization: `Bearer ${CS2_DEMO_RESOLVER_TOKEN}` } : {})
     },
     body: JSON.stringify({ shareCode: normalizedCode }),
-    signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
+    signal: AbortSignal.timeout ? AbortSignal.timeout(150000) : undefined
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.demoUrl) {
@@ -11704,7 +11776,11 @@ async function downloadCs2DemoForShareCode(shareCode, demoPath) {
   }
   const demoResponse = await fetchPublicCs2Demo(demoUrl);
   await streamResponseToCs2Demo(demoResponse, demoPath);
-  return normalizedCode;
+  return {
+    shareCode: normalizedCode,
+    matchId: payload.matchId ? String(payload.matchId) : null,
+    matchTime: Number(payload.matchTime) > 0 ? Number(payload.matchTime) : null
+  };
 }
 
 async function validateCs2DemoFile(demoPath) {
@@ -15316,7 +15392,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
   }
   try {
     await ensureAuthSchemaReady();
-    await saveChasterExtensionSession(pool, source);
+    const accountId = await saveChasterExtensionSession(pool, source);
     const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
     const recent = lockId
       ? await pool.query(
@@ -15327,7 +15403,24 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
         [lockId]
       )
       : { rows: [] };
-    return res.json(publicMainSession(source, recent.rows));
+    let readiness = {};
+    if (accountId) {
+      const dashboard = await chasterStrikeDashboardPayload(accountId);
+      const steamId = String(dashboard.steam?.identity?.providerUserId || '');
+      readiness = {
+        steam: {
+          linked: Boolean(dashboard.steam?.identity),
+          username: dashboard.steam?.identity?.username || null,
+          idSuffix: steamId.slice(-4)
+        },
+        matchHistoryConnected: Boolean(dashboard.steam?.connection),
+        resolverConfigured: dashboard.resolverConfigured === true,
+        automationEnabled: dashboard.automationEnabled === true,
+        queuedMatches: dashboard.shareCodes?.filter(item => ['queued', 'failed'].includes(item.status)).length || 0,
+        pendingJudgements: dashboard.pendingPlans?.length || 0
+      };
+    }
+    return res.json(publicMainSession(source, recent.rows, { readiness }));
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension main page failed');
     return res.status(500).json({ error: 'Could not load the Chaster-Strike extension.' });
@@ -15539,6 +15632,7 @@ async function chasterStrikeDashboardPayload(accountId) {
         : []
     },
     resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim()),
+    automationEnabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
     shareCodes: codeResult.rows.map(normalizeChasterStrikeShareCodeRow),
     lockProfiles: profileResult.rows.map(normalizeChasterStrikeLockProfile)
   };
@@ -15551,6 +15645,36 @@ app.get('/api/chasterstrike/dashboard', requireUser, requireAdultAccess, async (
   } catch (error) {
     console.error('Chaster-Strike dashboard failed:', error.message);
     res.status(500).json({ error: 'Could not load the Chaster-Strike dashboard.' });
+  }
+});
+
+app.post('/api/chasterstrike/share-code', requireUser, requireAdultAccess, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`chasterstrike-share-code:${req.steamId}`, 10 * 60 * 1000, 20)) {
+    return res.status(429).json({ error: 'Demo share-key submissions are cooling down.' });
+  }
+  try {
+    const steamId = await getLinkedSteamId(req.steamId);
+    if (!isValidSteamId(steamId)) {
+      throw chasterStrikeHttpError(400, 'Link or sign in with Steam before adding a CS2 demo share key.');
+    }
+    const stored = await upsertChasterStrikeShareCode(
+      req.steamId,
+      steamId,
+      req.body?.shareCode,
+      'manual'
+    );
+    return res.json({
+      success: true,
+      shareCode: normalizeChasterStrikeShareCodeRow(stored),
+      dashboard: await chasterStrikeDashboardPayload(req.steamId)
+    });
+  } catch (error) {
+    const status = Number(error.statusCode) || (/share code/i.test(error.message) ? 400 : 500);
+    if (status >= 500) console.error('Chaster-Strike share-key queue failed:', error.message);
+    return res.status(status).json({
+      error: status >= 500 ? 'Could not queue the CS2 demo share key.' : error.message
+    });
   }
 });
 
@@ -15965,6 +16089,178 @@ async function maybeAutoApplyChasterStrikeAnalysis(accountId, analysis, plan, ex
       analysis,
       error: error.message || 'Automatic application could not be completed.'
     };
+  }
+}
+
+const chasterStrikeAutomationStatus = {
+  running: false,
+  lastRunAt: null,
+  lastSuccessAt: null,
+  lastError: null,
+  processed: 0
+};
+
+async function claimQueuedChasterStrikeShareCode(accountId, sessionCreatedAt) {
+  const result = await pool.query(
+    `WITH candidate AS (
+       SELECT id
+       FROM chasterstrike_share_codes
+       WHERE account_id = $1
+         AND status = 'queued'
+         AND discovered_at >= $2
+         AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '5 minutes')
+       ORDER BY discovered_at ASC
+       FOR UPDATE SKIP LOCKED
+       LIMIT 1
+     )
+     UPDATE chasterstrike_share_codes code
+     SET status = 'analyzing', last_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+     FROM candidate
+     WHERE code.id = candidate.id
+     RETURNING code.*`,
+    [accountId, sessionCreatedAt]
+  );
+  return result.rows[0] || null;
+}
+
+async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
+  const temporaryDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'chaster-strike-auto-'));
+  const demoPath = path.join(temporaryDirectory, 'match.dem');
+  try {
+    const shareCode = decryptOAuthToken(code.share_code_cipher);
+    const resolver = await downloadCs2DemoForShareCode(shareCode, demoPath);
+    if (!resolver.matchTime) {
+      throw chasterStrikeHttpError(422, 'The resolver omitted the Valve match timestamp, so automatic lock application was refused.');
+    }
+    if (!matchBelongsToSession(resolver.matchTime, session.created_at)) {
+      throw chasterStrikeHttpError(409, 'This match began before the active Chaster-Strike extension session and was not applied.');
+    }
+    const stats = await analyzeCs2DemoFile(demoPath, code.steam_id);
+    if (String(stats.playerSteamId) !== String(code.steam_id)) {
+      throw chasterStrikeHttpError(422, 'The linked Steam account was not found in the resolved demo.');
+    }
+    stats.matchId = resolver.matchId;
+    stats.matchTime = resolver.matchTime;
+    stats.automation = { provider: 'valve_gc', extensionSessionId: session.session_id };
+    const demoSha256 = await sha256File(demoPath);
+    const existing = await pool.query(
+      `SELECT * FROM chasterstrike_demo_logs
+       WHERE account_id = $1 AND demo_sha256 = $2 AND player_steam_id = $3
+       LIMIT 1`,
+      [accountId, demoSha256, stats.playerSteamId]
+    );
+    let analysis;
+    let plan;
+    if (existing.rows[0]) {
+      analysis = normalizeChasterStrikeLog(existing.rows[0]);
+      plan = savedChasterStrikePlan(analysis);
+    } else {
+      const contract = normalizeContract(session.config || {});
+      const preset = contract.preset;
+      plan = buildPunishmentPlan(stats, preset, contract);
+      stats.judgement = plan;
+      const inserted = await pool.query(
+        `INSERT INTO chasterstrike_demo_logs (
+           id, account_id, source_type, file_name, demo_sha256, player_query,
+           player_steam_id, player_name, map_name, preset, stats, planned_actions,
+           chaster_lock_id, action_status
+         ) VALUES ($1, $2, 'share_code', NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (account_id, demo_sha256, player_steam_id) DO NOTHING
+         RETURNING *`,
+        [
+          crypto.randomUUID(), accountId, demoSha256, code.steam_id, stats.playerSteamId,
+          stats.playerName, stats.mapName, preset, JSON.stringify(stats), JSON.stringify(plan.actions),
+          session.lock_id, plan.actions.length ? 'pending' : 'skipped'
+        ]
+      );
+      if (inserted.rows[0]) analysis = normalizeChasterStrikeLog(inserted.rows[0]);
+      else {
+        const raced = await pool.query(
+          `SELECT * FROM chasterstrike_demo_logs
+           WHERE account_id = $1 AND demo_sha256 = $2 AND player_steam_id = $3 LIMIT 1`,
+          [accountId, demoSha256, stats.playerSteamId]
+        );
+        analysis = normalizeChasterStrikeLog(raced.rows[0]);
+        plan = savedChasterStrikePlan(analysis);
+      }
+    }
+    await markChasterStrikeShareCodeAttempt(accountId, code.id, 'analyzed', analysis.id);
+    const automaticApplication = await maybeAutoApplyChasterStrikeAnalysis(accountId, analysis, plan, session);
+    return { analysis: automaticApplication?.analysis || analysis, plan, automaticApplication };
+  } finally {
+    await fs.promises.rm(temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function activeAutomatedChasterStrikeSessions() {
+  const result = await pool.query(
+    `SELECT DISTINCT ON (COALESCE(session.account_id, identity.account_id))
+            session.*, COALESCE(session.account_id, identity.account_id) AS resolved_account_id
+     FROM chasterstrike_extension_sessions session
+     LEFT JOIN auth_identities identity
+       ON identity.provider = 'chaster' AND identity.provider_user_id = session.chaster_user_id
+     JOIN chasterstrike_steam_connections connection
+       ON connection.account_id = COALESCE(session.account_id, identity.account_id)
+     WHERE session.status = 'active'
+       AND session.deleted_at IS NULL
+       AND session.lock_id IS NOT NULL
+       AND COALESCE(session.account_id, identity.account_id) IS NOT NULL
+       AND connection.connection_status <> 'needs_attention'
+     ORDER BY COALESCE(session.account_id, identity.account_id), session.updated_at DESC
+     LIMIT 50`
+  );
+  return result.rows;
+}
+
+async function runChasterStrikeAutomation() {
+  if (!CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE || !CHASTER_STRIKE_AUTOMATION_CONFIGURED || !dbConnected || chasterStrikeAutomationStatus.running) return;
+  chasterStrikeAutomationStatus.running = true;
+  chasterStrikeAutomationStatus.lastRunAt = new Date().toISOString();
+  let processed = 0;
+  try {
+    await pool.query(
+      `UPDATE chasterstrike_share_codes
+       SET status = 'queued', last_error = 'Recovered an interrupted analysis.', updated_at = NOW()
+       WHERE status = 'analyzing' AND last_attempt_at < NOW() - INTERVAL '20 minutes'`
+    );
+    const sessions = await activeAutomatedChasterStrikeSessions();
+    for (const session of sessions) {
+      const accountId = session.resolved_account_id;
+      try {
+        await syncChasterStrikeSteamHistory(accountId, { limit: CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE });
+      } catch (error) {
+        if (![429, 503].includes(Number(error.statusCode))) console.warn(`Chaster-Strike automatic Steam sync failed for ${accountId}:`, error.message);
+      }
+      while (processed < CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE) {
+        const code = await claimQueuedChasterStrikeShareCode(accountId, session.created_at);
+        if (!code) break;
+        try {
+          await persistAutomatedChasterStrikeAnalysis(accountId, code, session);
+          processed += 1;
+        } catch (error) {
+          const retry = retryableAutomationError(error);
+          const expired = /expired|did not return a replay|began before/i.test(error.message);
+          await markChasterStrikeShareCodeAttempt(
+            accountId,
+            code.id,
+            retry ? 'queued' : expired ? 'expired' : 'failed',
+            null,
+            error.message
+          ).catch(() => {});
+          console.warn(`Chaster-Strike automatic analysis failed for ${code.share_code_hint}:`, error.message);
+          processed += 1;
+        }
+      }
+      if (processed >= CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE) break;
+    }
+    chasterStrikeAutomationStatus.processed += processed;
+    chasterStrikeAutomationStatus.lastSuccessAt = new Date().toISOString();
+    chasterStrikeAutomationStatus.lastError = null;
+  } catch (error) {
+    chasterStrikeAutomationStatus.lastError = String(error.message || error).slice(0, 240);
+    console.warn('Chaster-Strike automation pass failed:', error.message);
+  } finally {
+    chasterStrikeAutomationStatus.running = false;
   }
 }
 
@@ -16604,6 +16900,27 @@ async function loadLockedLaunchSession(sessionId, accountId = null) {
   return result.rows[0] || null;
 }
 
+async function loadActiveLockedLaunchForGame(accountId, gameId) {
+  const result = await pool.query(
+    `SELECT * FROM locked_launch_sessions
+     WHERE account_id = $1 AND game_id = $2 AND status IN ('created', 'active')
+     ORDER BY started_at DESC LIMIT 1`,
+    [accountId, gameId]
+  );
+  if (!result.rows[0]) return null;
+  const refreshed = await refreshLockedLaunchSession(result.rows[0]);
+  const state = lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock);
+  return state.active ? state : null;
+}
+
+async function webfishingLockedLaunchState(accountId, eventType = '', payload = null) {
+  const state = await loadActiveLockedLaunchForGame(accountId, 'webfishing_lure');
+  if (state && eventType) {
+    await recordLockedLaunchEvent(pool, state.id, `webfishing.${eventType}`, payload || {});
+  }
+  return state;
+}
+
 async function refreshLockedLaunchSession(row) {
   if (!row) return { row: null, chasterLock: null };
   let chasterLock = null;
@@ -16723,12 +17040,12 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);
-    if (!row) return res.status(401).json({ error: 'Invalid Garry\'s Lock bridge token' });
+    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     const refreshed = await refreshLockedLaunchSession(row);
     res.json({ session: lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock), serverTime: new Date().toISOString() });
   } catch (err) {
-    logEndpointError(req, err, 'Garrys Lock bridge refresh failed');
-    res.status(500).json({ error: 'Garry\'s Lock bridge unavailable' });
+    logEndpointError(req, err, 'Locked Launch bridge refresh failed');
+    res.status(500).json({ error: 'Locked Launch bridge unavailable' });
   }
 });
 
@@ -16736,8 +17053,8 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);
-    if (!row) return res.status(401).json({ error: 'Invalid Garry\'s Lock bridge token' });
-    if (!rateLimit(`garrys-lock:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
+    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
+    if (!rateLimit(`locked-launch:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
     const refreshed = await refreshLockedLaunchSession(row);
     if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
       return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
@@ -16747,8 +17064,8 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
     await recordLockedLaunchEvent(pool, row.id, eventType, payload);
     res.json({ success: true });
   } catch (err) {
-    logEndpointError(req, err, 'Garrys Lock bridge event failed');
-    res.status(500).json({ error: 'Could not record Garry\'s Lock event' });
+    logEndpointError(req, err, 'Locked Launch bridge event failed');
+    res.status(500).json({ error: 'Could not record Locked Launch event' });
   }
 });
 
@@ -18260,6 +18577,32 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     if (!privacy.publicProfile && !isSelfRequest) {
       return res.status(403).json({ error: 'This profile is private' });
     }
+    const walletIdentityRows = await optionalRows('wallet identity', `
+      SELECT provider_user_id, display_on_profile
+      FROM auth_identities
+      WHERE account_id = $1 AND provider = 'wallet'
+      ORDER BY last_login_at DESC
+      LIMIT 1
+    `, [steamId]);
+    const walletIdentity = walletIdentityRows[0] || null;
+    const walletAddress = normalizeEvmAddress(walletIdentity?.provider_user_id);
+    const walletIsPublic = walletIdentity?.display_on_profile === true;
+    const publicCryptoBalances = profileSettings.publicCryptoBalances === true && walletIsPublic;
+    const publicCryptoNfts = profileSettings.publicCryptoNfts === true && walletIsPublic;
+    const needsCryptoProfile = Boolean(walletAddress && (
+      isSelfRequest
+      || publicCryptoBalances
+      || publicCryptoNfts
+      || profileSettings.cryptoAvatar
+    ));
+    let cryptoProfile = null;
+    if (needsCryptoProfile) {
+      cryptoProfile = await loadCachedCryptoProfile(walletAddress).catch(error => {
+        console.warn(`Crypto profile skipped for ${steamId}: ${error.message}`);
+        return null;
+      });
+    }
+    const cryptoAvatar = selectedNftAvatar(cryptoProfile?.nfts, profileSettings.cryptoAvatar);
     if (!privacy.publicInventory && !isSelfRequest) {
       inventoryRows = [];
       loadoutRows = [];
@@ -18279,6 +18622,9 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
     }
 
     const statsPayload = { ...(statsRows[0] || {}), ...(typingRows[0] || {}) };
+    statsPayload.tripcoin_balance = (isSelfRequest || publicCryptoBalances)
+      ? (cryptoProfile?.tripCoin?.balance || null)
+      : null;
     if (privacy.publicActivity || isSelfRequest) {
       const records = await optionalRows('community game records', `SELECT
         (SELECT count(*) FROM chess_rooms WHERE status = 'finished' AND (white_id = $1 OR black_id = $1)) AS chess_games,
@@ -18375,7 +18721,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_username: player.vanity_slug || player.login_username || player.username || 'Anonymous',
         vanity_url: player.vanity_slug || '',
         balance: parseFloat(player.balance) || 0,
-        avatar: player.banned_at ? null : (player.avatar || null),
+        avatar: player.banned_at ? null : (cryptoAvatar?.imageUrl || player.avatar || null),
         account_banned: !!player.banned_at,
         ban_reason: player.ban_reason || null,
         banned_at: player.banned_at || null,
@@ -18399,7 +18745,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         profile_cover: ['aurora', 'grid', 'dusk', 'plain'].includes(profileSettings.profileCover) ? profileSettings.profileCover : 'aurora',
         profile_layout: ['balanced', 'showcase', 'stats'].includes(profileSettings.profileLayout) ? profileSettings.profileLayout : 'balanced',
         profile_tagline: String(profileSettings.profileTagline || '').slice(0, 100),
-        avatar_shape: profileSettings.avatarShape === 'square' ? 'square' : 'circle'
+        avatar_shape: profileSettings.avatarShape === 'square' ? 'square' : 'circle',
+        crypto_avatar_key: cryptoAvatar?.key || ''
       },
       identities: identityPayloads,
       inventory: inventoryRows,
@@ -18411,6 +18758,28 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         felt_item_id: 'greenFelt'
       },
       stats: statsPayload,
+      crypto: cryptoProfile ? {
+        configured: true,
+        address: isSelfRequest || walletIsPublic ? cryptoProfile.address : null,
+        provider: cryptoProfile.provider,
+        partial: cryptoProfile.partial === true,
+        balances: isSelfRequest || publicCryptoBalances ? cryptoProfile.tokens : [],
+        nfts: isSelfRequest || publicCryptoNfts ? cryptoProfile.nfts : [],
+        tripCoin: isSelfRequest || publicCryptoBalances ? cryptoProfile.tripCoin : null,
+        selectedAvatar: cryptoAvatar,
+        publicBalances: publicCryptoBalances,
+        publicNfts: publicCryptoNfts,
+        updatedAt: cryptoProfile.updatedAt
+      } : {
+        configured: cryptoProfileClient.configured,
+        address: isSelfRequest && walletAddress ? walletAddress : null,
+        balances: [],
+        nfts: [],
+        tripCoin: null,
+        selectedAvatar: null,
+        publicBalances: publicCryptoBalances,
+        publicNfts: publicCryptoNfts
+      },
       presence: presencePayload,
       chaoticIntegrations: (privacy.publicActivity || isSelfRequest)
         ? sanitizeChaoticIntegrations(player.chaotic_integrations)
@@ -26002,6 +26371,16 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
       lobby_open: false
     });
     await client.query('COMMIT');
+    const lockedLaunch = supported
+      ? await webfishingLockedLaunchState(req.integration.accountId, 'session_started', {
+          webfishingSessionId: inserted.rows[0].id,
+          modVersion,
+          gameBuild
+        }).catch(error => {
+          console.warn('WEBFISHING Locked Launch start sync failed:', error.message);
+          return null;
+        })
+      : null;
     clearPublicProfileCache(req.integration.accountId);
     res.status(supported ? 200 : 409).json({
       success: supported,
@@ -26014,6 +26393,7 @@ app.post('/api/integrations/webfishing/session/start', requireWebfishingToken, a
       profile_mode: 'cloud',
       native_save_slot: null,
       native_save_slots_preserved: [0, 1, 2, 3],
+      locked_launch: lockedLaunch,
       balance,
       inventory: inventory.inventory,
       error: supported ? undefined : 'This WEBFISHING build is not approved for economy mutations yet.'
@@ -26062,8 +26442,16 @@ app.post('/api/integrations/webfishing/session/heartbeat', requireWebfishingToke
       lobby_id: lobbyId,
       lobby_open: Boolean(lobbyOpen && lobbyId && lobbyOwner)
     });
+    const lockedLaunch = await webfishingLockedLaunchState(req.integration.accountId, 'heartbeat', {
+      webfishingSessionId: sessionId,
+      scene: String(req.body?.scene || '').slice(0, 80) || null,
+      lobbyOpen: Boolean(lobbyOpen && lobbyId && lobbyOwner)
+    }).catch(error => {
+      console.warn('WEBFISHING Locked Launch heartbeat sync failed:', error.message);
+      return null;
+    });
     clearPublicProfileCache(req.integration.accountId);
-    res.json({ success: true, session: webfishingSessionPayload(updated.rows[0]) });
+    res.json({ success: true, session: webfishingSessionPayload(updated.rows[0]), locked_launch: lockedLaunch });
   } catch (err) {
     logEndpointError(req, err, 'WEBFISHING heartbeat failed');
     res.status(500).json({ error: 'Could not update WEBFISHING session' });
@@ -26083,6 +26471,9 @@ app.post('/api/integrations/webfishing/session/end', requireWebfishingToken, asy
       [sessionId, req.integration.accountId, req.integration.tokenId]
     );
     await touchWebfishingPresence(pool, req.integration.accountId, { in_game: false, session_id: sessionId });
+    await webfishingLockedLaunchState(req.integration.accountId, 'session_ended', {
+      webfishingSessionId: sessionId
+    }).catch(error => console.warn('WEBFISHING Locked Launch end sync failed:', error.message));
     clearPublicProfileCache(req.integration.accountId);
     res.json({ success: true, session: webfishingSessionPayload(ended.rows[0] || {}) });
   } catch (err) {
@@ -26114,7 +26505,8 @@ app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, a
     if (duplicate.rows.length) {
       const balance = await webfishingBalancePayload(req.integration.accountId, client);
       await client.query('COMMIT');
-      return res.json({ success: duplicate.rows[0].status === 'approved', duplicate: true, event: duplicate.rows[0], balance });
+      const lockedLaunch = await webfishingLockedLaunchState(req.integration.accountId).catch(() => null);
+      return res.json({ success: duplicate.rows[0].status === 'approved', duplicate: true, event: duplicate.rows[0], balance, locked_launch: lockedLaunch });
     }
     const sessionResult = await client.query(
       `SELECT *, EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS idle_seconds
@@ -26334,6 +26726,18 @@ app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, a
     );
     const balance = await webfishingBalancePayload(req.integration.accountId, client);
     await client.query('COMMIT');
+    const lockedLaunch = await webfishingLockedLaunchState(req.integration.accountId, 'economy_event', {
+      webfishingSessionId: sessionId,
+      clientEventId,
+      sequence,
+      eventType,
+      status,
+      reason,
+      approvedAmount
+    }).catch(error => {
+      console.warn('WEBFISHING Locked Launch event sync failed:', error.message);
+      return null;
+    });
     clearPublicProfileCache(req.integration.accountId);
     invalidatePublicEconomyCache();
     res.status(status === 'approved' ? 200 : 422).json({
@@ -26342,6 +26746,7 @@ app.post('/api/integrations/webfishing/events/commit', requireWebfishingToken, a
       session: webfishingSessionPayload(updatedSession.rows[0]),
       event_nonce: nextStatus === 'active' ? nextNonce : null,
       next_sequence: nextStatus === 'active' ? sequence + 1 : null,
+      locked_launch: lockedLaunch,
       balance
     });
   } catch (err) {
@@ -27141,7 +27546,12 @@ function applicationHealthSnapshot() {
         chaster_offline_access_requested: CHASTER_EFFECTIVE_SCOPE.split(/\s+/).includes('offline_access'),
         chaster_extension_configured: Boolean(CHASTER_EXTENSION_CLIENT_ID_VALUE && CHASTER_EXTENSION_API_TOKEN_VALUE),
         chaster_extension_webhook_configured: Boolean(CHASTER_STRIKE_WEBHOOK_USERNAME && CHASTER_STRIKE_WEBHOOK_PASSWORD),
-        cs2_demo_resolver_configured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim())
+        cs2_demo_resolver_configured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim()),
+        chasterstrike_automation: {
+          configured: CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+          enabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+          ...chasterStrikeAutomationStatus
+        }
       }
     }
   };
@@ -27551,6 +27961,16 @@ const brokenInventoryPurgeInterval = setInterval(() => {
 brokenInventoryPurgeInterval.unref?.();
 setTimeout(() => purgeExpiredBrokenInventory().catch(err => console.warn('Broken inventory purge failed:', err.message)), 2 * 60 * 1000).unref?.();
 
+const chasterStrikeAutomationInterval = setInterval(
+  () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
+  CHASTER_STRIKE_AUTOMATION_INTERVAL_MS
+);
+chasterStrikeAutomationInterval.unref?.();
+setTimeout(
+  () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
+  30_000
+).unref?.();
+
 async function snapshotWeeklyLeaderboard() {
   if (!dbConnected) return;
   const client = await pool.connect();
@@ -27604,6 +28024,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully`);
   clearInterval(websocketHeartbeat);
   clearInterval(brokenInventoryPurgeInterval);
+  clearInterval(chasterStrikeAutomationInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));

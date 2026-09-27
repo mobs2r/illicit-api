@@ -17,7 +17,7 @@ public sealed class Mod : IMod, IDisposable
 {
     private const string DefaultApiBase = "https://illicit.up.railway.app";
     private const string DefaultForkName = "illicit.page";
-    private const string ModVersion = "1.0.0";
+    private const string ModVersion = "1.1.0";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private readonly IModInterface? modInterface;
     private readonly CancellationTokenSource cancellation = new();
@@ -37,6 +37,11 @@ public sealed class Mod : IMod, IDisposable
     private DateTime nextHeartbeat = DateTime.MinValue;
     private string lastError = string.Empty;
     private bool profileActive;
+    private bool lockedLaunchActive;
+    private string lockedLaunchSessionId = string.Empty;
+    private string lockedLaunchStatus = string.Empty;
+    private string lockedLaunchSyncState = string.Empty;
+    private long? lockedLaunchRemainingSeconds;
 
     public Mod(IModInterface modInterface)
     {
@@ -227,6 +232,7 @@ public sealed class Mod : IMod, IDisposable
             throw new InvalidOperationException("WEBFISHING session credentials are incomplete.");
         lastError = string.Empty;
         UpdateMoneyCache(root);
+        UpdateLockedLaunchState(root);
         WriteBridgeState("active", authenticated: true);
         modInterface?.Logger.Information("WEBFISHING session {SessionId} started for instance {InstanceKey}.", sessionId, instanceKey);
     }
@@ -265,6 +271,9 @@ public sealed class Mod : IMod, IDisposable
         if (response.Status == HttpStatusCode.Unauthorized) { InvalidateCredential(); return; }
         if (response.Status == HttpStatusCode.Conflict) { ResetSession(); return; }
         if (!response.Success) throw new InvalidOperationException(response.Error);
+        using var document = JsonDocument.Parse(response.Body);
+        UpdateLockedLaunchState(document.RootElement);
+        WriteBridgeState("active", authenticated: true);
     }
 
     private async Task ProcessEventQueue(CancellationToken token)
@@ -322,6 +331,7 @@ public sealed class Mod : IMod, IDisposable
                     nextSequence = nextSequenceValue;
                 }
                 UpdateMoneyCache(root);
+                UpdateLockedLaunchState(root);
                 if (!response.Success)
                 {
                     lastError = root.TryGetProperty("event", out var eventResult)
@@ -420,6 +430,26 @@ public sealed class Mod : IMod, IDisposable
             string.IsNullOrWhiteSpace(accountUsername) ? ResolveLocalSteamId() : accountUsername));
     }
 
+    private void UpdateLockedLaunchState(JsonElement root)
+    {
+        if (!root.TryGetProperty("locked_launch", out var state) || state.ValueKind != JsonValueKind.Object)
+        {
+            lockedLaunchActive = false;
+            lockedLaunchSessionId = string.Empty;
+            lockedLaunchStatus = string.Empty;
+            lockedLaunchSyncState = string.Empty;
+            lockedLaunchRemainingSeconds = null;
+            return;
+        }
+        lockedLaunchActive = state.TryGetProperty("active", out var active) && active.ValueKind == JsonValueKind.True;
+        lockedLaunchSessionId = ReadString(state, "id");
+        lockedLaunchStatus = ReadString(state, "status");
+        lockedLaunchSyncState = ReadString(state, "syncState");
+        lockedLaunchRemainingSeconds = state.TryGetProperty("remainingSeconds", out var remaining) && remaining.TryGetInt64(out var seconds)
+            ? Math.Max(0, seconds)
+            : null;
+    }
+
     private void WriteBridgeState(string status, bool authenticated)
     {
         WriteText(GetBridgeStatePath(), JsonSerializer.Serialize(new
@@ -434,6 +464,14 @@ public sealed class Mod : IMod, IDisposable
             native_save_slot = (int?)null,
             native_save_preserved = true,
             native_slots_preserved = new[] { 0, 1, 2, 3 },
+            locked_launch = new
+            {
+                active = lockedLaunchActive,
+                session_id = string.IsNullOrWhiteSpace(lockedLaunchSessionId) ? null : lockedLaunchSessionId,
+                status = string.IsNullOrWhiteSpace(lockedLaunchStatus) ? null : lockedLaunchStatus,
+                sync_state = string.IsNullOrWhiteSpace(lockedLaunchSyncState) ? null : lockedLaunchSyncState,
+                remaining_seconds = lockedLaunchRemainingSeconds
+            },
             error = string.IsNullOrWhiteSpace(lastError) ? null : lastError,
             updated_at = DateTimeOffset.UtcNow
         }));
@@ -446,6 +484,11 @@ public sealed class Mod : IMod, IDisposable
         instanceKey = string.Empty;
         nextSequence = 1;
         nextHeartbeat = DateTime.MinValue;
+        lockedLaunchActive = false;
+        lockedLaunchSessionId = string.Empty;
+        lockedLaunchStatus = string.Empty;
+        lockedLaunchSyncState = string.Empty;
+        lockedLaunchRemainingSeconds = null;
     }
 
     private void InvalidateCredential()

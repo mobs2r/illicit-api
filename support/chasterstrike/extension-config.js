@@ -7,7 +7,18 @@ const officialOnly = document.getElementById('officialOnly');
 const clutchFreeze = document.getElementById('clutchFreeze');
 const manualApproval = document.getElementById('manualApproval');
 const saveState = document.getElementById('saveState');
+const presetHelp = document.getElementById('presetHelp');
 let configurationToken = '';
+
+const PRESET_HELP = {
+  merciful: 'Smaller penalties and more room for verified positive play.',
+  balanced: 'Moderate consequences with equal weight on strong and weak play.',
+  strict: 'Larger penalties for verified losses, throws, and poor performance.'
+};
+
+function renderPresetHelp() {
+  presetHelp.textContent = PRESET_HELP[preset.value] || PRESET_HELP.balanced;
+}
 
 function hashToken(name) {
   try {
@@ -71,6 +82,8 @@ addEventListener('message', event => {
   } catch (_) {}
 });
 
+preset.addEventListener('change', renderPresetHelp);
+
 async function start() {
   configurationToken = hashToken('partnerConfigurationToken');
   history.replaceState(null, '', location.pathname);
@@ -90,6 +103,7 @@ async function start() {
     officialOnly.checked = data.config?.officialOnly !== false;
     clutchFreeze.checked = data.config?.clutchFreeze === true;
     manualApproval.checked = data.config?.manualApproval === true;
+    renderPresetHelp();
     loading.hidden = true;
     form.hidden = false;
     tellParent('capabilities', { features: { save: true } });

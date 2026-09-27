@@ -27,8 +27,11 @@ When the ResupplyLocker cloud profile is connected, the bridge:
 - stamps lobbies with a hashed instance key and hides or rejects lobbies from other instances;
 - records item acquisition, sale, and shop-purchase events using a rotating nonce and monotonic sequence;
 - closes presence when a native save is selected or the game exits.
+- attaches an active WEBFISHING Locked Launch session by account ID, mirrors only its verified Chaster status into the local bridge-state file, and records bounded session and economy event summaries in the Locked Launch audit log.
 
 Native profiles do not start an economy session and do not write ResupplyLocker item events.
+
+The WEBFISHING client never receives a Chaster OAuth token or Locked Launch bridge token. Its Steam-authenticated integration token can only read the sanitized `locked_launch` state included with its own session responses. This keeps the game bridge useful without expanding the mod's authority.
 
 ## Economy and anti-cheat boundary
 

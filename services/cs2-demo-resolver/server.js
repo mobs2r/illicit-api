@@ -1,0 +1,162 @@
+'use strict';
+
+const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require('./resolver');
+const { SteamGcResolver } = require('./steam-gc');
+
+const PORT = Math.max(1, Number(process.env.PORT) || 3000);
+const SHARED_TOKEN = String(process.env.RESOLVER_SHARED_TOKEN || '').trim();
+const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+const DEMO_TTL_MS = Math.max(60_000, Number(process.env.DEMO_TTL_SECONDS || 600) * 1000);
+const DATA_DIRECTORY = path.resolve(process.env.DEMO_DATA_DIRECTORY || path.join(os.tmpdir(), 'illicit-cs2-resolver'));
+const MAX_COMPRESSED_BYTES = Math.max(1024 * 1024, Number(process.env.MAX_COMPRESSED_DEMO_BYTES) || 80 * 1024 * 1024);
+const MAX_DECOMPRESSED_BYTES = Math.max(1024 * 1024, Number(process.env.MAX_DECOMPRESSED_DEMO_BYTES) || 160 * 1024 * 1024);
+const MAX_PUBLISHED_DEMOS = Math.max(1, Math.min(100, Number(process.env.MAX_PUBLISHED_DEMOS) || 16));
+const published = new Map();
+let activeResolveRequests = 0;
+
+const gc = new SteamGcResolver({
+  refreshToken: process.env.STEAM_REFRESH_TOKEN,
+  refreshTokenFile: process.env.STEAM_REFRESH_TOKEN_FILE,
+  requestTimeoutMs: process.env.STEAM_GC_TIMEOUT_MS
+});
+
+function json(res, status, body) {
+  const payload = Buffer.from(JSON.stringify(body));
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': payload.length, 'Cache-Control': 'no-store' });
+  res.end(payload);
+}
+
+async function jsonBody(req) {
+  const parts = [];
+  let total = 0;
+  for await (const part of req) {
+    total += part.length;
+    if (total > 16 * 1024) throw Object.assign(new Error('Request body is too large.'), { statusCode: 413 });
+    parts.push(part);
+  }
+  try { return JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); } catch (_) {
+    throw Object.assign(new Error('Request body must be valid JSON.'), { statusCode: 400 });
+  }
+}
+
+function publicOrigin(req) {
+  if (PUBLIC_BASE_URL) return PUBLIC_BASE_URL;
+  if (process.env.NODE_ENV === 'production') throw Object.assign(new Error('PUBLIC_BASE_URL is required in production.'), { statusCode: 503 });
+  return `http://${req.headers.host || `127.0.0.1:${PORT}`}`;
+}
+
+async function resolveRequest(req, res) {
+  if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
+  if (activeResolveRequests >= MAX_PUBLISHED_DEMOS || published.size >= MAX_PUBLISHED_DEMOS) {
+    throw Object.assign(new Error('Resolver download capacity is temporarily full.'), { statusCode: 503 });
+  }
+  activeResolveRequests += 1;
+  try {
+    const body = await jsonBody(req);
+    const shareCode = normalizeShareCode(body.shareCode);
+    const replay = await gc.resolve(shareCode);
+    const directory = await fs.promises.mkdtemp(path.join(DATA_DIRECTORY, 'demo-'));
+    const demoPath = path.join(directory, 'match.dem');
+    try {
+      await fetchValveReplay(replay.replayUrl, {
+        outputPath: demoPath,
+        compressedLimit: MAX_COMPRESSED_BYTES,
+        decompressedLimit: MAX_DECOMPRESSED_BYTES
+      });
+    } catch (error) {
+      await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+      throw error;
+    }
+    const token = crypto.randomBytes(32).toString('base64url');
+    published.set(token, { demoPath, directory, expiresAt: Date.now() + DEMO_TTL_MS });
+    return json(res, 200, {
+      demoUrl: `${publicOrigin(req)}/demo/${token}.dem`,
+      matchId: replay.matchId || null,
+      matchTime: replay.matchTime || null,
+      expiresAt: new Date(Date.now() + DEMO_TTL_MS).toISOString()
+    });
+  } finally {
+    activeResolveRequests -= 1;
+  }
+}
+
+async function serveDemo(req, res, token) {
+  const item = published.get(token);
+  if (!item || item.expiresAt <= Date.now()) return json(res, 404, { error: 'Demo link expired.' });
+  const stat = await fs.promises.stat(item.demoPath).catch(() => null);
+  if (!stat) return json(res, 404, { error: 'Demo is no longer available.' });
+  res.writeHead(200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Length': stat.size,
+    'Content-Disposition': 'attachment; filename="match.dem"',
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  const stream = fs.createReadStream(item.demoPath);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
+}
+
+async function cleanup() {
+  const now = Date.now();
+  for (const [token, item] of published) {
+    if (item.expiresAt > now) continue;
+    published.delete(token);
+    await fs.promises.rm(item.directory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function cleanupOrphanedDirectories() {
+  const names = await fs.promises.readdir(DATA_DIRECTORY).catch(() => []);
+  const now = Date.now();
+  for (const name of names) {
+    if (!/^demo-[A-Za-z0-9_-]+$/.test(name)) continue;
+    const directory = path.join(DATA_DIRECTORY, name);
+    const stat = await fs.promises.stat(directory).catch(() => null);
+    if (stat?.isDirectory() && now - stat.mtimeMs > DEMO_TTL_MS) {
+      await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
+
+fs.mkdirSync(DATA_DIRECTORY, { recursive: true });
+cleanupOrphanedDirectories().catch(error => console.warn('Resolver startup cleanup failed:', error.message));
+if (process.env.NODE_ENV === 'production' && !SHARED_TOKEN) throw new Error('RESOLVER_SHARED_TOKEN is required in production.');
+const server = http.createServer((req, res) => {
+  Promise.resolve().then(async () => {
+    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    if (req.method === 'GET' && url.pathname === '/health') {
+      return json(res, gc.configured() && gc.ready ? 200 : 503, {
+        status: gc.ready ? 'ready' : 'starting', configured: gc.configured(), steamGcReady: gc.ready,
+        lastError: gc.lastError ? String(gc.lastError).slice(0, 160) : null
+      });
+    }
+    if (req.method === 'POST' && (url.pathname === '/resolve' || url.pathname === '/')) return resolveRequest(req, res);
+    const demoMatch = req.method === 'GET' && url.pathname.match(/^\/demo\/([A-Za-z0-9_-]{43})\.dem$/);
+    if (demoMatch) return serveDemo(req, res, demoMatch[1]);
+    return json(res, 404, { error: 'Not found.' });
+  }).catch(error => {
+    console.warn('Resolver request failed:', error.message);
+    if (!res.headersSent) json(res, Number(error.statusCode) || 500, { error: Number(error.statusCode) ? error.message : 'Resolver request failed.' });
+    else res.destroy();
+  });
+});
+
+const cleanupInterval = setInterval(() => cleanup().catch(error => console.warn('Resolver cleanup failed:', error.message)), 60_000);
+cleanupInterval.unref?.();
+try { gc.start(); } catch (error) { gc.lastError = error.message; console.warn('Steam GC login not started:', error.message); }
+server.listen(PORT, '0.0.0.0', () => console.log(`CS2 demo resolver listening on ${PORT}`));
+
+function shutdown() {
+  clearInterval(cleanupInterval);
+  gc.close();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

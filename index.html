@@ -2449,6 +2449,28 @@
       width: 100%;
     }
 
+    .chasterstrike-queue-add {
+      background: #110909;
+      border: 1px solid #351414;
+      border-radius: 7px;
+      display: grid;
+      gap: 6px;
+      padding: 9px;
+    }
+
+    .chasterstrike-queue-add-row {
+      align-items: stretch;
+      display: grid;
+      gap: 7px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    @media (max-width: 560px) {
+      .chasterstrike-queue-add-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .chasterstrike-queue-row {
       border-top: 1px solid #251010;
       padding-top: 7px;
@@ -2570,6 +2592,35 @@
       line-height: 1.45;
       padding: 8px;
     }
+
+    .crypto-profile {
+      background: linear-gradient(135deg, rgba(14, 22, 31, .96), rgba(29, 13, 29, .94));
+      border: 1px solid rgba(113, 180, 255, .28);
+      border-radius: 14px;
+      display: grid;
+      gap: 12px;
+      margin: 10px;
+      padding: 14px;
+    }
+
+    .crypto-profile-head,
+    .crypto-balance-row {
+      align-items: center;
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .crypto-address { color: #9FCBFF; font: 11px/1.3 monospace; overflow-wrap: anywhere; }
+    .crypto-balance-grid { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .crypto-balance-row { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 9px; }
+    .crypto-balance-row strong { color: #FFF; }
+    .crypto-nft-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    .crypto-nft { background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.09); border-radius: 11px; min-width: 0; overflow: hidden; }
+    .crypto-nft img { aspect-ratio: 1; display: block; object-fit: cover; width: 100%; }
+    .crypto-nft-copy { display: grid; gap: 3px; padding: 8px; }
+    .crypto-nft-copy strong, .crypto-nft-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .crypto-nft-copy span { color: #AAA; font-size: 10px; }
 
     .webfishing-profile-panel {
       display: none;
@@ -23307,6 +23358,24 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">Crypto balances</div>
+              <div class="setting-description">Show read-only balances from your verified public wallet. No signing access is granted.</div>
+            </div>
+            <div class="setting-control">
+              <input type="checkbox" id="publicCryptoBalances" class="setting-checkbox">
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">NFT collection</div>
+              <div class="setting-description">Show spam-filtered NFTs from your verified public wallet.</div>
+            </div>
+            <div class="setting-control">
+              <input type="checkbox" id="publicCryptoNfts" class="setting-checkbox">
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">8-Ball Stats</div>
               <div class="setting-description">Show 8-ball win/loss data.</div>
             </div>
@@ -23658,6 +23727,8 @@
       publicProfile: true,
       publicInventory: true,
       publicActivity: true,
+      publicCryptoBalances: false,
+      publicCryptoNfts: false,
       show8Ball: true,
       show9Ball: true,
       showBets: true,
@@ -23678,6 +23749,7 @@
       profileCover: 'aurora',
       profileLayout: 'balanced',
       profileTagline: '',
+      cryptoAvatar: '',
       profileShowcaseItem: 'clash',
       displayBirthday: true,
       soundEnabled: true,
@@ -26315,6 +26387,8 @@
         publicProfile: userSettings.publicProfile !== false,
         publicInventory: userSettings.publicInventory !== false,
         publicActivity: userSettings.publicActivity !== false,
+        publicCryptoBalances: userSettings.publicCryptoBalances === true,
+        publicCryptoNfts: userSettings.publicCryptoNfts === true,
         show8Ball: userSettings.show8Ball !== false,
         show9Ball: userSettings.show9Ball !== false,
         showBets: userSettings.showBets !== false,
@@ -26373,6 +26447,8 @@
       userSettings.publicInventory = document.getElementById('publicInventory')?.checked !== false;
       userSettings.showBackpack = userSettings.publicInventory;
       userSettings.publicActivity = document.getElementById('publicActivity')?.checked !== false;
+      userSettings.publicCryptoBalances = document.getElementById('publicCryptoBalances')?.checked === true;
+      userSettings.publicCryptoNfts = document.getElementById('publicCryptoNfts')?.checked === true;
       userSettings.show8Ball = document.getElementById('show8Ball')?.checked !== false;
       userSettings.show9Ball = document.getElementById('show9Ball')?.checked !== false;
       userSettings.showBets = document.getElementById('showBets')?.checked !== false;
@@ -33341,6 +33417,9 @@
       const cards = [
         ['UID', player.uid ? `UID ${player.uid}` : 'Unassigned'],
         ['Balance', `🪙 ${formatProfileCoins(player.balance)}`],
+        ...(stats.tripcoin_balance !== null && stats.tripcoin_balance !== undefined
+          ? [['TripCoin', `${formatProfileCoins(stats.tripcoin_balance)} TRIP`]]
+          : []),
         ['__B1__', `${formatProfileCoins(b1Count)} (${formatProfileCoins(b1Bonus)}% bonus)`],
         ...(sarLevel > 0 ? [['SAR Level', `${formatProfileCoins(sarLevel)} (${formatProfileCoins(sarBonus)}% bonus)`]] : []),
         ['Joined', joined],
@@ -33408,6 +33487,20 @@
       </section>`;
       const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat${label === 'Bet profit' && betsProfit < 0 ? ' is-negative' : ''}"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
       return bonusHtml + typingHtml + statsGridHtml;
+    }
+
+    function publicCryptoProfileHtml(crypto = {}, isSelf = false) {
+      const balances = Array.isArray(crypto.balances) ? crypto.balances : [];
+      const nfts = Array.isArray(crypto.nfts) ? crypto.nfts : [];
+      if (!balances.length && !nfts.length) {
+        if (!isSelf || !crypto.configured) return '';
+        return `<section class="crypto-profile"><div class="crypto-profile-head"><div><strong>Crypto profile</strong><div class="item-meta">Connect a wallet and choose what to share in Privacy.</div></div></div></section>`;
+      }
+      const address = String(crypto.address || '');
+      const addressLabel = address ? `${address.slice(0, 8)}…${address.slice(-6)}` : 'Verified wallet';
+      const balanceHtml = balances.length ? `<div><div class="settings-section-title">Wallet balances</div><div class="crypto-balance-grid">${balances.map(token => `<div class="crypto-balance-row"><div><strong>${escapeHtml(token.symbol || 'TOKEN')}</strong><div class="item-meta">${escapeHtml(token.networkLabel || token.network || '')}</div></div><div style="text-align:right"><strong>${escapeHtml(String(token.balance || '0'))}</strong>${token.usdValue !== null && token.usdValue !== undefined ? `<div class="item-meta">$${escapeHtml(Number(token.usdValue).toLocaleString(undefined, { maximumFractionDigits: 2 }))}</div>` : ''}</div></div>`).join('')}</div></div>` : '';
+      const nftHtml = nfts.length ? `<div><div class="settings-section-title">NFT collection</div><div class="crypto-nft-grid">${nfts.map(nft => `<article class="crypto-nft">${nft.imageUrl ? `<img src="${escapeHtml(nft.imageUrl)}" alt="${escapeHtml(nft.name || 'NFT')}" loading="lazy" referrerpolicy="no-referrer">` : ''}<div class="crypto-nft-copy"><strong>${escapeHtml(nft.name || 'NFT')}</strong><span>${escapeHtml(nft.collection || nft.networkLabel || '')}</span></div></article>`).join('')}</div></div>` : '';
+      return `<section class="crypto-profile"><div class="crypto-profile-head"><div><strong>Onchain profile</strong><div class="crypto-address">${escapeHtml(addressLabel)}</div></div>${crypto.partial ? '<span class="chasterstrike-status pending">Partial</span>' : '<span class="chasterstrike-status ready">Live</span>'}</div>${balanceHtml}${nftHtml}</section>`;
     }
 
     function publicInventoryGrid(inventory = []) {
@@ -34143,6 +34236,7 @@
       const n = key => Math.max(0, Number(stats[key]) || 0);
       const format = value => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
       const groups = [];
+      if (stats.tripcoin_balance !== null && stats.tripcoin_balance !== undefined) groups.push(['Crypto', [['TripCoin', `${format(stats.tripcoin_balance)} TRIP`]]]);
       if (n('typing_runs')) groups.push(['Typing', [['Best speed', `${format(n('typing_best_wpm'))} WPM`], ['Accuracy', `${format(n('typing_average_accuracy'))}%`], ['Runs', format(n('typing_runs'))], ['Ranked runs', format(n('typing_ranked_runs'))], ['Coins earned', format(n('typing_lifetime_reward'))]]]);
       for (const [mode, label, visible] of [['8', '8 Ball', privacy.show8Ball !== false], ['9', '9 Ball', privacy.show9Ball !== false]]) {
         const games = n(`pool_${mode}_games`), wins = n(`pool_${mode}_wins`);
@@ -34159,13 +34253,17 @@
       return `<div class="profile-records">${groups.length ? groups.map(([name, values]) => `<section class="profile-record"><h3>${escapeHtml(name)}</h3><dl>${values.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></section>`).join('') : '<div class="community-empty">No public game records yet. Completed, tracked games appear here.</div>'}</div>`;
     }
 
-    function profileAppearanceHtml(player) {
+    function profileAppearanceHtml(player, crypto = {}) {
       const cover = player.profile_cover || 'aurora';
       const options = (values, selected) => values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value.charAt(0).toUpperCase() + value.slice(1)}</option>`).join('');
+      const nfts = Array.isArray(crypto.nfts) ? crypto.nfts.filter(item => item.imageUrl) : [];
+      const selectedCryptoAvatar = player.crypto_avatar_key || '';
+      const nftOptions = nfts.map(item => `<option value="${escapeHtml(item.key)}" ${item.key === selectedCryptoAvatar ? 'selected' : ''}>${escapeHtml(`${item.name || 'NFT'} · ${item.networkLabel || item.network || ''}`)}</option>`).join('');
       return `<form id="profileAppearanceForm" class="profile-appearance">
         <h3>Make it yours</h3><p>Your font, color and cover stay with your profile everywhere. All records remain available; only Privacy settings change what others can see.</p>
         <label>Tagline<input name="tagline" maxlength="100" value="${escapeHtml(player.profile_tagline || '')}" placeholder="A little about you"></label>
         <label>Cover style<select name="cover">${options(['aurora', 'grid', 'dusk', 'plain'], cover)}</select></label>
+        <label>Profile picture<select name="cryptoAvatar"><option value="">Use connected-account avatar</option>${nftOptions}</select><small>${nfts.length ? 'Only NFTs currently owned by your verified wallet are available.' : 'Link and verify a wallet to choose an owned NFT.'}</small></label>
         <button class="omerta-btn" type="submit">Save appearance</button><span id="profileAppearanceStatus" role="status"></span>
         <div class="profile-appearance-shortcuts"><button class="omerta-btn" type="button" data-profile-edit-section="profileIdentitySettings" data-profile-edit-focus="avatarSource">Avatar &amp; bio</button><button class="omerta-btn" type="button" data-profile-loadout>Equipped font &amp; color</button><button class="omerta-btn" type="button" data-profile-edit-section="profilePrivacySettings">Privacy settings</button></div>
       </form>`;
@@ -34185,10 +34283,10 @@
       if (isSelf && form) form.onsubmit = async event => {
         event.preventDefault(); const status = panel.querySelector('#profileAppearanceStatus');
         const values = new FormData(form); const before = { ...userSettings };
-        userSettings.profileCover = values.get('cover'); userSettings.profileTagline = String(values.get('tagline') || '').trim();
+        userSettings.profileCover = values.get('cover'); userSettings.profileTagline = String(values.get('tagline') || '').trim(); userSettings.cryptoAvatar = String(values.get('cryptoAvatar') || '');
         const button = form.querySelector('[type=submit]'); button.disabled = true; status.textContent = 'Saving…';
         const saved = await saveSettingsToProfile(); button.disabled = false;
-        if (!saved) { for (const key of ['profileCover','profileTagline']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
+        if (!saved) { for (const key of ['profileCover','profileTagline','cryptoAvatar']) userSettings[key] = before[key]; status.textContent = 'Could not save. Try again.'; return; }
         saveSettingsToLocal(); panel.querySelector('.public-profile-page').dataset.cover = userSettings.profileCover;
         panel.querySelector('.profile-tagline').textContent = userSettings.profileTagline;
         renderHomeProfile();
@@ -34274,6 +34372,7 @@
       const externalConnectionsHtml = publicApiConnectionsHtml(profileData.apiConnections || []);
       const chaoticWidgetsHtml = chaoticProfileWidgetsHtml(profileData.chaoticIntegrations || {});
       const isSelf = currentUser?.steamId && profilePlayer.steam_id === currentUser.steamId;
+      const cryptoProfileHtml = publicCryptoProfileHtml(profileData.crypto || {}, isSelf);
       const privacy = profileData.privacy || {};
       const hiddenStatsHtml = '<div class="item-card" style="margin:10px;"><div class="item-name-small">Game stats hidden.</div><div class="item-meta">This player keeps arcade stats private.</div></div>';
       const privateInventory = privacy.publicInventory === false && !isSelf;
@@ -34287,10 +34386,10 @@
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
         <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
-        <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Arcade earnings bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0}${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${loadoutSectionHtml}</section>
+        <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Arcade earnings bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0}${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
-        ${isSelf ? `<section data-profile-section="appearance" hidden>${profileAppearanceHtml(profilePlayer)}</section>` : ''}
+        ${isSelf ? `<section data-profile-section="appearance" hidden>${profileAppearanceHtml(profilePlayer, profileData.crypto || {})}</section>` : ''}
       </article>`;
       bindProfilePage(panel, profilePlayer, isSelf);
       hydrateChaoticProfileWidgets(panel, profileData.chaoticIntegrations || {}, chaoticRenderSequence);
@@ -44273,6 +44372,7 @@
         releaseDate: '2024-10-11',
         steamId: '3146520',
         integration: true,
+        lockedLaunch: true,
         downloadPackage: 'resupplylocker-webfishing-gdweave',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3146520/header.jpg',
         steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
@@ -44738,6 +44838,7 @@
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
       if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, and applies the exact consequence automatically for extension locks unless manual verification is enabled.';
+      if (gameId === 'webfishing_lure') return 'ResupplyLocker links the active WEBFISHING cloud session to verified Chaster state. The mod receives status only, never Chaster credentials.';
       return 'Read-only Chaster tracking with an audited game bridge.';
     }
 
@@ -44747,7 +44848,7 @@
           <div class="chasterstrike-head">
             <div>
               <div class="chasterstrike-title" id="chasterStrikeTitle">Chaster-Strike</div>
-              <div class="item-meta">Connect Steam match history, queue share codes, or upload a current CS2 demo. Analysis never changes a lock by itself.</div>
+              <div class="item-meta">Connect Steam match history once. Active extension locks can discover, resolve, analyze, and apply new CS2 matches automatically; manual verification remains available.</div>
             </div>
             <div class="chasterstrike-source-tabs" role="tablist" aria-label="Demo source">
               <button type="button" id="chasterStrikeUploadTab" class="active" onclick="setChasterStrikeSource('upload')">Upload .dem</button>
@@ -45075,7 +45176,7 @@
              <button type="button" class="omerta-btn" id="chasterStrikeSync" onclick="syncChasterStrikeSteamHistory()">Sync New Matches</button>
              <button type="button" class="omerta-btn" onclick="disconnectChasterStrikeSteamHistory()">Disconnect</button>
            </div>
-           <div class="item-meta">${connection.lastSyncAt ? `Last sync ${escapeHtml(new Date(connection.lastSyncAt).toLocaleString())}` : 'Saved; verification has not completed yet.'}</div>`
+           <div class="item-meta">${connection.lastSyncAt ? `Last sync ${escapeHtml(new Date(connection.lastSyncAt).toLocaleString())}` : 'Saved; verification has not completed yet.'}${data.automationEnabled ? ' · Background sync is active for extension locks.' : ''}</div>`
         : `<div class="chasterstrike-secret-grid">
              <div>
                <div class="setting-label">Game Authentication Code</div>
@@ -45131,15 +45232,23 @@
         </div>
         <div class="chasterstrike-card" style="grid-column:1 / -1;">
           <div class="chasterstrike-card-head">
-            <div><div class="item-name-small">Private Match Queue</div><div class="item-meta">Only masked tokens are displayed.</div></div>
+             <div><div class="item-name-small">Private Match Queue</div><div class="item-meta">Only masked tokens are displayed.${data.automationEnabled ? ' Active extension matches are claimed in the background.' : ''}</div></div>
             <button type="button" class="omerta-btn" onclick="loadChasterStrikeDashboard()">Refresh</button>
           </div>
+          <form class="chasterstrike-queue-add" onsubmit="queueChasterStrikeShareCode(event)">
+            <label class="setting-label" for="chasterStrikeQueueCode">Demo share key</label>
+            <div class="chasterstrike-queue-add-row">
+              <input class="setting-input" id="chasterStrikeQueueCode" type="password" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true" ${steam.identity ? '' : 'disabled'}>
+              <button type="submit" class="omerta-btn" id="chasterStrikeQueueButton" ${steam.identity ? '' : 'disabled'}>Add to Queue</button>
+            </div>
+            <div class="item-meta">Paste a completed CS2 match sharing code. It is encrypted immediately and never displayed again.</div>
+          </form>
           <div class="chasterstrike-queue">${queueHtml}</div>
           ${data.resolverConfigured ? '' : '<div class="chasterstrike-warning">Sharing-code analysis is unavailable. Decompressed .dem uploads remain available.</div>'}
         </div>
         <div class="chasterstrike-card" style="grid-column:1 / -1;">
           <div class="item-name-small">Pending Judgements</div>
-          <div class="item-meta">Review the tape, choose a lock, then explicitly apply. Nothing here runs automatically.</div>
+          <div class="item-meta">Automatic extension results are handled once. Items listed here need review because manual verification is enabled or no active extension session was available.</div>
           ${pendingHtml || '<div class="item-meta">No pending judgements.</div>'}
         </div>
         <details class="chasterstrike-card" style="grid-column:1 / -1;">
@@ -45173,6 +45282,35 @@
         renderChasterStrikeDashboard(data);
       } catch (error) {
         if (root) root.innerHTML = `<div class="chasterstrike-card"><div class="item-meta">${escapeHtml(error.message || 'Connection dashboard unavailable.')}</div></div>`;
+      }
+    };
+
+    window.queueChasterStrikeShareCode = async function(event) {
+      event?.preventDefault();
+      const input = document.getElementById('chasterStrikeQueueCode');
+      const button = document.getElementById('chasterStrikeQueueButton');
+      const shareCode = input?.value.trim() || '';
+      if (!shareCode) return showToast('Enter a completed CS2 demo share key.', 'warning');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/chasterstrike/share-code`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
+          body: JSON.stringify({ shareCode })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not queue the demo share key.');
+        if (input) input.value = '';
+        if (data.dashboard) {
+          chasterStrikeDashboard = data.dashboard;
+          renderChasterStrikeDashboard(data.dashboard);
+        }
+        showToast(`${data.shareCode?.hint || 'Demo share key'} added to the private queue.`, 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not queue the demo share key.', 'warning');
+      } finally {
+        if (button) button.disabled = false;
       }
     };
 
@@ -45375,7 +45513,7 @@
         ${warnings.length ? `<div class="chasterstrike-warning">${warnings.map(item => escapeHtml(item)).join('<br>')}</div>` : ''}
         <div class="locked-launch-actions">
           <button type="button" class="omerta-btn" id="chasterStrikeApply" onclick="applyChasterStrikeResult()" ${canApply ? '' : 'disabled'}>Apply Consequence</button>
-          <span class="item-meta">Nothing is automatic. One click can claim this result only once.</span>
+          <span class="item-meta">Pending results require one explicit claim; applied, failed, or uncertain actions are never repeated.</span>
         </div>
       `;
     };
@@ -45724,7 +45862,7 @@
         const bridge = document.getElementById('lockedLaunchBridge');
         if (bridge && data.bridgeToken) {
           bridge.style.display = 'block';
-          bridge.textContent = `Garry's Lock session ${data.sessionId} · bridge token ${data.bridgeToken}`;
+          bridge.textContent = `Locked Launch session ${data.sessionId} · bridge token ${data.bridgeToken}`;
         }
         if (data.steamUrl) window.location.href = data.steamUrl;
       } catch (err) {
