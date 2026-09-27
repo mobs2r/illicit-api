@@ -15571,13 +15571,19 @@ app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensio
   }
 });
 
-app.post('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, (req, res) => {
+app.post('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, async (req, res) => {
   setNoStore(res);
-  return res.json({
-    config: normalizeExtensionConfiguration(req.chasterExtensionConfiguration?.config),
-    role: req.chasterExtensionConfiguration?.role || null,
-    sessionId: req.chasterExtensionConfiguration?.sessionId || null
-  });
+  try {
+    await ensureAuthSchemaReady();
+    const source = req.chasterExtensionConfiguration || {};
+    const session = source.sessionId
+      ? await strikeWorkspace.hydrate({ session_id: source.sessionId, config: source.config })
+      : { config: normalizeExtensionConfiguration(source.config) };
+    return res.json({ config: session.config, role: source.role || null, sessionId: source.sessionId || null });
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster configuration load failed');
+    return res.status(503).json({ error: 'Could not load settings. Please retry.' });
+  }
 });
 
 app.put('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, async (req, res) => {
