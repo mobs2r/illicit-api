@@ -58,16 +58,30 @@ test('report queue requires site moderation, not room ownership', async () => {
   assert.equal(reads,1); assert.deepEqual(res.data.reports,[]);
 });
 
-test('inventory retries use smaller pages, coalesce requests and honor rate limit delay', async () => {
+test('inventory retries use smaller pages and coalesce requests', async () => {
   let calls = 0; const delays = [];
   const reader = createInventoryReader({sleep:async ms=>delays.push(ms),fetchImpl:async url=>{
     calls++;
-    if (calls === 1) return {ok:false,status:429,headers:{get:()=> '7'}};
+    if (calls === 1) return {ok:false,status:503};
     assert.equal(new URL(url).searchParams.get('count'),'500');
     return {ok:true,json:async()=>({success:1,total_inventory_count:0})};
   }});
   const [a,b] = await Promise.all([reader.page('76561198053376127'),reader.page('76561198053376127')]);
-  assert.equal(a,b); assert.equal(calls,2); assert.deepEqual(delays,[7000]);
+  assert.equal(a,b); assert.equal(calls,2); assert.deepEqual(delays,[750]);
+});
+
+test('a Steam rate limit pauses all inventory scans without retry storms', async () => {
+  let time=1000, calls=0;
+  const reader=createInventoryReader({now:()=>time,fetchImpl:async()=>{
+    calls++;
+    return calls===1 ? {ok:false,status:429,headers:{get:()=> '120'}} : {ok:true,json:async()=>({success:1,total_inventory_count:0})};
+  }});
+  await assert.rejects(reader.page('76561198053376127'),/429/);
+  await assert.rejects(reader.page('76561198181686915'),/rate limited/);
+  assert.equal(calls,1);
+  time+=120001;
+  await reader.page('76561198181686915');
+  assert.equal(calls,2);
 });
 
 test('private inventory is not repeatedly fetched; malformed pages never count as empty', async () => {

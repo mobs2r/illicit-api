@@ -1,11 +1,13 @@
 'use strict';
 
-function createInventoryReader({ fetchImpl = globalThis.fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+function createInventoryReader({ fetchImpl = globalThis.fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now } = {}) {
   const pending = new Map();
+  let cooldownUntil = 0;
   async function request(steamId, cursor, appId, contextId) {
     if (!/^\d{17}$/.test(String(steamId)) || !/^\d+$/.test(String(appId)) || !/^\d+$/.test(String(contextId)) || (cursor && !/^\d+$/.test(String(cursor)))) throw new Error('Invalid Steam inventory request');
     let lastError;
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (now() < cooldownUntil) throw new Error('Steam inventory requests are rate limited; retry after ' + new Date(cooldownUntil).toISOString());
       const params = new URLSearchParams({ l:'english', count:attempt ? '500' : '2000' });
       if (cursor) params.set('start_assetid', cursor);
       const controller = new AbortController();
@@ -20,9 +22,10 @@ function createInventoryReader({ fetchImpl = globalThis.fetch, sleep = ms => new
           error.retryable = response.status === 429 || response.status >= 500;
           if (response.status === 429) {
             const retry = response.headers?.get('retry-after');
-            const seconds = Number(retry) || Math.max(0, (Date.parse(retry) - Date.now()) / 1000) || 5;
-            if (seconds > 30) { error.retryable = false; }
-            retryDelay = Math.min(30, Math.max(2, seconds)) * 1000;
+            const seconds = Number(retry) || Math.max(0, (Date.parse(retry) - now()) / 1000) || 900;
+            cooldownUntil = Math.max(cooldownUntil, now() + Math.max(60, seconds) * 1000);
+            error.retryable = false;
+            error.message = 'Steam inventory HTTP 429; retry after ' + new Date(cooldownUntil).toISOString();
           }
           throw error;
         }
