@@ -28,6 +28,7 @@ const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
+const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
 const gameLibrary = createLibrary();
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
@@ -853,6 +854,7 @@ const pool = new Pool({
 });
 
 const chatModeration = createChatModeration(pool);
+const chatSafety = createChatSafety(pool);
 let dbReconnectAttempts = 0;
 let dbReconnectTimer = null;
 function scheduleDbReconnect() {
@@ -1980,6 +1982,7 @@ async function prepareAuthSchema() {
   );
   await repairLegacySteamIdentities();
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chat-moderation-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/chat-safety-schema.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -7348,45 +7351,13 @@ async function getB1ClassId() {
   }
 }
 
+const { createInventoryReader, nextInventoryCursor } = require('./support/steam-inventory-reader');
+const steamInventoryReader = createInventoryReader();
 async function fetchUserInventory(steamId, startAssetId = null, appId = '753', contextId = '6') {
-  const params = new URLSearchParams({ l: 'english', count: '2000' });
-  if (startAssetId) params.set('start_assetid', startAssetId);
-  const url = `https://steamcommunity.com/inventory/${steamId}/${appId}/${contextId}/?${params.toString()}`;
-  let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)' }
-      });
-      if (response.status === 429 && attempt < 1) {
-        const retryAfter = Math.min(3, Math.max(1, Number(response.headers.get('retry-after')) || attempt + 1));
-        await new Promise(resolve => setTimeout(resolve, retryAfter * 1000));
-        continue;
-      }
-      if (!response.ok) throw new Error(`Steam inventory HTTP ${response.status}`);
-      const payload = await response.json();
-      if (payload?.success !== 1 && payload?.success !== true) throw new Error('Steam inventory response was unsuccessful');
-      return payload;
-    } catch (err) {
-      lastError = err;
-      if (attempt < 1) {
-        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
-        continue;
-      }
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-  throw lastError || new Error('Steam inventory rate limit did not clear');
+  return steamInventoryReader.page(steamId, startAssetId, appId, contextId);
 }
 
-async function getDetailedSteamEmotesFromInventory(steamId, retryCount = 0) {
-  const MAX_RETRIES = 3;
-  const RETRY_DELAY = 1000;
-  
+async function getDetailedSteamEmotesFromInventory(steamId) {
   const B1_CLASSID = await getB1ClassId();
   const emotesMap = new Map();
   const seenAssets = new Set();
@@ -7395,66 +7366,60 @@ async function getDetailedSteamEmotesFromInventory(steamId, retryCount = 0) {
     let startAssetId = null;
     let more = true;
     let pages = 0;
-    
-    while (more && pages < 25) {
-      try {
-        pages++;
-        const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
-        
-        if (!data.assets || !data.assets.length) {
-          break;
-        }
-        
-        const descriptionsMap = mapSteamDescriptions(data.descriptions);
-        
-        for (const [assetIndex, asset] of data.assets.entries()) {
-          const classId = asset.classid;
-          const desc = steamDescriptionForAsset(descriptionsMap, asset);
-          const isB1 = isB1InventoryItem(asset, desc, B1_CLASSID);
-          const isEmoticon = desc && steamDescriptionIsEmoticon(desc);
-          if (!isB1 && !isEmoticon) continue;
+    const visitedCursors = new Set();
 
-          const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
-          if (seenAssets.has(assetKey)) continue;
-          seenAssets.add(assetKey);
-
-          const emoteName = isB1 ? 'b1' : steamEmoteNameFromDescription(desc, classId);
-          const cleanName = normalizeEmoteName(emoteName);
-          if (!cleanName) continue;
-          const amount = steamAssetAmount(asset, desc);
-          const existing = emotesMap.get(cleanName) || {
-            emote_name: cleanName,
-            count: 0,
-            icon_url: '',
-            market_hash_name: ''
-          };
-          existing.count += amount;
-          existing.icon_url = existing.icon_url || steamEmoteIconUrl(desc, cleanName);
-          existing.market_hash_name = existing.market_hash_name || String(desc?.market_hash_name || desc?.market_name || desc?.name || `:${cleanName}:`).slice(0, 160);
-          const gameTag = (Array.isArray(desc?.tags) ? desc.tags : []).find(tag => tag.category === 'Game');
-          const gameName = String(gameTag?.localized_tag_name || gameTag?.name || '').slice(0, 120);
-          const gameId = String(desc?.market_fee_app || '').slice(0, 20);
-          if (gameName || gameId) {
-            if (steamEmoteGameCache.size >= 50000) steamEmoteGameCache.delete(steamEmoteGameCache.keys().next().value);
-            steamEmoteGameCache.set(cleanName, { gameName, gameId });
-          }
-          emotesMap.set(cleanName, existing);
-        }
-        
-        more = data.more_items === 1 || data.more_items === true || data.more_items === '1';
-        startAssetId = more ? data.last_assetid : null;
-        if (more) await new Promise(resolve => setTimeout(resolve, 300));
-        
-      } catch (err) {
-        if (retryCount < MAX_RETRIES) {
-          await new Promise(r => setTimeout(r, RETRY_DELAY));
-          return getDetailedSteamEmotesFromInventory(steamId, retryCount + 1);
-        }
-        throw err;
+    while (more) {
+      pages++;
+      if (pages > 200) throw new Error('Steam inventory scan limit reached; keeping the previous count');
+      const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
+      const nextCursor = nextInventoryCursor(data, visitedCursors);
+      if (!data.assets || !data.assets.length) {
+        break;
       }
+
+      const descriptionsMap = mapSteamDescriptions(data.descriptions);
+
+      for (const [assetIndex, asset] of data.assets.entries()) {
+        const classId = asset.classid;
+        const desc = steamDescriptionForAsset(descriptionsMap, asset);
+        const isB1 = isB1InventoryItem(asset, desc, B1_CLASSID);
+        const isEmoticon = desc && steamDescriptionIsEmoticon(desc);
+        if (!isB1 && !isEmoticon) continue;
+
+        const assetKey = steamAssetDedupeKey(source, asset, `${pages}:${assetIndex}`);
+        if (seenAssets.has(assetKey)) continue;
+        seenAssets.add(assetKey);
+
+        const emoteName = isB1 ? 'b1' : steamEmoteNameFromDescription(desc, classId);
+        const cleanName = normalizeEmoteName(emoteName);
+        if (!cleanName) continue;
+        const amount = steamAssetAmount(asset, desc);
+        const existing = emotesMap.get(cleanName) || {
+          emote_name: cleanName,
+          count: 0,
+          icon_url: '',
+          market_hash_name: ''
+        };
+        existing.count += amount;
+        existing.icon_url = existing.icon_url || steamEmoteIconUrl(desc, cleanName);
+        existing.market_hash_name = existing.market_hash_name || String(desc?.market_hash_name || desc?.market_name || desc?.name || `:${cleanName}:`).slice(0, 160);
+        const gameTag = (Array.isArray(desc?.tags) ? desc.tags : []).find(tag => tag.category === 'Game');
+        const gameName = String(gameTag?.localized_tag_name || gameTag?.name || '').slice(0, 120);
+        const gameId = String(desc?.market_fee_app || '').slice(0, 20);
+        if (gameName || gameId) {
+          if (steamEmoteGameCache.size >= 50000) steamEmoteGameCache.delete(steamEmoteGameCache.keys().next().value);
+          steamEmoteGameCache.set(cleanName, { gameName, gameId });
+        }
+        emotesMap.set(cleanName, existing);
+      }
+
+      more = nextCursor !== null;
+      startAssetId = nextCursor;
+      if (more) await new Promise(resolve => setTimeout(resolve, 300));
+
     }
   }
-  
+
   return emotesMap;
 }
 
@@ -7472,10 +7437,13 @@ async function countB1Emote(steamId) {
     let startAssetId = null;
     let more = true;
     let pages = 0;
+    const visitedCursors = new Set();
     
-    while (more && pages < 25) {
+    while (more) {
       pages++;
+      if (pages > 200) throw new Error('Steam inventory scan limit reached; keeping the previous count');
       const data = await fetchUserInventory(steamId, startAssetId, source.appId, source.contextId);
+      const nextCursor = nextInventoryCursor(data, visitedCursors);
       if (!data.assets || !data.assets.length) {
         break;
       }
@@ -7495,8 +7463,8 @@ async function countB1Emote(steamId) {
         
       totalCount += pageCount;
         
-      more = data.more_items === 1 || data.more_items === true || data.more_items === '1';
-      startAssetId = more ? data.last_assetid : null;
+      more = nextCursor !== null;
+      startAssetId = nextCursor;
       if (more) await new Promise(resolve => setTimeout(resolve, 200));
     }
   }
@@ -7532,6 +7500,7 @@ async function refreshB1CollectorBatch(concurrency = 2) {
         counts[collector.steamId] = await refreshB1CollectorCachedCount(collector.steamId);
       } catch (err) {
         errors[collector.steamId] = err?.message || 'Steam inventory unavailable';
+        console.warn('B1 inventory refresh deferred:', collector.steamId, errors[collector.steamId]);
         if (dbConnected) {
           await pool.query(
             `INSERT INTO b1_inventory_cache (steam_inventory_id, sync_status, updated_at)
@@ -9718,6 +9687,7 @@ function chatMessageVisibleTo(message = {}, viewerId = null) {
 
 function chatClientCanSee(client, message) {
   if (!client?.chatJoined) return false;
+  if (client.chatBlocked?.has(String(message.steamId || message.steam_id || ''))) return false;
   if (!chatMessageVisibleTo(message, client.steamId || null)) return false;
   const senderId = String(message.steamId || message.steam_id || '');
   const recipientId = String(message.recipientSteamId || '');
@@ -9806,6 +9776,7 @@ async function ensureChatCanPost(accountId, client = pool, channel = 'general') 
 
 async function ensureChatThreadAllowed(accountId, thread, client = pool, adultAccess = false) {
   if (thread.isDm) {
+    await chatSafety.assertContact(accountId, thread.recipientSteamId, client);
     if (!isValidPlayerId(thread.recipientSteamId) || thread.recipientSteamId === accountId) {
       const err = new Error('Choose a valid DM recipient.');
       err.statusCode = 400;
@@ -10073,6 +10044,11 @@ async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, cli
     visibilityClause = `cm.recipient_steam_id IS NULL AND cm.channel = $${params.length + 1}`;
     params.push(thread.channel);
   }
+  if (thread.isDm && viewerId) await chatSafety.assertContact(viewerId, thread.recipientSteamId, client);
+  if (viewerId) {
+    params.push(viewerId);
+    visibilityClause += ` AND NOT EXISTS (SELECT 1 FROM chat_user_blocks ub WHERE ub.account_id = $${params.length} AND ub.target_id = cm.steam_id)`;
+  }
   const result = await client.query(
     `SELECT *
      FROM (
@@ -10205,6 +10181,7 @@ async function updateChatMessage(accountId, messageId, body, client = pool, opti
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
   const original = await client.query('SELECT channel, recipient_steam_id, moderation_status FROM chat_messages WHERE id = $1 AND steam_id = $2 AND deleted_at IS NULL', [messageId, accountId]);
   if (!original.rows[0] || original.rows[0].moderation_status !== 'visible') throw Object.assign(new Error('Message is unavailable.'), { statusCode: 404 });
+  if (original.rows[0].recipient_steam_id) await chatSafety.assertContact(accountId, original.rows[0].recipient_steam_id, client);
   await ensureChatCanPost(accountId, client, original.rows[0].recipient_steam_id ? 'dm' : original.rows[0].channel);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
@@ -10296,7 +10273,7 @@ async function resolveChatReactionEmote(accountId, value, client = pool) {
 async function toggleChatReaction(accountId, messageId, emoteValue, client = pool, options = {}) {
   await ensureChatMessageAdultAccess(messageId, options.adultAccess === true, client);
   const message = await client.query(
-    `SELECT id, channel, recipient_steam_id
+    `SELECT id, steam_id, channel, recipient_steam_id
      FROM chat_messages
      WHERE id = $1
        AND deleted_at IS NULL
@@ -10314,6 +10291,8 @@ async function toggleChatReaction(accountId, messageId, emoteValue, client = poo
     err.statusCode = 404;
     throw err;
   }
+  const reactionTarget = message.rows[0].steam_id === accountId ? message.rows[0].recipient_steam_id : message.rows[0].steam_id;
+  if (reactionTarget) await chatSafety.assertContact(accountId, reactionTarget, client);
   await ensureChatCanPost(accountId, client, message.rows[0].recipient_steam_id ? 'dm' : message.rows[0].channel);
   const emote = await resolveChatReactionEmote(accountId, emoteValue, client);
   const name = normalizeEmoteName(emote.name);
@@ -17518,6 +17497,20 @@ app.get('/api/chat/history', async (req, res) => {
   }
 });
 
+app.get('/community-qol.js', (req, res) => res.sendFile(path.join(__dirname, 'support/community-qol-client.js')));
+registerChatSafetyRoutes(app, {
+  pool, requireUser, moderation: chatModeration, safety: chatSafety, rateLimit,
+  adultAccess: req => requestHasAdultAccess(req, req.steamId),
+  changed: (accountId, blocked) => {
+    chatClients.forEach(client => {
+      if (client.steamId === accountId) {
+        client.chatBlocked = new Set(blocked);
+        sendChatClient(client, { type: 'chat_safety_changed' });
+      }
+    });
+  }
+});
+
 app.get('/api/chat/emotes', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -23103,6 +23096,7 @@ async function websocketHasAdultAccess(ws) {
 async function sendChatHistory(ws, threadInput = {}) {
   if (!dbConnected) return sendChatClient(ws, { type: 'chat_error', error: 'Chat database is unavailable.' });
   try {
+    ws.chatBlocked = new Set(await chatSafety.blocks(ws.steamId));
     const thread = chatThreadFromInput(threadInput, ws.steamId || null);
     if (thread.channel === CHAT_NSFW_CHANNEL && !(await websocketHasAdultAccess(ws))) {
       return sendChatClient(ws, { type: 'chat_error', error: 'Fresh 18+ session verification is required for #nsfw.' });
@@ -23226,6 +23220,7 @@ wss.on('connection', (ws, req) => {
       if (data.type === 'auth') {
         const steamId = await getUserFromToken(data.token);
         if (steamId) {
+          ws.chatBlocked = new Set(await chatSafety.blocks(steamId));
           ws.steamId = steamId;
           ws.sessionToken = String(data.token || '');
           ws.adultSessionProof = Object.prototype.hasOwnProperty.call(data, 'adultSession')

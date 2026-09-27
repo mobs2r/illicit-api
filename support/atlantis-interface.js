@@ -69,13 +69,15 @@ function stripRestrictedMarkup(source) {
     .replace(/<div class="setting-item">\s*<span class="setting-label">18\+ Mode<\/span>\s*<button\b[^>]*\bid="adultModeSettingBtn"[^>]*>[\s\S]*?<\/button>\s*<\/div>/gi, "")
     .replace(/<button\b[^>]*\bid="adultToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<div id="ageModal" class="age-modal"[^>]*>[\s\S]*?(?=<div class="command-palette-overlay")/i, "")
-    .replace(/<button\b[^>]*data-chat-channel="nsfw"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<button\b[^>]*data-chat-channel="(?:nsfw|trade)"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<div class="setting-item">\s*<span class="setting-label">Alyx Guide<\/span>[\s\S]*?<\/div>/gi, "")
     .replace(/<div class="setting-item chaster-mode-setting"[^>]*>[\s\S]*?<input\b[^>]*\bid="chasterModeSetting"[^>]*>\s*<\/div>/gi, "")
     .replace(/<div[^>]*id="adultConnectionsSection"[^>]*>[\s\S]*?<\/div>/gi, "")
     .replace(/<button\b[^>]*\bid="assistantToggle"[^>]*>[\s\S]*?<\/button>/gi, "")
     .replace(/<aside\b[^>]*\bid="omertaAssistant"[^>]*>[\s\S]*?<\/aside>/gi, "")
     .replace(/<button\b[^>]*\bid="tabInfo"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<button\b[^>]*\bid="tabAuction"[^>]*>[\s\S]*?<\/button>/gi, "")
+    .replace(/<section class="inventory-section community-trades-section"[^>]*>[\s\S]*?<\/section>/gi, "")
     .replace(/<div id="infoView" style="display: none;">[\s\S]*?(?=<div id="profileView")/i, '<div id="infoView" style="display: none;"></div>\n        ')
     .replace(/Alyx, the Traitor Fox|Alyx Gallery|Alyx Guide|Message Alyx(?:…)?/g, "Community Guide");
   return html;

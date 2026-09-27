@@ -60,10 +60,10 @@ const allowedApi = [
   /^\/api\/me(?:\/(?:refresh-b1|refresh-sar|identities|identity|identity-display|google-profile-display|credentials|account|connections|socials|2fa(?:\/(?:setup|enable))?|recovery|recovery-codes|phone\/(?:request|verify)))?$/,
   /^\/api\/(?:logout|logout-all|sessions(?:\/[^/]+)?|settings|transactions)$/,
   /^\/api\/public\/(?:leaderboard|weekly-leaderboard|global-stats|tip-leaderboard|players\/search|b1-collectors(?:\/refresh)?|b1count\/[^/]+|profile\/(?:username\/|id\/|uid\/)?[^/]+|item\/[^/]+)$/,
-  /^\/api\/chat\/(?:history|resolve-user|dm-contacts|dm-threads|rooms|message(?:\/\d+(?:\/reaction)?)?|moderation(?:\/(?:message\/\d+\/hide|ban|unban))?)$/,
+  /^\/api\/chat\/(?:safety|blocks|reports(?:\/\d+\/review)?|history|resolve-user|dm-contacts|dm-threads|rooms|message(?:\/\d+(?:\/reaction)?)?|moderation(?:\/(?:message\/\d+\/hide|ban|unban))?)$/,
   /^\/api\/game\/(?:zap|send|typing\/(?:start|submit|stats|races(?:\/(?:quickplay|[^/]+)(?:\/(?:join|start|progress|leave))?)?)|pool-result)$/,
   /^\/api\/(?:arcade\/shop|arcade\/buy|shop\/items|shop\/buy|inventory(?:\/(?:overview|equip|repair|effects|[^/]+\/preferences))?)$/,
-  /^\/api\/(?:auction(?:\/(?:history\/[^/]+|list|cancel-listing|buy|buy-order|cancel-order|fill-order))?|trades(?:\/(?:create|respond))?|trade-candidates(?:\/hide)?|follows\/add|friends(?:\/(?:add|accept|remove))?)$/,
+  /^\/api\/(?:follows\/add|friends(?:\/(?:add|accept|remove))?)$/,
   /^\/api\/(?:rewards(?:\/claim)?|chess\/rooms(?:\/[a-f0-9]+)?|place(?:\/world(?:\/config|\/pixel|\/batch)?|\/palette|\/pixel)?)$/,
 ];
 const restrictedRoute = /^(?:\/auth\/chaster(?:\/|$)|\/api\/(?:guide|(?:chaster|chasterstrike)(?:\/|$)|(?:adult|nsfw|e621|lovense|pishock)(?:[-/]|$)))/i;
@@ -80,7 +80,7 @@ function sanitizePayload(value, route = "") {
         if (!item || typeof item !== "object") return true;
         const channel = String(item.channel || "").toLowerCase();
         const body = String(item.body || item.content || "");
-        return channel !== "nsfw" && !restrictedText.test(body);
+        return !["nsfw", "trade"].includes(channel) && !restrictedText.test(body);
       });
     }
     return items;
@@ -104,6 +104,7 @@ function httpAllowed(path) {
       "/ready",
       "/interface-languages.js",
       "/community-pages.css",
+      "/community-qol.js",
       "/assets/library/minecraft.jpg",
       "/assets/library/webfishing.jpg",
       "/library-assets/hls.min.js",
@@ -126,7 +127,7 @@ function httpAllowed(path) {
 function socketAllowed(data) {
   return (
     socketTypes.has(data.type) &&
-    String(data.channel || "").toLowerCase() !== "nsfw" &&
+    !["nsfw", "trade"].includes(String(data.channel || "").toLowerCase()) &&
     !data.adultSession &&
     !data.gifUrl &&
     !data.gif_url &&
@@ -200,7 +201,7 @@ function middleware(req, res, next) {
     return res
       .status(404)
       .json({ error: "This feature is not part of Atlantis Chat." });
-  if (req.query.adult || req.query.includeAdult || String(req.query.channel || "").toLowerCase() === "nsfw")
+  if (req.query.adult || req.query.includeAdult || ["nsfw", "trade"].includes(String(req.query.channel || "").toLowerCase()))
     return res.status(403).json({ error: "This option is unavailable." });
   const original = res.json.bind(res);
   res.json = (payload) => {
@@ -224,7 +225,7 @@ function bodyPolicy(req, res, next) {
       && Object.keys(body.settings).some((key) => restrictedKey.test(key)))
     return res.status(403).json({ error: "Atlantis settings are SFW only." });
   if (
-    body.channel === "nsfw" ||
+    ["nsfw", "trade"].includes(String(body.channel || "").toLowerCase()) ||
     body.adult === true ||
     body.includeAdult === true ||
     body.gifUrl ||
