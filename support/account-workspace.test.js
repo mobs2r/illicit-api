@@ -177,7 +177,7 @@ test('item visibility is bounded, private to each account and cannot poison shar
   assert.equal(withItemVisibility(snapshot, {}).items[0].hidden, false);
   assert.equal(snapshot.items[0].hidden, undefined);
   assert.match(source, /if \(profileSettings.cryptoAvatar && !hiddenAssets.has\(profileSettings.cryptoAvatar\)\)/);
-  assert.match(source, /filter\(item => !hiddenAssets.has\(item.key\)\)/);
+  assert.match(source, /withItemVisibility\(\{ items: cryptoProfile.nfts \}, profileSettings\).items.filter\(item => isSelfRequest \|\| !item.hidden\)/);
   const vm = require('node:vm');
   const sanitize = vm.runInNewContext(source.slice(source.indexOf('function sanitizeUserSettings('), source.indexOf('async function resolveProfileAvatarFromSettings(')) + '\nsanitizeUserSettings', { hiddenAssetKeys });
   const settings = sanitize({ hiddenExternalItems: [key, key, 'bad'], cryptoAvatar: key });
@@ -195,7 +195,7 @@ test('NFT spam screening rejects phishing metadata without rejecting normal arti
     { name: 'Token', contract: { isSpam: true } }
   ]) assert.ok(nftSpamReasons(row).length);
   assert.equal(assetLabel('A\u202e<>\u0000rt'), 'Art');
-  assert.equal(sanitizeNftRows({ ownedNfts: [{ network: 'base-mainnet', contractAddress: address, tokenId: '1', description: 'Claim at https://fake.example' }] }).length, 0);
+  assert.equal(sanitizeNftRows({ ownedNfts: [{ network: 'base-mainnet', contractAddress: address, tokenId: '1', description: 'Claim at https://fake.example' }] })[0].defaultHidden, true);
 });
 
 test('Solana public NFT viewer filters fungibles, foreign owners and spam without granting ownership', async () => {
@@ -208,7 +208,8 @@ test('Solana public NFT viewer filters fungibles, foreign owners and spam withou
     assert.equal(request.params.ownerAddress, owner);
     return { ok: true, json: async () => ({ result: { items: [nft, { ...nft, interface: 'FungibleToken' }, { ...nft, ownership: { owner: 'other' } }, { ...nft, content: { metadata: { name: 'Claim at https://fake.example' } } }] } }) };
   });
-  assert.equal(result.items.length, 1);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.items[1].defaultHidden, true);
   assert.equal(result.watchOnly, true);
   assert.equal(result.items[0].imageUrl, null);
   assert.equal(result.items[0].verifiedWalletOwner, false);
@@ -228,7 +229,8 @@ test('Nexus entitlement matches the supplied Ethereum asset, never its name or w
     { network, contractAddress, tokenId: '2', isSpam: 'true' },
     { network, contractAddress }
   ] });
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[3].defaultHidden, true);
   assert.equal(rows[0].cosmetic, 'nexus-companion');
   assert.equal(rows[1].cosmetic, null);
   assert.equal(rows[2].cosmetic, null);

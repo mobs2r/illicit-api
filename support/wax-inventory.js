@@ -1,5 +1,5 @@
 'use strict';
-const { assetLabel, nftSpamReasons } = require('./asset-safety');
+const { assetLabel, nftSpamReasons, reviewedCollection } = require('./asset-safety');
 
 function waxAccount(value) {
   const account = String(value || '').trim().toLowerCase();
@@ -8,11 +8,14 @@ function waxAccount(value) {
 
 function waxAsset(item, account) {
   const id = String(item?.asset_id || '');
-  if (!/^\d{1,20}$/.test(id) || item.owner !== account || item.burned_at_block || nftSpamReasons(item).length) return null;
+  if (!/^\d{1,20}$/.test(id) || item.owner !== account || item.burned_at_block) return null;
+  const spamReasons = nftSpamReasons(item);
+  if (!reviewedCollection(item, 'wax-mainnet', item.collection?.collection_name)) spamReasons.push('unverified');
   const media = String(item.data?.img || '');
   const imageUrl = /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z2-7]{20,120})(?:\/[\w.-]+)*$/.test(media) ? `https://ipfs.io/ipfs/${media}` : null;
   return {
     key: `wax:atomicassets:${id}`, assetId: id, network: 'wax-mainnet', networkLabel: 'WAX',
+    defaultHidden: spamReasons.length > 0, spamReasons,
     collection: String(item.collection?.collection_name || '').slice(0, 100),
     name: assetLabel(item.data?.name, `WAX asset #${id}`), imageUrl,
     marketplaceUrl: `https://wax.atomichub.io/explorer/asset/wax-mainnet/${id}`,

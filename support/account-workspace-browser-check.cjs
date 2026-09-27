@@ -21,7 +21,10 @@ const assert = require('node:assert/strict');
     });
     await page.route('https://**/*', route => {
       const pathname = new URL(route.request().url()).pathname;
-      if (new URL(route.request().url()).hostname === 'account-workspace.test' && pathname === '/') return route.fulfill({ path: process.env.FRONTEND_HTML || path.resolve(__dirname, '../index.html'), contentType: 'text/html' });
+      if (new URL(route.request().url()).hostname === 'account-workspace.test' && pathname === '/') {
+        const body = require('node:fs').readFileSync(process.env.FRONTEND_HTML || path.resolve(__dirname, '../index.html'), 'utf8').replace('function publicCryptoProfileHtml', 'window.__qaCryptoProfile = publicCryptoProfileHtml; function publicCryptoProfileHtml');
+        return route.fulfill({ body, contentType: 'text/html' });
+      }
       if (pathname === '/api/logout') { signedIn = false; return route.fulfill({ json: { success: true } }); }
       if (pathname === '/api/me') return route.fulfill(signedIn ? { json: { steamId: '76561198000000000', username: 'Test account', balance: 1, identities: [{ provider: 'wallet', providerUserId: address, walletApp: 'metamask', displayOnProfile: false }] } } : { status: 401, json: { error: 'Sign in' } });
       if (pathname === '/api/auth/config') return route.fulfill({ json: { providers: { steam: { enabled: true }, google: { enabled: true }, wallet: { enabled: true }, kakao: { enabled: false } } } });
@@ -115,6 +118,47 @@ const assert = require('node:assert/strict');
     }
     await page.locator('[data-backpack-page="native"]').click();
     assert.equal(await page.locator('#externalBackpack').isVisible(), false);
+    const spamKey = 'eth-mainnet:0x3333333333333333333333333333333333333333:7';
+    await page.evaluate(({ nftKey, spamKey }) => {
+      const root = document.createElement('div');
+      root.id = 'portfolioQa';
+      root.style.cssText = 'position:fixed;inset:12px;z-index:999999;background:#151211;color:#eee;overflow:auto;padding:12px;box-sizing:border-box';
+      const profile = { configured: true, balances: [
+        { key: 'token:eth-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Ethereum', priceUsd: 2800.50, usdValue: 4200.75, balance: '1.5', change24h: 2.47 },
+        { key: 'token:base-mainnet:native', name: 'Ethereum', symbol: 'ETH', networkLabel: 'Base', priceUsd: 2800.50, usdValue: 560.10, balance: '.2', change24h: -1.08 },
+        { key: 'token:opt-mainnet:0x4444444444444444444444444444444444444444', name: 'WAR', symbol: 'WAR', networkLabel: 'Optimism', balance: '1', defaultHidden: true, hidden: true, spamReasons: ['unpriced'] }
+      ], nfts: [
+        { key: nftKey, name: 'Nexus Companion', networkLabel: 'Ethereum', collection: 'Reviewed collectible', hidden: false, marketplaceUrl: 'https://opensea.io/item/ethereum/0x2222222222222222222222222222222222222222/1' },
+        { key: spamKey, name: 'USDT Voucher', networkLabel: 'Ethereum', defaultHidden: true, hidden: true, spamReasons: ['scam-promotion'], imageUrl: 'https://nft-cdn.alchemy.com/spam.png' }
+      ] };
+      root.innerHTML = window.__qaCryptoProfile(profile, true);
+      document.body.append(root);
+      window.portfolioQaProfile = profile;
+    }, { nftKey, spamKey });
+    assert.equal(await page.locator('#portfolioQa img[src*="spam"]').count(), 0, 'hidden spam artwork must not be requested');
+    assert.equal(await page.getByText('Hidden assets (2)', { exact: true }).count(), 1);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.locator('#portfolioQa').evaluate(root => root.scrollWidth - root.clientWidth);
+      assert.ok(overflow <= 1, `Portfolio overflow at ${width}: ${overflow}`);
+      if (process.env.QA_OUTPUT_DIR) await page.screenshot({ path: path.join(process.env.QA_OUTPUT_DIR, `portfolio-${width}.png`) });
+    }
+    await page.locator('#portfolioQa .crypto-hidden > summary').click();
+    await page.locator('#portfolioQa .crypto-hidden .crypto-nft > summary').click();
+    const spamButton = page.locator('#portfolioQa [data-crypto-visibility="' + spamKey + '"]');
+    failSave = true;
+    await Promise.all([saveResponse(), spamButton.click()]);
+    await spamButton.waitFor();
+    await page.waitForFunction(key => !document.querySelector('[data-crypto-visibility="' + key + '"]').disabled, spamKey);
+    assert.ok(!savedSettings.shownExternalItems?.includes(spamKey), 'failed unhide must roll back');
+    failSave = false;
+    await Promise.all([saveResponse(), spamButton.click()]);
+    await page.getByText('Hidden assets (1)', { exact: true }).waitFor();
+    assert.ok(savedSettings.shownExternalItems.includes(spamKey));
+    assert.equal(await page.locator('#portfolioQa img[src*="spam"]').count(), 2, 'artwork appears only after explicit unhide');
+    const publicMarkup = await page.evaluate(() => window.__qaCryptoProfile({ ...window.portfolioQaProfile, nfts: window.portfolioQaProfile.nfts.map(item => ({ ...item, hidden: true })) }, false));
+    assert.doesNotMatch(publicMarkup, /USDT Voucher|WAR|Hidden assets|data-crypto-visibility/);
+    await page.locator('#portfolioQa').evaluate(root => root.remove());
     await page.locator('[data-backpack-page="nfts"]').click();
     await page.getByText('Test NFT', { exact: true }).waitFor();
     await page.locator('#settingsToggle').click();

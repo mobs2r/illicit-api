@@ -34,16 +34,17 @@ test('portfolio tokens identify only the configured TripCoin contract', () => {
   assert.equal(metadataFallback[0].balance, '1');
 });
 
-test('NFT rows reject spam and untrusted avatar media', () => {
+test('NFT rows retain recoverable spam while rejecting untrusted avatar media', () => {
   const contract = '0x2222222222222222222222222222222222222222';
   const rows = sanitizeNftRows({ data: { ownedNfts: [
     { network: 'eth-mainnet', contract: { address: contract, name: 'Good' }, tokenId: '1', name: 'Good #1', image: { cachedUrl: 'https://nft-cdn.alchemy.com/a.png' } },
     { network: 'eth-mainnet', contract: { address: contract, name: 'Spam', isSpam: true }, tokenId: '2', image: { cachedUrl: 'https://nft-cdn.alchemy.com/b.png' } },
     { network: 'eth-mainnet', contract: { address: contract, name: 'Tracker' }, tokenId: '3', image: { cachedUrl: 'https://tracker.invalid/pixel.svg' } }
   ] } });
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(rows[0].imageUrl, 'https://nft-cdn.alchemy.com/a.png');
-  assert.equal(rows[1].imageUrl, null);
+  assert.equal(rows[1].defaultHidden, true);
+  assert.equal(rows[2].imageUrl, null);
   assert.equal(selectedNftAvatar(rows, rows[0].key)?.name, 'Good #1');
   assert.equal(trustedMediaUrl('http://nft-cdn.alchemy.com/a.png'), null);
 });

@@ -5517,6 +5517,10 @@ const ARCADE_CATALOG = [
   { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'solana', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'avalancheBall', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'polygonBall', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'usdcBall', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'apeBall', type: 'ball', price: 120, rarity: 'Rare' },
   { id: 'pearlBall', type: 'ball', price: 140, rarity: 'Rare' },
   { id: 'rubyBall', type: 'ball', price: 180, rarity: 'Epic' },
   { id: 'slimeBall', type: 'ball', price: 160, rarity: 'Epic' },
@@ -6336,6 +6340,7 @@ function sanitizeUserSettings(value) {
       : '';
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'hiddenExternalItems')) settings.hiddenExternalItems = hiddenAssetKeys(raw.hiddenExternalItems);
+  if (Object.prototype.hasOwnProperty.call(raw, 'shownExternalItems')) settings.shownExternalItems = hiddenAssetKeys(raw.shownExternalItems);
   if (settings.hiddenExternalItems?.includes(settings.cryptoAvatar)) settings.cryptoAvatar = '';
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) {
     settings.theme = raw.theme === 'light' ? 'light' : 'dark';
@@ -18620,7 +18625,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
           const nft = await cryptoProfileClient.loadOwnedNft(row.provider_user_id, profileSettings.cryptoAvatar).catch(() => null);
           result = setCachedValue(key, { nft }, 30 * 1000);
         }
-        cryptoAvatar = selectedNftAvatar(result.nft ? [result.nft] : [], profileSettings.cryptoAvatar);
+        const visibleArtwork = withItemVisibility({ items: result.nft ? [result.nft] : [] }, profileSettings).items.filter(item => !item.hidden);
+        cryptoAvatar = selectedNftAvatar(visibleArtwork, profileSettings.cryptoAvatar);
         if (cryptoAvatar) break;
       }
     }
@@ -18784,8 +18790,8 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         address: isSelfRequest || walletIsPublic ? cryptoProfile.address : null,
         provider: cryptoProfile.provider,
         partial: cryptoProfile.partial === true,
-        balances: isSelfRequest || publicCryptoBalances ? cryptoProfile.tokens : [],
-        nfts: isSelfRequest || publicCryptoNfts ? cryptoProfile.nfts.filter(item => !hiddenAssets.has(item.key)) : [],
+        balances: isSelfRequest || publicCryptoBalances ? withItemVisibility({ items: cryptoProfile.tokens }, profileSettings).items.filter(item => isSelfRequest || !item.hidden) : [],
+        nfts: isSelfRequest || publicCryptoNfts ? withItemVisibility({ items: cryptoProfile.nfts }, profileSettings).items.filter(item => isSelfRequest || !item.hidden) : [],
         tripCoin: isSelfRequest || publicCryptoBalances ? cryptoProfile.tripCoin : null,
         selectedAvatar: cryptoAvatar,
         publicBalances: publicCryptoBalances,

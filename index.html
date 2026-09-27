@@ -2594,8 +2594,9 @@
     }
 
     .crypto-profile {
-      background: linear-gradient(135deg, rgba(14, 22, 31, .96), rgba(29, 13, 29, .94));
-      border: 1px solid rgba(113, 180, 255, .28);
+      background: linear-gradient(135deg, #1c1715, #141110);
+      color: #eee9e5;
+      border: 1px solid #694338;
       border-radius: 14px;
       display: grid;
       gap: 12px;
@@ -2603,8 +2604,7 @@
       padding: 14px;
     }
 
-    .crypto-profile-head,
-    .crypto-balance-row {
+    .crypto-profile-head {
       align-items: center;
       display: flex;
       gap: 10px;
@@ -2612,15 +2612,51 @@
     }
 
     .crypto-address { color: #9FCBFF; font: 11px/1.3 monospace; overflow-wrap: anywhere; }
-    .crypto-balance-grid { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-    .crypto-balance-row { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 9px; }
-    .crypto-balance-row strong { color: #FFF; }
+    .crypto-balance-grid { display: grid; gap: 0; border: 1px solid #ffffff16; border-radius: 12px; overflow: hidden; }
+    .crypto-balance-row { min-width: 0; border-bottom: 1px solid #ffffff12; }
+    .crypto-balance-row:last-child { border-bottom: 0; }
+    .crypto-portfolio-line { display: grid; grid-template-columns: minmax(120px, 2fr) repeat(3, minmax(70px, 1fr)); gap: 12px; padding: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+    summary.crypto-portfolio-line { cursor: pointer; list-style: none; }
+    summary.crypto-portfolio-line:hover { background: #ffffff07; }
+    .crypto-portfolio-line > :not(:first-child) { text-align: right; }
+    .crypto-portfolio-line small { display: block; color: #aaa; font-size: 10px; }
+    .crypto-portfolio-labels { color: #aaa; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; background: #ffffff05; }
+    .crypto-asset-name { display: flex; gap: 9px; align-items: center; min-width: 0; }
+    .crypto-asset-name > span { min-width: 0; overflow-wrap: anywhere; }
+    .crypto-token-icon { flex: 0 0 32px; width: 32px; height: 32px; object-fit: contain; border-radius: 50%; background: #ffffff0a; display: grid; place-items: center; font-size: 12px; }
+    .crypto-up { color: #85d7a4; } .crypto-down { color: #ff998d; }
+    .crypto-asset-details { display: grid; gap: 10px; padding: 14px; background: #0000001a; overflow-wrap: anywhere; }
+    .crypto-asset-details > img { width: 100%; max-width: 180px; aspect-ratio: 1; object-fit: contain; border-radius: 8px; }
+    .crypto-asset-links { display: flex; flex-wrap: wrap; gap: 12px; }
+    .crypto-hidden { border: 1px dashed #ffffff25; border-radius: 10px; padding: 10px; }
+    .crypto-hidden > summary { cursor: pointer; color: #b8b1aa; }
+    .crypto-hidden .crypto-nft-grid { margin-top: 12px; }
+    .crypto-nft > summary { list-style: none; cursor: pointer; }
+    .crypto-nft-placeholder { display: grid; place-items: center; aspect-ratio: 1; background: #ffffff06; color: #aaa; font-size: 11px; }
+    @media (max-width: 540px) {
+      .crypto-portfolio-line { grid-template-columns: minmax(85px, 1.5fr) repeat(3, minmax(45px, 1fr)); padding: 10px 6px; gap: 5px; font-size: 11px; }
+      .crypto-token-icon { flex-basis: 24px; width: 24px; height: 24px; }
+      .crypto-asset-name { gap: 5px; }
+    }
     .crypto-nft-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
     .crypto-nft { background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.09); border-radius: 11px; min-width: 0; overflow: hidden; }
     .crypto-nft img { aspect-ratio: 1; display: block; object-fit: cover; width: 100%; }
     .crypto-nft-copy { display: grid; gap: 3px; padding: 8px; }
     .crypto-nft-copy strong, .crypto-nft-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .crypto-nft-copy span { color: #AAA; font-size: 10px; }
+    .crypto-profile .item-meta { color: #b9aaa2; }
+    .crypto-profile .settings-section-title { color: #e6b19c; }
+    .crypto-profile details[open].crypto-nft { grid-column: 1 / -1; }
+    .crypto-profile details[open].crypto-nft > summary { display: flex; align-items: center; }
+    .crypto-profile details[open].crypto-nft > summary > :first-child { width: 90px; flex: 0 0 90px; }
+    body.omerta-light-mode .crypto-profile { background: #fbf8f4; color: #302923; border-color: #cbbcaf; }
+    body.omerta-light-mode .crypto-profile :is(.item-meta, .crypto-portfolio-labels, .crypto-portfolio-line small, .crypto-nft-copy span) { color: #6a5b50; }
+    body.omerta-light-mode .crypto-profile .settings-section-title { color: #7b3a27; }
+    body.omerta-light-mode .crypto-profile .crypto-up { color: #176f42; }
+    body.omerta-light-mode .crypto-profile .crypto-down { color: #b83225; }
+    body.omerta-light-mode .crypto-profile :is(.crypto-hidden > summary, .crypto-nft-placeholder) { color: #6a5b50; }
+    body.omerta-light-mode .crypto-profile .crypto-nft { background: #f0eae3; }
+    body.omerta-light-mode .crypto-profile :is(.crypto-balance-grid, .crypto-balance-row, .crypto-hidden, .crypto-nft) { border-color: #cbbcaf; }
 
     .webfishing-profile-panel {
       display: none;
@@ -23819,6 +23855,7 @@
       profileTagline: '',
       cryptoAvatar: '',
       hiddenExternalItems: [],
+      shownExternalItems: [],
       profileShowcaseItem: 'clash',
       displayBirthday: true,
       soundEnabled: true,
@@ -26742,6 +26779,10 @@
       { id: 'bitcoin', name: 'Bitcoin Ball', type: 'ball', price: 120, color: '#F7931A', symbol: '', crypto: 'btc', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
       { id: 'ethereum', name: 'Ethereum Ball', type: 'ball', price: 120, color: '#627EEA', symbol: '', crypto: 'eth', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
       { id: 'solana', name: 'Solana Ball', type: 'ball', price: 120, color: '#00FFA3', symbol: '', crypto: 'sol', rarity: 'Rare', storeHidden: true, cryptoDonationOnly: true },
+      { id: 'avalancheBall', name: 'Avalanche Ball', type: 'ball', price: 120, color: '#E84142', symbol: 'A', crypto: 'avax', rarity: 'Rare' },
+      { id: 'polygonBall', name: 'Polygon Ball', type: 'ball', price: 120, color: '#8247E5', symbol: 'P', crypto: 'pol', rarity: 'Rare' },
+      { id: 'usdcBall', name: 'USDC Ball', type: 'ball', price: 120, color: '#2775CA', symbol: '$', crypto: 'usdc', rarity: 'Rare' },
+      { id: 'apeBall', name: 'ApeCoin Ball', type: 'ball', price: 120, color: '#2159F5', symbol: 'APE', crypto: 'ape', rarity: 'Rare' },
       { id: 'pearlBall', name: 'Pearl Ball', type: 'ball', price: 140, color: '#F8F0DD', symbol: '', rarity: 'Rare', pearlescent: true },
       { id: 'rubyBall', name: 'Ruby Ball', type: 'ball', price: 180, color: '#B4002D', symbol: '', rarity: 'Epic', animated: true },
       { id: 'slimeBall', name: 'Slime Ball', type: 'ball', price: 160, color: '#62FF6E', symbol: '', rarity: 'Epic', animated: true },
@@ -27665,6 +27706,7 @@
       if (item.crypto === 'eth') return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#627EEA"/><circle cx="17" cy="16" r="9" fill="#f4efea" opacity=".22"/><path d="M24 7 13 25l11 7 11-7L24 7Z" fill="#f4efea"/><path d="M24 34 13 27l11 14 11-14-11 7Z" fill="#dbe4ff"/></svg>`;
       if (item.crypto === 'sol') return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="s-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/></linearGradient></defs><circle cx="24" cy="24" r="22" fill="url(#s-${id})"/><path d="M15 15h20l-4 5H11l4-5Zm2 8h20l-4 5H13l4-5Zm-2 8h20l-4 5H11l4-5Z" fill="#1C1917"/></svg>`;
       if (item.crypto === 'btc') return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#F7931A"/><circle cx="17" cy="16" r="9" fill="#f4efea" opacity=".25"/><path d="M24 10v4h3c4.4 0 7.1 2 7.1 5 0 2-1.1 3.6-3.1 4.4 2.6.7 4.1 2.5 4.1 5.1 0 3.7-3 5.8-7.8 5.8H20v4h-3v-4h-3v-4h3V18h-3v-4h3v-4h3v4h1v-4h3Zm-3 11h5.4c2 0 3-.7 3-2.1 0-1.3-1-2-3-2H21v4.1Zm0 9.2h5.9c2.3 0 3.5-.8 3.5-2.4s-1.2-2.4-3.5-2.4H21v4.8Z" fill="#f4efea"/></svg>`;
+      if (['avax', 'pol', 'usdc', 'ape'].includes(item.crypto)) return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="${item.color}"/><circle cx="24" cy="24" r="18" fill="none" stroke="white" stroke-opacity=".45"/><circle cx="17" cy="14" r="8" fill="white" opacity=".13"/><text x="24" y="25" text-anchor="middle" dominant-baseline="middle" fill="white" font-family="Arial,sans-serif" font-weight="bold" font-size="${item.crypto === 'ape' ? 13 : 25}">${item.symbol}</text></svg>`;
       if (item.id === 'eyeball') {
         const iris = `hsl(${paintHue} 72% 50%)`;
         return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#f4efea"/><circle cx="24" cy="24" r="13" fill="${iris}"/><circle cx="24" cy="24" r="6" fill="#0B0908"/><circle cx="20" cy="20" r="3" fill="#f4efea" opacity=".9"/><circle cx="24" cy="24" r="22" fill="none" stroke="#1C1917" stroke-opacity=".25"/></svg>`;
@@ -29991,6 +30033,7 @@
     }
 
     function clearExternalAccountViews() {
+      ownCryptoProfileSnapshot = null;
       selectBackpackPage('native');
       ['externalInventoryGrid', 'externalInventoryToolbar', 'externalInventoryStatus', 'settingsNftWallet', 'settingsNftStatus'].forEach(id => document.getElementById(id)?.replaceChildren());
       const avatar = document.getElementById('avatarSource');
@@ -30082,7 +30125,7 @@
           const networkSelect = document.getElementById('nftBackpackNetwork');
           data.networks.forEach(item => { if (![...networkSelect.options].some(option => option.value === item.id)) networkSelect.add(new Option(item.name, item.id)); });
         }
-        const html = data.items.map(item => `<article class="external-asset" data-item-hidden="${item.hidden === true}">${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<h4>${escapeHtml(item.name)}</h4><small>${escapeHtml(item.networkLabel || item.type || '')}</small>${item.cosmetic === 'nexus-companion' ? '<p>Nexus Companion · NFT cosmetic</p>' : ''}<small>${page !== 'steam' ? 'NFT only · Not tradable on-site' : item.tradable ? 'Tradable through Steam' : 'Not tradable on Steam'}</small><a href="${escapeHtml(item.marketplaceUrl || item.inventoryUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.marketplaceLabel || (page === 'nfts' ? 'View on OpenSea' : 'View on Steam'))} ↗</a>${page === 'nfts' && !watch && item.imageUrl ? `<button type="button" class="omerta-btn" data-nft-avatar="${escapeHtml(item.key)}" ${item.hidden ? 'hidden' : ''}>Use as profile picture</button>` : ''}${item.marketUrl ? `<br><a href="${escapeHtml(item.marketUrl)}" target="_blank" rel="noopener noreferrer">Steam Market ↗</a>` : ''}<button type="button" class="omerta-btn" data-hide-external="${escapeHtml(item.key)}">${item.hidden ? 'Unhide item' : 'Hide item'}</button></article>`).join('');
+        const html = data.items.map(item => `<article class="external-asset" data-item-hidden="${item.hidden === true}" data-asset-image="${escapeHtml(item.imageUrl || '')}">${item.imageUrl && !item.hidden ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<h4>${escapeHtml(item.name)}</h4>${item.defaultHidden ? '<small>Hidden by default: unverified or potentially unwanted.</small>' : ''}<small>${escapeHtml(item.networkLabel || item.type || '')}</small>${page === 'nfts' ? cryptoAssetLinksHtml({ websiteUrl: item.websiteUrl, xUrl: item.xUrl }) : ''}${item.cosmetic === 'nexus-companion' ? '<p>Nexus Companion · NFT cosmetic</p>' : ''}<small>${page !== 'steam' ? 'NFT only · Not tradable on-site' : item.tradable ? 'Tradable through Steam' : 'Not tradable on Steam'}</small><a href="${escapeHtml(item.marketplaceUrl || item.inventoryUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.marketplaceLabel || (page === 'nfts' ? 'View on OpenSea' : 'View on Steam'))} ↗</a>${page === 'nfts' && !watch && item.imageUrl ? `<button type="button" class="omerta-btn" data-nft-avatar="${escapeHtml(item.key)}" ${item.hidden ? 'hidden' : ''}>Use as profile picture</button>` : ''}${item.marketUrl ? `<br><a href="${escapeHtml(item.marketUrl)}" target="_blank" rel="noopener noreferrer">Steam Market ↗</a>` : ''}<button type="button" class="omerta-btn" data-hide-external="${escapeHtml(item.key)}">${item.hidden ? 'Unhide item' : 'Hide item'}</button></article>`).join('');
         grid.insertAdjacentHTML('beforeend', html);
         filterExternalItems();
         grid.querySelectorAll('[data-hide-external]').forEach(button => button.onclick = async () => {
@@ -30091,16 +30134,19 @@
           const card = button.closest('.external-asset');
           const hide = card.dataset.itemHidden !== 'true';
           const before = [...(userSettings.hiddenExternalItems || [])];
+          const shownBefore = [...(userSettings.shownExternalItems || [])];
           const avatarBefore = userSettings.cryptoAvatar;
           if (hide && before.length >= 500) { showToast('Unhide an item before hiding more.', 'warning'); button.disabled = false; return; }
+          if (!hide && shownBefore.length >= 500) { showToast('Visibility preference limit reached.', 'warning'); button.disabled = false; return; }
           state.saving = true;
           userSettings.hiddenExternalItems = hide ? [...new Set([...before, button.dataset.hideExternal])] : before.filter(key => key !== button.dataset.hideExternal);
+          userSettings.shownExternalItems = hide ? shownBefore.filter(key => key !== button.dataset.hideExternal) : [...new Set([...shownBefore, button.dataset.hideExternal])];
           if (hide && userSettings.cryptoAvatar === button.dataset.hideExternal) userSettings.cryptoAvatar = '';
           const saved = await persistUserSettings();
           state.saving = false;
           if (token !== getSessionToken()) return;
-          if (saved === false) { userSettings.hiddenExternalItems = before; userSettings.cryptoAvatar = avatarBefore; saveSettingsToLocal(); showToast('Could not save item visibility.', 'warning'); }
-          else { card.dataset.itemHidden = String(hide); button.textContent = hide ? 'Unhide item' : 'Hide item'; const equip = card.querySelector('[data-nft-avatar]'); if (equip) equip.hidden = hide; filterExternalItems(); }
+          if (saved === false) { userSettings.hiddenExternalItems = before; userSettings.shownExternalItems = shownBefore; userSettings.cryptoAvatar = avatarBefore; saveSettingsToLocal(); showToast('Could not save item visibility.', 'warning'); }
+          else { card.dataset.itemHidden = String(hide); button.textContent = hide ? 'Unhide item' : 'Hide item'; const equip = card.querySelector('[data-nft-avatar]'); if (equip) equip.hidden = hide; const artwork = card.querySelector('img'); if (hide) artwork?.remove(); else if (!artwork && card.dataset.assetImage) { const img = document.createElement('img'); img.src = card.dataset.assetImage; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; card.prepend(img); } filterExternalItems(); }
           button.disabled = false;
         });
         grid.querySelectorAll('[data-nft-avatar]').forEach(button => button.onclick = async () => {
@@ -33818,18 +33864,66 @@
       return bonusHtml + typingHtml + statsGridHtml;
     }
 
+    let ownCryptoProfileSnapshot = null;
+    document.addEventListener('click', event => {
+      const button = event.target.closest?.('[data-crypto-visibility]');
+      if (button) changeProfileAssetVisibility(button);
+    });
+    function cryptoAssetLinksHtml(asset) {
+      return '<div class="crypto-asset-links">' + [[asset.marketplaceUrl, asset.marketplaceLabel || 'View on OpenSea'], [asset.explorerUrl, 'Explorer'], [asset.websiteUrl, 'Website'], [asset.xUrl, 'X']].filter(([url]) => {
+        try { const parsed = new URL(url); return parsed.protocol === 'https:' && !parsed.username && !parsed.password; } catch { return false; }
+      }).map(([url, label]) => '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer nofollow">' + escapeHtml(label) + ' ↗</a>').join('') + '</div>';
+    }
+
+    async function changeProfileAssetVisibility(button) {
+      if (!getSessionToken() || externalBackpackState.saving) return;
+      const key = button.dataset.cryptoVisibility, hide = button.dataset.hide === 'true';
+      const before = { hiddenExternalItems: [...(userSettings.hiddenExternalItems || [])], shownExternalItems: [...(userSettings.shownExternalItems || [])], cryptoAvatar: userSettings.cryptoAvatar };
+      const destination = hide ? before.hiddenExternalItems : before.shownExternalItems;
+      if (destination.length >= 500 && !destination.includes(key)) { showToast('Visibility preference limit reached.', 'warning'); return; }
+      externalBackpackState.saving = true; button.disabled = true;
+      const session = getSessionToken();
+      userSettings.hiddenExternalItems = hide ? [...new Set([...before.hiddenExternalItems, key])] : before.hiddenExternalItems.filter(value => value !== key);
+      userSettings.shownExternalItems = hide ? before.shownExternalItems.filter(value => value !== key) : [...new Set([...before.shownExternalItems, key])];
+      if (hide && userSettings.cryptoAvatar === key) userSettings.cryptoAvatar = '';
+      const saved = await persistUserSettings();
+      externalBackpackState.saving = false;
+      if (session !== getSessionToken()) return;
+      if (saved === false) {
+        Object.assign(userSettings, before); saveSettingsToLocal();
+        button.disabled = false; showToast('Could not save item visibility.', 'warning'); return;
+      }
+      const section = button.closest('.crypto-profile');
+      if (section && ownCryptoProfileSnapshot) {
+        for (const asset of [...(ownCryptoProfileSnapshot.balances || []), ...(ownCryptoProfileSnapshot.nfts || [])]) if (asset.key === key) asset.hidden = hide;
+        section.outerHTML = publicCryptoProfileHtml(ownCryptoProfileSnapshot, true);
+      }
+    }
+
     function publicCryptoProfileHtml(crypto = {}, isSelf = false) {
+      if (isSelf) ownCryptoProfileSnapshot = crypto;
       const balances = Array.isArray(crypto.balances) ? crypto.balances : [];
       const nfts = Array.isArray(crypto.nfts) ? crypto.nfts : [];
       if (!balances.length && !nfts.length) {
         if (!isSelf || !crypto.configured) return '';
-        return `<section class="crypto-profile"><div class="crypto-profile-head"><div><strong>Crypto profile</strong><div class="item-meta">Connect a wallet and choose what to share in Privacy.</div></div></div></section>`;
+        return '<section class="crypto-profile"><strong>Crypto profile</strong><div class="item-meta">Connect a wallet and choose what to share in Privacy.</div></section>';
       }
-      const address = String(crypto.address || '');
-      const addressLabel = address ? `${address.slice(0, 8)}…${address.slice(-6)}` : 'Verified wallet';
-      const balanceHtml = balances.length ? `<div><div class="settings-section-title">Wallet balances</div><div class="crypto-balance-grid">${balances.map(token => `<div class="crypto-balance-row"><div><strong>${escapeHtml(token.symbol || 'TOKEN')}</strong><div class="item-meta">${escapeHtml(token.networkLabel || token.network || '')}</div></div><div style="text-align:right"><strong>${escapeHtml(String(token.balance || '0'))}</strong>${token.usdValue !== null && token.usdValue !== undefined ? `<div class="item-meta">$${escapeHtml(Number(token.usdValue).toLocaleString(undefined, { maximumFractionDigits: 2 }))}</div>` : ''}</div></div>`).join('')}</div></div>` : '';
-      const nftHtml = nfts.length ? `<div><div class="settings-section-title">NFT collection</div><div class="crypto-nft-grid">${nfts.map(nft => `<article class="crypto-nft">${nft.imageUrl ? `<img src="${escapeHtml(nft.imageUrl)}" alt="${escapeHtml(nft.name || 'NFT')}" loading="lazy" referrerpolicy="no-referrer">` : ''}<div class="crypto-nft-copy"><strong>${escapeHtml(nft.name || 'NFT')}</strong><span>${escapeHtml(nft.collection || nft.networkLabel || '')}</span></div></article>`).join('')}</div></div>` : '';
-      return `<section class="crypto-profile"><div class="crypto-profile-head"><div><strong>Onchain profile</strong><div class="crypto-address">${escapeHtml(addressLabel)}</div></div>${crypto.partial ? '<span class="chasterstrike-status pending">Partial</span>' : '<span class="chasterstrike-status ready">Live</span>'}</div>${balanceHtml}${nftHtml}</section>`;
+      const hidden = asset => asset.hidden === true || (asset.hidden === undefined && asset.defaultHidden === true);
+      const usd = value => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: value > 0 && value < .01 ? 8 : 2 }).format(value) : 'N/A';
+      const action = asset => isSelf && asset.key ? '<button type="button" class="omerta-btn" data-crypto-visibility="' + escapeHtml(asset.key) + '" data-hide="' + !hidden(asset) + '">' + (hidden(asset) ? 'Unhide item' : 'Hide item') + '</button>' : '';
+      const caution = asset => asset.defaultHidden ? '<small class="item-meta">' + escapeHtml((asset.spamReasons || []).includes('unpriced') ? 'No reliable price available. Hidden by default.' : (asset.spamReasons || []).some(reason => reason !== 'unverified') ? 'Potential spam. Do not follow claim links or share wallet secrets.' : 'Unverified collection. Review before showing.') + '</small>' : '';
+      const image = (asset, className = '') => asset.imageUrl && !hidden(asset) ? '<img class="' + className + '" src="' + escapeHtml(asset.imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="' + (className || 'crypto-nft-placeholder') + '">' + (className ? escapeHtml((asset.symbol || 'NFT').slice(0, 3)) : hidden(asset) ? 'Hidden artwork' : 'No artwork') + '</span>';
+      const details = asset => '<div class="crypto-asset-details">' + (hidden(asset) ? '' : image(asset)) + '<strong>' + escapeHtml(asset.name || asset.symbol || 'NFT') + '</strong><small>' + escapeHtml(asset.networkLabel || asset.network || '') + '</small><code>' + escapeHtml(asset.contractAddress || asset.tokenAddress || asset.key || 'Native asset') + '</code>' + caution(asset) + cryptoAssetLinksHtml(asset) + action(asset) + '</div>';
+      const tokenRow = token => {
+        const change = token.change24h, hasChange = typeof change === 'number' && Number.isFinite(change);
+        return '<details class="crypto-balance-row"><summary class="crypto-portfolio-line"><span class="crypto-asset-name">' + image(token, 'crypto-token-icon') + '<span><strong>' + escapeHtml(token.symbol || 'TOKEN') + '</strong><small>' + escapeHtml(token.networkLabel || token.network || '') + '</small></span></span><span>' + usd(token.priceUsd) + '</span><span class="' + (hasChange ? change < 0 ? 'crypto-down' : 'crypto-up' : '') + '" title="24-hour price change">' + (hasChange ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : 'N/A') + '</span><span><strong>' + usd(token.usdValue) + '</strong><small title="' + escapeHtml(String(token.balance || '0')) + '">' + escapeHtml(Number(token.balance || 0).toLocaleString(undefined, { maximumSignificantDigits: 6 })) + ' ' + escapeHtml(token.symbol || '') + '</small></span></summary>' + details(token) + '</details>';
+      };
+      const tokenList = rows => '<div class="crypto-balance-grid"><div class="crypto-portfolio-line crypto-portfolio-labels"><span>Asset</span><span>Price</span><span>24h</span><span>Value / Held</span></div>' + rows.map(tokenRow).join('') + '</div>';
+      const nftList = rows => '<div class="crypto-nft-grid">' + rows.map(nft => '<details class="crypto-nft"><summary>' + image(nft) + '<div class="crypto-nft-copy"><strong>' + escapeHtml(nft.name || 'NFT') + '</strong><span>' + escapeHtml(nft.collection || nft.networkLabel || '') + '</span></div></summary>' + details(nft) + '</details>').join('') + '</div>';
+      const visibleTokens = balances.filter(asset => !hidden(asset)), visibleNfts = nfts.filter(asset => !hidden(asset));
+      const hiddenTokens = isSelf ? balances.filter(hidden) : [], hiddenNfts = isSelf ? nfts.filter(hidden) : [];
+      const total = visibleTokens.reduce((sum, token) => sum + (Number.isFinite(token.usdValue) ? token.usdValue : 0), 0);
+      return '<section class="crypto-profile"><div class="crypto-profile-head"><div><strong>Onchain portfolio</strong><div class="item-meta">Priced holdings · ' + usd(total) + ' USD</div></div><span class="item-meta">' + (crypto.partial ? 'Partial snapshot' : 'Snapshot') + '</span></div><small class="item-meta">Prices are estimates. N/A means market data is unavailable.</small>' + (visibleTokens.length ? tokenList(visibleTokens) : '') + (visibleNfts.length ? '<div class="settings-section-title">NFT collection</div>' + nftList(visibleNfts) : '') + (isSelf ? '<details class="crypto-hidden"><summary>Hidden assets (' + (hiddenTokens.length + hiddenNfts.length) + ')</summary><p class="item-meta">Only you can see these here. Unhiding shows an asset on your profile when your sharing settings allow it. This does not verify it.</p>' + (hiddenTokens.length ? tokenList(hiddenTokens) : '') + (hiddenNfts.length ? nftList(hiddenNfts) : '') + '</details>' : '') + '</section>';
     }
 
     function publicInventoryGrid(inventory = []) {
@@ -39543,6 +39637,9 @@
         ctx.fill();
       } else if (item.crypto === 'sol') {
         ctx.strokeStyle = '#1C1917'; ctx.lineWidth = 3; [-4,0,4].forEach(y => { ctx.beginPath(); ctx.moveTo(-radius * .55, y); ctx.lineTo(radius * .55, y - 2); ctx.stroke(); });
+      } else if (['avax', 'pol', 'usdc', 'ape'].includes(item.crypto)) {
+        ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, radius * .8, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(8, radius * (item.crypto === 'ape' ? .65 : 1.1))}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(item.symbol, 0, 0);
       } else if (item.symbol && item.type !== 'cue_ball') {
         ctx.fillStyle = item.color === '#0B0908' ? '#F4EFEA' : '#1C1917';
         if (item.symbol === '\u26A1') drawZapMark(ctx, radius, ctx.fillStyle, 0.94);
