@@ -59,3 +59,15 @@ test('empty or zero SAR configuration cannot silently disable the level boost', 
   assert.equal(rate('.002'), .002);
   assert.ok(server.includes('const SAR_LEVEL_BONUS_PER_LEVEL_VALUE = normalizeSarBonusRate(SAR_LEVEL_BONUS_PER_LEVEL)'));
 });
+
+test('SAR bonus is displayed separately from the combined arcade bonus', () => {
+  const sarLevelMultiplier = helper(server, 'sarLevelMultiplier');
+  const bonus = helper(server, 'sarBonusPercentForLevel', {
+    sarLevelMultiplier,
+    bonusPercentFromMultiplier: value => Math.round((Math.max(Number(value) || 1, 1) - 1) * 10000) / 100
+  });
+  assert.equal(bonus(136), 1.36);
+  assert.equal(bonus(877), 8.77);
+  assert.match(html, /SAR bonus/);
+  assert.match(html, /Total bonus/);
+});

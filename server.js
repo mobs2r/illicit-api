@@ -7263,6 +7263,10 @@ function sarLevelMultiplier(level, bonusPerLevel = 0.0001) {
   return 1 + safeLevel * safeRate;
 }
 
+function sarBonusPercentForLevel(level, bonusPerLevel = 0.0001) {
+  return bonusPercentFromMultiplier(sarLevelMultiplier(level, bonusPerLevel));
+}
+
 function applyB1BonusAmount(amount, b1Bonus, extraMultiplier = 1) {
   const baseAmount = Math.max(Number(amount) || 0, 0);
   const multiplier = Math.max(Number(extraMultiplier) || 1, 0) * Math.max(Number(b1Bonus?.multiplier) || 1, 1);
@@ -8005,7 +8009,7 @@ async function refreshSarLevel(accountId, steamInventoryId, options = {}) {
       broadcastToUser(accountId, {
         type: 'sar_level_update',
         sar_level: payload.level,
-        sar_bonus_percent: bonusPercentFromMultiplier(sarMultiplier),
+        sar_bonus_percent: sarBonusPercentForLevel(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
         coin_bonus_percent: bonusPercentFromMultiplier(b1Multiplier + sarMultiplier - 1),
         status: payload.status
       });
@@ -15172,9 +15176,7 @@ app.post('/api/me/refresh-b1', requireUser, async (req, res) => {
       success: true,
       count: parseInt(count) || 0,
       sarLevel: sar.level,
-      sarBonusPercent: bonusPercentFromMultiplier(
-        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
-      ),
+      sarBonusPercent: sarBonusPercentForLevel(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
       sarStatus: sar.status
     });
   } catch (err) {
@@ -15197,9 +15199,7 @@ app.post('/api/me/refresh-sar', requireUser, async (req, res) => {
     res.status(sar.status === 'error' ? 502 : 200).json({
       success: sar.status !== 'error',
       level: sar.level,
-      bonusPercent: bonusPercentFromMultiplier(
-        sarLevelMultiplier(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
-      ),
+      bonusPercent: sarBonusPercentForLevel(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
       status: sar.status,
       source: sar.source,
       lastSynced: sar.syncedAt,
@@ -18145,9 +18145,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         b1_bonus_percent: b1BonusPercentFromMultiplier(b1MultiplierFromCount(row.b1_count)),
         sar_level: Math.max(0, parseInt(row.sar_level, 10) || 0),
         sar_level_synced_at: row.sar_level_synced_at || null,
-        sar_bonus_percent: bonusPercentFromMultiplier(
-          sarLevelMultiplier(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE)
-        ),
+        sar_bonus_percent: sarBonusPercentForLevel(row.sar_level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
         coin_booster_multiplier: Math.max(1, Number(row.coin_booster_multiplier) || 1),
         coin_booster_expires_at: row.coin_booster_expires_at || null,
         coin_bonus_percent: bonusPercentFromMultiplier((
@@ -18860,7 +18858,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         b1_bonus_percent: Number(playerCoinBonus.bonusPercent) || 0,
         b1_last_synced: player.b1_last_synced || null,
         sar_level: playerSarLevel,
-        sar_bonus_percent: Number(playerCoinBonus.sarBonusPercent) || 0,
+        sar_bonus_percent: sarBonusPercentForLevel(playerSarLevel, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
         sar_level_synced_at: player.sar_level_synced_at || null,
         coin_booster_multiplier: Math.max(1, Number(playerCoinBonus.boosterMultiplier) || 1),
         coin_booster_expires_at: playerCoinBonus.boosterExpiresAt || null,

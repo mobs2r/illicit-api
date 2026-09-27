@@ -6,6 +6,7 @@ const preset = document.getElementById('preset');
 const officialOnly = document.getElementById('officialOnly');
 const clutchFreeze = document.getElementById('clutchFreeze');
 const manualApproval = document.getElementById('manualApproval');
+const dailyReliefCapSeconds = document.getElementById('dailyReliefCapSeconds');
 const saveState = document.getElementById('saveState');
 const presetHelp = document.getElementById('presetHelp');
 let configurationToken = '';
@@ -51,7 +52,8 @@ function currentConfiguration() {
     preset: preset.value,
     officialOnly: officialOnly.checked,
     clutchFreeze: clutchFreeze.checked,
-    manualApproval: manualApproval.checked
+    manualApproval: manualApproval.checked,
+    dailyReliefCapSeconds: Number(dailyReliefCapSeconds.value) || 0
   };
 }
 
@@ -103,6 +105,7 @@ async function start() {
     officialOnly.checked = data.config?.officialOnly !== false;
     clutchFreeze.checked = data.config?.clutchFreeze === true;
     manualApproval.checked = data.config?.manualApproval === true;
+    dailyReliefCapSeconds.value = String([0, 900, 1800].includes(Number(data.config?.dailyReliefCapSeconds)) ? Number(data.config.dailyReliefCapSeconds) : 1800);
     renderPresetHelp();
     loading.hidden = true;
     form.hidden = false;

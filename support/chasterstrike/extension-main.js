@@ -35,7 +35,7 @@ function render(data) {
   const analyses = Array.isArray(data.analyses) ? data.analyses : [];
   const connected = readiness.matchHistoryConnected === true;
   const ready = Boolean(lock.id) && connected && readiness.resolverOnline && readiness.automationEnabled;
-  const statusLabel = !connected ? 'Connect Steam' : ready ? 'Ready for matches' : 'Waiting for server';
+  const statusLabel = !connected ? 'Connect Steam' : ready ? 'Ready for matches' : 'Automation pending';
   const steamCodes = 'https://steamcommunity.com/my/gcpd/730?tab=authcodes';
   const openSections = new Set(Array.from(app.querySelectorAll('details[open][id]'), el => el.id));
   const external = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
@@ -64,7 +64,7 @@ function render(data) {
         <p>On Steam’s code page, generate an authentication code if needed, then copy it and your most recent match token here. No match token? Finish a Premier or Competitive match and check again.</p>
         <p>Use codes from the same Steam account. Never enter your Steam password. Codes are stored encrypted.</p>
         <p>Only matches started after this extension was added can count. Manual review currently uses the Omerta console.</p>
-        <p>${readiness.resolverOnline ? 'Resolver online.' : 'Resolver awaiting server setup.'} ${readiness.automationEnabled ? 'Worker enabled.' : 'Worker awaiting server setup.'}</p>
+        <p>${readiness.resolverOnline ? 'Resolver online.' : 'Automatic matching is pending server setup.'} ${readiness.automationEnabled ? 'Worker enabled.' : 'Automatic worker is pending server setup.'}</p>
         ${external('https://omerta.chat/?chaster-strike', 'Open Match Console')}
       </div></details>
       <button class="text-button" id="refreshSession" type="button">Refresh</button>

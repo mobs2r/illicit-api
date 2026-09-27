@@ -773,7 +773,6 @@ body.light .square.dark {
 .place-rules-body section[hidden] { display:none; }
 .place-rules-body h3 { margin:0 0 5px; color:var(--accent); font-size:13px; }
 .place-rules-body p { margin:0; font-size:12px; }
-.place-rules-note { font-size:10px; line-height:1.4; }
 .place-rules a { color:var(--accent); }
 .map-layers > summary {
   cursor: pointer;

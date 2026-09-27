@@ -18,6 +18,7 @@
         <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Verified competitive matches only</strong><small>Unknown and casual modes can be reviewed, but cannot grant time relief.</small></span></label>
         <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze on a severe throw</strong><small>A high-confidence, decisive failure may freeze the lock under this contract.</small></span></label>
         <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Require manual verification</strong><small>Keep every judgement pending until it is reviewed. Leave off for automatic application.</small></span></label>
+        <label class="field"><small>Daily relief cap</small><select id="dailyReliefCapSeconds"><option value="1800">30 minutes</option><option value="900">15 minutes</option><option value="0">No relief</option></select><span class="field-help">Limit the total time removed from the lock in one UTC day.</span></label>
         <div class="notice"><span aria-hidden="true">✓</span><p>Match evidence is resolved server-side. Steam and Chaster credentials are never placed in this frame.</p></div>
         <p class="save-state" id="saveState" aria-live="polite"></p>
       </form>

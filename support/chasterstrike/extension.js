@@ -7,7 +7,8 @@ const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
   officialOnly: true,
   clutchFreeze: true,
-  manualApproval: false
+  manualApproval: false,
+  dailyReliefCapSeconds: 1800
 });
 
 const WEBHOOK_EVENTS = new Set([
@@ -36,13 +37,18 @@ function cleanIdentifier(value, maxLength = 180) {
 function normalizeExtensionConfiguration(value) {
   const source = plainObject(value);
   const preset = isPunishmentPreset(source.preset) ? source.preset : DEFAULT_EXTENSION_CONFIGURATION.preset;
+  const requestedCap = Number(source.dailyReliefCapSeconds);
+  const dailyReliefCapSeconds = [0, 900, 1800].includes(requestedCap)
+    ? requestedCap
+    : DEFAULT_EXTENSION_CONFIGURATION.dailyReliefCapSeconds;
   return {
     preset,
     officialOnly: source.officialOnly !== false,
     clutchFreeze: source.clutchFreeze !== undefined
       ? source.clutchFreeze === true
       : preset !== 'merciful',
-    manualApproval: source.manualApproval === true
+    manualApproval: source.manualApproval === true,
+    dailyReliefCapSeconds
   };
 }
 

@@ -7911,6 +7911,41 @@
       color: #FF6875;
     }
 
+    .profile-steam-showcase {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 10px 0;
+      padding: 10px 12px;
+      border: 1px solid #3A3030;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1D1A1A, #171516);
+    }
+
+    .profile-steam-showcase > div:first-child {
+      display: grid;
+      gap: 3px;
+    }
+
+    .profile-steam-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .profile-steam-links .omerta-btn {
+      padding: 5px 8px;
+      font-size: 11px;
+      text-decoration: none;
+    }
+
+    @media (max-width: 720px) {
+      .profile-steam-showcase { align-items: stretch; flex-direction: column; }
+      .profile-steam-links { justify-content: flex-start; }
+    }
+
     .profile-chaotic-section {
       margin: 10px 10px 0;
     }
@@ -33651,7 +33686,7 @@
 
     function leaderboardMetricIcon(mode, player = {}) {
       if (mode === 'b1') return '<span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1" loading="lazy"></span>';
-      if (mode === 'sar') return sarLevelIconHtml(player.sar_level ?? player.sarLevel);
+      if (mode === 'sar' || mode === 'sarBonus') return sarLevelIconHtml(player.sar_level ?? player.sarLevel);
       return `<span class="leaderboard-icon" aria-hidden="true">${({ uid:'✦', items:'&#128230;', season:'&#127937;', coins:'&#129689;', stats:'&#127918;', bonus:'&#9889;' })[mode] || '&#127918;'}</span>`;
     }
 
@@ -33664,7 +33699,9 @@
         ['b1', 'B1', formatCompactStat(player.b1_count ?? player.b1Count)],
         ['sar', 'SAR level', formatCompactStat(Math.max(0, Number(player.sar_level ?? player.sarLevel) || 0))]
       ];
-      if (Number(player.coin_bonus_percent) > 0) entries.push(['bonus', 'Arcade bonus', '+' + formatCompactStat(player.coin_bonus_percent) + '%']);
+      const sarBonus = Math.max(0, Number(player.sar_bonus_percent ?? player.sarBonusPercent) || 0);
+      if (sarBonus > 0) entries.push(['sarBonus', 'SAR bonus', '+' + formatCompactStat(sarBonus) + '%']);
+      if (Number(player.coin_bonus_percent) > 0) entries.push(['bonus', 'Total bonus', '+' + formatCompactStat(player.coin_bonus_percent) + '%']);
       return `<div class="directory-highlights" aria-label="Player totals">${entries.filter(([key]) => key !== mode).map(([key, label, value]) =>
         `<span class="directory-stat" data-directory-stat="${key}">${leaderboardMetricIcon(key, player)}<span class="directory-stat-copy"><strong>${escapeHtml(value)}</strong><small>${label}</small></span></span>`).join('')}</div>`;
     }
@@ -34790,7 +34827,8 @@
       const privateInventory = privacy.publicInventory === false && !isSelf;
       const statsHtml = privacy.publicActivity === false && !isSelf ? hiddenStatsHtml : profileGameRecordsHtml(profilePlayer, profileStats, privacy);
       const loadoutSectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Preferred Loadout</div>${publicLoadoutGrid(profileData.loadout || {}, profilePlayer, inventory)}`;
-      const inventorySectionHtml = privateInventory ? '' : `<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
+      const steamShowcaseHtml = privateInventory || !profilePlayer.steam_id ? '' : `<section class="profile-steam-showcase" aria-label="Steam item showcase"><div><strong>Steam item showcase</strong><span class="item-meta">Open this player’s public Steam inventories.</span></div><div class="profile-steam-links"><a class="omerta-btn" href="https://steamcommunity.com/profiles/${encodeURIComponent(profilePlayer.steam_id)}/inventory/#730_2" target="_blank" rel="noopener noreferrer">CS2</a><a class="omerta-btn" href="https://steamcommunity.com/profiles/${encodeURIComponent(profilePlayer.steam_id)}/inventory/#440_2" target="_blank" rel="noopener noreferrer">TF2</a><a class="omerta-btn" href="https://steamcommunity.com/profiles/${encodeURIComponent(profilePlayer.steam_id)}/inventory/#570_2" target="_blank" rel="noopener noreferrer">Dota 2</a><a class="omerta-btn" href="https://steamcommunity.com/profiles/${encodeURIComponent(profilePlayer.steam_id)}/inventory/" target="_blank" rel="noopener noreferrer">All Steam items ↗</a></div></section>`;
+      const inventorySectionHtml = privateInventory ? '' : `${steamShowcaseHtml}<div class="settings-section-title" style="padding:10px 10px 0;">Owned Arcade Items</div>${publicInventoryGrid(inventory)}`;
       const avatarShape = profilePlayer.avatar_shape === 'square' ? 'square' : 'circle';
       panel.innerHTML = `<article class="public-profile-page" data-cover="${escapeHtml(profilePlayer.profile_cover || 'aurora')}" style="--profile-accent:${normalizeProfileNameColor(profilePlayer.profile_name_color) || 'var(--home-accent)'}">
         <header class="profile-page-toolbar"><button type="button" class="omerta-btn" data-close-public-profile>← Profiles</button><span>✦ UID ${Number(profilePlayer.uid) || '—'}</span><button type="button" class="omerta-btn" data-share-profile>${communityActionIcon('share')}Share profile</button>${isSelf ? '<button type="button" class="omerta-btn" data-profile-account-settings>Account settings</button>' : ''}</header>
@@ -34798,7 +34836,7 @@
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
         <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
-        <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Arcade earnings bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0}${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
+        <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Total arcade bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0} (+${Number(profilePlayer.sar_bonus_percent || 0).toFixed(2)}% SAR)${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
         ${isSelf ? '<section data-profile-section="appearance" hidden></section>' : ''}

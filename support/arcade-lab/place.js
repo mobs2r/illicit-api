@@ -22,8 +22,7 @@ export async function mount() {
     <div class="place-rules-body"><section><h3>How to play</h3><p>Click to paint. Each changed pixel, including an erase, costs one coin. Hold Space and drag to draw; release to place the drawing. Right-click to erase; middle-click samples a color. On touch, use Brush, Erase, and Inspect. Zoom in until the grid appears.</p></section>
     <section><h3>Keep the canvas open</h3><p>Make art, collaborate, and creatively paint over existing work. Do not target people, organize harassment, post hateful symbols or slurs, dox anyone, spam, use bots or extra accounts, or destroy art simply to disrupt others.</p></section>
     <section><h3>All-ages canvas</h3><p>Keep sexual content and graphic violence off the main map. Do not place illegal or exploitative content on either map.</p></section>
-    <section id="adultCanvasRules"><h3>18+ canvas</h3><p>Verified adults may use the separate canvas for sexual or violent art. The no-hate, no-harassment, no-doxxing, and no-exploitation rules still apply. A fresh 18+ session is required to view or paint it.</p></section>
-    <small class="place-rules-note">Creative overwrites are welcome; targeted vandalism is not. Policy draws on the community-first approach of <a href="https://wplace.live/terms/community-guidelines" target="_blank" rel="noopener noreferrer">Wplace</a> and <a href="https://openplace.live/" target="_blank" rel="noopener noreferrer">Openplace</a>.</small></div></dialog>`;
+    <section id="adultCanvasRules"><h3>18+ canvas</h3><p>Verified adults may use the separate canvas for adult artwork. The no-hate, no-harassment, no-doxxing, and no-exploitation rules still apply. A fresh 18+ session is required to view or paint it.</p></section></div></dialog>`;
   const $ = (id) => document.getElementById(id),
     map = L.map("worldMap", {
       minZoom: 2,
@@ -41,7 +40,8 @@ export async function mount() {
     const [worldLabel, sharedLabel, noteStart, noteJoin, noteEnd, fullScreen, closeRules, brushColor, hexColor] = placeMeta(context.locale);
     root.querySelector(".map-brand small").textContent = worldLabel;
     root.querySelector(".place-rules-head small").textContent = sharedLabel;
-    [...root.querySelector(".place-rules-note").childNodes]
+    const rulesNote = root.querySelector(".place-rules-note");
+    if (rulesNote) [...rulesNote.childNodes]
       .filter(node => node.nodeType === 3)
       .forEach((node, index) => { node.nodeValue = [noteStart, noteJoin, noteEnd][index]; });
     $("mapFullscreen").setAttribute("aria-label", fullScreen);

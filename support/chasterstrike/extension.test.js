@@ -15,14 +15,16 @@ const {
 
 test('extension configuration is bounded and applies automatically by default', () => {
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, injected: 'no' }), {
-    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true
+    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, dailyReliefCapSeconds: 1800
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'unknown' }), {
-    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false
+    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'merciful' }), {
-    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false
+    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false, dailyReliefCapSeconds: 1800
   });
+  assert.equal(normalizeExtensionConfiguration({ dailyReliefCapSeconds: 900 }).dailyReliefCapSeconds, 900);
+  assert.equal(normalizeExtensionConfiguration({ dailyReliefCapSeconds: 123 }).dailyReliefCapSeconds, 1800);
 });
 
 test('iframe tokens reject empty, tiny, oversized, and control-character values', () => {
@@ -57,7 +59,7 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
   assert.deepEqual(parsed, {
     event: 'extension_session.created', requestId: 'request-1', sentAt: '2026-09-21T10:00:00.000Z',
     extensionSlug: 'chaster-strike', sessionId: 'session-1', lockId: 'lock-1', chasterUserId: 'user-1',
-    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false }, data: { lastMatch: 'safe' }
+    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800 }, data: { lastMatch: 'safe' }
   });
   assert.throws(() => webhookEvent({ payload: { event: 'unknown', data: {} } }), /Unsupported/);
 });
@@ -100,10 +102,13 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   for (const marker of ['mainToken', "history.replaceState(null, '', location.pathname)", '/api/chasterstrike/extension/session']) {
     assert.match(main, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
+  assert.ok(main.includes("'Automation pending'"));
+  assert.ok(!main.includes('Waiting for server'));
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }
   assert.ok(config.includes('manualApproval'));
+  assert.ok(config.includes('dailyReliefCapSeconds'));
   assert.match(server, /'https:\/\/chaster\.app'/);
   assert.match(server, /'https:\/\/\*\.chaster\.app'/);
   assert.match(server, /app\.post\('\/webhooks\/chasterstrike', requireChasterStrikeWebhookAuth/);
