@@ -11079,15 +11079,21 @@ async function chasterExtensionApiJson(endpoint, options = {}) {
   });
 }
 
-async function chasterAccountIdForUser(client, chasterUserId) {
+async function chasterAccountIdForUser(client, chasterUserId, lockId = null) {
   if (!chasterUserId) return null;
   const result = await client.query(
-    `SELECT account_id FROM auth_identities
-     WHERE provider = 'chaster' AND provider_user_id = $1
-     ORDER BY last_login_at DESC NULLS LAST LIMIT 1`,
-    [chasterUserId]
+    `SELECT DISTINCT identity.account_id FROM auth_identities identity
+     WHERE identity.provider = 'chaster' AND (
+       identity.provider_user_id = $1 OR EXISTS (
+         SELECT 1 FROM chasterstrike_lock_profiles profile
+         WHERE profile.account_id = identity.account_id
+           AND profile.lock_id = $2 AND profile.connected_role = 'wearer'
+           AND profile.wearer_profile ->> 'id' = $1
+       )
+     ) LIMIT 2`,
+    [chasterUserId, lockId]
   );
-  return result.rows[0]?.account_id || null;
+  return result.rows.length === 1 ? result.rows[0].account_id : null;
 }
 
 async function saveChasterExtensionSession(client, source, event = 'extension_session.opened') {
@@ -11095,9 +11101,9 @@ async function saveChasterExtensionSession(client, source, event = 'extension_se
   const lock = session.lock && typeof session.lock === 'object' ? session.lock : {};
   const sessionId = String(session.sessionId || session._id || '').trim();
   const lockId = String(lock._id || '').trim() || null;
-  const chasterUserId = String(lock.user?._id || source?.userId || '').trim() || null;
+  const chasterUserId = String(lock.user?._id || (source?.role === 'wearer' ? source?.userId : '') || '').trim() || null;
   if (!sessionId) return null;
-  const accountId = await chasterAccountIdForUser(client, chasterUserId);
+  const accountId = await chasterAccountIdForUser(client, chasterUserId, lockId);
   await client.query(
     `INSERT INTO chasterstrike_extension_sessions (
        session_id, extension_slug, lock_id, chaster_user_id, account_id,
@@ -15407,24 +15413,29 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
     const recent = lockId
       ? await pool.query(
-        `SELECT id, player_name, map_name, preset, stats, action_status, analyzed_at
+        `SELECT id, player_name, map_name, preset, stats, action_status, analyzed_at, planned_actions, applied_actions, applied_at
          FROM chasterstrike_demo_logs
          WHERE chaster_lock_id = $1
          ORDER BY analyzed_at DESC LIMIT 5`,
         [lockId]
       )
       : { rows: [] };
-    let readiness = {};
+    let readiness = {
+      resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim() && String(CS2_DEMO_RESOLVER_TOKEN || '').trim()),
+      automationEnabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+      lastRunAt: chasterStrikeAutomationStatus.lastRunAt || null
+    };
     if (accountId) {
       const dashboard = await chasterStrikeDashboardPayload(accountId);
       const steamId = String(dashboard.steam?.identity?.providerUserId || '');
       readiness = {
+        ...readiness,
         steam: {
           linked: Boolean(dashboard.steam?.identity),
           username: dashboard.steam?.identity?.username || null,
           idSuffix: steamId.slice(-4)
         },
-        matchHistoryConnected: Boolean(dashboard.steam?.connection),
+        matchHistoryConnected: ['ready', 'rate_limited'].includes(dashboard.steam?.connection?.status),
         resolverConfigured: dashboard.resolverConfigured === true,
         automationEnabled: dashboard.automationEnabled === true,
         queuedMatches: dashboard.shareCodes?.filter(item => ['queued', 'failed'].includes(item.status)).length || 0,
@@ -15503,7 +15514,7 @@ app.post('/webhooks/chasterstrike', requireChasterStrikeWebhookAuth, async (req,
         [event.event, event.sessionId]
       );
     } else {
-      const accountId = await chasterAccountIdForUser(client, event.chasterUserId);
+      const accountId = await chasterAccountIdForUser(client, event.chasterUserId, event.lockId);
       await client.query(
         `INSERT INTO chasterstrike_extension_sessions (
            session_id, extension_slug, lock_id, chaster_user_id, account_id,
@@ -15642,7 +15653,7 @@ async function chasterStrikeDashboardPayload(accountId) {
           ]
         : []
     },
-    resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim()),
+    resolverConfigured: Boolean(String(CS2_DEMO_RESOLVER_URL || '').trim() && String(CS2_DEMO_RESOLVER_TOKEN || '').trim()),
     automationEnabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
     shareCodes: codeResult.rows.map(normalizeChasterStrikeShareCodeRow),
     lockProfiles: profileResult.rows.map(normalizeChasterStrikeLockProfile)

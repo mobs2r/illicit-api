@@ -6,6 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="OMERTA is an accessible cross-game arcade, wallet, profile, and community chat.">
   <meta name="color-scheme" content="dark light">
+  <style>
+    body select { color-scheme: dark; }
+    body select option, body select optgroup { background-color: #201b1a; color: #fff8f3; }
+    body.omerta-light-mode select { color-scheme: light; }
+    body.omerta-light-mode select option, body.omerta-light-mode select optgroup { background-color: #fffaf5; color: #30251f; }
+    body select option:disabled { color: #a99d96; }
+    body.omerta-light-mode select option:disabled { color: #71665e; }
+  </style>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob: https:; frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
@@ -46557,7 +46565,8 @@
       const game = gameDB[gameId];
       if (!game) return;
       libraryLastOpenedGameId = gameId;
-      replaceQueryRoute('arcade', arcadeGameRouteValue(gameId));
+      const openStrikeConsole = !IS_ATLANTIS && gameId === 'cs2' && requestedChasterStrikeRoute();
+      if (!openStrikeConsole) replaceQueryRoute('arcade', arcadeGameRouteValue(gameId));
 
       document.getElementById('navigationView').style.display = 'none';
       document.getElementById('gamesView').style.display = 'none';
@@ -46630,10 +46639,15 @@
       const serverSection = document.getElementById('serverSection');
       const serverSectionTitle = document.getElementById('serverSectionTitle');
       if (serverSection) serverSection.style.display = 'none';
-      if (serverSectionTitle) serverSectionTitle.textContent = 'Locked Launch';
+      if (serverSectionTitle) serverSectionTitle.textContent = gameId === 'cs2' ? 'Chaster-Strike Match Console' : 'Locked Launch';
       serverList.innerHTML = '';
 
       const iconContainer = document.getElementById('currentViewIcon');
+      if (openStrikeConsole && !canViewAdultContent()) {
+        if (serverSection) serverSection.style.display = '';
+        serverList.innerHTML = '<section class="chasterstrike-shell"><h2>Chaster-Strike Match Console</h2><p>Sign in to the Omerta account linked to Steam and Chaster, then enable your verified 18+ session in Settings. Return here to connect match history, submit a share code, and review match results.</p><button type="button" class="omerta-btn" id="strikeOpenSettings">Open Settings</button></section>';
+        document.getElementById('strikeOpenSettings').onclick = () => openAccountSettings();
+      }
       if (game.lockedLaunch && canViewAdultContent()) {
         if (serverSection) serverSection.style.display = '';
         serverList.innerHTML = lockedLaunchPanelHtml(gameId, game);
@@ -46657,8 +46671,9 @@
       }
       document.getElementById('currentViewTitle').textContent = game.name;
       hydrateLibraryDetail(gameId, game);
-      const heading = document.getElementById('detailGameTitle');
+      const heading = openStrikeConsole ? serverSectionTitle : document.getElementById('detailGameTitle');
       heading.tabIndex = -1; heading.focus({ preventScroll: true });
+      if (openStrikeConsole) requestAnimationFrame(() => heading.scrollIntoView({ block: 'start' }));
     };
 
     window.hideGameDetail = function() {
@@ -47074,10 +47089,15 @@
       return null;
     }
 
+    function requestedChasterStrikeRoute() {
+      return routeWordFromLocation() === 'chaster-strike' || new URLSearchParams(window.location.search).has('chaster-strike');
+    }
+
     function requestedArcadeGameRoute() {
       try {
         const url = new URL(window.location.href);
         if (routeWordFromLocation() === 'chaster-strike') return 'cs2';
+        if (url.searchParams.has('chaster-strike')) return 'cs2';
         const raw = url.searchParams.get('arcade') || url.searchParams.get('games') || '';
         return arcadeGameIdFromRoute(raw);
       } catch (e) {

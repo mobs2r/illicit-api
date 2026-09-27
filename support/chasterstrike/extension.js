@@ -115,8 +115,14 @@ function publicMainSession(value, analyses = [], context = {}) {
   const lockForUser = publicLock(source.lockForUser);
   const readiness = plainObject(context.readiness);
   const steam = plainObject(readiness.steam);
+  const fullLock = plainObject(session.lock);
+  const wearerId = cleanIdentifier(plainObject(fullLock.user)._id);
+  const holderId = cleanIdentifier(plainObject(fullLock.keyholder)._id);
+  const selfLock = source.role === 'wearer' && Boolean(wearerId) && wearerId === source.userId && !holderId;
+  const actions = value => (Array.isArray(value) ? value : []).filter(action => ['add_time', 'remove_time', 'freeze'].includes(action?.name)).map(action => ({ name: action.name, seconds: Math.max(0, Math.min(31536000, Number(action.seconds) || 0)) }));
   return {
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
+    selfLock,
     session: {
       id: cleanIdentifier(session.sessionId || session._id) || null,
       displayName: String(session.displayName || 'Chaster-Strike').slice(0, 120),
@@ -133,6 +139,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       matchHistoryConnected: readiness.matchHistoryConnected === true,
       resolverConfigured: readiness.resolverConfigured === true,
       automationEnabled: readiness.automationEnabled === true,
+      lastRunAt: readiness.lastRunAt || null,
       queuedMatches: Math.max(0, Math.min(999, Number.parseInt(readiness.queuedMatches, 10) || 0)),
       pendingJudgements: Math.max(0, Math.min(999, Number.parseInt(readiness.pendingJudgements, 10) || 0))
     },
@@ -143,6 +150,9 @@ function publicMainSession(value, analyses = [], context = {}) {
       preset: String(item.preset || '').slice(0, 40),
       actionStatus: String(item.action_status || item.actionStatus || '').slice(0, 40),
       analyzedAt: item.analyzed_at || item.analyzedAt || null,
+      appliedAt: item.applied_at || item.appliedAt || null,
+      plannedActions: actions(item.planned_actions || item.plannedActions),
+      appliedActions: actions(item.applied_actions || item.appliedActions),
       stats: plainObject(item.stats)
     }))
   };

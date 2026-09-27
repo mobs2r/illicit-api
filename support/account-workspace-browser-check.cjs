@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
     await page.route('https://**/*', route => {
       const pathname = new URL(route.request().url()).pathname;
       if (new URL(route.request().url()).hostname === 'nft-cdn.alchemy.com') return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#7caeea"/></svg>' });
-      if (new URL(route.request().url()).hostname === 'account-workspace.test' && pathname === '/') {
+      if (new URL(route.request().url()).hostname === 'account-workspace.test' && ['/', '/chaster-strike'].includes(pathname)) {
         const body = require('node:fs').readFileSync(process.env.FRONTEND_HTML || path.resolve(__dirname, '../index.html'), 'utf8').replace('function publicCryptoProfileHtml', 'window.__qaCryptoProfile = publicCryptoProfileHtml; function publicCryptoProfileHtml');
         return route.fulfill({ body, contentType: 'text/html' });
       }
@@ -63,6 +63,20 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#settingsNftMore').isVisible(), false);
     assert.equal(await page.locator('#settingsNftAvatar').count(), 0);
     assert.equal(await page.locator('#avatarSource').inputValue(), `nft:${nftKey}`);
+    const optionThemes = await page.locator('#avatarSource option').first().evaluate(option => {
+      const original = document.body.classList.contains('omerta-light-mode');
+      const results = [false, true].map(light => {
+        document.body.classList.toggle('omerta-light-mode', light);
+        const style = getComputedStyle(option);
+        return { color: style.color, background: style.backgroundColor };
+      });
+      document.body.classList.toggle('omerta-light-mode', original);
+      return results;
+    });
+    assert.deepEqual(optionThemes, [
+      { color: 'rgb(255, 248, 243)', background: 'rgb(32, 27, 26)' },
+      { color: 'rgb(48, 37, 31)', background: 'rgb(255, 250, 245)' }
+    ]);
     await page.locator('#avatarSource').selectOption('steam');
     await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/me/backpack/nfts'), page.locator('#settingsNftWallet').selectOption(address)]);
     assert.equal(await page.locator('#avatarSource').inputValue(), 'steam');
@@ -192,6 +206,15 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#navigationView').isVisible(), false);
     assert.equal(await page.locator('#currentViewTitle').textContent(), 'Settings');
     assert.deepEqual(errors, []);
+    await page.goto('https://account-workspace.test/?chaster-strike', { waitUntil: 'domcontentloaded' });
+    await page.locator('#strikeOpenSettings').waitFor();
+    assert.match(await page.locator('#serverList').textContent(), /Sign in.*verified 18\+ session/);
+    await page.locator('#strikeOpenSettings').click();
+    await page.locator('#localLoginInput').waitFor();
+    assert.equal(await page.locator('#settingsView').isVisible(), true);
+    await page.goto('https://account-workspace.test/chaster-strike', { waitUntil: 'domcontentloaded' });
+    await page.locator('#strikeOpenSettings').waitFor();
+    assert.match(await page.locator('#serverList').textContent(), /Sign in.*verified 18\+ session/);
     console.log('Account workspace: in-window routing, desktop/mobile bounds, shared edits, connection labels, guest visibility and backpack separation passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

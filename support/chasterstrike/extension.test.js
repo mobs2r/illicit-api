@@ -108,3 +108,36 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   assert.match(server, /app\.post\('\/webhooks\/chasterstrike', requireChasterStrikeWebhookAuth/);
   assert.match(server, /app\.put\('\/api\/chasterstrike\/extension\/configuration', requireChasterExtensionConfiguration/);
 });
+
+test('self-lock perspectives do not grant roles and history distinguishes applied from planned time', () => {
+  const source = { role: 'wearer', userId: 'owner', session: { lock: { user: { _id: 'owner' } } }, lockForUser: { isAllowedToViewTime: false, endDate: 'secret' } };
+  const result = publicMainSession(source, [{ action_status: 'partial', planned_actions: [{ name: 'add_time', seconds: 120 }, { name: 'freeze' }], applied_actions: [{ name: 'add_time', seconds: 120, private: 'secret' }], applied_at: '2026-09-27T18:00:00Z' }]);
+  assert.equal(result.selfLock, true);
+  assert.equal(result.role, 'wearer');
+  assert.equal(result.lock.endDate, null);
+  assert.deepEqual(result.analyses[0].appliedActions, [{ name: 'add_time', seconds: 120 }]);
+  assert.equal(result.analyses[0].plannedActions.length, 2);
+  assert.equal(publicMainSession({ ...source, role: 'keyholder' }).selfLock, false);
+  assert.equal(publicMainSession({ ...source, userId: 'stranger' }).selfLock, false);
+  assert.equal(publicMainSession({ ...source, session: { lock: { user: { _id: 'owner' }, keyholder: { _id: 'holder' } } } }).selfLock, false);
+});
+
+test('extension account mapping requires exact wearer and lock evidence and fails closed on ambiguity', async () => {
+  const vm = require('node:vm');
+  const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
+  const code = server.slice(server.indexOf('async function chasterAccountIdForUser('), server.indexOf('async function saveChasterExtensionSession('));
+  const resolve = vm.runInNewContext(code + '\nchasterAccountIdForUser');
+  let result = [{ account_id: 'own-account' }];
+  const client = { query: async (sql, params) => {
+    assert.deepEqual(Array.from(params), ['api-id', 'lock-id']);
+    assert.match(sql, /profile\.connected_role = 'wearer'/);
+    assert.match(sql, /profile\.lock_id = \$2/);
+    assert.match(sql, /profile\.wearer_profile ->> 'id' = \$1/);
+    assert.doesNotMatch(sql, /username/);
+    return { rows: result };
+  } };
+  assert.equal(await resolve(client, 'api-id', 'lock-id'), 'own-account');
+  result = []; assert.equal(await resolve(client, 'api-id', 'lock-id'), null);
+  result = [{ account_id: 'a' }, { account_id: 'b' }]; assert.equal(await resolve(client, 'api-id', 'lock-id'), null);
+  assert.equal(await resolve(client, null), null);
+});
