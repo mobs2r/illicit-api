@@ -23559,6 +23559,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"
     integrity="sha512-a+SUDuwNzXDvz4XrIcXHuCf089/iJAoN4lmrXJg18XnduKK6YlDHNRalv4yd1N40OKI80tFidF+rqTFKGPoWFQ=="
     crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="/community-qol.js"></script>
   <script>
     (function() {
       function bootOmertaWidgetScript() {
@@ -34857,6 +34858,7 @@
     }
 
     function renderPlayerList(players){
+      globalThis.communityQol?.syncDirectory();
       const container = document.getElementById('allPlayersList'); if (!container) return;
       if (leaderboardSortMode === 'art') {
         document.querySelectorAll('[data-leaderboard-sort]').forEach(btn => {
@@ -34950,7 +34952,7 @@
         const steamName = escapeHtml(collector.steam_username || collector.username || 'Steam collector');
         const hasCount = b1CollectorHasCount(collector);
         const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
-        const countTitle = collector.b1_sync_status === 'error' ? 'Inventory unavailable' : !hasCount ? 'Count pending' : '';
+        const countTitle = collector.b1_sync_status === 'error' ? (hasCount ? 'Last verified count. Steam refresh is unavailable.' : 'Steam inventory is currently unavailable. Retrying later.') : !hasCount ? 'First scan pending' : 'Verified Steam inventory';
         return `<div class="b1-collector-row" data-b1-steam-id="${escapeHtml(collector.steam_id)}">
           <span class="b1-collector-rank">${index + 1}</span>
           <span class="b1-collector-identity">
@@ -34962,7 +34964,7 @@
               </span>
             </span>
           </span>
-          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span></span>
+          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><small class="b1-sync-note">${collector.b1_sync_status === 'error' ? (hasCount ? 'Cached · retrying later' : 'Steam unavailable') : !hasCount ? 'Scanning…' : ''}</small></span>
         </div>`;
       }).join('');
     }
@@ -35054,6 +35056,7 @@
         b1CollectorsPollTimer = null;
       }
       if (b1CollectorsMode) b1CollectorsPollAttempts = 0;
+      window.communityQol?.syncDirectory();
     }
 
     function openB1CollectorsLeaderboard(options = {}) {
@@ -36677,6 +36680,7 @@
     }
 
     function communityChatMessageHtml(message) {
+      if (window.communityQol?.hidden(message)) return '';
       const user = message.user || {};
       const displayName = user.username || 'Steam User';
       const when = message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -36688,12 +36692,13 @@
         <button type="button" class="chat-action-btn" data-chat-delete="${escapeHtml(message.id)}" title="Delete">Delete</button>
       </span>` : communityChatChannel !== 'dm' && (communityChatModeration.canModerate || communityChatModeration.canBan)
         ? `<span class="chat-actions"><button type="button" class="chat-action-btn" data-chat-moderate="${escapeHtml(message.id)}" aria-label="Moderate ${escapeHtml(displayName)}">Moderate</button></span>` : '';
+      const safetyAction = currentUser && !ownMessage ? `<button type="button" class="chat-action-btn" data-chat-safety="${escapeHtml(message.id)}" aria-label="Safety options for ${escapeHtml(displayName)}">Safety</button>` : '';
       return `<div class="chat-message" data-chat-id="${escapeHtml(message.id)}" data-chat-body="${escapeHtml(message.body || '')}">
         <button type="button" class="chat-avatar-button" data-chat-profile="${escapeHtml(profileTarget)}" title="${escapeHtml(displayName)}">
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
         </button>
         <div class="chat-line">
-          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}</div>
+          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}${safetyAction}</div>
           <div class="chat-body">${renderChatBody(message.body, message.emotes, { allowKnownFallback: ownMessage })}</div>
           ${renderChatMedia(message)}
           ${renderChatReactions(message)}
@@ -37604,6 +37609,7 @@
         if (data.type === 'chat_message_update') updateCommunityChatMessage(data.message);
         if (data.type === 'chat_message_delete') removeCommunityChatMessage(data.id);
         if (data.type === 'emotes_update') loadCommunityChatEmotes();
+        if (data.type === 'chat_safety_changed') window.communityQol?.refresh();
         if (data.type === 'presence_update' && data.presence?.music !== undefined) renderMusicDock(data.presence.music);
         if (data.type === 'chat_error') showToast(data.error || 'Chat error.', 'warning');
       });
@@ -44255,6 +44261,9 @@
 
     function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return false;
+      window.communityQol?.beforeNavigate(tabName);
+      const fullChatView = document.getElementById('chatView');
+      if (fullChatView) fullChatView.style.display = 'none';
       if (tabName !== 'billing') window.OmertaBilling?.close();
       stopLibraryMedia();
       const hiddenB1Leaderboard = tabName === 'profiles' && options.b1Collectors === true;
@@ -44358,9 +44367,9 @@
         img.style.objectFit = 'contain';
         iconContainer.appendChild(img);
       } else {
-        iconContainer.textContent = iconMap[tabName];
+        iconContainer.textContent = tabName === 'chat' ? '💬' : iconMap[tabName];
       }
-      document.getElementById('currentViewTitle').textContent = hiddenB1Leaderboard ? 'B1 Collectors' : displayName;
+      document.getElementById('currentViewTitle').textContent = tabName === 'chat' ? 'Community Chat' : hiddenB1Leaderboard ? 'B1 Collectors' : displayName;
       if (!hiddenB1Leaderboard) recordCommandView(tabName);
       document.querySelectorAll('[data-view-action]').forEach(button => {
         button.hidden = button.getAttribute('data-view-action') !== tabName;
@@ -48305,6 +48314,13 @@
     function initializeOmertaWidget() {
       if (window.__omertaWidgetInitialized) return;
       window.__omertaWidgetInitialized = true;
+      window.communityQol = window.installCommunityQol?.({
+        navigate: switchTab, openChat: () => { loadCommunityChatHistory(); loadCommunityChatEmotes(); refreshCommunityChatControls(); connectCommunityChat(); }, request: chatToolsRequest,
+        account: currentChatAccountId, messages: () => communityChatMessages,
+        refreshChat: () => { rerenderCommunityChatMessages(); return loadCommunityChatHistory(); }, toast: showToast,
+        isB1: () => b1CollectorsMode, sort: () => leaderboardSortMode,
+        rank: mode => { leaderboardSortMode = mode; replaceQueryRoute('stats', leaderboardStatsRouteValue(mode)); renderPlayerList(allPlayersData); }
+      });
 
       safeStartupStep('auth callback', handleSteamCallback);
       safeStartupStep('auth config', loadAuthConfig);

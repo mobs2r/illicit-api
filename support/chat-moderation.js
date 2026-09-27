@@ -33,13 +33,13 @@ function createChatModeration(pool, { atlantis = process.env.PRODUCT_PROFILE ===
   }
 
   async function assertChannel(channel, db = pool) {
-    if (atlantis && channel === 'nsfw') throw fail(403, 'This channel is unavailable in Atlantis.');
+    if (atlantis && ['nsfw', 'trade'].includes(channel)) throw fail(403, 'This channel is unavailable in Atlantis.');
     if (PUBLIC_CHANNELS.has(channel)) return;
     if (!await room(channel, db)) throw fail(404, 'Chat room is unavailable.');
   }
 
   async function capabilities(accountId, channel, db = pool) {
-    if ((atlantis && channel === 'nsfw') || (!PUBLIC_CHANNELS.has(channel) && !ROOM_CHANNEL.test(String(channel || '')))) {
+    if ((atlantis && ['nsfw', 'trade'].includes(channel)) || (!PUBLIC_CHANNELS.has(channel) && !ROOM_CHANNEL.test(String(channel || '')))) {
       return { admin: false, staff: false, canModerate: false, canBan: false, roomOwner: false };
     }
     const actor = await role(accountId, db);
