@@ -2,6 +2,7 @@
   "name": "@illicit/cs2-demo-resolver",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@11.25.0",
   "description": "Valve Game Coordinator demo resolver for Chaster-Strike.",
   "main": "server.js",
   "scripts": {
