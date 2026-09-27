@@ -33,19 +33,26 @@ function render(data) {
   const readiness = data.readiness || {};
   const steam = readiness.steam || {};
   const analyses = Array.isArray(data.analyses) ? data.analyses : [];
+  const needsAuth = data.auth?.required !== false && data.auth?.signedIn !== true;
   const connected = readiness.matchHistoryConnected === true;
   const ready = Boolean(lock.id) && connected && readiness.resolverOnline && readiness.automationEnabled;
-  const statusLabel = !connected ? 'Connect Steam' : ready ? 'Ready for matches' : 'Automation pending';
+  const statusLabel = needsAuth ? 'Sign in required' : !connected ? 'Connect Steam' : ready ? 'Ready for matches' : 'Automation pending';
   const steamCodes = 'https://steamcommunity.com/my/gcpd/730?tab=authcodes';
   const openSections = new Set(Array.from(app.querySelectorAll('details[open][id]'), el => el.id));
   const external = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+  const steamSignIn = `/auth/steam?returnTo=${encodeURIComponent(location.origin + location.pathname)}`;
   app.innerHTML = `
     <div class="hero-row">
       <div class="lock-heading"><h2>${escapeHtml(lock.title || 'Chaster-Strike')}</h2><span class="badge ${ready ? 'ready' : 'attention'}"><span class="status-dot"></span>${statusLabel}</span></div>
       ${data.selfLock ? '<label class="session-role">Self-Lock <select class="role-picker" id="roleView" aria-label="Self-lock perspective" title="View only; does not change permissions"><option value="wearer">Wearer</option><option value="keyholder">Holder</option></select></label>' : `<span class="session-role">${data.role === 'keyholder' ? 'Holder' : data.role === 'wearer' ? 'Wearer' : 'Viewer'}</span>`}
     </div>
     <p class="session-summary">${escapeHtml(config.preset || 'balanced')} · ${config.manualApproval ? 'Manual review' : 'Automatic'} · ${Number(readiness.queuedMatches) || 0} queued${steam.idSuffix ? ' · Steam ····' + escapeHtml(steam.idSuffix) : ''}</p>
-    ${data.role === 'wearer' ? `<details class="connection-section" id="connectionSection" ${!connected || readiness.connectionError || openSections.has('connectionSection') ? 'open' : ''}>
+    ${data.role === 'wearer' && needsAuth ? `<div class="auth-gate">
+      <strong>Sign in to connect match history</strong>
+      <p>Use Steam directly, or sign in through Omerta Chat. Your Chaster lock stays separate from the Omerta account.</p>
+      <div class="actions"><a class="button" href="${steamSignIn}" target="_blank" rel="noopener noreferrer">Sign in with Steam ↗</a><a class="button secondary" href="https://omerta.chat/" target="_blank" rel="noopener noreferrer">Open Omerta Chat ↗</a></div>
+      <p class="field-help">After signing in, return here and press Refresh.</p>
+    </div>` : data.role === 'wearer' ? `<details class="connection-section" id="connectionSection" ${!connected || readiness.connectionError || openSections.has('connectionSection') ? 'open' : ''}>
       <summary>${connected ? 'Steam connected · Edit codes' : 'Connect your matches'}</summary>
       <form class="match-setup" id="matchSetup">
         <div class="setup-fields ${readiness.steamId ? 'known-steam' : ''}">

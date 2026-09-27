@@ -127,6 +127,10 @@ function publicMainSession(value, analyses = [], context = {}) {
   const selfLock = source.role === 'wearer' && Boolean(wearerId) && wearerId === source.userId && !holderId;
   const actions = value => (Array.isArray(value) ? value : []).filter(action => ['add_time', 'remove_time', 'freeze'].includes(action?.name)).map(action => ({ name: action.name, seconds: Math.max(0, Math.min(31536000, Number(action.seconds) || 0)) }));
   return {
+    auth: {
+      required: context.auth?.required !== false,
+      signedIn: context.auth?.signedIn === true
+    },
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
     session: {

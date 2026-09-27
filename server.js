@@ -11102,14 +11102,14 @@ async function chasterAccountIdForUser(client, chasterUserId, lockId = null) {
   return result.rows.length === 1 ? result.rows[0].account_id : null;
 }
 
-async function saveChasterExtensionSession(client, source, event = 'extension_session.opened') {
+async function saveChasterExtensionSession(client, source, event = 'extension_session.opened', accountIdOverride = null) {
   const session = source?.session && typeof source.session === 'object' ? source.session : {};
   const lock = session.lock && typeof session.lock === 'object' ? session.lock : {};
   const sessionId = String(session.sessionId || session._id || '').trim();
   const lockId = String(lock._id || '').trim() || null;
   const chasterUserId = String(lock.user?._id || (source?.role === 'wearer' ? source?.userId : '') || '').trim() || null;
   if (!sessionId) return null;
-  const accountId = await chasterStrikeOwnerForUser(client, chasterUserId, lockId, true);
+  const accountId = accountIdOverride || await chasterStrikeOwnerForUser(client, chasterUserId, lockId, true);
   await client.query(
     `INSERT INTO chasterstrike_extension_sessions (
        session_id, extension_slug, lock_id, chaster_user_id, account_id,
@@ -11212,6 +11212,8 @@ async function requireChasterExtensionMainSession(req, res, next) {
     if (req.chasterExtensionSession?.session?.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
       return res.status(403).json({ error: 'This token belongs to another extension.' });
     }
+    const authToken = getBearerToken(req);
+    req.omertaAccountId = authToken ? await getUserFromToken(authToken, req) : null;
     return next();
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension session exchange failed');
@@ -15513,7 +15515,13 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       const steamId = await chasterStrikeSteamId(accountId);
       readiness.steam = { linked: Boolean(steamId), idSuffix: steamId?.slice(-4) };
     }
-    return res.json(publicMainSession(source, recent.rows, { readiness }));
+    return res.json(publicMainSession(source, recent.rows, {
+      readiness,
+      auth: {
+        required: true,
+        signedIn: Boolean(req.omertaAccountId || (accountId && !String(accountId).startsWith('chaster:')))
+      }
+    }));
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension main page failed');
     return res.status(500).json({ error: 'Could not load the Chaster-Strike extension.' });
@@ -15524,10 +15532,23 @@ app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensio
   setNoStore(res);
   try {
     await ensureAuthSchemaReady();
+    const source = req.chasterExtensionSession || {};
+    const chasterUserId = String(source?.session?.lock?.user?._id || source?.userId || '').trim();
+    const lockId = String(source?.session?.lock?._id || '').trim();
+    const existingOwner = req.omertaAccountId
+      || await chasterStrikeOwnerForUser(pool, chasterUserId, lockId, false);
+    const extensionOwner = existingOwner && !String(existingOwner).startsWith('chaster:') ? existingOwner : null;
+    if (!extensionOwner) {
+      return res.status(401).json({
+        code: 'omerta_sign_in_required',
+        error: 'Sign in with Steam or Omerta Chat before connecting match history.'
+      });
+    }
+    await saveChasterExtensionSession(pool, source, 'extension_session.opened', extensionOwner);
     const result = await connectExtensionSteam({
       slug: CHASTER_STRIKE_EXTENSION_SLUG_VALUE,
       rateLimit: wearerId => rateLimit(`chaster-extension-connect:${wearerId}`, 10 * 60 * 1000, 8),
-      resolveOwner: source => saveChasterExtensionSession(pool, source),
+      resolveOwner: async () => extensionOwner,
       linkedSteamId: chasterStrikeSteamId,
       normalizeAuthCode: normalizeSteamGameAuthCodeForRequest,
       normalizeShareCode: normalizeCs2ShareCode,

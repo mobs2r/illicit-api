@@ -104,6 +104,8 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   }
   assert.ok(main.includes("'Automation pending'"));
   assert.ok(!main.includes('Waiting for server'));
+  assert.ok(main.includes('Sign in with Steam'));
+  assert.ok(main.includes('Open Omerta Chat'));
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }
@@ -126,6 +128,12 @@ test('self-lock perspectives do not grant roles and history distinguishes applie
   assert.equal(publicMainSession({ ...source, role: 'keyholder' }).selfLock, false);
   assert.equal(publicMainSession({ ...source, userId: 'stranger' }).selfLock, false);
   assert.equal(publicMainSession({ ...source, session: { lock: { user: { _id: 'owner' }, keyholder: { _id: 'holder' } } } }).selfLock, false);
+});
+
+test('extension payload exposes an explicit Omerta authentication gate', () => {
+  const source = { role: 'wearer', userId: 'owner', session: { lock: { user: { _id: 'owner' } } } };
+  assert.deepEqual(publicMainSession(source, [], { auth: { required: true, signedIn: false } }).auth, { required: true, signedIn: false });
+  assert.deepEqual(publicMainSession(source, [], { auth: { required: true, signedIn: true } }).auth, { required: true, signedIn: true });
 });
 
 test('extension account mapping requires exact wearer and lock evidence and fails closed on ambiguity', async () => {
