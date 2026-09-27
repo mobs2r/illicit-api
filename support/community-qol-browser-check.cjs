@@ -48,14 +48,8 @@ const assert = require('node:assert/strict');
       if(process.env.QA_OUTPUT_DIR)await page.screenshot({path:path.join(process.env.QA_OUTPUT_DIR,`community-chat-${width}.png`)});
       await page.locator('#tabProfiles').click();
       assert.equal(await page.locator('#chatView > #chatWrapper').count(),0);
-      assert.equal(await page.locator('#communityDirectoryView').isVisible(),true);
-      await page.locator('#communityDirectoryView').selectOption('b1');
-      assert.equal(await page.locator('#b1CollectorsPanel').isVisible(),true);
-      assert.equal(await page.locator('#communityRanking').isVisible(),false);
-      await page.locator('#communityDirectoryView').selectOption('players');
+      assert.equal(await page.locator('#communityDirectoryView, #communityRanking, #leaderboardSortBar').count(),0);
       assert.equal(await page.locator('#standardLeaderboardPanel').isVisible(),true);
-      await page.locator('#communityRanking').selectOption('coins');
-      assert.equal(await page.locator('#communityRanking').inputValue(),'coins');
     }
     await page.locator('#chatMaximizeBtn').click();
     await page.locator('[data-chat-safety="12"]').click();
@@ -74,6 +68,9 @@ const assert = require('node:assert/strict');
     await page.locator('[data-chat-safety="12"]').click();
     await page.getByText('You already reported this account.',{exact:true}).waitFor();
     assert.equal(await page.locator('#safetyReport').count(),0);
+    await page.goto('https://community.test/?b1',{waitUntil:'domcontentloaded'});
+    await page.locator('#b1CollectorsPanel').waitFor({state:'visible'});
+    assert.equal(await page.locator('#communityDirectoryView, #communityRanking').count(),0);
     assert.deepEqual(errors,[]);
     console.log('Community QoL: desktop/mobile full chat, dock restore, safety dialog and shared leaderboards passed.');
   } finally {await browser.close();}

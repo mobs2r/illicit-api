@@ -4,11 +4,7 @@ window.installCommunityQol = function(api) {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const style = document.createElement('style');
   style.textContent = `
-    .community-directory-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px 0;border-bottom:1px solid currentColor;margin-bottom:16px}
-    .community-directory-controls label{display:grid;gap:6px;min-width:150px;font-size:12px}
-    .community-directory-controls[hidden],.community-directory-controls [hidden]{display:none!important}
-    .community-directory-controls select{width:100%;max-width:100%;font:inherit;padding:10px;border-radius:8px}
-    #leaderboardSortBar{display:none!important} #allPlayersList{max-height:none!important}
+    #allPlayersList{max-height:none!important}
     .directory-widget .b1-collector-summary{background:transparent;color:inherit;border:0;padding:0 0 16px;box-shadow:none}
     .directory-widget .b1-collector-summary-copy strong{font:inherit;font-size:24px;color:inherit;letter-spacing:-.03em}
     .directory-widget .b1-collector-stat{background:transparent;color:inherit;border:1px solid #8884;border-radius:10px;padding:14px}
@@ -57,20 +53,6 @@ window.installCommunityQol = function(api) {
     api.openChat(); byId('communityChatInput').focus();
   };
   byId('chatToggleBtn').addEventListener('click', () => { if (full) { chat.classList.remove('collapsed'); byId('chatToggleBtn').setAttribute('aria-expanded','true'); } });
-  const toolbar = document.createElement('div'); toolbar.className = 'community-directory-controls';
-  toolbar.innerHTML = '<label>Community<select id="communityDirectoryView" class="setting-select"><option value="players">Player leaderboard</option><option value="b1">B1 collectors</option></select></label><label id="communityRankingLabel">Rank by<select id="communityRanking" class="setting-select"><option value="season">Season score</option><option value="stats">Activity</option><option value="coins">Coins</option><option value="items">Items</option><option value="b1">B1 owned</option><option value="uid">Join order</option><option value="art">Art contributions</option></select></label>';
-  byId('standardLeaderboardPanel').before(toolbar);
-  byId('communityDirectoryView').onchange = event => api.navigate('profiles', { b1Collectors:event.target.value === 'b1' });
-  byId('communityRanking').onchange = event => api.rank(event.target.value);
-  const syncDirectory = () => {
-    byId('communityDirectoryView').value = api.isB1() ? 'b1' : 'players';
-    byId('communityRankingLabel').hidden = api.isB1();
-    byId('communityRanking').value = api.sort();
-    toolbar.hidden = !byId('publicProfilePanel').hidden;
-  };
-  syncDirectory();
-  const observer = new MutationObserver(syncDirectory);
-  observer.observe(byId('publicProfilePanel'), {attributes:true,attributeFilter:['hidden']});
   let safety = { blocked:[], reported:[], canReview:false };
   let loadedAccount = '', safetyRequest = 0;
   async function refreshSafety() {
@@ -149,7 +131,6 @@ window.installCommunityQol = function(api) {
   document.addEventListener('click', event => { const button = event.target.closest('[data-chat-safety]'); if (button) void openSafety(button.dataset.chatSafety); });
   return {
     beforeNavigate: name => { if (name !== 'chat') dock(); },
-    syncDirectory,
     refresh: () => refreshSafety().then(() => api.refreshChat()).catch(() => {}),
     hidden: message => loadedAccount === api.account() && safety.blocked.some(row => row.target_id === message.user?.steamId)
   };
