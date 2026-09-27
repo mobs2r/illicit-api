@@ -11371,7 +11371,7 @@ function normalizeSteamGameAuthCodeForRequest(value) {
 }
 
 function chasterStrikeSecretFingerprint(value) {
-  return secretFingerprint(value, oauthTokenKey());
+  return secretFingerprint(value, sensitiveValueKey('chaster-strike-share-code-v1'));
 }
 
 function normalizeChasterStrikeShareCodeRow(row) {
@@ -15537,6 +15537,7 @@ app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensio
     return res.json(result);
   } catch (error) {
     const status = error.statusCode || 500;
+    if (status >= 500) console.error('Chaster-Strike extension connection failed', { type: error.name || 'Error', code: /^[A-Z0-9]{5}$/.test(error.code || '') ? error.code : undefined });
     return res.status(status).json({ error: status < 500 || error.statusCode ? error.message : 'Could not save Steam match history. Please try again.' });
   }
 });

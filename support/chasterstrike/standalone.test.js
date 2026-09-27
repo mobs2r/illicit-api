@@ -73,3 +73,38 @@ test('standalone storage has no public grants and never creates an Omerta player
   assert.match(schema, /SECURITY INVOKER SET search_path = ''/);
   assert.doesNotMatch(schema, /INSERT INTO (public\.)?players/i);
 });
+
+test('real connection save encrypts and fingerprints codes before committing the queue', async () => {
+  const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
+  const section = (start, end) => server.slice(server.indexOf(start), server.indexOf(end));
+  const statements = [];
+  const client = { release() {}, query: async (sql, params) => {
+    statements.push({ sql, params });
+    if (sql.includes('INSERT INTO chasterstrike_share_codes')) return { rows: [{ id: params[0] }] };
+    return { rows: [] };
+  } };
+  const share = require('./share-codes');
+  const context = vm.createContext({ crypto: require('node:crypto'), Buffer, SESSION_COOKIE_SECRET: 'test-only-session-secret',
+    pool: { connect: async () => client }, ...share,
+    chasterStrikeHttpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }) });
+  vm.runInContext([
+    section('function sensitiveValueKey(', 'function encryptTotpSecret('),
+    section('function chasterStrikeSecretFingerprint(', 'function normalizeChasterStrikeShareCodeRow('),
+    section('async function upsertChasterStrikeShareCode(', 'async function loadChasterStrikeShareCode('),
+    section('async function saveExtensionSteamConnection(', 'async function findActiveChasterStrikeExtensionSession(')
+  ].join('\n'), context);
+  const shareCode = 'CSGO-abcde-fghij-klmno-pqrst-uvwxy';
+  await context.saveExtensionSteamConnection({ ownerId: 'chaster:fixture', steamId: input.steamId, gameAuthCode: input.gameAuthCode, shareCode });
+  const connection = statements.find(row => row.sql.includes('INSERT INTO chasterstrike_steam_connections')).params;
+  const queued = statements.find(row => row.sql.includes('INSERT INTO chasterstrike_share_codes')).params;
+  assert.equal(context.decryptOAuthToken(connection[2]), input.gameAuthCode);
+  assert.equal(context.decryptOAuthToken(connection[3]), shareCode);
+  assert.equal(context.decryptOAuthToken(queued[4]), shareCode);
+  assert.match(connection[4], /^[a-f0-9]{64}$/);
+  assert.equal(connection[4], queued[3]);
+  assert.equal(connection[4], context.chasterStrikeSecretFingerprint(shareCode));
+  assert.notEqual(context.chasterStrikeSecretFingerprint(shareCode + 'different'), connection[4]);
+  assert.equal(JSON.stringify(statements).includes(input.gameAuthCode), false);
+  assert.equal(JSON.stringify(statements).includes(shareCode), false);
+  assert.equal(statements.at(-1).sql, 'COMMIT');
+});
