@@ -141,3 +141,16 @@ test('extension account mapping requires exact wearer and lock evidence and fail
   result = [{ account_id: 'a' }, { account_id: 'b' }]; assert.equal(await resolve(client, 'api-id', 'lock-id'), null);
   assert.equal(await resolve(client, null), null);
 });
+
+test('startup provisions backend-only contracts and relief accounting before serving sessions', () => {
+  const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
+  const prepare = server.slice(server.indexOf('async function prepareAuthSchema('), server.indexOf('async function ensureAuthSchemaReady('));
+  assert.ok(prepare.includes("await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'))"));
+  const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.chasterstrike_contracts/);
+  assert.match(schema, /account_id text PRIMARY KEY/);
+  assert.match(schema, /ALTER TABLE public\.chasterstrike_contracts ENABLE ROW LEVEL SECURITY/);
+  assert.match(schema, /REVOKE ALL ON public\.chasterstrike_contracts FROM PUBLIC, anon, authenticated/);
+  assert.match(schema, /ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz/);
+  assert.match(schema, /CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations/);
+});

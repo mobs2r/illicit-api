@@ -98,16 +98,21 @@ async function refresh() {
       body: JSON.stringify({ mainToken: sessionToken })
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'This extension session could not be loaded.');
+    if (!response.ok) throw Object.assign(new Error(data.error || 'This extension session could not be loaded.'), { status: response.status });
     lastSnapshot = data;
     render(data);
   } catch (error) {
+    const needsNewToken = error.status === 401 || error.status === 403;
     if (lastSnapshot) {
       const status = document.getElementById('refreshState');
-      if (status) status.textContent = 'Could not refresh. Showing the last snapshot. Reopen from Chaster if this session has expired.';
+      if (status) status.textContent = needsNewToken
+        ? 'This session needs authorization. Reopen Chaster-Strike from your lock.'
+        : 'Could not refresh. Showing the last snapshot. Please try Refresh again.';
       return;
     }
-    app.innerHTML = `<div class="loading"><div><h2>Session unavailable</h2><p class="error">${escapeHtml(error.message)}</p><p>Close this panel and open Chaster-Strike from the lock again for a fresh token.</p></div></div>`;
+    app.innerHTML = `<div class="loading"><div><h2>Session unavailable</h2><p class="error">${escapeHtml(error.message)}</p><p>${needsNewToken ? 'Close this panel and open Chaster-Strike from the lock again for a fresh token.' : 'The status page could not load. This does not mean your lock has ended. Please try again.'}</p>${needsNewToken ? '' : '<button class="button secondary" id="refreshSession" type="button">Try again</button>'}</div></div>`;
+    const retryButton = document.getElementById('refreshSession');
+    if (retryButton) retryButton.onclick = refresh;
   } finally {
     refreshing = false;
     if (button?.isConnected) button.disabled = false;
