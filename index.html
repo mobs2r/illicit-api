@@ -25572,6 +25572,7 @@
       } else {
         sessionStorage.removeItem(ADULT_MODE_SESSION_KEY);
         sessionStorage.removeItem(CHASTER_MODE_SESSION_KEY);
+        window.clearRestrictedGameUI?.();
       }
     }
 
@@ -25584,6 +25585,7 @@
     }
 
     function clearRestrictedSessionState() {
+      window.clearRestrictedGameUI?.();
       clearExternalAccountViews();
       userSettings.adultMode = false;
       userSettings.chasterMode = false;
@@ -25613,7 +25615,7 @@
 
     function canViewAdultContent() {
       const hasServerProof = hasCurrentAdultServerProof();
-      return !!userSettings.adultMode && hasServerProof;
+      return !IS_ATLANTIS && !!userSettings.adultMode && hasServerProof;
     }
 
     let homeChasterLocks = [];
@@ -26094,6 +26096,7 @@
     }
 
     function refreshAdultContentUI() {
+      if (!canViewAdultContent()) window.clearRestrictedGameUI?.();
       updateDirectoryDependencies();
       renderAdultConnections();
       updateChasterModeUI();
@@ -26509,6 +26512,7 @@
     }
 
     async function clearAdultServerSession() {
+      window.clearRestrictedGameUI?.();
       const token = getSessionToken();
       sessionStorage.removeItem(ADULT_SESSION_PROOF_KEY);
       sessionStorage.removeItem(ADULT_SESSION_EXPIRY_KEY);
@@ -45244,6 +45248,7 @@
     }
 
     function chasterStrikePanelHtml() {
+      if (!canViewAdultContent()) return '';
       return `
         <section class="chasterstrike-shell" aria-labelledby="chasterStrikeTitle">
           <div class="chasterstrike-head">
@@ -45355,8 +45360,39 @@
     let chasterStrikePlan = null;
     let chasterStrikeDashboard = null;
     let chasterStrikeSelectedShareCodeId = '';
+    let restrictedGameEpoch = 0;
+    let restrictedGameExpiryTimer = null;
+
+    window.clearRestrictedGameUI = function() {
+      restrictedGameEpoch += 1;
+      clearTimeout(restrictedGameExpiryTimer);
+      clearInterval(lockedLaunchTimerInterval);
+      clearInterval(lockedLaunchPollTimer);
+      lockedLaunchActiveSession = null;
+      lockedLaunchLocks = [];
+      chasterStrikeAnalysis = null;
+      chasterStrikePlan = null;
+      chasterStrikeDashboard = null;
+      chasterStrikeSelectedShareCodeId = '';
+      document.querySelectorAll('.chasterstrike-shell, #lockedLaunchPanel, [data-adult-game-action]').forEach(element => element.remove());
+      const section = document.getElementById('serverSection');
+      if (section) section.style.display = 'none';
+      const title = document.getElementById('serverSectionTitle');
+      if (title) title.textContent = '';
+    };
+
+    function restrictedGameContext() {
+      if (!canViewAdultContent() || !currentUser || !getSessionToken()) return null;
+      const epoch = restrictedGameEpoch;
+      const accountId = currentUser.steamId;
+      const token = getSessionToken();
+      clearTimeout(restrictedGameExpiryTimer);
+      restrictedGameExpiryTimer = setTimeout(() => window.clearRestrictedGameUI(), Math.max(0, Number(sessionStorage.getItem(ADULT_SESSION_EXPIRY_KEY)) - Date.now()));
+      return () => epoch === restrictedGameEpoch && canViewAdultContent() && currentUser?.steamId === accountId && getSessionToken() === token;
+    }
 
     window.openGarrysLockSupportFile = function(relativePath) {
+      if (!canViewAdultContent()) return;
       const cleanPath = String(relativePath || '').replace(/^\/+/, '');
       window.open(`${API_BASE}/support/garrys_lock/${cleanPath}`, '_blank', 'noopener');
     };
@@ -45370,6 +45406,7 @@
     }
 
     function renderLockedLaunchTimer() {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       const timer = document.getElementById('lockedLaunchTimer');
       const endButton = document.getElementById('lockedLaunchEnd');
       if (!timer) return;
@@ -45407,6 +45444,8 @@
     }
 
     async function refreshLockedLaunchSession() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!lockedLaunchActiveSession?.id || !getSessionToken()) return;
       try {
         const res = await fetch(`${API_BASE}/api/locked-launch/session/${encodeURIComponent(lockedLaunchActiveSession.id)}`, {
@@ -45414,6 +45453,7 @@
           headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Timer refresh failed');
         lockedLaunchActiveSession = data.session;
         renderLockedLaunchTimer();
@@ -45426,16 +45466,20 @@
           clearInterval(lockedLaunchTimerInterval);
         }
       } catch (err) {
+        if (!restrictedCurrent()) return;
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = err.message || 'Timer refresh failed.';
       }
     }
 
     async function loadLockedLaunchStatus(gameId) {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!currentUser || !getSessionToken()) return;
       try {
         const res = await fetch(`${API_BASE}/api/locked-launch/status`, { credentials: 'include', headers: getSessionAuthHeaders() });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Locked Launch status unavailable');
         const config = (data.configs || []).find(entry => entry.gameId === gameId);
         const lockInput = document.getElementById('lockedLaunchLockId');
@@ -45455,12 +45499,15 @@
           : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.';
         if (data.linked?.chasterToken) loadChasterLocks();
       } catch (err) {
+        if (!restrictedCurrent()) return;
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = err.message || 'Locked Launch status unavailable.';
       }
     }
 
     async function loadChasterLocks() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!currentUser || !getSessionToken()) return;
       const button = document.getElementById('lockedLaunchRefreshLocks');
       if (button) button.disabled = true;
@@ -45470,6 +45517,7 @@
           headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not load Chaster locks');
         lockedLaunchLocks = Array.isArray(data.locks) ? data.locks : [];
         const options = document.getElementById('lockedLaunchLockOptions');
@@ -45494,6 +45542,7 @@
           : 'Chaster linked, but no locks were returned for this account.';
         if (document.getElementById('chasterStrikeDashboard')) loadChasterStrikeDashboard();
       } catch (err) {
+        if (!restrictedCurrent()) return;
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = err.message || 'Could not load Chaster locks.';
       } finally {
@@ -45540,6 +45589,7 @@
     }
 
     function renderChasterStrikeDashboard(data = chasterStrikeDashboard) {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       const root = document.getElementById('chasterStrikeDashboard');
       if (!root) return;
       if (!data) {
@@ -45665,6 +45715,8 @@
     }
 
     window.loadChasterStrikeDashboard = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       const root = document.getElementById('chasterStrikeDashboard');
       if (!root || !currentUser || !getSessionToken()) return;
       try {
@@ -45674,6 +45726,7 @@
           headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike connections.');
         if (!chasterStrikeDashboard && data.contract?.preset) {
           const preset = document.getElementById('chasterStrikePreset');
@@ -45682,11 +45735,14 @@
         chasterStrikeDashboard = data;
         renderChasterStrikeDashboard(data);
       } catch (error) {
+        if (!restrictedCurrent()) return;
         if (root) root.innerHTML = `<div class="chasterstrike-card"><div class="item-meta">${escapeHtml(error.message || 'Connection dashboard unavailable.')}</div></div>`;
       }
     };
 
     window.queueChasterStrikeShareCode = async function(event) {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       event?.preventDefault();
       const input = document.getElementById('chasterStrikeQueueCode');
       const button = document.getElementById('chasterStrikeQueueButton');
@@ -45701,6 +45757,7 @@
           body: JSON.stringify({ shareCode })
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not queue the demo share key.');
         if (input) input.value = '';
         if (data.dashboard) {
@@ -45709,6 +45766,7 @@
         }
         showToast(`${data.shareCode?.hint || 'Demo share key'} added to the private queue.`, 'success');
       } catch (error) {
+        if (!restrictedCurrent()) return;
         showToast(error.message || 'Could not queue the demo share key.', 'warning');
       } finally {
         if (button) button.disabled = false;
@@ -45716,6 +45774,8 @@
     };
 
     window.saveChasterStrikeSteamConnection = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       const gameAuthCode = document.getElementById('chasterStrikeGameAuthCode')?.value.trim() || '';
       const latestShareCode = document.getElementById('chasterStrikeLatestCode')?.value.trim() || '';
       if (!gameAuthCode || !latestShareCode) return showToast('Enter both values from Steam CS2 Personal Game Data.', 'warning');
@@ -45729,6 +45789,7 @@
           body: JSON.stringify({ gameAuthCode, latestShareCode })
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (data.dashboard) {
           chasterStrikeDashboard = data.dashboard;
           renderChasterStrikeDashboard(data.dashboard);
@@ -45736,6 +45797,7 @@
         if (!res.ok) throw new Error(data.error || 'Could not connect Steam match history.');
         showToast(`Steam match history connected; ${Number(data.discovered) || 0} newer match token(s) queued.`, 'success');
       } catch (error) {
+        if (!restrictedCurrent()) return;
         showToast(error.message || 'Could not connect Steam match history.', 'warning');
         loadChasterStrikeDashboard();
       } finally {
@@ -45744,6 +45806,8 @@
     };
 
     window.syncChasterStrikeSteamHistory = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       const button = document.getElementById('chasterStrikeSync');
       if (button) button.disabled = true;
       try {
@@ -45753,6 +45817,7 @@
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (data.dashboard) {
           chasterStrikeDashboard = data.dashboard;
           renderChasterStrikeDashboard(data.dashboard);
@@ -45760,6 +45825,7 @@
         if (!res.ok) throw new Error(data.error || 'Could not sync Steam match history.');
         showToast(`${Number(data.discovered) || 0} new CS2 match token(s) queued.`, 'success');
       } catch (error) {
+        if (!restrictedCurrent()) return;
         showToast(error.message || 'Could not sync Steam match history.', 'warning');
       } finally {
         if (button) button.disabled = false;
@@ -45767,6 +45833,8 @@
     };
 
     window.disconnectChasterStrikeSteamHistory = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!confirm('Disconnect Steam match history and delete its encrypted sharing-code queue? Saved demo analyses will remain.')) return;
       try {
         const res = await fetch(`${API_BASE}/api/chasterstrike/steam-connection`, {
@@ -45775,11 +45843,13 @@
           headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not disconnect Steam match history.');
         chasterStrikeDashboard = null;
         await loadChasterStrikeDashboard();
         showToast('Steam match history disconnected; saved analyses were kept.', 'success');
       } catch (error) {
+        if (!restrictedCurrent()) return;
         showToast(error.message || 'Could not disconnect Steam match history.', 'warning');
       }
     };
@@ -45822,6 +45892,7 @@
     }
 
     window.setChasterStrikeSource = function(source) {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       chasterStrikeSource = source === 'share_code' ? 'share_code' : 'upload';
       if (chasterStrikeSource !== 'share_code') chasterStrikeSelectedShareCodeId = '';
       const upload = document.getElementById('chasterStrikeUploadSource');
@@ -45835,6 +45906,7 @@
     };
 
     window.openPendingChasterStrikePlan = function(index) {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       const item = chasterStrikeDashboard?.pendingPlans?.[index];
       if (!item) return;
       chasterStrikeAnalysis = item.analysis;
@@ -45844,20 +45916,25 @@
     };
 
     window.saveChasterStrikeContract = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       try {
         const contract = JSON.parse(document.getElementById('chasterStrikeContract').value);
         const res = await fetch(`${API_BASE}/api/chasterstrike/contract`, { method: 'PUT', credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }, body: JSON.stringify({ contract }) });
         const data = await res.json();
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not save contract.');
         const preset = document.getElementById('chasterStrikePreset');
         if (preset) preset.value = data.contract.preset;
         await loadChasterStrikeDashboard();
         showToast('Contract saved.', 'success');
-      } catch (error) { showToast(error.message || 'Invalid contract JSON.', 'warning'); }
+      } catch (error) {
+        if (!restrictedCurrent()) return; showToast(error.message || 'Invalid contract JSON.', 'warning'); }
     };
 
     window.renderChasterStrikeResult = function() {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       const root = document.getElementById('chasterStrikeResult');
       if (!root) return;
       if (!chasterStrikeAnalysis || !chasterStrikePlan) {
@@ -45920,6 +45997,8 @@
     };
 
     window.analyzeChasterStrikeDemo = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!requireSignedIn('Chaster-Strike')) return;
       if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Chaster-Strike.', 'warning');
       const playerQuery = document.getElementById('chasterStrikePlayer')?.value.trim() || '';
@@ -45953,6 +46032,7 @@
           headers: getSessionAuthHeaders(), body: form
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Demo analysis failed.');
         chasterStrikeAnalysis = data.analysis;
         chasterStrikePlan = data.plan;
@@ -45978,6 +46058,7 @@
         loadChasterStrikeHistory();
         loadChasterStrikeDashboard();
       } catch (err) {
+        if (!restrictedCurrent()) return;
         if (status) status.textContent = err.message || 'Demo analysis failed.';
         showToast(err.message || 'Demo analysis failed.', 'warning');
       } finally {
@@ -45986,6 +46067,8 @@
     };
 
     window.applyChasterStrikeResult = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!chasterStrikeAnalysis || !chasterStrikePlan) return;
       const lockId = document.getElementById('chasterStrikeLockId')?.value || '';
       const actions = chasterStrikeAnalysis.plannedActions || chasterStrikePlan.actions || [];
@@ -46001,6 +46084,7 @@
           body: JSON.stringify({ lockId, acknowledgeLowConfidence: chasterStrikePlan.confidence !== 'high' })
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (data.analysis) chasterStrikeAnalysis = data.analysis;
         renderChasterStrikeResult();
         loadChasterStrikeHistory();
@@ -46008,6 +46092,7 @@
         if (!res.ok) throw new Error(data.error || 'Chaster rejected the consequence.');
         showToast('Chaster-Strike consequence applied.', 'success');
       } catch (err) {
+        if (!restrictedCurrent()) return;
         showToast(err.message || 'Could not apply the Chaster-Strike result.', 'warning');
       } finally {
         renderChasterStrikeResult();
@@ -46015,6 +46100,7 @@
     };
 
     function renderChasterStrikeHistory(analyses) {
+      if (!canViewAdultContent()) return window.clearRestrictedGameUI();
       const root = document.getElementById('chasterStrikeHistory');
       if (!root) return;
       if (!analyses.length) {
@@ -46037,6 +46123,8 @@
     }
 
     window.loadChasterStrikeHistory = async function() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       const root = document.getElementById('chasterStrikeHistory');
       if (!root || !currentUser || !getSessionToken()) return;
       root.innerHTML = '<div class="item-meta">Loading history...</div>';
@@ -46045,9 +46133,11 @@
           credentials: 'include', headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not load Chaster-Strike history.');
         renderChasterStrikeHistory(Array.isArray(data.analyses) ? data.analyses : []);
       } catch (err) {
+        if (!restrictedCurrent()) return;
         root.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'History unavailable.')}</div>`;
       }
     };
@@ -46199,6 +46289,8 @@
     }
 
     async function saveLockedLaunchConfig(gameId, quiet = false) {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!requireSignedIn('Locked Launch')) return false;
       if (!canViewAdultContent()) {
         showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
@@ -46218,16 +46310,20 @@
           })
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not save Locked Launch config');
         if (!quiet) showToast('Locked Launch config saved.', 'success');
         return true;
       } catch (err) {
+        if (!restrictedCurrent()) return;
         showToast(err.message || 'Could not save Locked Launch config.', 'warning');
         return false;
       }
     }
 
     async function startLockedLaunch(gameId) {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!requireSignedIn('Locked Launch')) return;
       if (!canViewAdultContent()) return showToast('Turn on 18+ mode before using Locked Launch.', 'warning');
       try {
@@ -46242,6 +46338,7 @@
           })
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not start Locked Launch');
         showToast(`Locked Launch session created for ${data.game?.name || gameId}.`, 'success');
         lockedLaunchActiveSession = {
@@ -46267,11 +46364,14 @@
         }
         if (data.steamUrl) window.location.href = data.steamUrl;
       } catch (err) {
+        if (!restrictedCurrent()) return;
         showToast(err.message || 'Could not start Locked Launch.', 'warning');
       }
     }
 
     async function endLockedLaunch() {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
       if (!lockedLaunchActiveSession?.id) return;
       try {
         const res = await fetch(`${API_BASE}/api/locked-launch/session/${encodeURIComponent(lockedLaunchActiveSession.id)}/end`, {
@@ -46280,6 +46380,7 @@
           headers: getSessionAuthHeaders()
         });
         const data = await res.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
         if (!res.ok) throw new Error(data.error || 'Could not end session');
         lockedLaunchActiveSession = data.session;
         clearInterval(lockedLaunchPollTimer);
@@ -46289,6 +46390,7 @@
         if (status) status.textContent = data.message || 'Tracking ended. Remote lock unchanged.';
         showToast('Tracking ended. Chaster was not changed.', 'success');
       } catch (err) {
+        if (!restrictedCurrent()) return;
         showToast(err.message || 'Could not end Locked Launch session.', 'warning');
       }
     }
@@ -46565,7 +46667,7 @@
       const game = gameDB[gameId];
       if (!game) return;
       libraryLastOpenedGameId = gameId;
-      const openStrikeConsole = !IS_ATLANTIS && gameId === 'cs2' && requestedChasterStrikeRoute();
+      const openStrikeConsole = canViewAdultContent() && gameId === 'cs2' && requestedChasterStrikeRoute();
       if (!openStrikeConsole) replaceQueryRoute('arcade', arcadeGameRouteValue(gameId));
 
       document.getElementById('navigationView').style.display = 'none';
@@ -46632,22 +46734,17 @@
       if (game.download) detailLinks.push(`<a href="${escapeHtml(game.download)}" target="_blank" rel="noopener">Download</a>`);
       if (game.official) detailLinks.push(`<a href="${escapeHtml(game.official)}" target="_blank" rel="noopener">Official</a>`);
       let linksHtml = detailLinks.join('');
-      if (game.lockedLaunch && canViewAdultContent()) linksHtml += `<button type="button" onclick="startLockedLaunch('${escapeHtml(gameId)}')">Locked Launch</button>`;
+      if (game.lockedLaunch && canViewAdultContent()) linksHtml += `<button type="button" data-adult-game-action onclick="startLockedLaunch('${escapeHtml(gameId)}')">Locked Launch</button>`;
       document.getElementById('detailLinks').innerHTML = linksHtml;
 
       const serverList = document.getElementById('serverList');
       const serverSection = document.getElementById('serverSection');
       const serverSectionTitle = document.getElementById('serverSectionTitle');
       if (serverSection) serverSection.style.display = 'none';
-      if (serverSectionTitle) serverSectionTitle.textContent = gameId === 'cs2' ? 'Chaster-Strike Match Console' : 'Locked Launch';
+      if (serverSectionTitle) serverSectionTitle.textContent = canViewAdultContent() ? (gameId === 'cs2' ? 'Chaster-Strike Match Console' : 'Locked Launch') : '';
       serverList.innerHTML = '';
 
       const iconContainer = document.getElementById('currentViewIcon');
-      if (openStrikeConsole && !canViewAdultContent()) {
-        if (serverSection) serverSection.style.display = '';
-        serverList.innerHTML = '<section class="chasterstrike-shell"><h2>Chaster-Strike Match Console</h2><p>Sign in to the Omerta account linked to Steam and Chaster, then enable your verified 18+ session in Settings. Return here to connect match history, submit a share code, and review match results.</p><button type="button" class="omerta-btn" id="strikeOpenSettings">Open Settings</button></section>';
-        document.getElementById('strikeOpenSettings').onclick = () => openAccountSettings();
-      }
       if (game.lockedLaunch && canViewAdultContent()) {
         if (serverSection) serverSection.style.display = '';
         serverList.innerHTML = lockedLaunchPanelHtml(gameId, game);

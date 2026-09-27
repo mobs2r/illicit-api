@@ -7,6 +7,65 @@ const vm = require('node:vm');
 const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 
+test('Chaster-Strike markup and data are unavailable outside adult mode', async () => {
+  const panel = html.slice(html.indexOf('    function chasterStrikePanelHtml()'), html.indexOf('    function lockedLaunchPanelHtml('));
+  const context = vm.createContext({ canViewAdultContent: () => false });
+  vm.runInContext(panel, context);
+  assert.equal(context.chasterStrikePanelHtml(), '');
+  const loader = html.slice(html.indexOf('    window.loadChasterStrikeDashboard ='), html.indexOf('    window.queueChasterStrikeShareCode ='));
+  let calls = 0;
+  const sfw = vm.createContext({ window: {}, restrictedGameContext: () => null, fetch: () => { calls++; } });
+  vm.runInContext(loader, sfw);
+  await sfw.window.loadChasterStrikeDashboard();
+  assert.equal(calls, 0);
+  assert.doesNotMatch(html, /id="strikeOpenSettings"/);
+  const routes = server.matchAll(/app\.(?:get|post|put|delete)\('(\/api\/chasterstrike\/[^']+)'([^\n]+)/g);
+  for (const [, route, middleware] of routes) {
+    if (!route.includes('/extension/')) assert.match(middleware, /requireUser, requireAdultAccess/, route);
+  }
+});
+
+test('late Chaster responses cannot restore a console after adult access is lost', async () => {
+  const loader = html.slice(html.indexOf('    window.loadChasterStrikeDashboard ='), html.indexOf('    window.queueChasterStrikeShareCode ='));
+  let valid = true, finish, renders = 0;
+  const root = { innerHTML: '' };
+  const context = vm.createContext({ window: {}, restrictedGameContext: () => () => valid,
+    document: { getElementById: () => root }, currentUser: { steamId: 'user' }, getSessionToken: () => 'token',
+    API_BASE: '', getSessionAuthHeaders: () => ({}), chasterStrikeDashboard: null,
+    fetch: () => new Promise(resolve => { finish = resolve; }), renderChasterStrikeDashboard: () => renders++, escapeHtml: String });
+  vm.runInContext(loader, context);
+  const pending = context.window.loadChasterStrikeDashboard();
+  valid = false;
+  finish({ ok: true, json: async () => ({ contract: { preset: 'strict' }, private: 'lock-data' }) });
+  await pending;
+  assert.equal(renders, 0);
+  assert.equal(context.chasterStrikeDashboard, null);
+  assert.equal(root.innerHTML, '');
+});
+
+test('leaving adult mode clears mounted game integrations, timers, cached results and pending request epochs', () => {
+  const state = html.slice(html.indexOf('    let lockedLaunchActiveSession ='), html.indexOf('    window.openGarrysLockSupportFile ='));
+  const removed = [], timers = [];
+  const section = { style: { display: '' } }, title = { textContent: 'Chaster-Strike' };
+  let adult = true;
+  const context = vm.createContext({ window: {}, currentUser: { steamId: 'user' }, canViewAdultContent: () => adult,
+    getSessionToken: () => 'token', sessionStorage: { getItem: () => Date.now() + 60000 }, ADULT_SESSION_EXPIRY_KEY: 'expires',
+    clearTimeout: id => timers.push(id), clearInterval: id => timers.push(id), setTimeout: () => 7,
+    document: { querySelectorAll: () => [{ remove: () => removed.push(true) }], getElementById: id => id === 'serverSection' ? section : title } });
+  vm.runInContext(state, context);
+  const current = context.restrictedGameContext();
+  assert.equal(current(), true);
+  context.window.clearRestrictedGameUI();
+  assert.equal(current(), false);
+  assert.equal(section.style.display, 'none');
+  assert.equal(title.textContent, '');
+  assert.equal(removed.length, 1);
+  assert.ok(timers.includes(7));
+  adult = false;
+  assert.equal(context.restrictedGameContext(), null);
+  for (const name of ['chasterStrikeAnalysis', 'chasterStrikePlan', 'chasterStrikeDashboard', 'lockedLaunchActiveSession']) assert.equal(vm.runInContext(name, context), null);
+});
+
 test('optional profile links accept only token-free HTTPS on the exact provider domains', () => {
   const start = server.indexOf('function parseAdultProfileLink(');
   const end = server.indexOf("app.post('/api/me/e621-link'", start);

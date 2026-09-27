@@ -206,15 +206,17 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#navigationView').isVisible(), false);
     assert.equal(await page.locator('#currentViewTitle').textContent(), 'Settings');
     assert.deepEqual(errors, []);
-    await page.goto('https://account-workspace.test/?chaster-strike', { waitUntil: 'domcontentloaded' });
-    await page.locator('#strikeOpenSettings').waitFor();
-    assert.match(await page.locator('#serverList').textContent(), /Sign in.*verified 18\+ session/);
-    await page.locator('#strikeOpenSettings').click();
-    await page.locator('#localLoginInput').waitFor();
-    assert.equal(await page.locator('#settingsView').isVisible(), true);
-    await page.goto('https://account-workspace.test/chaster-strike', { waitUntil: 'domcontentloaded' });
-    await page.locator('#strikeOpenSettings').waitFor();
-    assert.match(await page.locator('#serverList').textContent(), /Sign in.*verified 18\+ session/);
+    let restrictedRequests = 0;
+    page.on('request', request => { if (/\/api\/(chasterstrike|locked-launch|chaster\/locks)/.test(request.url())) restrictedRequests++; });
+    for (const route of ['?chaster-strike', 'chaster-strike']) {
+      await page.goto('https://account-workspace.test/' + route, { waitUntil: 'domcontentloaded' });
+      await page.locator('#gameDetailContent').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#serverSection').isVisible(), false);
+      assert.equal(await page.locator('.chasterstrike-shell, #strikeOpenSettings, #lockedLaunchPanel').count(), 0);
+      assert.equal(await page.locator('#serverList').textContent(), '');
+      assert.equal(await page.locator('#serverSectionTitle').textContent(), '');
+    }
+    assert.equal(restrictedRequests, 0, 'SFW deep links must not fetch adult game data');
     console.log('Account workspace: in-window routing, desktop/mobile bounds, shared edits, connection labels, guest visibility and backpack separation passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
