@@ -1,0 +1,56 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { SteamCommands } = require('./commands');
+const { BOT_STEAM_ID } = require('./messenger');
+const sender = '76561198000000001';
+function fixture() {
+  let now = Date.now();
+  const chat = new EventEmitter(), sends = [];
+  chat.sendFriendMessage = async (...args) => { sends.push(args); };
+  chat.ackFriendMessage = () => {};
+  const resolver = { ready:true, steamOnline:true, steam:{ chat, steamID:{ getSteamID64:()=>BOT_STEAM_ID },myFriends:{[sender]:3} } };
+  const inbox = new SteamCommands(resolver,()=>now);
+  inbox.attach(); inbox.attach();
+  const event = (message='!status',ordinal=0) => ({ steamid_friend:{getSteamID64:()=>sender},message,ordinal,server_timestamp:new Date(now),chat_entry_type:1 });
+  return { inbox,resolver,chat,sends,event,advance:ms=>{now+=ms;} };
+}
+test('Steam events queue case-insensitive commands once; echoes, strangers, stale messages and group chats cannot query',()=>{
+  const f=fixture(); assert.equal(f.chat.listenerCount('friendMessage'),1);
+  const e=f.event(' !STATUS '); f.chat.emit('friendMessage',e);f.chat.emit('friendMessage',e);
+  for(const patch of [{local_echo:true},{chat_entry_type:2},{server_timestamp:new Date(0)},{message:'hello'},{message:'!'+ 'a'.repeat(101)}]) f.chat.emit('friendMessage',{...f.event('!last',1),...patch});
+  f.chat.emit('chatMessage',f.event('!last',2));
+  const batch=f.inbox.poll();assert.equal(batch.commands.length,1);assert.equal(batch.commands[0].command,'status');
+  assert.equal(f.inbox.poll().commands.length,0);
+  f.resolver.steam.myFriends[sender]=0;f.chat.emit('friendMessage',f.event('!last',3));assert.equal(f.inbox.jobs.size,1);
+});
+test('command lease recovers lost backend requests and replies target only the actual Steam sender',async()=>{
+  const f=fixture();f.chat.emit('friendMessage',f.event('!last'));
+  const job=f.inbox.poll().commands[0];f.advance(61000);assert.equal(f.inbox.poll().commands[0].id,job.id);
+  await Promise.all([f.inbox.reply({id:job.id,message:'Report',steamId:BOT_STEAM_ID}),f.inbox.reply({id:job.id,message:'Report'})]);
+  assert.deepEqual(f.sends,[[sender,'Report',{containsBbCode:false}]]);
+  assert.equal((await f.inbox.reply({id:job.id,message:'Different'})).status,'sent');
+  assert.equal((await f.inbox.reply({id:'forged',message:'Report'})).status,'rejected');
+});
+test('ambiguous sends never retry; friend revocation and wrong bot prevent replies',async()=>{
+  const f=fixture();f.chat.emit('friendMessage',f.event());const job=f.inbox.poll().commands[0];
+  f.chat.sendFriendMessage=async()=>{f.sends.push('attempt');throw Error('timeout');};
+  assert.equal((await f.inbox.reply({...job,message:'Reply'})).status,'unknown');
+  await f.inbox.reply({...job,message:'Reply'});assert.equal(f.sends.length,1);
+  const x=fixture();x.chat.emit('friendMessage',x.event());const j=x.inbox.poll().commands[0];
+  x.resolver.steam.steamID.getSteamID64=()=>sender;assert.equal((await x.inbox.reply({...j,message:'Reply'})).status,'offline');
+  x.resolver.steam.steamID.getSteamID64=()=>BOT_STEAM_ID;x.resolver.steam.myFriends[sender]=0;
+  assert.equal((await x.inbox.reply({...j,message:'Reply'})).status,'cancelled');assert.equal(x.sends.length,0);
+});
+test('unknown commands get help, flood is bounded, and unavailable backend gives a safe reply',async()=>{
+  const f=fixture();for(let n=0;n<20;n++)f.chat.emit('friendMessage',f.event('!test',n));
+  assert.equal(f.inbox.jobs.size,6);assert.equal(f.inbox.poll().commands[0].command,'help');
+  f.advance(121000);await f.inbox.maintain();assert.equal(f.sends.length,6);assert.match(f.sends[0][1],/temporarily unavailable/);
+  f.advance(600000);f.inbox.prune();assert.equal(f.inbox.jobs.size,0);assert.equal(f.inbox.seen.size,0);assert.equal(f.inbox.limits.size,0);
+});
+test('commands do not share automatic report cooldown and support status then last',async()=>{
+  const f=fixture();f.chat.emit('friendMessage',f.event('!status'));f.chat.emit('friendMessage',f.event('!last',1));
+  for(const job of f.inbox.poll().commands)await f.inbox.reply({...job,message:job.command});
+  assert.deepEqual(f.sends.map(x=>x[1]),['status','last']);
+});

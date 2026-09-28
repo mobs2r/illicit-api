@@ -66,6 +66,7 @@ function notificationSettings(data) {
   return `<form id="notificationsForm" class="contract-form"><div class="section-heading"><h2>Steam notifications</h2><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add bot ↗</a></div>
     <div class="notification-toggles">${toggle('enabled','Notifications','Send match reports to your linked Steam account.')}${toggle('discreet','Discreet','Hide performance and lock details in Steam pop-ups.')}${toggle('performance','Performance','Include stats in detailed reports.')}</div>
     <p class="field-help">For new reports after enabling. Hidden Chaster time stays private. This preference is yours, not your keyholder’s.</p>
+    <p class="field-help">Message the bot: <code>!status</code> for connection status, <code>!last</code> for your latest report, <code>!help</code> for commands. Works with Notifications off; Discreet still applies.</p>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function render(data) {

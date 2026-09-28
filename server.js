@@ -15482,6 +15482,12 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const strikeCommands = require('./support/chasterstrike/commands').createCommands({
+  pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
+  chasterApi: chasterExtensionApiJson,
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
+});
 
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
@@ -28267,6 +28273,10 @@ const chasterStrikeNotificationInterval = setInterval(() => {
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();
+const chasterStrikeCommandsInterval = setInterval(() => {
+  strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
+}, 5000);
+chasterStrikeCommandsInterval.unref?.();
 setTimeout(
   () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
   30_000

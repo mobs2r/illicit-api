@@ -1,4 +1,5 @@
 'use strict';
+require('./commands.test');
 
 const test = require('node:test');
 require('./standalone.test');

@@ -8,6 +8,7 @@ const path = require('path');
 const { fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require('./resolver');
 const { SteamGcResolver } = require('./steam-gc');
 const { SteamMessenger } = require('./messenger');
+const { SteamCommands } = require('./commands');
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const SHARED_TOKEN = String(process.env.RESOLVER_SHARED_TOKEN || '').trim();
@@ -26,6 +27,7 @@ const gc = new SteamGcResolver({
   requestTimeoutMs: process.env.STEAM_GC_TIMEOUT_MS
 });
 const messenger = new SteamMessenger(gc);
+const commands = new SteamCommands(gc);
 
 function json(res, status, body) {
   const payload = Buffer.from(JSON.stringify(body));
@@ -135,13 +137,16 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET' && url.pathname === '/health') {
       return json(res, gc.configured() && gc.ready ? 200 : 503, {
         status: gc.ready ? 'ready' : 'starting', configured: gc.configured(), steamGcReady: gc.ready,
+        ...commands.health(),
         lastError: gc.lastError ? String(gc.lastError).slice(0, 160) : null
       });
     }
     if (req.method === 'POST' && (url.pathname === '/resolve' || url.pathname === '/')) return resolveRequest(req, res);
-    if (req.method === 'POST' && ['/messages', '/messages/status'].includes(url.pathname)) {
+    if (req.method === 'POST' && ['/messages', '/messages/status', '/commands/poll', '/commands/reply'].includes(url.pathname)) {
       if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
       const body = await jsonBody(req);
+      if (url.pathname === '/commands/poll') return json(res, 200, commands.poll());
+      if (url.pathname === '/commands/reply') return json(res, 200, await commands.reply(body));
       return json(res, 200, url.pathname === '/messages' ? await messenger.send(body) : await messenger.status(body.steamId, body.accept === true));
     }
     const demoMatch = req.method === 'GET' && url.pathname.match(/^\/demo\/([A-Za-z0-9_-]{43})\.dem$/);
@@ -157,10 +162,14 @@ const server = http.createServer((req, res) => {
 const cleanupInterval = setInterval(() => cleanup().catch(error => console.warn('Resolver cleanup failed:', error.message)), 60_000);
 cleanupInterval.unref?.();
 try { gc.start(); } catch (error) { gc.lastError = error.message; console.warn('Steam GC login not started:', error.message); }
+commands.attach();
+const commandInterval = setInterval(() => commands.maintain().catch(() => {}), 15000);
+commandInterval.unref?.();
 server.listen(PORT, '0.0.0.0', () => console.log(`CS2 demo resolver listening on ${PORT}`));
 
 function shutdown() {
   clearInterval(cleanupInterval);
+  clearInterval(commandInterval);
   gc.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 10_000).unref();

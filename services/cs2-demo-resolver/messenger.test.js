@@ -58,11 +58,13 @@ test('resolver messaging HTTP endpoints reject public access and remain safe whe
       try {await fetch(base+'/health');ready=true;break;}catch{await new Promise(resolve=>setTimeout(resolve,50));}
     }
     assert.equal(ready,true);
-    for(const route of ['/messages','/messages/status']){
+    for(const route of ['/messages','/messages/status','/commands/poll','/commands/reply']){
       const publicRequest=await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steamId:id})});
       assert.equal(publicRequest.status,401);
     }
     const authorized=await fetch(base+'/messages/status',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer local-messaging-test'},body:JSON.stringify({steamId:id,accept:true})});
     assert.deepEqual(await authorized.json(),{status:'offline'});
+    const poll=await fetch(base+'/commands/poll',{method:'POST',headers:{Authorization:'Bearer local-messaging-test'}});
+    assert.deepEqual(await poll.json(),{commands:[],resolverReady:false});
   } finally { child.kill();await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve)); }
 });

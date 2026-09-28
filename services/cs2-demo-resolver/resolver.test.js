@@ -1,4 +1,5 @@
 'use strict';
+require('./commands.test');
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
