@@ -92,3 +92,14 @@ test('repeated requests for the same card receive distinct Steam upload identiti
   assert.notEqual(requests[0].body.get('file_sha'), requests[1].body.get('file_sha'));
   assert.notEqual(requests[0].body.get('file_name'), requests[1].body.get('file_name'));
 });
+
+test('explicit diagnostic uploads a neutral pixel only and never includes a recipient or publishes a message', async () => {
+  const client = steam(), f = cardFixture(client);
+  await require('./card-message').probeCardUpload(client);
+  assert.equal(f.calls.length, 6);
+  for (const call of f.calls.filter(c => c.url.includes('/commitfileupload/'))) {
+    assert.equal(call.body.get('success'), '0'); assert.equal(call.body.has('friend_steamid'), false);
+    assert.equal(call.body.get('file_image_width'), '1');
+  }
+  assert.ok(f.calls.every(c => !c.url.includes('railway.app')));
+});
