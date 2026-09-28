@@ -10,6 +10,7 @@ class SteamGcResolver {
     this.refreshTokenFile = String(options.refreshTokenFile || '').trim();
     this.requestTimeoutMs = Math.max(5000, Number(options.requestTimeoutMs) || 45000);
     this.ready = false;
+    this.steamOnline = false;
     this.loginStarted = false;
     this.queue = Promise.resolve();
     this.lastError = null;
@@ -45,7 +46,9 @@ class SteamGcResolver {
     this.gc = new GlobalOffensive(this.steam);
     this.loginStarted = true;
     this.steam.on('loggedOn', () => {
+      this.steamOnline = true;
       this.lastError = null;
+      this.steam.setPersona(SteamUser.EPersonaState.Online);
       this.steam.gamesPlayed(730);
     });
     this.steam.on('refreshToken', nextToken => {
@@ -53,10 +56,11 @@ class SteamGcResolver {
       try { this.persistToken(this.refreshToken); } catch (error) { this.lastError = `Could not persist refreshed Steam token: ${error.message}`; }
     });
     this.steam.on('error', error => {
+      this.steamOnline = false;
       this.ready = false;
       this.lastError = error.message;
     });
-    this.steam.on('disconnected', () => { this.ready = false; });
+    this.steam.on('disconnected', () => { this.ready = false; this.steamOnline = false; });
     this.gc.on('connectedToGC', () => { this.ready = true; this.lastError = null; });
     this.gc.on('disconnectedFromGC', () => { this.ready = false; });
     this.gc.on('error', error => { this.ready = false; this.lastError = error.message; });

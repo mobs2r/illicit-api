@@ -163,6 +163,17 @@ function publicMainSession(value, analyses = [], context = {}) {
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
     holderLinks,
+    notifications: source.role === 'wearer' && context.notifications ? {
+      enabled: context.notifications.enabled === true,
+      discreet: context.notifications.discreet !== false,
+      performance: context.notifications.performance !== false,
+      available: context.notifications.available === true,
+      delivery: context.notifications.delivery ? {
+        status: String(context.notifications.delivery.status || '').slice(0, 30),
+        reason: String(context.notifications.delivery.last_result || '').slice(0, 30),
+        sentAt: context.notifications.delivery.sent_at || null
+      } : null
+    } : null,
     session: {
       id: cleanIdentifier(session.sessionId || session._id) || null,
       displayName: String(session.displayName || 'Chaster-Strike').slice(0, 120),

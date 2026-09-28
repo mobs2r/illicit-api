@@ -15,6 +15,40 @@ ALTER TABLE public.chasterstrike_extension_preferences ENABLE ROW LEVEL SECURITY
 REVOKE ALL ON public.chasterstrike_extension_preferences FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS chasterstrike_preferences_holder ON public.chasterstrike_extension_preferences(holder_id);
 
+CREATE TABLE IF NOT EXISTS public.chasterstrike_notification_preferences (
+  session_id text PRIMARY KEY REFERENCES public.chasterstrike_extension_sessions(session_id) ON DELETE CASCADE,
+  chaster_user_id text NOT NULL,
+  steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
+  enabled boolean NOT NULL DEFAULT false,
+  discreet boolean NOT NULL DEFAULT true,
+  performance boolean NOT NULL DEFAULT true,
+  enabled_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_notification_preferences ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_notification_preferences FROM PUBLIC, anon, authenticated;
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id text NOT NULL REFERENCES public.chasterstrike_notification_preferences(session_id) ON DELETE CASCADE,
+  analysis_id text NOT NULL REFERENCES public.chasterstrike_demo_logs(id) ON DELETE CASCADE,
+  phase text NOT NULL CHECK (phase IN ('review', 'result')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sending','sent','unknown','cancelled','expired','rejected')),
+  attempts integer NOT NULL DEFAULT 0,
+  last_result text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  attempted_at timestamptz,
+  sent_at timestamptz,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (session_id, analysis_id, phase)
+);
+ALTER TABLE public.chasterstrike_notifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_notifications FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_notifications_queue ON public.chasterstrike_notifications(next_attempt_at) WHERE status = 'queued';
+CREATE INDEX IF NOT EXISTS chasterstrike_notifications_analysis ON public.chasterstrike_notifications(analysis_id);
+CREATE INDEX IF NOT EXISTS chasterstrike_notifications_session_time ON public.chasterstrike_notifications(session_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS chasterstrike_demo_notifications_lookup ON public.chasterstrike_demo_logs(chaster_lock_id, analyzed_at) WHERE source_type='share_code';
+
 CREATE TABLE IF NOT EXISTS public.chasterstrike_contracts (
   account_id text PRIMARY KEY,
   contract jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(contract) = 'object'),

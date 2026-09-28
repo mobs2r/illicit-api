@@ -1,0 +1,105 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {createNotifications,messageFor,resolverTransport,DEFAULTS}=require('./notifications');
+const {publicMainSession}=require('./extension');
+const source={role:'wearer',userId:'wearer',session:{sessionId:'session',lock:{_id:'lock',user:{_id:'wearer'},keyholder:{_id:'holder'}}}};
+const detailed={enabled:true,discreet:false,performance:true};
+const visible={displayRemainingTime:true,hideTimeLogs:false};
+const log={action_status:'applied',map_name:'de_mirage',stats:{kills:24,deaths:12,assists:7,result:'win',clutchesWon:2},applied_actions:[{name:'remove_time',seconds:600}],planned_actions:[{name:'remove_time',seconds:1800}]};
+
+test('messages report actual applied time, never the larger planned reward',()=>{
+  const text=messageFor(log,detailed,visible);
+  assert.match(text,/10 minutes removed/);assert.doesNotMatch(text,/30 minutes/);
+  assert.match(text,/24 kills \/ 12 deaths \/ 7 assists/);assert.match(text,/2 clutch wins/);
+  assert.match(messageFor({...log,applied_actions:[{name:'add_time',seconds:120},{name:'freeze'}]},detailed,visible),/2 minutes added[\s\S]*lock was frozen/);
+});
+test('discreet and Chaster hidden-time/history settings never disclose stats, lock details or amounts',()=>{
+  for(const [prefs,lock] of [[DEFAULTS,visible],[detailed,{}],[detailed,{...visible,displayRemainingTime:false}],[detailed,{...visible,hideTimeLogs:true}]]){
+    const text=messageFor(log,prefs,lock);assert.doesNotMatch(text,/24|10|lock|Chaster|mirage/);assert.match(text,/report is ready/);
+  }
+  assert.doesNotMatch(messageFor(log,{...detailed,performance:false},visible),/kills|clutch|Nice/);
+});
+test('manual, failed, partial, skipped and malformed data cannot fabricate successful relief',()=>{
+  assert.match(messageFor({...log,action_status:'pending'},detailed,visible),/Awaiting review/);
+  assert.doesNotMatch(messageFor({...log,action_status:'failed'},detailed,visible),/minutes removed/);
+  assert.match(messageFor({...log,action_status:'partial'},detailed,visible),/10 minutes removed[\s\S]*Only the changes above are confirmed/);
+  assert.match(messageFor({...log,action_status:'skipped',applied_actions:[]},detailed,visible),/No lock change/);
+  assert.doesNotMatch(messageFor({...log,map_name:'https://spam.test/\n/command'},detailed,visible),/spam|command/);
+});
+function harness(patch={}) {
+  const writes=[],sends=[];
+  const row={...log,session_id:'session',chaster_user_id:'wearer',steam_id:'76561198000000001',player_steam_id:'76561198000000001',lock_id:'lock',chaster_lock_id:'lock',enabled:true,discreet:false,performance:true,session_status:'active',stats:{...log.stats,automation:{extensionSessionId:'session'}},analyzed_at:'2026-09-28',enabled_at:'2026-09-27',...patch};
+  let current={...row};
+  const deps={pool:{query:async(sql,args)=>{
+    if(sql.includes('SET status=$2')){writes.push(args);return {rows:[]};}
+    if(sql.startsWith('SELECT p.enabled'))return {rows:[current]};
+    if(sql.startsWith('SELECT p.*'))return {rows:[row]};
+    return {rows:[]};
+  }},enabled:()=>true,ensureSchema:async()=>{},rateLimit:()=>true,
+    chasterApi:async()=>({lock:{_id:'lock',user:{_id:'wearer'},status:'locked',...visible}}),
+    steamIdentity:async()=>row.steam_id,
+    transport:async(route,body)=>{sends.push([route,body]);return {status:'sent'};}};
+  const service=createNotifications(deps);
+  const job={id:'11111111-1111-4111-8111-111111111111',session_id:'session',analysis_id:'analysis',phase:'result'};
+  return {deps,row,writes,sends,service,job,setCurrent:value=>{current=value;}};
+}
+test('notification delivery rechecks current lock, identity, permissions and consent',async()=>{
+  const h=harness();await h.service.deliver(h.job);
+  assert.equal(h.sends.length,1);assert.equal(h.sends[0][1].steamId,h.row.steam_id);assert.match(h.sends[0][1].message,/10 minutes removed/);
+  assert.deepEqual(h.writes[0],[h.job.id,'sent','sent']);
+  for(const patch of [{enabled:false},{player_steam_id:'other'},{session_status:'deleted'},{chaster_lock_id:'other'},{stats:{automation:{extensionSessionId:'other'}}},{enabled_at:'2026-09-29'}]){
+    const x=harness(patch);await x.service.deliver(x.job);assert.equal(x.sends.length,0);assert.equal(x.writes[0][1],'cancelled');
+  }
+  for(const remote of [{_id:'wrong'},{_id:'lock',user:{_id:'other'},status:'locked'},{_id:'lock',user:{_id:'wearer'},status:'unlocked'}]){
+    const x=harness();x.deps.chasterApi=async()=>({lock:remote});await x.service.deliver(x.job);assert.equal(x.sends.length,0);
+  }
+  const revoked=harness();revoked.setCurrent({enabled:false});await revoked.service.deliver(revoked.job);assert.equal(revoked.sends.length,0);
+});
+test('identity changes and superseded review results cancel before contacting Steam',async()=>{
+  const h=harness();h.deps.steamIdentity=async()=> '76561198000000002';await h.service.deliver(h.job);assert.equal(h.sends.length,0);
+  const review=harness({action_status:'pending'});review.job.phase='review';review.setCurrent({...review.row,action_status:'applied'});
+  await review.service.deliver(review.job);assert.equal(review.sends.length,0);assert.equal(review.writes[0][2],'superseded');
+});
+test('only proven pre-send failures retry; uncertain network outcomes are terminal',async()=>{
+  for(const status of ['offline','add_friend','rate_limited','busy','unavailable']){
+    const h=harness();h.deps.transport=async()=>({status,retryable:true});await h.service.deliver(h.job);assert.equal(h.writes[0][1],'queued');
+  }
+  for(const result of [{status:'unknown'},{status:'sent',retryable:true},{status:'unexpected',retryable:true}]){
+    const h=harness();h.deps.transport=async()=>result;await h.service.deliver(h.job);assert.equal(h.writes[0][1],result.status==='sent'?'sent':'unknown');
+  }
+  const h=harness();h.deps.transport=async()=>{throw new Error('timeout after Steam accepted');};await h.service.deliver(h.job);assert.equal(h.writes[0][1],'unknown');
+});
+test('holder cannot read or write wearer notifications and request recipient IDs are ignored',async()=>{
+  const routes=new Map(),queries=[];
+  const deps={pool:{query:async(sql,args)=>{queries.push([sql,args]);return {rows:[]};}},enabled:()=>true,ensureSchema:async()=>{},rateLimit:()=>true,steamIdentity:async()=> '76561198000000001',saveSession:async()=>{}};
+  const service=createNotifications(deps);service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
+  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  const holder={...source,role:'keyholder',userId:'holder'};
+  assert.equal(await service.preference(holder),null);
+  await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:holder,body:{enabled:true}},res);
+  assert.equal(res.code,403);assert.equal(queries.length,0);
+  await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:source,body:{...detailed,steamId:'76561198000000002'}},res);
+  const write=queries.find(([sql])=>sql.startsWith('INSERT'));assert.equal(write[1][2],'76561198000000001');
+  assert.equal(publicMainSession(holder,[],{notifications:detailed}).notifications,null);
+});
+test('queue SQL has durable deduplication, atomic claiming and no blind recovery of sends',async()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8');
+  for(const table of ['notification_preferences','notifications']){
+    assert.ok(sql.includes(`ALTER TABLE public.chasterstrike_${table} ENABLE ROW LEVEL SECURITY`));
+    assert.ok(sql.includes(`REVOKE ALL ON public.chasterstrike_${table} FROM PUBLIC, anon, authenticated`));
+  }
+  assert.match(sql,/UNIQUE \(session_id, analysis_id, phase\)/);
+  const code=fs.readFileSync(__filename.replace('notifications.test.js','notifications.js'),'utf8');
+  assert.match(code,/FOR UPDATE SKIP LOCKED/);assert.match(code,/SET status='unknown'.*WHERE status='sending'/);
+  assert.match(code,/l\.analyzed_at>=p\.enabled_at/);assert.match(code,/l\.source_type='share_code'/);
+});
+test('transport never follows redirects, never exposes credentials and fails closed on HTTP errors',async()=>{
+  let captured;
+  const send=resolverTransport('https://resolver.test/resolve','private-token',async(url,options)=>{captured={url:String(url),options};return {ok:true,json:async()=>({status:'sent'})};});
+  assert.deepEqual(await send('/messages',{id:'job'}),{status:'sent'});
+  assert.equal(captured.url,'https://resolver.test/messages');assert.equal(captured.options.redirect,'error');
+  await assert.rejects(resolverTransport('https://resolver.test','secret',async()=>({ok:false}))('/messages',{}),/unavailable/);
+});

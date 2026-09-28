@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+require('./messenger.test');
 const { extractValveReplay, normalizeShareCode, privateAddress, timingSafeTokenMatches, uint64Text } = require('./resolver');
 
 test('normalizes only CS2 sharing-code shaped input', () => {

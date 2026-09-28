@@ -18,6 +18,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     ]};
     let saved=0, failureStatus=0;
     fixture.lock.timer={state:'active',remainingSeconds:90061};
+    fixture.notifications={enabled:false,discreet:true,performance:true,available:true};
     await page.route('https://strike.test/**',async route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
       if(url.pathname.startsWith('/api/')){
@@ -26,6 +27,8 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='settings'){assert.equal(body.config.kickPenaltySeconds,1200);fixture.session.config=body.config;saved++;return route.fulfill({json:{config:body.config}});}
         if(part==='steam-connection'){assert.equal(body.steamId,fixture.identity.steamId);return route.fulfill({json:{success:true}});}
         if(part==='login')return route.fulfill({json:{url:'https://strike.test/signed-in'}});
+        if(part==='notifications'){assert.equal(body.enabled,true);assert.equal(body.discreet,false);fixture.notifications={...fixture.notifications,...body};return route.fulfill({json:{notifications:fixture.notifications}});}
+        if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
       const file={'main.js':'extension-main.js','extension.css':'extension.css','config.js':'extension-config.js'}[part]||'extension-main.html';
@@ -47,6 +50,15 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.getByText('Keyholder Co-Op verified',{exact:true}).waitFor();
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
     await page.locator('#connectionSection summary').click();
+    assert.equal(await page.locator('#notificationsForm [name="enabled"]').isChecked(),false);
+    await page.locator('#notificationsForm [name="enabled"]').check();
+    await page.locator('#notificationsForm [name="discreet"]').uncheck();
+    await page.locator('[name="killCredit"]').fill('177');
+    await page.locator('#notificationsForm button[type="submit"]').click();
+    await page.getByText('Saved.',{exact:true}).waitFor();
+    assert.equal(fixture.notifications.enabled,true);
+    assert.equal(await page.locator('[name="killCredit"]').inputValue(),'177');
+    await page.locator('#checkBot').click();await page.getByText('Friends. Ready to send.',{exact:true}).waitFor();
     assert.equal(await page.locator('a[href="steam://run/730"]').textContent(),'Get ↗');
     await page.locator('[name="kickPenaltySeconds"]').fill('1200');
     await page.locator('#refreshSession').click();
@@ -65,6 +77,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     }
     fixture.role='keyholder';fixture.selfLock=false;fixture.lock.keyholder={username:'Holder'};fixture.auth.signedIn=false;fixture.identity.steamId=null;
     await visit();await page.locator('#steamLogin').waitFor();assert.equal(await page.locator('#matchSetup').count(),0);
+    assert.equal(await page.locator('#notificationsForm').count(),0);
     fixture.auth.signedIn=true;fixture.identity.steamId='76561198000000002';await page.locator('#refreshSession').click();await page.locator('#steamLogin').waitFor({state:'detached'});
     fixture.holderLinks={steam:'https://steamcommunity.com/profiles/76561198000000002',chaster:'https://chaster.app/user/Holder',omerta:'https://omerta.chat/?id=42'};
     fixture.lock.timer={state:'frozen',remainingSeconds:90061};

@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require('./resolver');
 const { SteamGcResolver } = require('./steam-gc');
+const { SteamMessenger } = require('./messenger');
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const SHARED_TOKEN = String(process.env.RESOLVER_SHARED_TOKEN || '').trim();
@@ -24,6 +25,7 @@ const gc = new SteamGcResolver({
   refreshTokenFile: process.env.STEAM_REFRESH_TOKEN_FILE,
   requestTimeoutMs: process.env.STEAM_GC_TIMEOUT_MS
 });
+const messenger = new SteamMessenger(gc);
 
 function json(res, status, body) {
   const payload = Buffer.from(JSON.stringify(body));
@@ -137,6 +139,11 @@ const server = http.createServer((req, res) => {
       });
     }
     if (req.method === 'POST' && (url.pathname === '/resolve' || url.pathname === '/')) return resolveRequest(req, res);
+    if (req.method === 'POST' && ['/messages', '/messages/status'].includes(url.pathname)) {
+      if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
+      const body = await jsonBody(req);
+      return json(res, 200, url.pathname === '/messages' ? await messenger.send(body) : await messenger.status(body.steamId, body.accept === true));
+    }
     const demoMatch = req.method === 'GET' && url.pathname.match(/^\/demo\/([A-Za-z0-9_-]{43})\.dem$/);
     if (demoMatch) return serveDemo(req, res, demoMatch[1]);
     return json(res, 404, { error: 'Not found.' });

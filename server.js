@@ -15474,6 +15474,14 @@ const strikeWorkspace = require('./support/chasterstrike/workspace').createWorks
   owner: chasterStrikeOwnerForUser, saveSession: saveChasterExtensionSession
 });
 strikeWorkspace.register(app, requireChasterExtensionMainSession);
+const { createNotifications, resolverTransport } = require('./support/chasterstrike/notifications');
+const strikeNotifications = createNotifications({
+  pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,
+  steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson,
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
+});
+strikeNotifications.register(app, requireChasterExtensionMainSession);
 
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
@@ -15529,6 +15537,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       holder: identity.holder,
+      notifications: await strikeNotifications.preference(source),
       auth: {
         required: true,
         signedIn: Boolean(identity.actorSteam)
@@ -28254,6 +28263,10 @@ const chasterStrikeAutomationInterval = setInterval(
   CHASTER_STRIKE_AUTOMATION_INTERVAL_MS
 );
 chasterStrikeAutomationInterval.unref?.();
+const chasterStrikeNotificationInterval = setInterval(() => {
+  strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
+}, 30000);
+chasterStrikeNotificationInterval.unref?.();
 setTimeout(
   () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
   30_000

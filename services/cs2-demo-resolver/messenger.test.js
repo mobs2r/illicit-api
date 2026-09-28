@@ -1,0 +1,68 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {SteamMessenger,BOT_STEAM_ID}=require('./messenger');
+const id='76561198000000001', delivery='11111111-1111-4111-8111-111111111111';
+function harness(send=async()=>({})) {
+  const calls=[],friends={};
+  const resolver={steamOnline:true,steam:{steamID:{getSteamID64:()=>BOT_STEAM_ID},myFriends:friends,
+    addFriend:async target=>{calls.push(['add',target]);friends[target]=3;},
+    chat:{sendFriendMessage:async(...args)=>{calls.push(['send',...args]);return send(...args);}}}};
+  return {calls,friends,resolver,bot:new SteamMessenger(resolver)};
+}
+test('bot accepts only an opted-in incoming request, never sends unsolicited friend requests',async()=>{
+  const h=harness();
+  assert.equal((await h.bot.status(id,true)).status,'add_friend');assert.equal(h.calls.length,0);
+  h.friends[id]=2;
+  assert.equal((await h.bot.status(id,false)).status,'add_friend');assert.equal(h.calls.length,0);
+  assert.equal((await h.bot.status(id,true)).status,'ready');assert.deepEqual(h.calls,[['add',id]]);
+});
+test('messaging checks the designated bot identity and connection before sending',async()=>{
+  const h=harness();h.friends[id]=3;
+  h.resolver.steamOnline=false;
+  assert.equal((await h.bot.send({id:delivery,steamId:id,message:'Hello'})).status,'offline');
+  h.resolver.steamOnline=true;h.resolver.steam.steamID.getSteamID64=()=>id;
+  assert.equal((await h.bot.status(id)).status,'unavailable');assert.equal(h.calls.length,0);
+});
+test('concurrent repeated delivery sends once with BBCode disabled and records confirmed receipt',async()=>{
+  const h=harness();h.friends[id]=3;
+  const job={id:delivery,steamId:id,message:'Match ready'};
+  await Promise.all([h.bot.send(job),h.bot.send(job)]);
+  assert.equal(h.calls.length,1);assert.deepEqual(h.calls[0],['send',id,'Match ready',{containsBbCode:false}]);
+  assert.equal((await h.bot.send(job)).status,'sent');assert.equal(h.calls.length,1);
+  assert.equal((await h.bot.send({...job,message:'Different'})).status,'rejected');
+});
+test('uncertain Steam failures are not blindly resent; other matches are rate limited',async()=>{
+  const h=harness(async()=>{throw new Error('timeout');});h.friends[id]=3;
+  const job={id:delivery,steamId:id,message:'Ready'};
+  assert.equal((await h.bot.send(job)).status,'unknown');
+  assert.equal((await h.bot.send(job)).status,'unknown');assert.equal(h.calls.length,1);
+  assert.deepEqual(await h.bot.send({...job,id:'22222222-2222-4222-8222-222222222222'}),{status:'rate_limited',retryable:true});
+});
+test('malformed recipients, delivery IDs and message bodies cannot be sent',async()=>{
+  const h=harness();h.friends[id]=3;
+  for(const patch of [{steamId:'javascript:bad'},{id:'bad'},{message:'x'.repeat(1501)},{message:'\u0000'},{message:''}]){
+    assert.equal((await h.bot.send({id:delivery,steamId:id,message:'ok',...patch})).status,'rejected');
+  }
+  assert.equal(h.calls.length,0);
+});
+test('resolver messaging HTTP endpoints reject public access and remain safe when Steam is offline',async()=>{
+  const net=require('node:net'),{spawn}=require('node:child_process'),path=require('node:path');
+  const socket=net.createServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));
+  const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
+  const child=spawn(process.execPath,[path.join(__dirname,'server.js')],{windowsHide:true,stdio:'ignore',env:{...process.env,PORT:String(port),NODE_ENV:'test',RESOLVER_SHARED_TOKEN:'local-messaging-test',STEAM_REFRESH_TOKEN:'',STEAM_REFRESH_TOKEN_FILE:''}});
+  const base=`http://127.0.0.1:${port}`;
+  try {
+    let ready=false;
+    for(let n=0;n<60;n++){
+      try {await fetch(base+'/health');ready=true;break;}catch{await new Promise(resolve=>setTimeout(resolve,50));}
+    }
+    assert.equal(ready,true);
+    for(const route of ['/messages','/messages/status']){
+      const publicRequest=await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steamId:id})});
+      assert.equal(publicRequest.status,401);
+    }
+    const authorized=await fetch(base+'/messages/status',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer local-messaging-test'},body:JSON.stringify({steamId:id,accept:true})});
+    assert.deepEqual(await authorized.json(),{status:'offline'});
+  } finally { child.kill();await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve)); }
+});
