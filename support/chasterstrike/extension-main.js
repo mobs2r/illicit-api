@@ -143,7 +143,7 @@ function render(data) {
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';
-  document.getElementById('refreshSession').before(gear);
+  const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(gear,refreshButton);
   gear.onclick=()=>showSettings(!settingsOpen,true);
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);

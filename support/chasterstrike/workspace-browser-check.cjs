@@ -138,6 +138,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     for(const width of [390,320]){
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      assert.equal((await page.locator('#openSettings').boundingBox()).y,(await page.locator('#refreshSession').boundingBox()).y);
       await page.screenshot({path:path.join(output,`mobile-${width}.png`),fullPage:true});
       await page.locator('#openSettings').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
