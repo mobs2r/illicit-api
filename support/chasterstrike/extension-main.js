@@ -149,12 +149,12 @@ function notificationSettings(data) {
   const n=data.notifications;
   const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${n[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',sending:'Sending',sent:'Sent',unknown:'Delivery unconfirmed; not resent',cancelled:'Cancelled',expired:'Expired',rejected:'Not delivered'};
-  const status=n.delivery?.reason==='add_friend'?'Add the bot, then Check.':states[n.delivery?.status]||'No messages yet.';
-  return `<form id="notificationsForm" class="contract-form"><div class="section-heading"><h2>Playercards</h2><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add bot ↗</a></div>
-    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on your Steam account.':'Receive a card after each match.')}${toggle('discreet','Private','Hide names, map, rank and time from the card.')}</div>
-    <p class="field-help">Detailed cards show names and signed time changes. Chaster-hidden time stays hidden. Images can be saved or forwarded.</p>
-    <p class="field-help">Bot: <code>!last</code> card · <code>!result</code> text · <code>!matches</code> history · <code>!match 2</code> previous card · <code>!rank</code> ranks · <code>!stats</code> recent stats · <code>!queue</code> processing · <code>!help</code> all commands. Commands work with Cards off; Private still applies.</p>
-    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
+  const status=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':states[n.delivery?.status]||'';
+  const bot=n.bot||{},online=bot.online===true,botLabel=online?'Online':bot.online===false?'Offline':'Unknown';
+  return `<form id="notificationsForm" class="contract-form">
+    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
+    <div class="bot-setting"><div class="bot-heading"><strong>Bot</strong><span id="botOnline" class="badge ${online?'ready':'attention'}" role="status"><span class="status-dot"></span>${botLabel}</span></div><small>${bot.autoAccept?'Accepts incoming friend requests automatically.':'Friend requests wait until the bot is available.'}</small><div class="bot-links"><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add ↗</a><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button></div></div></div>
+    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function historyMarkup(rows,ready,linked){
   const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
@@ -195,10 +195,10 @@ function render(data) {
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
+      ${notificationSettings(data)}
       ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
       ${data.role==='keyholder'?`<p class="field-help">${identity.holderLinked?'Your Steam account is linked for Co-Op.':'Connect your Steam account above to enable Co-Op rewards.'}</p>`:''}
       <form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button>${!data.selfLock&&data.role==='wearer'?'<span class="field-help">Only your keyholder can lower penalties or increase rewards.</span>':''}</div></form>
-      ${notificationSettings(data)}
     </div></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
     <section class="feed">${historyMarkup(rows,ready,linked)}</section>
@@ -218,11 +218,14 @@ function render(data) {
   document.getElementById('settingsForm').addEventListener('submit',saveSettings);
   document.getElementById('notificationsForm')?.addEventListener('submit',event=>{
     const fields=new FormData(event.currentTarget);
-    saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet:fields.has('discreet'),performance:true});
+    const privacy=event.currentTarget.elements.discreet;
+    saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet:fields.has('discreet'),performance:data.notifications.performance!==false,identityOnly:data.notifications.identityOnly===true||data.notifications.discreet!==true||privacy.dataset.changed==='true'});
   });
+  const privacyToggle=document.querySelector('#notificationsForm [name="discreet"]');
+  if(privacyToggle){privacyToggle.addEventListener('change',()=>{privacyToggle.dataset.changed='true';});if(data.notifications.discreet&&!data.notifications.identityOnly)privacyToggle.title='Your previous full-privacy setting stays active until you change this switch.';}
   document.getElementById('checkBot')?.addEventListener('click',async event=>{
     const button=event.currentTarget, status=document.getElementById('notificationStatus');button.disabled=true;status.textContent='Checking…';
-    try {const result=await api('notifications/check');status.textContent=({ready:'Friends. Ready to send.',add_friend:'Send the bot a friend request, save Notifications, then Check again.',offline:'Bot reconnecting. Try again shortly.',unavailable:'Messaging unavailable.'})[result.status]||'Connect your linked Steam account.';}
+    try {const result=await api('notifications/check');status.textContent=({ready:'Friends. Ready to send.',add_friend:'Send the bot a friend request; it will accept automatically.',offline:'Bot reconnecting. Try again shortly.',unavailable:'Messaging unavailable.'})[result.status]||'Connect your linked Steam account.';const online=document.getElementById('botOnline'),isOnline=['ready','add_friend'].includes(result.status);online.className='badge '+(isOnline?'ready':'attention');online.innerHTML='<span class="status-dot"></span>'+(isOnline?'Online':result.status==='offline'?'Offline':'Unknown');}
     catch(e){status.textContent=e.message;}finally{button.disabled=false;}
   });
   for(const form of app.querySelectorAll('form')) form.addEventListener('input',()=>{form.dataset.dirty='true';setupDirty=true;});
@@ -239,7 +242,7 @@ async function loginSteam() {
 }
 async function saveForm(event, action, values) {
   event.preventDefault();if(saving)return;saving=true;
-  const form=event.currentTarget, button=form.querySelector('button');button.disabled=true;
+  const form=event.currentTarget, button=form.querySelector('button[type="submit"]')||form.querySelector('button');button.disabled=true;
   const status=document.getElementById('setupResult');status.textContent='Saving…';
   try {await api(action,values);delete form.dataset.dirty;setupDirty=Boolean(app.querySelector('form[data-dirty="true"]'));saving=false;await refresh();document.getElementById('setupResult').textContent='Saved.';}
   catch(e){status.textContent=e.message;status.classList.add('error');}

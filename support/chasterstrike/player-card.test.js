@@ -40,6 +40,21 @@ test('private cards omit identifying information and hidden time never leaks',()
   const escaped=cardSvg(cardData(log,prefs,{...lock,user:{username:'<script>&"'}}));
   assert.doesNotMatch(escaped,/<script>/);assert.match(escaped,/&lt;script&gt;/);
 });
+
+test('identity-only privacy hides both names and rank but keeps the match and permitted time',()=>{
+  for(const flag of [{identityOnly:true},{identity_only:true}]){
+    const data=cardData(log,{...prefs,discreet:true,...flag},lock),svg=cardSvg(data);
+    assert.equal(data.private,false);assert.equal(data.hideIdentity,true);
+    assert.equal(data.map,'de_mirage');assert.equal(data.time,'+14.3m');assert.match(data.stats,/24 K/);
+    assert.equal(data.wearer,'');assert.equal(data.holder,'');assert.equal(data.rank,'');assert.equal(data.rankInfo,null);
+    assert.doesNotMatch(svg,/mobs2r|Keyholder|18,452|Premier rating|>PLAYER<|>RANK</);
+    assert.match(svg,/Mirage/);
+    const injected=cardSvg({...data,rankInfo:log.stats.rank,rank:'18,452'},null,null,Buffer.from('private-rank-icon'));
+    assert.doesNotMatch(injected,/18,452|Premier rating|cHJpdmF0ZS1yYW5rLWljb24=/);
+    assert.equal(cardData(log,{...prefs,discreet:true,...flag},{...lock,hideTimeLogs:true}).time,'Hidden');
+  }
+  assert.equal(cardData(log,{...prefs,discreet:true,identity_only:false},lock).private,true);
+});
 test('unknown ranks and backgrounds are never invented or fetched from user URLs',()=>{
   const data=cardData({...log,map_name:'https://internal.test',stats:{rank:{source:'demo',mode:'premier',value:999999}}},prefs,lock);
   assert.equal(data.map,null);assert.equal(data.rank,'Rank not recorded');

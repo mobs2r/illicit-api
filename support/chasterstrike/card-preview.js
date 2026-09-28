@@ -13,7 +13,7 @@ function registerCardPreview(app,authenticate,deps){
         AND stats->'automation'->>'extensionSessionId'=$3 LIMIT 1`,[req.body.analysisId,who.lockId,who.id]);
       const row=result.rows[0];
       if(!row||row.player_steam_id!==await deps.steamIdentity(who.wearer,who.lockId))return res.status(404).end();
-      const pref=await deps.pool.query('SELECT discreet,performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2',[who.id,who.actor]);
+      const pref=await deps.pool.query('SELECT discreet,performance,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2',[who.id,who.actor]);
       if(rendering>=3)return res.status(429).end();
       rendering++;
       try{res.type('png').send(await (deps.render||renderCard)(cardData(row,{discreet:false,performance:true,...pref.rows[0]},lock)));}

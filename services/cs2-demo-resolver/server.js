@@ -150,9 +150,10 @@ const server = http.createServer((req, res) => {
       });
     }
     if (req.method === 'POST' && (url.pathname === '/resolve' || url.pathname === '/')) return resolveRequest(req, res);
-    if (req.method === 'POST' && ['/messages', '/messages/status', '/commands/poll', '/commands/reply'].includes(url.pathname)) {
+    if (req.method === 'POST' && ['/messages', '/messages/status', '/messages/health', '/commands/poll', '/commands/reply'].includes(url.pathname)) {
       if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
       const body = await jsonBody(req);
+      if (url.pathname === '/messages/health') return json(res, 200, messenger.health());
       if (url.pathname === '/commands/poll') return json(res, 200, commands.poll());
       if (url.pathname === '/commands/reply') return json(res, 200, await commands.reply(body));
       return json(res, 200, url.pathname === '/messages' ? await messenger.send(body) : await messenger.status(body.steamId, body.accept === true));
@@ -173,11 +174,14 @@ try { gc.start(); } catch (error) { gc.lastError = error.message; console.warn('
 commands.attach();
 const commandInterval = setInterval(() => commands.maintain().catch(() => {}), 15000);
 commandInterval.unref?.();
+const friendInterval = setInterval(() => messenger.maintainFriends().catch(() => {}), 15000);
+friendInterval.unref?.();
 server.listen(PORT, '0.0.0.0', () => console.log(`CS2 demo resolver listening on ${PORT}`));
 
 function shutdown() {
   clearInterval(cleanupInterval);
   clearInterval(commandInterval);
+  clearInterval(friendInterval);
   gc.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 10_000).unref();

@@ -20,7 +20,7 @@ function createCardLinks(deps) {
     const remote=await deps.chasterApi(`/sessions/${encodeURIComponent(row.session_id)}`), lock=(remote?.session||remote)?.lock;
     if(lock?._id!==row.lock_id || lock.status!=='locked' || lock.user?._id!==row.wearer_id || ![lock.user?._id,lock.keyholder?._id].includes(row.recipient_user_id))return null;
     if(await deps.steamIdentity(row.recipient_user_id,row.lock_id)!==row.steam_id || await deps.steamIdentity(row.wearer_id,row.lock_id)!==row.player_steam_id)return null;
-    const pref=await deps.pool.query('SELECT enabled,discreet,performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3',[row.session_id,row.recipient_user_id,row.steam_id]);
+    const pref=await deps.pool.query('SELECT enabled,discreet,performance,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3',[row.session_id,row.recipient_user_id,row.steam_id]);
     if(row.purpose==='notification'&&!pref.rows[0]?.enabled)return null;
     return cardData(row,{...DEFAULTS,...pref.rows[0]},lock);
   }

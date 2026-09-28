@@ -10,7 +10,8 @@ const clean = value => [...String(value || '').replace(/[\u0000-\u001f\u007f\u20
 const cache = new Map();
 
 function cardData(log, prefs, lock) {
-  const privateCard = prefs.discreet !== false;
+  const hideIdentity = prefs.discreet !== false;
+  const privateCard = hideIdentity && prefs.identityOnly !== true && prefs.identity_only !== true;
   const hidden = privateCard || lock.hideTimeLogs !== false;
   const stats = log.stats || {}, rank = normalizeRank(stats.rank, log.map_name);
   const confirmed = ['applied','partial'].includes(log.action_status);
@@ -20,11 +21,12 @@ function cardData(log, prefs, lock) {
   return {
     private: privateCard, map: privateCard ? null : Object.hasOwn(names,log.map_name) ? log.map_name : null,
     mapName: privateCard ? 'Match ready' : names[log.map_name] || clean(log.map_name) || 'Counter-Strike 2',
-    wearer: privateCard ? '' : clean(lock.user?.username) || 'Player', holder: privateCard ? '' : clean(lock.keyholder?.username),
+    hideIdentity,
+    wearer: hideIdentity ? '' : clean(lock.user?.username) || 'Player', holder: hideIdentity ? '' : clean(lock.keyholder?.username),
     selfLock: !privateCard && !lock.keyholder?._id, testLock: !privateCard && lock.isTestLock === true,
     date: privateCard ? '' : Number.isFinite(date.getTime()) ? date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}) + ' UTC' : 'Date unavailable',
-    rank: privateCard ? '' : rank ? rank.mode === 'premier' ? `Premier  ${rank.value.toLocaleString('en-US')}` : `${rank.mode === 'wingman' ? 'Wingman' : 'Competitive'}  ${RANK_NAMES[rank.value] || 'Unranked'}` : 'Rank not recorded',
-    rankInfo: privateCard ? null : rank,
+    rank: hideIdentity ? '' : rank ? rank.mode === 'premier' ? `Premier  ${rank.value.toLocaleString('en-US')}` : `${rank.mode === 'wingman' ? 'Wingman' : 'Competitive'}  ${RANK_NAMES[rank.value] || 'Unranked'}` : 'Rank not recorded',
+    rankInfo: hideIdentity ? null : rank,
     time: hidden ? privateCard ? 'Private' : 'Hidden' : seconds === null ? log.action_status === 'pending' ? 'Pending' : log.action_status === 'skipped' ? '0m' : 'Unconfirmed' : `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.round(Math.abs(seconds)/6)/10}m`,
     tone: hidden || seconds === null || seconds === 0 ? 'neutral' : seconds > 0 ? 'added' : 'removed',
     timeLabel: hidden ? 'TIME PRIVATE' : log.action_status === 'partial' ? 'CONFIRMED CHANGE' : 'TIME CHANGE',
@@ -68,6 +70,7 @@ async function rankMedia(rank) {
 }
 
 function cardSvg(data, image, icon, rankIcon) {
+  if (data.hideIdentity) { data={...data,wearer:'',holder:'',rank:'',rankInfo:null};rankIcon=null; }
   const color = data.tone === 'added' ? '#ff929e' : data.tone === 'removed' ? '#7ce0b6' : '#edeaff';
   const pill = (x, w, text) => '<rect x="' + x + '" y="96" width="' + w + '" height="30" rx="15" fill="#353145" stroke="#58516c"/><text x="' + (x+w/2) + '" y="116" text-anchor="middle" font-size="15" fill="#e2def5">' + escape(text) + '</text>';
   const lock = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + (size*.875) + '" height="' + size + '" viewBox="0 0 448 512"><path fill="currentColor" d="' + lockPath + '"/></svg>';
@@ -85,7 +88,7 @@ function cardSvg(data, image, icon, rankIcon) {
   const mapX = icon && !data.private ? 170 : 48;
   const rating = !data.private && data.rankInfo?.mode === 'premier' ? premierBadge(data.rankInfo.value,48,478,120,48) : '';
   const bitmap = (buffer,x,y,w,h) => '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" xlink:href="data:image/png;base64,' + buffer.toString('base64') + '"/>';
-  const identities = data.private ? '' : '<text x="48" y="335" class="label">PLAYER</text><text x="48" y="374" font-size="30" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
+  const identities = data.private || data.hideIdentity ? '' : '<text x="48" y="335" class="label">PLAYER</text><text x="48" y="374" font-size="30" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
     (data.holder ? '<g color="#b5abd8">' + lock(402,348,23) + '</g><text x="448" y="335" class="label">KEYHOLDER</text><text x="448" y="374" font-size="30" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">' +
     '<defs><linearGradient id="shade" x2="1" y2="0"><stop stop-color="#201e2d" stop-opacity=".94"/><stop offset="1" stop-color="#201e2d" stop-opacity=".54"/></linearGradient>' +

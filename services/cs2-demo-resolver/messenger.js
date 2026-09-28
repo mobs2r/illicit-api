@@ -9,6 +9,30 @@ class SteamMessenger {
     this.resolver = resolver;
     this.deliveries = new Map();
     this.lastSent = new Map();
+    this.friendAttempts = new Map();
+    this.friendJobs = new Map();
+    this.accepting = false;
+  }
+  health() {
+    return { online: this.resolver.steamOnline === true && this.resolver.steam?.steamID?.getSteamID64() === BOT_STEAM_ID, autoAccept: true };
+  }
+  async acceptFriend(steamId) {
+    if (!steamIdValid(steamId) || !this.health().online || this.resolver.steam.myFriends?.[steamId] !== 2) return;
+    if (this.friendJobs.has(steamId)) return this.friendJobs.get(steamId);
+    const now=Date.now();
+    for(const [id,time] of this.friendAttempts)if(now-time>60000)this.friendAttempts.delete(id);
+    if(this.friendAttempts.has(steamId)||this.friendAttempts.size>=100)return;
+    this.friendAttempts.set(steamId,now);
+    const job=Promise.resolve().then(()=>this.resolver.steam.addFriend(steamId)).catch(()=>{}).finally(()=>this.friendJobs.delete(steamId));
+    this.friendJobs.set(steamId,job);return job;
+  }
+  async maintainFriends() {
+    if(this.accepting||!this.health().online)return;
+    this.accepting=true;
+    try {
+      const pending=Object.entries(this.resolver.steam.myFriends||{}).filter(([id,relationship])=>relationship===2&&steamIdValid(id)&&(!this.friendAttempts.has(id)||Date.now()-this.friendAttempts.get(id)>60000)).slice(0,3);
+      for(const [id] of pending)await this.acceptFriend(id);
+    } finally {this.accepting=false;}
   }
   async status(steamId, accept = false) {
     if (!steamIdValid(steamId) || steamId === BOT_STEAM_ID) return { status: 'invalid' };
@@ -16,7 +40,7 @@ class SteamMessenger {
     if (!steam?.steamID || !this.resolver.steamOnline) return { status: 'offline' };
     if (steam.steamID.getSteamID64() !== BOT_STEAM_ID) return { status: 'unavailable' };
     if (steam.myFriends?.[steamId] === 2 && accept) {
-      try { await steam.addFriend(steamId); } catch { return { status: 'add_friend' }; }
+      await this.acceptFriend(steamId);
     }
     return { status: steam.myFriends?.[steamId] === 3 ? 'ready' : 'add_friend' };
   }

@@ -39,11 +39,22 @@ function messageFor(log, preferences, lock) {
 function createNotifications(deps) {
   const { pool } = deps;
   let running = false;
+  let botCache,botCheckedAt=0,botRequest;
+  async function botHealth() {
+    if(!deps.enabled())return {online:false,autoAccept:false};
+    if(botCache&&Date.now()-botCheckedAt<10000)return botCache;
+    if(!botRequest)botRequest=(async()=>{
+      try{const result=await deps.transport('/messages/health',{});botCache={online:typeof result.online==='boolean'?result.online:null,autoAccept:result.autoAccept===true};}
+      catch{botCache={online:null,autoAccept:false};}
+      botCheckedAt=Date.now();return botCache;
+    })().finally(()=>{botRequest=null;});
+    return botRequest;
+  }
   async function preference(source) {
     const who = participants(source);
-    const result = await pool.query('SELECT enabled, discreet, performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
+    const result = await pool.query('SELECT enabled, discreet, performance, identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
     const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_card_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 1', [who.id,who.actor]);
-    return { ...DEFAULTS, ...result.rows[0], available: deps.enabled(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
+    return { ...DEFAULTS, ...result.rows[0], identityOnly:result.rows.length?result.rows[0].identity_only===true:true, available: deps.enabled(), bot:await botHealth(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
   }
   function register(app, authenticate) {
     const endpoint = fn => async (req, res) => {
@@ -59,17 +70,19 @@ function createNotifications(deps) {
     app.post('/api/chasterstrike/extension/notifications', authenticate, endpoint(async (req, res, who) => {
       const input = req.body;
       for (const key of ['enabled','discreet','performance']) if (typeof input[key] !== 'boolean') throw fail(400, 'Choose valid notification settings.');
+      if(input.identityOnly!==undefined && typeof input.identityOnly!=='boolean')throw fail(400,'Choose valid privacy settings.');
+      const identityOnly=input.identityOnly===true;
       const steamId = await deps.steamIdentity(who.actor, who.lockId);
       if (input.enabled && (!steamId || !deps.enabled())) throw fail(409, 'Connect Steam and wait for the messaging service.');
       if (!steamId) {
-        await pool.query('UPDATE chasterstrike_card_preferences SET enabled=false, discreet=$3, performance=$4, updated_at=NOW() WHERE session_id=$1 AND chaster_user_id=$2', [who.id,who.actor,input.discreet,input.performance]);
+        await pool.query('UPDATE chasterstrike_card_preferences SET enabled=false, discreet=$3, performance=$4, identity_only=$5, updated_at=NOW() WHERE session_id=$1 AND chaster_user_id=$2', [who.id,who.actor,input.discreet,input.performance,identityOnly]);
       } else {
         await deps.saveSession(pool, req.chasterExtensionSession);
-        await pool.query(`INSERT INTO chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance)
-          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id,chaster_user_id) DO UPDATE SET chaster_user_id=EXCLUDED.chaster_user_id,
-          steam_id=EXCLUDED.steam_id, enabled=EXCLUDED.enabled, discreet=EXCLUDED.discreet, performance=EXCLUDED.performance,
+        await pool.query(`INSERT INTO chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance,identity_only)
+          VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(session_id,chaster_user_id) DO UPDATE SET chaster_user_id=EXCLUDED.chaster_user_id,
+          steam_id=EXCLUDED.steam_id, enabled=EXCLUDED.enabled, discreet=EXCLUDED.discreet, performance=EXCLUDED.performance, identity_only=EXCLUDED.identity_only,
           enabled_at=CASE WHEN chasterstrike_card_preferences.enabled THEN chasterstrike_card_preferences.enabled_at ELSE NOW() END,
-          updated_at=NOW()`, [who.id,who.actor,steamId,input.enabled,input.discreet,input.performance]);
+          updated_at=NOW()`, [who.id,who.actor,steamId,input.enabled,input.discreet,input.performance,identityOnly]);
       }
       if (!input.enabled) await pool.query("UPDATE chasterstrike_card_deliveries SET status='cancelled' WHERE session_id=$1 AND recipient_user_id=$2 AND status='queued'",[who.id,who.actor]);
       res.json({ notifications: await preference(req.chasterExtensionSession) });
@@ -77,8 +90,7 @@ function createNotifications(deps) {
     app.post('/api/chasterstrike/extension/notifications/check', authenticate, endpoint(async (req,res,who) => {
       const steamId = await deps.steamIdentity(who.actor,who.lockId);
       if (!steamId || !deps.enabled()) throw fail(409, 'Connect Steam first.');
-      const settings = await preference(req.chasterExtensionSession);
-      res.json(await deps.transport('/messages/status', { steamId, accept: settings.enabled }));
+      res.json(await deps.transport('/messages/status', { steamId, accept: true }));
     }));
   }
   async function scan() {

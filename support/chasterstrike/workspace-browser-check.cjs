@@ -28,7 +28,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     let saved=0, failureStatus=0;
     fixture.lock.timer={state:'active',remainingSeconds:90061};
     fixture.lock.elapsed={state:'running',seconds:172800};
-    fixture.notifications={enabled:false,discreet:true,performance:true,available:true};
+    fixture.notifications={enabled:false,discreet:true,identityOnly:false,performance:true,available:true,bot:{online:true,autoAccept:true}};
     await page.route('https://strike.test/**',async route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
       if(url.pathname.startsWith('/api/')){
@@ -44,7 +44,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='settings'){assert.equal(body.config.kickPenaltyEnabled,false);assert.equal(body.config.kickPenaltySeconds,undefined);assert.equal(body.config.scoring,'rank_v2');fixture.session.config=normalizeExtensionConfiguration(body.config);saved++;return route.fulfill({json:{config:fixture.session.config}});}
         if(part==='steam-connection'){assert.equal(body.steamId,fixture.identity.steamId);return route.fulfill({json:{success:true}});}
         if(part==='login')return route.fulfill({json:{url:'https://strike.test/signed-in'}});
-        if(part==='notifications'){assert.equal(body.enabled,true);assert.equal(body.discreet,false);fixture.notifications={...fixture.notifications,...body};return route.fulfill({json:{notifications:fixture.notifications}});}
+        if(part==='notifications'){assert.equal(body.enabled,true);fixture.notifications={...fixture.notifications,...body};return route.fulfill({json:{notifications:fixture.notifications}});}
         if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
@@ -143,12 +143,28 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('#settingsForm [name="enabledModes"]').count(),8);
     assert.ok(await page.locator('#connectionSection').isVisible());
     assert.equal(await page.locator('#notificationsForm [name="enabled"]').isChecked(),false);
+    assert.equal(await page.locator('.settings-content > :first-child').getAttribute('id'),'notificationsForm');
+    assert.equal(await page.locator('.rank-policy').count(),0);
+    assert.equal(await page.getByText('Detailed cards show names',{exact:false}).count(),0);
+    assert.equal(await page.getByText('Bot: !last',{exact:false}).count(),0);
+    assert.equal(await page.locator('#botOnline').textContent(),'Online');
+    assert.equal(await page.getByText('Hide name & rank from your card.',{exact:true}).count(),1);
+    assert.equal(await page.locator('.bot-links a').getAttribute('href'),'https://steamcommunity.com/id/xlsl/');
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:850});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await page.screenshot({path:path.join(output,`settings-top-${width}.png`),fullPage:true});
+    }
+    await page.setViewportSize({width:1280,height:850});
     await page.locator('#notificationsForm [name="enabled"]').check();
+    await page.locator('#notificationsForm button[type="submit"]').click();await page.getByText('Saved.',{exact:true}).waitFor();
+    assert.equal(fixture.notifications.identityOnly,false,'Unrelated save preserves legacy full privacy');
     await page.locator('#notificationsForm [name="discreet"]').uncheck();
     await page.locator('[name="bombEnabled"]').uncheck();
     await page.locator('#notificationsForm button[type="submit"]').click();
     await page.getByText('Saved.',{exact:true}).waitFor();
     assert.equal(fixture.notifications.enabled,true);
+    assert.equal(fixture.notifications.identityOnly,true,'Changing privacy adopts the new identity-only setting');
     assert.equal(await page.locator('[name="bombEnabled"]').isChecked(),false);
     await page.locator('#checkBot').click();await page.getByText('Friends. Ready to send.',{exact:true}).waitFor();
     assert.equal(await page.locator('a[href="steam://run/730"]').textContent(),'Get ↗');
@@ -259,7 +275,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.goto('https://strike.test/config#'+encodeURIComponent(JSON.stringify({partnerConfigurationToken:'configuration-fixture'})));
     await page.locator('#configForm').waitFor();
     assert.equal(await page.locator('#preset').count(),0);
-    await page.getByText('Save to enable the new rules for future analyses.',{exact:false}).waitFor();
+    assert.equal(await page.locator('.rank-policy').count(),0);
     await page.evaluate(()=>dispatchEvent(new MessageEvent('message',{origin:'https://chaster.app',data:JSON.stringify({type:'chaster',event:'partner_configuration_save'})})));
     await page.getByText('Saved.',{exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

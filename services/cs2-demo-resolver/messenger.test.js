@@ -17,6 +17,21 @@ test('bot accepts only an opted-in incoming request, never sends unsolicited fri
   assert.equal((await h.bot.status(id,false)).status,'add_friend');assert.equal(h.calls.length,0);
   assert.equal((await h.bot.status(id,true)).status,'ready');assert.deepEqual(h.calls,[['add',id]]);
 });
+
+test('background acceptance handles incoming requests without Cards opt-in and never initiates requests',async()=>{
+  const h=harness();h.friends[id]=2;h.friends['76561198000000002']=4;h.friends['76561198000000003']=0;
+  await Promise.all([h.bot.maintainFriends(),h.bot.maintainFriends(),h.bot.status(id,true)]);
+  assert.deepEqual(h.calls,[['add',id]]);assert.deepEqual(h.bot.health(),{online:true,autoAccept:true});
+  h.resolver.steamOnline=false;h.friends[id]=2;await h.bot.maintainFriends();assert.equal(h.calls.length,1);assert.equal(h.bot.health().online,false);
+});
+
+test('automatic acceptance is batch bounded and failed requests cool down',async()=>{
+  const h=harness();for(let n=0;n<8;n++)h.friends['7656119800000000'+n]=2;
+  await h.bot.maintainFriends();assert.equal(h.calls.length,3);
+  const f=harness();let attempts=0;f.friends[id]=2;f.resolver.steam.addFriend=async()=>{attempts++;throw Error('Steam limit');};
+  await f.bot.maintainFriends();await f.bot.maintainFriends();await f.bot.status(id,true);assert.equal(attempts,1);
+  f.resolver.steam.steamID.getSteamID64=()=>id;assert.equal(f.bot.health().online,false);
+});
 test('messaging checks the designated bot identity and connection before sending',async()=>{
   const h=harness();h.friends[id]=3;
   h.resolver.steamOnline=false;
@@ -71,12 +86,14 @@ test('resolver messaging HTTP endpoints reject public access and remain safe whe
       try {await fetch(base+'/health');ready=true;break;}catch{await new Promise(resolve=>setTimeout(resolve,50));}
     }
     assert.equal(ready,true);
-    for(const route of ['/messages','/messages/status','/commands/poll','/commands/reply']){
+    for(const route of ['/messages','/messages/status','/messages/health','/commands/poll','/commands/reply']){
       const publicRequest=await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steamId:id})});
       assert.equal(publicRequest.status,401);
     }
     const authorized=await fetch(base+'/messages/status',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer local-messaging-test'},body:JSON.stringify({steamId:id,accept:true})});
     assert.deepEqual(await authorized.json(),{status:'offline'});
+    const health=await fetch(base+'/messages/health',{method:'POST',headers:{Authorization:'Bearer local-messaging-test'}});
+    assert.deepEqual(await health.json(),{online:false,autoAccept:true});
     const poll=await fetch(base+'/commands/poll',{method:'POST',headers:{Authorization:'Bearer local-messaging-test'}});
     assert.deepEqual(await poll.json(),{commands:[],resolverReady:false});
   } finally { child.kill();await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve)); }

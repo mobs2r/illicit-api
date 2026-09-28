@@ -113,3 +113,27 @@ test('transport never follows redirects, never exposes credentials and fails clo
   assert.equal(captured.url,'https://resolver.test/messages');assert.equal(captured.options.redirect,'error');
   await assert.rejects(resolverTransport('https://resolver.test','secret',async()=>({ok:false}))('/messages',{}),/unavailable/);
 });
+
+test('bot health is cached, reflects actual connectivity, and fails to Unknown',async()=>{
+  const h=harness();let calls=0;h.deps.transport=async route=>{calls++;assert.equal(route,'/messages/health');return {online:true,autoAccept:true};};
+  const results=await Promise.all([h.service.preference(source),h.service.preference(source)]);
+  assert.equal(calls,1);assert.deepEqual(results[0].bot,{online:true,autoAccept:true});
+  assert.equal(results[0].identityOnly,true,'New preference UI uses identity-only privacy');
+  await h.service.preference(source);assert.equal(calls,1);
+  const failed=harness();failed.deps.transport=async()=>{throw Error('private upstream detail');};
+  assert.deepEqual((await failed.service.preference(source)).bot,{online:null,autoAccept:false});
+});
+
+test('privacy version persists for the authenticated actor without rewriting legacy preferences',async()=>{
+  const routes=new Map(),queries=[];
+  const deps={pool:{query:async(sql,args)=>{queries.push([sql,args]);return {rows:sql.startsWith('SELECT enabled')?[{discreet:true,identity_only:false}]:[]};}},enabled:()=>false,ensureSchema:async()=>{},rateLimit:()=>true,steamIdentity:async()=> '76561198000000001',saveSession:async()=>{}};
+  const service=createNotifications(deps);service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
+  assert.equal((await service.preference(source)).identityOnly,false);
+  const handler=routes.get('/api/chasterstrike/extension/notifications');
+  for(const identityOnly of [false,true]){
+    queries.length=0;const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+    await handler({chasterExtensionSession:source,body:{enabled:false,discreet:true,performance:true,identityOnly}},res);
+    assert.equal(res.code,undefined);const write=queries.find(([sql])=>sql.startsWith('INSERT'));assert.equal(write[1][6],identityOnly);assert.equal(write[1][1],'wearer');
+  }
+  assert.match(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'),/ADD COLUMN IF NOT EXISTS identity_only boolean NOT NULL DEFAULT false/);
+});

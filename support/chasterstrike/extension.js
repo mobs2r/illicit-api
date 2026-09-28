@@ -180,6 +180,8 @@ function publicMainSession(value, analyses = [], context = {}) {
     notifications: ['wearer','keyholder'].includes(source.role) && context.notifications ? {
       enabled: context.notifications.enabled === true,
       discreet: context.notifications.discreet !== false,
+      identityOnly: context.notifications.identityOnly === true,
+      bot: {online: typeof context.notifications.bot?.online==='boolean'?context.notifications.bot.online:null,autoAccept:context.notifications.bot?.autoAccept===true},
       performance: context.notifications.performance !== false,
       available: context.notifications.available === true,
       delivery: context.notifications.delivery ? {

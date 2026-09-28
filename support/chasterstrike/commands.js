@@ -44,10 +44,10 @@ function createCommands(deps) {
     }
     if (!valid.length) return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
     const { row, lock, recipient, wearerSteam } = valid[0];
-    const result = await deps.pool.query('SELECT enabled,discreet,performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
+    const result = await deps.pool.query('SELECT enabled,discreet,performance,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
     const prefs = { ...DEFAULTS, ...result.rows[0] };
     if (command==='settings') return `Cards: ${prefs.enabled?'on':'off'}\nPrivate: ${prefs.discreet?'on':'off'}\nPerformance: ${prefs.performance?'on':'off'}\nChange these in the extension’s Settings. Chat commands are read-only.`;
-    const visible=!prefs.discreet && lock.displayRemainingTime===true && lock.hideTimeLogs===false;
+    const visible=(!prefs.discreet || prefs.identity_only===true) && lock.displayRemainingTime===true && lock.hideTimeLogs===false;
     if (['matches','rank','stats','result','queue'].includes(command) && !visible) return PRIVATE;
     if (['rank','stats'].includes(command) && !prefs.performance) return 'Performance sharing is off. Enable Performance in the extension’s Settings to receive ranks and stats in chat.';
     if (['matches','rank','stats'].includes(command)) {
@@ -59,7 +59,7 @@ function createCommands(deps) {
       }),'Send !match 1–5 for a playercard.'].join('\n');
       if(command==='rank'){
         const ranks=new Map();
-        for(const log of logs){const data=cardData(log,prefs,lock),rank=data.rankInfo;if(!rank)continue;const key=rank.mode==='premier'?'premier':rank.mode+':'+rank.map;if(!ranks.has(key))ranks.set(key,`${rank.mode==='premier'?'':data.mapName+' · '}${data.rank}${rank.value===0?' (unranked)':''}`);}
+        for(const log of logs){const data=cardData(log,{...prefs,discreet:false},lock),rank=data.rankInfo;if(!rank)continue;const key=rank.mode==='premier'?'premier':rank.mode+':'+rank.map;if(!ranks.has(key))ranks.set(key,`${rank.mode==='premier'?'':data.mapName+' · '}${data.rank}${rank.value===0?' (unranked)':''}`);}
         return ranks.size?'Latest recorded ranks within five recent matches:\n'+[...ranks.values()].join('\n'):'No rank was recorded in your five most recent analyzed matches.';
       }
       const kills=logs.reduce((sum,log)=>sum+safeStat(log.stats?.kills),0),deaths=logs.reduce((sum,log)=>sum+safeStat(log.stats?.deaths),0),assists=logs.reduce((sum,log)=>sum+safeStat(log.stats?.assists),0);
@@ -79,7 +79,7 @@ function createCommands(deps) {
     const lines = ['Steam: connected.',`Match history: ${!history ? 'not connected. Open Settings and save your Steam codes.' : history.connection_status === 'ready' ? 'connected.' : history.connection_status === 'rate_limited' ? 'Steam rate limit; retrying automatically.' : 'needs attention. Recheck your Steam codes in Settings.'}`,
       `Resolver: ${resolverReady ? 'ready' : 'reconnecting; matches may be delayed'}.`,
       `Automatic reports: ${prefs.enabled ? 'on' : 'off'}. Discreet: ${prefs.discreet ? 'on' : 'off'}.`];
-    if (!prefs.discreet && lock.displayRemainingTime === true && lock.hideTimeLogs === false) {
+    if (visible) {
       const queue = await deps.pool.query(`SELECT
         COUNT(*) FILTER (WHERE status='queued')::int AS queued,
         COUNT(*) FILTER (WHERE status='analyzing')::int AS processing,

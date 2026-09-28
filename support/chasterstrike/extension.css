@@ -197,6 +197,11 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .contract-form {display:grid;gap:20px;border-top:1px solid var(--line-soft);padding-top:18px}
 .settings-toggles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .notification-toggles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bot-setting {display:grid;align-content:start;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#252333;min-width:0}
+.bot-heading,.bot-links {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bot-setting small {color:var(--muted);font-size:12px;line-height:1.5}
+.bot-links a {color:var(--ink);font-size:13px}
+.bot-links .button {padding:5px 10px;font-size:12px}
 #notificationsForm .section-heading {margin:0;flex-wrap:wrap;gap:12px}
 #notificationsForm .section-heading a {font-size:13px}
 #notificationStatus {overflow-wrap:anywhere}
