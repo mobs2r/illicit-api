@@ -26,6 +26,12 @@ body {
 }
 
 .shell { margin: 0 auto; padding: clamp(14px, 2vw, 28px); width: 100%; }
+.config-extension { height: 100dvh; min-height: 0; overflow: hidden; }
+.config-extension .shell { height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8984b5 var(--page); scrollbar-gutter: stable; padding: 12px; }
+.config-extension .panel { padding: 18px; border-radius: 16px; }
+.config-extension .settings-content { padding: 0; }
+.config-extension .site-footer { margin-top: 12px; padding-top: 12px; }
+.config-extension .shell:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
 .eyebrow { color: var(--red); font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
 h2 { font-size: 18px; letter-spacing: -.015em; margin: 5px 0 6px; }
 p { color: var(--muted); line-height: 1.5; margin: 0; }

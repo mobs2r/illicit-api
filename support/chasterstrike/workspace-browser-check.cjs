@@ -279,6 +279,28 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.evaluate(()=>dispatchEvent(new MessageEvent('message',{origin:'https://chaster.app',data:JSON.stringify({type:'chaster',event:'partner_configuration_save'})})));
     await page.getByText('Saved.',{exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.route('https://chaster.app/config-fixture',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><head><style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#2e2c3b;color:white;font-family:system-ui}.modal{height:100dvh;display:flex;flex-direction:column}header,footer{flex:none;padding:16px;background:#25232e}iframe{width:100%;flex:1;min-height:0;border:0}footer{display:flex;justify-content:flex-end}button{padding:10px}</style></head><body><div class="modal"><header>Configure Chaster-Strike</header><iframe title="Configuration" scrolling="no" src="https://strike.test/config#${encodeURIComponent(JSON.stringify({partnerConfigurationToken:'configuration-fixture'}))}"></iframe><footer><button id="save">Save changes</button></footer></div><script>document.getElementById('save').onclick=()=>document.querySelector('iframe').contentWindow.postMessage(JSON.stringify({type:'chaster',event:'partner_configuration_save'}),'https://strike.test');</script></body></html>`}));
+    for(const [width,height] of [[650,790],[390,600],[320,420]]){
+      await page.setViewportSize({width,height});
+      await page.goto('https://chaster.app/config-fixture');
+      const config=page.frameLocator('iframe');
+      await config.locator('#configForm').waitFor();
+      const scroll=config.locator('.shell');
+      assert.ok(await scroll.evaluate(el=>el.scrollHeight>el.clientHeight),'Long configuration has its own scroll area');
+      assert.ok(await scroll.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No horizontal clipping');
+      await page.screenshot({path:path.join(output,`config-top-${width}.png`),fullPage:true});
+      const area=await scroll.boundingBox();await page.mouse.move(area.x+area.width/2,area.y+area.height/2);await page.mouse.wheel(0,450);
+      await config.locator('.shell').evaluate(el=>new Promise(resolve=>{const check=()=>el.scrollTop>0?resolve():requestAnimationFrame(check);check();}));
+      const last=config.locator('[name="leaderboardEnabled"]');
+      await last.uncheck();
+      assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'Bottom rule can be clicked inside iframe');
+      await scroll.focus();await page.keyboard.press('Control+End');
+      await config.locator('.site-footer nav').scrollIntoViewIfNeeded();
+      assert.ok(await scroll.evaluate(el=>el.scrollTop>0));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Parent modal never scrolls behind Save');
+      await page.locator('#save').click();await config.getByText('Saved.',{exact:true}).waitFor({state:'attached'});
+      await page.screenshot({path:path.join(output,`config-bottom-${width}.png`),fullPage:true});
+    }
     assert.deepEqual(errors,[]);
     console.log('Browser checks passed: live/hidden/frozen timers, verified profile links, linked/unlinked accounts, wearer/holder, settings persistence, feed, escaped leaderboard, 320px/390px/1280px layouts. Screenshots: '+output);
   }finally{await browser.close();}
