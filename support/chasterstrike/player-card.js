@@ -110,8 +110,8 @@ function cardSvg(data, image, icon, rankIcon) {
     '<text x="48" y="473" class="label">' + (rating ? 'PREMIER' : data.rank ? 'RANK' : '') + '</text>' + (rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'') + '<text x="'+(rankIcon&&!data.private?172:48)+'" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>') +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
     '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
-    '<g aria-label="Illicit Corporation"><text x="48" y="580" textLength="120" lengthAdjust="spacing" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" textLength="120" lengthAdjust="spacing" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
-    '<text x="195" y="590" text-anchor="middle" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(222,567,28) + '<text x="256" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
+    '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
+    '<text x="188" y="590" text-anchor="middle" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(222,567,28) + '<text x="256" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
     '<text x="1152" y="590" text-anchor="end" font-size="14" letter-spacing="1.5" fill="#bcb4cf">COUNTER-STRIKE 2</text>' +
     '<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>';
 }
