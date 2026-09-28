@@ -16267,6 +16267,7 @@ async function maybeAutoApplyChasterStrikeAnalysis(accountId, analysis, plan, ex
     });
     return { ...result, automatic: true };
   } catch (error) {
+    await pool.query("UPDATE chasterstrike_demo_logs SET action_error=$3 WHERE id=$1 AND account_id=$2 AND action_status='pending'", [analysis.id, accountId, String(error.message || 'Automatic application could not be completed.').slice(0,500)]).catch(() => {});
     return {
       status: 'pending',
       automatic: true,

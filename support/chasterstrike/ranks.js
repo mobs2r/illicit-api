@@ -14,7 +14,7 @@ function normalizeRank(value, mapName) {
 function rankEvidence(rows, steamId, map, liveTicks) {
   const selected = rows.filter(row => String(row.steamid ?? row.steam_id ?? '') === steamId && liveTicks.has(Number(row.tick)))
     .sort((a,b) => Number(a.tick) - Number(b.tick));
-  const modes = { 6: 'competitive', 7: 'wingman', 11: 'premier' };
+  const modes = { 6: 'competitive', 7: 'wingman', 11: 'premier', 12: 'competitive' };
   const types = [...new Set(selected.map(row => modes[row.comp_rank_type]).filter(Boolean))];
   if (types.length !== 1) return null;
   const samples = selected.filter(row => modes[row.comp_rank_type] === types[0])
@@ -32,4 +32,10 @@ function rankPenalty(stats) {
   return { multiplier: Math.round(multiplier * 100) / 100, rank };
 }
 
-module.exports = { RANK_NAMES, normalizeRank, rankEvidence, rankPenalty };
+function rankIconUrl(rank) {
+  if (!rank || !['competitive','wingman'].includes(rank.mode) || !Number.isInteger(rank.value) || rank.value<1 || rank.value>18) return null;
+  const base='https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/7b3f687448014af149377517bf243b87e43ca9a2/csgo/pak01_dir/';
+  return base+(rank.mode==='wingman'?'resource/flash/econ/status_icons/skillgroup'+rank.value+'_wingman.png':'materials/panorama/images/icons/skillgroups/skillgroup'+rank.value+'.png');
+}
+
+module.exports = { RANK_NAMES, normalizeRank, rankEvidence, rankPenalty, rankIconUrl };
