@@ -7,14 +7,15 @@ function fixture() {
     lock:{_id:'lock',user:{_id:'wearer'},status:'locked',displayRemainingTime:true,hideTimeLogs:false},
     prefs:{enabled:false,discreet:false,performance:true},
     log:{map_name:'de_mirage',stats:{result:'win',kills:20,deaths:10,assists:3},action_status:'applied',applied_actions:[{name:'remove_time',seconds:600}]},
-    connection:{connection_status:'ready'},identity:steamId,queries:[],sends:[] };
+    connection:{connection_status:'ready'},identity:steamId,queries:[],sends:[],lastError:null };
   const deps={ enabled:()=>true,ensureSchema:async()=>{},steamIdentity:async()=>state.identity,chasterApi:async()=>({lock:state.lock}),
     pool:{query:async(sql,args)=>{state.queries.push([sql,args]);
       if(sql===CANDIDATES)return {rows:state.candidates};
       if(sql===LATEST)return {rows:state.log?[state.log]:[]};
       if(sql.includes('notification_preferences'))return {rows:[state.prefs]};
       if(sql.includes('steam_connections'))return {rows:state.connection?[state.connection]:[]};
-      if(sql.includes('share_codes'))return {rows:[{count:2}]};
+      if(sql.startsWith('SELECT last_error'))return {rows:state.lastError?[{last_error:state.lastError}]:[]};
+      if(sql.includes('share_codes'))return {rows:[{queued:2,processing:1,failed:0}]};
       throw Error('Unexpected SQL');}},transport:async(route,body)=>{state.sends.push([route,body]);return {commands:[]};} };
   return {state,deps,service:createCommands(deps)};
 }
@@ -50,6 +51,13 @@ test('help, missing match, missing history and attention states have actionable 
   state.connection=null;assert.match(await service.answer('status',steamId,true),/save your Steam codes/);
   state.connection={connection_status:'rate_limited'};assert.match(await service.answer('status',steamId,true),/Steam rate limit/);
   state.connection={connection_status:'needs_attention'};assert.match(await service.answer('status',steamId,true),/Recheck/);
+});
+test('status reports blocked replays without revealing raw upstream data',async()=>{
+  const {service,state}=fixture();state.lastError='Compressed Valve replay exceeds the configured size limit.';
+  assert.match(await service.answer('status',steamId,true),/Blocked: replay exceeds/);
+  state.lastError='secret upstream credential detail';const reply=await service.answer('status',steamId,true);
+  assert.match(reply,/upstream service unavailable/);assert.doesNotMatch(reply,/secret/);
+  state.prefs.discreet=true;assert.doesNotMatch(await service.answer('status',steamId,true),/queued|Blocked|Last attempt/);
 });
 test('worker consumes private inbox, sanitizes failures and never takes a caller-supplied reply recipient',async()=>{
   const f=fixture();const id='11111111-1111-4111-8111-111111111111';

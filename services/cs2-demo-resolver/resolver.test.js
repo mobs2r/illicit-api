@@ -5,6 +5,46 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 require('./messenger.test');
 const { extractValveReplay, normalizeShareCode, privateAddress, timingSafeTokenMatches, uint64Text } = require('./resolver');
+const { decompressReplay } = require('./resolver');
+const { Readable } = require('node:stream');
+const fs = require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {spawn}=require('node:child_process');
+const compressedFixture=Buffer.from('QlpoOTFBWSZTWRCTM8kAAAPOgMAEEAAWAkgAAEAACCAAMQDTTQFUmgZE3d87VX2PBAD0gQA+LuSKcKEgISZnkg==','base64');
+const childBunzip=(command,args,options)=>{
+  assert.equal(command,'bzip2');assert.deepEqual(args,['-dc']);
+  return spawn(process.execPath,['-e',`process.stdin.pipe(require(${JSON.stringify(require.resolve('unbzip2-stream'))})()).pipe(process.stdout)`],options);
+};
+
+test('native-process decompression streams verified data without blocking the bot process',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'resolver-stream-test-'));
+  try {
+    for(const native of [true,false]){
+      const target=path.join(dir,`${native}.dem`);
+      await decompressReplay(Readable.from([compressedFixture]),target,{native,spawn:childBunzip,compressedLimit:1024,decompressedLimit:2097152});
+      const body=await fs.readFile(target);assert.equal(body.length,1048584);assert.equal(body.subarray(0,8).toString('hex'),Buffer.from('PBDEMS2\0').toString('hex'));
+    }
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+test('both streaming paths enforce compressed and expanded limits and refuse overwriting files',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'resolver-limit-test-'));
+  try {
+    for(const native of [true,false])for(const limits of [{compressedLimit:10,decompressedLimit:2097152},{compressedLimit:1024,decompressedLimit:1024}]){
+      const target=path.join(dir,`${native}-${limits.compressedLimit}.dem`);
+      await assert.rejects(decompressReplay(Readable.from([compressedFixture]),target,{native,spawn:childBunzip,...limits}),e=>e.statusCode===413);
+    }
+    const target=path.join(dir,'existing.dem');await fs.writeFile(target,'preserve');
+    await assert.rejects(decompressReplay(Readable.from([compressedFixture]),target,{native:true,spawn:childBunzip,compressedLimit:1024,decompressedLimit:2097152}),e=>e.code==='EEXIST');
+    assert.equal(await fs.readFile(target,'utf8'),'preserve');
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+test('native subprocess timeout and missing executable fail safely without hanging',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'resolver-process-test-'));
+  try {
+    const options={native:true,compressedLimit:1024,decompressedLimit:2097152};
+    await assert.rejects(decompressReplay(Readable.from([compressedFixture]),path.join(dir,'missing.dem'),{...options,spawn:(_c,_a,o)=>spawn('missing-bzip2-test-executable',[],o)}),/unavailable/);
+    await assert.rejects(decompressReplay(Readable.from([compressedFixture]),path.join(dir,'slow.dem'),{...options,timeoutMs:100,spawn:(_c,_a,o)=>spawn(process.execPath,['-e','setInterval(()=>{},1000)'],o)}),/abort/i);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
 
 test('normalizes only CS2 sharing-code shaped input', () => {
   assert.equal(normalizeShareCode(' CSGO-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE '), 'CSGO-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE');

@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError } = require('./automation');
+const { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError, resolverFailureStatus } = require('./automation');
 
 test('automation settings have bounded, explicit parsing', () => {
   assert.equal(environmentFlag('false', true), false);
@@ -22,4 +22,9 @@ test('only transient upstream failures are retried', () => {
   assert.equal(retryableAutomationError({ statusCode: 503 }), true);
   assert.equal(retryableAutomationError({ statusCode: 404 }), false);
   assert.equal(retryableAutomationError(new Error('parse failure')), false);
+  for (const status of [400,413,422]) {
+    assert.equal(resolverFailureStatus(status),status);
+    assert.equal(retryableAutomationError({statusCode:resolverFailureStatus(status)}),false);
+  }
+  for (const status of [404,429,500,502,503,504]) assert.equal(retryableAutomationError({statusCode:resolverFailureStatus(status)}),true);
 });

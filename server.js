@@ -85,7 +85,7 @@ const {
   environmentFlag,
   matchBelongsToSession,
   positiveInteger,
-  retryableAutomationError
+  retryableAutomationError, resolverFailureStatus
 } = require('./support/chasterstrike/automation');
 const execFileAsync = promisify(execFile);
 let rateLimitMiddlewareFactory = null;
@@ -576,7 +576,7 @@ const CHASTER_STRIKE_EXTENSION_SLUG_VALUE = String(CHASTER_STRIKE_EXTENSION_SLUG
 const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', 'offline_access', 'locks', 'keyholder', ...String(CHASTER_OAUTH_SCOPE || '').split(/\s+/).filter(Boolean)])].join(' ');
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
-  512 * 1024 * 1024,
+  2048 * 1024 * 1024,
   Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 160 * 1024 * 1024)
 );
 const CHASTER_STRIKE_AUTOMATION_INTERVAL_MS = positiveInteger(CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS, 90, 3600) * 1000;
@@ -11835,11 +11835,11 @@ async function downloadCs2DemoForShareCode(shareCode, demoPath) {
       ...(CS2_DEMO_RESOLVER_TOKEN ? { Authorization: `Bearer ${CS2_DEMO_RESOLVER_TOKEN}` } : {})
     },
     body: JSON.stringify({ shareCode: normalizedCode }),
-    signal: AbortSignal.timeout ? AbortSignal.timeout(150000) : undefined
+    signal: AbortSignal.timeout ? AbortSignal.timeout(240000) : undefined
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.demoUrl) {
-    throw chasterStrikeHttpError(502, String(payload.error || 'The share-code resolver could not find a live Valve demo.').slice(0, 240));
+    throw chasterStrikeHttpError(resolverFailureStatus(response.status), String(payload.error || 'The share-code resolver could not find a live Valve demo.').slice(0, 240));
   }
   const demoUrl = await safePublicCs2DemoUrl(payload.demoUrl);
   if (demoUrl.pathname.toLowerCase().endsWith('.bz2')) {
@@ -11883,7 +11883,7 @@ async function sha256File(filePath) {
 
 async function analyzeCs2DemoFile(demoPath, playerQuery) {
   await validateCs2DemoFile(demoPath);
-  if (activeCs2DemoParsers >= 2) throw chasterStrikeHttpError(503, 'Demo workers are busy. Try again in a moment.');
+  if (activeCs2DemoParsers >= 1) throw chasterStrikeHttpError(503, 'Demo workers are busy. Try again in a moment.');
   const workerPath = path.join(__dirname, 'support', 'chasterstrike', 'parse-demo-worker.cjs');
   activeCs2DemoParsers += 1;
   try {
@@ -16296,6 +16296,7 @@ async function claimQueuedChasterStrikeShareCode(accountId, sessionCreatedAt) {
 }
 
 async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
+  const startedAt = Date.now();
   session = await strikeWorkspace.hydrate(session);
   const temporaryDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'chaster-strike-auto-'));
   const demoPath = path.join(temporaryDirectory, 'match.dem');
@@ -16309,6 +16310,7 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
       throw chasterStrikeHttpError(409, 'This match began before the active Chaster-Strike extension session and was not applied.');
     }
     const stats = await analyzeCs2DemoFile(demoPath, code.steam_id);
+    console.log(`CS2 download and analysis finished in ${Date.now() - startedAt}ms.`);
     if (String(stats.playerSteamId) !== String(code.steam_id)) {
       throw chasterStrikeHttpError(422, 'The linked Steam account was not found in the resolved demo.');
     }

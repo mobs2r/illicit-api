@@ -15,9 +15,9 @@ const SHARED_TOKEN = String(process.env.RESOLVER_SHARED_TOKEN || '').trim();
 const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
 const DEMO_TTL_MS = Math.max(60_000, Number(process.env.DEMO_TTL_SECONDS || 600) * 1000);
 const DATA_DIRECTORY = path.resolve(process.env.DEMO_DATA_DIRECTORY || path.join(os.tmpdir(), 'illicit-cs2-resolver'));
-const MAX_COMPRESSED_BYTES = Math.max(1024 * 1024, Number(process.env.MAX_COMPRESSED_DEMO_BYTES) || 80 * 1024 * 1024);
-const MAX_DECOMPRESSED_BYTES = Math.max(1024 * 1024, Number(process.env.MAX_DECOMPRESSED_DEMO_BYTES) || 160 * 1024 * 1024);
-const MAX_PUBLISHED_DEMOS = Math.max(1, Math.min(100, Number(process.env.MAX_PUBLISHED_DEMOS) || 16));
+const MAX_COMPRESSED_BYTES = Math.min(512 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MAX_COMPRESSED_DEMO_BYTES) || 512 * 1024 * 1024));
+const MAX_DECOMPRESSED_BYTES = Math.min(2048 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MAX_DECOMPRESSED_DEMO_BYTES) || 2048 * 1024 * 1024));
+const MAX_PUBLISHED_DEMOS = Math.max(1, Math.min(4, Number(process.env.MAX_PUBLISHED_DEMOS) || 2));
 const published = new Map();
 let activeResolveRequests = 0;
 
@@ -56,7 +56,7 @@ function publicOrigin(req) {
 
 async function resolveRequest(req, res) {
   if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
-  if (activeResolveRequests >= MAX_PUBLISHED_DEMOS || published.size >= MAX_PUBLISHED_DEMOS) {
+  if (activeResolveRequests >= 1 || published.size >= MAX_PUBLISHED_DEMOS) {
     throw Object.assign(new Error('Resolver download capacity is temporarily full.'), { statusCode: 503 });
   }
   activeResolveRequests += 1;
@@ -64,6 +64,7 @@ async function resolveRequest(req, res) {
     const body = await jsonBody(req);
     const shareCode = normalizeShareCode(body.shareCode);
     const replay = await gc.resolve(shareCode);
+    const startedAt = Date.now();
     const directory = await fs.promises.mkdtemp(path.join(DATA_DIRECTORY, 'demo-'));
     const demoPath = path.join(directory, 'match.dem');
     try {
@@ -77,6 +78,8 @@ async function resolveRequest(req, res) {
       throw error;
     }
     const token = crypto.randomBytes(32).toString('base64url');
+    const stat = await fs.promises.stat(demoPath);
+    console.log(`Replay ready: ${stat.size} bytes in ${Date.now() - startedAt}ms.`);
     published.set(token, { demoPath, directory, expiresAt: Date.now() + DEMO_TTL_MS });
     return json(res, 200, {
       demoUrl: `${publicOrigin(req)}/demo/${token}.dem`,
@@ -103,6 +106,10 @@ async function serveDemo(req, res, token) {
   });
   const stream = fs.createReadStream(item.demoPath);
   stream.on('error', () => res.destroy());
+  res.once('finish', () => {
+    published.delete(token);
+    fs.promises.rm(item.directory, { recursive: true, force: true }).catch(() => {});
+  });
   stream.pipe(res);
 }
 

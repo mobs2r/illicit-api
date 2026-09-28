@@ -22,4 +22,8 @@ function retryableAutomationError(error) {
   return [429, 502, 503, 504].includes(Number(error?.statusCode));
 }
 
-module.exports = { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError };
+function resolverFailureStatus(status) {
+  return [400,413,422].includes(Number(status)) ? Number(status) : 502;
+}
+
+module.exports = { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError, resolverFailureStatus };

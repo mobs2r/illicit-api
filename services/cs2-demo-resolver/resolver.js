@@ -7,6 +7,7 @@ const net = require('net');
 const path = require('path');
 const { Readable, Transform } = require('stream');
 const { pipeline } = require('stream/promises');
+const { spawn } = require('child_process');
 
 const CS2_DEMO_MAGIC = Buffer.from('PBDEMS2\0', 'binary');
 const SHARE_CODE_PATTERN = /^CSGO(?:-[A-Za-z0-9]{5}){5}$/;
@@ -85,32 +86,32 @@ function byteLimiter(limit, label) {
 
 async function fetchValveReplay(initialUrl, options = {}) {
   let url = await safeValveReplayUrl(initialUrl);
-  const compressedLimit = options.compressedLimit || 80 * 1024 * 1024;
-  const decompressedLimit = options.decompressedLimit || 320 * 1024 * 1024;
+  const compressedLimit = options.compressedLimit || 512 * 1024 * 1024;
+  const decompressedLimit = options.decompressedLimit || 2048 * 1024 * 1024;
   const outputPath = options.outputPath;
   if (!outputPath) throw new Error('outputPath is required');
 
   let response;
   for (let redirects = 0; redirects <= 3; redirects += 1) {
-    response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(options.timeoutMs || 120000) });
+    response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(options.timeoutMs || 180000) });
     if (response.status < 300 || response.status >= 400) break;
     const location = response.headers.get('location');
+    await response.body?.cancel();
     if (!location) throw Object.assign(new Error('Valve returned a redirect without a destination.'), { statusCode: 502 });
     url = await safeValveReplayUrl(new URL(location, url));
   }
-  if (!response?.ok) throw Object.assign(new Error(`Valve replay download returned HTTP ${response?.status || 502}.`), { statusCode: response?.status === 404 ? 404 : 502 });
+  if (!response?.ok) {
+    await response?.body?.cancel();
+    throw Object.assign(new Error(`Valve replay download returned HTTP ${response?.status || 502}.`), { statusCode: response?.status === 404 ? 404 : 502 });
+  }
   const statedSize = Number(response.headers.get('content-length'));
-  if (Number.isFinite(statedSize) && statedSize > compressedLimit) throw Object.assign(new Error('Compressed Valve replay exceeds the configured size limit.'), { statusCode: 413 });
+  if (Number.isFinite(statedSize) && statedSize > compressedLimit) {
+    await response.body?.cancel();
+    throw Object.assign(new Error('Compressed Valve replay exceeds the configured size limit.'), { statusCode: 413 });
+  }
   if (!response.body) throw Object.assign(new Error('Valve replay download returned no data.'), { statusCode: 502 });
 
-  const createBunzip = require('unbzip2-stream');
-  await pipeline(
-    Readable.fromWeb(response.body),
-    byteLimiter(compressedLimit, 'Compressed Valve replay'),
-    createBunzip(),
-    byteLimiter(decompressedLimit, 'Decompressed CS2 demo'),
-    fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
-  );
+  await decompressReplay(Readable.fromWeb(response.body), outputPath, { ...options, compressedLimit, decompressedLimit });
   const handle = await fs.promises.open(outputPath, 'r');
   try {
     const magic = Buffer.alloc(CS2_DEMO_MAGIC.length);
@@ -122,8 +123,32 @@ async function fetchValveReplay(initialUrl, options = {}) {
   return { sourceUrl: url.toString(), outputPath: path.resolve(outputPath) };
 }
 
+async function decompressReplay(input, outputPath, options) {
+  const output = fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 });
+  const compressed = byteLimiter(options.compressedLimit, 'Compressed Valve replay');
+  const decompressed = byteLimiter(options.decompressedLimit, 'Decompressed CS2 demo');
+  const signal = AbortSignal.timeout(options.timeoutMs || 180000);
+  if ((options.native ?? process.platform !== 'win32') === false) {
+    return pipeline(input, compressed, require('unbzip2-stream')(), decompressed, output, { signal });
+  }
+  const child = (options.spawn || spawn)('bzip2', ['-dc'], { stdio: ['pipe','pipe','ignore'], windowsHide: true });
+  const exited = new Promise((resolve,reject) => {
+    child.once('error', () => reject(Object.assign(new Error('Native replay decompressor unavailable.'), { statusCode: 503 })));
+    child.once('close', code => code === 0 ? resolve() : reject(Object.assign(new Error('Valve replay decompression failed.'), { statusCode: 422 })));
+  });
+  const tasks = [exited, pipeline(input, compressed, child.stdin, { signal }), pipeline(child.stdout, decompressed, output, { signal })];
+  try { await Promise.all(tasks); }
+  catch (error) {
+    input.destroy(); child.stdin.destroy(); child.stdout.destroy(); output.destroy(); child.kill('SIGKILL');
+    await Promise.allSettled(tasks);
+    throw error;
+  }
+}
+
 module.exports = {
   CS2_DEMO_MAGIC,
+  byteLimiter,
+  decompressReplay,
   extractValveReplay,
   fetchValveReplay,
   normalizeShareCode,

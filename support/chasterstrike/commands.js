@@ -43,9 +43,20 @@ function createCommands(deps) {
       `Resolver: ${resolverReady ? 'ready' : 'reconnecting; matches may be delayed'}.`,
       `Automatic reports: ${prefs.enabled ? 'on' : 'off'}. Discreet: ${prefs.discreet ? 'on' : 'off'}.`];
     if (!prefs.discreet && lock.displayRemainingTime === true && lock.hideTimeLogs === false) {
-      const queue = await deps.pool.query(`SELECT COUNT(*)::int AS count FROM chasterstrike_share_codes
-        WHERE account_id=$1 AND steam_id=$2 AND status IN ('queued','analyzing')`,[row.account_id,steamId]);
-      lines.push(`Processing: ${Number(queue.rows[0]?.count) || 0} queued or analyzing.`);
+      const queue = await deps.pool.query(`SELECT
+        COUNT(*) FILTER (WHERE status='queued')::int AS queued,
+        COUNT(*) FILTER (WHERE status='analyzing')::int AS processing,
+        COUNT(*) FILTER (WHERE status='failed')::int AS failed
+        FROM chasterstrike_share_codes WHERE account_id=$1 AND steam_id=$2`,[row.account_id,steamId]);
+      const counts = queue.rows[0] || {};
+      lines.push(`Processing: ${Number(counts.queued) || 0} queued; ${Number(counts.processing) || 0} downloading/analyzing; ${Number(counts.failed) || 0} failed.`);
+      const problem = await deps.pool.query(`SELECT last_error FROM chasterstrike_share_codes
+        WHERE account_id=$1 AND steam_id=$2 AND status IN ('queued','failed') AND last_error IS NOT NULL
+        ORDER BY last_attempt_at DESC NULLS LAST LIMIT 1`,[row.account_id,steamId]);
+      const error = problem.rows[0]?.last_error || '';
+      if (/size limit|larger than/i.test(error)) lines.push('Blocked: replay exceeds the server size limit. An operator must adjust it before retrying.');
+      else if (/decompress|pars/i.test(error)) lines.push('Last attempt: demo could not be processed. Check the extension for details.');
+      else if (error) lines.push('Last attempt: upstream service unavailable. Queued matches will retry automatically.');
       const last = await deps.pool.query(LATEST,[row.lock_id,steamId,row.session_id]);
       lines.push(last.rows[0] ? 'A match report is available. Send !last.' : 'No analyzed match yet for this session.');
     }
