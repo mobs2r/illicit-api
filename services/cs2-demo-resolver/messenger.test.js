@@ -46,6 +46,19 @@ test('malformed recipients, delivery IDs and message bodies cannot be sent',asyn
   }
   assert.equal(h.calls.length,0);
 });
+
+test('image cards use only the fixed private host, structured BBCode, and never resend uncertain sends',async()=>{
+  const h=harness();h.friends[id]=3;const packets=[];
+  h.resolver.steam._sendUnified=(method,body,callback)=>{packets.push({method,body});callback({}, {proto:{eresult:1}});};
+  const imageUrl='https://illicit.up.railway.app/api/chasterstrike/cards/'+'a'.repeat(64)+'.png';
+  for(const patch of [{imageUrl:'http://127.0.0.1/a.png'},{imageUrl:imageUrl+'?x=1'},{imageUrl,message:'other'}])assert.equal((await h.bot.send({id:delivery,steamId:id,...patch})).status,'rejected');
+  const job={id:delivery,steamId:id,imageUrl};
+  assert.equal((await h.bot.send(job)).status,'sent');assert.equal((await h.bot.send(job)).status,'sent');assert.equal(packets.length,1);
+  assert.equal(packets[0].method,'FriendMessages.SendMessage#1');assert.equal(packets[0].body.steamid,id);assert.equal(packets[0].body.contains_bbcode,true);
+  assert.match(packets[0].body.message,/^\[img src=/);assert.ok(!packets[0].body.message.includes('\\['));
+  const x=harness();x.friends[id]=3;x.resolver.steam._sendUnified=(method,body,callback)=>{packets.push('rejected');callback({}, {proto:{eresult:2}});};
+  assert.equal((await x.bot.send(job)).status,'unknown');await x.bot.send(job);assert.equal(packets.length,2);
+});
 test('resolver messaging HTTP endpoints reject public access and remain safe when Steam is offline',async()=>{
   const net=require('node:net'),{spawn}=require('node:child_process'),path=require('node:path');
   const socket=net.createServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));

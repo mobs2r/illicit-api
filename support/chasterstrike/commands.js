@@ -6,9 +6,9 @@ const CANDIDATES = `SELECT s.session_id,s.lock_id,s.chaster_user_id,s.account_id
   WHERE s.status='active' AND s.deleted_at IS NULL AND (
     s.chaster_user_id IN (SELECT chaster_user_id FROM chasterstrike_steam_identities WHERE steam_id=$1)
     OR s.account_id=$1 OR s.account_id IN (SELECT account_id FROM auth_identities WHERE provider='steam' AND provider_user_id=$1)
-    OR s.session_id IN (SELECT session_id FROM chasterstrike_notification_preferences WHERE steam_id=$1))
+    OR s.session_id IN (SELECT session_id FROM chasterstrike_card_preferences WHERE steam_id=$1))
   ORDER BY s.updated_at DESC LIMIT 10`;
-const LATEST = `SELECT map_name,stats,action_status,applied_actions,analyzed_at FROM chasterstrike_demo_logs
+const LATEST = `SELECT id,map_name,stats,action_status,applied_actions,analyzed_at FROM chasterstrike_demo_logs
   WHERE chaster_lock_id=$1 AND player_steam_id=$2 AND source_type='share_code'
   AND stats->'automation'->>'extensionSessionId'=$3 ORDER BY analyzed_at DESC,id DESC LIMIT 1`;
 function createCommands(deps) {
@@ -19,25 +19,28 @@ function createCommands(deps) {
     const candidates = await deps.pool.query(CANDIDATES, [steamId]);
     const valid = [];
     for (const row of candidates.rows) {
-      if (await deps.steamIdentity(row.chaster_user_id,row.lock_id) !== steamId) continue;
       const remote = await deps.chasterApi(`/sessions/${encodeURIComponent(row.session_id)}`);
       const live = remote?.session || remote;
       const lock = live?.lock;
       if (String(lock?._id || '') !== row.lock_id || String(lock?.user?._id || '') !== row.chaster_user_id || lock.status !== 'locked') continue;
-      valid.push({ row, lock });
+      const wearerSteam=await deps.steamIdentity(row.chaster_user_id,row.lock_id);
+      const recipient=wearerSteam===steamId ? row.chaster_user_id : lock.keyholder?._id && await deps.steamIdentity(lock.keyholder._id,row.lock_id)===steamId ? lock.keyholder._id : null;
+      if(!recipient)continue;
+      valid.push({ row, lock, recipient, wearerSteam });
       if (valid.length > 1) return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
     }
     if (!valid.length) return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
-    const { row, lock } = valid[0];
-    const result = await deps.pool.query('SELECT enabled,discreet,performance FROM chasterstrike_notification_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,row.chaster_user_id,steamId]);
+    const { row, lock, recipient, wearerSteam } = valid[0];
+    const result = await deps.pool.query('SELECT enabled,discreet,performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
     const prefs = { ...DEFAULTS, ...result.rows[0] };
     if (command === 'last') {
-      const logs = await deps.pool.query(LATEST,[row.lock_id,steamId,row.session_id]);
+      const logs = await deps.pool.query(LATEST,[row.lock_id,wearerSteam,row.session_id]);
       if (!logs.rows[0]) return 'No analyzed match yet for this session. Send !status to check match history and processing.';
-      if (prefs.discreet) return 'Your latest match report is available in the extension. Turn off Discreet in Settings to receive details here; hidden Chaster time stays private.';
+      if(deps.cards)return deps.cards.issue({sessionId:row.session_id,recipient,steamId,analysisId:logs.rows[0].id,purpose:'command'});
+      if (prefs.discreet) return 'Your latest match report is available in the extension. Turn off Private in Settings to receive details here; hidden Chaster time stays private.';
       return messageFor(logs.rows[0],prefs,lock);
     }
-    const connection = await deps.pool.query('SELECT connection_status,last_sync_at FROM chasterstrike_steam_connections WHERE account_id=$1 AND steam_id=$2', [row.account_id,steamId]);
+    const connection = await deps.pool.query('SELECT connection_status,last_sync_at FROM chasterstrike_steam_connections WHERE account_id=$1 AND steam_id=$2', [row.account_id,wearerSteam]);
     const history = connection.rows[0];
     const lines = ['Steam: connected.',`Match history: ${!history ? 'not connected. Open Settings and save your Steam codes.' : history.connection_status === 'ready' ? 'connected.' : history.connection_status === 'rate_limited' ? 'Steam rate limit; retrying automatically.' : 'needs attention. Recheck your Steam codes in Settings.'}`,
       `Resolver: ${resolverReady ? 'ready' : 'reconnecting; matches may be delayed'}.`,
@@ -75,7 +78,7 @@ function createCommands(deps) {
         let message;
         try { message = await answer(job.command,job.steamId,batch.resolverReady === true); }
         catch { message = 'Your report could not be verified right now. Please retry shortly or open the extension.'; }
-        await deps.transport('/commands/reply',{ id:job.id,message }).catch(() => {});
+        await deps.transport('/commands/reply',{ id:job.id,...(typeof message==='string'?{message}:message) }).catch(() => {});
       }));
     } finally { running = false; }
   }

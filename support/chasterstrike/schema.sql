@@ -49,6 +49,61 @@ CREATE INDEX IF NOT EXISTS chasterstrike_notifications_analysis ON public.chaste
 CREATE INDEX IF NOT EXISTS chasterstrike_notifications_session_time ON public.chasterstrike_notifications(session_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS chasterstrike_demo_notifications_lookup ON public.chasterstrike_demo_logs(chaster_lock_id, analyzed_at) WHERE source_type='share_code';
 
+CREATE TABLE IF NOT EXISTS public.chasterstrike_card_preferences (
+  session_id text NOT NULL REFERENCES public.chasterstrike_extension_sessions(session_id) ON DELETE CASCADE,
+  chaster_user_id text NOT NULL,
+  steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
+  enabled boolean NOT NULL DEFAULT false,
+  discreet boolean NOT NULL DEFAULT true,
+  performance boolean NOT NULL DEFAULT true,
+  enabled_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(session_id,chaster_user_id)
+);
+ALTER TABLE public.chasterstrike_card_preferences ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_card_preferences FROM PUBLIC, anon, authenticated;
+CREATE TABLE IF NOT EXISTS public.chasterstrike_card_deliveries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id text NOT NULL,
+  recipient_user_id text NOT NULL,
+  analysis_id text NOT NULL REFERENCES public.chasterstrike_demo_logs(id) ON DELETE CASCADE,
+  phase text NOT NULL CHECK (phase IN ('review','result')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sending','sent','unknown','cancelled','expired','rejected')),
+  attempts integer NOT NULL DEFAULT 0,
+  last_result text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  attempted_at timestamptz,
+  sent_at timestamptz,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY(session_id,recipient_user_id) REFERENCES public.chasterstrike_card_preferences(session_id,chaster_user_id) ON DELETE CASCADE,
+  UNIQUE(session_id,recipient_user_id,analysis_id,phase)
+);
+ALTER TABLE public.chasterstrike_card_deliveries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_card_deliveries FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_card_queue ON public.chasterstrike_card_deliveries(next_attempt_at) WHERE status='queued';
+CREATE INDEX IF NOT EXISTS chasterstrike_card_recipient ON public.chasterstrike_card_deliveries(session_id,recipient_user_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS chasterstrike_card_analysis ON public.chasterstrike_card_deliveries(analysis_id);
+CREATE INDEX IF NOT EXISTS chasterstrike_card_steam ON public.chasterstrike_card_preferences(steam_id);
+INSERT INTO public.chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance,enabled_at,updated_at)
+SELECT session_id,chaster_user_id,steam_id,enabled,discreet,performance,enabled_at,updated_at FROM public.chasterstrike_notification_preferences ON CONFLICT DO NOTHING;
+INSERT INTO public.chasterstrike_card_deliveries(id,session_id,recipient_user_id,analysis_id,phase,status,attempts,last_result,created_at,attempted_at,sent_at,next_attempt_at)
+SELECT n.id,n.session_id,p.chaster_user_id,n.analysis_id,n.phase,n.status,n.attempts,n.last_result,n.created_at,n.attempted_at,n.sent_at,n.next_attempt_at
+FROM public.chasterstrike_notifications n JOIN public.chasterstrike_notification_preferences p USING(session_id) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS public.chasterstrike_card_links (
+  token_hash text PRIMARY KEY,
+  session_id text NOT NULL REFERENCES public.chasterstrike_extension_sessions(session_id) ON DELETE CASCADE,
+  recipient_user_id text NOT NULL,
+  steam_id text NOT NULL,
+  analysis_id text NOT NULL REFERENCES public.chasterstrike_demo_logs(id) ON DELETE CASCADE,
+  purpose text NOT NULL CHECK (purpose IN ('notification','command')),
+  expires_at timestamptz NOT NULL DEFAULT now()+INTERVAL '2 days'
+);
+ALTER TABLE public.chasterstrike_card_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_card_links FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_card_links_expiry ON public.chasterstrike_card_links(expires_at);
+CREATE INDEX IF NOT EXISTS chasterstrike_card_links_session ON public.chasterstrike_card_links(session_id);
+CREATE INDEX IF NOT EXISTS chasterstrike_card_links_analysis ON public.chasterstrike_card_links(analysis_id);
+
 CREATE TABLE IF NOT EXISTS public.chasterstrike_contracts (
   account_id text PRIMARY KEY,
   contract jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(contract) = 'object'),

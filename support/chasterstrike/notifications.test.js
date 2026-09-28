@@ -31,7 +31,7 @@ test('manual, failed, partial, skipped and malformed data cannot fabricate succe
 });
 function harness(patch={}) {
   const writes=[],sends=[];
-  const row={...log,session_id:'session',chaster_user_id:'wearer',steam_id:'76561198000000001',player_steam_id:'76561198000000001',lock_id:'lock',chaster_lock_id:'lock',enabled:true,discreet:false,performance:true,session_status:'active',stats:{...log.stats,automation:{extensionSessionId:'session'}},analyzed_at:'2026-09-28',enabled_at:'2026-09-27',...patch};
+  const row={...log,wearer_id:'wearer',session_id:'session',chaster_user_id:'wearer',steam_id:'76561198000000001',player_steam_id:'76561198000000001',lock_id:'lock',chaster_lock_id:'lock',enabled:true,discreet:false,performance:true,session_status:'active',stats:{...log.stats,automation:{extensionSessionId:'session'}},analyzed_at:'2026-09-28',enabled_at:'2026-09-27',...patch};
   let current={...row};
   const deps={pool:{query:async(sql,args)=>{
     if(sql.includes('SET status=$2')){writes.push(args);return {rows:[]};}
@@ -40,15 +40,16 @@ function harness(patch={}) {
     return {rows:[]};
   }},enabled:()=>true,ensureSchema:async()=>{},rateLimit:()=>true,
     chasterApi:async()=>({lock:{_id:'lock',user:{_id:'wearer'},status:'locked',...visible}}),
-    steamIdentity:async()=>row.steam_id,
+    steamIdentity:async actor=>actor==='wearer'?row.player_steam_id:row.steam_id,
+    cards:{issue:async()=>({imageUrl:'https://illicit.up.railway.app/api/chasterstrike/cards/'+ 'a'.repeat(64)+'.png'})},
     transport:async(route,body)=>{sends.push([route,body]);return {status:'sent'};}};
   const service=createNotifications(deps);
-  const job={id:'11111111-1111-4111-8111-111111111111',session_id:'session',analysis_id:'analysis',phase:'result'};
+  const job={recipient_user_id:'wearer',id:'11111111-1111-4111-8111-111111111111',session_id:'session',analysis_id:'analysis',phase:'result'};
   return {deps,row,writes,sends,service,job,setCurrent:value=>{current=value;}};
 }
 test('notification delivery rechecks current lock, identity, permissions and consent',async()=>{
   const h=harness();await h.service.deliver(h.job);
-  assert.equal(h.sends.length,1);assert.equal(h.sends[0][1].steamId,h.row.steam_id);assert.match(h.sends[0][1].message,/10 minutes removed/);
+  assert.equal(h.sends.length,1);assert.equal(h.sends[0][1].steamId,h.row.steam_id);assert.match(h.sends[0][1].imageUrl,/\/cards\//);
   assert.deepEqual(h.writes[0],[h.job.id,'sent','sent']);
   for(const patch of [{enabled:false},{player_steam_id:'other'},{session_status:'deleted'},{chaster_lock_id:'other'},{stats:{automation:{extensionSessionId:'other'}}},{enabled_at:'2026-09-29'}]){
     const x=harness(patch);await x.service.deliver(x.job);assert.equal(x.sends.length,0);assert.equal(x.writes[0][1],'cancelled');
@@ -62,6 +63,14 @@ test('identity changes and superseded review results cancel before contacting St
   const h=harness();h.deps.steamIdentity=async()=> '76561198000000002';await h.service.deliver(h.job);assert.equal(h.sends.length,0);
   const review=harness({action_status:'pending'});review.job.phase='review';review.setCurrent({...review.row,action_status:'applied'});
   await review.service.deliver(review.job);assert.equal(review.sends.length,0);assert.equal(review.writes[0][2],'superseded');
+});
+
+test('holder receives cards only for their current wearer and their own verified Steam identity',async()=>{
+  const h=harness({chaster_user_id:'holder',steam_id:'76561198000000002'});h.job.recipient_user_id='holder';
+  h.deps.chasterApi=async()=>({lock:{_id:'lock',status:'locked',user:{_id:'wearer'},keyholder:{_id:'holder'},...visible}});
+  await h.service.deliver(h.job);assert.equal(h.sends.length,1);assert.equal(h.sends[0][1].steamId,'76561198000000002');
+  h.deps.chasterApi=async()=>({lock:{_id:'lock',status:'locked',user:{_id:'wearer'},keyholder:{_id:'new-holder'},...visible}});
+  await h.service.deliver(h.job);assert.equal(h.sends.length,1);assert.equal(h.writes.at(-1)[1],'cancelled');
 });
 test('only proven pre-send failures retry; uncertain network outcomes are terminal',async()=>{
   for(const status of ['offline','add_friend','rate_limited','busy','unavailable']){
@@ -78,20 +87,21 @@ test('holder cannot read or write wearer notifications and request recipient IDs
   const service=createNotifications(deps);service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
   const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
   const holder={...source,role:'keyholder',userId:'holder'};
-  assert.equal(await service.preference(holder),null);
-  await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:holder,body:{enabled:true}},res);
-  assert.equal(res.code,403);assert.equal(queries.length,0);
+  assert.equal((await service.preference(holder)).enabled,false);
+  assert.deepEqual(queries[0][1],['session','holder']);queries.length=0;
+  await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:holder,body:{...detailed,steamId:'76561198000000002'}},res);
+  assert.equal(res.code,undefined);assert.equal(queries.find(([sql])=>sql.startsWith('INSERT'))[1][1],'holder');queries.length=0;
   await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:source,body:{...detailed,steamId:'76561198000000002'}},res);
   const write=queries.find(([sql])=>sql.startsWith('INSERT'));assert.equal(write[1][2],'76561198000000001');
-  assert.equal(publicMainSession(holder,[],{notifications:detailed}).notifications,null);
+  assert.equal(publicMainSession(holder,[],{notifications:detailed}).notifications.enabled,true);
 });
 test('queue SQL has durable deduplication, atomic claiming and no blind recovery of sends',async()=>{
   const sql=fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8');
-  for(const table of ['notification_preferences','notifications']){
+  for(const table of ['card_preferences','card_deliveries','card_links']){
     assert.ok(sql.includes(`ALTER TABLE public.chasterstrike_${table} ENABLE ROW LEVEL SECURITY`));
     assert.ok(sql.includes(`REVOKE ALL ON public.chasterstrike_${table} FROM PUBLIC, anon, authenticated`));
   }
-  assert.match(sql,/UNIQUE \(session_id, analysis_id, phase\)/);
+  assert.match(sql,/UNIQUE\(session_id,recipient_user_id,analysis_id,phase\)/);
   const code=fs.readFileSync(__filename.replace('notifications.test.js','notifications.js'),'utf8');
   assert.match(code,/FOR UPDATE SKIP LOCKED/);assert.match(code,/SET status='unknown'.*WHERE status='sending'/);
   assert.match(code,/l\.analyzed_at>=p\.enabled_at/);assert.match(code,/l\.source_type='share_code'/);

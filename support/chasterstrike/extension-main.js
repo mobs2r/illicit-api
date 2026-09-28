@@ -108,15 +108,15 @@ function matchRow(item) {
     <p class="field-help">${['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
 function notificationSettings(data) {
-  if(data.role!=='wearer'||!data.notifications)return '';
+  if(!data.notifications)return '';
   const n=data.notifications;
   const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${n[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',sending:'Sending',sent:'Sent',unknown:'Delivery unconfirmed; not resent',cancelled:'Cancelled',expired:'Expired',rejected:'Not delivered'};
   const status=n.delivery?.reason==='add_friend'?'Add the bot, then Check.':states[n.delivery?.status]||'No messages yet.';
-  return `<form id="notificationsForm" class="contract-form"><div class="section-heading"><h2>Steam notifications</h2><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add bot ↗</a></div>
-    <div class="notification-toggles">${toggle('enabled','Notifications','Send match reports to your linked Steam account.')}${toggle('discreet','Discreet','Hide performance and lock details in Steam pop-ups.')}${toggle('performance','Performance','Include stats in detailed reports.')}</div>
-    <p class="field-help">For new reports after enabling. Hidden Chaster time stays private. This preference is yours, not your keyholder’s.</p>
-    <p class="field-help">Message the bot: <code>!status</code> for connection status, <code>!last</code> for your latest report, <code>!help</code> for commands. Works with Notifications off; Discreet still applies.</p>
+  return `<form id="notificationsForm" class="contract-form"><div class="section-heading"><h2>Playercards</h2><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add bot ↗</a></div>
+    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on your Steam account.':'Receive a card after each match.')}${toggle('discreet','Private','Hide names, map, rank and time from the card.')}</div>
+    <p class="field-help">Detailed cards show names and signed time changes. Chaster-hidden time stays hidden. Images can be saved or forwarded.</p>
+    <p class="field-help">Message the bot: <code>!status</code> for connection status, <code>!last</code> for your latest report, <code>!help</code> for commands. Commands work with Cards off; Private still applies.</p>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function historyMarkup(rows,ready,linked){
@@ -179,7 +179,7 @@ function render(data) {
   document.getElementById('settingsForm').addEventListener('submit',saveSettings);
   document.getElementById('notificationsForm')?.addEventListener('submit',event=>{
     const fields=new FormData(event.currentTarget);
-    saveForm(event,'notifications',Object.fromEntries(['enabled','discreet','performance'].map(key=>[key,fields.has(key)])));
+    saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet:fields.has('discreet'),performance:true});
   });
   document.getElementById('checkBot')?.addEventListener('click',async event=>{
     const button=event.currentTarget, status=document.getElementById('notificationStatus');button.disabled=true;status.textContent='Checking…';

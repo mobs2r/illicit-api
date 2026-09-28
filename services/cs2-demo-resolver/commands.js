@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const { BOT_STEAM_ID } = require('./messenger');
+const { validCard, sendCard } = require('./card-message');
 class SteamCommands {
   constructor(resolver, now = Date.now) {
     this.resolver = resolver;
@@ -63,18 +64,18 @@ class SteamCommands {
       commandWorkerReady: this.lastPoll > 0 && this.now() - this.lastPoll < 30000
     };
   }
-  async reply({ id, message }) {
+  async reply({ id, message, imageUrl }) {
     const job = this.jobs.get(id);
-    if (!job || this.now() - job.createdAt > 300000 || typeof message !== 'string' || !message.trim()
-      || message.length > 1500 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(message)) return { status: 'rejected' };
+    if (!job || this.now() - job.createdAt > 300000 || (imageUrl !== undefined ? !validCard(imageUrl) || message !== undefined : typeof message !== 'string' || !message.trim()
+      || message.length > 1500 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(message))) return { status: 'rejected' };
     if (job.state !== 'queued') return { status: job.state };
     const steam = this.resolver.steam;
     if (!this.resolver.steamOnline || steam?.steamID?.getSteamID64() !== BOT_STEAM_ID) return { status: 'offline' };
     if (steam.myFriends?.[job.steamId] !== 3) { job.state = 'cancelled'; return { status: job.state }; }
     job.state = 'unknown';
     try {
-      await steam.chat.sendFriendMessage(job.steamId, message, { containsBbCode: false });
-      job.state = 'sent';
+      if(imageUrl){const result=await sendCard(steam,job.steamId,imageUrl);job.state=result.linked?'sent':'unknown';}
+      else {await steam.chat.sendFriendMessage(job.steamId, message, { containsBbCode: false });job.state = 'sent';}
       try { steam.chat.ackFriendMessage(job.steamId, new Date(job.timestamp)); } catch {}
     } catch {}
     return { status: job.state };

@@ -164,7 +164,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.locator('#refreshSession').click();await page.locator('.lock-type').waitFor({state:'detached'});
     fixture.role='keyholder';fixture.selfLock=false;fixture.lock.keyholder={username:'Holder'};fixture.auth.signedIn=false;fixture.identity.steamId=null;
     await visit();await page.locator('#steamLogin').waitFor();assert.equal(await page.locator('#matchSetup').count(),0);
-    assert.equal(await page.locator('#notificationsForm').count(),0);
+    assert.equal(await page.locator('#notificationsForm').count(),1);
     fixture.auth.signedIn=true;fixture.identity.steamId='76561198000000002';await page.locator('#refreshSession').click();await page.locator('#steamLogin').waitFor({state:'detached'});
     fixture.holderLinks={steam:'https://steamcommunity.com/profiles/76561198000000002',chaster:'https://chaster.app/user/Holder',omerta:'https://omerta.chat/?id=42'};
     fixture.lock.timer={state:'frozen',remainingSeconds:90061};

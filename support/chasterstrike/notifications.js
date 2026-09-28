@@ -41,9 +41,8 @@ function createNotifications(deps) {
   let running = false;
   async function preference(source) {
     const who = participants(source);
-    if (who.role !== 'wearer') return null;
-    const result = await pool.query('SELECT enabled, discreet, performance FROM chasterstrike_notification_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
-    const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_notifications WHERE session_id=$1 ORDER BY created_at DESC LIMIT 1', [who.id]);
+    const result = await pool.query('SELECT enabled, discreet, performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
+    const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_card_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 1', [who.id,who.actor]);
     return { ...DEFAULTS, ...result.rows[0], available: deps.enabled(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
   }
   function register(app, authenticate) {
@@ -52,7 +51,7 @@ function createNotifications(deps) {
       try {
         await deps.ensureSchema();
         const who = participants(req.chasterExtensionSession);
-        if (who.role !== 'wearer') throw fail(403, 'Only the wearer can manage their notifications.');
+
         if (!deps.rateLimit(`strike-notifications:${who.actor}`, 60000, 6)) throw fail(429, 'Try again in a minute.');
         await fn(req, res, who);
       } catch (e) { res.status(e.statusCode || 500).json({ error: e.statusCode ? e.message : 'Could not update notifications.' }); }
@@ -63,16 +62,16 @@ function createNotifications(deps) {
       const steamId = await deps.steamIdentity(who.actor, who.lockId);
       if (input.enabled && (!steamId || !deps.enabled())) throw fail(409, 'Connect Steam and wait for the messaging service.');
       if (!steamId) {
-        await pool.query('UPDATE chasterstrike_notification_preferences SET enabled=false, discreet=$3, performance=$4, updated_at=NOW() WHERE session_id=$1 AND chaster_user_id=$2', [who.id,who.actor,input.discreet,input.performance]);
+        await pool.query('UPDATE chasterstrike_card_preferences SET enabled=false, discreet=$3, performance=$4, updated_at=NOW() WHERE session_id=$1 AND chaster_user_id=$2', [who.id,who.actor,input.discreet,input.performance]);
       } else {
         await deps.saveSession(pool, req.chasterExtensionSession);
-        await pool.query(`INSERT INTO chasterstrike_notification_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance)
-          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id) DO UPDATE SET chaster_user_id=EXCLUDED.chaster_user_id,
+        await pool.query(`INSERT INTO chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance)
+          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id,chaster_user_id) DO UPDATE SET chaster_user_id=EXCLUDED.chaster_user_id,
           steam_id=EXCLUDED.steam_id, enabled=EXCLUDED.enabled, discreet=EXCLUDED.discreet, performance=EXCLUDED.performance,
-          enabled_at=CASE WHEN chasterstrike_notification_preferences.enabled THEN chasterstrike_notification_preferences.enabled_at ELSE NOW() END,
+          enabled_at=CASE WHEN chasterstrike_card_preferences.enabled THEN chasterstrike_card_preferences.enabled_at ELSE NOW() END,
           updated_at=NOW()`, [who.id,who.actor,steamId,input.enabled,input.discreet,input.performance]);
       }
-      if (!input.enabled) await pool.query("UPDATE chasterstrike_notifications SET status='cancelled' WHERE session_id=$1 AND status='queued'",[who.id]);
+      if (!input.enabled) await pool.query("UPDATE chasterstrike_card_deliveries SET status='cancelled' WHERE session_id=$1 AND recipient_user_id=$2 AND status='queued'",[who.id,who.actor]);
       res.json({ notifications: await preference(req.chasterExtensionSession) });
     }));
     app.post('/api/chasterstrike/extension/notifications/check', authenticate, endpoint(async (req,res,who) => {
@@ -83,50 +82,50 @@ function createNotifications(deps) {
     }));
   }
   async function scan() {
-    await pool.query(`INSERT INTO chasterstrike_notifications(session_id,analysis_id,phase)
-      SELECT p.session_id,l.id,CASE WHEN l.action_status='pending' THEN 'review' ELSE 'result' END
-      FROM chasterstrike_notification_preferences p
-      JOIN chasterstrike_extension_sessions s ON s.session_id=p.session_id AND s.chaster_user_id=p.chaster_user_id
-      JOIN chasterstrike_demo_logs l ON l.chaster_lock_id=s.lock_id AND l.player_steam_id=p.steam_id
+    await pool.query(`INSERT INTO chasterstrike_card_deliveries(session_id,recipient_user_id,analysis_id,phase)
+      SELECT p.session_id,p.chaster_user_id,l.id,CASE WHEN l.action_status='pending' THEN 'review' ELSE 'result' END
+      FROM chasterstrike_card_preferences p
+      JOIN chasterstrike_extension_sessions s ON s.session_id=p.session_id
+      JOIN chasterstrike_demo_logs l ON l.chaster_lock_id=s.lock_id
         AND l.stats->'automation'->>'extensionSessionId'=s.session_id
       LEFT JOIN chasterstrike_extension_preferences c ON c.session_id=s.session_id
       WHERE p.enabled AND s.status='active' AND s.deleted_at IS NULL AND l.source_type='share_code'
         AND l.analyzed_at>=p.enabled_at AND l.analyzed_at>NOW()-INTERVAL '24 hours'
         AND (l.action_status IN ('applied','partial','failed','skipped') OR
           (l.action_status='pending' AND COALESCE(c.config->>'manualApproval',s.config->>'manualApproval','false')='true'))
-        AND NOT EXISTS (SELECT 1 FROM chasterstrike_notifications n WHERE n.session_id=p.session_id AND n.analysis_id=l.id
+        AND NOT EXISTS (SELECT 1 FROM chasterstrike_card_deliveries n WHERE n.session_id=p.session_id AND n.recipient_user_id=p.chaster_user_id AND n.analysis_id=l.id
           AND n.phase=CASE WHEN l.action_status='pending' THEN 'review' ELSE 'result' END)
       ORDER BY l.analyzed_at LIMIT 200
-      ON CONFLICT(session_id,analysis_id,phase) DO NOTHING`);
-    await pool.query("UPDATE chasterstrike_notifications SET status='unknown',last_result='interrupted' WHERE status='sending' AND attempted_at<NOW()-INTERVAL '5 minutes'");
-    await pool.query("UPDATE chasterstrike_notifications SET status='expired' WHERE status='queued' AND (created_at<NOW()-INTERVAL '24 hours' OR attempts>=48)");
+      ON CONFLICT(session_id,recipient_user_id,analysis_id,phase) DO NOTHING`);
+    await pool.query("UPDATE chasterstrike_card_deliveries SET status='unknown',last_result='interrupted' WHERE status='sending' AND attempted_at<NOW()-INTERVAL '5 minutes'");
+    await pool.query("UPDATE chasterstrike_card_deliveries SET status='expired' WHERE status='queued' AND (created_at<NOW()-INTERVAL '24 hours' OR attempts>=48)");
   }
   async function deliver(job) {
-    const finish = (status, reason) => pool.query(`UPDATE chasterstrike_notifications SET status=$2,last_result=$3,
+    const finish = (status, reason) => pool.query(`UPDATE chasterstrike_card_deliveries SET status=$2,last_result=$3,
       sent_at=CASE WHEN $2='sent' THEN NOW() ELSE sent_at END,next_attempt_at=NOW()+INTERVAL '2 minutes' WHERE id=$1`, [job.id,status,reason]);
     let sending = false;
     try {
-      const rows = await pool.query(`SELECT p.*,s.lock_id,s.status AS session_status,s.deleted_at,l.*
-        FROM chasterstrike_notification_preferences p JOIN chasterstrike_extension_sessions s USING(session_id)
-        JOIN chasterstrike_demo_logs l ON l.id=$2 WHERE p.session_id=$1`, [job.session_id,job.analysis_id]);
+      const rows = await pool.query(`SELECT p.*,s.lock_id,s.chaster_user_id AS wearer_id,s.status AS session_status,s.deleted_at,l.*
+        FROM chasterstrike_card_preferences p JOIN chasterstrike_extension_sessions s USING(session_id)
+        JOIN chasterstrike_demo_logs l ON l.id=$2 WHERE p.session_id=$1 AND p.chaster_user_id=$3`, [job.session_id,job.analysis_id,job.recipient_user_id]);
       const row = rows.rows[0];
-      if (!row?.enabled || row.session_status !== 'active' || row.deleted_at || row.player_steam_id !== row.steam_id
+      if (!row?.enabled || row.session_status !== 'active' || row.deleted_at
         || row.stats?.automation?.extensionSessionId !== job.session_id || row.chaster_lock_id !== row.lock_id
         || new Date(row.analyzed_at) < new Date(row.enabled_at)) return finish('cancelled','disabled');
       if (job.phase === 'review' ? row.action_status !== 'pending' : !finalStates.has(row.action_status)) return finish('cancelled','superseded');
       const remote = await deps.chasterApi(`/sessions/${encodeURIComponent(job.session_id)}`);
       const live = remote?.session || remote;
       const lock = live?.lock;
-      if (String(lock?._id || '') !== row.lock_id || String(lock?.user?._id || '') !== row.chaster_user_id || lock.status !== 'locked') return finish('cancelled','inactive');
+      if (String(lock?._id || '') !== row.lock_id || String(lock?.user?._id || '') !== row.wearer_id || ![lock?.user?._id,lock?.keyholder?._id].includes(row.chaster_user_id) || lock.status !== 'locked') return finish('cancelled','inactive');
       const steamId = await deps.steamIdentity(row.chaster_user_id,row.lock_id);
-      if (steamId !== row.steam_id) return finish('cancelled','identity_changed');
-      const current = await pool.query(`SELECT p.enabled,p.discreet,p.performance,l.action_status,l.applied_actions FROM chasterstrike_notification_preferences p
+      if (steamId !== row.steam_id || await deps.steamIdentity(row.wearer_id,row.lock_id) !== row.player_steam_id) return finish('cancelled','identity_changed');
+      const current = await pool.query(`SELECT p.enabled,p.discreet,p.performance,l.action_status,l.applied_actions FROM chasterstrike_card_preferences p
         JOIN chasterstrike_demo_logs l ON l.id=$4 WHERE p.session_id=$1 AND p.chaster_user_id=$2 AND p.steam_id=$3`,[job.session_id,row.chaster_user_id,steamId,job.analysis_id]);
       if (!current.rows[0]?.enabled) return finish('cancelled','disabled');
       if (job.phase === 'review' ? current.rows[0].action_status !== 'pending' : !finalStates.has(current.rows[0].action_status)) return finish('cancelled','superseded');
-      const message = messageFor({...row,...current.rows[0]},current.rows[0],lock);
+      const card = await deps.cards.issue({sessionId:job.session_id,recipient:row.chaster_user_id,steamId,analysisId:job.analysis_id});
       sending = true;
-      const result = await deps.transport('/messages',{id:job.id,steamId,message});
+      const result = await deps.transport('/messages',{id:job.id,steamId,...card});
       if (result.status === 'sent') return finish('sent','sent');
       if (result.retryable === true && ['offline','add_friend','rate_limited','busy','unavailable'].includes(result.status)) return finish('queued',result.status);
       return finish(result.status === 'rejected' ? 'rejected' : 'unknown', 'unconfirmed');
@@ -140,9 +139,10 @@ function createNotifications(deps) {
     try {
       await deps.ensureSchema();
       await scan();
+      await pool.query("DELETE FROM chasterstrike_card_links WHERE expires_at<NOW()");
       for (let n=0;n<10;n++) {
-        const claimed = await pool.query(`UPDATE chasterstrike_notifications SET status='sending',attempted_at=NOW(),attempts=attempts+1
-          WHERE id=(SELECT id FROM chasterstrike_notifications WHERE status='queued' AND next_attempt_at<=NOW()
+        const claimed = await pool.query(`UPDATE chasterstrike_card_deliveries SET status='sending',attempted_at=NOW(),attempts=attempts+1
+          WHERE id=(SELECT id FROM chasterstrike_card_deliveries WHERE status='queued' AND next_attempt_at<=NOW()
             ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`);
         if (!claimed.rows[0]) break;
         await deliver(claimed.rows[0]);

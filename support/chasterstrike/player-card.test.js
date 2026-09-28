@@ -1,0 +1,36 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {cardData,cardSvg,renderCard}=require('./player-card');
+const log={id:'analysis',map_name:'de_mirage',action_status:'applied',analyzed_at:'2026-09-28T12:30:00Z',applied_actions:[{name:'add_time',seconds:855}],planned_actions:[{name:'remove_time',seconds:99999}],stats:{kills:24,deaths:12,assists:7,result:'win',rank:{source:'demo',mode:'premier',map:'de_mirage',value:18452}}};
+const lock={user:{_id:'wearer',username:'mobs2r'},keyholder:{_id:'holder',username:'Keyholder'},isTestLock:true,displayRemainingTime:true,hideTimeLogs:false};
+const prefs={discreet:false,performance:true};
+test('cards show confirmed signed time, Chaster identities, demo rank and self/test pills',()=>{
+  const data=cardData(log,prefs,lock);
+  assert.equal(data.time,'+14.3m');assert.equal(data.tone,'added');assert.equal(data.wearer,'mobs2r');assert.equal(data.holder,'Keyholder');assert.equal(data.testLock,true);assert.equal(data.selfLock,false);assert.match(data.rank,/18,452/);
+  assert.equal(cardData({...log,applied_actions:[{name:'remove_time',seconds:600}]},prefs,lock).time,'−10m');
+  assert.equal(cardData(log,prefs,{...lock,keyholder:null}).selfLock,true);
+  for(const action_status of ['pending','failed','processing'])assert.doesNotMatch(cardData({...log,action_status},prefs,lock).time,/14|999/);
+  assert.equal(cardData({...log,action_status:'partial'},prefs,lock).timeLabel,'CONFIRMED CHANGE');
+});
+test('private cards omit identifying information and hidden time never leaks',()=>{
+  const privateCard=cardData(log,{...prefs,discreet:true},lock),text=cardSvg(privateCard);
+  assert.doesNotMatch(text,/mobs2r|Keyholder|Mirage|18,452|14.3|Test Lock/);
+  assert.equal(privateCard.time,'Private');
+  for(const patch of [{hideTimeLogs:true},{hideTimeLogs:undefined}])assert.equal(cardData(log,prefs,{...lock,...patch}).time,'Hidden');
+  assert.equal(cardData(log,prefs,{...lock,displayRemainingTime:false}).time,'+14.3m');
+  const escaped=cardSvg(cardData(log,prefs,{...lock,user:{username:'<script>&"'}}));
+  assert.doesNotMatch(escaped,/<script>/);assert.match(escaped,/&lt;script&gt;/);
+});
+test('unknown ranks and backgrounds are never invented or fetched from user URLs',()=>{
+  const data=cardData({...log,map_name:'https://internal.test',stats:{rank:{source:'demo',mode:'premier',value:999999}}},prefs,lock);
+  assert.equal(data.map,null);assert.equal(data.rank,'Rank not recorded');
+});
+test('code-only render produces a fixed-size PNG',async()=>{
+  const png=await renderCard({...cardData(log,prefs,lock),map:null});
+  assert.equal(png.subarray(1,4).toString(),'PNG');const info=await require('sharp')(png).metadata();assert.equal(info.width,1200);assert.equal(info.height,630);
+});
+if(require.main===module && process.argv.includes('--preview')){
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  renderCard(cardData(log,prefs,lock)).then(buffer=>{const file=path.join(os.tmpdir(),'chaster-strike-playercard.png');fs.writeFileSync(file,buffer);console.log(file);});
+}
+module.exports={log,lock,prefs};

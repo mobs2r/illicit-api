@@ -12,7 +12,7 @@ function fixture() {
     pool:{query:async(sql,args)=>{state.queries.push([sql,args]);
       if(sql===CANDIDATES)return {rows:state.candidates};
       if(sql===LATEST)return {rows:state.log?[state.log]:[]};
-      if(sql.includes('notification_preferences'))return {rows:[state.prefs]};
+      if(sql.includes('card_preferences'))return {rows:[state.prefs]};
       if(sql.includes('steam_connections'))return {rows:state.connection?[state.connection]:[]};
       if(sql.startsWith('SELECT last_error'))return {rows:state.lastError?[{last_error:state.lastError}]:[]};
       if(sql.includes('share_codes'))return {rows:[{queued:2,processing:1,failed:0}]};
@@ -25,11 +25,23 @@ test('status verifies sender and session, reports configuration, and works with 
   assert.ok(state.queries.every(([sql])=>!/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)));
   assert.match(await service.answer('status',steamId,false),/reconnecting/);
 });
+
+test('last issues a private card for the verified sender, including a linked holder',async()=>{
+  const f=fixture();f.state.log.id='analysis';const calls=[];
+  f.deps.cards={issue:async args=>{calls.push(args);return {imageUrl:'card'};}};
+  assert.deepEqual(await f.service.answer('last',steamId,true),{imageUrl:'card'});
+  assert.equal(calls[0].recipient,'wearer');
+  f.state.lock.keyholder={_id:'holder'};
+  f.deps.steamIdentity=async id=>id==='holder'?'76561198000000002':steamId;
+  assert.deepEqual(await f.service.answer('last','76561198000000002',true),{imageUrl:'card'});
+  assert.equal(calls[1].recipient,'holder');assert.equal(calls[1].steamId,'76561198000000002');
+  assert.ok(f.state.queries.filter(([sql])=>sql===LATEST).every(([,args])=>args[1]===steamId));
+});
 test('last uses actual actions, respects hidden time, discreet preference and performance preference',async()=>{
   const {service,state}=fixture();let reply=await service.answer('last',steamId,true);
   assert.match(reply,/20 kills/);assert.match(reply,/10 minutes removed/);
   state.prefs.performance=false;reply=await service.answer('last',steamId,true);assert.doesNotMatch(reply,/20 kills/);
-  state.prefs.discreet=true;reply=await service.answer('last',steamId,true);assert.match(reply,/Turn off Discreet/);assert.doesNotMatch(reply,/minutes|de_mirage/);
+  state.prefs.discreet=true;reply=await service.answer('last',steamId,true);assert.match(reply,/Turn off Private/);assert.doesNotMatch(reply,/minutes|de_mirage/);
   state.prefs.discreet=false;
   for(const lock of [{displayRemainingTime:false},{hideTimeLogs:true},{displayRemainingTime:undefined},{hideTimeLogs:undefined}]){
     const saved={...state.lock};Object.assign(state.lock,lock);

@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const { validCard, sendCard } = require('./card-message');
 const BOT_STEAM_ID = '76561198068524670';
 const steamIdValid = value => /^7656119\d{10}$/.test(String(value || ''));
 
@@ -19,12 +20,12 @@ class SteamMessenger {
     }
     return { status: steam.myFriends?.[steamId] === 3 ? 'ready' : 'add_friend' };
   }
-  async send({ id, steamId, message }) {
+  async send({ id, steamId, message, imageUrl }) {
     if (!/^[a-f0-9-]{36}$/.test(String(id || '')) || !steamIdValid(steamId)
-      || typeof message !== 'string' || !message.trim() || message.length > 1500 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(message)) {
+      || (imageUrl !== undefined ? !validCard(imageUrl) || message !== undefined : typeof message !== 'string' || !message.trim() || message.length > 1500 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(message))) {
       return { status: 'rejected' };
     }
-    const fingerprint = crypto.createHash('sha256').update(`${steamId}\n${message}`).digest('hex');
+    const fingerprint = crypto.createHash('sha256').update(`${steamId}\n${imageUrl || message}`).digest('hex');
     const previous = this.deliveries.get(id);
     if (previous) return previous.fingerprint === fingerprint ? previous.result : { status: 'rejected' };
     const connection = await this.status(steamId, true);
@@ -39,8 +40,13 @@ class SteamMessenger {
     this.deliveries.set(id, receipt);
     this.lastSent.set(steamId, now);
     try {
-      await this.resolver.steam.chat.sendFriendMessage(steamId, message, { containsBbCode: false });
-      receipt.result = { status: 'sent' };
+      if(imageUrl){
+        const result=await sendCard(this.resolver.steam,steamId,imageUrl);
+        receipt.result={status:result.linked?'sent':'unknown',image:result.image};
+      }else{
+        await this.resolver.steam.chat.sendFriendMessage(steamId, message, { containsBbCode: false });
+        receipt.result = { status: 'sent' };
+      }
     } catch {
       receipt.result = { status: 'unknown' };
     }

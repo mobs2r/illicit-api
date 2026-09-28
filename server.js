@@ -15481,7 +15481,10 @@ const strikeWorkspace = require('./support/chasterstrike/workspace').createWorks
 });
 strikeWorkspace.register(app, requireChasterExtensionMainSession);
 const { createNotifications, resolverTransport } = require('./support/chasterstrike/notifications');
+const strikeCards = require('./support/chasterstrike/card-links').createCardLinks({ pool, rateLimit, steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson });
+strikeCards.register(app);
 const strikeNotifications = createNotifications({
+  cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,
   steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
@@ -15489,6 +15492,7 @@ const strikeNotifications = createNotifications({
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
+  cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
