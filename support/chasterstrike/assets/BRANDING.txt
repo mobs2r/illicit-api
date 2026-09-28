@@ -1,0 +1,9 @@
+The Chaster lock glyph is reused from the extension footer.
+Font Awesome Free 5.15.4, CC BY 4.0: https://fontawesome.com/license/free
+
+Map badges reuse the extension's pinned CS2 map icon source:
+https://github.com/MurkyYT/cs2-map-icons/tree/55d196b3ac675f84012a343b40bb6cfddba2f943
+Counter-Strike map artwork belongs to its respective rights holders.
+
+Illicit Corporation and Chaster wordmark styling follows the extension footer.
+Bundled fonts retain their separate OFL license files.

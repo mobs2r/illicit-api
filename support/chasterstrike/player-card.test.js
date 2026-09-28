@@ -29,8 +29,27 @@ test('code-only render produces a fixed-size PNG',async()=>{
   const png=await renderCard({...cardData(log,prefs,lock),map:null});
   assert.equal(png.subarray(1,4).toString(),'PNG');const info=await require('sharp')(png).metadata();assert.equal(info.width,1200);assert.equal(info.height,630);
 });
+
+test('cards reuse the map badge and footer logo styling without exposing private media',()=>{
+  const icon=Buffer.from('fixture-icon'),image=Buffer.from('fixture-background');
+  const normal=cardSvg(cardData(log,prefs,lock),image,icon);
+  assert.match(normal,/aria-label="Illicit Corporation"/);assert.match(normal,/aria-label="Chaster"/);
+  assert.match(normal,/font-family="Nunito/);assert.match(normal,/font-family="Inter/);
+  assert.ok(normal.includes(icon.toString('base64')));
+  const privateSvg=cardSvg(cardData(log,{discreet:true},lock),image,icon);
+  assert.doesNotMatch(privateSvg,/<image|mobs2r|Keyholder|Mirage|18,452|14.3/);
+  const long=cardSvg(cardData(log,prefs,{...lock,user:{username:'W'.repeat(30)},keyholder:{_id:'holder',username:'W'.repeat(30)}}));
+  assert.equal((long.match(/WWWWWWWWW…/g)||[]).length,2);
+  assert.match(long,/clip-path="url\(#wearer\)"/);assert.match(long,/clip-path="url\(#holder\)"/);
+});
 if(require.main===module && process.argv.includes('--preview')){
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-  renderCard(cardData(log,prefs,lock)).then(buffer=>{const file=path.join(os.tmpdir(),'chaster-strike-playercard.png');fs.writeFileSync(file,buffer);console.log(file);});
+  const previews={
+    'playercard':cardData(log,prefs,lock),
+    'self-lock':cardData({...log,map_name:'de_inferno',stats:{kills:14,deaths:18,assists:7}},prefs,{...lock,keyholder:null}),
+    'private':cardData(log,{discreet:true},lock),
+    'long-names':cardData({...log,map_name:'de_cbble'},prefs,{...lock,user:{username:'W'.repeat(30)},keyholder:{_id:'holder',username:'W'.repeat(30)}})
+  };
+  Promise.all(Object.entries(previews).map(async([name,data])=>{const buffer=await renderCard(data),file=path.join(os.tmpdir(),'chaster-strike-'+name+'.png');fs.writeFileSync(file,buffer);console.log(file);}));
 }
 module.exports={log,lock,prefs};

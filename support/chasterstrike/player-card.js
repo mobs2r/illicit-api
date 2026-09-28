@@ -31,31 +31,80 @@ function cardData(log, prefs, lock) {
   };
 }
 
-async function background(map) {
+async function media(map, icon = false) {
   if (!backgrounds.has(map)) return null;
-  if (!cache.has(map)) cache.set(map, (async () => {
+  const key = (icon ? 'icon:' : 'background:') + map;
+  if (!cache.has(key)) cache.set(key, (async () => {
     try {
-      const revision=map==='de_ancient'?'108f1682bf7eeb1420caaf2357da88b614a7e1b0':'7b3f687448014af149377517bf243b87e43ca9a2';
-      const response = await fetch(`https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/${revision}/csgo/pak01_dir/materials/panorama/images/map_icons/screenshots/360p/${map}.png`, { redirect:'error', signal:AbortSignal.timeout(5000) });
-      if (!response.ok || Number(response.headers.get('content-length')) > 2000000) return null;
-      const parts=[]; let bytes=0;
-      for await (const chunk of response.body) { bytes+=chunk.length; if(bytes>2000000)throw Error('Image too large'); parts.push(chunk); }
-      return await sharp(Buffer.concat(parts),{limitInputPixels:4000000}).resize(1200,630,{fit:'cover'}).png().toBuffer();
+      const revision = map === 'de_ancient' ? '108f1682bf7eeb1420caaf2357da88b614a7e1b0' : '7b3f687448014af149377517bf243b87e43ca9a2';
+      const url = icon
+        ? 'https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/55d196b3ac675f84012a343b40bb6cfddba2f943/images/' + map + '.png'
+        : 'https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/' + revision + '/csgo/pak01_dir/materials/panorama/images/map_icons/screenshots/360p/' + map + '.png';
+      const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+      if (!response.ok || Number(response.headers.get('content-length')) > 2000000) { await response.body?.cancel(); return null; }
+      const parts = []; let bytes = 0;
+      for await (const chunk of response.body) { bytes += chunk.length; if (bytes > 2000000) throw Error('Image too large'); parts.push(chunk); }
+      return await sharp(Buffer.concat(parts), { limitInputPixels: 4000000 })
+        .resize(icon ? 104 : 1200, icon ? 104 : 630, { fit: icon ? 'contain' : 'cover', background: '#00000000' }).png().toBuffer();
     } catch { return null; }
   })());
-  return cache.get(map);
+  return cache.get(key);
 }
 
-function cardSvg(data, image) {
+const lockPath = 'M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z';
+function cardSvg(data, image, icon) {
   const color = data.tone === 'added' ? '#ff929e' : data.tone === 'removed' ? '#7ce0b6' : '#edeaff';
-  const pill = (x,w,text) => `<rect x="${x}" y="116" width="${w}" height="32" rx="16" fill="#343245" stroke="#66617f"/><text x="${x+w/2}" y="137" text-anchor="middle" font-size="15" fill="#e2def5">${escape(text)}</text>`;
-  const relation = data.holder ? `<text x="52" y="202" font-size="27">${escape(data.wearer)}</text><g transform="translate(472 182)" fill="none" stroke="#beb7e9" stroke-width="3"><path d="M5 11V6a7 7 0 0114 0v5"/><rect x="0" y="10" width="24" height="19" rx="4" fill="#beb7e9"/></g><text x="516" y="202" font-size="27">${escape(data.holder)}</text>` : `<text x="52" y="202" font-size="32">${escape(data.wearer)}</text>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630"><defs><linearGradient id="shade" x2="1" y2="1"><stop stop-color="#201e2d" stop-opacity=".96"/><stop offset="1" stop-color="#201e2d" stop-opacity=".60"/></linearGradient><linearGradient id="bottom" x2="0" y2="1"><stop stop-color="#201e2d" stop-opacity="0"/><stop offset="1" stop-color="#201e2d"/></linearGradient><clipPath id="clip"><rect x="0" y="0" width="1200" height="630" rx="28"/></clipPath></defs><g clip-path="url(#clip)" font-family="Questrial,DejaVu Sans,sans-serif" fill="#f4f0ff"><rect width="1200" height="630" fill="#2e2c3d"/>${image?`<image xlink:href="data:image/png;base64,${image.toString('base64')}" width="1200" height="630" preserveAspectRatio="xMidYMid slice"/>`:''}<rect width="1200" height="630" fill="url(#shade)"/><rect y="250" width="1200" height="380" fill="url(#bottom)"/><rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#565064"/><text x="52" y="64" font-size="20" letter-spacing="3" fill="#bab2f1">CHASTER-STRIKE</text><text x="1148" y="63" font-size="17" text-anchor="end" fill="#c6c0d6">${escape(data.date)}</text>${data.selfLock?pill(52,120,'Self-Lock'):''}${data.testLock?pill(data.selfLock?184:52,116,'Test Lock'):''}${relation}<text x="52" y="304" font-size="60">${escape(data.mapName)}</text><text x="55" y="346" font-size="20" letter-spacing="2" fill="#bbb4d9">${escape(data.result)}</text><rect x="764" y="256" width="384" height="178" rx="22" fill="#242232" fill-opacity=".90" stroke="#534d65"/><text x="956" y="294" text-anchor="middle" font-size="15" letter-spacing="2" fill="#bcb5d0">${escape(data.timeLabel)}</text><text x="956" y="378" text-anchor="middle" font-size="${data.time.length>10?34:64}" fill="${color}">${escape(data.time)}</text><path d="M52 476H1148" stroke="#5b536b"/><text x="52" y="522" font-size="24" fill="#d3cdf0">${escape(data.rank)}</text><text x="1148" y="522" text-anchor="end" font-size="24">${escape(data.stats)}</text><text x="52" y="587" font-size="14" letter-spacing="3" fill="#a49bbc">ILLICIT CORPORATION  ×  CHASTER</text><text x="1148" y="587" text-anchor="end" font-size="14" fill="#a49bbc">COUNTER-STRIKE 2</text></g></svg>`;
+  const pill = (x, w, text) => '<rect x="' + x + '" y="96" width="' + w + '" height="30" rx="15" fill="#353145" stroke="#58516c"/><text x="' + (x+w/2) + '" y="116" text-anchor="middle" font-size="15" fill="#e2def5">' + escape(text) + '</text>';
+  const lock = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + (size*.875) + '" height="' + size + '" viewBox="0 0 448 512"><path fill="currentColor" d="' + lockPath + '"/></svg>';
+  const fit = (value, max, size) => [...String(value || '')].length > max ? ' textLength="' + (max*size*.55) + '" lengthAdjust="spacingAndGlyphs"' : '';
+  const nameLabel = value => {
+    const chars = [...String(value || '')];
+    let units = 0, result = '';
+    for (const char of chars) {
+      const width = /[MW@]|[^\x00-\x7f]/.test(char) ? 1.05 : .65;
+      if (units + width > 10.2) return result.trimEnd() + '…';
+      units += width; result += char;
+    }
+    return result;
+  };
+  const mapX = icon && !data.private ? 170 : 48;
+  const bitmap = (buffer,x,y,w,h) => '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" xlink:href="data:image/png;base64,' + buffer.toString('base64') + '"/>';
+  const identities = data.private ? '' : '<text x="48" y="335" class="label">PLAYER</text><text x="48" y="374" font-size="30" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
+    (data.holder ? '<g color="#b5abd8">' + lock(402,348,23) + '</g><text x="448" y="335" class="label">KEYHOLDER</text><text x="448" y="374" font-size="30" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
+  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">' +
+    '<defs><linearGradient id="shade" x2="1" y2="0"><stop stop-color="#201e2d" stop-opacity=".94"/><stop offset="1" stop-color="#201e2d" stop-opacity=".54"/></linearGradient>' +
+    '<linearGradient id="bottom" x2="0" y2="1"><stop stop-color="#201e2d" stop-opacity="0"/><stop offset="1" stop-color="#201e2d"/></linearGradient>' +
+    '<clipPath id="clip"><rect width="1200" height="630" rx="28"/></clipPath>' +
+    '<clipPath id="wearer"><rect x="48" y="340" width="330" height="46"/></clipPath><clipPath id="holder"><rect x="448" y="340" width="330" height="46"/></clipPath>' +
+    '<style>.label{font-size:15px;letter-spacing:2px;fill:#bcb4cf}</style></defs>' +
+    '<g clip-path="url(#clip)" font-family="Questrial,DejaVu Sans,sans-serif" fill="#f4f0ff">' +
+    '<rect width="1200" height="630" fill="#2e2c3d"/>' + (image && !data.private ? bitmap(image,0,0,1200,630) : '') +
+    '<rect width="1200" height="630" fill="url(#shade)"/><rect y="210" width="1200" height="420" fill="url(#bottom)"/>' +
+    '<text x="48" y="58" font-size="22" letter-spacing="2.5" fill="#c8bff0">CHASTER-STRIKE</text>' +
+    '<text x="1152" y="57" font-size="16" text-anchor="end" fill="#d0c9df">' + escape(data.date) + '</text>' +
+    (data.selfLock ? pill(48,118,'Self-Lock') : '') + (data.testLock ? pill(data.selfLock?178:48,114,'Test Lock') : '') +
+    (icon && !data.private ? bitmap(icon,48,174,104,104) : '') +
+    '<text x="' + mapX + '" y="231" font-size="58"' + fit(data.mapName,18,58) + '>' + escape(data.mapName) + '</text>' +
+    '<text x="' + (mapX+2) + '" y="271" font-size="17" letter-spacing="2" fill="#c5bdda">' + escape(data.result) + '</text>' +
+    identities +
+    '<rect x="838" y="167" width="314" height="224" rx="22" fill="#201e2d" fill-opacity=".85" stroke="#585065"/>' +
+    '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
+    '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +
+    '<path d="M48 437H1152" stroke="#51495f"/>' +
+    '<text x="48" y="473" class="label">' + (data.rank ? 'RANK' : '') + '</text><text x="48" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>' +
+    '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
+    '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
+    '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="49" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
+    '<text x="213" y="590" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(256,567,28) + '<text x="290" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
+    '<text x="1152" y="590" text-anchor="end" font-size="14" letter-spacing="1.5" fill="#bcb4cf">COUNTER-STRIKE 2</text>' +
+    '<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>';
 }
 let fontReady;
 async function renderCard(data) {
-  fontReady ||= sharp({text:{text:'.',font:'Questrial',fontfile:path.join(__dirname,'assets/Questrial-Regular.ttf'),rgba:true}}).png().toBuffer();
+  fontReady ||= Promise.all([['Questrial-Regular.ttf','Questrial'],['Nunito.ttf','Nunito'],['Inter.ttf','Inter']].map(([file,font]) =>
+    sharp({text:{text:'.',font,fontfile:path.join(__dirname,'assets',file),rgba:true}}).png().toBuffer()));
   await fontReady;
-  return sharp(Buffer.from(cardSvg(data,await background(data.map)))).png().toBuffer();
+  const [image, icon] = data.private ? [null,null] : await Promise.all([media(data.map),media(data.map,true)]);
+  return sharp(Buffer.from(cardSvg(data,image,icon))).png().toBuffer();
 }
 module.exports = { cardData, cardSvg, renderCard };
