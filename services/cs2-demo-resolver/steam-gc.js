@@ -14,6 +14,14 @@ class SteamGcResolver {
     this.loginStarted = false;
     this.queue = Promise.resolve();
     this.lastError = null;
+    this.retryTimer = null;
+    this.stableTimer = null;
+    this.retryAttempts = 0;
+    this.closing = false;
+    this.schedule = options.setTimeout || setTimeout;
+    this.cancel = options.clearTimeout || clearTimeout;
+    this.SteamUser = options.SteamUser;
+    this.GlobalOffensive = options.GlobalOffensive;
   }
 
   configured() {
@@ -40,12 +48,19 @@ class SteamGcResolver {
     if (this.loginStarted) return;
     const token = this.loadToken();
     if (!token) throw new Error('STEAM_REFRESH_TOKEN or STEAM_REFRESH_TOKEN_FILE is required.');
-    const SteamUser = require('steam-user');
-    const GlobalOffensive = require('globaloffensive');
+    const SteamUser = this.SteamUser || require('steam-user');
+    const GlobalOffensive = this.GlobalOffensive || require('globaloffensive');
+    this.refreshToken = token;
     this.steam = new SteamUser({ enablePicsCache: false, changelistUpdateInterval: 0 });
     this.gc = new GlobalOffensive(this.steam);
     this.loginStarted = true;
     this.steam.on('loggedOn', () => {
+      if (this.closing) return;
+      this.cancel(this.retryTimer);
+      this.retryTimer = null;
+      this.cancel(this.stableTimer);
+      this.stableTimer = this.schedule(() => { this.retryAttempts = 0; this.stableTimer = null; }, 120000);
+      this.stableTimer.unref?.();
       this.steamOnline = true;
       this.lastError = null;
       this.steam.setPersona(SteamUser.EPersonaState.Online);
@@ -59,12 +74,30 @@ class SteamGcResolver {
       this.steamOnline = false;
       this.ready = false;
       this.lastError = error.message;
+      this.cancel(this.stableTimer);
+      this.stableTimer = null;
+      this.scheduleLoginRetry(error, SteamUser.EResult);
     });
     this.steam.on('disconnected', () => { this.ready = false; this.steamOnline = false; });
     this.gc.on('connectedToGC', () => { this.ready = true; this.lastError = null; });
     this.gc.on('disconnectedFromGC', () => { this.ready = false; });
     this.gc.on('error', error => { this.ready = false; this.lastError = error.message; });
     this.steam.logOn({ refreshToken: token });
+  }
+
+  scheduleLoginRetry(error, results = {}) {
+    const recoverable = ['LoggedInElsewhere','LogonSessionReplaced','Fail','NoConnection','ServiceUnavailable','TryAnotherCM','RateLimitExceeded'];
+    const known = recoverable.some(name => (results[name] !== undefined && error.eresult === results[name]) || error.message === name);
+    if (!known || this.closing || this.retryTimer || this.retryAttempts >= 3) return;
+    const delay = [30000, 90000, 180000][this.retryAttempts++];
+    this.retryTimer = this.schedule(() => {
+      this.retryTimer = null;
+      if (this.closing || this.steamOnline) return;
+      this.lastError = null;
+      try { this.steam.logOn({ refreshToken: this.refreshToken }); }
+      catch (error) { this.lastError = error.message; this.scheduleLoginRetry(error, results); }
+    }, delay);
+    this.retryTimer.unref?.();
   }
 
   waitUntilReady() {
@@ -114,6 +147,10 @@ class SteamGcResolver {
   }
 
   close() {
+    this.closing = true;
+    this.cancel(this.retryTimer);
+    this.cancel(this.stableTimer);
+    this.retryTimer = this.stableTimer = null;
     try { this.steam?.gamesPlayed([]); } catch (_) {}
     try { this.steam?.logOff(); } catch (_) {}
   }
