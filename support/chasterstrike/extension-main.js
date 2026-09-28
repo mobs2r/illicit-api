@@ -5,6 +5,38 @@ let snapshotAt=0, timerAvailable=false;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
+const rankNames = ['Unranked','Silver I','Silver II','Silver III','Silver IV','Silver Elite','Silver Elite Master','Gold Nova I','Gold Nova II','Gold Nova III','Gold Nova Master','Master Guardian I','Master Guardian II','Master Guardian Elite','Distinguished Master Guardian','Legendary Eagle','Legendary Eagle Master','Supreme Master First Class','Global Elite'];
+const mapNames = {de_dust2:'Dust II',de_mirage:'Mirage',de_inferno:'Inferno',de_nuke:'Nuke',de_ancient:'Ancient',de_anubis:'Anubis',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo',de_cache:'Cache',de_cbble:'Cobblestone',cs_office:'Office',cs_italy:'Italy'};
+function mapIcon(map) {
+  const shapes = {
+    de_dust2:'<path d="M5 27 15 9l6 10 4-6 10 14ZM15 9v18m10-14v14"/>',
+    de_mirage:'<path d="M9 29V14h6v15m8 0V8h7v21M7 14l5-5 5 5m4-6 6-5 5 5M4 31h32"/>',
+    de_inferno:'<path d="M21 5c2 10-8 9-3 17 3-2 5-5 5-8 12 10 7 20-3 20S5 22 13 15c-1 7 3 7 3 7-3-8 5-10 5-17Z"/>',
+    de_nuke:'<circle cx="20" cy="20" r="4"/><path d="m17 14-5-8-6 11 10 1m8 0 10-1-6-11-5 8m-3 11-5 9h12l-5-9"/>',
+    de_ancient:'<path d="M5 30h30v-5h-5v-5h-5v-5H15v5h-5v5H5ZM16 15V8h8v7m-4 9v6"/>',
+    de_anubis:'<path d="m11 5 5 11h8l5-11v18l-9 11-9-11Zm4 17h2m6 0h2m-8 6h6"/>',
+    de_overpass:'<path d="M4 16h32M7 11v19m26-19v19M7 30c0-15 26-15 26 0M4 34h32"/>',
+    de_train:'<rect x="10" y="5" width="20" height="25" rx="5"/><path d="M10 18h20m-16 8h2m8 0h2M15 30l-5 6m15-6 5 6M15 10h10"/>',
+    de_vertigo:'<path d="M11 34V7h13v27m0-15h7v15M15 12h5m-5 6h5m-5 6h5m-5 6h5M6 34h29"/>'
+  };
+  return `<span class="map-icon" title="${esc(mapNames[map]||map||'Map')}" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes[map]||'<path d="m5 9 10-4 10 4 10-4v26l-10 4-10-4-10 4Zm10-4v26m10-22v26"/>'}</svg></span>`;
+}
+function rankBadge(rank) {
+  if(!rank || !Number.isInteger(rank.value) || rank.value<0)return '<span class="rank-missing">Not recorded</span>';
+  if(rank.value===0)return '<span class="rank-missing">Unranked</span>';
+  if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge rating-tier-${Math.min(6,Math.floor(rank.value/5000))}" aria-label="Premier rating ${rank.value}"><span aria-hidden="true">◈</span>${rank.value.toLocaleString()}</span>`;
+  if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18)return `<span class="skill-badge skill-tier-${Math.floor((rank.value-1)/6)}"><span class="skill-emblem" aria-hidden="true">${'✦'.repeat(Math.min(3,Math.ceil(rank.value/6)))}</span><span>${rankNames[rank.value]}</span></span>`;
+  return '<span class="rank-missing">Not recorded</span>';
+}
+function ranksPanel(rows) {
+  const ordered=[...rows].sort((a,b)=>(Date.parse(b.playedAt||b.analyzedAt)||0)-(Date.parse(a.playedAt||a.analyzedAt)||0));
+  const premier=ordered.find(row=>row.stats?.rank?.mode==='premier');
+  const maps=new Map(), wingman=new Map();
+  for(const row of ordered){const r=row.stats?.rank;if(r?.mode==='competitive'&&!maps.has(r.map))maps.set(r.map,r);if(r?.mode==='wingman'&&!wingman.has(r.map))wingman.set(r.map,r);}
+  const latest=r=>r?{...r,value:r.endValue??r.value}:null;
+  const items=list=>[...list].map(([map,rank])=>`<div class="map-rank">${mapIcon(map)}<span class="map-rank-name">${esc(mapNames[map]||map)}</span>${rankBadge(latest(rank))}</div>`).join('');
+  return `<section class="ranks-panel" aria-label="Recorded ranks"><div class="premier-rank"><small>Premier</small>${rankBadge(latest(premier?.stats?.rank))}<small>CS Rating · Recent demos</small></div><div class="competitive-ranks"><small>Competitive · Map ranks · Recent demos</small><div class="map-ranks">${items(maps)||'<span class="rank-missing">Appears after a ranked demo.</span>'}</div>${wingman.size?`<small>Wingman · Separate ranks</small><div class="map-ranks">${items(wingman)}</div>`:''}</div></section>`;
+}
 function updateClock() {
   const value=document.getElementById('lockTime'), note=document.getElementById('lockTimeNote');
   if(!value||!note)return;
@@ -40,7 +72,7 @@ function controls(config) {
   const number=(key,label,max,help)=>`<label class="field"><span>${label}</span><div class="input-unit"><input name="${key}" type="number" min="0" max="${max}" step="1" required value="${Number(config[key])||0}"><span>sec</span></div><small>${help}</small></label>`;
   const toggle=(key,label,help)=>`<label class="toggle"><input name="${key}" type="checkbox" ${config[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   return `<input name="assistFraction" type="hidden" value="${Number(config.assistFraction)||0}"><div class="settings-grid">
-    <label class="field"><span>Preset</span><select name="preset">${['merciful','balanced','strict'].map(p=>`<option ${config.preset===p?'selected':''}>${p}</option>`).join('')}</select><small>Match and round scoring.</small></label>
+    <div class="field rank-policy"><span>Rank-based</span><strong>1× → 2×</strong><small>Performance penalties rise with the demo’s starting rank. Premier: +0.2× per 5,000 rating, up to 2×. Map ranks: Silver I 1× to Global Elite 2×. Unranked or missing: 1×. Rewards, kicks and caps stay unchanged.</small>${config.scoring!=='rank_v1'?'<small class="policy-notice">Save to enable for future analyses. Existing results stay unchanged.</small>':''}</div>
     <label class="field"><span>Relief</span><select name="dailyReliefCapSeconds">${option(0,'Off',config.dailyReliefCapSeconds)}${option(900,'15m / day',config.dailyReliefCapSeconds)}${option(1800,'30m / day',config.dailyReliefCapSeconds)}</select><small>Maximum relief per UTC day.</small></label>
     ${number('killCredit','Kills',600,'Relief per kill.')}${number('deathTax','Deaths',1200,'Penalty per death.')}
     ${number('kickPenaltySeconds','Kicks',7200,'Confirmed kick only; 0 disables.')}${number('coopBonusSeconds','Keyholder Co-Op',900,'Same team for at least half the recorded rounds; 0 disables.')}
@@ -48,14 +80,14 @@ function controls(config) {
 }
 function matchRow(item) {
   const s=item.stats||{}, applied=item.appliedActions?.length>0, total=actionsTotal(applied?item.appliedActions:item.plannedActions);
-  const date=new Date(item.analyzedAt); const time=Number.isNaN(date.getTime())?'':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const date=new Date(item.playedAt||item.analyzedAt); const time=Number.isNaN(date.getTime())?'':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const metric=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong></div>`;
-  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="result-mark ${esc(s.result)}">${s.result==='win'?'W':s.result==='loss'?'L':s.result==='tie'?'D':'·'}</span><span class="match-name"><strong>${esc(item.mapName||'CS2')}</strong><small>${esc(time)}</small></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':''}">${duration(total)}<small>${esc(item.actionStatus||'pending')}</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
-    <div class="match-body"><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
+  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art"><span class="result-mark ${esc(s.result)}">${s.result==='win'?'W':s.result==='loss'?'L':s.result==='tie'?'D':'·'}</span>${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
+    <div class="match-body"><div class="match-rank"><small>${s.rank?.mode==='premier'?'Premier · Starting rating':s.rank?.mode==='wingman'?'Wingman · Starting rank':s.rank?.mode==='competitive'?'Competitive · Starting map rank':'Rank'}</small>${rankBadge(s.rank)}</div><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
     ${s.kicked?'<p class="event-note">Confirmed kick</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op verified</p>':''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map(r=>`<span class="${r.won===true?'won':r.won===false?'lost':''}" title="Round ${r.n}: ${r.kills}K / ${r.deaths}D / ${r.assists}A">${r.n}</span>`).join('')}</div>
     <div class="breakdown">${(s.breakdown||[]).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div>
-    <p class="field-help">${applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
+    <p class="field-help">${['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
 function notificationSettings(data) {
   if(data.role!=='wearer'||!data.notifications)return '';
@@ -79,6 +111,7 @@ function render(data) {
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${esc(data.selfLock || /^self.lock$/i.test(data.lock?.title||'')?'Self-Lock':data.lock?.title||'Chaster-Strike')}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span><span class="session-role">${data.selfLock?'Self-Lock':data.role==='keyholder'?'Keyholder':'Wearer'}</span><button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div><small>Relief</small><strong class="relief">${duration(-relief)}</strong></div></div>
     ${holderProfiles(data)}
+    ${ranksPanel(rows)}
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <details class="connection-section" id="connectionSection" ${open.has('connectionSection')||linked&&!connected?'open':''}><summary>Settings<span class="summary-note">${identity.steamId?'Steam linked':'Steam required'}</span></summary><div class="settings-content">
       ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
@@ -106,11 +139,6 @@ function render(data) {
     catch(e){status.textContent=e.message;}finally{button.disabled=false;}
   });
   for(const form of app.querySelectorAll('form')) form.addEventListener('input',()=>{form.dataset.dirty='true';setupDirty=true;});
-  document.querySelector('[name="preset"]').addEventListener('change',event=>{
-    const defaults={merciful:[120,120,.35],balanced:[150,180,.3],strict:[150,300,.25]}[event.target.value];
-    document.querySelector('[name="killCredit"]').value=defaults[0];document.querySelector('[name="deathTax"]').value=defaults[1];
-    document.querySelector('[name="assistFraction"]').value=defaults[2];
-  });
   document.getElementById('leaderboardSection')?.addEventListener('toggle',async event=>{
     if(!event.target.open)return;
     const target=document.getElementById('leaderboardContent');target.textContent='Loading…';
@@ -133,7 +161,8 @@ async function saveForm(event, action, values) {
 function saveMatches(event) {return saveForm(event,'steam-connection',Object.fromEntries(new FormData(event.currentTarget)));}
 function saveSettings(event) {
   const fields=new FormData(event.currentTarget), config={...lastSnapshot.session.config};
-  for(const [key,value] of fields) config[key]=key==='preset'?value:Number(value);
+  for(const [key,value] of fields) config[key]=Number(value);
+  config.scoring='rank_v1';
   for(const key of ['officialOnly','clutchFreeze','manualApproval','leaderboardEnabled'])config[key]=fields.has(key);
   return saveForm(event,'settings',{config});
 }

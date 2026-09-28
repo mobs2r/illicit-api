@@ -16,22 +16,31 @@ const {normalizeExtensionConfiguration}=require('./extension');
       {id:'m1',mapName:'de_mirage',analyzedAt:'2026-09-27T22:10:00Z',actionStatus:'applied',appliedActions:[{name:'remove_time',seconds:600}],stats:{result:'win',kills:24,deaths:12,assists:8,kdRatio:2,headshotPercent:62.5,mvps:4,roundsWon:13,roundsLost:8,clutchesWon:2,coop:true,rounds:Array.from({length:21},(_,i)=>({n:i+1,won:i%3!==0,kills:i%4,deaths:i%2,assists:0})),breakdown:[{label:'MATCH · Kills',seconds:-3600},{label:'MATCH · Deaths',seconds:2160},{label:'MATCH · Keyholder Co-Op',seconds:-300}]}},
       {id:'m2',mapName:'de_inferno',analyzedAt:'2026-09-27T21:00:00Z',actionStatus:'pending',plannedActions:[{name:'add_time',seconds:960}],stats:{result:'loss',kills:9,deaths:17,assists:4,kdRatio:.53,kicked:true}}
     ]};
+    fixture.analyses[0].stats.rank={source:'demo',mode:'premier',map:'de_mirage',value:18000,endValue:18100};
+    fixture.analyses[1].stats.rank={source:'demo',mode:'competitive',map:'de_inferno',value:8,endValue:8};
+    fixture.analyses[1].actionStatus='failed';
     let saved=0, failureStatus=0;
     fixture.lock.timer={state:'active',remainingSeconds:90061};
     fixture.notifications={enabled:false,discreet:true,performance:true,available:true};
     await page.route('https://strike.test/**',async route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
       if(url.pathname.startsWith('/api/')){
-        const body=route.request().postDataJSON();assert.equal(body.mainToken,'fixture-token');
+        const body=route.request().postDataJSON();
+        if(part==='configuration'){
+          assert.equal(body.configurationToken,'configuration-fixture');
+          if(route.request().method()==='PUT'){assert.equal(body.config.scoring,'rank_v1');assert.equal(body.config.deathTax,300);return route.fulfill({json:{config:body.config}});}
+          return route.fulfill({json:{config:normalizeExtensionConfiguration({preset:'strict'})}});
+        }
+        assert.equal(body.mainToken,'fixture-token');
         if(part==='session')return route.fulfill(failureStatus?{status:failureStatus,json:{error:'Session expired'}}:{json:fixture});
-        if(part==='settings'){assert.equal(body.config.kickPenaltySeconds,1200);fixture.session.config=body.config;saved++;return route.fulfill({json:{config:body.config}});}
+        if(part==='settings'){assert.equal(body.config.kickPenaltySeconds,1200);assert.equal(body.config.scoring,'rank_v1');fixture.session.config=body.config;saved++;return route.fulfill({json:{config:body.config}});}
         if(part==='steam-connection'){assert.equal(body.steamId,fixture.identity.steamId);return route.fulfill({json:{success:true}});}
         if(part==='login')return route.fulfill({json:{url:'https://strike.test/signed-in'}});
         if(part==='notifications'){assert.equal(body.enabled,true);assert.equal(body.discreet,false);fixture.notifications={...fixture.notifications,...body};return route.fulfill({json:{notifications:fixture.notifications}});}
         if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
-      const file={'main.js':'extension-main.js','extension.css':'extension.css','config.js':'extension-config.js'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'text/html'});
     });
     let visits=0;
@@ -41,6 +50,17 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(new URL(page.url()).hash,'');
     assert.equal(await page.getByText('Help & status',{exact:true}).count(),0);
     assert.equal(await page.locator('.session-summary').count(),0);
+    assert.equal(await page.locator('[name="preset"]').count(),0);
+    assert.equal(await page.locator('#match-m2 .match-time').textContent(),'+16m');
+    assert.equal(await page.locator('#match-m1 .match-time').textContent(),'−10m');
+    assert.equal(await page.locator('.match-time small').count(),0);
+    assert.equal(await page.locator('.match-art .map-icon').count(),2);
+    assert.match(await page.locator('.premier-rank').textContent(),/18,100/);
+    assert.doesNotMatch(await page.locator('.competitive-ranks').textContent(),/Mirage|18,100/);
+    assert.match(await page.locator('.competitive-ranks').textContent(),/Inferno.*Gold Nova II/);
+    await page.locator('#match-m2 summary').click();
+    await page.getByText('Time change unconfirmed.',{exact:false}).waitFor();
+    await page.locator('#match-m2 summary').click();
     assert.match(await page.locator('#lockTime').textContent(),/^1d 01:01:/);
     assert.equal(await page.locator('.holder-profiles').count(),0);
     const before=await page.locator('#lockTime').textContent();
@@ -110,6 +130,13 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.locator('#refreshSession').click();
     await page.locator('#refreshState').filter({hasText:'Reopen'}).waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+    await page.goto('https://strike.test/config#'+encodeURIComponent(JSON.stringify({partnerConfigurationToken:'configuration-fixture'})));
+    await page.locator('#configForm').waitFor();
+    assert.equal(await page.locator('#preset').count(),0);
+    await page.getByText('Saving enables rank-based penalties for future analyses.',{exact:false}).waitFor();
+    await page.evaluate(()=>dispatchEvent(new MessageEvent('message',{origin:'https://chaster.app',data:JSON.stringify({type:'chaster',event:'partner_configuration_save'})})));
+    await page.getByText('Saved.',{exact:true}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.deepEqual(errors,[]);
     console.log('Browser checks passed: live/hidden/frozen timers, verified profile links, linked/unlinked accounts, wearer/holder, settings persistence, feed, escaped leaderboard, 320px/390px/1280px layouts. Screenshots: '+output);
   }finally{await browser.close();}

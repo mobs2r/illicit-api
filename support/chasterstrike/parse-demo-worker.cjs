@@ -1,4 +1,5 @@
 'use strict';
+const { rankEvidence } = require('./ranks');
 
 // Native bindings are loaded only by main(), never by synthetic-row tests.
 
@@ -146,9 +147,15 @@ function main() {
   const roundTicks = [...new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event))).map(event => numberValue(event, 'tick')).filter(tick => tick > 0))];
   let ticks = [];
   if (roundTicks.length) {
-    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
-    catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
+    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive', 'rank', 'comp_rank_type'], roundTicks, undefined, false, false)); }
+    catch (_) {
+      try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
+      catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
+    }
   }
+  const mapName = stringValue(header, 'map_name', 'mapName') || 'Unknown map';
+  const liveTicks = new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event)) && event.is_warmup_period === false).map(event => numberValue(event, 'tick')));
+  const rank = rankEvidence(ticks, steamId, mapName, liveTicks);
   const rosterIds = players.map(row => stringValue(row, 'steamid', 'steam_id')).filter(id => id && id !== '0');
   const tape = buildRoundTape(events, ticks, steamId, rosterIds);
   const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
@@ -156,8 +163,8 @@ function main() {
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';
   process.stdout.write(JSON.stringify({
     ...matchEvidence(events, ticks, steamId),
-    mapName: stringValue(header, 'map_name', 'mapName') || 'Unknown map',
-    gameMode: stringValue(header, 'game_mode', 'gameMode') || 'unknown',
+    mapName, rank,
+    gameMode: rank?.mode || stringValue(header, 'game_mode', 'gameMode') || 'unknown',
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,

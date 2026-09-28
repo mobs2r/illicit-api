@@ -12,7 +12,7 @@
     <section class="panel">
       <form class="form" id="configForm" hidden>
         <div class="section-copy"><h2>Settings</h2><p>Choose how verified matches affect this lock.</p></div>
-        <label class="field"><small>Preset</small><select id="preset"><option value="merciful">Merciful</option><option value="balanced">Balanced</option><option value="strict">Strict</option></select><span class="field-help" id="presetHelp"></span></label>
+        <div class="field rank-policy"><span>Rank-based</span><strong>1× → 2×</strong><small>Performance penalties rise with the demo’s starting rank. Premier: +0.2× per 5,000 rating, up to 2×. Competitive and Wingman: Silver I 1× to Global Elite 2×, kept separate per map. Missing or unranked: 1×. Rewards, kicks and caps stay unchanged.</small><span class="field-help" id="rankPolicyNotice"></span></div>
         <div class="divider"></div>
         <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Competitive</strong><small>Unknown and casual modes cannot grant relief.</small></span></label>
         <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze</strong><small>Freeze on a qualifying severe loss.</small></span></label>

@@ -2,25 +2,13 @@
 
 const form = document.getElementById('configForm');
 const loading = document.getElementById('loading');
-const preset = document.getElementById('preset');
 const officialOnly = document.getElementById('officialOnly');
 const clutchFreeze = document.getElementById('clutchFreeze');
 const manualApproval = document.getElementById('manualApproval');
 const dailyReliefCapSeconds = document.getElementById('dailyReliefCapSeconds');
 const saveState = document.getElementById('saveState');
-const presetHelp = document.getElementById('presetHelp');
 let configurationToken = '';
 let loadedConfiguration = {};
-
-const PRESET_HELP = {
-  merciful: 'Smaller penalties and more room for verified positive play.',
-  balanced: 'Moderate consequences with equal weight on strong and weak play.',
-  strict: 'Larger penalties for verified losses, throws, and poor performance.'
-};
-
-function renderPresetHelp() {
-  presetHelp.textContent = PRESET_HELP[preset.value] || PRESET_HELP.balanced;
-}
 
 function hashToken(name) {
   try {
@@ -53,7 +41,7 @@ function currentConfiguration() {
     ...loadedConfiguration,
     ...Object.fromEntries(['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds'].map(key=>[key,Number(document.getElementById(key).value)||0])),
     leaderboardEnabled: document.getElementById('leaderboardEnabled').checked,
-    preset: preset.value,
+    scoring: 'rank_v1',
     officialOnly: officialOnly.checked,
     clutchFreeze: clutchFreeze.checked,
     manualApproval: manualApproval.checked,
@@ -88,14 +76,6 @@ addEventListener('message', event => {
   } catch (_) {}
 });
 
-preset.addEventListener('change', () => {
-  renderPresetHelp();
-  const defaults = { merciful: [120,120,.35], balanced: [150,180,.3], strict: [150,300,.25] }[preset.value];
-  document.getElementById('killCredit').value = defaults[0];
-  document.getElementById('deathTax').value = defaults[1];
-  loadedConfiguration.assistFraction = defaults[2];
-});
-
 async function start() {
   configurationToken = hashToken('partnerConfigurationToken');
   history.replaceState(null, '', location.pathname);
@@ -114,12 +94,11 @@ async function start() {
     loadedConfiguration = data.config || {};
     for (const key of ['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds']) document.getElementById(key).value=Number(loadedConfiguration[key])||0;
     document.getElementById('leaderboardEnabled').checked=loadedConfiguration.leaderboardEnabled!==false;
-    preset.value = data.config?.preset || 'balanced';
     officialOnly.checked = data.config?.officialOnly !== false;
     clutchFreeze.checked = data.config?.clutchFreeze === true;
     manualApproval.checked = data.config?.manualApproval === true;
     dailyReliefCapSeconds.value = String([0, 900, 1800].includes(Number(data.config?.dailyReliefCapSeconds)) ? Number(data.config.dailyReliefCapSeconds) : 1800);
-    renderPresetHelp();
+    document.getElementById('rankPolicyNotice').textContent=loadedConfiguration.scoring==='rank_v1'?'':'Saving enables rank-based penalties for future analyses. Existing results stay unchanged.';
     loading.hidden = true;
     form.hidden = false;
     tellParent('capabilities', { features: { save: true } });

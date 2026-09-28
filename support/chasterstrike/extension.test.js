@@ -1,5 +1,6 @@
 'use strict';
 require('./commands.test');
+require('./ranks.test');
 
 const test = require('node:test');
 require('./standalone.test');
@@ -18,15 +19,15 @@ const {
 
 test('extension configuration is bounded and applies automatically by default', () => {
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, injected: 'no' }), {
-    preset: 'strict', officialOnly: false, clutchFreeze: true, manualApproval: true, dailyReliefCapSeconds: 1800,
+    preset: 'strict', scoring: 'legacy', officialOnly: false, clutchFreeze: true, manualApproval: true, dailyReliefCapSeconds: 1800,
     killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'unknown' }), {
-    preset: 'balanced', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800,
+    preset: 'balanced', scoring: 'legacy', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800,
     killCredit:150,deathTax:180,assistFraction:.3,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.deepEqual(normalizeExtensionConfiguration({ preset: 'merciful' }), {
-    preset: 'merciful', officialOnly: true, clutchFreeze: false, manualApproval: false, dailyReliefCapSeconds: 1800,
+    preset: 'merciful', scoring: 'legacy', officialOnly: true, clutchFreeze: false, manualApproval: false, dailyReliefCapSeconds: 1800,
     killCredit:120,deathTax:120,assistFraction:.35,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true
   });
   assert.equal(normalizeExtensionConfiguration({ dailyReliefCapSeconds: 900 }).dailyReliefCapSeconds, 900);
@@ -65,7 +66,7 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
   assert.deepEqual(parsed, {
     event: 'extension_session.created', requestId: 'request-1', sentAt: '2026-09-21T10:00:00.000Z',
     extensionSlug: 'chaster-strike', sessionId: 'session-1', lockId: 'lock-1', chasterUserId: 'user-1',
-    config: { preset: 'strict', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800, killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true }, data: { lastMatch: 'safe' }
+    config: { preset: 'strict', scoring: 'legacy', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800, killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true }, data: { lastMatch: 'safe' }
   });
   assert.throws(() => webhookEvent({ payload: { event: 'unknown', data: {} } }), /Unsupported/);
 });

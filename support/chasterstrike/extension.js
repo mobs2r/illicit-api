@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { isPunishmentPreset, normalizeContract } = require('./rules');
+const { normalizeRank } = require('./ranks');
 
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
@@ -42,7 +43,7 @@ function normalizeExtensionConfiguration(value) {
     ? requestedCap
     : DEFAULT_EXTENSION_CONFIGURATION.dailyReliefCapSeconds;
   return {
-    ...normalizeContract({ preset,
+    ...normalizeContract({ preset, scoring: source.scoring === 'rank_v1' || !source.preset && source.scoring !== 'legacy' ? 'rank_v1' : 'legacy',
       killCredit: Math.max(0, Math.min(600, Number(source.killCredit ?? ({ merciful: 120, balanced: 150, strict: 150 }[preset])) || 0)),
       deathTax: Math.max(0, Math.min(1200, Number(source.deathTax ?? ({ merciful: 120, balanced: 180, strict: 300 }[preset])) || 0)),
       assistFraction: Math.max(0, Math.min(1, Number(source.assistFraction ?? ({ merciful: .35, balanced: .3, strict: .25 }[preset])) || 0)),
@@ -204,6 +205,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       preset: String(item.preset || '').slice(0, 40),
       actionStatus: String(item.action_status || item.actionStatus || '').slice(0, 40),
       analyzedAt: item.analyzed_at || item.analyzedAt || null,
+      playedAt: Number.isFinite(item.stats?.matchTime) && item.stats.matchTime > 0 && item.stats.matchTime < 4102444800 ? new Date(item.stats.matchTime * 1000).toISOString() : null,
       appliedAt: item.applied_at || item.appliedAt || null,
       plannedActions: actions(item.planned_actions || item.plannedActions),
       appliedActions: actions(item.applied_actions || item.appliedActions),
@@ -219,6 +221,8 @@ function publicMatchStats(value) {
     result[key] = Math.max(0, Math.min(100000, Number(s[key]) || 0));
   }
   result.result = ['win','loss','tie'].includes(s.result) ? s.result : 'unknown';
+  result.gameMode = ['premier','competitive','wingman'].includes(s.gameMode) ? s.gameMode : 'unknown';
+  result.rank = normalizeRank(s.rank, s.mapName);
   result.kicked = s.kick?.verified === true;
   result.coop = s.coop?.verified === true;
   result.breakdown = (Array.isArray(s.judgement?.breakdown) ? s.judgement.breakdown : []).slice(0,100).map(row => ({ label: String(row.label || '').slice(0,180), seconds: Math.max(-31536000,Math.min(31536000,Number(row.seconds)||0)) }));
