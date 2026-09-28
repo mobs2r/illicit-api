@@ -88,11 +88,10 @@ function createNotifications(deps) {
       JOIN chasterstrike_extension_sessions s ON s.session_id=p.session_id
       JOIN chasterstrike_demo_logs l ON l.chaster_lock_id=s.lock_id
         AND l.stats->'automation'->>'extensionSessionId'=s.session_id
-      LEFT JOIN chasterstrike_extension_preferences c ON c.session_id=s.session_id
       WHERE p.enabled AND s.status='active' AND s.deleted_at IS NULL AND l.source_type='share_code'
         AND l.analyzed_at>=p.enabled_at AND l.analyzed_at>NOW()-INTERVAL '24 hours'
         AND (l.action_status IN ('applied','partial','failed','skipped') OR
-          (l.action_status='pending' AND COALESCE(c.config->>'manualApproval',s.config->>'manualApproval','false')='true'))
+          (l.action_status='pending' AND l.analyzed_at<NOW()-INTERVAL '2 minutes'))
         AND NOT EXISTS (SELECT 1 FROM chasterstrike_card_deliveries n WHERE n.session_id=p.session_id AND n.recipient_user_id=p.chaster_user_id AND n.analysis_id=l.id
           AND n.phase=CASE WHEN l.action_status='pending' THEN 'review' ELSE 'result' END)
       ORDER BY l.analyzed_at LIMIT 200

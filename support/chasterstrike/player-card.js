@@ -23,7 +23,7 @@ function cardData(log, prefs, lock) {
     selfLock: !privateCard && !lock.keyholder?._id, testLock: !privateCard && lock.isTestLock === true,
     date: privateCard ? '' : Number.isFinite(date.getTime()) ? date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}) + ' UTC' : 'Date unavailable',
     rank: privateCard ? '' : rank ? rank.mode === 'premier' ? `Premier  ${rank.value.toLocaleString('en-US')}` : `${rank.mode === 'wingman' ? 'Wingman' : 'Competitive'}  ${RANK_NAMES[rank.value] || 'Unranked'}` : 'Rank not recorded',
-    time: hidden ? privateCard ? 'Private' : 'Hidden' : seconds === null ? log.action_status === 'pending' ? 'Review' : log.action_status === 'skipped' ? '0m' : 'Unconfirmed' : `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.round(Math.abs(seconds)/6)/10}m`,
+    time: hidden ? privateCard ? 'Private' : 'Hidden' : seconds === null ? log.action_status === 'pending' ? 'Pending' : log.action_status === 'skipped' ? '0m' : 'Unconfirmed' : `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.round(Math.abs(seconds)/6)/10}m`,
     tone: hidden || seconds === null || seconds === 0 ? 'neutral' : seconds > 0 ? 'added' : 'removed',
     timeLabel: hidden ? 'TIME PRIVATE' : log.action_status === 'partial' ? 'CONFIRMED CHANGE' : 'TIME CHANGE',
     result: privateCard ? '' : ({win:'VICTORY',loss:'MATCH COMPLETE',tie:'DRAW'}[stats.result] || 'MATCH COMPLETE'),

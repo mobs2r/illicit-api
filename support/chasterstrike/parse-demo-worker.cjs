@@ -134,6 +134,20 @@ function matchEvidence(events, ticks, steamId) {
     teammates: [...together].filter(([, rounds]) => rounds.size >= Math.max(3, Math.ceil(mine.size / 2))).map(([id]) => id) };
 }
 
+function readSnapshots(parseTicks, demoPath, roundTicks, steamId) {
+  const failures = [], merged = new Map();
+  for (const props of [['team_num','is_alive'],['rank','comp_rank_type'],['match_making_mode','is_matchmaking','is_valve_dedicated_server']]) {
+    try {
+      const rows = asRows(parseTicks(demoPath, props, roundTicks, props.includes('team_num') ? undefined : [steamId], false, false));
+      for (const row of rows) {
+        const key = `${row.tick}:${row.steamid ?? row.steam_id}`;
+        merged.set(key, { ...merged.get(key), ...row });
+      }
+    } catch { failures.push(props.join(',')); }
+  }
+  return { ticks: [...merged.values()], failures };
+}
+
 function main() {
   const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
   const demoPath = process.argv[2];
@@ -159,14 +173,7 @@ function main() {
   const headshots = kills.filter(event => boolValue(event, 'headshot')).length;
   const mvps = events.filter(event => eventName(event) === 'round_mvp' && stringValue(event, 'userid_steamid', 'user_steamid', 'userid_xuid') === steamId).length;
   const roundTicks = [...new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event))).map(event => numberValue(event, 'tick')).filter(tick => tick > 0))];
-  let ticks = [];
-  if (roundTicks.length) {
-    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive', 'rank', 'comp_rank_type','match_making_mode','is_matchmaking','is_valve_dedicated_server'], roundTicks, undefined, false, false)); }
-    catch (_) {
-      try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
-      catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
-    }
-  }
+  const { ticks, failures } = roundTicks.length ? readSnapshots(parseTicks,demoPath,roundTicks,steamId) : {ticks:[],failures:[]};
   const mapName = stringValue(header, 'map_name', 'mapName') || 'Unknown map';
   const liveTicks = new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event)) && event.is_warmup_period === false).map(event => numberValue(event, 'tick')));
   const rank = rankEvidence(ticks, steamId, mapName, liveTicks);
@@ -178,6 +185,9 @@ function main() {
   process.stdout.write(JSON.stringify({
     ...matchEvidence(events, ticks, steamId),
     mapName, rank,
+    parserEvidence: { version: 2, roundTicks: roundTicks.length, liveTicks: liveTicks.size, snapshots: ticks.length, failures,
+      rankTypes: [...new Set(ticks.filter(row=>String(row.steamid ?? row.steam_id)===steamId).map(row=>row.comp_rank_type).filter(Number.isInteger))],
+      ranks: [...new Set(ticks.filter(row=>String(row.steamid ?? row.steam_id)===steamId).map(row=>row.rank).filter(Number.isInteger))].slice(0,5) },
     gameMode: demoMode(header,events,rank,ticks.filter(row=>liveTicks.has(Number(row.tick)))),
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
@@ -188,7 +198,7 @@ function main() {
   }));
 }
 
-module.exports = { buildRoundTape, matchEvidence };
+module.exports = { buildRoundTape, matchEvidence, readSnapshots };
 if (require.main === module) {
   try {
     main();

@@ -28284,6 +28284,11 @@ const chasterStrikeAutomationInterval = setInterval(
   CHASTER_STRIKE_AUTOMATION_INTERVAL_MS
 );
 chasterStrikeAutomationInterval.unref?.();
+if(process.env.CHASTER_PARSER_DIAGNOSTIC_ID){
+  setTimeout(()=>require('./support/chasterstrike/parser-diagnostic').diagnoseParser(process.env.CHASTER_PARSER_DIAGNOSTIC_ID,{
+    pool,download:(row,file)=>downloadCs2DemoForShareCode(decryptOAuthToken(row.share_code_cipher),file),analyze:analyzeCs2DemoFile
+  }).catch(()=>console.warn('[parser-check] Diagnostic unavailable')),45000).unref?.();
+}
 const chasterStrikeNotificationInterval = setInterval(() => {
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
 }, 30000);
