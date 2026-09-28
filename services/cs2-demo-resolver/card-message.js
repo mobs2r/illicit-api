@@ -54,7 +54,7 @@ async function readBounded(response, limit) {
 function uploadURL(result) {
   const url = new URL(`https://${result.url_host}${result.url_path}`);
   if (!result.use_https || url.username || url.password || url.port || !String(result.url_path).startsWith('/')
-    || !/^(?:steamugc[a-z0-9-]*\.blob\.core\.windows\.net|[a-z0-9-]+\.steamusercontent\.com|[a-z0-9-]+\.steamcontent\.com)$/.test(url.hostname)) {
+    || !/^(?:steamugc[a-z0-9-]*\.blob\.core\.windows\.net|steamcloud-[a-z0-9-]+\.storage\.googleapis\.com|[a-z0-9-]+\.steamusercontent\.com|[a-z0-9-]+\.steamcontent\.com)$/.test(url.hostname)) {
     throw Error('Untrusted Steam upload destination');
   }
   return url.href;
@@ -67,18 +67,25 @@ async function uploadCard(steam, steamId, url, progress) {
   await webSession(steam, state);
   const request = async (url, options = {}) => {
     const response = await state.fetch(url, { ...options, redirect: 'error', signal });
-    if (!response.ok) { await response.body?.cancel(); throw Error(`Image request rejected (${response.status})`); }
+    if (!response.ok) { await response.body?.cancel(); throw Object.assign(Error('Image request rejected'), { httpStatus: response.status }); }
     return response;
   };
-  const post = async (route, values) => {
+  const post = async (route, values, refresh = true) => {
     const body = new FormData();
     for (const [key, value] of Object.entries({ sessionid: state.sessionId, l: 'english', ...values })) body.set(key, String(value));
     const response = await state.fetch(CHAT + route + '/', {
       method: 'POST', headers: { Cookie: state.cookie, Origin: 'https://steamcommunity.com', Referer: CHAT },
       body, redirect: 'error', signal
     });
-    if (response.status === 401 || response.status === 403) state.cookie = state.sessionId = null;
-    if (!response.ok) { await response.body?.cancel(); throw Error(`Steam image ${route} rejected (${response.status})`); }
+    if (response.status === 401 || response.status === 403) {
+      state.cookie = state.sessionId = null;
+      if (route === 'beginfileupload' && refresh) {
+        await response.body?.cancel();
+        await webSession(steam, state);
+        return post(route, values, false);
+      }
+    }
+    if (!response.ok) { await response.body?.cancel(); throw Object.assign(Error('Steam image request rejected'), { httpStatus: response.status }); }
     return JSON.parse((await readBounded(response, 65536)).toString('utf8'));
   };
   progress.stage = 'card';
@@ -94,10 +101,12 @@ async function uploadCard(steam, steamId, url, progress) {
   const result = begin.result;
   if (!result || !/^\d+$/.test(String(result.ugcid)) || !begin.hmac || !Number.isFinite(Number(begin.timestamp))) throw Error('Invalid Steam upload authorization');
   const target = uploadURL(result);
+  progress.host = new URL(target).hostname;
   const headers = {};
   for (const header of result.request_headers || []) {
-    if (/^(content-type|content-md5|x-ms-[a-z0-9-]+)$/i.test(header.name)) headers[header.name] = header.value;
+    if (!/^(host|content-length|cookie|cookie2|proxy-authorization|connection|transfer-encoding)$/i.test(header.name)) headers[header.name] = header.value;
   }
+  progress.headers = Object.keys(headers).filter(name => /^[a-z0-9-]+$/i.test(name));
   progress.stage = 'upload';
   const uploaded = await request(target, { method: 'PUT', headers, body: bytes });
   await uploaded.body?.cancel();
@@ -116,7 +125,11 @@ async function sendCard(steam, steamId, url) {
     console.info('[playercard] Steam attachment committed');
     return result;
   } catch (error) {
-    console.warn(`[playercard] Steam attachment unconfirmed at ${progress.stage}`);
+    error.beforeDelivery = progress.stage !== 'commit';
+    console.warn('[playercard] Steam attachment unconfirmed', JSON.stringify({ stage: progress.stage,
+      status: Number.isInteger(error.httpStatus) ? error.httpStatus : null,
+      reason: error.name === 'TimeoutError' ? 'timeout' : error.message === 'Untrusted Steam upload destination' ? 'destination' : 'request',
+      host: progress.host, headers: progress.headers }));
     throw error;
   }
 }

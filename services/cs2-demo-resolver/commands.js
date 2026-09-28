@@ -77,7 +77,11 @@ class SteamCommands {
       if(imageUrl){const result=await sendCard(steam,job.steamId,imageUrl);job.state=result.sent?'sent':'unknown';}
       else {await steam.chat.sendFriendMessage(job.steamId, message, { containsBbCode: false });job.state = 'sent';}
       try { steam.chat.ackFriendMessage(job.steamId, new Date(job.timestamp)); } catch {}
-    } catch {}
+    } catch (error) {
+      if (imageUrl && error.beforeDelivery === true && this.resolver.steamOnline && steam.myFriends?.[job.steamId] === 3) {
+        try { await steam.chat.sendFriendMessage(job.steamId, 'The playercard could not upload. Please try !last again shortly.', { containsBbCode: false }); } catch {}
+      }
+    }
     return { status: job.state };
   }
   async maintain() {

@@ -63,3 +63,17 @@ test('card replies cannot replace the actual command sender with a supplied reci
   assert.equal((await f.inbox.reply(reply)).status,'sent');await f.inbox.reply(reply);
   assert.equal(upload.calls.length,4);assert.equal(upload.calls.at(-1).body.get('friend_steamid'),sender);assert.equal(f.sends.length,0);
 });
+
+test('card upload failure explains the error once but ambiguous commits never trigger a second message',async()=>{
+  for(const phase of ['upload','commit']){
+    const f=fixture();f.chat.emit('friendMessage',f.event('!last'));
+    require('./card-fixture.cjs').cardFixture(f.resolver.steam,{fetch:async(url,options)=>{
+      if(phase==='upload'&&options.method==='PUT')return new Response(null,{status:403});
+      if(phase==='commit'&&url.includes('/commitfileupload/'))throw Error('connection lost');
+    }});
+    const job=f.inbox.poll().commands[0],reply={id:job.id,imageUrl:require('./card-fixture.cjs').imageUrl};
+    assert.equal((await f.inbox.reply(reply)).status,'unknown');await f.inbox.reply(reply);
+    assert.equal(f.sends.length,phase==='upload'?1:0);
+    if(f.sends.length){assert.equal(f.sends[0][0],sender);assert.match(f.sends[0][1],/could not upload/);}
+  }
+});

@@ -11,7 +11,8 @@ function cardFixture(steam, overrides = {}) {
   png.write('IHDR', 12); png.writeUInt32BE(1200, 16); png.writeUInt32BE(630, 20);
   const begin = { timestamp: 123456, hmac: 'fixture-hmac', result: { ugcid: '18446744073709551000',
     use_https: true, url_host: 'steamugcquincy.blob.core.windows.net', url_path: '/cloud/fixture.dat',
-    request_headers: [{ name: 'x-ms-blob-type', value: 'BlockBlob' }, { name: 'Host', value: 'ignored' }, { name: 'Cookie', value: 'ignored' }] } };
+    request_headers: [{ name: 'x-ms-blob-type', value: 'BlockBlob' }, { name: 'Authorization', value: 'SharedKey fixture-upload-signature' },
+      { name: 'x-custom-upload-signature', value: 'fixture-signature' }, { name: 'Host', value: 'ignored' }, { name: 'Cookie', value: 'ignored' }] } };
   attachCardSession(steam, async (url, options) => {
     calls.push({ url, ...options });
     if (overrides.fetch) { const result = await overrides.fetch(url, options, calls); if (result) return result; }

@@ -15,7 +15,7 @@ test('native image upload commits once to recipient without sending BBCode or le
   assert.equal(begin.body.get('file_sha'), require('node:crypto').createHash('sha1').update(f.png).digest('hex'));
   assert.equal(begin.body.get('file_image_width'), '1200');
   assert.equal(begin.headers.Cookie, 'sessionid=fixture-session; steamLoginSecure=fixture-secret');
-  assert.deepEqual(put.headers, { 'x-ms-blob-type': 'BlockBlob' });
+  assert.deepEqual(put.headers, { 'x-ms-blob-type': 'BlockBlob', Authorization: 'SharedKey fixture-upload-signature', 'x-custom-upload-signature': 'fixture-signature' });
   assert.deepEqual(put.body, f.png);
   assert.equal(commit.body.get('friend_steamid'), id);
   assert.equal(commit.body.get('ugcid'), '18446744073709551000');
@@ -46,12 +46,12 @@ test('rejects untrusted card hosts, malformed PNGs, oversize bodies and upload d
 test('session expiry is refreshed for a later attempt, never by replaying an ambiguous commit', async () => {
   const client = steam(); let expired = true, logins = 0;
   const f = cardFixture(client, { fetch: async url => url.includes('/beginfileupload/') && expired ? new Response(null, { status: 401 }) : null });
-  await assert.rejects(sendCard(client, id, imageUrl), /401/);
+  await assert.rejects(sendCard(client, id, imageUrl), error => error.httpStatus === 401 && error.beforeDelivery);
   const login = client.webLogOn; client.webLogOn = () => { logins++; login(); }; expired = false;
   await sendCard(client, id, imageUrl); assert.equal(logins, 1);
   client.emit('disconnected'); await sendCard(client, id, imageUrl); assert.equal(logins, 2);
   const other = steam(), g = cardFixture(other, { fetch: async url => { if (url.includes('/commitfileupload/')) throw Error('timeout'); } });
-  await assert.rejects(sendCard(other, id, imageUrl), /timeout/);
+  await assert.rejects(sendCard(other, id, imageUrl), error => error.message === 'timeout' && error.beforeDelivery === false);
   assert.equal(g.calls.filter(c => c.url.includes('/commitfileupload/')).length, 1);
 });
 
@@ -64,4 +64,20 @@ test('upload rejection, revoked friendship and unconfirmed commit never count as
     await assert.rejects(sendCard(client, id, imageUrl));
     assert.equal(f.calls.filter(c => c.url.includes('/commitfileupload/')).length, mode === 'commit' ? 1 : 0);
   }
+});
+
+test('expired authorization refreshes once before upload and preserves Steam-supplied Google storage headers', async () => {
+  const client = steam(); let starts = 0, logins = 0;
+  const f = cardFixture(client, { fetch: async url => {
+    if (url.includes('/beginfileupload/') && ++starts === 1) return new Response(null, { status: 403 });
+  } });
+  f.begin.result.url_host = 'steamcloud-us-west1.storage.googleapis.com';
+  f.begin.result.request_headers.push({ name: 'Content-Type', value: 'application/octet-stream' });
+  const login = client.webLogOn; client.webLogOn = () => { logins++; login(); };
+  await sendCard(client, id, imageUrl);
+  assert.equal(logins, 1); assert.equal(starts, 2);
+  const put = f.calls.find(c => c.method === 'PUT');
+  assert.equal(put.headers.Authorization, 'SharedKey fixture-upload-signature');
+  assert.equal(put.headers['Content-Type'], 'application/octet-stream');
+  assert.equal(f.calls.filter(c => c.url.includes('/commitfileupload/')).length, 1);
 });
