@@ -90,10 +90,10 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .setup-help ol { padding-left: 20px; color: var(--muted); line-height: 1.65; }
 .setup-help a { color: var(--red); }
 .site-footer { margin-top: 36px; padding: 28px 0 12px; border-top: 1px solid var(--line); }
-.footer-brands { display: flex; align-items: center; justify-content: space-between; width: min(100%, 272px); gap: 12px; }
+.footer-brands { display: flex; align-items: center; width: max-content; max-width: 100%; gap: 12px; }
 .illicit-brand { font: 850 16px/1.1 system-ui,sans-serif; letter-spacing: .12em; color: var(--ink); text-decoration: none; }
 .illicit-brand small { display: block; margin-top: 5px; font-size: 9px; font-weight: 600; letter-spacing: .27em; color: var(--muted); }
-.brand-cross { color: var(--muted); font-size: 22px; }
+.brand-cross { display: grid; place-items: center; flex: 0 0 18px; color: var(--muted); font-size: 22px; }
 .chaster-brand { display: flex; align-items: center; gap: 10px; color: #fff; font: 500 24px Nunito,system-ui,sans-serif; text-decoration: none; }
 .site-footer nav { display: flex; align-items: center; justify-content: space-between; width: min(100%, 272px); gap: 12px; margin: 22px 0 14px; }
 .site-footer nav a { color: var(--ink); font-size: 13px; line-height: 1.5; white-space: nowrap; text-decoration: none; }
@@ -136,7 +136,7 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .text-button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 0; margin-left: auto; }
 .main-extension .site-footer { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 14px; padding: 14px 0 0; }
 .main-extension .site-footer nav { margin: 0; }
-.main-extension .footer-brands { width: 252px; }
+.main-extension .footer-brands { width: max-content; }
 .main-extension .holder-note { font-size: 14px; }
 .auth-gate { display: grid; gap: 10px; border-block: 1px solid var(--line-soft); padding: 16px 0; }
 .auth-gate strong { font-size: 16px; }
@@ -235,13 +235,13 @@ select option {background:#1f1d2b;color:white}
 .map-rank .map-icon {width:28px;height:30px;flex-basis:28px;background:transparent;border:0}
 .map-rank-name {font-size:13px}
 .rank-missing {font-size:13px;color:var(--muted)}
-.rating-badge {display:inline-flex;align-items:center;gap:10px;padding:9px 17px;border:1px solid currentColor;border-radius:5px 13px;background:#14131e;color:#c1c6d0;font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:.03em}
-.rating-tier-1 {color:#8ac2fc}.rating-tier-2 {color:#91a0ff}.rating-tier-3 {color:#c09aff}.rating-tier-4 {color:#f09bdd}.rating-tier-5 {color:#ff929e}.rating-tier-6 {color:#f6d074}
+.rating-badge {display:inline-flex;align-items:center;flex-shrink:0;line-height:0}
+.rating-badge svg {display:block;width:100px;height:40px}
 .skill-badge {display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:#d4d9e6;max-width:100%}
 .skill-emblem {font-size:15px;white-space:nowrap;padding:3px 6px;border-block:1px solid currentColor;letter-spacing:2px}
 .skill-tier-1 {color:#eed393}.skill-tier-2 {color:#b9c7ff}
 .match-rank {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
-.match-rank .rating-badge {font-size:17px;padding:5px 12px}
+.match-rank .rating-badge svg {width:90px;height:36px}
 .rank-policy {background:#2d293d;border:1px solid var(--line);border-radius:10px;padding:12px;grid-column:1/-1}
 .rank-policy>strong {font-size:22px;font-weight:400;color:#c1b8ff}
 .policy-notice {color:#f6d074!important}
@@ -322,7 +322,7 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .main-extension .history-pagination .button {font-size:12px;padding:8px 10px}
 .history-pagination button:disabled {opacity:.35;cursor:default}
 .history-pagination button:disabled:hover {filter:none}
-@media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:12px;gap:10px}.main-extension .overview strong{font-size:20px}}
+@media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:12px;gap:10px}.main-extension .overview strong{font-size:20px}.main-extension .match>summary{padding-block:8px}}
 .main-extension #app {flex:0 1 auto}
 .main-extension.settings-open #app {flex:1}
 .main-extension .site-footer {margin-top:6px;padding-top:8px;gap:6px}
@@ -333,7 +333,7 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .holder-steam img {object-fit:contain}
 .listing-rank {display:flex;gap:6px;align-items:center;margin-top:5px;min-width:0}
 .listing-mode {font-size:10px;color:var(--muted);flex-shrink:0}
-.listing-rank .rating-badge {padding:1px 6px;font-size:12px;gap:4px;border-radius:4px;line-height:1.3}
+.listing-rank .rating-badge svg {width:65px;height:26px}
 .listing-rank .skill-badge {font-size:11px;gap:4px;min-width:0}
 .listing-rank .skill-badge>span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .listing-rank .skill-emblem {font-size:10px;padding:0 3px;letter-spacing:0}

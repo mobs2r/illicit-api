@@ -28188,6 +28188,7 @@ const chasterStrikeExtensionFiles = Object.freeze({
   '/chaster-strike/extension/config': ['extension-config.html', 'text/html; charset=utf-8'],
   '/chaster-strike/extension/assets/extension.css': ['extension.css', 'text/css; charset=utf-8'],
   '/chaster-strike/extension/assets/main.js': ['extension-main.js', 'application/javascript; charset=utf-8'],
+  '/chaster-strike/extension/assets/premier-badge.js': ['premier-badge.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/settings.js': ['settings-ui.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/config.js': ['extension-config.js', 'application/javascript; charset=utf-8']
 });

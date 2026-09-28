@@ -56,7 +56,7 @@ function mapIcon(map) {
 function rankBadge(rank) {
   if(!rank || !Number.isInteger(rank.value) || rank.value<0)return '<span class="rank-missing">Not recorded</span>';
   if(rank.value===0)return '<span class="rank-missing">Unranked</span>';
-  if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge rating-tier-${Math.min(6,Math.floor(rank.value/5000))}" aria-label="Premier rating ${rank.value}">${rank.value.toLocaleString()}</span>`;
+  if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge">${premierBadge(rank.value)}</span>`;
   if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18){
     const base='https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/7b3f687448014af149377517bf243b87e43ca9a2/csgo/pak01_dir/';
     const asset=rank.mode==='wingman'?`resource/flash/econ/status_icons/skillgroup${rank.value}_wingman.png`:`materials/panorama/images/icons/skillgroups/skillgroup${rank.value}.png`;

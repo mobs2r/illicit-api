@@ -4,6 +4,16 @@ const {cardData,cardSvg,renderCard}=require('./player-card');
 const log={id:'analysis',map_name:'de_mirage',action_status:'applied',analyzed_at:'2026-09-28T12:30:00Z',applied_actions:[{name:'add_time',seconds:855}],planned_actions:[{name:'remove_time',seconds:99999}],stats:{kills:24,deaths:12,assists:7,result:'win',rank:{source:'demo',mode:'premier',map:'de_mirage',value:18452}}};
 const lock={user:{_id:'wearer',username:'mobs2r'},keyholder:{_id:'holder',username:'Keyholder'},isTestLock:true,displayRemainingTime:true,hideTimeLogs:false};
 const prefs={discreet:false,performance:true};
+
+test('Premier badge shares tier colors and split italic digits across cards and the extension',()=>{
+  const {premierBadge}=require('./premier-badge');
+  for(const [value,color] of [[4999,'#b0c3d9'],[5000,'#8cc6ff'],[10000,'#6a7dff'],[15000,'#c166ff'],[20000,'#f03cff'],[25000,'#eb4b4b'],[30000,'#ffd700'],[50000,'#ffd700']])assert.ok(premierBadge(value).includes(color));
+  for(const value of [0,-1,NaN,50001,'18000','<script>'])assert.equal(premierBadge(value),'');
+  assert.match(premierBadge(18452),/font-size="23">18<\/tspan><tspan font-size="18">,452/);
+  assert.match(premierBadge(999),/font-size="23">999<\/tspan><tspan font-size="18"><\/tspan>/);
+  assert.match(cardSvg(cardData(log,prefs,lock)),/aria-label="Premier rating 18452"/);
+  assert.doesNotMatch(cardSvg(cardData(log,{discreet:true},lock)),/Premier rating/);
+});
 test('cards show confirmed signed time, Chaster identities, demo rank and self/test pills',()=>{
   const data=cardData(log,prefs,lock);
   assert.equal(data.time,'+14.3m');assert.equal(data.tone,'added');assert.equal(data.wearer,'mobs2r');assert.equal(data.holder,'Keyholder');assert.equal(data.testLock,true);assert.equal(data.selfLock,false);assert.match(data.rank,/18,452/);

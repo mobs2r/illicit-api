@@ -2,6 +2,7 @@
 const sharp = require('sharp');
 const path = require('node:path');
 const { RANK_NAMES, normalizeRank, rankIconUrl } = require('./ranks');
+const { premierBadge } = require('./premier-badge');
 const names = { de_mirage:'Mirage',de_dust2:'Dust II',de_inferno:'Inferno',de_nuke:'Nuke',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo',de_cache:'Cache',de_cbble:'Cobblestone',de_anubis:'Anubis',de_ancient:'Ancient',cs_office:'Office',cs_italy:'Italy' };
 const backgrounds = new Set('de_mirage de_dust2 de_inferno de_nuke de_overpass de_train de_vertigo de_cache de_cbble de_anubis de_ancient cs_office cs_italy'.split(' '));
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -82,6 +83,7 @@ function cardSvg(data, image, icon, rankIcon) {
     return result;
   };
   const mapX = icon && !data.private ? 170 : 48;
+  const rating = !data.private && data.rankInfo?.mode === 'premier' ? premierBadge(data.rankInfo.value,48,478,120,48) : '';
   const bitmap = (buffer,x,y,w,h) => '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" xlink:href="data:image/png;base64,' + buffer.toString('base64') + '"/>';
   const identities = data.private ? '' : '<text x="48" y="335" class="label">PLAYER</text><text x="48" y="374" font-size="30" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
     (data.holder ? '<g color="#b5abd8">' + lock(402,348,23) + '</g><text x="448" y="335" class="label">KEYHOLDER</text><text x="448" y="374" font-size="30" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
@@ -105,11 +107,11 @@ function cardSvg(data, image, icon, rankIcon) {
     '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
     '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +
     '<path d="M48 437H1152" stroke="#51495f"/>' +
-    '<text x="48" y="473" class="label">' + (data.rank ? 'RANK' : '') + '</text>' + (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'') + '<text x="'+(rankIcon&&!data.private?172:48)+'" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>' +
+    '<text x="48" y="473" class="label">' + (rating ? 'PREMIER' : data.rank ? 'RANK' : '') + '</text>' + (rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'') + '<text x="'+(rankIcon&&!data.private?172:48)+'" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>') +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
     '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
-    '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="49" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
-    '<text x="213" y="590" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(256,567,28) + '<text x="290" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
+    '<g aria-label="Illicit Corporation"><text x="48" y="580" textLength="120" lengthAdjust="spacing" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" textLength="120" lengthAdjust="spacing" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
+    '<text x="195" y="590" text-anchor="middle" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(222,567,28) + '<text x="256" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
     '<text x="1152" y="590" text-anchor="end" font-size="14" letter-spacing="1.5" fill="#bcb4cf">COUNTER-STRIKE 2</text>' +
     '<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>';
 }

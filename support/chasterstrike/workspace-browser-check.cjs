@@ -48,12 +48,14 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
-      const file={'main.js':'extension-main.js','settings.js':'settings-ui.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','premier-badge.js':'premier-badge.js','settings.js':'settings-ui.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'text/html'});
     });
     let visits=0;
     const visit=()=>page.goto(`https://strike.test/?fixture=${++visits}#`+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));
     await visit();await page.locator('.match').first().waitFor();
+    assert.equal(await page.locator('.rating-badge svg').first().getAttribute('aria-label'),'Premier rating 18000');
+    assert.equal(await page.locator('.rating-badge tspan').first().textContent(),'18');
     assert.equal(await page.locator('#steamLogin').count(),0);
     assert.equal(new URL(page.url()).hash,'');
     assert.equal(await page.getByText('Help & status',{exact:true}).count(),0);
@@ -223,8 +225,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('#rankSection').count(),0);
     for(const [width,height] of [[1280,720],[390,844],[320,844]]){
       await page.setViewportSize({width,height});
+      const brands=await page.locator('.footer-brands > *').evaluateAll(items=>items.map(item=>{const r=item.getBoundingClientRect();return {left:r.left,right:r.right};}));
+      assert.ok(Math.abs((brands[1].left-brands[0].right)-(brands[2].left-brands[1].right))<1,'Footer cross has equal gaps on both sides');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'No outer page scrolling');
-      assert.ok(await page.locator('#app').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Collapsed four-match overview fits without scrolling');
+      const appSize=await page.locator('#app').evaluate(el=>({scroll:el.scrollHeight,client:el.clientHeight}));
+      assert.ok(appSize.scroll<=appSize.client+1,`Collapsed four-match overview fits without scrolling at ${width}px: ${JSON.stringify(appSize)}`);
       const panel=await page.locator('#app').boundingBox(),footer=await page.locator('.site-footer').boundingBox();
       assert.ok(footer.y-(panel.y+panel.height)<=8,'Footer sits immediately below the panel');
       await page.screenshot({path:path.join(output,`pagination-${width}.png`),fullPage:true});
