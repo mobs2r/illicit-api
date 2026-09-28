@@ -165,10 +165,21 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .lock-heading h2 {font-size:26px;font-weight:600;letter-spacing:-.03em}
 .eyebrow {color:#a5a9ef;font-size:10px;letter-spacing:.16em}
 .icon-button {border:1px solid var(--line);color:var(--ink);background:transparent;border-radius:8px;width:34px;height:34px;font-size:22px;cursor:pointer}
-.overview {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.overview {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .overview>div {border:1px solid var(--line-soft);background:#252333;border-radius:10px;padding:16px;display:grid;gap:8px}
 .overview small,.performance small {font-size:12px;color:var(--muted)}
 .overview strong {font-size:26px;font-weight:500}
+.overview .timer-card {align-content:start}
+#lockTime {font-variant-numeric:tabular-nums;font-size:clamp(17px,2vw,26px);overflow-wrap:anywhere}
+#lockTimeNote:empty {display:none}
+.holder-profiles {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 0 6px}
+.holder-profiles>div {display:grid;gap:6px;min-width:0}
+.holder-profiles small {font-size:12px;color:var(--muted)}
+.holder-profiles strong {font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.holder-profiles nav {display:flex;gap:10px;flex-wrap:wrap}
+.holder-profiles a {border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:12px;text-decoration:none}
+.holder-profiles a:hover {background:#ffffff08}
+@media(max-width:760px){.overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .relief {color:var(--green)!important}
 .connection-section {border:1px solid var(--line);border-radius:10px;padding:0!important}
 .connection-section>summary {padding:15px;font-size:15px;font-weight:600}

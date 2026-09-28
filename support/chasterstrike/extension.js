@@ -110,13 +110,23 @@ function publicLock(lockValue) {
   const lock = plainObject(lockValue);
   const user = plainObject(lock.user);
   const keyholder = plainObject(lock.keyholder);
+  const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
+  const visible = lock.isAllowedToViewTime === true;
+  const endDate = visible ? date(lock.endDate) : null;
+  const frozenAt = visible && lock.isFrozen === true ? date(lock.frozenAt) : null;
+  const reference = lock.isFrozen === true ? (frozenAt ? Date.parse(frozenAt) : null) : Date.now();
+  const remainingSeconds = endDate && reference !== null ? Math.max(0, Math.floor((Date.parse(endDate) - reference) / 1000)) : null;
   return {
-      id: cleanIdentifier(lock._id) || null,
+    id: cleanIdentifier(lock._id) || null,
     title: String(lock.title || 'Chaster lock').slice(0, 160),
     status: String(lock.status || '').slice(0, 40) || null,
     role: String(lock.role || '').slice(0, 40) || null,
     isFrozen: lock.isFrozen === true,
-    endDate: lock.isAllowedToViewTime === false ? null : (lock.endDate || null),
+    endDate,
+    timer: {
+      state: !visible ? 'hidden' : lock.isFrozen === true ? 'frozen' : remainingSeconds === null ? 'unavailable' : 'active',
+      remainingSeconds
+    },
     wearer: user.username ? { username: String(user.username).slice(0, 80) } : null,
     keyholder: keyholder.username ? { username: String(keyholder.username).slice(0, 80) } : null
   };
@@ -132,6 +142,13 @@ function publicMainSession(value, analyses = [], context = {}) {
   const wearerId = cleanIdentifier(plainObject(fullLock.user)._id);
   const holderId = cleanIdentifier(plainObject(fullLock.keyholder)._id);
   const selfLock = source.role === 'wearer' && Boolean(wearerId) && wearerId === source.userId && !holderId;
+  const holder = plainObject(context.holder);
+  const visibleHolder = plainObject(plainObject(source.lockForUser).keyholder);
+  const holderLinks = holderId && visibleHolder._id === holderId && /^7656119\d{10}$/.test(String(holder.steamId || '')) ? {
+    steam: `https://steamcommunity.com/profiles/${holder.steamId}`,
+    chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null,
+    omerta: /^[1-9]\d{0,9}$/.test(String(holder.omertaUid || '')) ? `https://omerta.chat/?id=${holder.omertaUid}` : null
+  } : null;
   const actions = value => (Array.isArray(value) ? value : []).filter(action => ['add_time', 'remove_time', 'freeze'].includes(action?.name)).map(action => ({ name: action.name, seconds: Math.max(0, Math.min(31536000, Number(action.seconds) || 0)) }));
   return {
     auth: {
@@ -145,6 +162,7 @@ function publicMainSession(value, analyses = [], context = {}) {
     },
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
+    holderLinks,
     session: {
       id: cleanIdentifier(session.sessionId || session._id) || null,
       displayName: String(session.displayName || 'Chaster-Strike').slice(0, 120),

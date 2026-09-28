@@ -1,9 +1,33 @@
 'use strict';
 const app = document.getElementById('app');
 let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, saving=false;
+let snapshotAt=0, timerAvailable=false;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
+function updateClock() {
+  const value=document.getElementById('lockTime'), note=document.getElementById('lockTimeNote');
+  if(!value||!note)return;
+  const timer=lastSnapshot?.lock?.timer||{}, age=(performance.now()-snapshotAt)/1000;
+  let label='', hint='';
+  if(!timerAvailable||age>45)label='Updating…';
+  else if(timer.state==='hidden')label='Hidden';
+  else if(timer.state==='unavailable'||!Number.isFinite(timer.remainingSeconds))label=timer.state==='frozen'?'Frozen':'Unavailable';
+  else {
+    const seconds=Math.max(0,Math.floor(timer.remainingSeconds-(timer.state==='frozen'?0:age)));
+    const days=Math.floor(seconds/86400), hours=Math.floor(seconds%86400/3600), minutes=Math.floor(seconds%3600/60);
+    label=`${days?`${days}d `:''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+    hint=timer.state==='frozen'?'Frozen':seconds===0?'Check Chaster':'';
+  }
+  value.textContent=label;note.textContent=hint;
+}
+function holderProfiles(data) {
+  if(data.selfLock||!data.holderLinks||!data.lock?.keyholder)return '';
+  const rules={steam:/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/,chaster:/^https:\/\/chaster\.app\/user\/[^/?#]+$/,omerta:/^https:\/\/omerta\.chat\/\?id=[1-9]\d{0,9}$/};
+  const labels={steam:'Steam',chaster:'Chaster',omerta:'Omerta'};
+  const links=Object.entries(rules).filter(([key,rule])=>rule.test(data.holderLinks[key]||'')).map(([key])=>`<a href="${esc(data.holderLinks[key])}" target="_blank" rel="noopener noreferrer">${labels[key]} ↗</a>`).join('');
+  return links?`<section class="holder-profiles" aria-label="Keyholder profiles"><div><small>Keyholder</small><strong>${esc(data.lock.keyholder.username||'Keyholder')}</strong></div><nav aria-label="Keyholder links">${links}</nav></section>`:'';
+}
 function hashToken(name) { try {return String(JSON.parse(decodeURIComponent(location.hash.slice(1)))?.[name] || '');} catch {return '';} }
 async function api(action,body={}) {
   const response=await fetch(`/api/chasterstrike/extension/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,...body})});
@@ -41,7 +65,8 @@ function render(data) {
   const wins=rows.filter(r=>r.stats?.result==='win').length;
   const relief=rows.reduce((n,r)=>n+(r.appliedActions||[]).filter(a=>a.name==='remove_time').reduce((m,a)=>m+Number(a.seconds||0),0),0);
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${esc(data.selfLock || /^self.lock$/i.test(data.lock?.title||'')?'Self-Lock':data.lock?.title||'Chaster-Strike')}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span><span class="session-role">${data.selfLock?'Self-Lock':data.role==='keyholder'?'Keyholder':'Wearer'}</span><button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
-    <div class="overview"><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div><small>Relief</small><strong class="relief">${duration(-relief)}</strong></div></div>
+    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div><small>Relief</small><strong class="relief">${duration(-relief)}</strong></div></div>
+    ${holderProfiles(data)}
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <details class="connection-section" id="connectionSection" ${open.has('connectionSection')||linked&&!connected?'open':''}><summary>Settings<span class="summary-note">${identity.steamId?'Steam linked':'Steam required'}</span></summary><div class="settings-content">
       ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
@@ -52,6 +77,7 @@ function render(data) {
     <section class="feed"><div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}</section>
     ${config.leaderboardEnabled&&data.lock?.keyholder?'<details class="connection-section" id="leaderboardSection"><summary>Leaderboard</summary><div id="leaderboardContent" class="leaderboard-content"></div></details>':''}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
+  updateClock();
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
@@ -91,12 +117,12 @@ function saveSettings(event) {
 }
 async function refresh() {
   if(refreshing||saving||!sessionToken)return;refreshing=true;
-  try {const data=await api('session');lastSnapshot=data;if(!setupDirty)render(data);}
-  catch(e) {if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Retrying…';}
+  try {const data=await api('session');lastSnapshot=data;snapshotAt=performance.now();timerAvailable=true;if(!setupDirty)render(data);else updateClock();}
+  catch(e) {timerAvailable=false;updateClock();if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Retrying…';}
     else {app.innerHTML=`<div class="loading"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
   finally{refreshing=false;}
 }
 sessionToken=hashToken('mainToken');
 history.replaceState(null, '', location.pathname);
-if(sessionToken){refresh();setInterval(()=>{if(!document.hidden&&!setupDirty&&!saving)refresh();},15000);addEventListener('focus',()=>{if(!setupDirty)refresh();});}
+if(sessionToken){refresh();setInterval(()=>{if(!document.hidden&&!saving)refresh();},15000);setInterval(updateClock,1000);addEventListener('focus',()=>refresh());}
 else app.innerHTML='<div class="loading"><h2>Chaster-Strike</h2><p>Open this extension from your Chaster lock.</p></div>';

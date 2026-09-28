@@ -41,7 +41,13 @@ function createWorkspace(deps) {
     const row = await pool.query('SELECT config FROM chasterstrike_extension_preferences WHERE session_id = $1', [who.id]);
     source.session.config = normalizeExtensionConfiguration({ ...source.session.config, ...row.rows[0]?.config });
     const [wearerSteam, holderSteam] = await Promise.all([steamIdentity(who.wearer, who.lockId), steamIdentity(who.holder, who.lockId)]);
-    return { who, wearerSteam, holderSteam, actorSteam: who.role === 'wearer' ? wearerSteam : holderSteam };
+    let holder = null;
+    if (holderSteam) {
+      const account = await deps.accountForChaster(pool, who.holder, null);
+      const profile = account ? await pool.query('SELECT uid FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1', [account]) : { rows: [] };
+      holder = { steamId: holderSteam, omertaUid: profile.rows[0]?.uid || null };
+    }
+    return { who, wearerSteam, holderSteam, holder, actorSteam: who.role === 'wearer' ? wearerSteam : holderSteam };
   }
   async function hydrate(session) {
     const row = await pool.query('SELECT config FROM chasterstrike_extension_preferences WHERE session_id = $1', [session.session_id]);

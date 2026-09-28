@@ -15528,6 +15528,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     }
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
+      holder: identity.holder,
       auth: {
         required: true,
         signedIn: Boolean(identity.actorSteam)

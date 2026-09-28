@@ -6,6 +6,62 @@ const {normalizeExtensionConfiguration,publicMainSession}=require('./extension')
 const {matchEvidence}=require('./parse-demo-worker.cjs');
 const {buildPunishmentPlan}=require('./rules');
 const wearer={role:'wearer',userId:'w',session:{sessionId:'s',lock:{_id:'l',user:{_id:'w'},keyholder:{_id:'h'}}}};
+test('timer uses only viewer-permitted data and never falls back to the complete lock',()=>{
+  const source=structuredClone(wearer);
+  source.session.lock.endDate='2099-01-01T00:00:00Z';
+  const endDate=new Date(Date.now()+3600000).toISOString();
+  for(const allowed of [false,undefined,null]){
+    source.lockForUser={endDate,isAllowedToViewTime:allowed,isFrozen:true,frozenAt:'2026-01-01T00:00:00Z'};
+    const lock=publicMainSession(source).lock;
+    assert.equal(lock.endDate,null);
+    assert.deepEqual(lock.timer,{state:'hidden',remainingSeconds:null});
+    assert.equal(lock.frozenAt,undefined);
+  }
+  source.lockForUser={isAllowedToViewTime:true};
+  assert.deepEqual(publicMainSession(source).lock.timer,{state:'unavailable',remainingSeconds:null});
+  source.lockForUser.endDate=endDate;
+  const timer=publicMainSession(source).lock.timer;
+  assert.equal(timer.state,'active');assert.ok(timer.remainingSeconds>=3598&&timer.remainingSeconds<=3600);
+  source.lockForUser.endDate='bad-date';
+  assert.equal(publicMainSession(source).lock.endDate,null);
+  source.lockForUser.endDate='2020-01-01T00:00:00Z';
+  assert.equal(publicMainSession(source).lock.timer.remainingSeconds,0);
+});
+test('frozen timer uses the freeze instant, including past end dates and missing freeze timestamps',()=>{
+  const source={...wearer,lockForUser:{isAllowedToViewTime:true,isFrozen:true,endDate:'2026-01-02T00:00:00Z',frozenAt:'2026-01-01T00:00:00Z'}};
+  assert.deepEqual(publicMainSession(source).lock.timer,{state:'frozen',remainingSeconds:86400});
+  source.lockForUser.frozenAt=null;
+  assert.deepEqual(publicMainSession(source).lock.timer,{state:'frozen',remainingSeconds:null});
+});
+test('holder links use verified Steam, the current visible holder, and a public Omerta UID',()=>{
+  const source={...wearer,lockForUser:{keyholder:{_id:'h',username:'Holder Name'}}};
+  const context={holder:{steamId:'76561198000000002',omertaUid:'42'}};
+  assert.deepEqual(publicMainSession(source,[],context).holderLinks,{
+    steam:'https://steamcommunity.com/profiles/76561198000000002',chaster:'https://chaster.app/user/Holder%20Name',omerta:'https://omerta.chat/?id=42'
+  });
+  assert.equal(publicMainSession(source,[],{holder:{...context.holder,omertaUid:null}}).holderLinks.omerta,null);
+  assert.equal(publicMainSession(source,[],{holder:{...context.holder,omertaUid:'42&admin=1'}}).holderLinks.omerta,null);
+  assert.equal(publicMainSession(source,[],{holder:{steamId:'javascript:alert(1)'}}).holderLinks,null);
+  assert.equal(publicMainSession({...source,lockForUser:{}},[],context).holderLinks,null);
+  assert.equal(publicMainSession({...source,lockForUser:{keyholder:{_id:'stranger'}}},[],context).holderLinks,null);
+  const solo=structuredClone(source);delete solo.session.lock.keyholder;
+  assert.equal(publicMainSession(solo,[],context).holderLinks,null);
+});
+test('holder Omerta lookup is exact, parameterized and excludes deleted profiles',async()=>{
+  let account='holder-account', queries=0;
+  const workspace=createWorkspace({pool:{query:async(sql,args)=>{
+    if(sql.includes('FROM players')){queries++;assert.match(sql,/deleted_at IS NULL/);assert.deepEqual(args,['holder-account']);return {rows:[{uid:'42'}]};}
+    if(sql.includes('steam_id FROM'))return {rows:args[0]==='h'?[{steam_id:'76561198000000002'}]:[]};
+    return {rows:[]};
+  }},accountForChaster:async(_,id,lockId)=>{
+    if(id==='h'&&lockId===null)return account;
+    return null;
+  },linkedSteamId:async()=>null});
+  assert.deepEqual((await workspace.decorate(structuredClone(wearer))).holder,{steamId:'76561198000000002',omertaUid:'42'});
+  account=null;
+  assert.equal((await workspace.decorate(structuredClone(wearer))).holder.omertaUid,null);
+  assert.equal(queries,1);
+});
 test('wearer and holder identities are distinct and only authenticated participants qualify',()=>{
   assert.equal(participants(wearer).actor,'w');
   assert.equal(participants({...wearer,role:'keyholder',userId:'h'}).actor,'h');
