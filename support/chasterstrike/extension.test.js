@@ -5,6 +5,7 @@ require('./events.test');
 require('./reconcile-history.test');
 require('./player-card.test');
 require('./card-links.test');
+require('./card-preview.test');
 
 const test = require('node:test');
 require('./standalone.test');

@@ -5,6 +5,7 @@ let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
 let historyPage=0;
 const matchesPerPage=4;
+const cardPreviews=new Map();
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
@@ -15,7 +16,39 @@ const mapIconBase = 'https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/55d
 officialMaps.add('rush_001');mapNames.rush_001='Rush';
 app.addEventListener('error',event=>{
   if(event.target.matches?.('.map-icon img')){event.target.hidden=true;event.target.parentElement.classList.add('map-icon-missing');}
+  if(event.target.matches?.('.official-rank,.feed-icon'))event.target.hidden=true;
 },true);
+const weaponIcons=new Set('ak47 aug awp bayonet bizon cz75a deagle decoy elite famas fiveseven flashbang g3sg1 galil galilar glock hegrenade hkp2000 inferno knife knife_butterfly knife_canis knife_cord knife_default_ct knife_default_t knife_falchion knife_flip knife_gut knife_karambit knife_m9_bayonet knife_push knife_survival_bowie knife_tactical knife_ursus m249 m4a1 m4a1_silencer m4a1_silencer_off mac10 mag7 molotov mp5sd mp7 mp9 negev nova p250 p90 revolver sawedoff scar20 sg556 smokegrenade ssg08 taser tec9 ump45 usp usp_silencer usp_silencer_off xm1014'.split(' '));
+function eventIcon(name,label){
+  const asset=({bomb:'radar/c4_sml.png',hostage:'radar/icon-hostage-rescued.png',mvp:'winpanel/mvp-star-shape.png'})[name]||`deathnotice/icon-${name}.png`;
+  return `<img class="feed-icon" src="https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/7b3f687448014af149377517bf243b87e43ca9a2/csgo/pak01_dir/materials/panorama/images/hud/${asset}" alt="${esc(label)}" title="${esc(label)}" referrerpolicy="no-referrer">`;
+}
+function feedEvent(e){
+  const weapon=String(e.weapon||'').toLowerCase().replace(/^weapon_/,'').replace(/-/g,'');
+  const icon=weaponIcons.has(weapon)?weapon:({player_blind:'flashbang',bomb_defused:'defuser',bomb_begindefuse:'defuser',bomb_planted:'bomb',bomb_beginplant:'bomb',hostage_rescued:'hostage',hostage_follows:'hostage',round_mvp:'mvp',clutch:'mvp'})[e.kind];
+  const death=e.kind==='player_death',seconds=value=>`${value>0?'+':value<0?'−':''}${Math.abs(Number(value)||0)}s`;
+  return `<li class="${death?'feed-elimination':'feed-event'}${e.involved?' feed-own':''}"><span class="event-tick" title="Demo tick">${Number(e.tick)||0}</span><span class="event-action"><strong class="feed-actor">${esc(e.actor||'World')}</strong>${icon?eventIcon(icon,e.weapon||e.label):''}${e.headshot?eventIcon('headshot','Headshot'):''}${!death||!icon?`<span class="event-label">${esc(e.label)}</span>`:`<span class="sr-only">${esc(e.label)}</span>`}${e.target?`<strong class="feed-target">${esc(e.target)}</strong>`:''}</span><strong class="${e.seconds>0?'time-added':e.seconds<0?'relief':''}">${e.seconds===null||e.seconds===undefined?'—':seconds(e.seconds)}</strong></li>`;
+}
+function clearPreviews(){for(const entry of cardPreviews.values())if(entry.url)URL.revokeObjectURL(entry.url);cardPreviews.clear();}
+async function showPlayercard(match,item){
+  const target=match.querySelector('.playercard-preview');if(!target)return;
+  const key=JSON.stringify([item.id,item.actionStatus,item.appliedActions,item.stats?.rank,lastSnapshot?.notifications,lastSnapshot?.lock]);
+  let entry=cardPreviews.get(key);
+  if(!entry){
+    if(cardPreviews.size>=8)clearPreviews();
+    entry={};cardPreviews.set(key,entry);
+    entry.promise=(async()=>{
+      const response=await fetch('/api/chasterstrike/extension/playercard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,analysisId:item.id})});
+      if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable. Reopen Summary to retry.');
+      const blob=await response.blob();if(blob.size>4000000)throw Error('Playercard unavailable.');
+      if(cardPreviews.get(key)!==entry)throw Error('Preview expired.');
+      entry.url=URL.createObjectURL(blob);return entry.url;
+    })();
+  }
+  target.textContent='Loading playercard…';
+  try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);}
+  catch(error){cardPreviews.delete(key);target.textContent=error.message;}
+}
 function mapIcon(map) {
   const known=officialMaps.has(map);
   return `<span class="map-icon${known?'':' map-icon-missing'}" title="${esc(mapNames[map]||map||'Map')}" aria-hidden="true">${known?`<img src="${mapIconBase}${map}.png" alt="" width="40" height="40" referrerpolicy="no-referrer" decoding="async">`:''}<span class="map-icon-fallback">?</span></span>`;
@@ -23,8 +56,12 @@ function mapIcon(map) {
 function rankBadge(rank) {
   if(!rank || !Number.isInteger(rank.value) || rank.value<0)return '<span class="rank-missing">Not recorded</span>';
   if(rank.value===0)return '<span class="rank-missing">Unranked</span>';
-  if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge rating-tier-${Math.min(6,Math.floor(rank.value/5000))}" aria-label="Premier rating ${rank.value}"><span aria-hidden="true">◈</span>${rank.value.toLocaleString()}</span>`;
-  if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18)return `<span class="skill-badge skill-tier-${Math.floor((rank.value-1)/6)}"><span class="skill-emblem" aria-hidden="true">${'✦'.repeat(Math.min(3,Math.ceil(rank.value/6)))}</span><span>${rankNames[rank.value]}</span></span>`;
+  if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge rating-tier-${Math.min(6,Math.floor(rank.value/5000))}" aria-label="Premier rating ${rank.value}">${rank.value.toLocaleString()}</span>`;
+  if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18){
+    const base='https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/7b3f687448014af149377517bf243b87e43ca9a2/csgo/pak01_dir/';
+    const asset=rank.mode==='wingman'?`resource/flash/econ/status_icons/skillgroup${rank.value}_wingman.png`:`materials/panorama/images/icons/skillgroups/skillgroup${rank.value}.png`;
+    return `<span class="skill-badge"><img class="official-rank" src="${base}${asset}" width="72" height="28" alt="" referrerpolicy="no-referrer"><span>${rankNames[rank.value]}</span></span>`;
+  }
   return '<span class="rank-missing">Not recorded</span>';
 }
 function clockLabel(value){
@@ -81,9 +118,9 @@ function roundView(match,round,button){
   stopReplay();
   const panel=match.querySelector('.round-detail');
   match.querySelectorAll('[data-round]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
-  const events=round.events||[], seconds=value=>`${value>0?'+':value<0?'−':''}${Math.abs(Number(value)||0)}s`;
+  const events=round.events||[];
   panel.hidden=false;
-  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button><span class="field-help">Event-by-event replay</span></div><ol class="killfeed">${events.map(e=>`<li><span class="event-tick">#${Number(e.tick)||0}</span><span class="event-action"><strong>${esc(e.actor||'World')}</strong> <span>${esc(e.label)}</span> ${e.target?`<strong>${esc(e.target)}</strong>`:''}${e.weapon?`<small>${esc(e.weapon)}</small>`:''}</span><strong class="${e.seconds>0?'time-added':e.seconds<0?'relief':''}">${e.seconds===null||e.seconds===undefined?'—':seconds(e.seconds)}</strong></li>`).join('')}</ol><p class="field-help">Ticks show event order. Amounts are scoring contributions, not separate lock changes. Match bonuses and limits appear in Summary.${round.eventsTruncated?' Feed shortened for this round.':''}</p>`:'<p class="field-help">Event replay is unavailable for this older demo.</p>'}`;
+  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button><span class="field-help">Event-by-event replay</span></div><ol class="killfeed">${events.map(feedEvent).join('')}</ol><p class="field-help">Event contributions; the confirmed match total is in Summary.${round.eventsTruncated?' Feed shortened for this round.':''}</p>`:'<p class="field-help">Event replay is unavailable for this older demo.</p>'}`;
   let visible=events.length;
   const draw=()=>panel.querySelectorAll('.killfeed li').forEach((el,i)=>el.hidden=i>=visible);
   panel.querySelector('[data-replay]')?.addEventListener('click',event=>{
@@ -104,7 +141,7 @@ function matchRow(item) {
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map((r,i)=>`<button type="button" data-round="${i}" aria-label="Round ${Number(r.n)}" aria-pressed="false" class="${r.won===true?'won':r.won===false?'lost':''}">${Number(r.n)}</button>`).join('')}</div>
     <section class="round-detail" aria-label="Selected round" hidden></section>
-    <details class="match-summary"><summary>Summary</summary><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></details>
+    <details class="match-summary"><summary>Summary</summary><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></details>
     <p class="field-help">${['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
 function notificationSettings(data) {
@@ -130,6 +167,8 @@ function bindHistory(rows,selectedRounds=new Map()){
   document.getElementById('nextMatches')?.setAttribute('aria-label','Next matches');
   for(const match of app.querySelectorAll('.match')){
     const item=rows.find(row=>'match-'+row.id===match.id);
+    const summary=match.querySelector('.match-summary');
+    summary.addEventListener('toggle',()=>{if(summary.open)showPlayercard(match,item);});
     match.querySelectorAll('[data-round]').forEach(button=>button.onclick=()=>roundView(match,item.stats.rounds[Number(button.dataset.round)],button));
     const selected=selectedRounds.get(match.id),button=match.querySelector(`[data-round="${selected}"]`);
     if(button)roundView(match,item.stats.rounds[selected],button);

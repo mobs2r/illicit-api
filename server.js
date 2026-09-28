@@ -15483,6 +15483,7 @@ strikeWorkspace.register(app, requireChasterExtensionMainSession);
 const { createNotifications, resolverTransport } = require('./support/chasterstrike/notifications');
 const strikeCards = require('./support/chasterstrike/card-links').createCardLinks({ pool, rateLimit, steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson });
 strikeCards.register(app);
+require('./support/chasterstrike/card-preview').registerCardPreview(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity});
 const strikeNotifications = createNotifications({
   cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,
@@ -16341,6 +16342,11 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
     let analysis;
     let plan;
     if (existing.rows[0]) {
+      const displayPatch=require('./support/chasterstrike/repair-display').displayRepair(existing.rows[0],stats);
+      if(displayPatch){
+        const repaired=await pool.query('UPDATE chasterstrike_demo_logs SET stats=stats||$2::jsonb WHERE id=$1 RETURNING *',[existing.rows[0].id,JSON.stringify(displayPatch)]);
+        existing.rows[0]=repaired.rows[0]||existing.rows[0];
+      }
       analysis = normalizeChasterStrikeLog(existing.rows[0]);
       plan = savedChasterStrikePlan(analysis);
     } else {

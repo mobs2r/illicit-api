@@ -11,6 +11,7 @@ test('cards show confirmed signed time, Chaster identities, demo rank and self/t
   assert.equal(cardData(log,prefs,{...lock,keyholder:null}).selfLock,true);
   for(const action_status of ['pending','failed','processing'])assert.doesNotMatch(cardData({...log,action_status},prefs,lock).time,/14|999/);
   assert.equal(cardData({...log,action_status:'partial'},prefs,lock).timeLabel,'CONFIRMED CHANGE');
+  assert.equal(cardData({...log,action_status:'pending'},prefs,lock).time,'Pending');
 });
 test('private cards omit identifying information and hidden time never leaks',()=>{
   const privateCard=cardData(log,{...prefs,discreet:true},lock),text=cardSvg(privateCard);
@@ -48,6 +49,8 @@ if(require.main===module && process.argv.includes('--preview')){
     'playercard':cardData(log,prefs,lock),
     'self-lock':cardData({...log,map_name:'de_inferno',stats:{kills:14,deaths:18,assists:7}},prefs,{...lock,keyholder:null}),
     'private':cardData(log,{discreet:true},lock),
+    'competitive':cardData({...log,stats:{...log.stats,rank:{source:'demo',mode:'competitive',map:'de_mirage',value:9}}},prefs,lock),
+    'wingman':cardData({...log,stats:{...log.stats,rank:{source:'demo',mode:'wingman',map:'de_mirage',value:18}}},prefs,lock),
     'long-names':cardData({...log,map_name:'de_cbble'},prefs,{...lock,user:{username:'W'.repeat(30)},keyholder:{_id:'holder',username:'W'.repeat(30)}})
   };
   Promise.all(Object.entries(previews).map(async([name,data])=>{const buffer=await renderCard(data),file=path.join(os.tmpdir(),'chaster-strike-'+name+'.png');fs.writeFileSync(file,buffer);console.log(file);}));

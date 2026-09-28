@@ -47,8 +47,12 @@ class SteamMessenger {
         await this.resolver.steam.chat.sendFriendMessage(steamId, message, { containsBbCode: false });
         receipt.result = { status: 'sent' };
       }
-    } catch {
-      receipt.result = { status: 'unknown' };
+    } catch (error) {
+      if (imageUrl && error.beforeDelivery === true) {
+        receipt.result = { status: 'unavailable', retryable: true };
+        this.deliveries.delete(id);
+        if (this.lastSent.get(steamId) === now) this.lastSent.delete(steamId);
+      } else receipt.result = { status: 'unknown' };
     }
     return receipt.result;
   }

@@ -46,7 +46,7 @@ function normalizeContract(value = {}) {
     assistFraction: bounded('assistFraction', template.assistFraction, 0, 1),
     clutchFreeze: value.clutchFreeze ?? template.clutchFreeze,
     officialOnly: value.officialOnly ?? true,
-    dailyReliefCapSeconds: bounded('dailyReliefCapSeconds', 1800, 0, 1800),
+    dailyReliefCapSeconds: value.dailyReliefCapSeconds === null ? null : bounded('dailyReliefCapSeconds', 1800, 0, 1800),
     kickPenaltySeconds: bounded('kickPenaltySeconds', 0, 0, 7200),
     coopBonusSeconds: bounded('coopBonusSeconds', 0, 0, 900)
   };

@@ -19,6 +19,8 @@ const {normalizeExtensionConfiguration}=require('./extension');
     ]};
     fixture.analyses[0].stats.rank={source:'demo',mode:'premier',map:'de_mirage',value:18000,endValue:18100};
     fixture.analyses[0].stats.rounds[0].events=[{tick:10,label:'eliminated',actor:'You <safe>',target:'Enemy',weapon:'AK-47',seconds:-165},{tick:20,label:'team flash',actor:'You',target:'Teammate',seconds:40},{tick:30,label:'planted',actor:'You',seconds:-60}];
+    Object.assign(fixture.analyses[0].stats.rounds[0].events[0],{kind:'player_death',headshot:true,involved:true});
+    fixture.analyses[0].stats.rounds[0].events[1].kind='player_blind';
     fixture.analyses[1].stats.rank={source:'demo',mode:'competitive',map:'de_inferno',value:8,endValue:8};
     fixture.analyses[1].actionStatus='failed';
     fixture.lock.isTestLock=true;
@@ -37,6 +39,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
           return route.fulfill({json:{config:normalizeExtensionConfiguration({preset:'strict'})}});
         }
         assert.equal(body.mainToken,'fixture-token');
+        if(part==='playercard')return route.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(os.tmpdir(),'chaster-strike-competitive.png'))});
         if(part==='session')return route.fulfill(failureStatus?{status:failureStatus,json:{error:'Session expired'}}:{json:fixture});
         if(part==='settings'){assert.equal(body.config.kickPenaltyEnabled,false);assert.equal(body.config.kickPenaltySeconds,undefined);assert.equal(body.config.scoring,'rank_v2');fixture.session.config=normalizeExtensionConfiguration(body.config);saved++;return route.fulfill({json:{config:fixture.session.config}});}
         if(part==='steam-connection'){assert.equal(body.steamId,fixture.identity.steamId);return route.fulfill({json:{success:true}});}
@@ -109,6 +112,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('.round-detail:visible').count(),0);
     await page.getByRole('button',{name:'Round 1',exact:true}).click();
     assert.equal(await page.locator('.killfeed li:visible').count(),3);
+    assert.equal(await page.locator('.killfeed .feed-icon').count(),3);
+    for(const img of await page.locator('.killfeed .feed-icon').all())assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
+    await page.locator('#match-m1 .match-summary > summary').click();
+    await page.locator('#match-m1 .playercard-preview img').waitFor();
+    assert.ok(await page.locator('#match-m1 .playercard-preview img').evaluate(async el=>{await el.decode();return el.naturalWidth===1200;}));
     assert.match(await page.locator('.killfeed').textContent(),/You <safe>.*−165s.*\+40s/s);
     assert.equal(await page.locator('safe').count(),0);
     await page.getByRole('button',{name:'Replay',exact:true}).click();

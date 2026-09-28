@@ -16,7 +16,7 @@ function cardFixture(steam, overrides = {}) {
   attachCardSession(steam, async (url, options) => {
     calls.push({ url, ...options });
     if (overrides.fetch) { const result = await overrides.fetch(url, options, calls); if (result) return result; }
-    if (url === imageUrl) return new Response(png, { headers: { 'Content-Type': 'image/png' } });
+    if (/^https:\/\/illicit\.up\.railway\.app\/api\/chasterstrike\/cards\/[ab]{64}\.png$/.test(url)) return new Response(png, { headers: { 'Content-Type': 'image/png' } });
     if (url.includes('/beginfileupload/')) return Response.json(overrides.begin || begin);
     if (options.method === 'PUT') return new Response(null, { status: 201 });
     if (url.includes('/commitfileupload/')) return Response.json(overrides.commit || { success: 1 });

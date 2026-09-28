@@ -44,7 +44,7 @@ function normalizeExtensionConfiguration(value) {
   };
   const preset = isPunishmentPreset(source.preset) ? source.preset : DEFAULT_EXTENSION_CONFIGURATION.preset;
   const requestedCap = Number(source.dailyReliefCapSeconds);
-  const dailyReliefCapSeconds = [0, 900, 1800].includes(requestedCap)
+  const dailyReliefCapSeconds = source.dailyReliefCapSeconds === null ? null : [0, 900, 1800].includes(requestedCap)
     ? requestedCap
     : DEFAULT_EXTENSION_CONFIGURATION.dailyReliefCapSeconds;
   return {
@@ -244,6 +244,8 @@ function publicMatchStats(value) {
   result.rounds = (Array.isArray(s.rounds) ? s.rounds : []).slice(0,100).map(r=>({ n:Number(r.n)||0, won:r.won === true ? true : r.won === false ? false : null, kills:Number(r.kills)||0, deaths:Number(r.deaths)||0, assists:Number(r.assists)||0,
     eventsTruncated:r.eventsTruncated===true,
     events:(Array.isArray(tapes.get(r.n))?tapes.get(r.n):Array.isArray(r.events)?r.events:[]).slice(0,513).map(event=>({
+      kind:String(event.kind||'').slice(0,40),headshot:event.headshot===true,
+      involved:event.ownActor===true||event.ownTarget===true||event.ownAssist===true,
       tick:Math.max(0,Number(event.tick)||0),label:String(event.label||'Event').slice(0,80),actor:String(event.actor||'').slice(0,80),target:String(event.target||'').slice(0,80),weapon:String(event.weapon||'').slice(0,80),
       seconds:typeof event.seconds==='number'&&Number.isFinite(event.seconds)?Math.max(-31536000,Math.min(31536000,event.seconds)):null
     }))

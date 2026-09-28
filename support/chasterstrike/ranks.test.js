@@ -11,7 +11,7 @@ const rank = (mode,value) => ({source:'demo',mode,map,value});
 const stats = {mapName:map,gameMode:'premier',kills:4,deaths:10,assists:2,headshots:1,mvps:1,result:'loss'};
 
 test('demo ranks separate Premier, map Competitive and Wingman, not other players or warmup',()=>{
-  for(const [type,mode,value] of [[11,'premier',18000],[6,'competitive',12],[7,'wingman',5]]){
+  for(const [type,mode,value] of [[11,'premier',18000],[6,'competitive',12],[12,'competitive',9],[7,'wingman',5]]){
     const actual=evidence([demo(type,0,1),{...demo(type,30000),steamid:'other'},demo(type,value),demo(type,value+1,20)]);
     assert.deepEqual(actual,{source:'demo',mode,map,value,endValue:value+1});
   }
@@ -19,6 +19,45 @@ test('demo ranks separate Premier, map Competitive and Wingman, not other player
   assert.equal(evidence([demo(11,0),demo(11,15000,20)]).value,0,'An end-of-match placement must not invent a starting rating');
   assert.equal(normalizeRank(rank('competitive',12),'de_dust2'),null);
   assert.equal(normalizeRank({...rank('premier',15000),source:'profile'},map),null);
+});
+
+test('Valve rank icons are separate for Competitive and Wingman, never fabricated for Premier',()=>{
+  const {rankIconUrl}=require('./ranks');
+  assert.match(rankIconUrl(rank('competitive',9)),/icons\/skillgroups\/skillgroup9\.png$/);
+  assert.match(rankIconUrl(rank('wingman',9)),/status_icons\/skillgroup9_wingman\.png$/);
+  for(const value of [null,rank('premier',18000),rank('competitive',0),rank('competitive',19)])assert.equal(rankIconUrl(value),null);
+});
+
+test('snapshot property failures do not discard recorded rank or team evidence',()=>{
+  const {readSnapshots}=require('./parse-demo-worker.cjs');
+  const calls=[];
+  const actual=readSnapshots((file,props,ticks,players)=>{calls.push({props,players});if(props.includes('match_making_mode'))throw Error('unsupported');return [{tick:10,steamid:id,...(props.includes('rank')?{rank:9,comp_rank_type:12}:{team_num:3,is_alive:true})}];},'fixture',[10],id);
+  assert.equal(actual.failures.length,1);assert.equal(actual.ticks[0].team_num,3);
+  assert.equal(evidence(actual.ticks).value,9);assert.equal(calls[0].players,undefined);assert.deepEqual(calls[1].players,[id]);
+});
+
+test('explicit unlimited legacy daily cap preserves scoring and requires holder permission to relax',()=>{
+  const old=normalizeContract({}),unlimited=normalizeContract({...old,dailyReliefCapSeconds:null});
+  assert.equal(normalizeExtensionConfiguration({...old,dailyReliefCapSeconds:null}).dailyReliefCapSeconds,null);
+  assert.equal(unlimited.dailyReliefCapSeconds,null);assert.equal(unlimited.scoring,old.scoring);
+  assert.equal(contractIsTighter(unlimited,old),false);assert.equal(contractIsTighter(old,unlimited),true);
+});
+
+test('modern demo round winner strings and legacy numeric values give identical outcomes',()=>{
+  const {buildRoundTape}=require('./parse-demo-worker.cjs');
+  for(const [winner,won] of [['T',true],['CT',false],[2,true],[3,false],['unknown',null]]){
+    const events=[{event_name:'round_start',tick:10},{event_name:'round_end',tick:20,winner}];
+    const ticks=[{tick:10,steamid:id,team_num:2,is_alive:true},{tick:20,steamid:id,team_num:2}];
+    assert.equal(buildRoundTape(events,ticks,id,[id])[0].won,won);
+  }
+});
+
+test('reparsed display repair never reprices or rewrites saved action evidence',()=>{
+  const {displayRepair}=require('./repair-display');
+  const row={map_name:map,player_steam_id:id,stats:{judgement:{netSeconds:-1800}}};
+  const parsed={mapName:map,playerSteamId:id,parserEvidence:{version:2},rank:rank('competitive',9),gameMode:'competitive',result:'win',roundsWon:13,roundsLost:11,rounds:[],judgement:{netSeconds:-9999}};
+  const patch=displayRepair(row,parsed);assert.equal(patch.rank.value,9);assert.equal(patch.roundsWon,13);assert.equal(patch.judgement,undefined);assert.equal(row.stats.judgement.netSeconds,-1800);
+  assert.equal(displayRepair(row,{...parsed,playerSteamId:'other'}),null);
 });
 
 test('rank penalties are monotonic, bounded and require matching demo mode/map',()=>{

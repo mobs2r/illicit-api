@@ -81,3 +81,14 @@ test('resolver messaging HTTP endpoints reject public access and remain safe whe
     assert.deepEqual(await poll.json(),{commands:[],resolverReady:false});
   } finally { child.kill();await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve)); }
 });
+
+test('proven pre-commit image failure releases receipt so the durable queue can retry',async()=>{
+  const h=harness();h.friends[id]=3;let fail=true;
+  const f=require('./card-fixture.cjs').cardFixture(h.resolver.steam,{fetch:async(url,options)=>{if(options.method==='PUT'&&fail)return new Response(null,{status:503});}});
+  const job={id:delivery,steamId:id,imageUrl:'https://illicit.up.railway.app/api/chasterstrike/cards/'+'a'.repeat(64)+'.png'};
+  assert.deepEqual(await h.bot.send(job),{status:'unavailable',retryable:true});
+  assert.equal(f.calls.filter(c=>c.url.includes('/commitfileupload/')).length,0);
+  fail=false;job.imageUrl=job.imageUrl.replace('a'.repeat(64),'b'.repeat(64));
+  assert.equal((await h.bot.send(job)).status,'sent');
+  assert.equal(f.calls.filter(c=>c.url.includes('/commitfileupload/')).length,1);
+});

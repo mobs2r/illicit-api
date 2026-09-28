@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Questrial&family=Nunito:wght@500&display=swap');
+.official-rank { object-fit: contain; flex: 0 0 auto; }
 
 :root {
   color-scheme: normal;
@@ -263,7 +264,17 @@ select option {background:#1f1d2b;color:white}
 .killfeed {list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px;max-height:360px;overflow:auto}
 .killfeed li {display:flex;align-items:center;gap:10px;background:#191824;border-left:2px solid #8984b5;border-radius:5px;padding:10px;font-size:12px}
 .event-tick {color:var(--muted);font-variant-numeric:tabular-nums;font-size:10px}
-.event-action {flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.event-action {flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.5;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px}
+.feed-icon {max-width:74px;width:auto;height:23px;object-fit:contain}
+.feed-actor {color:#edc981}
+.feed-target {color:#9bc4ed}
+.killfeed li.feed-elimination {border:1px solid #514553;border-right:3px solid #a98dba;background:#17151fe8;align-self:end}
+.killfeed li.feed-own {border-color:#b69cd5}
+.killfeed li.feed-event {opacity:.9}
+.killfeed .event-tick {font-size:10px;color:var(--muted)}
+.playercard-preview {margin:12px 0;color:var(--muted)}
+.playercard-preview img {display:block;width:100%;max-width:900px;height:auto;border-radius:12px;margin-inline:auto}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .event-action>span {color:var(--muted)}
 .event-action small {display:block;color:var(--muted)}
 .killfeed li>strong {white-space:nowrap;font-variant-numeric:tabular-nums}

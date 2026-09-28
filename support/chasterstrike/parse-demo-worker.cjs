@@ -98,7 +98,7 @@ function buildRoundTape(events, ticks, steamId, rosterIds = []) {
     else if (name === 'round_end') {
       const player = (snapshots.get(tick) || []).find(row => stringValue(row, 'steamid', 'steam_id') === steamId);
       const endTeam = numberValue(player, 'team_num') || team;
-      const winner = numberValue(event, 'winner');
+      const winner = ({T:2,CT:3})[event.winner] || numberValue(event, 'winner');
       if ([2, 3].includes(endTeam) && [2, 3].includes(winner)) round.won = endTeam === winner;
       round.multiKill = round.kills >= 2 ? round.kills : 0;
       round.clutchWon = round.clutchAlive > 0 && round.won === true;

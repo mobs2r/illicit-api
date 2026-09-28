@@ -1,7 +1,7 @@
 'use strict';
 const sharp = require('sharp');
 const path = require('node:path');
-const { RANK_NAMES, normalizeRank } = require('./ranks');
+const { RANK_NAMES, normalizeRank, rankIconUrl } = require('./ranks');
 const names = { de_mirage:'Mirage',de_dust2:'Dust II',de_inferno:'Inferno',de_nuke:'Nuke',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo',de_cache:'Cache',de_cbble:'Cobblestone',de_anubis:'Anubis',de_ancient:'Ancient',cs_office:'Office',cs_italy:'Italy' };
 const backgrounds = new Set('de_mirage de_dust2 de_inferno de_nuke de_overpass de_train de_vertigo de_cache de_cbble de_anubis de_ancient cs_office cs_italy'.split(' '));
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,6 +23,7 @@ function cardData(log, prefs, lock) {
     selfLock: !privateCard && !lock.keyholder?._id, testLock: !privateCard && lock.isTestLock === true,
     date: privateCard ? '' : Number.isFinite(date.getTime()) ? date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}) + ' UTC' : 'Date unavailable',
     rank: privateCard ? '' : rank ? rank.mode === 'premier' ? `Premier  ${rank.value.toLocaleString('en-US')}` : `${rank.mode === 'wingman' ? 'Wingman' : 'Competitive'}  ${RANK_NAMES[rank.value] || 'Unranked'}` : 'Rank not recorded',
+    rankInfo: privateCard ? null : rank,
     time: hidden ? privateCard ? 'Private' : 'Hidden' : seconds === null ? log.action_status === 'pending' ? 'Pending' : log.action_status === 'skipped' ? '0m' : 'Unconfirmed' : `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.round(Math.abs(seconds)/6)/10}m`,
     tone: hidden || seconds === null || seconds === 0 ? 'neutral' : seconds > 0 ? 'added' : 'removed',
     timeLabel: hidden ? 'TIME PRIVATE' : log.action_status === 'partial' ? 'CONFIRMED CHANGE' : 'TIME CHANGE',
@@ -52,7 +53,20 @@ async function media(map, icon = false) {
 }
 
 const lockPath = 'M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z';
-function cardSvg(data, image, icon) {
+async function rankMedia(rank) {
+  const url=rankIconUrl(rank);if(!url)return null;
+  if(!cache.has(url))cache.set(url,(async()=>{
+    try{
+      const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(5000)});
+      if(!r.ok||Number(r.headers.get('content-length'))>2000000){await r.body?.cancel();return null;}
+      const parts=[];let size=0;for await(const chunk of r.body){size+=chunk.length;if(size>2000000)throw Error('Too large');parts.push(chunk);}
+      return await sharp(Buffer.concat(parts),{limitInputPixels:4000000}).resize(108,42,{fit:'contain',background:'#00000000'}).png().toBuffer();
+    }catch{return null;}
+  })());
+  return cache.get(url);
+}
+
+function cardSvg(data, image, icon, rankIcon) {
   const color = data.tone === 'added' ? '#ff929e' : data.tone === 'removed' ? '#7ce0b6' : '#edeaff';
   const pill = (x, w, text) => '<rect x="' + x + '" y="96" width="' + w + '" height="30" rx="15" fill="#353145" stroke="#58516c"/><text x="' + (x+w/2) + '" y="116" text-anchor="middle" font-size="15" fill="#e2def5">' + escape(text) + '</text>';
   const lock = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + (size*.875) + '" height="' + size + '" viewBox="0 0 448 512"><path fill="currentColor" d="' + lockPath + '"/></svg>';
@@ -91,7 +105,7 @@ function cardSvg(data, image, icon) {
     '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
     '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +
     '<path d="M48 437H1152" stroke="#51495f"/>' +
-    '<text x="48" y="473" class="label">' + (data.rank ? 'RANK' : '') + '</text><text x="48" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>' +
+    '<text x="48" y="473" class="label">' + (data.rank ? 'RANK' : '') + '</text>' + (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'') + '<text x="'+(rankIcon&&!data.private?172:48)+'" y="509" font-size="23"' + fit(data.rank,45,23) + '>' + escape(data.rank) + '</text>' +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
     '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
     '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="49" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
@@ -104,7 +118,7 @@ async function renderCard(data) {
   fontReady ||= Promise.all([['Questrial-Regular.ttf','Questrial'],['Nunito.ttf','Nunito'],['Inter.ttf','Inter']].map(([file,font]) =>
     sharp({text:{text:'.',font,fontfile:path.join(__dirname,'assets',file),rgba:true}}).png().toBuffer()));
   await fontReady;
-  const [image, icon] = data.private ? [null,null] : await Promise.all([media(data.map),media(data.map,true)]);
-  return sharp(Buffer.from(cardSvg(data,image,icon))).png().toBuffer();
+  const [image, icon, rankIcon] = data.private ? [null,null,null] : await Promise.all([media(data.map),media(data.map,true),rankMedia(data.rankInfo)]);
+  return sharp(Buffer.from(cardSvg(data,image,icon,rankIcon))).png().toBuffer();
 }
 module.exports = { cardData, cardSvg, renderCard };
