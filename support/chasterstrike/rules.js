@@ -1,5 +1,7 @@
 'use strict';
 const { rankPenalty } = require('./ranks');
+const { MODES, DEFAULT_MODES } = require('./modes');
+const { eventSeconds, objectiveSeconds } = require('./event-tape');
 
 const PRESETS = Object.freeze({
   merciful: Object.freeze({ death: 120, kill: 120, assistFraction: 0.35, headshot: 15, firstDeath: 30, multiKill: 30, clutch: 120, clutchFreeze: false, loss: 300, lowKd: 300, win: -900, greatKd: -1200, mvp: -120, cap: 5400 }),
@@ -12,11 +14,24 @@ function isPunishmentPreset(value) {
 }
 
 function normalizeContract(value = {}) {
-  const preset = value.preset ?? 'balanced';
+  const modern = value.scoring === 'rank_v2';
+  const preset = modern ? 'balanced' : value.preset ?? 'balanced';
   if (!isPunishmentPreset(preset)) throw new Error('Unknown Chaster-Strike preset');
   const template = PRESETS[preset];
   const scoring = value.scoring ?? 'legacy';
-  if (!['legacy', 'rank_v1'].includes(scoring)) throw new Error('Invalid scoring policy');
+  if (!['legacy', 'rank_v1', 'rank_v2'].includes(scoring)) throw new Error('Invalid scoring policy');
+  if(modern){
+    for(const key of ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze'])if(value[key]!==undefined&&typeof value[key]!=='boolean')throw new Error(`Invalid contract ${key}`);
+    const modes=value.enabledModes ?? DEFAULT_MODES;
+    if(!Array.isArray(modes)||modes.some(m=>!MODES.includes(m)))throw new Error('Invalid match modes');
+    return {preset,scoring,killCredit:150,deathTax:180,assistFraction:.3,
+      dailyReliefCapSeconds:null,officialOnly:true,
+      kickPenaltySeconds:value.kickPenaltyEnabled===true?600:0,
+      coopBonusSeconds:value.coopEnabled===true?300:0,
+      kickPenaltyEnabled:value.kickPenaltyEnabled===true,coopEnabled:value.coopEnabled===true,
+      bombEnabled:value.bombEnabled!==false,hostageEnabled:value.hostageEnabled!==false,flashesEnabled:value.flashesEnabled!==false,
+      clutchFreeze:value.clutchFreeze===true,enabledModes:[...new Set(modes)]};
+  }
   const bounded = (key, fallback, min, max) => {
     const n = value[key] ?? fallback;
     if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) throw new Error(`Invalid contract ${key}`);
@@ -39,20 +54,26 @@ function normalizeContract(value = {}) {
 
 function contractIsTighter(next, previous) {
   const a = normalizeContract(next), b = normalizeContract(previous);
+  if(a.scoring==='rank_v2'||b.scoring==='rank_v2'){
+    if(a.scoring!==b.scoring)return false;
+    if(JSON.stringify([...a.enabledModes].sort())!==JSON.stringify([...b.enabledModes].sort()))return false;
+    if(a.bombEnabled!==b.bombEnabled||a.hostageEnabled!==b.hostageEnabled||a.flashesEnabled!==b.flashesEnabled)return false;
+  }
   const order = ['merciful', 'balanced', 'strict'];
   return order.indexOf(a.preset) >= order.indexOf(b.preset)
     && (a.scoring === b.scoring || a.scoring === 'rank_v1' && b.scoring === 'legacy')
     && a.killCredit <= b.killCredit && a.deathTax >= b.deathTax
     && a.assistFraction <= b.assistFraction && (!b.clutchFreeze || a.clutchFreeze)
-    && (!b.officialOnly || a.officialOnly) && a.dailyReliefCapSeconds <= b.dailyReliefCapSeconds
+    && (!b.officialOnly || a.officialOnly) && (a.dailyReliefCapSeconds ?? Infinity) <= (b.dailyReliefCapSeconds ?? Infinity)
     && a.kickPenaltySeconds >= b.kickPenaltySeconds && a.coopBonusSeconds <= b.coopBonusSeconds;
 }
 
 function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   if (!isPunishmentPreset(preset)) throw new Error('Unknown Chaster-Strike preset');
   const contract = normalizeContract({ ...savedContract, preset });
-  const rules = PRESETS[preset];
-  const rankScoring = contract.scoring === 'rank_v1' ? rankPenalty(stats) : { multiplier: 1, rank: null };
+  const rules = PRESETS[contract.preset];
+  const modern=contract.scoring==='rank_v2';
+  const rankScoring = contract.scoring.startsWith('rank_') ? rankPenalty(stats) : { multiplier: 1, rank: null };
   let scaledPenalties = 0;
   const breakdown = [];
   const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
@@ -81,26 +102,41 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
     const multi = Math.max(0, count(round.kills) - 1) * rules.multiKill;
     const clutch = round.clutchWon === true ? rules.clutch : 0;
     line(`ROUND ${count(round.n)} · ${round.won === true ? 'Won' : round.won === false ? 'Lost' : 'Unknown'} · ${count(round.kills)}K / ${count(round.deaths)}D / ${count(round.assists)}A${tax ? ' · First death' : ''}${multi ? ' · Multi-kill' : ''}${clutch ? ' · Clutch won' : ''}`, tax - multi - clutch);
+    const objective=objectiveSeconds(round.eventCounts,contract,rankScoring.multiplier);
+    if(objective)line(`ROUND ${count(round.n)} · Objectives / flashes`,objective);
   }
   if (rankScoring.multiplier > 1) line(`RANK · ${rankScoring.rank.mode === 'premier' ? 'Premier' : rankScoring.rank.mode === 'wingman' ? 'Wingman' : 'Map rank'} · ${rankScoring.multiplier.toFixed(2)}× penalties`, scaledPenalties * (rankScoring.multiplier - 1));
   const mode = String(stats.gameMode || 'unknown').toLowerCase();
-  const confidence = /^(competitive|premier|wingman)$/.test(mode) ? 'high' : 'low';
-  const modeWarning = confidence === 'low' ? `Mode ${mode}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
+  const confidence = (modern?MODES.includes(mode):/^(competitive|premier|wingman)$/.test(mode)) ? 'high' : 'low';
+  const excluded=modern&&!contract.enabledModes.includes(mode);
+  const modeWarning = excluded ? `Mode ${mode} is not selected or could not be identified. No lock changes are planned.` : confidence === 'low' ? `Mode ${mode}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
   const rawSeconds = breakdown.reduce((total, item) => total + item.seconds, 0);
-  let netSeconds = Math.max(-1800, Math.min(rules.cap, rawSeconds));
-  netSeconds = Math.max(-Math.floor(contract.dailyReliefCapSeconds), netSeconds);
+  let netSeconds = modern ? Math.min(rules.cap, rawSeconds) : Math.max(-1800, Math.min(rules.cap, rawSeconds));
+  if(contract.dailyReliefCapSeconds!==null)netSeconds = Math.max(-Math.floor(contract.dailyReliefCapSeconds), netSeconds);
   if (confidence === 'low' && contract.officialOnly) netSeconds = Math.max(0, netSeconds);
+  if(excluded)netSeconds=0;
   if (netSeconds !== rawSeconds) line('MATCH · Cap / mode adjustment', netSeconds - rawSeconds);
   const actions = [];
   if (netSeconds > 0) actions.push({ name: 'add_time', seconds: netSeconds, reason: 'CS2 performance penalty' });
   if (netSeconds < 0) actions.push({ name: 'remove_time', seconds: Math.abs(netSeconds), reason: 'CS2 performance reward' });
   const thrown = rounds.some(round => round?.matchPoint === true && round.won === false && count(round.clutchAlive) >= 3 && round.clutchWon === false);
-  if (contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= 16))) {
+  if (!excluded && contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= 16))) {
     actions.push({ name: 'freeze', reason: thrown ? 'Lost match-point 1v3+ clutch' : 'Severe loss: below 0.60 K/D with 16+ deaths' });
   }
+  const roundEvents=rounds.filter(round=>Array.isArray(round.events)).map(round=>{
+    let killsSeen=0,deathSeen=false;
+    const events=round.events.map(event=>{
+      let seconds=eventSeconds(event,contract,rules,rankScoring.multiplier);
+      if(event.kind==='player_death'&&event.ownTarget&&!deathSeen){if(round.firstDeath)seconds+=Math.round(rules.firstDeath*rankScoring.multiplier);deathSeen=true;}
+      if(event.kind==='player_death'&&event.ownActor&&!event.ownTarget){killsSeen++;if(killsSeen>1)seconds-=rules.multiKill;}
+      return {...event,seconds:excluded?0:seconds};
+    });
+    if(round.clutchWon)events.push({kind:'clutch',label:'clutch won',actor:'You',tick:events.at(-1)?.tick||0,seconds:excluded?0:-rules.clutch});
+    return {n:round.n,events};
+  });
 
   return {
-    preset,
+    preset:contract.preset,
     contract,
     rankScoring: { policy: contract.scoring, ...rankScoring },
     confidence,
@@ -108,7 +144,8 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
     actions,
     netSeconds,
     breakdown,
-    summary: netSeconds > 0
+    roundEvents,
+    summary: excluded ? modeWarning : netSeconds > 0
       ? 'Time will be added to the selected lock.'
       : netSeconds < 0
         ? 'This performance earned temporary relief.'

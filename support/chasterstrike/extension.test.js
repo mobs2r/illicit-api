@@ -1,6 +1,7 @@
 'use strict';
 require('./commands.test');
 require('./ranks.test');
+require('./events.test');
 
 const test = require('node:test');
 require('./standalone.test');
@@ -116,8 +117,11 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }
-  assert.ok(config.includes('manualApproval'));
-  assert.ok(config.includes('dailyReliefCapSeconds'));
+  const settings=fs.readFileSync(path.join(root,'settings-ui.js'),'utf8');
+  assert.ok(config.includes('StrikeSettings.read(form)'));
+  assert.ok(settings.includes('manualApproval'));
+  assert.ok(!settings.includes('type="number"'));
+  assert.ok(!settings.includes('<select'));
   assert.match(server, /'https:\/\/chaster\.app'/);
   assert.match(server, /'https:\/\/\*\.chaster\.app'/);
   assert.match(server, /app\.post\('\/webhooks\/chasterstrike', requireChasterStrikeWebhookAuth/);

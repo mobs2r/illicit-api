@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { isPunishmentPreset, normalizeContract } = require('./rules');
 const { normalizeRank } = require('./ranks');
+const { MODES } = require('./modes');
 
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
@@ -37,6 +38,10 @@ function cleanIdentifier(value, maxLength = 180) {
 
 function normalizeExtensionConfiguration(value) {
   const source = plainObject(value);
+  if(source.scoring==='rank_v2'||Object.keys(source).length===0)return {
+    ...normalizeContract({...source,scoring:'rank_v2'}),
+    manualApproval:source.manualApproval===true,leaderboardEnabled:source.leaderboardEnabled!==false
+  };
   const preset = isPunishmentPreset(source.preset) ? source.preset : DEFAULT_EXTENSION_CONFIGURATION.preset;
   const requestedCap = Number(source.dailyReliefCapSeconds);
   const dailyReliefCapSeconds = [0, 900, 1800].includes(requestedCap)
@@ -223,12 +228,20 @@ function publicMatchStats(value) {
     result[key] = Math.max(0, Math.min(100000, Number(s[key]) || 0));
   }
   result.result = ['win','loss','tie'].includes(s.result) ? s.result : 'unknown';
-  result.gameMode = ['premier','competitive','wingman'].includes(s.gameMode) ? s.gameMode : 'unknown';
+  result.gameMode = MODES.includes(s.gameMode) ? s.gameMode : 'unknown';
   result.rank = normalizeRank(s.rank, s.mapName);
   result.kicked = s.kick?.verified === true;
   result.coop = s.coop?.verified === true;
+  result.modeWarning = String(s.judgement?.modeWarning||'').slice(0,240);
   result.breakdown = (Array.isArray(s.judgement?.breakdown) ? s.judgement.breakdown : []).slice(0,100).map(row => ({ label: String(row.label || '').slice(0,180), seconds: Math.max(-31536000,Math.min(31536000,Number(row.seconds)||0)) }));
-  result.rounds = (Array.isArray(s.rounds) ? s.rounds : []).slice(0,100).map(r=>({ n:Number(r.n)||0, won:r.won === true ? true : r.won === false ? false : null, kills:Number(r.kills)||0, deaths:Number(r.deaths)||0, assists:Number(r.assists)||0 }));
+  const tapes=new Map((Array.isArray(s.judgement?.roundEvents)?s.judgement.roundEvents:[]).map(round=>[round.n,round.events]));
+  result.rounds = (Array.isArray(s.rounds) ? s.rounds : []).slice(0,100).map(r=>({ n:Number(r.n)||0, won:r.won === true ? true : r.won === false ? false : null, kills:Number(r.kills)||0, deaths:Number(r.deaths)||0, assists:Number(r.assists)||0,
+    eventsTruncated:r.eventsTruncated===true,
+    events:(Array.isArray(tapes.get(r.n))?tapes.get(r.n):Array.isArray(r.events)?r.events:[]).slice(0,513).map(event=>({
+      tick:Math.max(0,Number(event.tick)||0),label:String(event.label||'Event').slice(0,80),actor:String(event.actor||'').slice(0,80),target:String(event.target||'').slice(0,80),weapon:String(event.weapon||'').slice(0,80),
+      seconds:typeof event.seconds==='number'&&Number.isFinite(event.seconds)?Math.max(-31536000,Math.min(31536000,event.seconds)):null
+    }))
+  }));
   return result;
 }
 

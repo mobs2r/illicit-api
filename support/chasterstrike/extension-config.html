@@ -12,19 +12,7 @@
     <section class="panel">
       <form class="form" id="configForm" hidden>
         <div class="section-copy"><h2>Settings</h2><p>Choose how verified matches affect this lock.</p></div>
-        <div class="field rank-policy"><span>Rank-based</span><strong>1× → 2×</strong><small>Performance penalties rise with the demo’s starting rank. Premier: +0.2× per 5,000 rating, up to 2×. Competitive and Wingman: Silver I 1× to Global Elite 2×, kept separate per map. Missing or unranked: 1×. Rewards, kicks and caps stay unchanged.</small><span class="field-help" id="rankPolicyNotice"></span></div>
-        <div class="divider"></div>
-        <label class="toggle"><input id="officialOnly" type="checkbox"><span><strong>Competitive</strong><small>Unknown and casual modes cannot grant relief.</small></span></label>
-        <label class="toggle"><input id="clutchFreeze" type="checkbox"><span><strong>Freeze</strong><small>Freeze on a qualifying severe loss.</small></span></label>
-        <label class="toggle"><input id="manualApproval" type="checkbox"><span><strong>Review</strong><small>Hold results for manual review. Leave off for automatic application.</small></span></label>
-        <label class="field"><small>Relief</small><select id="dailyReliefCapSeconds"><option value="1800">30m / day</option><option value="900">15m / day</option><option value="0">Off</option></select><span class="field-help">Maximum relief per UTC day.</span></label>
-        <div class="settings-grid">
-          <label class="field"><span>Kills</span><input id="killCredit" type="number" min="0" max="600" step="1"><small>Relief per kill, in seconds.</small></label>
-          <label class="field"><span>Deaths</span><input id="deathTax" type="number" min="0" max="1200" step="1"><small>Penalty per death, in seconds.</small></label>
-          <label class="field"><span>Kicks</span><input id="kickPenaltySeconds" type="number" min="0" max="7200" step="1"><small>Confirmed kick penalty, in seconds. 0 disables.</small></label>
-          <label class="field"><span>Keyholder Co-Op</span><input id="coopBonusSeconds" type="number" min="0" max="900" step="1"><small>Relief for verified play on the same team. 0 disables.</small></label>
-        </div>
-        <label class="toggle"><input id="leaderboardEnabled" type="checkbox"><span><strong>Leaderboard</strong><small>Share results within the keyholder's group.</small></span></label>
+        <div id="settingsControls" class="settings-content"></div>
         <p class="save-state" id="saveState" aria-live="polite"></p>
       </form>
       <div class="loading" id="loading"><p>Loading configuration…</p></div>
@@ -35,6 +23,7 @@
       <p>Built by Illicit Corporation. Your lock remains under Chaster's control.</p>
     </footer>
   </main>
+  <script src="/chaster-strike/extension/assets/settings.js" defer></script>
   <script src="/chaster-strike/extension/assets/config.js" defer></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ test('scaling adds only rank performance penalties and keeps fixed kicks, reward
 });
 
 test('new extension settings use ranks, old saved contracts require Save; disabling ranks is not tighter',()=>{
-  assert.equal(normalizeExtensionConfiguration({}).scoring,'rank_v1');
+  assert.equal(normalizeExtensionConfiguration({}).scoring,'rank_v2');
   const old=normalizeExtensionConfiguration({preset:'strict'});
   assert.equal(old.scoring,'legacy');
   const next={...old,scoring:'rank_v1'};

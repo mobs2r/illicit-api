@@ -254,6 +254,28 @@ select option {background:#1f1d2b;color:white}
 .round-strip span {border-radius:4px;padding:5px 7px;font-size:11px;background:#343145}
 .round-strip .won {background:#234238;color:#90e3bc}
 .round-strip .lost {background:#452d39;color:#f3a0ae}
+.round-strip button {border:1px solid transparent;border-radius:6px;padding:8px 11px;background:#343145;color:var(--ink);font:inherit;cursor:pointer}
+.round-strip button[aria-pressed="true"] {border-color:#c1b8ff;box-shadow:0 0 0 1px #c1b8ff}
+.round-detail {border:1px solid var(--line);padding:16px;border-radius:10px;min-width:0}
+.round-detail h3 {margin:0;font-size:17px}
+.round-detail .section-heading {gap:12px;flex-wrap:wrap;font-size:13px}
+.replay-controls {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.killfeed {list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px;max-height:360px;overflow:auto}
+.killfeed li {display:flex;align-items:center;gap:10px;background:#191824;border-left:2px solid #8984b5;border-radius:5px;padding:10px;font-size:12px}
+.event-tick {color:var(--muted);font-variant-numeric:tabular-nums;font-size:10px}
+.event-action {flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.event-action>span {color:var(--muted)}
+.event-action small {display:block;color:var(--muted)}
+.killfeed li>strong {white-space:nowrap;font-variant-numeric:tabular-nums}
+.settings-heading {padding:18px 16px 0}
+fieldset {border:0;padding:0;margin:0;min-width:0}
+legend {padding:0;margin-bottom:12px;font-size:17px}
+.mode-settings .field-help {margin-top:10px}
+.unavailable {opacity:.65}
+.settings-open #app {min-height:calc(100vh - 32px);align-content:start}
+.settings-open #app>:not(.hero-row):not(#connectionSection):not(#setupResult):not(#refreshState) {display:none}
+.settings-open .site-footer {display:none}
+[hidden] {display:none!important}
 .breakdown {display:grid;gap:0;max-height:300px;overflow:auto}
 .breakdown>div {display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.5}
 .breakdown strong {white-space:nowrap;font-weight:400}

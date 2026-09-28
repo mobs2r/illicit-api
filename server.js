@@ -11892,7 +11892,7 @@ async function analyzeCs2DemoFile(demoPath, playerQuery) {
     const { stdout } = await execFileAsync(
       process.execPath,
       [workerPath, demoPath, Buffer.from(playerQuery, 'utf8').toString('base64url')],
-      { timeout: 180000, maxBuffer: 2 * 1024 * 1024, windowsHide: true }
+      { timeout: 180000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
     );
     return JSON.parse(String(stdout || '').trim());
   } catch (error) {
@@ -16196,7 +16196,7 @@ async function applyChasterStrikeResult(accountId, analysisId, options = {}) {
         FROM chasterstrike_demo_logs CROSS JOIN LATERAL jsonb_array_elements(planned_actions) AS action
         WHERE account_id = $1 AND relief_reserved_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
         AND action->>'name' = 'remove_time'`, [accountId]);
-      if (relief + Number(reserved.rows[0].seconds) > currentContract.dailyReliefCapSeconds) throw chasterStrikeHttpError(409, 'Daily relief cap reached. No action was attempted; this judgement remains pending.');
+      if (currentContract.dailyReliefCapSeconds !== null && relief + Number(reserved.rows[0].seconds) > currentContract.dailyReliefCapSeconds) throw chasterStrikeHttpError(409, 'Daily relief cap reached. No action was attempted; this judgement remains pending.');
       if (savedPlan.confidence !== 'high' && currentContract.officialOnly) throw chasterStrikeHttpError(403, 'The current contract refuses relief for unverified modes.');
     }
     claimed = await claimClient.query(
@@ -28167,6 +28167,7 @@ const chasterStrikeExtensionFiles = Object.freeze({
   '/chaster-strike/extension/config': ['extension-config.html', 'text/html; charset=utf-8'],
   '/chaster-strike/extension/assets/extension.css': ['extension.css', 'text/css; charset=utf-8'],
   '/chaster-strike/extension/assets/main.js': ['extension-main.js', 'application/javascript; charset=utf-8'],
+  '/chaster-strike/extension/assets/settings.js': ['settings-ui.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/config.js': ['extension-config.js', 'application/javascript; charset=utf-8']
 });
 

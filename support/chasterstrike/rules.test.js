@@ -108,7 +108,7 @@ test('synthetic worker rows count combat, objectives and decisive clutch without
   assert.equal(death.deaths, 1);
 });
 
-function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', canRemoveTime = true } = {}) {
+function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', canRemoveTime = true, contract = normalizeContract({ dailyReliefCapSeconds: 60 }) } = {}) {
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8');
   const start = source.indexOf('async function applyChasterStrikeResult(');
   const routeStart = source.indexOf("app.post('/api/chasterstrike/:analysisId/apply',", start);
@@ -118,13 +118,13 @@ function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', c
     planned_actions: [{ name: 'remove_time', seconds }], stats: { judgement: {
       confidence,
       modeWarning: confidence === 'high' ? '' : 'Unknown mode',
-      contract: normalizeContract({ dailyReliefCapSeconds: 60 })
+      contract
     } }
   }));
   let route, remoteCalls = 0, lockTail = Promise.resolve();
   const query = async (sql, args = []) => {
     if (/SELECT \* FROM chasterstrike_demo_logs/.test(sql)) return { rows: logs.filter(l => l.id === args[0] && l.account_id === args[1]).map(l => structuredClone(l)) };
-    if (/SELECT contract/.test(sql)) return { rows: [{ contract: normalizeContract({ dailyReliefCapSeconds: 60 }) }] };
+    if (/SELECT contract/.test(sql)) return { rows: [{ contract }] };
     if (/SELECT 1 FROM chasterstrike_lock_profiles/.test(sql)) return { rows: [], rowCount: 0 };
     if (/SELECT COALESCE\(SUM/.test(sql)) return { rows: [{ seconds: logs.filter(l => l.reserved).reduce((sum, l) => sum + l.planned_actions[0].seconds, 0) }] };
     if (/SET action_status = 'processing'/.test(sql)) {
@@ -148,7 +148,7 @@ function applyHarness({ seconds = 60, failRemote = false, confidence = 'high', c
     savedChasterStrikePlan: log => log.stats.judgement,
     normalizeContract,
     normalizeExtensionConfiguration,
-    loadChasterStrikeContract: async () => normalizeContract({ dailyReliefCapSeconds: 60 }),
+    loadChasterStrikeContract: async () => contract,
     contractIsTighter,
     chasterStrikeHttpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }),
     fetchChasterLocks: async () => [{ id: 'private-test-lock', active: true, canRemoveTime }],
@@ -191,6 +191,14 @@ test('concurrent Apply requests cannot exceed daily relief or repeat a judgement
   const applied = h.logs.findIndex(l => l.action_status === 'applied');
   assert.equal((await h.request(applied)).statusCode, 409);
   assert.equal(h.remoteCalls(), 1);
+});
+test('uncapped v2 relief allows separate large rewards but still refuses replay',async()=>{
+  const h=applyHarness({seconds:7200,contract:normalizeContract({scoring:'rank_v2'})});
+  const results=await Promise.all([h.request(0),h.request(1)]);
+  assert.deepEqual(results.map(r=>r.statusCode),[200,200]);
+  assert.equal(h.remoteCalls(),2);
+  assert.equal((await h.request(0)).statusCode,409);
+  assert.equal(h.remoteCalls(),2);
 });
 
 test('failed remote action is terminal and keeps its relief reservation', async () => {

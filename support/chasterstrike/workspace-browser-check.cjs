@@ -10,6 +10,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
   const browser=await chromium.launch({headless:true,channel:'msedge'});
   try {
     const page=await browser.newPage({viewport:{width:1280,height:850}});
+    page.setDefaultTimeout(15000);
     await page.clock.install();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const fixture={auth:{signedIn:true},identity:{steamId:'76561198000000001',wearerLinked:true,holderLinked:true},selfLock:true,role:'wearer',lock:{id:'l',title:'Self-lock'},session:{config:normalizeExtensionConfiguration({kickPenaltySeconds:600,coopBonusSeconds:300})},readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},analyses:[
@@ -17,6 +18,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       {id:'m2',mapName:'de_inferno',analyzedAt:'2026-09-27T21:00:00Z',actionStatus:'pending',plannedActions:[{name:'add_time',seconds:960}],stats:{result:'loss',kills:9,deaths:17,assists:4,kdRatio:.53,kicked:true}}
     ]};
     fixture.analyses[0].stats.rank={source:'demo',mode:'premier',map:'de_mirage',value:18000,endValue:18100};
+    fixture.analyses[0].stats.rounds[0].events=[{tick:10,label:'eliminated',actor:'You <safe>',target:'Enemy',weapon:'AK-47',seconds:-165},{tick:20,label:'team flash',actor:'You',target:'Teammate',seconds:40},{tick:30,label:'planted',actor:'You',seconds:-60}];
     fixture.analyses[1].stats.rank={source:'demo',mode:'competitive',map:'de_inferno',value:8,endValue:8};
     fixture.analyses[1].actionStatus='failed';
     fixture.lock.isTestLock=true;
@@ -30,19 +32,19 @@ const {normalizeExtensionConfiguration}=require('./extension');
         const body=route.request().postDataJSON();
         if(part==='configuration'){
           assert.equal(body.configurationToken,'configuration-fixture');
-          if(route.request().method()==='PUT'){assert.equal(body.config.scoring,'rank_v1');assert.equal(body.config.deathTax,300);return route.fulfill({json:{config:body.config}});}
+          if(route.request().method()==='PUT'){assert.equal(body.config.scoring,'rank_v2');assert.equal(body.config.deathTax,undefined);assert.ok(body.config.enabledModes.includes('rush'));return route.fulfill({json:{config:body.config}});}
           return route.fulfill({json:{config:normalizeExtensionConfiguration({preset:'strict'})}});
         }
         assert.equal(body.mainToken,'fixture-token');
         if(part==='session')return route.fulfill(failureStatus?{status:failureStatus,json:{error:'Session expired'}}:{json:fixture});
-        if(part==='settings'){assert.equal(body.config.kickPenaltySeconds,1200);assert.equal(body.config.scoring,'rank_v1');fixture.session.config=body.config;saved++;return route.fulfill({json:{config:body.config}});}
+        if(part==='settings'){assert.equal(body.config.kickPenaltyEnabled,false);assert.equal(body.config.kickPenaltySeconds,undefined);assert.equal(body.config.scoring,'rank_v2');fixture.session.config=normalizeExtensionConfiguration(body.config);saved++;return route.fulfill({json:{config:fixture.session.config}});}
         if(part==='steam-connection'){assert.equal(body.steamId,fixture.identity.steamId);return route.fulfill({json:{success:true}});}
         if(part==='login')return route.fulfill({json:{url:'https://strike.test/signed-in'}});
         if(part==='notifications'){assert.equal(body.enabled,true);assert.equal(body.discreet,false);fixture.notifications={...fixture.notifications,...body};return route.fulfill({json:{notifications:fixture.notifications}});}
         if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
-      const file={'main.js':'extension-main.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','settings.js':'settings-ui.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'text/html'});
     });
     let visits=0;
@@ -81,42 +83,65 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.match(await page.locator('.premier-rank').textContent(),/18,100/);
     assert.doesNotMatch(await page.locator('.competitive-ranks').textContent(),/Mirage|18,100/);
     assert.match(await page.locator('.competitive-ranks').textContent(),/Inferno.*Gold Nova II/);
-    await page.locator('#match-m2 summary').click();
+    await page.locator('#match-m2 > summary').click();
     await page.getByText('Time change unconfirmed.',{exact:false}).waitFor();
-    await page.locator('#match-m2 summary').click();
+    await page.locator('#match-m2 > summary').click();
     assert.match(await page.locator('#lockTime').textContent(),/^1d 01:01:/);
     assert.equal(await page.locator('.holder-profiles').count(),0);
     const before=await page.locator('#lockTime').textContent();
     await page.clock.fastForward(2000);
     assert.notEqual(await page.locator('#lockTime').textContent(),before);
-    await page.locator('#match-m1 summary').click();
+    await page.locator('#match-m1 > summary').click();
     await page.getByText('Keyholder Co-Op verified',{exact:true}).waitFor();
+    assert.equal(await page.locator('.round-detail:visible').count(),0);
+    await page.getByRole('button',{name:'Round 1',exact:true}).click();
+    assert.equal(await page.locator('.killfeed li:visible').count(),3);
+    assert.match(await page.locator('.killfeed').textContent(),/You <safe>.*−165s.*\+40s/s);
+    assert.equal(await page.locator('safe').count(),0);
+    await page.getByRole('button',{name:'Replay',exact:true}).click();
+    assert.equal(await page.locator('.killfeed li:visible').count(),0);
+    await page.clock.fastForward(750);
+    assert.equal(await page.locator('.killfeed li:visible').count(),1);
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.getByRole('button',{name:'Next',exact:true}).click();
+    assert.equal(await page.locator('.killfeed li:visible').count(),2);
+    await page.getByRole('button',{name:'Round 2',exact:true}).click();
+    await page.getByText('Event replay is unavailable for this older demo.',{exact:true}).waitFor();
+    assert.equal(await page.locator('.killfeed').count(),0);
+    await page.getByRole('button',{name:'Round 1',exact:true}).click();
+    await page.locator('#refreshSession').click();
+    await page.locator('[data-round="0"][aria-pressed="true"]').waitFor();
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
-    await page.locator('#connectionSection summary').click();
+    await page.locator('#openSettings').click();
+    assert.equal(await page.locator('.feed').isVisible(),false);
+    assert.equal(await page.locator('.site-footer').isVisible(),false);
+    assert.equal(await page.locator('#settingsForm input[type="number"],#settingsForm select').count(),0);
+    assert.equal(await page.locator('#settingsForm [name="enabledModes"]').count(),8);
+    assert.ok(await page.locator('#connectionSection').isVisible());
     assert.equal(await page.locator('#notificationsForm [name="enabled"]').isChecked(),false);
     await page.locator('#notificationsForm [name="enabled"]').check();
     await page.locator('#notificationsForm [name="discreet"]').uncheck();
-    await page.locator('[name="killCredit"]').fill('177');
+    await page.locator('[name="bombEnabled"]').uncheck();
     await page.locator('#notificationsForm button[type="submit"]').click();
     await page.getByText('Saved.',{exact:true}).waitFor();
     assert.equal(fixture.notifications.enabled,true);
-    assert.equal(await page.locator('[name="killCredit"]').inputValue(),'177');
+    assert.equal(await page.locator('[name="bombEnabled"]').isChecked(),false);
     await page.locator('#checkBot').click();await page.getByText('Friends. Ready to send.',{exact:true}).waitFor();
     assert.equal(await page.locator('a[href="steam://run/730"]').textContent(),'Get ↗');
-    await page.locator('[name="kickPenaltySeconds"]').fill('1200');
+    await page.locator('[name="kickPenaltyEnabled"]').uncheck();
     await page.locator('#refreshSession').click();
-    assert.equal(await page.locator('[name="kickPenaltySeconds"]').inputValue(),'1200');
+    assert.equal(await page.locator('[name="kickPenaltyEnabled"]').isChecked(),false);
     await page.locator('#settingsForm button').click();
     await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(saved,1);
     await page.screenshot({path:path.join(output,'settings.png'),fullPage:true});
-    await page.locator('#connectionSection summary').click();
+    await page.locator('#closeSettings').click();
     for(const width of [390,320]){
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await page.screenshot({path:path.join(output,`mobile-${width}.png`),fullPage:true});
-      await page.locator('#connectionSection summary').click();
+      await page.locator('#openSettings').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-      await page.locator('#connectionSection summary').click();
+      await page.locator('#closeSettings').click();
     }
     fixture.lock.isTestLock=false;
     await page.locator('#refreshSession').click();await page.getByText('Standard Lock',{exact:true}).waitFor();
@@ -141,10 +166,10 @@ const {normalizeExtensionConfiguration}=require('./extension');
     }
     fixture.lock.timer={state:'hidden',remainingSeconds:null};
     fixture.holderLinks.omerta=null;
-    await page.locator('#connectionSection summary').click();
-    await page.locator('[name="killCredit"]').fill('199');
-    await page.locator('#refreshSession').click();await page.getByRole('timer').filter({hasText:'Hidden'}).waitFor();
-    assert.equal(await page.locator('[name="killCredit"]').inputValue(),'199');
+    await page.locator('#openSettings').click();
+    await page.locator('[name="hostageEnabled"]').uncheck();
+    await page.locator('#refreshSession').click();await page.locator('#lockTime').filter({hasText:'Hidden'}).waitFor({state:'attached'});
+    assert.equal(await page.locator('[name="hostageEnabled"]').isChecked(),false);
     await visit();await page.getByRole('timer').filter({hasText:'Hidden'}).waitFor();
     assert.equal(await page.locator('.holder-profiles a').count(),2);
     await page.locator('#leaderboardSection summary').click();await page.getByText('Player <safe> · You',{exact:true}).waitFor();
@@ -161,7 +186,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.goto('https://strike.test/config#'+encodeURIComponent(JSON.stringify({partnerConfigurationToken:'configuration-fixture'})));
     await page.locator('#configForm').waitFor();
     assert.equal(await page.locator('#preset').count(),0);
-    await page.getByText('Saving enables rank-based penalties for future analyses.',{exact:false}).waitFor();
+    await page.getByText('Save to enable the new rules for future analyses.',{exact:false}).waitFor();
     await page.evaluate(()=>dispatchEvent(new MessageEvent('message',{origin:'https://chaster.app',data:JSON.stringify({type:'chaster',event:'partner_configuration_save'})})));
     await page.getByText('Saved.',{exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

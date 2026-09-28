@@ -1,5 +1,7 @@
 'use strict';
 const { rankEvidence } = require('./ranks');
+const { demoMode } = require('./modes');
+const { recordedEvent } = require('./event-tape');
 
 // Native bindings are loaded only by main(), never by synthetic-row tests.
 
@@ -51,12 +53,23 @@ function buildRoundTape(events, ticks, steamId, rosterIds = []) {
     if (!snapshots.has(tick)) snapshots.set(tick, []);
     snapshots.get(tick).push(row);
   }
-  const blank = n => ({ n, won: null, kills: 0, deaths: 0, assists: 0, headshots: 0, firstDeath: false, multiKill: 0, clutchAlive: 0, clutchWon: false, planted: false, defused: false, matchPoint: false });
+  const blank = n => ({ n, won: null, kills: 0, deaths: 0, assists: 0, headshots: 0, firstDeath: false, multiKill: 0, clutchAlive: 0, clutchWon: false, planted: false, defused: false, matchPoint: false, events:[], eventCounts:{plants:0,defuses:0,rescues:0,enemyFlashes:0,teamFlashes:0} });
   const rounds = [];
   let round = blank(1), alive = new Map(), team = 0, deathCount = 0, started = false;
   const userId = row => stringValue(row, 'user_steamid', 'userid_steamid', 'user_xuid', 'userid_xuid');
   for (const event of ordered) {
+    if(event.is_warmup_period===true)continue;
     const name = eventName(event), tick = numberValue(event, 'tick');
+    const entry=recordedEvent(event,steamId);
+    const targetRound=started?round:rounds[rounds.length-1];
+    if(entry&&targetRound){
+      if(targetRound.events.length<512)targetRound.events.push(entry);else targetRound.eventsTruncated=true;
+      if(entry.ownActor){
+        const key=({bomb_planted:'plants',bomb_defused:'defuses',hostage_rescued:'rescues'})[name];
+        if(key)targetRound.eventCounts[key]++;
+        if(name==='player_blind'&&entry.effective&&entry.relation!=='unknown')targetRound.eventCounts[entry.relation==='enemy'?'enemyFlashes':'teamFlashes']++;
+      }
+    }
     if (name === 'round_start') {
       round = blank(rounds.length + 1);
       started = true;
@@ -128,7 +141,8 @@ function main() {
   if (!demoPath || !playerQuery) throw new Error('The parser did not receive a demo and player.');
   const header = parseHeader(demoPath) || {};
   const players = asRows(parsePlayerInfo(demoPath));
-  const events = asRows(parseEvents(demoPath, ['player_death', 'player_disconnect', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match'], undefined, ['is_warmup_period']));
+  const eventNames=['player_death','player_hurt','player_blind','player_disconnect','round_mvp','round_start','round_end','bomb_planted','bomb_defused','bomb_beginplant','bomb_begindefuse','hostage_rescued','hostage_follows','cs_win_panel_match','server_cvar'];
+  const events = asRows(parseEvents(demoPath,eventNames,['team_num'],['is_warmup_period'])).filter(event=>event.is_warmup_period!==true);
   const player = findPlayer(players, playerQuery);
   const steamId = stringValue(player, 'steamid', 'steam_id');
   const playerName = stringValue(player, 'name') || 'Unknown player';
@@ -147,7 +161,7 @@ function main() {
   const roundTicks = [...new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event))).map(event => numberValue(event, 'tick')).filter(tick => tick > 0))];
   let ticks = [];
   if (roundTicks.length) {
-    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive', 'rank', 'comp_rank_type'], roundTicks, undefined, false, false)); }
+    try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive', 'rank', 'comp_rank_type','match_making_mode','is_matchmaking','is_valve_dedicated_server'], roundTicks, undefined, false, false)); }
     catch (_) {
       try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
       catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
@@ -164,7 +178,7 @@ function main() {
   process.stdout.write(JSON.stringify({
     ...matchEvidence(events, ticks, steamId),
     mapName, rank,
-    gameMode: rank?.mode || stringValue(header, 'game_mode', 'gameMode') || 'unknown',
+    gameMode: demoMode(header,events,rank,ticks.filter(row=>liveTicks.has(Number(row.tick)))),
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,

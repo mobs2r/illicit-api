@@ -2,10 +2,6 @@
 
 const form = document.getElementById('configForm');
 const loading = document.getElementById('loading');
-const officialOnly = document.getElementById('officialOnly');
-const clutchFreeze = document.getElementById('clutchFreeze');
-const manualApproval = document.getElementById('manualApproval');
-const dailyReliefCapSeconds = document.getElementById('dailyReliefCapSeconds');
 const saveState = document.getElementById('saveState');
 let configurationToken = '';
 let loadedConfiguration = {};
@@ -37,16 +33,7 @@ function tellParent(event, payload = {}) {
 }
 
 function currentConfiguration() {
-  return {
-    ...loadedConfiguration,
-    ...Object.fromEntries(['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds'].map(key=>[key,Number(document.getElementById(key).value)||0])),
-    leaderboardEnabled: document.getElementById('leaderboardEnabled').checked,
-    scoring: 'rank_v1',
-    officialOnly: officialOnly.checked,
-    clutchFreeze: clutchFreeze.checked,
-    manualApproval: manualApproval.checked,
-    dailyReliefCapSeconds: Number(dailyReliefCapSeconds.value) || 0
-  };
+  return StrikeSettings.read(form);
 }
 
 async function save() {
@@ -92,13 +79,7 @@ async function start() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Configuration could not be loaded.');
     loadedConfiguration = data.config || {};
-    for (const key of ['killCredit','deathTax','kickPenaltySeconds','coopBonusSeconds']) document.getElementById(key).value=Number(loadedConfiguration[key])||0;
-    document.getElementById('leaderboardEnabled').checked=loadedConfiguration.leaderboardEnabled!==false;
-    officialOnly.checked = data.config?.officialOnly !== false;
-    clutchFreeze.checked = data.config?.clutchFreeze === true;
-    manualApproval.checked = data.config?.manualApproval === true;
-    dailyReliefCapSeconds.value = String([0, 900, 1800].includes(Number(data.config?.dailyReliefCapSeconds)) ? Number(data.config.dailyReliefCapSeconds) : 1800);
-    document.getElementById('rankPolicyNotice').textContent=loadedConfiguration.scoring==='rank_v1'?'':'Saving enables rank-based penalties for future analyses. Existing results stay unchanged.';
+    document.getElementById('settingsControls').innerHTML=StrikeSettings.render(loadedConfiguration);
     loading.hidden = true;
     form.hidden = false;
     tellParent('capabilities', { features: { save: true } });
