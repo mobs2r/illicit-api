@@ -312,3 +312,19 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .history-pagination button:disabled {opacity:.35;cursor:default}
 .history-pagination button:disabled:hover {filter:none}
 @media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:12px;gap:10px}.main-extension .overview strong{font-size:20px}}
+.main-extension #app {flex:0 1 auto}
+.main-extension.settings-open #app {flex:1}
+.main-extension .site-footer {margin-top:6px;padding-top:8px;gap:6px}
+.overview .keyholder-card {align-content:start}
+.holder-value {display:flex;align-items:center;gap:8px;min-width:0;font-size:19px;line-height:1.4}
+.holder-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);text-decoration-color:var(--muted);text-underline-offset:3px}
+.holder-steam {display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border:1px solid var(--line);border-radius:6px}
+.holder-steam img {object-fit:contain}
+.listing-rank {display:flex;gap:6px;align-items:center;margin-top:5px;min-width:0}
+.listing-mode {font-size:10px;color:var(--muted);flex-shrink:0}
+.listing-rank .rating-badge {padding:1px 6px;font-size:12px;gap:4px;border-radius:4px;line-height:1.3}
+.listing-rank .skill-badge {font-size:11px;gap:4px;min-width:0}
+.listing-rank .skill-badge>span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.listing-rank .skill-emblem {font-size:10px;padding:0 3px;letter-spacing:0}
+.listing-rank .rank-missing {font-size:10px}
+@media(max-width:420px){.holder-value{font-size:16px;gap:5px}.listing-rank{gap:4px}.listing-rank .skill-emblem{display:none}.listing-mode{font-size:9px}}

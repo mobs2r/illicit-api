@@ -46,6 +46,21 @@ test('frozen timer uses the freeze instant, including past end dates and missing
   source.lockForUser.frozenAt=null;
   assert.deepEqual(publicMainSession(source).lock.timer,{state:'frozen',remainingSeconds:null});
 });
+test('elapsed lock time uses viewer-visible start and actual unlock dates, not the countdown end date',()=>{
+  const now=Date.now(),startDate=new Date(now-86400000).toISOString();
+  const source={...wearer,lockForUser:{status:'locked',startDate,isFrozen:true,isAllowedToViewTime:false,endDate:'2099-01-01T00:00:00Z'}};
+  const active=publicMainSession(source).lock;
+  assert.equal(active.timer.state,'hidden');assert.equal(active.elapsed.state,'running');
+  assert.ok(active.elapsed.seconds>=86400&&active.elapsed.seconds<=86402);
+  source.lockForUser={status:'unlocked',startDate:'2026-01-01T00:00:00Z',unlockedAt:'2026-01-03T00:00:00Z'};
+  assert.deepEqual(publicMainSession(source).lock.elapsed,{state:'stopped',seconds:172800});
+  source.lockForUser={status:'locked'};
+  assert.deepEqual(publicMainSession(source).lock.elapsed,{state:'unavailable',seconds:null});
+  source.lockForUser={status:'locked',startDate:'2099-01-01T00:00:00Z'};
+  assert.equal(publicMainSession(source).lock.elapsed.seconds,null);
+  source.lockForUser={status:'unlocked',startDate};
+  assert.equal(publicMainSession(source).lock.elapsed.seconds,null);
+});
 test('holder links use verified Steam, the current visible holder, and a public Omerta UID',()=>{
   const source={...wearer,lockForUser:{keyholder:{_id:'h',username:'Holder Name'}}};
   const context={holder:{steamId:'76561198000000002',omertaUid:'42'}};
@@ -54,7 +69,9 @@ test('holder links use verified Steam, the current visible holder, and a public 
   });
   assert.equal(publicMainSession(source,[],{holder:{...context.holder,omertaUid:null}}).holderLinks.omerta,null);
   assert.equal(publicMainSession(source,[],{holder:{...context.holder,omertaUid:'42&admin=1'}}).holderLinks.omerta,null);
-  assert.equal(publicMainSession(source,[],{holder:{steamId:'javascript:alert(1)'}}).holderLinks,null);
+  const noSteam=publicMainSession(source,[],{holder:{steamId:'javascript:alert(1)'}}).holderLinks;
+  assert.equal(noSteam.steam,null);
+  assert.equal(noSteam.chaster,'https://chaster.app/user/Holder%20Name');
   assert.equal(publicMainSession({...source,lockForUser:{}},[],context).holderLinks,null);
   assert.equal(publicMainSession({...source,lockForUser:{keyholder:{_id:'stranger'}}},[],context).holderLinks,null);
   const solo=structuredClone(source);delete solo.session.lock.keyholder;

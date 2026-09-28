@@ -122,6 +122,10 @@ function publicLock(lockValue) {
   const frozenAt = visible && lock.isFrozen === true ? date(lock.frozenAt) : null;
   const reference = lock.isFrozen === true ? (frozenAt ? Date.parse(frozenAt) : null) : Date.now();
   const remainingSeconds = endDate && reference !== null ? Math.max(0, Math.floor((Date.parse(endDate) - reference) / 1000)) : null;
+  const startDate=date(lock.startDate);
+  const elapsedRunning=lock.status==='locked';
+  const elapsedEnd=elapsedRunning?Date.now():Date.parse(date(lock.unlockedAt)||(lock.status==='deserted'?date(lock.archivedAt):null));
+  const elapsedSeconds=startDate&&Number.isFinite(elapsedEnd)&&elapsedEnd>=Date.parse(startDate)?Math.floor((elapsedEnd-Date.parse(startDate))/1000):null;
   return {
     id: cleanIdentifier(lock._id) || null,
     title: String(lock.title || 'Chaster lock').slice(0, 160),
@@ -134,6 +138,7 @@ function publicLock(lockValue) {
       state: !visible ? 'hidden' : lock.isFrozen === true ? 'frozen' : remainingSeconds === null ? 'unavailable' : 'active',
       remainingSeconds
     },
+    elapsed: {state:elapsedSeconds===null?'unavailable':elapsedRunning?'running':'stopped',seconds:elapsedSeconds},
     wearer: user.username ? { username: String(user.username).slice(0, 80) } : null,
     keyholder: keyholder.username ? { username: String(keyholder.username).slice(0, 80) } : null
   };
@@ -151,8 +156,8 @@ function publicMainSession(value, analyses = [], context = {}) {
   const selfLock = source.role === 'wearer' && Boolean(wearerId) && wearerId === source.userId && !holderId;
   const holder = plainObject(context.holder);
   const visibleHolder = plainObject(plainObject(source.lockForUser).keyholder);
-  const holderLinks = holderId && visibleHolder._id === holderId && /^7656119\d{10}$/.test(String(holder.steamId || '')) ? {
-    steam: `https://steamcommunity.com/profiles/${holder.steamId}`,
+  const holderLinks = holderId && visibleHolder._id === holderId ? {
+    steam: /^7656119\d{10}$/.test(String(holder.steamId || '')) ? `https://steamcommunity.com/profiles/${holder.steamId}` : null,
     chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null,
     omerta: /^[1-9]\d{0,9}$/.test(String(holder.omertaUid || '')) ? `https://omerta.chat/?id=${holder.omertaUid}` : null
   } : null;

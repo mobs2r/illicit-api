@@ -27,14 +27,9 @@ function rankBadge(rank) {
   if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18)return `<span class="skill-badge skill-tier-${Math.floor((rank.value-1)/6)}"><span class="skill-emblem" aria-hidden="true">${'✦'.repeat(Math.min(3,Math.ceil(rank.value/6)))}</span><span>${rankNames[rank.value]}</span></span>`;
   return '<span class="rank-missing">Not recorded</span>';
 }
-function ranksPanel(rows) {
-  const ordered=[...rows].sort((a,b)=>(Date.parse(b.playedAt||b.analyzedAt)||0)-(Date.parse(a.playedAt||a.analyzedAt)||0));
-  const premier=ordered.find(row=>row.stats?.rank?.mode==='premier');
-  const maps=new Map(), wingman=new Map();
-  for(const row of ordered){const r=row.stats?.rank;if(r?.mode==='competitive'&&!maps.has(r.map))maps.set(r.map,r);if(r?.mode==='wingman'&&!wingman.has(r.map))wingman.set(r.map,r);}
-  const latest=r=>r?{...r,value:r.endValue??r.value}:null;
-  const items=list=>[...list].map(([map,rank])=>`<div class="map-rank">${mapIcon(map)}<span class="map-rank-name">${esc(mapNames[map]||map)}</span>${rankBadge(latest(rank))}</div>`).join('');
-  return `<section class="ranks-panel" aria-label="Recorded ranks"><div class="premier-rank"><small>Premier</small>${rankBadge(latest(premier?.stats?.rank))}<small>CS Rating · Recent demos</small></div><div class="competitive-ranks"><small>Competitive · Map ranks · Recent demos</small><div class="map-ranks">${items(maps)||'<span class="rank-missing">Appears after a ranked demo.</span>'}</div>${wingman.size?`<small>Wingman · Separate ranks</small><div class="map-ranks">${items(wingman)}</div>`:''}</div></section>`;
+function clockLabel(value){
+  const seconds=Math.max(0,Math.floor(value)),days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
+  return `${days?`${days}d `:''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 }
 function updateClock() {
   const value=document.getElementById('lockTime'), note=document.getElementById('lockTimeNote');
@@ -46,18 +41,20 @@ function updateClock() {
   else if(timer.state==='unavailable'||!Number.isFinite(timer.remainingSeconds))label=timer.state==='frozen'?'Frozen':'Unavailable';
   else {
     const seconds=Math.max(0,Math.floor(timer.remainingSeconds-(timer.state==='frozen'?0:age)));
-    const days=Math.floor(seconds/86400), hours=Math.floor(seconds%86400/3600), minutes=Math.floor(seconds%3600/60);
-    label=`${days?`${days}d `:''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+    label=clockLabel(seconds);
     hint=timer.state==='frozen'?'Frozen':seconds===0?'Check Chaster':'';
   }
   value.textContent=label;note.textContent=hint;
+  const elapsed=lastSnapshot?.lock?.elapsed||{},total=document.getElementById('totalTime');
+  if(total)total.textContent=!timerAvailable||age>45?'Updating…':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
+  const net=document.getElementById('netTime'),netTime=lastSnapshot?.netTimeSeconds;
+  if(net){net.textContent=Number.isFinite(netTime)?duration(netTime):'—';net.className=netTime>0?'time-added':netTime<0?'relief':'';}
 }
 function holderProfiles(data) {
-  if(data.selfLock||!data.holderLinks||!data.lock?.keyholder)return '';
-  const rules={steam:/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/,chaster:/^https:\/\/chaster\.app\/user\/[^/?#]+$/,omerta:/^https:\/\/omerta\.chat\/\?id=[1-9]\d{0,9}$/};
-  const labels={steam:'Steam',chaster:'Chaster',omerta:'Omerta'};
-  const links=Object.entries(rules).filter(([key,rule])=>rule.test(data.holderLinks[key]||'')).map(([key])=>`<a href="${esc(data.holderLinks[key])}" target="_blank" rel="noopener noreferrer">${labels[key]} ↗</a>`).join('');
-  return links?`<section class="holder-profiles" aria-label="Keyholder profiles"><div><small>Keyholder</small><strong>${esc(data.lock.keyholder.username||'Keyholder')}</strong></div><nav aria-label="Keyholder links">${links}</nav></section>`:'';
+  const links=data.holderLinks||{},name=data.lock?.keyholder?.username;
+  if(data.selfLock||!name)return `<span class="holder-value">${data.selfLock?'Self-Lock':'None'}</span>`;
+  const chaster=/^https:\/\/chaster\.app\/user\/[^/?#]+$/.test(links.chaster||''),steam=/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/.test(links.steam||'');
+  return `<span class="holder-value">${chaster?`<a class="holder-name" href="${esc(links.chaster)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`:`<span class="holder-name">${esc(name)}</span>`}${steam?`<a class="holder-steam" href="${esc(links.steam)}" target="_blank" rel="noopener noreferrer" aria-label="Keyholder Steam profile" title="Steam"><img src="https://steamcommunity.com/favicon.ico" alt="" width="20" height="20" referrerpolicy="no-referrer"></a>`:''}</span>`;
 }
 function hashToken(name) { try {return String(JSON.parse(decodeURIComponent(location.hash.slice(1)))?.[name] || '');} catch {return '';} }
 async function api(action,body={}) {
@@ -98,7 +95,7 @@ function matchRow(item) {
   const s=item.stats||{}, applied=item.appliedActions?.length>0, total=actionsTotal(applied?item.appliedActions:item.plannedActions);
   const date=new Date(item.playedAt||item.analyzedAt); const time=Number.isNaN(date.getTime())?'':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const metric=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong></div>`;
-  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art">${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
+  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art">${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small><span class="listing-rank" title="Starting rank recorded in this demo">${s.rank?`<span class="listing-mode">${s.rank.mode==='premier'?'Premier':s.rank.mode==='wingman'?'Wingman':'Competitive'}</span>${rankBadge(s.rank)}`:'<span class="rank-missing">Rank not recorded</span>'}</span></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':total>0?'time-added':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
     <div class="match-body"><div class="match-rank"><small>${s.rank?.mode==='premier'?'Premier · Starting rating':s.rank?.mode==='wingman'?'Wingman · Starting rank':s.rank?.mode==='competitive'?'Competitive · Starting map rank':'Rank'}</small>${rankBadge(s.rank)}</div><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
     ${s.kicked?'<p class="event-note">Confirmed kick</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op verified</p>':''}
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
@@ -151,12 +148,9 @@ function render(data) {
   const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
   const open=new Set([...app.querySelectorAll('details[open][id]')].map(e=>e.id));
   const selectedRounds=new Map([...app.querySelectorAll('.match [data-round][aria-pressed="true"]')].map(button=>[button.closest('.match').id,Number(button.dataset.round)]));
-  const wins=rows.filter(r=>r.stats?.result==='win').length;
   const netTime=Number.isFinite(data.netTimeSeconds)?data.netTimeSeconds:null;
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${esc(data.selfLock || /^self.lock$/i.test(data.lock?.title||'')?'Self-Lock':data.lock?.title||'Chaster-Strike')}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span><span class="session-role">${data.selfLock?'Self-Lock':data.role==='keyholder'?'Keyholder':'Wearer'}</span>${typeof data.lock?.isTestLock==='boolean'?`<span class="session-role lock-type${data.lock.isTestLock?' test-lock':''}">${data.lock.isTestLock?'Test Lock':'Standard Lock'}</span>`:''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
-    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong></div></div>
-    ${holderProfiles(data)}
-    <details class="rank-disclosure" id="rankSection"><summary>Ranks</summary>${ranksPanel(rows)}</details>
+    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
