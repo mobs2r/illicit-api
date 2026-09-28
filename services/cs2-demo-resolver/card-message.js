@@ -1,5 +1,5 @@
 'use strict';
-const { createHash } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const sessions = new WeakMap();
 const CHAT = 'https://steamcommunity.com/chat/';
 const validCard = url => typeof url === 'string' && /^https:\/\/illicit\.up\.railway\.app\/api\/chasterstrike\/cards\/[a-f0-9]{64}\.png$/.test(url);
@@ -85,7 +85,12 @@ async function uploadCard(steam, steamId, url, progress) {
         return post(route, values, false);
       }
     }
-    if (!response.ok) { await response.body?.cancel(); throw Object.assign(Error('Steam image request rejected'), { httpStatus: response.status }); }
+    if (!response.ok) {
+      let detail;
+      try { detail = JSON.parse((await readBounded(response, 65536)).toString('utf8')); } catch {}
+      const reason = typeof detail?.message === 'string' ? detail.message.replace(/https?:\S+|[A-Za-z0-9_%+\/-]{24,}/g, '[redacted]').replace(/[\r\n\t]/g, ' ').slice(0, 180) : null;
+      throw Object.assign(Error('Steam image request rejected'), { httpStatus: response.status, steamResult: Number.isInteger(detail?.success) ? detail.success : null, steamReason: reason });
+    }
     return JSON.parse((await readBounded(response, 65536)).toString('utf8'));
   };
   progress.stage = 'card';
@@ -94,7 +99,8 @@ async function uploadCard(steam, steamId, url, progress) {
   const bytes = await readBounded(response, 4 * 1024 * 1024);
   if (bytes.length < 33 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
     || bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.readUInt32BE(16) !== 1200 || bytes.readUInt32BE(20) !== 630) throw Error('Invalid card image');
-  const file = { file_name: 'chaster-strike.png', file_sha: createHash('sha1').update(bytes).digest('hex'),
+  const uploadId = randomBytes(20).toString('hex');
+  const file = { file_name: `${Date.now()}_${uploadId.slice(0, 12)}_chaster-strike.png`, file_sha: uploadId,
     file_type: 'image/png', file_image_width: 1200, file_image_height: 630 };
   progress.stage = 'authorize';
   const begin = await post('beginfileupload', { ...file, file_size: bytes.length });
@@ -128,6 +134,7 @@ async function sendCard(steam, steamId, url) {
     error.beforeDelivery = progress.stage !== 'commit';
     console.warn('[playercard] Steam attachment unconfirmed', JSON.stringify({ stage: progress.stage,
       status: Number.isInteger(error.httpStatus) ? error.httpStatus : null,
+      steamResult: error.steamResult, steamReason: error.steamReason,
       reason: error.name === 'TimeoutError' ? 'timeout' : error.message === 'Untrusted Steam upload destination' ? 'destination' : 'request',
       host: progress.host, headers: progress.headers }));
     throw error;

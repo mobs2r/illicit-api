@@ -12,7 +12,10 @@ test('native image upload commits once to recipient without sending BBCode or le
   const [card, begin, put, commit] = f.calls;
   assert.equal(card.headers, undefined);
   assert.equal(begin.body.get('file_size'), String(f.png.length));
-  assert.equal(begin.body.get('file_sha'), require('node:crypto').createHash('sha1').update(f.png).digest('hex'));
+  assert.match(begin.body.get('file_sha'), /^[a-f0-9]{40}$/);
+  assert.match(begin.body.get('file_name'), /^\d+_[a-f0-9]{12}_chaster-strike\.png$/);
+  assert.equal(commit.body.get('file_sha'), begin.body.get('file_sha'));
+  assert.equal(commit.body.get('file_name'), begin.body.get('file_name'));
   assert.equal(begin.body.get('file_image_width'), '1200');
   assert.equal(begin.headers.Cookie, 'sessionid=fixture-session; steamLoginSecure=fixture-secret');
   assert.deepEqual(put.headers, { 'x-ms-blob-type': 'BlockBlob', Authorization: 'SharedKey fixture-upload-signature', 'x-custom-upload-signature': 'fixture-signature' });
@@ -80,4 +83,12 @@ test('expired authorization refreshes once before upload and preserves Steam-sup
   assert.equal(put.headers.Authorization, 'SharedKey fixture-upload-signature');
   assert.equal(put.headers['Content-Type'], 'application/octet-stream');
   assert.equal(f.calls.filter(c => c.url.includes('/commitfileupload/')).length, 1);
+});
+
+test('repeated requests for the same card receive distinct Steam upload identities', async () => {
+  const client = steam(), f = cardFixture(client);
+  await sendCard(client, id, imageUrl); await sendCard(client, id, imageUrl);
+  const requests = f.calls.filter(c => c.url.includes('/beginfileupload/'));
+  assert.notEqual(requests[0].body.get('file_sha'), requests[1].body.get('file_sha'));
+  assert.notEqual(requests[0].body.get('file_name'), requests[1].body.get('file_name'));
 });
