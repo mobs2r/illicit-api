@@ -1,6 +1,8 @@
 'use strict';
 const { messageFor, DEFAULTS } = require('./notifications');
-const HELP = '!status: connection and processing status\n!last: latest analyzed match\n!help: commands\nCommands never change your lock. Discreet mode and hidden time are respected.';
+const { cardData } = require('./player-card');
+const HELP = '!status: connections and processing\n!last: latest playercard\n!match 1–5: a recent playercard (1 = newest)\n!matches: five recent matches\n!result: latest result and confirmed time change as text\n!rank: recorded ranks from five recent matches\n!stats: stats across five recent matches\n!queue: processing and retry details\n!settings: your notification preferences\n!links: open Chaster, Omerta or the bot profile\n!ping: check the bot connection\n!help: commands\nAliases: !card, !history, !commands.\nCommands never change your lock. Private and hidden-time settings are respected.';
+const PRIVATE = 'Match details are private. Open the extension to view what your lock allows. Turn off Private in Settings for chat details; hidden Chaster time stays private.';
 const CANDIDATES = `SELECT s.session_id,s.lock_id,s.chaster_user_id,s.account_id
   FROM chasterstrike_extension_sessions s
   WHERE s.status='active' AND s.deleted_at IS NULL AND (
@@ -11,11 +13,22 @@ const CANDIDATES = `SELECT s.session_id,s.lock_id,s.chaster_user_id,s.account_id
 const LATEST = `SELECT id,map_name,stats,action_status,applied_actions,analyzed_at FROM chasterstrike_demo_logs
   WHERE chaster_lock_id=$1 AND player_steam_id=$2 AND source_type='share_code'
   AND stats->'automation'->>'extensionSessionId'=$3 ORDER BY analyzed_at DESC,id DESC LIMIT 1`;
+const RECENT = LATEST.replace('LIMIT 1','LIMIT 5');
+const safeStat = value => Number.isFinite(value) && value >= 0 && value <= 10000 ? Math.trunc(value) : 0;
+function textResult(log, prefs, lock) {
+  const data=cardData(log,prefs,lock);
+  return [data.mapName+' · '+({win:'Win',loss:'Loss',tie:'Draw'}[log.stats?.result]||'Complete'),data.date,
+    prefs.performance ? data.stats : '',prefs.performance ? data.rank : '',
+    `Time: ${data.time}${log.action_status==='partial'?' (confirmed portion only)':''}`].filter(Boolean).join('\n');
+}
 function createCommands(deps) {
   let running = false;
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
-    if (!['last','status'].includes(command)) return HELP;
+    if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
+    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/xlsl/';
+    const selection=/^match ([1-5])$/.exec(command);
+    if (!selection && !['last','status','queue','matches','rank','stats','result','settings'].includes(command)) return HELP;
     const candidates = await deps.pool.query(CANDIDATES, [steamId]);
     const valid = [];
     for (const row of candidates.rows) {
@@ -33,12 +46,33 @@ function createCommands(deps) {
     const { row, lock, recipient, wearerSteam } = valid[0];
     const result = await deps.pool.query('SELECT enabled,discreet,performance FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
     const prefs = { ...DEFAULTS, ...result.rows[0] };
-    if (command === 'last') {
-      const logs = await deps.pool.query(LATEST,[row.lock_id,wearerSteam,row.session_id]);
-      if (!logs.rows[0]) return 'No analyzed match yet for this session. Send !status to check match history and processing.';
-      if(deps.cards)return deps.cards.issue({sessionId:row.session_id,recipient,steamId,analysisId:logs.rows[0].id,purpose:'command'});
+    if (command==='settings') return `Cards: ${prefs.enabled?'on':'off'}\nPrivate: ${prefs.discreet?'on':'off'}\nPerformance: ${prefs.performance?'on':'off'}\nChange these in the extension’s Settings. Chat commands are read-only.`;
+    const visible=!prefs.discreet && lock.displayRemainingTime===true && lock.hideTimeLogs===false;
+    if (['matches','rank','stats','result','queue'].includes(command) && !visible) return PRIVATE;
+    if (['rank','stats'].includes(command) && !prefs.performance) return 'Performance sharing is off. Enable Performance in the extension’s Settings to receive ranks and stats in chat.';
+    if (['matches','rank','stats'].includes(command)) {
+      const {rows:logs}=await deps.pool.query(RECENT,[row.lock_id,wearerSteam,row.session_id]);
+      if(!logs.length)return 'No analyzed match yet for this session. Send !status to check processing.';
+      if(command==='matches')return ['Recent matches (newest first):',...logs.map((log,index)=>{
+        const data=cardData(log,prefs,lock);
+        return `${index+1}. ${data.mapName} · ${data.date} · ${data.time}${log.action_status==='partial'?' (partial)':''}`;
+      }),'Send !match 1–5 for a playercard.'].join('\n');
+      if(command==='rank'){
+        const ranks=new Map();
+        for(const log of logs){const data=cardData(log,prefs,lock),rank=data.rankInfo;if(!rank)continue;const key=rank.mode==='premier'?'premier':rank.mode+':'+rank.map;if(!ranks.has(key))ranks.set(key,`${rank.mode==='premier'?'':data.mapName+' · '}${data.rank}${rank.value===0?' (unranked)':''}`);}
+        return ranks.size?'Latest recorded ranks within five recent matches:\n'+[...ranks.values()].join('\n'):'No rank was recorded in your five most recent analyzed matches.';
+      }
+      const kills=logs.reduce((sum,log)=>sum+safeStat(log.stats?.kills),0),deaths=logs.reduce((sum,log)=>sum+safeStat(log.stats?.deaths),0),assists=logs.reduce((sum,log)=>sum+safeStat(log.stats?.assists),0);
+      return `Recent ${logs.length} analyzed match${logs.length===1?'':'es'} (not lifetime):\n${logs.filter(log=>log.stats?.result==='win').length} wins · ${logs.filter(log=>log.stats?.result==='loss').length} losses · ${logs.filter(log=>log.stats?.result==='tie').length} draws\n${kills} K / ${deaths} D / ${assists} A\nK/D: ${deaths?(kills/deaths).toFixed(2):'— (no deaths recorded)'}`;
+    }
+    if (command === 'last' || command==='result' || selection) {
+      const logs = await deps.pool.query(selection?RECENT:LATEST,[row.lock_id,wearerSteam,row.session_id]);
+      const log=logs.rows[selection?Number(selection[1])-1:0];
+      if (!log) return selection?'That recent match is not available. Send !matches for the list.':'No analyzed match yet for this session. Send !status to check match history and processing.';
+      if(command==='result')return textResult(log,prefs,lock);
+      if(deps.cards)return deps.cards.issue({sessionId:row.session_id,recipient,steamId,analysisId:log.id,purpose:'command'});
       if (prefs.discreet) return 'Your latest match report is available in the extension. Turn off Private in Settings to receive details here; hidden Chaster time stays private.';
-      return messageFor(logs.rows[0],prefs,lock);
+      return messageFor(log,prefs,lock);
     }
     const connection = await deps.pool.query('SELECT connection_status,last_sync_at FROM chasterstrike_steam_connections WHERE account_id=$1 AND steam_id=$2', [row.account_id,wearerSteam]);
     const history = connection.rows[0];
@@ -50,20 +84,23 @@ function createCommands(deps) {
         COUNT(*) FILTER (WHERE status='queued')::int AS queued,
         COUNT(*) FILTER (WHERE status='analyzing')::int AS processing,
         COUNT(*) FILTER (WHERE status='failed')::int AS failed
-        FROM chasterstrike_share_codes WHERE account_id=$1 AND steam_id=$2`,[row.account_id,steamId]);
+        FROM chasterstrike_share_codes WHERE account_id=$1 AND steam_id=$2`,[row.account_id,wearerSteam]);
       const counts = queue.rows[0] || {};
       lines.push(`Processing: ${Number(counts.queued) || 0} queued; ${Number(counts.processing) || 0} downloading/analyzing; ${Number(counts.failed) || 0} failed.`);
       const problem = await deps.pool.query(`SELECT last_error FROM chasterstrike_share_codes
         WHERE account_id=$1 AND steam_id=$2 AND status IN ('queued','failed') AND last_error IS NOT NULL
-        ORDER BY last_attempt_at DESC NULLS LAST LIMIT 1`,[row.account_id,steamId]);
+        ORDER BY last_attempt_at DESC NULLS LAST LIMIT 1`,[row.account_id,wearerSteam]);
       const error = problem.rows[0]?.last_error || '';
       if (/size limit|larger than/i.test(error)) lines.push('Blocked: replay exceeds the server size limit. An operator must adjust it before retrying.');
       else if (/decompress|pars/i.test(error)) lines.push('Last attempt: demo could not be processed. Check the extension for details.');
+      else if (/replay download returned HTTP 50[234]/i.test(error)) lines.push('Last attempt: Valve replay download unavailable. Queued downloads retry after at least five minutes.');
+      else if (/429|rate.?limit/i.test(error)) lines.push('Last attempt: upstream rate limit. Queued matches retry automatically.');
       else if (error) lines.push('Last attempt: upstream service unavailable. Queued matches will retry automatically.');
-      const last = await deps.pool.query(LATEST,[row.lock_id,steamId,row.session_id]);
+      const last = await deps.pool.query(LATEST,[row.lock_id,wearerSteam,row.session_id]);
       lines.push(last.rows[0] ? 'A match report is available. Send !last.' : 'No analyzed match yet for this session.');
     }
     lines.push('Commands do not change your lock.');
+    if(command==='queue')return lines.filter(line=>line.startsWith('Processing:')||line.startsWith('Last attempt:')||line.startsWith('Blocked:')).concat('Queued jobs retry after at least five minutes; this command does not force a retry.').join('\n');
     return lines.join('\n');
   }
   async function tick() {
@@ -84,4 +121,4 @@ function createCommands(deps) {
   }
   return { answer, tick };
 }
-module.exports = { createCommands, CANDIDATES, LATEST };
+module.exports = { createCommands, CANDIDATES, LATEST, RECENT };

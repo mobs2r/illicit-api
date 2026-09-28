@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {createCommands,CANDIDATES,LATEST}=require('./commands');
+const {createCommands,CANDIDATES,LATEST,RECENT}=require('./commands');
 const steamId='76561198000000001';
 function fixture() {
   const state={ candidates:[{session_id:'session',lock_id:'lock',chaster_user_id:'wearer',account_id:'account'}],
@@ -12,6 +12,7 @@ function fixture() {
     pool:{query:async(sql,args)=>{state.queries.push([sql,args]);
       if(sql===CANDIDATES)return {rows:state.candidates};
       if(sql===LATEST)return {rows:state.log?[state.log]:[]};
+      if(sql===RECENT)return {rows:state.recent || (state.log?[state.log]:[])};
       if(sql.includes('card_preferences'))return {rows:[state.prefs]};
       if(sql.includes('steam_connections'))return {rows:state.connection?[state.connection]:[]};
       if(sql.startsWith('SELECT last_error'))return {rows:state.lastError?[{last_error:state.lastError}]:[]};
@@ -93,4 +94,70 @@ test('real command inbox to worker to Steam reply completes status and last with
   assert.equal(messages.length,2);assert.ok(messages.some(m=>m.includes('Resolver: ready')));assert.ok(messages.some(m=>m.includes('10 minutes removed')));
   assert.deepEqual(inbox.health(),{commandsReady:true,commandWorkerReady:true});
   await f.service.tick();assert.equal(messages.length,2);
+});
+
+test('new history commands stay bounded to the current wearer, lock and session',async()=>{
+  const f=fixture();f.state.recent=[{...f.state.log,id:'newest',analyzed_at:'2026-09-28T10:00:00Z'},
+    {...f.state.log,id:'older',map_name:'de_inferno',analyzed_at:'2026-09-27T10:00:00Z',applied_actions:[{name:'add_time',seconds:120}]}];
+  const list=await f.service.answer('matches',steamId,true);
+  assert.match(list,/1\. Mirage.*−10m/);assert.match(list,/2\. Inferno.*\+2m/);
+  f.deps.cards={issue:async args=>({imageUrl:args.analysisId})};
+  assert.deepEqual(await f.service.answer('match 2',steamId,true),{imageUrl:'older'});
+  assert.match(await f.service.answer('match 5',steamId,true),/not available/);
+  for(const command of ['match 0','match 6','match 01','match -1','match 2;delete'])assert.match(await f.service.answer(command,steamId,true),/!help/);
+  assert.ok(f.state.queries.filter(([sql])=>sql===RECENT).every(([,args])=>JSON.stringify(args)===JSON.stringify(['lock',steamId,'session'])));
+  assert.match(RECENT,/LIMIT 5$/);assert.match(RECENT,/ORDER BY analyzed_at DESC,id DESC/);
+});
+
+test('plain text result uses confirmed signed time, not planned time',async()=>{
+  const f=fixture();f.state.log.planned_actions=[{name:'add_time',seconds:90000}];
+  assert.match(await f.service.answer('result',steamId,true),/Time: −10m/);
+  f.state.log.action_status='pending';assert.match(await f.service.answer('result',steamId,true),/Time: Pending/);
+  f.state.log.action_status='failed';assert.match(await f.service.answer('result',steamId,true),/Time: Unconfirmed/);
+  f.state.log.action_status='partial';assert.match(await f.service.answer('result',steamId,true),/confirmed portion only/);
+  f.state.prefs.performance=false;assert.doesNotMatch(await f.service.answer('result',steamId,true),/20 K|Rank/);
+});
+
+test('recorded ranks remain separate by mode and map, statistics are labelled as recent only',async()=>{
+  const f=fixture(),record=(mode,map,value)=>({...f.state.log,map_name:map,stats:{...f.state.log.stats,rank:{source:'demo',mode,map,value}}});
+  f.state.recent=[record('premier','de_mirage',18000),record('competitive','de_mirage',9),record('competitive','de_inferno',8),record('wingman','de_inferno',5),record('premier','de_mirage',15000)];
+  const ranks=await f.service.answer('rank',steamId,true);
+  assert.match(ranks,/Premier  18,000/);assert.doesNotMatch(ranks,/15,000/);
+  assert.match(ranks,/Mirage · Competitive  Gold Nova III/);assert.match(ranks,/Inferno · Competitive  Gold Nova II/);assert.match(ranks,/Wingman  Silver Elite/);
+  const stats=await f.service.answer('stats',steamId,true);assert.match(stats,/Recent 5.*not lifetime/);assert.match(stats,/100 K \/ 50 D \/ 15 A/);assert.match(stats,/K\/D: 2.00/);
+  f.state.recent=[{...f.state.log,stats:{kills:2,deaths:0}}];assert.match(await f.service.answer('stats',steamId,true),/no deaths recorded/);assert.match(await f.service.answer('rank',steamId,true),/No rank was recorded/);
+});
+
+test('new commands honor privacy, performance opt-out and revoked or ambiguous sessions',async()=>{
+  for(const command of ['matches','rank','stats','result','queue']){
+    for(const hide of [f=>{f.state.prefs.discreet=true;},f=>{f.state.lock.hideTimeLogs=true;},f=>{delete f.state.lock.hideTimeLogs;},f=>{f.state.lock.displayRemainingTime=false;}]){
+      const f=fixture();hide(f);assert.match(await f.service.answer(command,steamId,true),/private/);
+      assert.equal(f.state.queries.some(([sql])=>sql===LATEST||sql===RECENT||sql.includes('share_codes')),false);
+    }
+  }
+  for(const command of ['rank','stats']){const f=fixture();f.state.prefs.performance=false;assert.match(await f.service.answer(command,steamId,true),/Performance sharing is off/);assert.equal(f.state.queries.some(([sql])=>sql===RECENT),false);}
+  for(const command of ['matches','rank','stats','result','queue','settings','match 2']){
+    const f=fixture();f.state.identity='revoked';assert.match(await f.service.answer(command,steamId,true),/No active linked/);assert.equal(f.state.queries.some(([sql])=>sql!==CANDIDATES),false);
+    const g=fixture();g.state.candidates.push({...g.state.candidates[0],session_id:'second'});assert.match(await g.service.answer(command,steamId,true),/More than one/);
+  }
+});
+
+test('holder queries use wearer queue and reports but the holder notification preferences',async()=>{
+  const f=fixture(),holder='76561198000000002';f.state.lock.keyholder={_id:'holder'};f.deps.steamIdentity=async id=>id==='holder'?holder:steamId;
+  for(const command of ['queue','status','matches','rank','stats','result'])await f.service.answer(command,holder,true);
+  for(const [sql,args] of f.state.queries){
+    if(sql===LATEST||sql===RECENT)assert.equal(args[1],steamId);
+    if(sql.includes('share_codes')||sql.includes('steam_connections'))assert.equal(args[1],steamId);
+    if(sql.includes('card_preferences')&&sql!==CANDIDATES)assert.deepEqual(args,['session','holder',holder]);
+  }
+});
+
+test('queue distinguishes Valve download failures from limits; utility commands expose no secrets',async()=>{
+  const f=fixture();f.state.lastError='Valve replay download returned HTTP 502.';
+  assert.match(await f.service.answer('queue',steamId,true),/Valve replay download unavailable/);
+  f.state.lastError='HTTP 429 secret';const queue=await f.service.answer('queue',steamId,true);assert.match(queue,/rate limit/);assert.doesNotMatch(queue,/secret/);
+  const utilities=fixture();for(const command of ['help','links','ping'])assert.ok((await utilities.service.answer(command,steamId,true)).length<1500);
+  assert.equal(utilities.state.queries.length,0);
+  assert.match(await f.service.answer('settings',steamId,true),/Cards: off\nPrivate: off\nPerformance: on/);
+  assert.ok(f.state.queries.every(([sql])=>!/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)));
 });

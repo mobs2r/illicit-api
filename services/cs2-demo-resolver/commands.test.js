@@ -55,6 +55,12 @@ test('commands do not share automatic report cooldown and support status then la
   assert.deepEqual(f.sends.map(x=>x[1]),['status','last']);
 });
 
+test('expanded commands and bounded match selection are parsed strictly',()=>{
+  for(const [input,expected] of [['!QUEUE','queue'],['!matches','matches'],['!rank','rank'],['!stats','stats'],['!result','result'],['!settings','settings'],['!links','links'],['!ping','ping'],['!card','last'],['!history','matches'],['!commands','help'],[' !match   2 ','match 2'],['!match 5','match 5'],['!match 0','help'],['!match 6','help'],['!match 01','help'],['!match 2 extra','help'],['!settings off','help'],['!unlock','help']]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected,input);
+  }
+});
+
 test('card replies cannot replace the actual command sender with a supplied recipient',async()=>{
   const f=fixture();f.chat.emit('friendMessage',f.event('!last'));
   const upload=require('./card-fixture.cjs').cardFixture(f.resolver.steam);

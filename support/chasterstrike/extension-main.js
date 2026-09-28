@@ -153,7 +153,7 @@ function notificationSettings(data) {
   return `<form id="notificationsForm" class="contract-form"><div class="section-heading"><h2>Playercards</h2><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add bot ↗</a></div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on your Steam account.':'Receive a card after each match.')}${toggle('discreet','Private','Hide names, map, rank and time from the card.')}</div>
     <p class="field-help">Detailed cards show names and signed time changes. Chaster-hidden time stays hidden. Images can be saved or forwarded.</p>
-    <p class="field-help">Message the bot: <code>!status</code> for connection status, <code>!last</code> for your latest report, <code>!help</code> for commands. Commands work with Cards off; Private still applies.</p>
+    <p class="field-help">Bot: <code>!last</code> card · <code>!result</code> text · <code>!matches</code> history · <code>!match 2</code> previous card · <code>!rank</code> ranks · <code>!stats</code> recent stats · <code>!queue</code> processing · <code>!help</code> all commands. Commands work with Cards off; Private still applies.</p>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function historyMarkup(rows,ready,linked){

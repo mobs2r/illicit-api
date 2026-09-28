@@ -35,7 +35,10 @@ class SteamCommands {
     if (recent.length >= 6) return;
     this.limits.set(steamId, [...recent, now]);
     this.seen.set(key, now);
-    const command = /^!(status|last|help)$/i.exec(event.message.trim())?.[1].toLowerCase() || 'help';
+    const input = event.message.trim().toLowerCase();
+    const match = /^!match\s+([1-5])$/.exec(input);
+    const name = /^!(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands)$/.exec(input)?.[1];
+    const command = match ? `match ${match[1]}` : ({card:'last',history:'matches',commands:'help'})[name] || name || 'help';
     const id = crypto.randomUUID();
     this.jobs.set(id, { id, steamId, command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp });
   }
@@ -79,7 +82,7 @@ class SteamCommands {
       try { steam.chat.ackFriendMessage(job.steamId, new Date(job.timestamp)); } catch {}
     } catch (error) {
       if (imageUrl && error.beforeDelivery === true && this.resolver.steamOnline && steam.myFriends?.[job.steamId] === 3) {
-        try { await steam.chat.sendFriendMessage(job.steamId, 'The playercard could not upload. Please try !last again shortly.', { containsBbCode: false }); } catch {}
+        try { await steam.chat.sendFriendMessage(job.steamId, 'The playercard could not upload. Please try the command again shortly.', { containsBbCode: false }); } catch {}
       }
     }
     return { status: job.state };
