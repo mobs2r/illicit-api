@@ -6,6 +6,14 @@ const {normalizeExtensionConfiguration,publicMainSession}=require('./extension')
 const {matchEvidence}=require('./parse-demo-worker.cjs');
 const {buildPunishmentPlan}=require('./rules');
 const wearer={role:'wearer',userId:'w',session:{sessionId:'s',lock:{_id:'l',user:{_id:'w'},keyholder:{_id:'h'}}}};
+test('test lock flag uses Chaster viewer data, never lock titles or an absent flag',()=>{
+  for(const isTestLock of [true,false])assert.equal(publicMainSession({...wearer,lockForUser:{isTestLock}}).lock.isTestLock,isTestLock);
+  for(const isTestLock of [undefined,null,'true','false',0,1])assert.equal(publicMainSession({...wearer,lockForUser:{title:'Test Lock',isTestLock}}).lock.isTestLock,null);
+  const source=structuredClone(wearer);source.session.lock.isTestLock=true;
+  assert.equal(publicMainSession(source).lock.isTestLock,null);
+  source.lockForUser={isTestLock:false};
+  assert.equal(publicMainSession(source).lock.isTestLock,false);
+});
 test('timer uses only viewer-permitted data and never falls back to the complete lock',()=>{
   const source=structuredClone(wearer);
   source.session.lock.endDate='2099-01-01T00:00:00Z';

@@ -123,6 +123,7 @@ function publicLock(lockValue) {
     status: String(lock.status || '').slice(0, 40) || null,
     role: String(lock.role || '').slice(0, 40) || null,
     isFrozen: lock.isFrozen === true,
+    isTestLock: typeof lock.isTestLock === 'boolean' ? lock.isTestLock : null,
     endDate,
     timer: {
       state: !visible ? 'hidden' : lock.isFrozen === true ? 'frozen' : remainingSeconds === null ? 'unavailable' : 'active',

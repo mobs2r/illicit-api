@@ -19,6 +19,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     fixture.analyses[0].stats.rank={source:'demo',mode:'premier',map:'de_mirage',value:18000,endValue:18100};
     fixture.analyses[1].stats.rank={source:'demo',mode:'competitive',map:'de_inferno',value:8,endValue:8};
     fixture.analyses[1].actionStatus='failed';
+    fixture.lock.isTestLock=true;
     let saved=0, failureStatus=0;
     fixture.lock.timer={state:'active',remainingSeconds:90061};
     fixture.notifications={enabled:false,discreet:true,performance:true,available:true};
@@ -55,6 +56,14 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('#match-m1 .match-time').textContent(),'−10m');
     assert.equal(await page.locator('.match-time small').count(),0);
     assert.equal(await page.locator('.match-art .map-icon').count(),2);
+    assert.equal(await page.locator('.match-art .result-mark').count(),0);
+    assert.equal(await page.locator('.match-art > :not(.map-icon)').count(),0);
+    assert.equal(await page.locator('.session-role + .lock-type').textContent(),'Test Lock');
+    for(const image of await page.locator('.match-art .map-icon img').all()){
+      assert.match(await image.getAttribute('src'),/^https:\/\/raw\.githubusercontent\.com\/MurkyYT\/cs2-map-icons\/55d196b3ac675f84012a343b40bb6cfddba2f943\/images\/de_(mirage|inferno)\.png$/);
+      assert.equal(await image.getAttribute('referrerpolicy'),'no-referrer');
+      assert.ok(await image.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+    }
     assert.match(await page.locator('.premier-rank').textContent(),/18,100/);
     assert.doesNotMatch(await page.locator('.competitive-ranks').textContent(),/Mirage|18,100/);
     assert.match(await page.locator('.competitive-ranks').textContent(),/Inferno.*Gold Nova II/);
@@ -95,6 +104,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await page.locator('#connectionSection summary').click();
     }
+    fixture.lock.isTestLock=false;
+    await page.locator('#refreshSession').click();await page.getByText('Standard Lock',{exact:true}).waitFor();
+    assert.equal(await page.locator('.test-lock').count(),0);
+    fixture.lock.isTestLock=null;
+    await page.locator('#refreshSession').click();await page.locator('.lock-type').waitFor({state:'detached'});
     fixture.role='keyholder';fixture.selfLock=false;fixture.lock.keyholder={username:'Holder'};fixture.auth.signedIn=false;fixture.identity.steamId=null;
     await visit();await page.locator('#steamLogin').waitFor();assert.equal(await page.locator('#matchSetup').count(),0);
     assert.equal(await page.locator('#notificationsForm').count(),0);
