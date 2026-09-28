@@ -15494,6 +15494,8 @@ const strikeNotifications = createNotifications({
 strikeNotifications.register(app, requireChasterExtensionMainSession);
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
   cards: strikeCards,
+  saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
+  changePreference: strikeNotifications.changePreference,
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,

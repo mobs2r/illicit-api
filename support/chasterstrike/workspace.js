@@ -53,6 +53,25 @@ function createWorkspace(deps) {
     const row = await pool.query('SELECT config FROM chasterstrike_extension_preferences WHERE session_id = $1', [session.session_id]);
     return { ...session, config: normalizeExtensionConfiguration({ ...session.config, ...row.rows[0]?.config }) };
   }
+  async function saveSettings(source, input, expectedSteam) {
+    const who=participants(source),actorSteam=await steamIdentity(who.actor,who.lockId);
+    if (!actorSteam || expectedSteam && actorSteam!==expectedSteam) throw fail(401,'Connect Steam to save settings.');
+    const client=await pool.connect();
+    let config;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`strike-settings:${who.id}`]);
+      const current=await client.query('SELECT config FROM chasterstrike_extension_preferences WHERE session_id=$1 FOR UPDATE',[who.id]);
+      const previous=normalizeExtensionConfiguration({...source.session.config,...current.rows[0]?.config});
+      config=editableConfiguration(source,previous,typeof input==='function'?input(previous):input);
+      await client.query(`INSERT INTO chasterstrike_extension_preferences(session_id,holder_id,config) VALUES($1,$2,$3::jsonb)
+        ON CONFLICT(session_id) DO UPDATE SET holder_id=EXCLUDED.holder_id,config=EXCLUDED.config,updated_at=NOW()`,[who.id,who.holder || null,JSON.stringify(config)]);
+      await client.query('COMMIT');
+    } catch(e) { await client.query('ROLLBACK').catch(()=>{});throw e; } finally {client.release();}
+    source.session.config=config;
+    await deps.saveSession(pool,source);
+    return config;
+  }
   async function coop(stats, session) {
     stats.coop = { verified: false };
     if (!session.config?.coopBonusSeconds) return;
@@ -113,22 +132,7 @@ function createWorkspace(deps) {
     });
     app.post('/api/chasterstrike/extension/settings',authenticate,endpoint(async (req,res) => {
       const source=req.chasterExtensionSession;
-      const { who, actorSteam }=await decorate(source);
-      if (!actorSteam) throw fail(401, 'Connect Steam to save settings.');
-      const client=await pool.connect();
-      let config;
-      try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`strike-settings:${who.id}`]);
-        const current=await client.query('SELECT config FROM chasterstrike_extension_preferences WHERE session_id=$1 FOR UPDATE',[who.id]);
-        const previous=normalizeExtensionConfiguration({...source.session.config,...current.rows[0]?.config});
-        config=editableConfiguration(source,previous,req.body.config || {});
-        await client.query(`INSERT INTO chasterstrike_extension_preferences(session_id,holder_id,config) VALUES($1,$2,$3::jsonb)
-          ON CONFLICT(session_id) DO UPDATE SET holder_id=EXCLUDED.holder_id,config=EXCLUDED.config,updated_at=NOW()`,[who.id,who.holder || null,JSON.stringify(config)]);
-        await client.query('COMMIT');
-      } catch(e) { await client.query('ROLLBACK').catch(()=>{});throw e; } finally {client.release();}
-      source.session.config=config;
-      await deps.saveSession(pool,source);
+      const config=await saveSettings(source,req.body.config || {});
       res.json({ config });
     }));
     app.post('/api/chasterstrike/extension/leaderboard',authenticate,endpoint(async(req,res)=>{
@@ -156,6 +160,6 @@ function createWorkspace(deps) {
       return res.type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><title>Connected</title><body style="background:#2e2c3b;color:white;font:18px system-ui;padding:40px"><h1>Connected</h1><p>Return to Chaster-Strike. Your Steam account will appear automatically.</p></body>');
     } catch(e) { return res.status(e.statusCode || 401).type('text').send(e.statusCode ? e.message : 'Steam sign-in failed. Return to Chaster and try again.'); }
   }
-  return { decorate, hydrate, coop, steamIdentity, register, callback };
+  return { decorate, hydrate, coop, steamIdentity, register, callback, saveSettings };
 }
 module.exports={createWorkspace,participants,editableConfiguration};

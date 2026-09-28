@@ -6,6 +6,21 @@ const {normalizeExtensionConfiguration,publicMainSession}=require('./extension')
 const {matchEvidence}=require('./parse-demo-worker.cjs');
 const {buildPunishmentPlan}=require('./rules');
 const wearer={role:'wearer',userId:'w',session:{sessionId:'s',lock:{_id:'l',user:{_id:'w'},keyholder:{_id:'h'}}}};
+
+test('shared settings writer merges under lock, checks permissions and rolls back rejected changes',async()=>{
+  let current=normalizeExtensionConfiguration({}),released=0,saved=0;
+  const queries=[],steam='76561198000000001';
+  const client={query:async(sql,args)=>{queries.push([sql,args]);if(sql.startsWith('SELECT config'))return {rows:[{config:current}]};if(sql.startsWith('INSERT'))current=JSON.parse(args[2]);return {rows:[]};},release:()=>released++};
+  const workspace=createWorkspace({pool:{connect:async()=>client,query:async()=>({rows:[{steam_id:steam}]})},accountForChaster:async()=>null,saveSession:async()=>saved++});
+  const holder={...structuredClone(wearer),role:'keyholder',userId:'h'};
+  await workspace.saveSettings(holder,previous=>({...previous,coopEnabled:true}),steam);
+  await workspace.saveSettings(holder,previous=>({...previous,kickPenaltyEnabled:true}),steam);
+  assert.equal(current.coopEnabled,true);assert.equal(current.kickPenaltyEnabled,true);assert.equal(saved,2);
+  assert.ok(queries.some(([sql])=>sql.includes('pg_advisory_xact_lock')));
+  await assert.rejects(workspace.saveSettings(structuredClone(wearer),previous=>({...previous,kickPenaltyEnabled:false}),steam),/Only your keyholder/);
+  assert.equal(queries.at(-1)[0],'ROLLBACK');assert.equal(released,3);assert.equal(current.kickPenaltyEnabled,true);
+  const count=queries.length;await assert.rejects(workspace.saveSettings(holder,{},'76561198000000002'),/Connect Steam/);assert.equal(queries.length,count);
+});
 test('lock net time accepts both signs and zero, never invents totals from incomplete history',()=>{
   for(const value of [-600,0,3600])assert.equal(publicMainSession(wearer,[],{netTimeSeconds:value}).netTimeSeconds,value);
   for(const value of [undefined,null,'600',Infinity,NaN])assert.equal(publicMainSession(wearer,[],{netTimeSeconds:value}).netTimeSeconds,null);

@@ -61,6 +61,12 @@ test('expanded commands and bounded match selection are parsed strictly',()=>{
   }
 });
 
+test('chat settings accept explicit on/off only, with no arbitrary values or batched instructions',()=>{
+  for(const [input,expected] of [['!cards on','cards on'],['!PRIVATE OFF','private off'],['!settings performance off','performance off'],['!kick on','kick on'],['!mode wingman off','mode wingman off'],['!modes','modes'],['!rules','rules'],['!mode faceit on','help'],['!kick 9999','help'],['!cards toggle','help'],['!cards on extra','help'],['!cards on\n!private off','help']]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected);
+  }
+});
+
 test('card replies cannot replace the actual command sender with a supplied recipient',async()=>{
   const f=fixture();f.chat.emit('friendMessage',f.event('!last'));
   const upload=require('./card-fixture.cjs').cardFixture(f.resolver.steam);

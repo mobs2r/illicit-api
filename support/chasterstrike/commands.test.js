@@ -76,7 +76,7 @@ test('worker consumes private inbox, sanitizes failures and never takes a caller
   const f=fixture();const id='11111111-1111-4111-8111-111111111111';
   f.deps.transport=async(route,body)=>{f.state.sends.push([route,body]);return {commands:[{id,steamId,command:'last'}],resolverReady:true};};
   await f.service.tick();assert.equal(f.state.sends[1][0],'/commands/reply');assert.deepEqual(Object.keys(f.state.sends[1][1]),['id','message']);
-  f.deps.chasterApi=async()=>{throw Error('secret');};await f.service.tick();assert.match(f.state.sends.at(-1)[1].message,/could not be verified/);assert.doesNotMatch(f.state.sends.at(-1)[1].message,/secret/);
+  f.deps.chasterApi=async()=>{throw Error('secret');};f.deps.transport=async(route,body)=>{f.state.sends.push([route,body]);return {commands:[{id:'22222222-2222-4222-8222-222222222222',steamId,command:'last'}]};};await f.service.tick();assert.match(f.state.sends.at(-1)[1].message,/could not be verified/);assert.doesNotMatch(f.state.sends.at(-1)[1].message,/secret/);
 });
 test('real command inbox to worker to Steam reply completes status and last without lock writes',async()=>{
   const {EventEmitter}=require('node:events');
@@ -160,4 +160,46 @@ test('queue distinguishes Valve download failures from limits; utility commands 
   assert.equal(utilities.state.queries.length,0);
   assert.match(await f.service.answer('settings',steamId,true),/Cards: off\nPrivate: off\nPerformance: on/);
   assert.ok(f.state.queries.every(([sql])=>!/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)));
+});
+
+test('chat changes target verified actors, use existing rule permissions and reject ambiguous locks',async()=>{
+  const {normalizeExtensionConfiguration}=require('./extension');
+  const {editableConfiguration}=require('./workspace');
+  const f=fixture(),writes=[];let config=normalizeExtensionConfiguration({});
+  f.deps.changePreference=async(source,key,value,id)=>writes.push([source.userId,key,value,id]);
+  f.deps.saveSettings=async(source,patch,id)=>{assert.equal(id,steamId);config=editableConfiguration(source,config,patch(config));writes.push(['config',config]);};
+  f.deps.hydrate=async()=>({config});
+  for(const command of ['cards on','private on','performance off','settings cards off'])assert.match(await f.service.answer(command,steamId,true),/Saved/);
+  assert.deepEqual(writes[0],['wearer','cards',true,steamId]);
+  assert.match(await f.service.answer('coop on',steamId,true),/Saved for future/);assert.equal(config.coopEnabled,true);
+  assert.match(await f.service.answer('mode wingman off',steamId,true),/Saved/);assert.ok(!config.enabledModes.includes('wingman'));
+  assert.match(await f.service.answer('rules',steamId,true),/coop: on/);assert.match(await f.service.answer('modes',steamId,true),/Available: premier/);
+  f.state.lock.keyholder={_id:'holder'};
+  assert.match(await f.service.answer('coop off',steamId,true),/Saved/);
+  const before=writes.length;
+  for(const command of ['coop on','mode wingman on','bombs off'])assert.match(await f.service.answer(command,steamId,true),/Only your keyholder/);
+  assert.equal(writes.length,before);
+  f.state.candidates.push({...f.state.candidates[0],session_id:'second'});
+  assert.match(await f.service.answer('cards on',steamId,true),/More than one/);assert.equal(writes.length,before);
+  f.state.candidates.pop();f.state.identity='revoked';
+  assert.match(await f.service.answer('cards on',steamId,true),/No active linked/);assert.equal(writes.length,before);
+});
+
+test('keyholder chat preferences belong to holder, and malformed changes never write',async()=>{
+  const f=fixture(),holder='76561198000000002',writes=[];
+  f.state.lock.keyholder={_id:'holder'};f.deps.steamIdentity=async id=>id==='holder'?holder:steamId;
+  f.deps.changePreference=async(source,key,value,id)=>writes.push([source.role,source.userId,key,value,id]);
+  assert.match(await f.service.answer('cards on',holder,true),/Saved/);
+  assert.deepEqual(writes,[['keyholder','holder','cards',true,holder]]);
+  for(const command of ['cards toggle','cards on extra','mode faceit on','mode premier true','kick 300','settings __proto__ on','unlock','freeze on\ncoop off'])assert.match(await f.service.answer(command,holder,true),/!help/);
+  assert.equal(writes.length,1);
+  const text=await f.service.answer('settings',holder,true);assert.doesNotMatch(text,/read-only/);assert.match(text,/!cards on\/off/);
+});
+
+test('worker applies ordered switches once when a reply is retried',async()=>{
+  const f=fixture(),writes=[];
+  f.deps.changePreference=async(source,key,value)=>writes.push(value);
+  const jobs=[{id:'11111111-1111-4111-8111-111111111111',steamId,command:'cards on'},{id:'22222222-2222-4222-8222-222222222222',steamId,command:'cards off'}];
+  f.deps.transport=async(route)=>{if(route==='/commands/poll')return {commands:jobs};throw Error('reply temporarily unavailable');};
+  await f.service.tick();await f.service.tick();assert.deepEqual(writes,[true,false]);
 });

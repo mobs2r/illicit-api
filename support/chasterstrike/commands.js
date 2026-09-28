@@ -1,7 +1,8 @@
 'use strict';
 const { messageFor, DEFAULTS } = require('./notifications');
 const { cardData } = require('./player-card');
-const HELP = '!status: connections and processing\n!last: latest playercard\n!match 1–5: a recent playercard (1 = newest)\n!matches: five recent matches\n!result: latest result and confirmed time change as text\n!rank: recorded ranks from five recent matches\n!stats: stats across five recent matches\n!queue: processing and retry details\n!settings: your notification preferences\n!links: open Chaster, Omerta or the bot profile\n!ping: check the bot connection\n!help: commands\nAliases: !card, !history, !commands.\nCommands never change your lock. Private and hidden-time settings are respected.';
+const {RULES,USAGE,parseSetting,changeSetting}=require('./command-settings');
+const HELP = '!status: connections and processing\n!last: latest playercard\n!match 1–5: a recent playercard (1 = newest)\n!matches: five recent matches\n!result: latest result and confirmed time change as text\n!rank: recorded ranks from five recent matches\n!stats: recent stats\n!queue: processing and retries\n!settings: preferences and controls\n'+USAGE+'\n!links: Chaster, Omerta and bot profile\n!ping: connection check\n!help: commands\nAliases: !card, !history, !commands.\nChanges use your current lock permissions. Chaster-hidden time stays hidden.';
 const PRIVATE = 'Match details are private. Open the extension to view what your lock allows. Turn off Private in Settings for chat details; hidden Chaster time stays private.';
 const CANDIDATES = `SELECT s.session_id,s.lock_id,s.chaster_user_id,s.account_id
   FROM chasterstrike_extension_sessions s
@@ -23,12 +24,14 @@ function textResult(log, prefs, lock) {
 }
 function createCommands(deps) {
   let running = false;
+  const replies=new Map();
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
     if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/xlsl/';
     const selection=/^match ([1-5])$/.exec(command);
-    if (!selection && !['last','status','queue','matches','rank','stats','result','settings'].includes(command)) return HELP;
+    const setting=parseSetting(command);
+    if (!selection && !setting && !['last','status','queue','matches','rank','stats','result','settings','modes','rules'].includes(command)) return HELP;
     const candidates = await deps.pool.query(CANDIDATES, [steamId]);
     const valid = [];
     for (const row of candidates.rows) {
@@ -39,17 +42,27 @@ function createCommands(deps) {
       const wearerSteam=await deps.steamIdentity(row.chaster_user_id,row.lock_id);
       const recipient=wearerSteam===steamId ? row.chaster_user_id : lock.keyholder?._id && await deps.steamIdentity(lock.keyholder._id,row.lock_id)===steamId ? lock.keyholder._id : null;
       if(!recipient)continue;
-      valid.push({ row, lock, recipient, wearerSteam });
+      valid.push({ row, lock, recipient, wearerSteam, live });
       if (valid.length > 1) return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
     }
     if (!valid.length) return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
-    const { row, lock, recipient, wearerSteam } = valid[0];
+    const { row, lock, recipient, wearerSteam, live } = valid[0];
+    const source={role:recipient===row.chaster_user_id?'wearer':'keyholder',userId:recipient,session:{...live,sessionId:row.session_id,lock}};
+    if(setting){
+      try{return await changeSetting(deps,source,steamId,setting);}
+      catch(error){if([400,401,403,409].includes(error.statusCode))return error.message;throw error;}
+    }
+    if(command==='modes'||command==='rules'){
+      const {config}=await deps.hydrate({session_id:row.session_id,config:live.config});
+      if(config.scoring!=='rank_v2')return 'Save the current rules in the extension once to enable chat controls.';
+      return command==='modes'?'Modes: '+config.enabledModes.join(', ')+'\n!mode <mode> on/off\nAvailable: premier, competitive, wingman, rush, casual, retakes, armsrace, deathmatch. Demo availability still applies.':Object.entries(RULES).map(([key,field])=>`${key}: ${config[field]?'on':'off'}`).join('\n')+'\nChange with !<rule> on/off. Keyholder permissions apply.';
+    }
     const result = await deps.pool.query('SELECT enabled,discreet,performance,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
     const prefs = { ...DEFAULTS, ...result.rows[0] };
-    if (command==='settings') return `Cards: ${prefs.enabled?'on':'off'}\nPrivate: ${prefs.discreet?'on':'off'}\nPerformance: ${prefs.performance?'on':'off'}\nChange these in the extension’s Settings. Chat commands are read-only.`;
+    if (command==='settings') return `Cards: ${prefs.enabled?'on':'off'}\nPrivate: ${prefs.discreet?'on':'off'}\nPerformance: ${prefs.performance?'on':'off'}\n${USAGE}\nKeyholder permissions apply. Private hides names and rank from your cards.`;
     const visible=(!prefs.discreet || prefs.identity_only===true) && lock.displayRemainingTime===true && lock.hideTimeLogs===false;
     if (['matches','rank','stats','result','queue'].includes(command) && !visible) return PRIVATE;
-    if (['rank','stats'].includes(command) && !prefs.performance) return 'Performance sharing is off. Enable Performance in the extension’s Settings to receive ranks and stats in chat.';
+    if (['rank','stats'].includes(command) && !prefs.performance) return 'Performance sharing is off. Send !performance on to receive ranks and stats in chat.';
     if (['matches','rank','stats'].includes(command)) {
       const {rows:logs}=await deps.pool.query(RECENT,[row.lock_id,wearerSteam,row.session_id]);
       if(!logs.length)return 'No analyzed match yet for this session. Send !status to check processing.';
@@ -99,7 +112,6 @@ function createCommands(deps) {
       const last = await deps.pool.query(LATEST,[row.lock_id,wearerSteam,row.session_id]);
       lines.push(last.rows[0] ? 'A match report is available. Send !last.' : 'No analyzed match yet for this session.');
     }
-    lines.push('Commands do not change your lock.');
     if(command==='queue')return lines.filter(line=>line.startsWith('Processing:')||line.startsWith('Last attempt:')||line.startsWith('Blocked:')).concat('Queued jobs retry after at least five minutes; this command does not force a retry.').join('\n');
     return lines.join('\n');
   }
@@ -110,13 +122,20 @@ function createCommands(deps) {
       const batch = await deps.transport('/commands/poll',{});
       if (!Array.isArray(batch.commands) || !batch.commands.length) return;
       await deps.ensureSchema();
-      await Promise.all(batch.commands.slice(0,10).map(async job => {
-        if (!/^[a-f0-9-]{36}$/.test(String(job.id || ''))) return;
+      for(const [id,entry] of replies)if(Date.now()-entry.time>600000)replies.delete(id);
+      for (const job of batch.commands.slice(0,10)) {
+        if (!/^[a-f0-9-]{36}$/.test(String(job.id || ''))) continue;
         let message;
-        try { message = await answer(job.command,job.steamId,batch.resolverReady === true); }
-        catch { message = 'Your report could not be verified right now. Please retry shortly or open the extension.'; }
+        const cached=replies.get(job.id);
+        if(cached&&(cached.steamId!==job.steamId||cached.command!==job.command))continue;
+        try {
+          message = cached?cached.message:await answer(job.command,job.steamId,batch.resolverReady === true);
+          replies.set(job.id,{message,time:Date.now(),steamId:job.steamId,command:job.command});
+          if(replies.size>1000)replies.delete(replies.keys().next().value);
+        }
+        catch { message = 'Your command could not be verified right now. Please retry shortly or open the extension.'; }
         await deps.transport('/commands/reply',{ id:job.id,...(typeof message==='string'?{message}:message) }).catch(() => {});
-      }));
+      }
     } finally { running = false; }
   }
   return { answer, tick };

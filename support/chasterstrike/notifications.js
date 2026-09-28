@@ -56,6 +56,25 @@ function createNotifications(deps) {
     const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_card_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 1', [who.id,who.actor]);
     return { ...DEFAULTS, ...result.rows[0], identityOnly:result.rows.length?result.rows[0].identity_only===true:true, available: deps.enabled(), bot:await botHealth(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
   }
+  async function changePreference(source,key,value,expectedSteam) {
+    const columns={cards:'enabled',private:'discreet',performance:'performance'};
+    if(!Object.hasOwn(columns,key)||typeof value!=='boolean')throw fail(400,'Use cards, private or performance with on/off.');
+    const who=participants(source),steamId=await deps.steamIdentity(who.actor,who.lockId);
+    if(!steamId||steamId!==expectedSteam)throw fail(401,'Reconnect your Steam account in the extension.');
+    if(key==='cards'&&value&&!deps.enabled())throw fail(409,'Messaging is unavailable. Try again shortly.');
+    await deps.saveSession(pool,source);
+    const column=columns[key],client=await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`INSERT INTO chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,${column},identity_only)
+        VALUES($1,$2,$3,$4,true) ON CONFLICT(session_id,chaster_user_id) DO UPDATE SET
+        steam_id=EXCLUDED.steam_id,${column}=EXCLUDED.${column},updated_at=NOW()
+        ${key==='private'?',identity_only=true':''}
+        ${key==='cards'?',enabled_at=CASE WHEN chasterstrike_card_preferences.enabled THEN chasterstrike_card_preferences.enabled_at ELSE NOW() END':''}`,[who.id,who.actor,steamId,value]);
+      if(key==='cards'&&!value)await client.query("UPDATE chasterstrike_card_deliveries SET status='cancelled' WHERE session_id=$1 AND recipient_user_id=$2 AND status='queued'",[who.id,who.actor]);
+      await client.query('COMMIT');
+    } catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}finally{client.release();}
+  }
   function register(app, authenticate) {
     const endpoint = fn => async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
@@ -160,7 +179,7 @@ function createNotifications(deps) {
       }
     } finally { running = false; }
   }
-  return { preference, register, tick, deliver, scan };
+  return { preference, register, tick, deliver, scan, changePreference };
 }
 
 function resolverTransport(url, token, fetchImpl = fetch) {

@@ -10,6 +10,22 @@ const detailed={enabled:true,discreet:false,performance:true};
 const visible={displayRemainingTime:true,hideTimeLogs:false};
 const log={action_status:'applied',map_name:'de_mirage',stats:{kills:24,deaths:12,assists:7,result:'win',clutchesWon:2},applied_actions:[{name:'remove_time',seconds:600}],planned_actions:[{name:'remove_time',seconds:1800}]};
 
+test('chat preference updates touch only requested field and cancel only actor queued cards',async()=>{
+  const queries=[],steam='76561198000000001';let released=0;
+  const client={query:async(sql,args)=>{queries.push([sql,args]);return {rows:[]};},release:()=>released++};
+  const service=createNotifications({pool:{connect:async()=>client},steamIdentity:async()=>steam,enabled:()=>true,saveSession:async()=>{}});
+  const holder={...source,role:'keyholder',userId:'holder'};
+  await service.changePreference(holder,'cards',false,steam);
+  const write=queries.find(([sql])=>sql.startsWith('INSERT'));assert.deepEqual(write[1],['session','holder',steam,false]);
+  const update=write[0].split('DO UPDATE SET')[1];assert.match(update,/enabled=EXCLUDED.enabled/);assert.doesNotMatch(update,/discreet=|identity_only=|performance=/);
+  assert.deepEqual(queries.find(([sql])=>sql.startsWith('UPDATE'))[1],['session','holder']);
+  queries.length=0;await service.changePreference(source,'private',true,steam);
+  assert.match(queries.find(([sql])=>sql.startsWith('INSERT'))[0],/identity_only=true/);
+  assert.equal(queries.at(-1)[0],'COMMIT');assert.equal(released,2);
+  queries.length=0;await assert.rejects(service.changePreference(source,'cards',true,'76561198000000002'),/Reconnect/);
+  await assert.rejects(service.changePreference(source,'__proto__',true,steam),/Use cards/);assert.equal(queries.length,0);
+});
+
 test('messages report actual applied time, never the larger planned reward',()=>{
   const text=messageFor(log,detailed,visible);
   assert.match(text,/10 minutes removed/);assert.doesNotMatch(text,/30 minutes/);
