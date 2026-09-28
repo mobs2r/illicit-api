@@ -11062,6 +11062,7 @@ async function chasterExtensionApiJson(endpoint, options = {}) {
   }
   const response = await fetch(`${CHASTER_API_ORIGIN}/api/extensions${endpoint}`, {
     method: options.method || 'GET',
+    redirect: 'error',
     headers: {
       Authorization: `Bearer ${CHASTER_EXTENSION_API_TOKEN_VALUE}`,
       'X-Chaster-Client-Id': CHASTER_EXTENSION_CLIENT_ID_VALUE,
@@ -11078,6 +11079,10 @@ async function chasterExtensionApiJson(endpoint, options = {}) {
       ? 502
       : response.status === 404 ? 401 : 502;
     throw chasterExtensionError(statusCode, `Chaster rejected the extension token: ${detail}`);
+  }
+  if (options.responseType === 'empty') {
+    if ([200, 201, 204].includes(response.status)) return null;
+    throw chasterExtensionError(502, 'Chaster has not confirmed the extension action.');
   }
   if (response.status === 204) return null;
   return response.json().catch(() => {
@@ -11939,6 +11944,7 @@ async function applyChasterStrikeAction(accountId, lockId, action, extensionSess
     }
     await chasterExtensionApiJson(`/sessions/${encodeURIComponent(extensionSessionId)}/action`, {
       method: 'POST',
+      responseType: 'empty',
       body: { action: extensionAction }
     });
     return;
@@ -15489,6 +15495,8 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 
+const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
+
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
   const source = req.chasterExtensionSession || {};
@@ -15502,6 +15510,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     await pool.query(`INSERT INTO chasterstrike_extension_preferences(session_id, holder_id) VALUES ($1,$2)
       ON CONFLICT(session_id) DO UPDATE SET holder_id=EXCLUDED.holder_id`, [identity.who.id, identity.who.holder || null]);
     const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
+    await reconcileChasterStrikeHistory({ sessionId: identity.who.id, lockId, role: source.role }).catch(() => {});
     const recent = lockId
       ? await pool.query(
         require('./support/chasterstrike/match-history').LOCK_HISTORY_SQL,
@@ -15540,6 +15549,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
+      unconfirmedChanges: recent.rows.length ? Number(recent.rows[0].unconfirmed_changes) : 0,
       holder: identity.holder,
       notifications: await strikeNotifications.preference(source),
       auth: {

@@ -176,6 +176,7 @@ function publicMainSession(value, analyses = [], context = {}) {
     selfLock,
     holderLinks,
     netTimeSeconds: typeof context.netTimeSeconds === 'number' && Number.isFinite(context.netTimeSeconds) && Math.abs(context.netTimeSeconds) <= Number.MAX_SAFE_INTEGER ? context.netTimeSeconds : null,
+    unconfirmedChanges: Number.isSafeInteger(context.unconfirmedChanges) && context.unconfirmedChanges > 0 ? context.unconfirmedChanges : 0,
     notifications: source.role === 'wearer' && context.notifications ? {
       enabled: context.notifications.enabled === true,
       discreet: context.notifications.discreet !== false,

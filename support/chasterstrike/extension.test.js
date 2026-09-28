@@ -2,6 +2,7 @@
 require('./commands.test');
 require('./ranks.test');
 require('./events.test');
+require('./reconcile-history.test');
 
 const test = require('node:test');
 require('./standalone.test');
