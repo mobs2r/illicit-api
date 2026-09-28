@@ -3,6 +3,8 @@ const app = document.getElementById('app');
 let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, saving=false;
 let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
+let historyPage=0;
+const matchesPerPage=4;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
@@ -117,6 +119,31 @@ function notificationSettings(data) {
     <p class="field-help">Message the bot: <code>!status</code> for connection status, <code>!last</code> for your latest report, <code>!help</code> for commands. Works with Notifications off; Discreet still applies.</p>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
+function historyMarkup(rows,ready,linked){
+  const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
+  historyPage=Math.max(0,Math.min(historyPage,pages-1));
+  const start=historyPage*matchesPerPage;
+  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.slice(start,start+matchesPerPage).map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}${rows.length?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><span role="status" class="history-page">${start+1}–${Math.min(start+matchesPerPage,rows.length)} of ${rows.length}<small>Recent matches · Page ${historyPage+1} / ${pages}</small></span><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
+}
+function bindHistory(rows,selectedRounds=new Map()){
+  document.getElementById('previousMatches')?.setAttribute('aria-label','Previous matches');
+  document.getElementById('nextMatches')?.setAttribute('aria-label','Next matches');
+  for(const match of app.querySelectorAll('.match')){
+    const item=rows.find(row=>'match-'+row.id===match.id);
+    match.querySelectorAll('[data-round]').forEach(button=>button.onclick=()=>roundView(match,item.stats.rounds[Number(button.dataset.round)],button));
+    const selected=selectedRounds.get(match.id),button=match.querySelector(`[data-round="${selected}"]`);
+    if(button)roundView(match,item.stats.rounds[selected],button);
+    match.addEventListener('toggle',()=>{if(!match.open)stopReplay();});
+  }
+  for(const [id,delta] of [['previousMatches',-1],['nextMatches',1]])document.getElementById(id)?.addEventListener('click',()=>{
+    stopReplay();historyPage+=delta;
+    const data=lastSnapshot,readiness=data.readiness||{},linked=data.auth?.signedIn===true;
+    app.querySelector('.feed').innerHTML=historyMarkup(data.analyses||[],readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked);
+    bindHistory(data.analyses||[]);
+    const target=document.getElementById(id);
+    (target&&!target.disabled?target:app.querySelector('.history-pagination button:not(:disabled)'))?.focus({preventScroll:true});
+  });
+}
 function render(data) {
   stopReplay();
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
@@ -129,7 +156,7 @@ function render(data) {
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${esc(data.selfLock || /^self.lock$/i.test(data.lock?.title||'')?'Self-Lock':data.lock?.title||'Chaster-Strike')}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span><span class="session-role">${data.selfLock?'Self-Lock':data.role==='keyholder'?'Keyholder':'Wearer'}</span>${typeof data.lock?.isTestLock==='boolean'?`<span class="session-role lock-type${data.lock.isTestLock?' test-lock':''}">${data.lock.isTestLock?'Test Lock':'Standard Lock'}</span>`:''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div><small>Matches</small><strong>${rows.length}</strong></div><div><small>Wins</small><strong>${wins}</strong></div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong></div></div>
     ${holderProfiles(data)}
-    ${ranksPanel(rows)}
+    <details class="rank-disclosure" id="rankSection"><summary>Ranks</summary>${ranksPanel(rows)}</details>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
@@ -138,7 +165,7 @@ function render(data) {
       ${notificationSettings(data)}
     </div></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
-    <section class="feed"><div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}</section>
+    <section class="feed">${historyMarkup(rows,ready,linked)}</section>
     ${config.leaderboardEnabled&&data.lock?.keyholder?'<details class="connection-section" id="leaderboardSection"><summary>Leaderboard</summary><div id="leaderboardContent" class="leaderboard-content"></div></details>':''}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
@@ -147,13 +174,7 @@ function render(data) {
   gear.onclick=()=>showSettings(!settingsOpen,true);
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);
-  for(const match of app.querySelectorAll('.match')){
-    const item=rows.find(row=>'match-'+row.id===match.id);
-    match.querySelectorAll('[data-round]').forEach(button=>button.onclick=()=>roundView(match,item.stats.rounds[Number(button.dataset.round)],button));
-    const selected=selectedRounds.get(match.id),button=match.querySelector(`[data-round="${selected}"]`);
-    if(button)roundView(match,item.stats.rounds[selected],button);
-    match.addEventListener('toggle',()=>{if(!match.open)stopReplay();});
-  }
+  bindHistory(rows,selectedRounds);
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;

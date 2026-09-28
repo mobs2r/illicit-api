@@ -296,3 +296,19 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 @media(max-width:420px){.settings-grid,.settings-toggles{grid-template-columns:1fr}.match>summary{gap:8px}.match-score{min-width:65px;font-size:12px}.match-time{min-width:54px;font-size:15px}.overview{gap:8px}.lock-heading h2{font-size:22px}.match-body{padding:12px}.summary-note{float:none;margin-left:12px}}
 @media(max-width:620px){.ranks-panel{grid-template-columns:1fr}.premier-rank{flex-direction:row;align-items:center;flex-wrap:wrap}.map-rank{width:100%}.map-rank .skill-badge{margin-left:auto}.match-art .map-icon{width:36px;height:36px;flex-basis:36px}}
 @media(max-width:420px){.match>summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto 12px;grid-template-areas:'result name time arrow' 'result score time arrow'}.match-art{grid-area:result}.match-name{grid-area:name}.match-score{grid-area:score;text-align:left}.match-score small{display:inline;margin-left:6px;font-size:9px}.match-time{grid-area:time}.chevron{grid-area:arrow}}
+.main-extension {height:100dvh;overflow:hidden}
+.main-extension .shell {height:100%;display:flex;flex-direction:column;min-height:0;padding:12px}
+.main-extension #app {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;align-content:start;gap:12px;padding:16px;scrollbar-width:thin}
+.main-extension .site-footer {flex:none;margin-top:10px;padding-top:10px;gap:8px}
+.main-extension .overview>div {padding:10px;gap:4px}
+.main-extension .overview strong {font-size:22px}
+.main-extension .match>summary {padding:10px 2px}
+.rank-disclosure>summary {cursor:pointer;font-size:13px;padding:6px 0;color:var(--muted)}
+.rank-disclosure .ranks-panel {margin-top:8px}
+.history-pagination {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line-soft);padding-top:12px}
+.history-page {text-align:center;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.history-page small {display:block;font-size:10px;line-height:1.4;color:var(--muted);margin-top:3px}
+.main-extension .history-pagination .button {font-size:12px;padding:8px 10px}
+.history-pagination button:disabled {opacity:.35;cursor:default}
+.history-pagination button:disabled:hover {filter:none}
+@media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:12px;gap:10px}.main-extension .overview strong{font-size:20px}}
