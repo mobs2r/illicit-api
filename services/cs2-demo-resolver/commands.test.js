@@ -56,10 +56,10 @@ test('commands do not share automatic report cooldown and support status then la
 });
 
 test('card replies cannot replace the actual command sender with a supplied recipient',async()=>{
-  const f=fixture(),packets=[];f.chat.emit('friendMessage',f.event('!last'));
-  f.resolver.steam._sendUnified=(method,body,cb)=>{packets.push(body);cb({}, {proto:{eresult:1}});};
+  const f=fixture();f.chat.emit('friendMessage',f.event('!last'));
+  const upload=require('./card-fixture.cjs').cardFixture(f.resolver.steam);
   const job=f.inbox.poll().commands[0];
   const reply={id:job.id,steamId:BOT_STEAM_ID,imageUrl:'https://illicit.up.railway.app/api/chasterstrike/cards/'+'a'.repeat(64)+'.png'};
   assert.equal((await f.inbox.reply(reply)).status,'sent');await f.inbox.reply(reply);
-  assert.equal(packets.length,1);assert.equal(packets[0].steamid,sender);
+  assert.equal(upload.calls.length,4);assert.equal(upload.calls.at(-1).body.get('friend_steamid'),sender);assert.equal(f.sends.length,0);
 });

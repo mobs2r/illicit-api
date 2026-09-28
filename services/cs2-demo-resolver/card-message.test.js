@@ -1,0 +1,67 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { sendCard, attachCardSession } = require('./card-message');
+const { cardFixture, imageUrl } = require('./card-fixture.cjs');
+const id = '76561198000000001';
+const steam = () => ({ steamID: {}, myFriends: { [id]: 3 } });
+
+test('native image upload commits once to recipient without sending BBCode or leaking cookies to image hosts', async () => {
+  const client = steam(), f = cardFixture(client);
+  assert.deepEqual(await sendCard(client, id, imageUrl), { image: true, sent: true });
+  assert.equal(f.calls.length, 4);
+  const [card, begin, put, commit] = f.calls;
+  assert.equal(card.headers, undefined);
+  assert.equal(begin.body.get('file_size'), String(f.png.length));
+  assert.equal(begin.body.get('file_sha'), require('node:crypto').createHash('sha1').update(f.png).digest('hex'));
+  assert.equal(begin.body.get('file_image_width'), '1200');
+  assert.equal(begin.headers.Cookie, 'sessionid=fixture-session; steamLoginSecure=fixture-secret');
+  assert.deepEqual(put.headers, { 'x-ms-blob-type': 'BlockBlob' });
+  assert.deepEqual(put.body, f.png);
+  assert.equal(commit.body.get('friend_steamid'), id);
+  assert.equal(commit.body.get('ugcid'), '18446744073709551000');
+  assert.equal(commit.body.get('hmac'), 'fixture-hmac');
+  assert.equal(commit.body.get('success'), '1');
+  assert.ok(f.calls.every(call => call.redirect === 'error'));
+  attachCardSession(client); assert.equal(client.listenerCount('webSession'), 1);
+});
+
+test('rejects untrusted card hosts, malformed PNGs, oversize bodies and upload destinations before commit', async () => {
+  for (const url of ['http://127.0.0.1/a.png', imageUrl + '?x=1']) {
+    const client = steam(), f = cardFixture(client);
+    await assert.rejects(sendCard(client, id, url)); assert.equal(f.calls.length, 0);
+  }
+  for (const headers of [{ 'Content-Type': 'text/html' }, { 'Content-Type': 'image/png', 'Content-Length': 5000000 }]) {
+    const client = steam(), f = cardFixture(client, { fetch: async () => new Response('bad', { headers }) });
+    await assert.rejects(sendCard(client, id, imageUrl)); assert.equal(f.calls.length, 1);
+  }
+  const client = steam(), f = cardFixture(client, { fetch: async () => new Response(Buffer.alloc(40), { headers: { 'Content-Type': 'image/png' } }) });
+  await assert.rejects(sendCard(client, id, imageUrl), /Invalid card image/); assert.equal(f.calls.length, 1);
+  for (const host of ['127.0.0.1', 'evil.example', 'steamugc.blob.core.windows.net.evil.example']) {
+    const client = steam(), f = cardFixture(client);
+    f.begin.result.url_host = host;
+    await assert.rejects(sendCard(client, id, imageUrl), /Untrusted/); assert.equal(f.calls.length, 2);
+  }
+});
+
+test('session expiry is refreshed for a later attempt, never by replaying an ambiguous commit', async () => {
+  const client = steam(); let expired = true, logins = 0;
+  const f = cardFixture(client, { fetch: async url => url.includes('/beginfileupload/') && expired ? new Response(null, { status: 401 }) : null });
+  await assert.rejects(sendCard(client, id, imageUrl), /401/);
+  const login = client.webLogOn; client.webLogOn = () => { logins++; login(); }; expired = false;
+  await sendCard(client, id, imageUrl); assert.equal(logins, 1);
+  client.emit('disconnected'); await sendCard(client, id, imageUrl); assert.equal(logins, 2);
+  const other = steam(), g = cardFixture(other, { fetch: async url => { if (url.includes('/commitfileupload/')) throw Error('timeout'); } });
+  await assert.rejects(sendCard(other, id, imageUrl), /timeout/);
+  assert.equal(g.calls.filter(c => c.url.includes('/commitfileupload/')).length, 1);
+});
+
+test('upload rejection, revoked friendship and unconfirmed commit never count as delivery', async () => {
+  for (const mode of ['upload', 'friend', 'commit']) {
+    const client = steam(), f = cardFixture(client, { commit: { success: 2 }, fetch: async (url, options) => {
+      if (options.method === 'PUT' && mode === 'upload') return new Response(null, { status: 500 });
+      if (options.method === 'PUT' && mode === 'friend') client.myFriends[id] = 0;
+    } });
+    await assert.rejects(sendCard(client, id, imageUrl));
+    assert.equal(f.calls.filter(c => c.url.includes('/commitfileupload/')).length, mode === 'commit' ? 1 : 0);
+  }
+});

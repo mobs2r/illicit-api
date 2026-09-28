@@ -42,7 +42,7 @@ class SteamMessenger {
     try {
       if(imageUrl){
         const result=await sendCard(this.resolver.steam,steamId,imageUrl);
-        receipt.result={status:result.linked?'sent':'unknown',image:result.image};
+        receipt.result={status:result.sent?'sent':'unknown',image:result.image};
       }else{
         await this.resolver.steam.chat.sendFriendMessage(steamId, message, { containsBbCode: false });
         receipt.result = { status: 'sent' };

@@ -1,18 +1,124 @@
 'use strict';
+const { createHash } = require('node:crypto');
+const sessions = new WeakMap();
+const CHAT = 'https://steamcommunity.com/chat/';
 const validCard = url => typeof url === 'string' && /^https:\/\/illicit\.up\.railway\.app\/api\/chasterstrike\/cards\/[a-f0-9]{64}\.png$/.test(url);
-function sendCard(steam, steamId, url) {
-  if(!validCard(url))return Promise.reject(Error('Invalid card'));
-  const message=`[img src="${url}" thumbnail_src="${url}" width="1200" height="630"][url=${url}]Match card[/url][/img]`;
-  return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error('Card delivery unconfirmed')),10000);
-    try {
-      steam._sendUnified('FriendMessages.SendMessage#1',{steamid:steamId,chat_entry_type:1,message,contains_bbcode:true},(body,header)=>{
-        clearTimeout(timer);
-        if(header?.proto?.eresult!==1)return reject(Error('Steam rejected card'));
-        const actual=body?.modified_message||message;
-        resolve({image:actual.includes('[img '),linked:actual.includes(url)});
-      });
-    } catch(error){clearTimeout(timer);reject(error);}
+
+function attachCardSession(steam, fetchImpl = fetch) {
+  if (sessions.has(steam)) return sessions.get(steam);
+  const state = { sessionId: null, cookie: null, pending: null, fetch: fetchImpl };
+  sessions.set(steam, state);
+  steam.on('webSession', (sessionId, cookies) => {
+    state.sessionId = sessionId;
+    state.cookie = cookies.map(cookie => cookie.split(';')[0]).join('; ');
   });
+  const clear = () => { state.sessionId = state.cookie = null; };
+  steam.on('disconnected', clear);
+  steam.on('error', clear);
+  return state;
 }
-module.exports={validCard,sendCard};
+
+async function webSession(steam, state) {
+  if (state.cookie) return;
+  if (!state.pending) {
+    state.pending = new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timer);
+        steam.removeListener('webSession', onSession);
+        error ? reject(error) : resolve();
+      };
+      const onSession = () => finish();
+      const timer = setTimeout(() => finish(Error('Steam image session unavailable')), 8000);
+      steam.once('webSession', onSession);
+      try { steam.webLogOn(); } catch { finish(Error('Steam image session unavailable')); }
+    }).finally(() => { state.pending = null; });
+  }
+  await state.pending;
+}
+
+async function readBounded(response, limit) {
+  if (Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel();
+    throw Error('Image response too large');
+  }
+  const parts = [];
+  let size = 0;
+  for await (const part of response.body) {
+    size += part.length;
+    if (size > limit) throw Error('Image response too large');
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
+
+function uploadURL(result) {
+  const url = new URL(`https://${result.url_host}${result.url_path}`);
+  if (!result.use_https || url.username || url.password || url.port || !String(result.url_path).startsWith('/')
+    || !/^(?:steamugc[a-z0-9-]*\.blob\.core\.windows\.net|[a-z0-9-]+\.steamusercontent\.com|[a-z0-9-]+\.steamcontent\.com)$/.test(url.hostname)) {
+    throw Error('Untrusted Steam upload destination');
+  }
+  return url.href;
+}
+
+async function uploadCard(steam, steamId, url, progress) {
+  if (!validCard(url) || !/^7656119\d{10}$/.test(steamId)) throw Error('Invalid card');
+  const signal = AbortSignal.timeout(20000);
+  const state = attachCardSession(steam);
+  await webSession(steam, state);
+  const request = async (url, options = {}) => {
+    const response = await state.fetch(url, { ...options, redirect: 'error', signal });
+    if (!response.ok) { await response.body?.cancel(); throw Error(`Image request rejected (${response.status})`); }
+    return response;
+  };
+  const post = async (route, values) => {
+    const body = new FormData();
+    for (const [key, value] of Object.entries({ sessionid: state.sessionId, l: 'english', ...values })) body.set(key, String(value));
+    const response = await state.fetch(CHAT + route + '/', {
+      method: 'POST', headers: { Cookie: state.cookie, Origin: 'https://steamcommunity.com', Referer: CHAT },
+      body, redirect: 'error', signal
+    });
+    if (response.status === 401 || response.status === 403) state.cookie = state.sessionId = null;
+    if (!response.ok) { await response.body?.cancel(); throw Error(`Steam image ${route} rejected (${response.status})`); }
+    return JSON.parse((await readBounded(response, 65536)).toString('utf8'));
+  };
+  progress.stage = 'card';
+  const response = await request(url);
+  if (response.headers.get('content-type')?.split(';')[0] !== 'image/png') { await response.body?.cancel(); throw Error('Invalid card image type'); }
+  const bytes = await readBounded(response, 4 * 1024 * 1024);
+  if (bytes.length < 33 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
+    || bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.readUInt32BE(16) !== 1200 || bytes.readUInt32BE(20) !== 630) throw Error('Invalid card image');
+  const file = { file_name: 'chaster-strike.png', file_sha: createHash('sha1').update(bytes).digest('hex'),
+    file_type: 'image/png', file_image_width: 1200, file_image_height: 630 };
+  progress.stage = 'authorize';
+  const begin = await post('beginfileupload', { ...file, file_size: bytes.length });
+  const result = begin.result;
+  if (!result || !/^\d+$/.test(String(result.ugcid)) || !begin.hmac || !Number.isFinite(Number(begin.timestamp))) throw Error('Invalid Steam upload authorization');
+  const target = uploadURL(result);
+  const headers = {};
+  for (const header of result.request_headers || []) {
+    if (/^(content-type|content-md5|x-ms-[a-z0-9-]+)$/i.test(header.name)) headers[header.name] = header.value;
+  }
+  progress.stage = 'upload';
+  const uploaded = await request(target, { method: 'PUT', headers, body: bytes });
+  await uploaded.body?.cancel();
+  if (!state.cookie || !steam.steamID || steam.myFriends?.[steamId] !== 3) throw Error('Image recipient unavailable');
+  progress.stage = 'commit';
+  const committed = await post('commitfileupload', { ...file, success: 1, ugcid: result.ugcid,
+    timestamp: begin.timestamp, hmac: begin.hmac, friend_steamid: steamId, spoiler: 0 });
+  if (committed.success !== 1) throw Error('Steam image delivery unconfirmed');
+  return { image: true, sent: true };
+}
+
+async function sendCard(steam, steamId, url) {
+  const progress = { stage: 'session' };
+  try {
+    const result = await uploadCard(steam, steamId, url, progress);
+    console.info('[playercard] Steam attachment committed');
+    return result;
+  } catch (error) {
+    console.warn(`[playercard] Steam attachment unconfirmed at ${progress.stage}`);
+    throw error;
+  }
+}
+
+module.exports = { validCard, sendCard, attachCardSession };

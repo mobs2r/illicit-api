@@ -74,7 +74,7 @@ class SteamCommands {
     if (steam.myFriends?.[job.steamId] !== 3) { job.state = 'cancelled'; return { status: job.state }; }
     job.state = 'unknown';
     try {
-      if(imageUrl){const result=await sendCard(steam,job.steamId,imageUrl);job.state=result.linked?'sent':'unknown';}
+      if(imageUrl){const result=await sendCard(steam,job.steamId,imageUrl);job.state=result.sent?'sent':'unknown';}
       else {await steam.chat.sendFriendMessage(job.steamId, message, { containsBbCode: false });job.state = 'sent';}
       try { steam.chat.ackFriendMessage(job.steamId, new Date(job.timestamp)); } catch {}
     } catch {}

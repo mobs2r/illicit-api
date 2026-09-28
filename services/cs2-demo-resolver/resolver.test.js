@@ -1,6 +1,7 @@
 'use strict';
 require('./commands.test');
 require('./steam-gc.test');
+require('./card-message.test');
 
 const assert = require('node:assert/strict');
 const test = require('node:test');

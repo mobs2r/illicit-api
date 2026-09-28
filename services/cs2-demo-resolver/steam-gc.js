@@ -52,6 +52,7 @@ class SteamGcResolver {
     const GlobalOffensive = this.GlobalOffensive || require('globaloffensive');
     this.refreshToken = token;
     this.steam = new SteamUser({ enablePicsCache: false, changelistUpdateInterval: 0 });
+    require('./card-message').attachCardSession(this.steam);
     this.gc = new GlobalOffensive(this.steam);
     this.loginStarted = true;
     this.steam.on('loggedOn', () => {
