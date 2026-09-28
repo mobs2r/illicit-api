@@ -6,6 +6,11 @@ const {normalizeExtensionConfiguration,publicMainSession}=require('./extension')
 const {matchEvidence}=require('./parse-demo-worker.cjs');
 const {buildPunishmentPlan}=require('./rules');
 const wearer={role:'wearer',userId:'w',session:{sessionId:'s',lock:{_id:'l',user:{_id:'w'},keyholder:{_id:'h'}}}};
+test('lock net time accepts both signs and zero, never invents totals from incomplete history',()=>{
+  for(const value of [-600,0,3600])assert.equal(publicMainSession(wearer,[],{netTimeSeconds:value}).netTimeSeconds,value);
+  for(const value of [undefined,null,'600',Infinity,NaN])assert.equal(publicMainSession(wearer,[],{netTimeSeconds:value}).netTimeSeconds,null);
+  assert.equal(publicMainSession(wearer,[{planned_actions:[{name:'remove_time',seconds:1000}]}]).netTimeSeconds,null);
+});
 test('test lock flag uses Chaster viewer data, never lock titles or an absent flag',()=>{
   for(const isTestLock of [true,false])assert.equal(publicMainSession({...wearer,lockForUser:{isTestLock}}).lock.isTestLock,isTestLock);
   for(const isTestLock of [undefined,null,'true','false',0,1])assert.equal(publicMainSession({...wearer,lockForUser:{title:'Test Lock',isTestLock}}).lock.isTestLock,null);

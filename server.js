@@ -15504,10 +15504,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     const lockId = String(source.session?.lock?._id || source.lockForUser?._id || '').trim();
     const recent = lockId
       ? await pool.query(
-        `SELECT id, player_name, map_name, preset, stats, action_status, analyzed_at, planned_actions, applied_actions, applied_at
-         FROM chasterstrike_demo_logs
-         WHERE chaster_lock_id = $1
-         ORDER BY analyzed_at DESC LIMIT 30`,
+        require('./support/chasterstrike/match-history').LOCK_HISTORY_SQL,
         [lockId]
       )
       : { rows: [] };
@@ -15542,6 +15539,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
     }
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
+      netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
       holder: identity.holder,
       notifications: await strikeNotifications.preference(source),
       auth: {

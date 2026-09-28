@@ -165,6 +165,7 @@ function publicMainSession(value, analyses = [], context = {}) {
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
     holderLinks,
+    netTimeSeconds: typeof context.netTimeSeconds === 'number' && Number.isFinite(context.netTimeSeconds) && Math.abs(context.netTimeSeconds) <= Number.MAX_SAFE_INTEGER ? context.netTimeSeconds : null,
     notifications: source.role === 'wearer' && context.notifications ? {
       enabled: context.notifications.enabled === true,
       discreet: context.notifications.discreet !== false,
