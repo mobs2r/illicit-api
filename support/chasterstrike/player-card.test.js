@@ -5,12 +5,20 @@ const log={id:'analysis',map_name:'de_mirage',action_status:'applied',analyzed_a
 const lock={user:{_id:'wearer',username:'mobs2r'},keyholder:{_id:'holder',username:'Keyholder'},isTestLock:true,displayRemainingTime:true,hideTimeLogs:false};
 const prefs={discreet:false,performance:true};
 
-test('Premier badge shares tier colors and split italic digits across cards and the extension',()=>{
+test('Premier badge uses verified Valve artwork and outlined Stratum digits across cards and the extension',()=>{
   const {premierBadge}=require('./premier-badge');
+  const art=require('./premier-art');
+  assert.equal(require('node:crypto').createHash('sha256').update(art.svg).digest('hex'),art.source.artSha256);
+  assert.equal(art.source.artSha256,'f02e5e44753e2094382bac6a8f1241fa20583fe3fe3501a7921242de7dd88523');
+  assert.match(art.source.font,/steamstatic\.com\/apps\/csgo\/fonts\/Stratum2WebBlackItalic\.woff$/);
   for(const [value,color] of [[4999,'#b0c3d9'],[5000,'#8cc6ff'],[10000,'#6a7dff'],[15000,'#c166ff'],[20000,'#f03cff'],[25000,'#eb4b4b'],[30000,'#ffd700'],[50000,'#ffd700']])assert.ok(premierBadge(value).includes(color));
   for(const value of [0,-1,NaN,50001,'18000','<script>'])assert.equal(premierBadge(value),'');
-  assert.match(premierBadge(18452),/font-size="23">18<\/tspan><tspan font-size="18">,452/);
-  assert.match(premierBadge(999),/font-size="23">999<\/tspan><tspan font-size="18"><\/tspan>/);
+  assert.match(premierBadge(18452),/data:image\/svg\+xml;base64,/);
+  assert.ok(premierBadge(18452).includes(art.glyphs['8'].path));
+  assert.match(premierBadge(18452),/scale\(0\.027692 -0\.027692\)/);
+  assert.match(premierBadge(18452),/scale\(0\.021538 -0\.021538\)/);
+  assert.doesNotMatch(premierBadge(999),/scale\(0\.021538/);
+  assert.doesNotMatch(premierBadge(18452),/<text|font-family|M13 3H99/);
   assert.match(cardSvg(cardData(log,prefs,lock)),/aria-label="Premier rating 18452"/);
   assert.doesNotMatch(cardSvg(cardData(log,{discreet:true},lock)),/Premier rating/);
 });

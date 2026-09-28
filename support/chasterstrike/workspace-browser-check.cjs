@@ -48,14 +48,15 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='check'&&url.pathname.includes('/notifications/'))return route.fulfill({json:{status:'ready'}});
         if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Player <safe>',wins:2,matches:3,kills:40,deaths:20,you:true}]}});
       }
-      const file={'main.js':'extension-main.js','premier-badge.js':'premier-badge.js','settings.js':'settings-ui.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','settings.js':'settings-ui.js','extension.css':'extension.css','config.js':'extension-config.js','config':'extension-config.html'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'text/html'});
     });
     let visits=0;
     const visit=()=>page.goto(`https://strike.test/?fixture=${++visits}#`+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));
     await visit();await page.locator('.match').first().waitFor();
     assert.equal(await page.locator('.rating-badge svg').first().getAttribute('aria-label'),'Premier rating 18000');
-    assert.equal(await page.locator('.rating-badge tspan').first().textContent(),'18');
+    assert.equal(await page.locator('.rating-badge text').count(),0,'Outlined Valve font never falls back to a different face');
+    assert.ok((await page.locator('.rating-badge image').first().getAttribute('xlink:href')).startsWith('data:image/svg+xml;base64,'));
     assert.equal(await page.locator('#steamLogin').count(),0);
     assert.equal(new URL(page.url()).hash,'');
     assert.equal(await page.getByText('Help & status',{exact:true}).count(),0);
