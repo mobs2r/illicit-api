@@ -64,6 +64,11 @@ test('recorded rounds include combat, effective and team flashes, objectives, an
   assert.ok(!JSON.stringify(publicStats).includes('ownActor'));
   assert.ok(!JSON.stringify(publicStats).includes(me));
 });
+test('assist feed entries retain the assisting player name',()=>{
+  const entry=recordedEvent({event_name:'player_death',tick:4,user_steamid:other,user_name:'Enemy',attacker_steamid:'76561198000000003',attacker_name:'Washed King',assister_steamid:me,assister_name:'You',weapon:'ak47'},me,'You');
+  assert.equal(entry.assistName,'You');
+  assert.equal(entry.actor,'Washed King');
+});
 test('bounded feed retains full flash counts for scoring and does not fabricate old event costs',()=>{
   const flashes=Array.from({length:600},(_,i)=>ev('player_blind',i+2,{attacker_steamid:me,user_steamid:other,attacker_team_num:2,user_team_num:3,blind_duration:2}));
   const [r]=buildRoundTape([ev('round_start',1),...flashes,ev('round_end',999)],[],me);

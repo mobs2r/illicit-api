@@ -1,7 +1,7 @@
 'use strict';
 const labels={player_death:'eliminated',player_hurt:'damaged',player_blind:'flashed',bomb_planted:'planted',bomb_defused:'defused',hostage_rescued:'rescued',bomb_beginplant:'planting',bomb_begindefuse:'defusing',hostage_follows:'escorting',round_mvp:'MVP',player_disconnect:'disconnected'};
 const clean=value=>String(value??'').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,80);
-function recordedEvent(event,steamId){
+function recordedEvent(event,steamId,playerName=''){
   const kind=event.event_name;
   if(!labels[kind]||event.is_warmup_period===true)return null;
   const victim=String(event.user_steamid||event.userid_steamid||event.user_xuid||''),attacker=String(event.attacker_steamid||event.attacker_xuid||''),assister=String(event.assister_steamid||event.assister_xuid||'');
@@ -16,9 +16,10 @@ function recordedEvent(event,steamId){
   if(kind==='player_death'&&ownAssist)label+=' · your assist';
   if(kind==='player_death'&&(event.headshot===true||event.headshot===1))label+=' · headshot';
   if(kind==='player_hurt')label+=` · ${Math.max(0,Number(event.dmg_health)||0)} HP`;
+  const assistName=kind==='player_death'?clean(event.assister_name??event.assister_user_name??event.assister??(ownAssist?playerName:'')):'';
   return {kind,label,tick:Math.max(0,Number(event.tick)||0),
     actor:clean(combat?event.attacker_name:event.user_name??event.userid_name)||'World',
-    target:combat?clean(event.user_name??event.userid_name):'',weapon:combat?clean(event.weapon):'',
+    target:combat?clean(event.user_name??event.userid_name):'',weapon:combat?clean(event.weapon):'',assistName,
     ownActor,ownTarget,ownAssist,relation,effective,
     headshot:event.headshot===true||event.headshot===1,
     damage:kind==='player_hurt'?Math.max(0,Number(event.dmg_health)||0):0};

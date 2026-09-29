@@ -45,7 +45,7 @@ function findPlayer(players, query) {
   throw new Error('That player was not found in the demo. Check the Steam ID or use the exact in-game name.');
 }
 
-function buildRoundTape(events, ticks, steamId, rosterIds = []) {
+function buildRoundTape(events, ticks, steamId, rosterIds = [], playerName = '') {
   const ordered = asRows(events).slice().sort((a, b) => numberValue(a, 'tick') - numberValue(b, 'tick'));
   const snapshots = new Map();
   for (const row of asRows(ticks)) {
@@ -60,7 +60,7 @@ function buildRoundTape(events, ticks, steamId, rosterIds = []) {
   for (const event of ordered) {
     if(event.is_warmup_period===true)continue;
     const name = eventName(event), tick = numberValue(event, 'tick');
-    const entry=recordedEvent(event,steamId);
+    const entry=recordedEvent(event,steamId,playerName);
     const targetRound=started?round:rounds[rounds.length-1];
     if(entry&&targetRound){
       if(targetRound.events.length<512)targetRound.events.push(entry);else targetRound.eventsTruncated=true;
@@ -195,7 +195,7 @@ function main() {
   const liveTicks = new Set(events.filter(event => ['round_start', 'round_end'].includes(eventName(event)) && event.is_warmup_period === false).map(event => numberValue(event, 'tick')));
   const rank = rankEvidence(ticks, steamId, mapName, liveTicks);
   const rosterIds = players.map(row => stringValue(row, 'steamid', 'steam_id')).filter(id => id && id !== '0');
-  const tape = buildRoundTape(events, ticks, steamId, rosterIds);
+  const tape = buildRoundTape(events, ticks, steamId, rosterIds, playerName);
   const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
   const kdRatio = playerDeaths === 0 ? kills.length : kills.length / playerDeaths;
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';

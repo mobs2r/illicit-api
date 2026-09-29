@@ -283,6 +283,7 @@ select option {background:#1f1d2b;color:white}
 .event-action {flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.5;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px}
 .feed-icon {max-width:74px;width:auto;height:23px;object-fit:contain}
 .feed-actor {color:#edc981}
+.feed-assist {color:#c9b9f2;white-space:nowrap}
 .feed-target {color:#9bc4ed}
 .killfeed li.feed-elimination {border:1px solid #514553;border-right:3px solid #a98dba;background:#17151fe8;align-self:end}
 .killfeed li.feed-own {border-color:#b69cd5}

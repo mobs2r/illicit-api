@@ -18,7 +18,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       {id:'m2',mapName:'de_inferno',analyzedAt:'2026-09-27T21:00:00Z',actionStatus:'pending',plannedActions:[{name:'add_time',seconds:960}],stats:{result:'loss',kills:9,deaths:17,assists:4,kdRatio:.53,kicked:true}}
     ]};
     fixture.analyses[0].stats.rank={source:'demo',mode:'premier',map:'de_mirage',value:18000,endValue:18100};
-    fixture.analyses[0].stats.rounds[0].events=[{tick:10,label:'eliminated',actor:'You <safe>',target:'Enemy',weapon:'AK-47',seconds:-165},{tick:20,label:'team flash',actor:'You',target:'Teammate',seconds:40},{tick:30,label:'planted',actor:'You',seconds:-60}];
+    fixture.analyses[0].stats.rounds[0].events=[{tick:10,label:'eliminated',actor:'washed king',target:'Whacko Mastermind',assistName:'Whacko Mastermind',weapon:'AK-47',seconds:-165},{tick:20,label:'team flash',actor:'You',target:'Teammate',seconds:40},{tick:30,label:'planted',actor:'You',seconds:-60}];
     Object.assign(fixture.analyses[0].stats.rounds[0].events[0],{kind:'player_death',headshot:true,involved:true});
     fixture.analyses[0].stats.rounds[0].events[1].kind='player_blind';
     fixture.analyses[1].stats.rank={source:'demo',mode:'competitive',map:'de_inferno',value:8,endValue:8};
@@ -125,7 +125,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('[data-share],.share-status,a[download]').count(),0);
     assert.equal(await page.getByRole('button',{name:'Share',exact:true}).count(),0);
     assert.ok(await page.locator('#match-m1 .playercard-preview img').evaluate(async el=>{await el.decode();return el.naturalWidth===1200;}));
-    assert.match(await page.locator('.killfeed').textContent(),/You <safe>.*−165s.*\+40s/s);
+    assert.match(await page.locator('.killfeed').textContent(),/washed king\+ Whacko Mastermind.*Whacko Mastermind.*−165s/s);
     assert.equal(await page.locator('safe').count(),0);
     await page.getByRole('button',{name:'Replay',exact:true}).click();
     assert.equal(await page.locator('.killfeed li:visible').count(),0);

@@ -249,7 +249,7 @@ function publicMatchStats(value) {
     events:(Array.isArray(tapes.get(r.n))?tapes.get(r.n):Array.isArray(r.events)?r.events:[]).slice(0,513).map(event=>({
       kind:String(event.kind||'').slice(0,40),headshot:event.headshot===true,
       involved:event.ownActor===true||event.ownTarget===true||event.ownAssist===true,
-      tick:Math.max(0,Number(event.tick)||0),label:String(event.label||'Event').slice(0,80),actor:String(event.actor||'').slice(0,80),target:String(event.target||'').slice(0,80),weapon:String(event.weapon||'').slice(0,80),
+      tick:Math.max(0,Number(event.tick)||0),label:String(event.label||'Event').slice(0,80),actor:String(event.actor||'').slice(0,80),target:String(event.target||'').slice(0,80),weapon:String(event.weapon||'').slice(0,80),assistName:String(event.assistName||'').slice(0,80),
       seconds:typeof event.seconds==='number'&&Number.isFinite(event.seconds)?Math.max(-31536000,Math.min(31536000,event.seconds)):null
     }))
   }));
