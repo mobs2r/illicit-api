@@ -43,24 +43,12 @@ async function showPlayercard(match,item){
       if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable. Close and reopen the match to retry.');
       const blob=await response.blob();if(blob.size>4000000)throw Error('Playercard unavailable.');
       if(cardPreviews.get(key)!==entry)throw Error('Preview expired.');
-      entry.blob=blob;entry.url=URL.createObjectURL(blob);return entry.url;
+      entry.url=URL.createObjectURL(blob);return entry.url;
     })();
   }
   target.textContent='Loading playercard…';
-  try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);const share=match.querySelector('[data-share]');share.disabled=false;share.onclick=()=>sharePlayercard(match,entry);}
+  try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);}
   catch(error){cardPreviews.delete(key);target.textContent=error.message;}
-}
-async function sharePlayercard(match,entry){
-  const status=match.querySelector('.share-status'),button=match.querySelector('[data-share]');
-  button.disabled=true;
-  try{
-    if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('unavailable');
-    await navigator.clipboard.write([new ClipboardItem({'image/png':entry.blob})]);
-    status.textContent='Image copied.';
-  }catch{
-    status.textContent='Clipboard blocked here. ';
-    const link=document.createElement('a');link.href=entry.url;link.download='chaster-strike-playercard.png';link.textContent='Download image';status.append(link);
-  }finally{button.disabled=false;}
 }
 async function showMatchLeaderboard(match,item){
   const target=match.querySelector('.match-roster');if(!target||target.dataset.loading==='true')return;
@@ -165,7 +153,7 @@ function matchRow(item) {
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map((r,i)=>`<button type="button" data-round="${i}" aria-label="Round ${Number(r.n)}" aria-pressed="false" class="${r.won===true?'won':r.won===false?'lost':''}">${Number(r.n)}</button>`).join('')}</div>
     <section class="round-detail" aria-label="Selected round" hidden></section>
-    <section class="match-summary"><div class="section-heading"><h3>Summary</h3><button type="button" class="button secondary" data-share disabled>Share</button></div><p class="share-status field-help" role="status"></p><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></section>
+    <section class="match-summary"><div class="section-heading"><h3>Summary</h3></div><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></section>
     <section class="match-leaderboard"><h3>Leaderboard</h3><div class="match-roster field-help" aria-live="polite">Open the match to load players.</div></section>
     <p class="field-help">${['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
