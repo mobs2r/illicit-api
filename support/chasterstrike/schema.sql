@@ -5,6 +5,11 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_steam_identities (
 );
 ALTER TABLE public.chasterstrike_steam_identities ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.chasterstrike_steam_identities FROM PUBLIC, anon, authenticated;
+ALTER TABLE public.chasterstrike_demo_logs DROP CONSTRAINT IF EXISTS chasterstrike_demo_logs_action_status_check;
+ALTER TABLE public.chasterstrike_demo_logs ADD CONSTRAINT chasterstrike_demo_logs_action_status_check
+  CHECK (action_status IN ('pending','processing','review','applied','partial','failed','skipped'));
+ALTER TABLE public.chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS public_feed boolean NOT NULL DEFAULT false;
+ALTER TABLE public.chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS public_identity boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_preferences (
   session_id text PRIMARY KEY,
   holder_id text,
@@ -63,6 +68,7 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_card_preferences (
 ALTER TABLE public.chasterstrike_card_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS identity_only boolean NOT NULL DEFAULT false;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS share_connection boolean NOT NULL DEFAULT false;
+ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS public_feed boolean NOT NULL DEFAULT false;
 REVOKE ALL ON public.chasterstrike_card_preferences FROM PUBLIC, anon, authenticated;
 CREATE TABLE IF NOT EXISTS public.chasterstrike_card_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -86,6 +92,54 @@ CREATE INDEX IF NOT EXISTS chasterstrike_card_queue ON public.chasterstrike_card
 CREATE INDEX IF NOT EXISTS chasterstrike_card_recipient ON public.chasterstrike_card_deliveries(session_id,recipient_user_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS chasterstrike_card_analysis ON public.chasterstrike_card_deliveries(analysis_id);
 CREATE INDEX IF NOT EXISTS chasterstrike_card_steam ON public.chasterstrike_card_preferences(steam_id);
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_bot_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id text NOT NULL,
+  lock_id text NOT NULL,
+  recipient_user_id text NOT NULL,
+  steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
+  analysis_id text REFERENCES public.chasterstrike_demo_logs(id) ON DELETE CASCADE,
+  kind text NOT NULL DEFAULT 'notice' CHECK (kind IN ('notice','dispute')),
+  message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 1500),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sending','sent','unknown','cancelled','expired','rejected')),
+  attempts integer NOT NULL DEFAULT 0,
+  last_result text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  attempted_at timestamptz,
+  sent_at timestamptz,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  dedupe_key text NOT NULL UNIQUE
+);
+ALTER TABLE public.chasterstrike_bot_messages ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_bot_messages FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_bot_messages_queue ON public.chasterstrike_bot_messages(next_attempt_at) WHERE status='queued';
+CREATE INDEX IF NOT EXISTS chasterstrike_bot_messages_recipient ON public.chasterstrike_bot_messages(recipient_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_disputes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  analysis_id text NOT NULL REFERENCES public.chasterstrike_demo_logs(id) ON DELETE CASCADE,
+  lock_id text NOT NULL,
+  wearer_account_id text NOT NULL,
+  wearer_chaster_user_id text NOT NULL,
+  keyholder_chaster_user_id text,
+  scope text NOT NULL CHECK (scope IN ('match','round','kill')),
+  round_number integer,
+  event_index integer,
+  message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 1200),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','allowed','rejected')),
+  decision_message text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz
+);
+ALTER TABLE public.chasterstrike_disputes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_disputes FROM PUBLIC, anon, authenticated;
+CREATE UNIQUE INDEX IF NOT EXISTS chasterstrike_disputes_pending_analysis
+  ON public.chasterstrike_disputes(analysis_id) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS chasterstrike_disputes_holder_queue
+  ON public.chasterstrike_disputes(keyholder_chaster_user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS chasterstrike_disputes_wearer_history
+  ON public.chasterstrike_disputes(wearer_chaster_user_id, created_at DESC);
 INSERT INTO public.chasterstrike_card_preferences(session_id,chaster_user_id,steam_id,enabled,discreet,performance,enabled_at,updated_at)
 SELECT session_id,chaster_user_id,steam_id,enabled,discreet,performance,enabled_at,updated_at FROM public.chasterstrike_notification_preferences ON CONFLICT DO NOTHING;
 INSERT INTO public.chasterstrike_card_deliveries(id,session_id,recipient_user_id,analysis_id,phase,status,attempts,last_result,created_at,attempted_at,sent_at,next_attempt_at)

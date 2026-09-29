@@ -284,6 +284,8 @@ select option {background:#1f1d2b;color:white}
 .feed-icon {max-width:74px;width:auto;height:23px;object-fit:contain}
 .feed-actor {color:#edc981}
 .feed-assist {color:#c9b9f2;white-space:nowrap}
+.dispute-panel,.dispute-queue{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px;background:rgba(255,255,255,.025)}
+.dispute-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dispute-form label{display:flex;flex-direction:column;gap:5px}.dispute-form label:last-of-type{grid-column:1/-1}.dispute-form textarea{min-height:70px;resize:vertical}.dispute-form .button{width:max-content}.dispute-event[hidden],.dispute-round[hidden]{display:none}.dispute-status{align-self:center}.dispute-card{border-top:1px solid var(--line);padding:12px 0}.dispute-card:first-of-type{border-top:0}.dispute-card p{margin:7px 0}.dispute-card .actions{margin-top:10px}
 .feed-target {color:#9bc4ed}
 .killfeed li.feed-elimination {border:1px solid #514553;border-right:3px solid #a98dba;background:#17151fe8;align-self:end}
 .killfeed li.feed-own {border-color:#b69cd5}

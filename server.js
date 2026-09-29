@@ -15485,6 +15485,9 @@ const strikeCards = require('./support/chasterstrike/card-links').createCardLink
 strikeCards.register(app);
 require('./support/chasterstrike/card-preview').registerCardPreview(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity});
 require('./support/chasterstrike/match-leaderboard').registerMatchLeaderboard(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity,hydrate:strikeWorkspace.hydrate,chasterApi:chasterExtensionApiJson});
+const strikePublicFeed = require('./support/chasterstrike/public-feed');
+const strikeParticipantDeps = { pool, chasterApi: chasterExtensionApiJson, steamIdentity: strikeWorkspace.steamIdentity };
+strikePublicFeed.registerPublicFeed(app,{...strikeParticipantDeps,rateLimit,ensureSchema:ensureAuthSchemaReady,requireUser,requireAdultAccess});
 const strikeNotifications = createNotifications({
   cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,
@@ -15493,6 +15496,11 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const strikeDisputes = require('./support/chasterstrike/disputes').createDisputes({
+  pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
+  queueMessage: strikeNotifications.queueMessage, applyResult: applyChasterStrikeResult
+});
+strikeDisputes.register(app, requireChasterExtensionMainSession);
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
   cards: strikeCards,
   saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
@@ -15560,6 +15568,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       unconfirmedChanges: recent.rows.length ? Number(recent.rows[0].unconfirmed_changes) : 0,
       holder: identity.holder,
       notifications: await strikeNotifications.preference(source),
+      disputes: await strikeDisputes.load(source),
       auth: {
         required: true,
         signedIn: Boolean(identity.actorSteam)
@@ -16046,6 +16055,7 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     const stats = await analyzeCs2DemoFile(upload.demoPath, playerQuery);
     if (sourceType !== 'share_code') stats.kick = { verified: false };
     if (sourceType === 'share_code' && extensionSession) await strikeWorkspace.coop(stats, extensionSession);
+    if (lockId) stats.chasterParticipants = await strikePublicFeed.publicChasterParticipants(stats, lockId, strikeParticipantDeps).catch(() => []);
     const demoSha256 = await sha256File(upload.demoPath);
     const existing = await pool.query(
       `SELECT * FROM chasterstrike_demo_logs
@@ -16072,17 +16082,20 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
     if (!extensionSession && snapshots.rowCount && !contractIsTighter(contract, savedContract)) throw chasterStrikeHttpError(403, 'The selected preset would loosen your keyholder-protected contract.');
     const plan = buildPunishmentPlan(stats, preset, contract);
     stats.judgement = plan;
+    const publicPreference = extensionSession
+      ? await pool.query('SELECT public_feed,discreet,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 LIMIT 1', [extensionSession.session_id, extensionSession.chaster_user_id || extensionSession.lock?.user?._id]).then(result => result.rows[0] || null)
+      : null;
     const inserted = await pool.query(
       `INSERT INTO chasterstrike_demo_logs (
          id, account_id, source_type, file_name, demo_sha256, player_query,
          player_steam_id, player_name, map_name, preset, stats, planned_actions,
-         chaster_lock_id, action_status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         chaster_lock_id, action_status, public_feed, public_identity
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING *`,
       [
         crypto.randomUUID(), req.steamId, sourceType, fileName, demoSha256, playerQuery,
         stats.playerSteamId, stats.playerName, stats.mapName, preset, JSON.stringify(stats), JSON.stringify(plan.actions),
-        lockId, plan.actions.length ? 'pending' : 'skipped'
+        lockId, plan.actions.length ? 'pending' : 'skipped', publicPreference?.public_feed === true, publicPreference?.public_feed === true && publicPreference?.discreet !== true && publicPreference?.identity_only !== true
       ]
     );
     const analysis = normalizeChasterStrikeLog(inserted.rows[0]);
@@ -16142,7 +16155,8 @@ async function applyChasterStrikeResult(accountId, analysisId, options = {}) {
   );
   const log = loaded.rows[0];
   if (!log) throw chasterStrikeHttpError(404, 'Analysis not found.');
-  if (log.action_status !== 'pending') {
+  const reviewAllowed = options.allowReview === true && log.action_status === 'review';
+  if (log.action_status !== 'pending' && !reviewAllowed) {
     const error = chasterStrikeHttpError(409, 'This result is no longer pending. Failed or uncertain actions are never retried automatically, preventing duplicate lock changes.');
     error.analysis = normalizeChasterStrikeLog(log);
     throw error;
@@ -16220,9 +16234,9 @@ async function applyChasterStrikeResult(accountId, analysisId, options = {}) {
     claimed = await claimClient.query(
       `UPDATE chasterstrike_demo_logs
        SET action_status = 'processing', chaster_lock_id = $1, action_error = NULL, relief_reserved_at = NOW()
-       WHERE id = $2 AND account_id = $3 AND action_status = 'pending'
+       WHERE id = $2 AND account_id = $3 AND action_status = ANY($4::text[])
        RETURNING *`,
-      [lockId, cleanAnalysisId, accountId]
+      [lockId, cleanAnalysisId, accountId, options.allowReview === true ? ['pending','review'] : ['pending']]
     );
     await claimClient.query('COMMIT');
   } catch (error) {
@@ -16334,6 +16348,7 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
     stats.matchId = resolver.matchId;
     stats.matchTime = resolver.matchTime;
     stats.automation = { provider: 'valve_gc', extensionSessionId: session.session_id };
+    stats.chasterParticipants = await strikePublicFeed.publicChasterParticipants(stats, session.lock_id, strikeParticipantDeps).catch(() => []);
     await strikeWorkspace.coop(stats, session);
     const demoSha256 = await sha256File(demoPath);
     const existing = await pool.query(
@@ -16357,18 +16372,19 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
       const preset = contract.preset;
       plan = buildPunishmentPlan(stats, preset, contract);
       stats.judgement = plan;
+      const publicPreference = await pool.query('SELECT public_feed,discreet,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 LIMIT 1', [session.session_id, session.chaster_user_id]).then(result => result.rows[0] || null);
       const inserted = await pool.query(
         `INSERT INTO chasterstrike_demo_logs (
-           id, account_id, source_type, file_name, demo_sha256, player_query,
+         id, account_id, source_type, file_name, demo_sha256, player_query,
            player_steam_id, player_name, map_name, preset, stats, planned_actions,
-           chaster_lock_id, action_status
-         ) VALUES ($1, $2, 'share_code', NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           chaster_lock_id, action_status, public_feed, public_identity
+         ) VALUES ($1, $2, 'share_code', NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (account_id, demo_sha256, player_steam_id) DO NOTHING
          RETURNING *`,
         [
           crypto.randomUUID(), accountId, demoSha256, code.steam_id, stats.playerSteamId,
           stats.playerName, stats.mapName, preset, JSON.stringify(stats), JSON.stringify(plan.actions),
-          session.lock_id, plan.actions.length ? 'pending' : 'skipped'
+          session.lock_id, plan.actions.length ? 'pending' : 'skipped', publicPreference?.public_feed === true, publicPreference?.public_feed === true && publicPreference?.discreet !== true && publicPreference?.identity_only !== true
         ]
       );
       if (inserted.rows[0]) analysis = normalizeChasterStrikeLog(inserted.rows[0]);

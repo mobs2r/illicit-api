@@ -182,6 +182,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       discreet: context.notifications.discreet !== false,
       identityOnly: context.notifications.identityOnly === true,
       shareConnection: context.notifications.shareConnection === true,
+      publicFeed: context.notifications.publicFeed === true,
       bot: {online: typeof context.notifications.bot?.online==='boolean'?context.notifications.bot.online:null,autoAccept:context.notifications.bot?.autoAccept===true},
       performance: context.notifications.performance !== false,
       available: context.notifications.available === true,
@@ -191,6 +192,7 @@ function publicMainSession(value, analyses = [], context = {}) {
         sentAt: context.notifications.delivery.sent_at || null
       } : null
     } : null,
+    disputes: (Array.isArray(context.disputes) ? context.disputes : []).slice(0, 30),
     session: {
       id: cleanIdentifier(session.sessionId || session._id) || null,
       displayName: String(session.displayName || 'Chaster-Strike').slice(0, 120),
@@ -241,6 +243,7 @@ function publicMatchStats(value) {
   result.rank = normalizeRank(s.rank, s.mapName);
   result.kicked = s.kick?.verified === true;
   result.coop = s.coop?.verified === true;
+  result.chasterParticipants = (Array.isArray(s.chasterParticipants) ? s.chasterParticipants : []).slice(0, 16).map(row => ({ username: String(row.username || 'Chaster user').slice(0, 80), role: String(row.role || 'Player').slice(0, 24) }));
   result.modeWarning = String(s.judgement?.modeWarning||'').slice(0,240);
   result.breakdown = (Array.isArray(s.judgement?.breakdown) ? s.judgement.breakdown : []).slice(0,100).map(row => ({ label: String(row.label || '').slice(0,180), seconds: Math.max(-31536000,Math.min(31536000,Number(row.seconds)||0)) }));
   const tapes=new Map((Array.isArray(s.judgement?.roundEvents)?s.judgement.roundEvents:[]).map(round=>[round.n,round.events]));
