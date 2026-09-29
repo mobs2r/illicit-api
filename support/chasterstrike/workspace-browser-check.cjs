@@ -152,6 +152,16 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('.killfeed li:visible').count(),3);
     await page.locator('[data-relief-only]').uncheck();assert.equal(await page.locator('.killfeed li:visible').count(),6);
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
+    const downloadPromise=page.waitForEvent('download');
+    await page.locator('#exportData').click();
+    const download=await downloadPromise;
+    assert.equal(download.suggestedFilename(),`chaster-strike-${new Date().toISOString().slice(0,10)}.json`);
+    const exportPath=await download.path();
+    const exported=JSON.parse(fs.readFileSync(exportPath,'utf8'));
+    assert.equal(exported.schemaVersion,1);
+    assert.equal(exported.analyses.length,2);
+    assert.equal(exported.analyses[0].stats.rounds.length,21);
+    assert.equal(Object.hasOwn(exported,'mainToken'),false);
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:850});
       await page.locator('#match-m1 .match-summary').scrollIntoViewIfNeeded();

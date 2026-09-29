@@ -31,6 +31,26 @@ function feedEvent(e){
   return `<li class="${death?'feed-elimination':'feed-event'}${e.involved?' feed-own':''}"><span class="event-tick" title="Demo tick">${Number(e.tick)||0}</span><span class="event-action"><strong class="feed-actor">${esc(e.actor||'World')}</strong>${icon?eventIcon(icon,e.weapon||e.label):''}${e.headshot?eventIcon('headshot','Headshot'):''}${!death||!icon?`<span class="event-label">${esc(e.label)}</span>`:`<span class="sr-only">${esc(e.label)}</span>`}${e.target?`<strong class="feed-target">${esc(e.target)}</strong>`:''}</span><strong class="${e.seconds>0?'time-added':e.seconds<0?'relief':''}">${e.seconds===null||e.seconds===undefined?'—':seconds(e.seconds)}</strong></li>`;
 }
 function clearPreviews(){for(const entry of cardPreviews.values())if(entry.url)URL.revokeObjectURL(entry.url);cardPreviews.clear();}
+function exportSessionData(){
+  const snapshot=lastSnapshot;if(!snapshot)return;
+  const payload={
+    schemaVersion:1,
+    exportedAt:new Date().toISOString(),
+    lock:snapshot.lock||null,
+    role:snapshot.role||null,
+    selfLock:snapshot.selfLock===true,
+    time:{
+      remainingSeconds:snapshot.lock?.timer?.remainingSeconds??null,
+      elapsedSeconds:snapshot.lock?.elapsed?.seconds??null,
+      netConfirmedSeconds:Number.isFinite(snapshot.netTimeSeconds)?snapshot.netTimeSeconds:null,
+      unconfirmedChanges:Number.isSafeInteger(snapshot.unconfirmedChanges)?snapshot.unconfirmedChanges:0
+    },
+    analyses:Array.isArray(snapshot.analyses)?snapshot.analyses:[]
+  };
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const date=new Date().toISOString().slice(0,10),name=`chaster-strike-${date}.json`,link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
 async function showPlayercard(match,item){
   const target=match.querySelector('.playercard-preview');if(!target)return;
   const key=JSON.stringify([item.id,item.actionStatus,item.appliedActions,item.stats?.rank,lastSnapshot?.notifications,lastSnapshot?.lock]);
@@ -220,8 +240,10 @@ function render(data) {
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';
-  const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(gear,refreshButton);
+  const exportButton=document.createElement('button');exportButton.type='button';exportButton.id='exportData';exportButton.className='icon-button';exportButton.textContent='⇩';exportButton.setAttribute('aria-label','Export data');exportButton.title='Export data';
+  const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(exportButton,gear,refreshButton);
   gear.onclick=()=>showSettings(!settingsOpen,true);
+  exportButton.onclick=exportSessionData;
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);
   bindHistory(rows,selectedRounds);
