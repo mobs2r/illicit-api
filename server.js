@@ -15612,6 +15612,33 @@ app.post('/api/chasterstrike/extension/steam-connection', requireChasterExtensio
   }
 });
 
+// A safe, explicit retry for a resolver job that ended in a retryable state.
+// This only re-queues the share-code import; it never re-applies a Chaster
+// action and it never changes an existing analysis result.
+app.post('/api/chasterstrike/extension/retry', requireChasterExtensionMainSession, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const source = req.chasterExtensionSession || {};
+    const identity = await strikeWorkspace.decorate(source);
+    const accountId = await chasterStrikeOwnerForUser(pool, identity.who.actor, identity.who.lockId, false);
+    if (!accountId) return res.status(401).json({ error: 'Connect Steam before retrying the resolver.' });
+    const updated = await pool.query(`
+      UPDATE chasterstrike_share_codes
+      SET status='queued', last_attempt_at=NULL, last_error=NULL, updated_at=NOW()
+      WHERE account_id=$1 AND status IN ('failed','queued')
+        AND discovered_at >= (
+          SELECT created_at FROM chasterstrike_extension_sessions
+          WHERE session_id=$2 LIMIT 1
+        )
+      RETURNING id, share_code_hint`, [accountId, identity.who.id]);
+    return res.json({ queued: updated.rows.length, items: updated.rows.map(row => ({ id: row.id, hint: row.share_code_hint })) });
+  } catch (error) {
+    logEndpointError(req, error, 'Chaster-Strike retry failed');
+    return res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Could not retry the resolver queue.' });
+  }
+});
+
 app.post('/api/chasterstrike/extension/configuration', requireChasterExtensionConfiguration, async (req, res) => {
   setNoStore(res);
   try {

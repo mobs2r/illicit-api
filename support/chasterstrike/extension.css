@@ -224,6 +224,13 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .select-field {display:grid;gap:8px;max-width:520px;color:var(--ink);font-size:14px}
 .select-field select {width:100%;padding:11px 34px 11px 12px;color:var(--ink);font:inherit}
 .select-field small {color:var(--muted);font-size:12px;line-height:1.5}
+.scoring-preview {display:grid;gap:10px;padding:14px;border:1px solid rgba(165,169,239,.28);border-radius:12px;background:rgba(165,169,239,.06)}
+.scoring-preview>div:first-child {display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.scoring-preview>div:first-child small {color:var(--muted);font-size:12px}
+.scoring-preview-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.scoring-preview-grid span {display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--line-soft);border-radius:8px;background:#171521;font-size:13px}
+.scoring-preview p {font-size:12px}
+@media(max-width:760px){.scoring-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 select {background-color:#171521;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%23a5a9ef' stroke-width='2'/%3E%3C/svg%3E");border-color:var(--line);border-radius:9px;text-transform:capitalize}
 .field>input {width:100%;min-width:0;background:#171521;color:var(--ink);padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit}
 select option {background:#1f1d2b;color:white}
