@@ -8,6 +8,18 @@ const {recordedEvent}=require('./event-tape');
 const me='76561198000000001',other='76561198000000002';
 const base={gameMode:'premier',mapName:'de_mirage',kills:20,deaths:5,assists:0,mvps:0,headshots:0,result:'win'};
 const ev=(event_name,tick,extra={})=>({event_name,tick,is_warmup_period:false,user_steamid:me,user_name:'You',...extra});
+test('single rank policy folds creator outcomes and opt-in punishments into one judgement',()=>{
+  const contract=normalizeContract({scoring:'rank_v2',dailyTask:{kind:'win'}});
+  const loss=buildPunishmentPlan({...base,result:'loss',kills:1,deaths:2,topFragger:false,lossStreak:3,teamKills:1,humiliationDeaths:1,dailyTask:{completed:false}},'balanced',contract);
+  const labels=loss.breakdown.map(row=>row.label);
+  assert.ok(labels.includes('MATCH · Loss'));assert.ok(labels.includes('MATCH · Negative K/D'));assert.ok(labels.includes('MATCH · 3-match loss streak'));
+  assert.ok(labels.includes('MATCH · 1 humiliation death'));assert.ok(labels.includes('MATCH · 1 team kill'));assert.ok(labels.includes('DAILY TASK · win'));
+  const win=buildPunishmentPlan({...base,result:'win',topFragger:true},'balanced',contract);
+  assert.ok(win.breakdown.some(row=>row.label==='MATCH · Win reward'&&row.seconds===-1800));
+  assert.ok(win.breakdown.some(row=>row.label==='MATCH · Top fragger reward'&&row.seconds===-1200));
+  const draw=buildPunishmentPlan({...base,result:'tie'},'balanced',contract);
+  assert.ok(draw.breakdown.some(row=>row.label==='MATCH · Draw'&&row.seconds===600));
+});
 test('v2 accepts switches only, fixes amounts server-side and removes both relief caps',()=>{
   const c=normalizeExtensionConfiguration({scoring:'rank_v2',killCredit:999999,deathTax:0,kickPenaltySeconds:0,coopBonusSeconds:999999,dailyReliefCapSeconds:0,kickPenaltyEnabled:true,coopEnabled:true});
   assert.equal(c.killCredit,150);assert.equal(c.deathTax,180);assert.equal(c.kickPenaltySeconds,600);assert.equal(c.coopBonusSeconds,300);assert.equal(c.dailyReliefCapSeconds,null);

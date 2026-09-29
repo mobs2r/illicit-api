@@ -9,6 +9,22 @@ const PRESETS = Object.freeze({
   strict: Object.freeze({ death: 300, kill: 150, assistFraction: 0.25, headshot: 10, firstDeath: 90, multiKill: 30, clutch: 120, clutchFreeze: true, loss: 1200, lowKd: 900, win: -300, greatKd: -600, mvp: -60, cap: 21600 })
 });
 
+// Rank-based scoring is the single modern policy. Legacy presets remain
+// readable for older saved judgements, while new contracts use these fixed
+// creator-friendly outcome values and switches.
+const MODERN_OUTCOMES = Object.freeze({
+  winRewardSeconds: -1800,
+  drawPenaltySeconds: 600,
+  lossPenaltySeconds: 3600,
+  topFraggerRewardSeconds: -1200,
+  negativeKdPenaltySeconds: 900,
+  lossStreakPenaltySeconds: 1800,
+  lossStreakThreshold: 3,
+  humiliationPenaltySeconds: 300,
+  teamKillPenaltySeconds: 600,
+  dailyTaskPenaltySeconds: 1800
+});
+
 function isPunishmentPreset(value) {
   return Object.prototype.hasOwnProperty.call(PRESETS, value);
 }
@@ -21,16 +37,23 @@ function normalizeContract(value = {}) {
   const scoring = value.scoring ?? 'legacy';
   if (!['legacy', 'rank_v1', 'rank_v2'].includes(scoring)) throw new Error('Invalid scoring policy');
   if(modern){
-    for(const key of ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze'])if(value[key]!==undefined&&typeof value[key]!=='boolean')throw new Error(`Invalid contract ${key}`);
+    for(const key of ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','topFraggerEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled'])if(value[key]!==undefined&&typeof value[key]!=='boolean')throw new Error(`Invalid contract ${key}`);
     const modes=value.enabledModes ?? DEFAULT_MODES;
     if(!Array.isArray(modes)||modes.some(m=>!MODES.includes(m)))throw new Error('Invalid match modes');
+    const taskKind=['none','win','positive_kd','top_frag'].includes(value.dailyTask?.kind)?value.dailyTask.kind:'none';
     return {preset,scoring,killCredit:150,deathTax:180,assistFraction:.3,
       dailyReliefCapSeconds:null,officialOnly:true,
       kickPenaltySeconds:value.kickPenaltyEnabled===true?600:0,
       coopBonusSeconds:value.coopEnabled===true?300:0,
       kickPenaltyEnabled:value.kickPenaltyEnabled===true,coopEnabled:value.coopEnabled===true,
       bombEnabled:value.bombEnabled!==false,hostageEnabled:value.hostageEnabled!==false,flashesEnabled:value.flashesEnabled!==false,
-      clutchFreeze:value.clutchFreeze===true,enabledModes:[...new Set(modes)]};
+      clutchFreeze:value.clutchFreeze===true,enabledModes:[...new Set(modes)],
+      topFraggerEnabled:value.topFraggerEnabled!==false,
+      negativeKdPenaltyEnabled:value.negativeKdPenaltyEnabled!==false,
+      lossStreakPenaltyEnabled:value.lossStreakPenaltyEnabled!==false,
+      humiliationPenaltyEnabled:value.humiliationPenaltyEnabled!==false,
+      teamKillPenaltyEnabled:value.teamKillPenaltyEnabled!==false,
+      dailyTask:{kind:taskKind,penaltySeconds:taskKind==='none'?0:taskKind==='positive_kd'?900:taskKind==='top_frag'?1200:MODERN_OUTCOMES.dailyTaskPenaltySeconds}};
   }
   const bounded = (key, fallback, min, max) => {
     const n = value[key] ?? fallback;
@@ -58,6 +81,9 @@ function contractIsTighter(next, previous) {
     if(a.scoring!==b.scoring)return false;
     if(JSON.stringify([...a.enabledModes].sort())!==JSON.stringify([...b.enabledModes].sort()))return false;
     if(a.bombEnabled!==b.bombEnabled||a.hostageEnabled!==b.hostageEnabled||a.flashesEnabled!==b.flashesEnabled)return false;
+    for(const key of ['kickPenaltyEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled'])if(b[key]===true&&a[key]!==true)return false;
+    if(b.topFraggerEnabled===false&&a.topFraggerEnabled===true)return false;
+    if(b.dailyTask?.kind!=='none'&&(a.dailyTask?.kind==='none'||a.dailyTask?.penaltySeconds<b.dailyTask.penaltySeconds))return false;
   }
   const order = ['merciful', 'balanced', 'strict'];
   return order.indexOf(a.preset) >= order.indexOf(b.preset)
@@ -87,9 +113,18 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   line(`MATCH · ${kills} kills`, -kills * contract.killCredit);
   line(`MATCH · ${count(stats.assists)} assists`, -count(stats.assists) * contract.killCredit * contract.assistFraction);
   line(`MATCH · ${Math.min(kills, count(stats.headshots))} headshots`, -Math.min(kills, count(stats.headshots)) * rules.headshot);
-  if (stats.result === 'loss') line('MATCH · Loss', rules.loss, true);
-  if (kd < 0.75) line('MATCH · K/D below 0.75', rules.lowKd, true);
-  if (stats.result === 'win') line('MATCH · Win reward', rules.win);
+  if (modern && stats.result === 'loss') line('MATCH · Loss', MODERN_OUTCOMES.lossPenaltySeconds, true);
+  else if (!modern && stats.result === 'loss') line('MATCH · Loss', rules.loss, true);
+  if (modern && stats.result === 'tie') line('MATCH · Draw', MODERN_OUTCOMES.drawPenaltySeconds, true);
+  if (modern && contract.negativeKdPenaltyEnabled && kd < 1) line('MATCH · Negative K/D', MODERN_OUTCOMES.negativeKdPenaltySeconds, true);
+  else if (!modern && kd < 0.75) line('MATCH · K/D below 0.75', rules.lowKd, true);
+  if (modern && stats.result === 'win') line('MATCH · Win reward', MODERN_OUTCOMES.winRewardSeconds);
+  else if (!modern && stats.result === 'win') line('MATCH · Win reward', rules.win);
+  if (modern && contract.topFraggerEnabled && stats.topFragger === true) line('MATCH · Top fragger reward', MODERN_OUTCOMES.topFraggerRewardSeconds);
+  if (modern && contract.lossStreakPenaltyEnabled && Number(stats.lossStreak) >= MODERN_OUTCOMES.lossStreakThreshold) line(`MATCH · ${MODERN_OUTCOMES.lossStreakThreshold}-match loss streak`, MODERN_OUTCOMES.lossStreakPenaltySeconds, true);
+  if (modern && contract.humiliationPenaltyEnabled && count(stats.humiliationDeaths)) line(`MATCH · ${count(stats.humiliationDeaths)} humiliation ${count(stats.humiliationDeaths) === 1 ? 'death' : 'deaths'}`, count(stats.humiliationDeaths) * MODERN_OUTCOMES.humiliationPenaltySeconds, true);
+  if (modern && contract.teamKillPenaltyEnabled && count(stats.teamKills)) line(`MATCH · ${count(stats.teamKills)} team ${count(stats.teamKills) === 1 ? 'kill' : 'kills'}`, count(stats.teamKills) * MODERN_OUTCOMES.teamKillPenaltySeconds, true);
+  if (modern && contract.dailyTask?.kind !== 'none' && stats.dailyTask?.completed === false) line(`DAILY TASK · ${contract.dailyTask.kind.replace('_',' ')}`, contract.dailyTask.penaltySeconds, true);
   if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', rules.greatKd);
   if (count(stats.mvps)) line(`MATCH · ${count(stats.mvps)} MVPs`, count(stats.mvps) * rules.mvp);
   if (stats.kick?.verified === true) line('MATCH · Confirmed kick', contract.kickPenaltySeconds);
@@ -153,4 +188,4 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   };
 }
 
-module.exports = { PRESETS, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };
+module.exports = { PRESETS, MODERN_OUTCOMES, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };

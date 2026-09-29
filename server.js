@@ -15736,6 +15736,41 @@ function savedChasterStrikePlan(analysis) {
   return { actions, netSeconds, summary: 'Legacy judgement; original actions retained.', confidence: 'low', modeWarning: 'Legacy analysis: mode and round tape were not verified.', breakdown: [{ label: 'MATCH · Original saved judgement (no round tape)', seconds: netSeconds }] };
 }
 
+function chasterStrikeTaskComplete(stats, kind) {
+  if (kind === 'win') return stats?.result === 'win';
+  if (kind === 'positive_kd') return Number(stats?.kdRatio) >= 1;
+  if (kind === 'top_frag') return stats?.topFragger === true;
+  return false;
+}
+
+// Add lock-local history context before calculating a new judgement. This
+// keeps streaks and daily task misses in the one rank-based policy without
+// changing the immutable result of an older analysis.
+async function enrichChasterStrikeScoringContext(accountId, lockId, stats, contract, db = pool) {
+  if (!lockId || !stats || contract?.scoring !== 'rank_v2') return stats;
+  const recent = await db.query(`SELECT stats, analyzed_at FROM chasterstrike_demo_logs
+    WHERE account_id=$1 AND chaster_lock_id=$2 ORDER BY analyzed_at DESC LIMIT 40`, [accountId, lockId]);
+  let lossStreak = 0;
+  for (const row of recent.rows) {
+    if (row.stats?.result !== 'loss') break;
+    lossStreak++;
+  }
+  stats.lossStreak = lossStreak;
+  const task = contract.dailyTask;
+  if (!task || task.kind === 'none') return stats;
+  const now = new Date();
+  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const previousStart = new Date(todayStart.getTime() - 86400000);
+  const previous = await db.query(`SELECT stats FROM chasterstrike_demo_logs
+    WHERE account_id=$1 AND chaster_lock_id=$2 AND analyzed_at >= $3 AND analyzed_at < $4
+    ORDER BY analyzed_at ASC`, [accountId, lockId, previousStart.toISOString(), todayStart.toISOString()]);
+  if (!previous.rows.length) return stats;
+  const previousDate = previousStart.toISOString().slice(0, 10);
+  const alreadyJudged = recent.rows.some(row => row.stats?.dailyTask?.date === previousDate);
+  if (!alreadyJudged) stats.dailyTask = { kind: task.kind, date: previousDate, completed: !previous.rows.every(row => !chasterStrikeTaskComplete(row.stats, task.kind)) };
+  return stats;
+}
+
 app.put('/api/chasterstrike/contract', requireUser, requireAdultAccess, async (req, res) => {
   setNoStore(res);
   const client = await pool.connect();
@@ -16080,6 +16115,7 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
       || (preset === savedContract.preset ? savedContract : normalizeContract({ preset }));
     const snapshots = await pool.query("SELECT 1 FROM chasterstrike_lock_profiles WHERE account_id = $1 AND keyholder_profile <> '{}'::jsonb LIMIT 1", [req.steamId]);
     if (!extensionSession && snapshots.rowCount && !contractIsTighter(contract, savedContract)) throw chasterStrikeHttpError(403, 'The selected preset would loosen your keyholder-protected contract.');
+    await enrichChasterStrikeScoringContext(req.steamId, lockId, stats, contract);
     const plan = buildPunishmentPlan(stats, preset, contract);
     stats.judgement = plan;
     const publicPreference = extensionSession
@@ -16370,6 +16406,7 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
     } else {
       const contract = normalizeContract(session.config || {});
       const preset = contract.preset;
+      await enrichChasterStrikeScoringContext(accountId, session.lock_id, stats, contract);
       plan = buildPunishmentPlan(stats, preset, contract);
       stats.judgement = plan;
       const publicPreference = await pool.query('SELECT public_feed,discreet,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 LIMIT 1', [session.session_id, session.chaster_user_id]).then(result => result.rows[0] || null);

@@ -148,9 +148,11 @@ function readSnapshots(parseTicks, demoPath, roundTicks, steamId) {
   return { ticks: [...merged.values()], failures };
 }
 
-function matchRoster(players,events){
+function matchRoster(players,events,ticks=[]){
   const roster=new Map();
-  for(const player of players){const id=stringValue(player,'steamid','steam_id');if(/^7656119\d{10}$/.test(id)&&!roster.has(id))roster.set(id,{steamId:id,name:stringValue(player,'name').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,80)||'Player',kills:0,deaths:0,assists:0});}
+  const teams=new Map();
+  for(const tick of asRows(ticks)){const id=stringValue(tick,'steamid','steam_id');const team=numberValue(tick,'team_num');if(id&&[2,3].includes(team)&&!teams.has(id))teams.set(id,team);}
+  for(const player of players){const id=stringValue(player,'steamid','steam_id');if(/^7656119\d{10}$/.test(id)&&!roster.has(id))roster.set(id,{steamId:id,name:stringValue(player,'name').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,80)||'Player',team:teams.get(id)||0,kills:0,deaths:0,assists:0});}
   for(const event of events){
     if(eventName(event)!=='player_death'||event.is_warmup_period===true)continue;
     const victim=stringValue(event,'user_steamid','userid_steamid','user_xuid'),attacker=stringValue(event,'attacker_steamid','attacker_xuid'),assister=stringValue(event,'assister_steamid','assister_xuid');
@@ -199,6 +201,19 @@ function main() {
   const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
   const kdRatio = playerDeaths === 0 ? kills.length : kills.length / playerDeaths;
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';
+  const roster=matchRoster(players,events,ticks);
+  const playerRoster=roster.find(row=>row.steamId===steamId),team=playerRoster?.team||0;
+  const teammates=team?[...roster].filter(row=>row.team===team):[];
+  const topFragger=teammates.length>0&&playerRoster?playerRoster.kills===Math.max(...teammates.map(row=>row.kills)):false;
+  const teamKills=deaths.filter(event=>{
+    const attacker=stringValue(event,'attacker_steamid','attacker_xuid'),victim=stringValue(event,'user_steamid','userid_steamid','user_xuid');
+    return attacker===steamId&&victim!==steamId&&team&&roster.find(row=>row.steamId===victim)?.team===team;
+  }).length;
+  const humiliationWeapons=new Set(['knife','knife_t','knife_ct','taser','zeus50','hegrenade','flashbang','molotov','incgrenade','inferno']);
+  const humiliationDeaths=deaths.filter(event=>{
+    const victim=stringValue(event,'user_steamid','userid_steamid','user_xuid'),weapon=stringValue(event,'weapon').toLowerCase();
+    return victim===steamId&&humiliationWeapons.has(weapon.replace(/^weapon_/,'').replace(/[^a-z0-9_]/g,''));
+  }).length;
   process.stdout.write(JSON.stringify({
     ...matchEvidence(events, ticks, steamId),
     mapName, rank,
@@ -212,7 +227,8 @@ function main() {
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,
-    roster:matchRoster(players,events),
+    roster,
+    topFragger,teamKills,humiliationDeaths,
     kills: kills.length, deaths: playerDeaths, assists, headshots,
     headshotPercent: kills.length ? Math.round((headshots / kills.length) * 1000) / 10 : 0,
     kdRatio: Math.round(kdRatio * 100) / 100, roundsWon: rounds.won, roundsLost: rounds.lost, mvps, result
