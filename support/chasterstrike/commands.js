@@ -55,7 +55,7 @@ function createCommands(deps) {
     if(command==='modes'||command==='rules'){
       const {config}=await deps.hydrate({session_id:row.session_id,config:live.config});
       if(config.scoring!=='rank_v2')return 'Save the current rules in the extension once to enable chat controls.';
-      return command==='modes'?'Modes: '+config.enabledModes.join(', ')+'\n!mode <mode> on/off\nAvailable: premier, competitive, wingman, rush, casual, retakes, armsrace, deathmatch. Demo availability still applies.':Object.entries(RULES).map(([key,field])=>`${key}: ${config[field]?'on':'off'}`).join('\n')+'\nChange with !<rule> on/off. Keyholder permissions apply.';
+      return command==='modes'?'Modes: '+config.enabledModes.filter(mode=>!['casual','deathmatch'].includes(mode)).join(', ')+'\n!mode <mode> on/off\nAvailable: premier, competitive, wingman, rush, retakes, armsrace. Demo availability still applies.':Object.entries(RULES).map(([key,field])=>`${key}: ${config[field]?'on':'off'}`).join('\n')+'\nChange with !<rule> on/off. Keyholder permissions apply.';
     }
     const result = await deps.pool.query('SELECT enabled,discreet,performance,identity_only FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2 AND steam_id=$3', [row.session_id,recipient,steamId]);
     const prefs = { ...DEFAULTS, ...result.rows[0] };

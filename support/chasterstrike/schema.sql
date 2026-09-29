@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_card_preferences (
 );
 ALTER TABLE public.chasterstrike_card_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS identity_only boolean NOT NULL DEFAULT false;
+ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS share_connection boolean NOT NULL DEFAULT false;
 REVOKE ALL ON public.chasterstrike_card_preferences FROM PUBLIC, anon, authenticated;
 CREATE TABLE IF NOT EXISTS public.chasterstrike_card_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

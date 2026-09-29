@@ -15484,6 +15484,7 @@ const { createNotifications, resolverTransport } = require('./support/chasterstr
 const strikeCards = require('./support/chasterstrike/card-links').createCardLinks({ pool, rateLimit, steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson });
 strikeCards.register(app);
 require('./support/chasterstrike/card-preview').registerCardPreview(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity});
+require('./support/chasterstrike/match-leaderboard').registerMatchLeaderboard(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity,hydrate:strikeWorkspace.hydrate,chasterApi:chasterExtensionApiJson});
 const strikeNotifications = createNotifications({
   cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,

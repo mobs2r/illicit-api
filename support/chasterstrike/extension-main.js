@@ -4,6 +4,7 @@ let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, savi
 let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
 let historyPage=0;
+let reliefOnly=false;
 const matchesPerPage=4;
 const cardPreviews=new Map();
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -39,15 +40,37 @@ async function showPlayercard(match,item){
     entry={};cardPreviews.set(key,entry);
     entry.promise=(async()=>{
       const response=await fetch('/api/chasterstrike/extension/playercard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,analysisId:item.id})});
-      if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable. Reopen Summary to retry.');
+      if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable. Close and reopen the match to retry.');
       const blob=await response.blob();if(blob.size>4000000)throw Error('Playercard unavailable.');
       if(cardPreviews.get(key)!==entry)throw Error('Preview expired.');
-      entry.url=URL.createObjectURL(blob);return entry.url;
+      entry.blob=blob;entry.url=URL.createObjectURL(blob);return entry.url;
     })();
   }
   target.textContent='Loading playercard…';
-  try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);}
+  try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);const share=match.querySelector('[data-share]');share.disabled=false;share.onclick=()=>sharePlayercard(match,entry);}
   catch(error){cardPreviews.delete(key);target.textContent=error.message;}
+}
+async function sharePlayercard(match,entry){
+  const status=match.querySelector('.share-status'),button=match.querySelector('[data-share]');
+  button.disabled=true;
+  try{
+    if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('unavailable');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':entry.blob})]);
+    status.textContent='Image copied.';
+  }catch{
+    status.textContent='Clipboard blocked here. ';
+    const link=document.createElement('a');link.href=entry.url;link.download='chaster-strike-playercard.png';link.textContent='Download image';status.append(link);
+  }finally{button.disabled=false;}
+}
+async function showMatchLeaderboard(match,item){
+  const target=match.querySelector('.match-roster');if(!target||target.dataset.loading==='true')return;
+  target.dataset.loading='true';target.textContent='Loading players…';
+  try{
+    const result=await api('match-leaderboard',{analysisId:item.id});
+    if(!target.isConnected)return;
+    target.innerHTML=result.players?.length?`<table><thead><tr><th>#</th><th>Player</th><th>K / D / A</th><th>Chaster</th></tr></thead><tbody>${result.players.map(p=>`<tr><td>${Number(p.rank)}</td><td>${esc(p.name)}${p.you?' · You':''}</td><td>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)}</td><td>${p.chasterShared===true?'<span class="badge ready">Connected</span>':'<span class="field-help">Not shared</span>'}</td></tr>`).join('')}</tbody></table><p class="field-help">Demo K/D/A · Connections appear only when shared. Private and unlinked accounts are indistinguishable.</p>`:result.disabled?'Leaderboard disabled for this lock.':'Player standings were not recorded for this older analysis.';
+  }catch(error){target.textContent=error.message;}
+  finally{delete target.dataset.loading;}
 }
 function mapIcon(map) {
   const known=officialMaps.has(map);
@@ -118,9 +141,10 @@ function roundView(match,round,button){
   stopReplay();
   const panel=match.querySelector('.round-detail');
   match.querySelectorAll('[data-round]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
-  const events=round.events||[];
+  const allEvents=round.events||[],events=allEvents.filter(e=>!reliefOnly||e.involved&&Number.isFinite(e.seconds)&&e.seconds!==0);
   panel.hidden=false;
-  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button><span class="field-help">Event-by-event replay</span></div><ol class="killfeed">${events.map(feedEvent).join('')}</ol><p class="field-help">Event contributions; the confirmed match total is in Summary.${round.eventsTruncated?' Feed shortened for this round.':''}</p>`:'<p class="field-help">Event replay is unavailable for this older demo.</p>'}`;
+  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div><label class="feed-filter"><input type="checkbox" data-relief-only ${reliefOnly?'checked':''}> Only my +/− time events</label>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button><span class="field-help">Event-by-event replay</span></div><ol class="killfeed">${events.map(feedEvent).join('')}</ol><p class="field-help">Scoring contributions, not individually applied changes; the confirmed match total is in Summary.${round.eventsTruncated?' Feed shortened for this round.':''}</p>`:`<p class="field-help">${allEvents.length?'No time-changing events for you in this round.':'Event replay is unavailable for this older demo.'}</p>`}`;
+  panel.querySelector('[data-relief-only]').onchange=event=>{reliefOnly=event.target.checked;roundView(match,round,button);};
   let visible=events.length;
   const draw=()=>panel.querySelectorAll('.killfeed li').forEach((el,i)=>el.hidden=i>=visible);
   panel.querySelector('[data-replay]')?.addEventListener('click',event=>{
@@ -141,7 +165,8 @@ function matchRow(item) {
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map((r,i)=>`<button type="button" data-round="${i}" aria-label="Round ${Number(r.n)}" aria-pressed="false" class="${r.won===true?'won':r.won===false?'lost':''}">${Number(r.n)}</button>`).join('')}</div>
     <section class="round-detail" aria-label="Selected round" hidden></section>
-    <details class="match-summary"><summary>Summary</summary><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></details>
+    <section class="match-summary"><div class="section-heading"><h3>Summary</h3><button type="button" class="button secondary" data-share disabled>Share</button></div><p class="share-status field-help" role="status"></p><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></section>
+    <section class="match-leaderboard"><h3>Leaderboard</h3><div class="match-roster field-help" aria-live="polite">Open the match to load players.</div></section>
     <p class="field-help">${['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
 }
 function notificationSettings(data) {
@@ -154,6 +179,7 @@ function notificationSettings(data) {
   return `<form id="notificationsForm" class="contract-form">
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
     <div class="bot-setting"><div class="bot-heading"><strong>Bot</strong><span id="botOnline" class="badge ${online?'ready':'attention'}" role="status"><span class="status-dot"></span>${botLabel}</span></div><small>${bot.autoAccept?'Accepts incoming friend requests automatically.':'Friend requests wait until the bot is available.'}</small><div class="bot-links"><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add ↗</a><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button></div></div></div>
+    ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function historyMarkup(rows,ready,linked){
@@ -167,12 +193,12 @@ function bindHistory(rows,selectedRounds=new Map()){
   document.getElementById('nextMatches')?.setAttribute('aria-label','Next matches');
   for(const match of app.querySelectorAll('.match')){
     const item=rows.find(row=>'match-'+row.id===match.id);
-    const summary=match.querySelector('.match-summary');
-    summary.addEventListener('toggle',()=>{if(summary.open)showPlayercard(match,item);});
+    const load=()=>{showPlayercard(match,item);showMatchLeaderboard(match,item);};
+    if(match.open)load();
     match.querySelectorAll('[data-round]').forEach(button=>button.onclick=()=>roundView(match,item.stats.rounds[Number(button.dataset.round)],button));
     const selected=selectedRounds.get(match.id),button=match.querySelector(`[data-round="${selected}"]`);
     if(button)roundView(match,item.stats.rounds[selected],button);
-    match.addEventListener('toggle',()=>{if(!match.open)stopReplay();});
+    match.addEventListener('toggle',()=>{if(!match.open)stopReplay();else load();});
   }
   for(const [id,delta] of [['previousMatches',-1],['nextMatches',1]])document.getElementById(id)?.addEventListener('click',()=>{
     stopReplay();historyPage+=delta;
@@ -219,7 +245,7 @@ function render(data) {
   document.getElementById('notificationsForm')?.addEventListener('submit',event=>{
     const fields=new FormData(event.currentTarget);
     const privacy=event.currentTarget.elements.discreet;
-    saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet:fields.has('discreet'),performance:data.notifications.performance!==false,identityOnly:data.notifications.identityOnly===true||data.notifications.discreet!==true||privacy.dataset.changed==='true'});
+    saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet:fields.has('discreet'),performance:data.notifications.performance!==false,shareConnection:fields.has('shareConnection'),identityOnly:data.notifications.identityOnly===true||data.notifications.discreet!==true||privacy.dataset.changed==='true'});
   });
   const privacyToggle=document.querySelector('#notificationsForm [name="discreet"]');
   if(privacyToggle){privacyToggle.addEventListener('change',()=>{privacyToggle.dataset.changed='true';});if(data.notifications.discreet&&!data.notifications.identityOnly)privacyToggle.title='Your previous full-privacy setting stays active until you change this switch.';}

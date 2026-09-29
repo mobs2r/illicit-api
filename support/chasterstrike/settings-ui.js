@@ -1,7 +1,8 @@
 'use strict';
 window.StrikeSettings = (() => {
-  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman',rush:'Rush',casual:'Casual',retakes:'Retakes',armsrace:'Arms Race',deathmatch:'Deathmatch'};
+  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman',rush:'Rush',retakes:'Retakes',armsrace:'Arms Race'};
   const flags = ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','manualApproval','leaderboardEnabled'];
+  const modeNotes={rush:'Experimental · current Rush replay format may not parse.'};
   function render(config = {}) {
     const selected = config.enabledModes || ['premier','competitive','wingman','rush'];
     const values = {...config,
@@ -10,7 +11,7 @@ window.StrikeSettings = (() => {
       bombEnabled: config.bombEnabled !== false, hostageEnabled: config.hostageEnabled !== false,
       flashesEnabled: config.flashesEnabled !== false, leaderboardEnabled: config.leaderboardEnabled !== false};
     const toggle = (key,label,help) => `<label class="toggle"><input name="${key}" type="checkbox" ${values[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
-    return `<fieldset class="mode-settings"><legend>Modes</legend><div class="settings-toggles">${Object.entries(modes).map(([key,label])=>`<label class="toggle"><input type="checkbox" name="enabledModes" value="${key}" ${selected.includes(key)?'checked':''}><span><strong>${label}</strong></span></label>`).join('')}
+    return `<fieldset class="mode-settings"><legend>Modes</legend><div class="settings-toggles">${Object.entries(modes).map(([key,label])=>`<label class="toggle"><input type="checkbox" name="enabledModes" value="${key}" ${selected.includes(key)?'checked':''}><span><strong>${label}</strong>${modeNotes[key]?`<small>${modeNotes[key]}</small>`:''}</span></label>`).join('')}
       <label class="toggle unavailable"><input type="checkbox" disabled><span><strong>FACEIT</strong><small>Automatic import needs FACEIT approval. Uploaded demos can be analyzed; this is not an automatic source.</small></span></label></div><p class="field-help">Only selected, identified modes count. Some modes do not provide downloadable demos; selection does not enable recording.</p></fieldset>
       <fieldset><legend>Rules</legend><div class="settings-toggles">
       ${toggle('kickPenaltyEnabled','Kick Penalty','+10m for a verified kick.')}
@@ -20,7 +21,7 @@ window.StrikeSettings = (() => {
       ${toggle('flashesEnabled','Flashes','Enemy blinded for 1s or more: −10s. Teammate: +20s before rank scaling.')}
       ${toggle('clutchFreeze','Freeze','Freeze on a qualifying severe loss.')}
       ${toggle('manualApproval','Review','Hold results for manual review.')}
-      ${toggle('leaderboardEnabled','Leaderboard','Share results within this keyholder’s group.')}
+      ${toggle('leaderboardEnabled','Leaderboard','Show match standings and this keyholder’s group leaderboard.')}
       </div></fieldset>`;
   }
   function read(form) {

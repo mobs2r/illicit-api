@@ -148,6 +148,18 @@ function readSnapshots(parseTicks, demoPath, roundTicks, steamId) {
   return { ticks: [...merged.values()], failures };
 }
 
+function matchRoster(players,events){
+  const roster=new Map();
+  for(const player of players){const id=stringValue(player,'steamid','steam_id');if(/^7656119\d{10}$/.test(id)&&!roster.has(id))roster.set(id,{steamId:id,name:stringValue(player,'name').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,80)||'Player',kills:0,deaths:0,assists:0});}
+  for(const event of events){
+    if(eventName(event)!=='player_death'||event.is_warmup_period===true)continue;
+    const victim=stringValue(event,'user_steamid','userid_steamid','user_xuid'),attacker=stringValue(event,'attacker_steamid','attacker_xuid'),assister=stringValue(event,'assister_steamid','assister_xuid');
+    if(roster.has(victim))roster.get(victim).deaths++;
+    if(victim&&victim!==attacker&&roster.has(attacker))roster.get(attacker).kills++;
+    if(roster.has(assister))roster.get(assister).assists++;
+  }
+  return [...roster.values()].slice(0,64);
+}
 function main() {
   const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
   const demoPath = process.argv[2];
@@ -156,7 +168,12 @@ function main() {
   const header = parseHeader(demoPath) || {};
   const players = asRows(parsePlayerInfo(demoPath));
   const eventNames=['player_death','player_hurt','player_blind','player_disconnect','round_mvp','round_start','round_end','bomb_planted','bomb_defused','bomb_beginplant','bomb_begindefuse','hostage_rescued','hostage_follows','cs_win_panel_match','server_cvar'];
-  const events = asRows(parseEvents(demoPath,eventNames,['team_num'],['is_warmup_period'])).filter(event=>event.is_warmup_period!==true);
+  let events;
+  try{events=asRows(parseEvents(demoPath,eventNames,['team_num'],['is_warmup_period'])).filter(event=>event.is_warmup_period!==true);}
+  catch(error){
+    if(String(error?.message).includes('MalformedMessage')&&header.map_name==='rush_001')throw new Error('Rush demo format is not supported by the current parser (MalformedMessage). No verified result or lock change can be produced.');
+    throw error;
+  }
   const player = findPlayer(players, playerQuery);
   const steamId = stringValue(player, 'steamid', 'steam_id');
   const playerName = stringValue(player, 'name') || 'Unknown player';
@@ -195,13 +212,14 @@ function main() {
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,
+    roster:matchRoster(players,events),
     kills: kills.length, deaths: playerDeaths, assists, headshots,
     headshotPercent: kills.length ? Math.round((headshots / kills.length) * 1000) / 10 : 0,
     kdRatio: Math.round(kdRatio * 100) / 100, roundsWon: rounds.won, roundsLost: rounds.lost, mvps, result
   }));
 }
 
-module.exports = { buildRoundTape, matchEvidence, readSnapshots };
+module.exports = { buildRoundTape, matchEvidence, readSnapshots, matchRoster };
 if (require.main === module) {
   try {
     main();

@@ -175,9 +175,9 @@ test('chat changes target verified actors, use existing rule permissions and rej
   assert.match(await f.service.answer('mode wingman off',steamId,true),/Saved/);assert.ok(!config.enabledModes.includes('wingman'));
   assert.match(await f.service.answer('rules',steamId,true),/coop: on/);assert.match(await f.service.answer('modes',steamId,true),/Available: premier/);
   f.state.lock.keyholder={_id:'holder'};
-  assert.match(await f.service.answer('coop off',steamId,true),/Saved/);
+  assert.match(await f.service.answer('coop off',steamId,true),/Only your keyholder/);
   const before=writes.length;
-  for(const command of ['coop on','mode wingman on','bombs off'])assert.match(await f.service.answer(command,steamId,true),/Only your keyholder/);
+  for(const command of ['coop on','mode wingman on','bombs off','kick on','freeze on','review on','leaderboard off'])assert.match(await f.service.answer(command,steamId,true),/Only your keyholder/);
   assert.equal(writes.length,before);
   f.state.candidates.push({...f.state.candidates[0],session_id:'second'});
   assert.match(await f.service.answer('cards on',steamId,true),/More than one/);assert.equal(writes.length,before);
@@ -191,7 +191,9 @@ test('keyholder chat preferences belong to holder, and malformed changes never w
   f.deps.changePreference=async(source,key,value,id)=>writes.push([source.role,source.userId,key,value,id]);
   assert.match(await f.service.answer('cards on',holder,true),/Saved/);
   assert.deepEqual(writes,[['keyholder','holder','cards',true,holder]]);
-  for(const command of ['cards toggle','cards on extra','mode faceit on','mode premier true','kick 300','settings __proto__ on','unlock','freeze on\ncoop off'])assert.match(await f.service.answer(command,holder,true),/!help/);
+  let holderChange=false;f.deps.saveSettings=async(source,patch,id)=>{assert.equal(source.role,'keyholder');assert.equal(id,holder);holderChange=patch({scoring:'rank_v2'}).coopEnabled;};
+  assert.match(await f.service.answer('coop on',holder,true),/Saved/);assert.equal(holderChange,true);
+  for(const command of ['cards toggle','cards on extra','mode faceit on','mode casual on','mode deathmatch on','mode premier true','kick 300','settings __proto__ on','unlock','freeze on\ncoop off'])assert.match(await f.service.answer(command,holder,true),/!help/);
   assert.equal(writes.length,1);
   const text=await f.service.answer('settings',holder,true);assert.doesNotMatch(text,/read-only/);assert.match(text,/!cards on\/off/);
 });

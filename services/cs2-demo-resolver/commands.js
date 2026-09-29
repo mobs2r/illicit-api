@@ -39,7 +39,7 @@ class SteamCommands {
     const match = /^!match\s+([1-5])$/.exec(input);
     const name = /^!(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/.exec(input)?.[1];
     const setting=/^!(?:settings\s+)?(cards|private|performance|kick|coop|bombs|hostages|flashes|freeze|review|leaderboard)\s+(on|off)$/.exec(input);
-    const mode=/^!mode\s+(premier|competitive|wingman|rush|casual|retakes|armsrace|deathmatch)\s+(on|off)$/.exec(input);
+    const mode=/^!mode\s+(premier|competitive|wingman|rush|retakes|armsrace)\s+(on|off)$/.exec(input);
     const command = setting?`${setting[1]} ${setting[2]}`:mode?`mode ${mode[1]} ${mode[2]}`:match ? `match ${match[1]}` : ({card:'last',history:'matches',commands:'help'})[name] || name || 'help';
     const id = crypto.randomUUID();
     this.jobs.set(id, { id, steamId, command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp });

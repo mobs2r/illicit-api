@@ -153,3 +153,17 @@ test('privacy version persists for the authenticated actor without rewriting leg
   }
   assert.match(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'),/ADD COLUMN IF NOT EXISTS identity_only boolean NOT NULL DEFAULT false/);
 });
+
+test('connection sharing is opt-in, actor-bound and omitted legacy saves preserve it',async()=>{
+  const routes=new Map(),writes=[];
+  const service=createNotifications({pool:{query:async(sql,args)=>{if(sql.startsWith('INSERT'))writes.push([sql,args]);return {rows:[]};}},enabled:()=>false,ensureSchema:async()=>{},rateLimit:()=>true,steamIdentity:async()=> '76561198000000001',saveSession:async()=>{}});
+  service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
+  assert.equal((await service.preference(source)).shareConnection,false);
+  for(const shareConnection of [undefined,true,false]){
+    const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+    await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:source,body:{enabled:false,discreet:false,performance:true,shareConnection}},res);
+    assert.equal(res.code,undefined);assert.equal(writes.at(-1)[1][7],shareConnection??null);
+    assert.match(writes.at(-1)[0],/share_connection=COALESCE\(\$8,chasterstrike_card_preferences.share_connection\)/);
+  }
+  assert.match(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'),/ADD COLUMN IF NOT EXISTS share_connection boolean NOT NULL DEFAULT false/);
+});
