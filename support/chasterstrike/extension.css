@@ -180,6 +180,11 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .overview .timer-card {align-content:start}
 #lockTime {font-variant-numeric:tabular-nums;font-size:clamp(17px,2vw,26px);overflow-wrap:anywhere}
 #lockTimeNote:empty {display:none}
+.timer-hidden-visual,.timer-frozen-visual {position:relative;display:grid;place-items:center;min-height:32px;color:#9ab8ff}
+.timer-blur-block {width:92px;color:transparent;filter:blur(6px);user-select:none;letter-spacing:.14em;text-shadow:0 0 12px #9ab8ff}
+.timer-blur-block::before {content:'88:88:88';color:#9ab8ff}
+.timer-eye-off {position:absolute;width:25px;height:25px;color:#e8edf8;background:#252333;border-radius:50%;padding:2px}
+.timer-frozen-visual svg {width:28px;height:28px;color:#9ab8ff;filter:drop-shadow(0 0 5px #668cff88)}
 .holder-profiles {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 0 6px}
 .holder-profiles>div {display:grid;gap:6px;min-width:0}
 .holder-profiles small {font-size:12px;color:var(--muted)}
@@ -224,7 +229,7 @@ select option {background:#1f1d2b;color:white}
 .feed-live {display:flex;align-items:center;gap:8px;font-size:12px;color:var(--green)}
 .feed {min-width:0}
 .match {border-top:1px solid var(--line-soft)}
-.match>summary {display:flex;gap:14px;align-items:center;padding:16px 4px;cursor:pointer;list-style:none}
+.match>summary {display:flex;gap:14px;align-items:center;padding:10px 4px;cursor:pointer;list-style:none}
 .match>summary::-webkit-details-marker {display:none}
 .match>summary:hover {background:#ffffff03}
 .match-name {flex:1;min-width:0}
@@ -325,9 +330,10 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 @media(max-width:420px){.settings-grid,.settings-toggles{grid-template-columns:1fr}.match>summary{gap:8px}.match-score{min-width:65px;font-size:12px}.match-time{min-width:54px;font-size:15px}.overview{gap:8px}.lock-heading h2{font-size:22px}.match-body{padding:12px}.summary-note{float:none;margin-left:12px}}
 @media(max-width:620px){.ranks-panel{grid-template-columns:1fr}.premier-rank{flex-direction:row;align-items:center;flex-wrap:wrap}.map-rank{width:100%}.map-rank .skill-badge{margin-left:auto}.match-art .map-icon{width:36px;height:36px;flex-basis:36px}}
 @media(max-width:420px){.match>summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto 12px;grid-template-areas:'result name time arrow' 'result score time arrow'}.match-art{grid-area:result}.match-name{grid-area:name}.match-score{grid-area:score;text-align:left}.match-score small{display:inline;margin-left:6px;font-size:9px}.match-time{grid-area:time}.chevron{grid-area:arrow}}
+@media(min-width:421px){.match>summary .map-icon{width:34px;height:34px;flex-basis:34px}}
 .main-extension {height:100dvh;overflow:hidden}
 .main-extension .shell {height:100%;display:flex;flex-direction:column;min-height:0;padding:12px}
-.main-extension #app {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;align-content:start;gap:12px;padding:16px;scrollbar-width:thin}
+.main-extension #app {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;align-content:start;gap:12px;padding:8px 16px;scrollbar-width:thin}
 .main-extension .site-footer {flex:none;margin-top:10px;padding-top:10px;gap:8px}
 .main-extension .overview>div {padding:10px;gap:4px}
 .main-extension .overview strong {font-size:22px}
@@ -340,7 +346,11 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .main-extension .history-pagination .button {font-size:12px;padding:8px 10px}
 .history-pagination button:disabled {opacity:.35;cursor:default}
 .history-pagination button:disabled:hover {filter:none}
-@media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:12px;gap:10px}.main-extension .overview strong{font-size:20px}.main-extension .match>summary{padding-block:8px}}
+@media(max-width:420px){.main-extension .shell{padding:8px}.main-extension #app{padding:8px;gap:8px}.main-extension .overview strong{font-size:20px}.main-extension .match>summary{padding-block:8px}}
+@media(min-width:421px){.main-extension .match>summary{padding-block:4px}}
+@media(max-width:420px){.main-extension .match>summary{padding-block:2px}.main-extension .match-art .map-icon{width:28px;height:28px;flex-basis:28px}}
+@media(max-width:420px){.main-extension .match>summary .rating-badge svg{width:64px;height:25px}.main-extension .match>summary .skill-badge img{width:52px;height:20px}}
+@media(max-width:420px){.main-extension .overview>div{padding:8px}}
 .main-extension #app {flex:0 1 auto}
 .main-extension.settings-open #app {flex:1}
 .main-extension .site-footer {margin-top:6px;padding-top:8px;gap:6px}

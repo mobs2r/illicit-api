@@ -5,11 +5,14 @@ let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
 let historyPage=0;
 let reliefOnly=false;
-const matchesPerPage=4;
+const matchesPerPage=5;
 const cardPreviews=new Map();
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
+const timerStateMarkup = state => state==='hidden'
+  ? '<span class="timer-hidden-visual" aria-hidden="true"><span class="timer-blur-block"></span><svg class="timer-eye-off" viewBox="0 0 24 24" focusable="false"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.7 3.4 10 7-.4 1.2-1.1 2.3-2 3.3M6.6 6.6C4.3 7.8 2.7 9.7 2 12c1.3 3.6 5 7 10 7 1 0 2-.2 2.9-.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Hidden</span>'
+  : '<span class="timer-frozen-visual" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1 19.1 4.9M8 4l4 3 4-3M8 20l4-3 4 3M4 8l3 4-3 4M20 8l-3 4 3 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Frozen</span>';
 const rankNames = ['Unranked','Silver I','Silver II','Silver III','Silver IV','Silver Elite','Silver Elite Master','Gold Nova I','Gold Nova II','Gold Nova III','Gold Nova Master','Master Guardian I','Master Guardian II','Master Guardian Elite','Distinguished Master Guardian','Legendary Eagle','Legendary Eagle Master','Supreme Master First Class','Global Elite'];
 const mapNames = {de_dust2:'Dust II',de_mirage:'Mirage',de_inferno:'Inferno',de_nuke:'Nuke',de_ancient:'Ancient',de_anubis:'Anubis',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo',de_cache:'Cache',de_cbble:'Cobblestone',cs_office:'Office',cs_italy:'Italy'};
 const officialMaps = new Set('ar_baggage ar_pool_day ar_shoots ar_shoots_night cs_agency cs_alpine cs_italy cs_office cs_shelter de_ancient de_ancient_night de_anubis de_assembly de_basalt de_boulder de_brewery de_cache de_canals de_cbble de_debris de_dogtown de_dust de_dust2 de_edin de_eldorado de_fachwerk de_golden de_grail de_inferno de_jura de_lake de_memento de_mills de_mirage de_nuke de_overpass de_palacio de_palais de_poseidon de_rooftop de_sanctum de_stronghold de_sugarcane de_thera de_train de_transit de_vertigo de_warden de_whistle'.split(' '));
@@ -112,7 +115,8 @@ function updateClock() {
     label=clockLabel(seconds);
     hint=timer.state==='frozen'?'Frozen':seconds===0?'Check Chaster':'';
   }
-  value.textContent=label;note.textContent=hint;
+  if(timerAvailable&&(timer.state==='hidden'||timer.state==='frozen')){value.innerHTML=timerStateMarkup(timer.state);value.setAttribute('aria-label',label);}else{value.textContent=label;value.removeAttribute('aria-label');}
+  note.textContent=hint;
   const elapsed=lastSnapshot?.lock?.elapsed||{},total=document.getElementById('totalTime');
   if(total)total.textContent=!timerAvailable||age>45?'Updating…':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
   const net=document.getElementById('netTime'),netTime=lastSnapshot?.netTimeSeconds;
@@ -194,7 +198,7 @@ function historyMarkup(rows,ready,linked){
   const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
   historyPage=Math.max(0,Math.min(historyPage,pages-1));
   const start=historyPage*matchesPerPage;
-  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.slice(start,start+matchesPerPage).map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}${rows.length?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><span role="status" class="history-page">${start+1}–${Math.min(start+matchesPerPage,rows.length)} of ${rows.length}<small>Recent matches · Page ${historyPage+1} / ${pages}</small></span><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
+  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.slice(start,start+matchesPerPage).map(matchRow).join(''):`<div class="feed-empty"><span aria-hidden="true">◎</span><strong>Your next match starts here</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}${rows.length&&pages>1?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
 }
 function bindHistory(rows,selectedRounds=new Map()){
   document.getElementById('previousMatches')?.setAttribute('aria-label','Previous matches');
